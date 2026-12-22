@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow, bail};
 
 use super::eink::display::{Display, Setup};
-pub use super::eink::display::{restore_fb_grayscale, restore_fb_rotate};
+pub use super::eink::display::{restore_fb_fast_mode, restore_fb_grayscale, restore_fb_rotate};
 use super::eink::event_loop::{
     POLL_FAILED, drain_wake, fd_waker, install_signal_handlers, new_wake_fd, poll_fds, take_quit, wait_ms,
 };

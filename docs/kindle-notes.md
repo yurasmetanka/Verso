@@ -69,6 +69,11 @@ behaviour on other models is **(to verify)**.
   `GC16` (i.MX; `GL16` is from-white-only) (`Ui`), `REAGL` (`Page`; i.MX sends
   it as a full update, no visible flash); colour `GLRC16`/`GCC16` with
   `CFA_DEFAULT` **(to verify)**. Full flashes take ~200–400 ms **(measured)**.
+- **The driver can swap a large `DU` or `GL16` for `REAGL`** in day mode: regions
+  over 1/3 of the width and 1/4 of the height. Amazon's 5.15 MTK source does it
+  only after `AUTO`; FBInk and KOReader describe it without that limit, so fast
+  page turns switch it off while they run (`Display::set_fast_mode`). Whether the
+  PW5's 4.9 kernel swaps an explicit `DU` is **(to verify)**.
 - **Dark waveforms need driver night mode on MT8110** (kernel `4.9.77`): in day
   mode `GLKW16`/`GCK16` settle on a white screen, while
   `GRAYSCALE_8BIT_INVERTED` works (Basic 5 and PW5 tester reports). 8-bit mono
@@ -167,9 +172,9 @@ stops its background upstart jobs, but leaves `cvm` and `KPPMainApp` running:
   5.12 lacks `statusbar`, `minerva*`, `playermgr*`, `progressivedownloads`,
   `whisperstore`, `acedropboxd`, `battstressd`, `ttsorchestrator` and
   `perfd`, so firmware differs and each job is checked.
-- **Restore order** (ignores signals): put back the framebuffer grayscale flag
-  and rotation a crashed Verso left (`/tmp/verso-fb-grayscale`,
-  `/tmp/verso-fb-rotate`), `SIGCONT` `JunoStatusBarDriver` and
+- **Restore order** (ignores signals): put back the framebuffer grayscale flag,
+  rotation and fast mode a crashed Verso left (`/tmp/verso-fb-grayscale`,
+  `/tmp/verso-fb-rotate`, `/tmp/verso-fb-fast-mode`), `SIGCONT` `JunoStatusBarDriver` and
   `awesome`, restore `/tmp/verso-fb.dump`, re-enable `pillow`, start
   `app://com.lab126.booklet.home`, `start -n statusbar` (after `awesome`, so Home never waits for it), restore the title bar (a failed restore keeps the note for the next launch), clear stray
   `preventScreenSaver`, port-80 or calibre UDP firewall markers, restore Wi-Fi, `start -n` each

@@ -861,6 +861,9 @@ impl Screen for Books {
             r.set_covered(covered);
         }
     }
+    fn turning(&self) -> bool {
+        self.reader.as_ref().is_some_and(Screen::turning)
+    }
     fn take_page_turn(&mut self) -> bool {
         self.reader.as_mut().is_some_and(|r| r.take_page_turn())
     }

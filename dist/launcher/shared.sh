@@ -37,10 +37,12 @@ HUNG="${TMP}/verso-hung-$$"
 START_TIMEOUT="${VERSO_START_TIMEOUT:-120}"
 # What Verso found and changed of the framebuffer, while it has it changed
 # (crates/verso/src/platform/eink/display.rs): driver night mode, the
-# rotation it turned upright and the bit depth it switched.
+# rotation it turned upright, the bit depth it switched, and the fast mode
+# it turns pages with.
 FB_GRAYSCALE_MARKER="${TMP}/verso-fb-grayscale"
 FB_ROTATE_MARKER="${TMP}/verso-fb-rotate"
 FB_BPP_MARKER="${TMP}/verso-fb-bpp"
+FB_FAST_MODE_MARKER="${TMP}/verso-fb-fast-mode"
 EXIT_INSTALL=85
 EXIT_GO_BACK=86
 EXIT_RESTART=87
@@ -196,6 +198,7 @@ restore_framebuffer() {
     restore_fb "${FB_GRAYSCALE_MARKER}" --restore-fb-grayscale grayscale
     restore_fb "${FB_ROTATE_MARKER}" --restore-fb-rotate rotation
     restore_fb "${FB_BPP_MARKER}" --restore-fb-bpp depth
+    restore_fb "${FB_FAST_MODE_MARKER}" --restore-fb-fast-mode "fast mode"
 }
 
 # --- Updates -----------------------------------------------------------------

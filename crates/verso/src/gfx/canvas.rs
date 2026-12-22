@@ -406,6 +406,21 @@ impl Canvas {
         gray_differs || rgba_differs
     }
 
+    /// Turns the whole canvas black and white, split as `binarize_changed`
+    /// does: a page shown with `RefreshMode::Fast`.
+    pub fn binarize(&mut self) {
+        self.rows_mut(
+            self.bounds(),
+            |_, row| row.iter_mut().for_each(|px| *px = if *px < 128 { 0 } else { 255 }),
+            |_, row| {
+                for px in row {
+                    let v = if luma(px[0], px[1], px[2]) < 128 { 0 } else { 255 };
+                    *px = [v, v, v, 255];
+                }
+            },
+        );
+    }
+
     pub fn fill_rounded_rect(&mut self, rect: Rect, radius: f32, gray: u8) {
         if rect.w <= 0 || rect.h <= 0 {
             return;

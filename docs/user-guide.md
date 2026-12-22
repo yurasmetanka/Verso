@@ -539,6 +539,17 @@ opening. Amazon's AZW3, KFX and MOBI books aren't supported.
   extension (1.6.0 or later), and map them to *Next page* and *Previous page*
   on its **Auto** tab. Mappings on its **Kindle** tab either don't reach Verso
   or follow your tap zones.
+- **Fast page turns** (**Settings → Display → Full refresh**, off by default):
+  when on, a page of text appears at once in plain black and white, so its
+  letters look a little rougher at first. When you stop on a page for about
+  half a second, Verso cleans it up without a flash. You can turn the next page
+  at any time, even before the clean-up. While you flip through pages quickly,
+  the periodic full refresh and the flash at a chapter start wait until you
+  turn a page after a pause. Pages with pictures and dark mode keep the normal
+  page turn. Faint traces of earlier pages can build up sooner than with normal
+  page turns. If you notice them, set **Book pages** on the same page to flash
+  more often. With this setting on, the page turn animation plays only in dark
+  mode.
 - **Page turn animation** (**Settings → Display**, off by default): when on,
   a page swipes in from the side as it turns. The setting is only on Kindles
   with a MediaTek chip: Paperwhite 5, 6 and 7, Colorsoft, Basic 4 and 5, and the

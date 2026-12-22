@@ -389,6 +389,12 @@ impl PageCache {
 /// due then waits (see [`Refresh::turn`]).
 pub const RAPID_TURN: Duration = Duration::from_millis(400);
 
+/// Fast page turns: how long the reader rests on a page before it gets its
+/// clean-up (`App::turn_debt`). Turns closer together than this are one flip,
+/// which periodic and chapter flashes don't interrupt. Shorter cleans pages
+/// sooner; longer keeps slower flipping fast.
+pub const FAST_TURN_PAUSE: Duration = Duration::from_millis(600);
+
 /// Counts page turns between full flashes. Pages with images always get a
 /// `Clean` (in dark mode `Settings::dark_pictures` decides how it looks), and
 /// chapter starts flash in light mode, and in dark mode only with
@@ -402,10 +408,20 @@ pub struct Refresh {
     dark_every: Option<u32>,
     dark_chapter_flash: bool,
     last_turn: Option<Instant>,
+    /// A fast flip passed a chapter start: its flash waits for the next turn
+    /// after a pause.
+    chapter_owed: bool,
 }
 impl Refresh {
     pub fn new(every: u32) -> Self {
-        Self { since_flash: 0, every, dark_every: None, dark_chapter_flash: false, last_turn: None }
+        Self {
+            since_flash: 0,
+            every,
+            dark_every: None,
+            dark_chapter_flash: false,
+            last_turn: None,
+            chapter_owed: false,
+        }
     }
     /// A new full-refresh interval (0: only images and chapter starts).
     pub fn set_every(&mut self, every: u32) {
@@ -429,14 +445,36 @@ impl Refresh {
         let due = every > 0 && self.since_flash >= every;
         let deferred = rapid && self.since_flash < every.saturating_mul(2);
         if chapter_start && (!dark || self.dark_chapter_flash) || due && !deferred {
-            self.since_flash = 0;
+            self.flashed();
             RefreshMode::Full
         } else if image {
-            self.since_flash = 0;
+            self.flashed();
             RefreshMode::Clean
         } else {
             RefreshMode::Page
         }
+    }
+    /// The refresh for a light page of text with fast page turns on:
+    /// `Fast`, or `Full` for a chapter start or a due periodic flash. Both
+    /// wait while turns come less than [`FAST_TURN_PAUSE`] apart, however
+    /// many: the next turn after a pause flashes instead.
+    pub fn fast_turn(&mut self, chapter_start: bool, now: Instant) -> RefreshMode {
+        self.since_flash += 1;
+        self.chapter_owed |= chapter_start;
+        let flipping = self.last_turn.is_some_and(|t| now.saturating_duration_since(t) < FAST_TURN_PAUSE);
+        self.last_turn = Some(now);
+        let due = self.every > 0 && self.since_flash >= self.every;
+        if !flipping && (self.chapter_owed || due) {
+            self.flashed();
+            RefreshMode::Full
+        } else {
+            RefreshMode::Fast
+        }
+    }
+    /// A flash starts the counts over.
+    fn flashed(&mut self) {
+        self.since_flash = 0;
+        self.chapter_owed = false;
     }
 }
 #[cfg(test)]
@@ -616,6 +654,31 @@ mod tests {
         // With the flag, a dark chapter start flashes and restarts the count.
         r.set_dark(None, true);
         assert_eq!([r.turn(false, true, true, at(10_000)), r.turn(false, false, true, at(11_000))], [full, page]);
+    }
+    #[test]
+    fn fast_turns_flash_only_after_a_pause() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let pause = FAST_TURN_PAUSE.as_millis() as u64;
+        let (full, clean, fast) = (RefreshMode::Full, RefreshMode::Clean, RefreshMode::Fast);
+        // Slow turns flash when due and at chapter starts, as normal ones do.
+        let mut r = Refresh::new(3);
+        let modes: Vec<_> = (0..6).map(|i| r.fast_turn(i == 4, at(i * pause))).collect();
+        assert_eq!(modes, [fast, fast, full, fast, full, fast]);
+        // Flipping, no flash however many turns pass (normal ones stop
+        // waiting at 2 × every); the turn after the pause flashes, once.
+        let mut r = Refresh::new(3);
+        assert!((0..20).all(|i| r.fast_turn(false, at(i * (pause - 1))) == fast));
+        assert_eq!([r.fast_turn(false, at(20 * pause)), r.fast_turn(false, at(21 * pause))], [full, fast]);
+        // A chapter start passed while flipping is owed the same way.
+        let mut r = Refresh::new(0);
+        let turns = [(false, 0), (true, 100), (false, 200), (false, 200 + pause), (false, 200 + 2 * pause)];
+        assert_eq!(turns.map(|(chapter, ms)| r.fast_turn(chapter, at(ms))), [fast, fast, fast, full, fast]);
+        // A picture's own flash settles both.
+        let mut r = Refresh::new(3);
+        assert_eq!([r.fast_turn(false, at(0)), r.fast_turn(true, at(100))], [fast, fast]);
+        assert_eq!(r.turn(true, false, false, at(200)), clean);
+        assert_eq!(r.fast_turn(false, at(200 + pause)), fast);
     }
     #[test]
     fn zones_prioritise_menu_and_leave_forward_accessible_on_both_edges() {

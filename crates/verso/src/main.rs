@@ -118,6 +118,10 @@ fn main() {
         }
         return;
     }
+    if std::env::args().nth(1).as_deref() == Some("--restore-fb-fast-mode") {
+        platform::restore_fb_fast_mode();
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("--wifi-chip") {
         let on = match std::env::args().nth(2).as_deref() {
             Some("on") => true,
@@ -606,7 +610,15 @@ fn run() -> Result<i32> {
             let turned = app.take_page_turn();
             timeline.presented(turned, Instant::now());
             if turned && let Some(released) = last_release.take() {
-                perf.page_turn(released.elapsed());
+                let after = released.elapsed();
+                log::debug!(
+                    "page turn: {:?} sent {} ms after the touch (draw {} ms, send {} ms; the panel's own time not counted)",
+                    updates.iter().map(|u| u.mode).max().unwrap_or(RefreshMode::Page),
+                    after.as_millis(),
+                    frame_us / 1000,
+                    present_us / 1000
+                );
+                perf.page_turn(after);
             }
             if first_frame {
                 log::debug!("startup stage: first frame draw_us={frame_us} present_us={present_us}");
