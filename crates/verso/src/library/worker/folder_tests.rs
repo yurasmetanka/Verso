@@ -481,7 +481,7 @@ fn store_books_list_direct_files_and_show_once_read_and_readable() -> Result<()>
     }
     #[cfg(unix)]
     std::os::unix::fs::symlink(&plain, kepub.join("link"))?;
-    let shown = StoreBooks { dir: &kepub, shown: true };
+    let shown = StoreBooks { dir: &kepub, shown: true, amazon: None };
     let scan = |previous: &LibraryIndex, store: StoreBooks, checkpoints: &mut Vec<LibraryIndex>| {
         let roots = std::slice::from_ref(&library);
         let checkpoint = |index: &LibraryIndex| checkpoints.push(index.clone());
@@ -592,6 +592,65 @@ fn store_books_switch_hides_them_and_recounts_home() -> Result<()> {
     assert!(worker.set_show_store_books(true));
     settled(&[plain.clone(), own], (1, 1, 2));
     assert_eq!(worker.current().books.iter().find(|b| b.path == plain).unwrap().id, id);
+    Ok(())
+}
+
+#[test]
+fn amazon_books_come_and_go_with_the_setting_and_the_catalog() -> Result<()> {
+    use crate::library::amazon;
+    let dir = tempfile::tempdir()?;
+    let library = dir.path().join("library");
+    std::fs::create_dir_all(&library)?;
+    fixture(&library.join("own.epub"), "<package/>", &[])?;
+    let catalog = amazon::tests::Fake::installed(&["B1", "B2"]);
+    let _kindle = crate::platform::storage::override_store_books(amazon::FOLDER);
+    let store = Store::at(dir.path().join("data"));
+    let worker = Worker::new(store.clone(), vec![library.clone()], Waker::new(|| {}));
+    let amazon_titles = || {
+        let index = worker.current();
+        let mut titles: Vec<_> =
+            index.books.iter().filter(|b| b.metadata.amazon.is_some()).map(|b| b.metadata.title.clone()).collect();
+        titles.sort();
+        titles
+    };
+    let deadline = Instant::now() + Duration::from_secs(20);
+    // Waits for Home to count `books` books and the library to list `want`.
+    let settled = |books: usize, want: &[&str]| {
+        while amazon_titles() != want || store.home_summary().is_none_or(|s| s.library_books != books) {
+            assert!(Instant::now() < deadline, "listed {:?}, want {want:?}", amazon_titles());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    // Off unless chosen, and then nothing reads the catalog.
+    catalog.busy(99);
+    assert!(!store.settings().amazon_books);
+    settled(1, &[]);
+    worker.rescan();
+    assert!(!worker.set_show_store_books(store.settings().store_books_shown()));
+    settled(1, &[]);
+    assert_eq!(catalog.busy_left(), 99);
+    // On, they are in the index but never offered on Home, and no file is read.
+    catalog.busy(0);
+    store.update_settings(|s| s.amazon_books = true)?;
+    assert!(worker.set_show_store_books(store.settings().store_books_shown()));
+    settled(3, &["Title B1", "Title B2"]);
+    let home = store.home_summary().unwrap();
+    assert_eq!(home.shelf(8).iter().map(|e| &e.book.path).collect::<Vec<_>>(), [&library.join("own.epub")]);
+    assert!(worker.current().books.iter().filter(|b| b.metadata.amazon.is_some()).all(|b| b.fingerprint.is_empty()));
+    // A book returned to the cloud leaves; a busy catalog changes nothing.
+    catalog.sql("UPDATE Entries SET p_isArchived = 1 WHERE p_cdeKey = 'B2'");
+    worker.rescan();
+    settled(2, &["Title B1"]);
+    catalog.busy(99);
+    worker.rescan();
+    while catalog.busy_left() > 96 {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    settled(2, &["Title B1"]);
+    // Off again, all are gone.
+    assert!(worker.set_show_store_books(false));
+    settled(1, &[]);
     Ok(())
 }
 

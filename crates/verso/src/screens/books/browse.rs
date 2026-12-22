@@ -127,9 +127,9 @@ impl Books {
         }
         let started = std::time::Instant::now();
         let default = BookState::default();
-        let states = &self.states;
-        let status =
-            Groups::status(&members, |i| ReadingStatus::of(states.get(&self.index.books[i].id).unwrap_or(&default)));
+        let status = Groups::status(&members, |i| {
+            ReadingStatus::of(self.shown_state(&self.index.books[i]).as_deref().unwrap_or(&default))
+        });
         log::debug!("status groups built in {:?}", started.elapsed());
         self.previews.forget_groups(Browse::Status.place_key());
         let groups = Arc::new(Groups { status, ..Groups::default() });
@@ -328,8 +328,11 @@ impl Books {
         let name = self.breadcrumb_with(self.l10n).pop().unwrap_or_default();
         Some(Scope::Group(name, Arc::new(paths)))
     }
+    /// The ids of `tile`'s books, to mark them finished: not Amazon's, whose
+    /// status isn't Verso's to change.
     pub(super) fn tile_ids(&self, tile: &GroupTile) -> Vec<String> {
-        tile.books.iter().filter_map(|&i| self.index.books.get(i)).map(|b| b.id.clone()).collect()
+        let books = tile.books.iter().filter_map(|&i| self.index.books.get(i));
+        books.filter(|b| b.metadata.amazon.is_none()).map(|b| b.id.clone()).collect()
     }
     pub(super) fn open_group_menu(&mut self, i: usize, anchor: Point, t: &Theme) {
         let Some(tile) = self.tile(i) else { return };

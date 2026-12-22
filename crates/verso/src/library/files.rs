@@ -71,6 +71,9 @@ pub fn in_store_books(path: &Path) -> bool {
     if super::collections::normalize(path).starts_with(&store) {
         return true;
     }
+    if store == Path::new(super::amazon::FOLDER) {
+        return false; // It doesn't exist, so no link leads to it.
+    }
     match (std::fs::canonicalize(path), std::fs::canonicalize(&store)) {
         (Ok(path), Ok(store)) => path.starts_with(store),
         _ => false,

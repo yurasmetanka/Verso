@@ -18,7 +18,8 @@
 # and counting file tools, VERSO_PRETTYVERSION replaces
 # /etc/prettyversion.txt (the firmware version) and VERSO_UPSTART_DIR
 # replaces /etc/upstart (the jobs that exist), VERSO_INPUT_DEVICES replaces
-# /proc/bus/input/devices; shared.sh lists its own.
+# /proc/bus/input/devices and VERSO_OPEN_TIMEOUT the 20 s an Amazon book gets
+# to open; shared.sh lists its own.
 
 export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH}"
 if [ -n "${VERSO_LAUNCHER_BIN}" ]; then
@@ -100,6 +101,20 @@ STORE_JOB=stored
 STORED_BEGIN="${TMP}/stored_begin_time"
 STATUSBAR_MARKER="${TMP}/verso-statusbar-stopped"
 
+# Amazon books (visit_book; crates/verso/src/screens/books/amazon.rs has the
+# first two names). VISIT holds the PIDs of the launcher waiting for a book to
+# be closed and of its lipc-wait-event: whoever removes it calls the wait off.
+# VISIT_LOG is that launcher's log, as it may not touch the storage.
+AMAZON_REQUEST="${TMP}/verso-amazon-book"
+AMAZON_FAILED="${TMP}/verso-amazon-failed"
+VISIT="${TMP}/verso-amazon-visit"
+VISIT_LOG="${TMP}/verso-amazon-visit.log"
+VISIT_EVENTS="${TMP}/verso-amazon-events"
+OPEN_TIMEOUT="${VERSO_OPEN_TIMEOUT:-20}"
+READING_JOBS="webreader kfxreader kfxview"
+MAIN_APP=com.lab126.KPPMainApp
+READER_APP=com.lab126.booklet.reader
+
 # /mnt/us is a FUSE filesystem: run from a copy in /tmp.
 run_from_tmp "$@"
 
@@ -111,20 +126,43 @@ if pidof verso >/dev/null 2>&1 || launcher_alive "$(cat "${PIDFILE}" 2>/dev/null
     log "Verso is already running"
     exit 0
 fi
+# From here this launch goes ahead or the Kindle UI stays: either way no other
+# launcher may bring Verso up when a book is closed.
+if [ -f "${VISIT}" ]; then
+    visitor="" listener=""
+    read -r visitor listener 2>/dev/null <"${VISIT}"
+    # First, so a launcher that can't take the signal yet sees it too.
+    rm -f "${VISIT}"
+    launcher_alive "${visitor}" && kill "${visitor}" 2>/dev/null
+    case "${listener}" in
+        '' | *[!0-9]*) ;;
+        *) tr '\0' ' ' 2>/dev/null <"/proc/${listener}/cmdline" | grep -q lipc-wait-event && kill "${listener}" 2>/dev/null ;;
+    esac
+fi
+# Back from a book that didn't open, the screen may still show Verso's last
+# page: if Verso can't start after all, Home must draw over it.
+give_up() {
+    [ "${1:-}" = amazon ] && lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
+    exit 1
+}
 # Don't fight another app for the screen, and don't start while asleep:
 # pausing and restoring the Kindle UI underneath them would mess up their state.
 if pidof reader.lua >/dev/null 2>&1; then
     log "KOReader is running; close it before starting Verso"
-    exit 1
+    give_up "$@"
 fi
 POWER_STATE="$(lipc-get-prop com.lab126.powerd state 2>/dev/null)"
 if [ "${POWER_STATE}" != "active" ]; then
     log "the Kindle isn't awake (power state: ${POWER_STATE}); not starting"
-    exit 1
+    give_up "$@"
 fi
 echo $$ >"${PIDFILE}"
 
 rotate_log
+if [ -f "${VISIT_LOG}" ]; then
+    cat "${VISIT_LOG}" >>"${LOG}" 2>/dev/null
+    rm -f "${VISIT_LOG}"
+fi
 
 AWESOME_STOPPED=no
 STATUS_STOPPED=no
@@ -328,6 +366,10 @@ restore_auto_light() {
     log "turned Amazon's auto brightness back on"
 }
 
+# Gives everything back to the Kindle UI and brings up Home. With "book",
+# before visit_book, the note of Verso's own screens stays for the way back,
+# and Home is skipped when its app is in front already: it would only flash.
+# Over another app (KUAL) it's needed, as closing the book leads back there.
 restore() {
     # Nothing may interrupt this.
     trap '' INT TERM HUP USR1 USR2
@@ -346,7 +388,9 @@ restore() {
         rm -f "${FB_DUMP}"
     fi
     [ "${PILLOW_DISABLED}" = yes ] && lipc-set-prop com.lab126.pillow disableEnablePillow enable
-    lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
+    if [ "${1:-}" != book ] || [ "$(appmgrd activeApp)" != "${MAIN_APP}" ]; then
+        lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
+    fi
     # After awesome is back, and not waiting, so Home doesn't wait for it.
     if [ -f "${STATUSBAR_MARKER}" ]; then
         start -n statusbar >/dev/null 2>>"${LOG}" || log "couldn't start Amazon's statusbar again"
@@ -365,7 +409,8 @@ restore() {
     if [ "$(cat "${PIDFILE}" 2>/dev/null)" = "$$" ]; then
         rm -f "${PIDFILE}"
     fi
-    rm -f "${VERSO_SYSTEM_ACK}" "${HUNG}" "${RUNNING}" "${REOPEN}"
+    rm -f "${VERSO_SYSTEM_ACK}" "${HUNG}" "${RUNNING}"
+    [ "${1:-}" = book ] || rm -f "${REOPEN}"
     # An update download keeps the Kindle awake and leaves this marker until
     # it turns that off again. If Verso died first, turn it off here.
     if [ -f "${AWAKE_MARKER}" ]; then
@@ -573,6 +618,149 @@ unlock_with_device_ui() {
     enable_page_keys
     return 0
 }
+
+# The book Verso wants opened (EXIT_AMAZON_BOOK), in REQUEST: a file://
+# address with everything but plain characters percent-encoded.
+read_request() {
+    REQUEST=""
+    read -r REQUEST 2>/dev/null <"${AMAZON_REQUEST}"
+    rm -f "${AMAZON_REQUEST}"
+    case "${REQUEST}" in
+        *[!A-Za-z0-9/._~%!\$\&\'\(\)*+,\;=:@-]*) ;;
+        file:///?*) return 0 ;;
+    esac
+    log "no usable request for an Amazon book"
+    return 1
+}
+
+# This launcher still has the wait to itself (see VISIT).
+visiting() {
+    visitor=""
+    read -r visitor _ 2>/dev/null <"${VISIT}"
+    [ "${visitor}" = "$$" ]
+}
+
+appmgrd() {
+    value="$(lipc-get-prop com.lab126.appmgrd "$1" 2>/dev/null)"
+    echo "${value#app://}"
+}
+
+# Amazon's Home or library is what shows, not Settings or the store.
+at_home() {
+    case "$(appmgrd activeView)" in
+        KPP_HOME | KPP_LIBRARY) return 0 ;;
+    esac
+    return 1
+}
+
+# Ends the visit and this launcher, leaving the Kindle UI as it is, or with
+# "home" bringing up Home over what Verso left on the screen.
+end_visit() {
+    log "Amazon book: $1; staying in the Kindle UI"
+    [ -n "${LISTENER}" ] && kill "${LISTENER}" 2>/dev/null
+    if visiting; then
+        rm -f "${VISIT}" "${REOPEN}" "${AMAZON_FAILED}"
+        [ "${2:-}" = home ] && lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
+    fi
+    exit 0
+}
+
+# Ends the visit by starting Verso again, as a launch of its own.
+return_to_verso() {
+    log "Amazon book: $1; starting Verso again"
+    kill "${LISTENER}" 2>/dev/null
+    exec 4<&-
+    state="$(lipc-get-prop com.lab126.powerd state 2>/dev/null)"
+    [ "${state}" = active ] || end_visit "the Kindle isn't awake (${state})" "$2"
+    # Not while a computer has the storage over USB.
+    [ -f "${APP_DIR}/verso.sh" ] || end_visit "Verso's files can't be reached" "$2"
+    visiting || end_visit "another launch took over"
+    rm -f "${VISIT}"
+    exec "${VERSO_LAUNCHER_SHELL:-/bin/sh}" "${APP_DIR}/verso.sh" amazon
+}
+
+# Opens REQUEST in Amazon's reader and, once the book is closed, starts Verso
+# again. Runs after the whole restore: the Kindle UI has everything back and
+# this launcher holds no lock, so being killed at any point costs only the way
+# back to Verso. The wait can last for days: it sleeps in read until appmgrd
+# has news, and leaves the storage alone, since USB may take it away.
+visit_book() {
+    LOG="${VISIT_LOG}"
+    LISTENER=""
+    exec </dev/null >/dev/null 2>&1
+    # restore ignores these; a new launch ends this one with TERM.
+    trap - INT TERM USR1 USR2
+    visiting || end_visit "another launch took over"
+    state="$(lipc-get-prop com.lab126.powerd state 2>/dev/null)"
+    [ "${state}" = active ] || end_visit "the Kindle isn't awake (${state})" home
+
+    # restore has only asked for them, and for Home, to start. A service that
+    # stays down may be off for a reason of its own, so try the book anyway.
+    i=0
+    while :; do
+        down=""
+        for job in ${READING_JOBS}; do
+            [ -f "${UPSTART_DIR}/${job}.conf" ] || continue
+            case "$(job_state "${job}")" in
+                *" start/running"*) ;;
+                *) down="${down} ${job}" ;;
+            esac
+        done
+        [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] || down="${down} Home"
+        [ -n "${down}" ] && [ "${i}" -lt 10 ] || break
+        sleep 1
+        i=$((i + 1))
+    done
+    log "Amazon book: Kindle UI ready after ${i}s${down:+, except${down}}"
+
+    # Listening before the book is asked for, so its closing can't be missed.
+    # Unlinked once open: when either side is gone, the other finds out.
+    rm -f "${VISIT_EVENTS}"
+    mkfifo "${VISIT_EVENTS}" || end_visit "couldn't listen to the Kindle UI" home
+    lipc-wait-event -m com.lab126.appmgrd '*' >"${VISIT_EVENTS}" &
+    LISTENER=$!
+    visiting || end_visit "another launch took over"
+    echo "$$ ${LISTENER}" >"${VISIT}"
+    exec 4<"${VISIT_EVENTS}"
+    rm -f "${VISIT_EVENTS}"
+
+    # The result says little: only the reader being in front counts.
+    lipc-set-prop com.lab126.appmgrd startView "READER:1:${REQUEST}" ||
+        lipc-set-prop com.lab126.appmgrd start "${REQUEST}" || true
+    REQUEST=""
+    i=0
+    while app="$(appmgrd activeApp)"; [ "${app}" != "${READER_APP}" ]; do
+        if [ "${i}" -ge "${OPEN_TIMEOUT}" ]; then
+            # A message of Amazon's (a loan that has ended) is for the reader.
+            dialogs="$(lipc-get-prop com.lab126.winmgr activeDialogCount 2>/dev/null)"
+            case "${dialogs}" in
+                '' | 0) ;;
+                *) end_visit "not open after ${i}s, and the Kindle shows a message" ;;
+            esac
+            [ "${app}" = "${MAIN_APP}" ] || end_visit "not open after ${i}s, and another app is in front"
+            : >"${AMAZON_FAILED}"
+            return_to_verso "not open after ${i}s" home
+        fi
+        sleep 1
+        i=$((i + 1))
+    done
+    log "Amazon book: open after ${i}s"
+
+    # Events are only a reason to look: what is in front now decides, so old
+    # ones do no harm. The main app announces itself (appActivating) about a
+    # second before it is in front; its view is enough then, and going at once
+    # keeps the flash of Home short. Settings, the store, menus, dialogs and
+    # sleep are none of these. Events can hold the book's path: never logged.
+    while read -r event <&4; do
+        visiting || end_visit "another launch took over"
+        case "${event}" in
+            *appActivating*"${MAIN_APP}"*) ;;
+            *) [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] || continue ;;
+        esac
+        at_home && return_to_verso "closed"
+    done
+    end_visit "lost track of the Kindle UI"
+}
 trap restore EXIT
 trap 'exit 1' INT TERM HUP
 trap native_sleep USR1
@@ -674,12 +862,13 @@ case "${2:-}" in
     *) WAITED=" (waited $2 of 50 times for Home)" ;;
 esac
 case "${1:-}" in
-    library | kual | kpm | deploy) log "launched from $1${WAITED}" ;;
+    library | kual | kpm | deploy | amazon) log "launched from $1${WAITED}" ;;
     *) log "launched from an unknown source" ;;
 esac
 note_last_session
-# Left by a passcode exit of a launch that was killed.
-rm -f "${REOPEN}"
+# Left by a passcode exit of a launch that was killed, or by a book the reader
+# never came back from.
+[ "${1:-}" = amazon ] || rm -f "${REOPEN}" "${AMAZON_FAILED}"
 # A launcher that was killed left Wi-Fi as Automatic mode had it.
 restore_wifi
 # In the background: asking takes a moment, and the pause must not wait for it.
@@ -746,4 +935,12 @@ fi
 cd "${APP_DIR}" || exit 1
 log_env
 run_loop
+# Not from the original on the storage (run_from_tmp's cp failed): the wait
+# would keep that file open.
+if [ "${RC}" = "${EXIT_AMAZON_BOOK}" ] && [ "$0" = "${SELF}" ] && read_request; then
+    cd / || exit 1
+    echo $$ >"${VISIT}"
+    restore book
+    visit_book
+fi
 exit "${RC}"

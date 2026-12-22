@@ -46,14 +46,17 @@ EXIT_GO_BACK=86
 EXIT_RESTART=87
 EXIT_UNSUPPORTED=88
 EXIT_PASSCODE=89
-# The screens to reopen after a passcode unlock (crates/verso/src/screens/books/resume.rs).
+# Open an Amazon book in Amazon's reader; only the Kindle's launcher does.
+EXIT_AMAZON_BOOK=90
+# The screens to reopen after a passcode unlock or an Amazon book
+# (crates/verso/src/screens/books/resume.rs).
 REOPEN="${TMP}/verso-reopen"
 REFUSAL_WAIT="${VERSO_REFUSAL_WAIT:-8}"
 TAB="$(printf '\t')"
 
 export VERSO_LAUNCHER_PID=$$
 # What this launcher understands (crates/verso-update/src/launcher.rs).
-export VERSO_LAUNCHER_PROTOCOL=4
+export VERSO_LAUNCHER_PROTOCOL=5
 export VERSO_STARTED_MARKER="${STARTED}"
 
 # Run from a copy in /tmp. If this file were replaced on the storage (by a
@@ -603,7 +606,7 @@ run_verso() {
         EXIT_SIG="$(signal_name $((RC - 128)))"
     fi
     case "${RC}" in
-        0 | "${EXIT_INSTALL}" | "${EXIT_GO_BACK}" | "${EXIT_RESTART}" | "${EXIT_PASSCODE}")
+        0 | "${EXIT_INSTALL}" | "${EXIT_GO_BACK}" | "${EXIT_RESTART}" | "${EXIT_PASSCODE}" | "${EXIT_AMAZON_BOOK}")
             EXIT_KIND=bye
             ;;
         "${EXIT_UNSUPPORTED}")

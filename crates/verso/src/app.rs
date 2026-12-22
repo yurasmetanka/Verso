@@ -1127,6 +1127,11 @@ impl App {
         true
     }
 
+    /// Shows `message` over the first screen.
+    pub fn notify(&mut self, message: String) {
+        self.toast = Some(Toast::new(message, None, Instant::now()));
+    }
+
     /// Best-effort flush before handing the screen to the Kindle's PIN dialog.
     /// Never refuses exit: the device is asleep (`app.asleep == true`), so a
     /// refused exit cannot draw a toast or accept input and would freeze wake.

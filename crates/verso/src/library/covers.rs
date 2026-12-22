@@ -100,8 +100,13 @@ impl CoverImage {
 }
 
 /// External cover file stamp for Markdown books with a `cover:` frontmatter
-/// path, so replacing or removing the cover image invalidates the cache key.
+/// path and for Amazon books, whose cover is Amazon's thumbnail file, so
+/// replacing or removing the cover image invalidates the cache key.
 fn external_cover_stamp(book: &Book) -> Option<Stamp> {
+    if book.metadata.amazon.is_some() {
+        let meta = std::fs::metadata(book.metadata.cover.as_deref()?).ok()?;
+        return super::worker::stamp(&meta).ok();
+    }
     if BookFormat::from_path(&book.path) != Some(BookFormat::Markdown) {
         return None;
     }
@@ -884,6 +889,11 @@ fn render_cover(
 ) -> Result<CoverImage> {
     let cover = book.metadata.cover.as_ref().context("no cover")?;
     let bytes = match BookFormat::from_path(&book.path) {
+        // The path has the book's store key in it, and errors are logged.
+        None if book.metadata.amazon.is_some() => Some(
+            read_bounded_image(Path::new(cover), epub::IMAGE_LIMIT)
+                .map_err(|_| anyhow::anyhow!("an Amazon thumbnail didn't read"))?,
+        ),
         Some(BookFormat::Epub) => Some(epub::entry(&mut epub::open(&book.path)?, cover, epub::IMAGE_LIMIT)?),
         Some(BookFormat::Markdown) => {
             let cover_path = crate::markdown::resolve_cover_path(&book.path, cover)?;

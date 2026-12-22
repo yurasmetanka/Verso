@@ -9,6 +9,7 @@
 //! `annotation_id` (content-based), and `legacy_id` for state lookup; `search`
 //! filters cached metadata in memory and `sort` orders books.
 
+pub mod amazon;
 pub mod collections;
 pub mod comic;
 pub mod covers;
@@ -94,6 +95,9 @@ pub struct Metadata {
     /// decisions read it there, and old records aren't re-read for it.
     #[serde(skip)]
     pub drm_protected: bool,
+    /// Set for an Amazon book only (see [`amazon`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amazon: Option<Box<amazon::AmazonBook>>,
     /// The `read_metadata` version that produced this record. The scan
     /// re-reads older records in the background while they stay shown.
     pub version: u32,

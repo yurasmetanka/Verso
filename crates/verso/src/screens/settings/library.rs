@@ -132,7 +132,14 @@ impl Page for LibraryPage {
         ];
         // The device store's folder (Kobo's .kobo/kepub) exists only on
         // devices with a store; the switch lists its books in the library.
-        if crate::platform::storage::store_books().is_some() {
+        // The Kindle's own (`library::amazon`) has a switch of its own.
+        if crate::library::amazon::is_store() {
+            first.push(
+                Row::switch("amazon_books", l10n.t("library-amazon-books"), settings.amazon_books)
+                    .keywords(l10n.keywords("library-kw-amazon-books"))
+                    .note(l10n.t("library-amazon-books-note")),
+            );
+        } else if crate::platform::storage::store_books().is_some() {
             let hidden = hidden_store_books(store);
             let mut row = Row::switch("store_books", l10n.t("library-store-books"), settings.show_store_books)
                 .keywords(l10n.keywords("library-kw-store-books"));
@@ -202,6 +209,9 @@ impl Page for LibraryPage {
             // text-file rule.
             ("store_books", RowEvent::Switch(on)) => {
                 save(store, cx, "settings-what-store-books", |s| s.show_store_books = on);
+            }
+            ("amazon_books", RowEvent::Switch(on)) => {
+                save(store, cx, "settings-what-amazon-books", |s| s.amazon_books = on);
             }
             _ => {}
         }
@@ -742,6 +752,21 @@ mod tests {
         draw(&mut page, &t, screen);
         assert!(page.row_ids().contains(&"store_books"));
         assert_eq!(note(&page), None);
+    }
+
+    /// The Kindle has a switch for Amazon's books in its place, off at first.
+    #[test]
+    fn amazon_books_switch_starts_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::at(dir.path().join("data"));
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
+        let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
+        let mut page = SettingsPage::new(&t, screen, store.clone(), LibraryPage::new(env(&store)));
+        draw(&mut page, &t, screen);
+        assert!(!page.row_ids().contains(&"store_books") && !store.settings().store_books_shown());
+        let switch = page.control("amazon_books");
+        tap(&mut page, &t, screen, switch);
+        assert!(store.settings().amazon_books && store.settings().store_books_shown());
     }
 
     /// The import from KOReader: Cancel writes nothing, Import leaves out
