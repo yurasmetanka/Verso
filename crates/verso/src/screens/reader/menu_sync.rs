@@ -344,6 +344,7 @@ impl Reader {
         }
         self.settings.developer = saved.developer;
         self.settings.page_animation = saved.page_animation;
+        self.settings.fast_page_turns = saved.fast_page_turns;
         if saved.progress_sync != self.settings.progress_sync {
             self.sync_config_changed(&saved.progress_sync);
         }

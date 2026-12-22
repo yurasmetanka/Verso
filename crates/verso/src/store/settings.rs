@@ -75,6 +75,10 @@ pub struct Settings {
     /// Display, on Kindles whose display can (`Store::has_page_animation`);
     /// ignored elsewhere.
     pub page_animation: bool,
+    /// Text pages turn in black and white (`RefreshMode::Fast`), with a clean
+    /// refresh once the reader rests on one (`Refresh::fast_turn`). Settings
+    /// → Display → Full refresh.
+    pub fast_page_turns: bool,
     /// Developer options in Settings (tap the version five times).
     pub developer: bool,
     /// The name the device is found by on Wi-Fi while SSH runs, without
@@ -310,6 +314,7 @@ impl Default for Settings {
             orientation: Orientation::Portrait,
             auto_rotate: AutoRotate::Off,
             page_animation: false,
+            fast_page_turns: false,
             developer: false,
             hostname: verso_mdns::DEFAULT_LABEL.to_owned(),
             text_shaping: TextShaping::default(),
@@ -1046,6 +1051,7 @@ mod tests {
                 "orientation",
                 "auto_rotate",
                 "page_animation",
+                "fast_page_turns",
                 "developer",
                 "hostname",
                 "text_shaping",

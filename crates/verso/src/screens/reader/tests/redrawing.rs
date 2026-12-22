@@ -838,6 +838,73 @@ fn plain_page_turns_ask_for_a_swipe_in_their_direction() {
     remove_store("swipe");
 }
 
+/// Fast page turns: plain light pages of text turn with `Fast` and without
+/// the animation; everything else turns as with the setting off.
+#[test]
+fn only_plain_text_turns_are_fast() {
+    use RefreshMode::{Clean, Fast, Full, Page as Normal};
+    let theme = Theme::for_dpi(150);
+    let (mut r, _commands) = test_reader("fast-turns");
+    r.pages = 40;
+    r.layout = LayoutState::Idle { trying: false };
+    r.store = r.store.clone().with_page_animation(true);
+    r.settings.page_animation = true;
+    r.toc = vec![crate::document::TocEntry {
+        title: "Two".into(),
+        level: 1,
+        page: 20,
+        position: Position::default(),
+        y: None,
+    }]
+    .into();
+    place(&mut r, 5);
+    let start = Instant::now();
+    let mut now = start;
+    let mut turn = |r: &mut Reader, page: usize, images: bool, stepping: bool, dark: bool, after: u64| {
+        now += Duration::from_millis(after);
+        r.cache.insert(Arc::new(Page { images, ..(*test_page(1, page)).clone() }), (page, 0));
+        let (screen, mut forced, mut swipe) = (r.screen, vec![], None);
+        r.go_to(
+            page,
+            stepping,
+            &mut EventCx {
+                theme: &theme,
+                screen,
+                now,
+                toast: &mut None,
+                forced: &mut forced,
+                needs_redraw: &mut false,
+                swipe: &mut swipe,
+                battery: None,
+                dark,
+                l10n: L10n::default(),
+            },
+        );
+        assert_eq!(forced.len(), 1);
+        assert_eq!(forced[0].rect, screen);
+        (forced[0].mode, swipe.is_some())
+    };
+    let slow = 1000;
+    assert_eq!(turn(&mut r, 6, false, true, false, slow), (Normal, true), "setting off");
+    r.settings.fast_page_turns = true;
+    assert_eq!(turn(&mut r, 7, false, true, false, slow), (Fast, false));
+    assert_eq!(turn(&mut r, 6, false, true, false, 100), (Fast, false), "back, quickly");
+    assert_eq!(turn(&mut r, 7, true, true, false, slow), (Clean, false), "a page with pictures");
+    assert_eq!(turn(&mut r, 8, false, true, true, slow), (Normal, true), "dark mode");
+    assert_eq!(turn(&mut r, 19, false, false, false, slow), (Normal, false), "a jump");
+    assert_eq!(turn(&mut r, 20, false, true, false, slow), (Full, false), "a chapter start");
+    assert_eq!(turn(&mut r, 19, false, true, false, 100), (Fast, false));
+    assert_eq!(turn(&mut r, 20, false, true, false, 100), (Fast, false), "a chapter start while flipping");
+    r.overlay = Overlay::Text(Box::new(TextSheet::new(&theme, r.screen, &r.settings.typography, L10n::default())));
+    assert_eq!(turn(&mut r, 21, false, true, false, slow).0, Normal, "under a sheet");
+    // The page shown is about to be replaced: no clean-up for it.
+    assert!(!r.turning());
+    r.overlay = Overlay::None;
+    test_cx(&theme, |cx| r.go_to(30, true, cx));
+    assert!(r.turning());
+    remove_store("fast-turns");
+}
+
 #[test]
 fn slow_book_open_animates_dots_after_five_seconds_and_stops_on_page_or_error() {
     use crate::gfx::{Canvas, IconRenderer, TextRenderer};

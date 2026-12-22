@@ -5,7 +5,8 @@
 //! queued startup `Notice`s (rollback, what's new, untested model), `UsbPrompt`,
 //! `ExitPrompt` (only with Confirm before exiting on) and `Toast`. `fast_debt` queues areas last refreshed with
 //! `RefreshMode::Fast` (1-bit DU) for an automatic `Ui` pass once the finger
-//! lifts. Live orientation changes save screens via `prepare_orientation`, drop
+//! lifts, and `turn_debt` a page turned with it for a `Page` pass once the reader pauses.
+//! Live orientation changes save screens via `prepare_orientation`, drop
 //! the old stack so workers stop cleanly, and rebuild from `RelayoutState`.
 
 use std::time::{Duration, Instant};
@@ -17,6 +18,7 @@ use crate::platform::{
     Battery, DarkRefresh, DeviceInfo, Frontlight, KeyAction, KeyFrom, LightRange, Orientation, RefreshMode,
     SleepRefusal, StartupLight, TextInput, TurnDirection, Update,
 };
+use crate::reader::FAST_TURN_PAUSE;
 use crate::screens::prompts::{ExitChoice, ExitPrompt};
 use crate::screens::top_drawer::{DrawerWorker, TopDrawer};
 use crate::screens::untested::UntestedSheet;
@@ -97,6 +99,11 @@ pub struct App {
     /// Areas last refreshed with `Fast` (black and white only). They get a
     /// clean `Ui` refresh once the finger lifts, even if nothing changed.
     fast_debt: Vec<Rect>,
+    /// When a page turned with `Fast`, while the page on screen still owes its
+    /// clean-up: one full-screen `Page` refresh. The next frame that isn't
+    /// another fast turn pays it, whatever it is for (a menu, a closed book);
+    /// with no such frame, `turn_clean_up_due` asks for one.
+    turn_debt: Option<Instant>,
     /// The canvas a screen keeps (`keeps_canvas`) was drawn over by an
     /// overlay or the sleep screen, so it no longer shows the kept frame.
     kept_dirty: bool,
@@ -215,6 +222,7 @@ impl App {
             toast_touch_countdown: None,
             forced: Vec::new(),
             fast_debt: Vec::new(),
+            turn_debt: None,
             kept_dirty: false,
             screen_changed: false,
             screen_changes: 0,
@@ -684,6 +692,7 @@ impl App {
             // A full refresh also satisfies queued layout refreshes and press cleanup.
             self.forced.clear();
             self.fast_debt.clear();
+            self.turn_debt = None;
         }
         self.forced.push(Update { rect: self.canvas.bounds(), mode });
         self.needs_redraw = true;
@@ -703,6 +712,7 @@ impl App {
         }
         let bounds = self.canvas.bounds();
         self.pace_screen_flash(&mut forced, bounds);
+        let fast_turn = self.plan_turn(&mut forced, bounds);
         let keeps = self.stack.last().is_some_and(|s| s.keeps_canvas());
         let overlays = self.drawer.is_some()
             || !self.notices.is_empty()
@@ -731,7 +741,7 @@ impl App {
             .map(|u| u.mode)
             .max()
             .filter(|&mode| mode >= RefreshMode::Ui && forced.iter().all(|u| u.mode <= mode));
-        let sync_time = if bypass_mode.is_none() {
+        let sync_time = if bypass_mode.is_none() && !fast_turn {
             let sync_started = Instant::now();
             self.diff.sync_baseline(&self.canvas);
             sync_started.elapsed()
@@ -779,6 +789,15 @@ impl App {
             self.start_screenshot(shot);
         }
         let drawn = draw_started.elapsed();
+        if fast_turn {
+            // `Fast` shows only black and white (see `ui/damage.rs`). The
+            // clean-up draws the grays again.
+            self.canvas.binarize();
+            self.diff.mark_canvas_as_baseline();
+            self.turn_debt = Some(Instant::now());
+            log::trace!("frame: fast page turn, drawn in {:?}", draw_started.elapsed());
+            return vec![Update { rect: bounds, mode: RefreshMode::Fast }];
+        }
 
         let diff_started = Instant::now();
         // A known full-screen refresh already covers all changed pixels. Keep
@@ -802,6 +821,48 @@ impl App {
         self.remember_fast_debt(&updates);
         log::trace!("frame: drawn in {drawn:?}, diffed in {diffed:?}, {} update(s)", updates.len());
         updates
+    }
+
+    /// Whether this frame is a fast page turn: `forced` asks for the whole
+    /// screen at `Fast`, which nothing but the reader does. It then replaces
+    /// the weaker refreshes, whose areas the page's own clean-up covers. Under
+    /// a drawer or prompt, or beside a flash, the page comes in as usual.
+    /// Any other frame pays what the page on screen owes (`turn_debt`).
+    ///
+    /// Dark pages never come here. `Fast` leaves traces of the old text, and
+    /// on black the clean-up can't remove them: `GLKW16` doesn't drive pixels
+    /// that stay black, so they would show until a full flash.
+    fn plan_turn(&mut self, forced: &mut Vec<Update>, bounds: Rect) -> bool {
+        let debt = self.turn_debt.take();
+        let is_turn = |u: &Update| u.mode == RefreshMode::Fast && u.rect == bounds;
+        if forced.iter().any(is_turn) {
+            let covered = self.drawer.is_some()
+                || !self.notices.is_empty()
+                || self.usb_prompt.is_some()
+                || self.exit_prompt.is_some();
+            if !covered && !self.canvas.is_dark() && forced.iter().all(|u| u.mode <= RefreshMode::Ui) {
+                if let Some(shown) = debt {
+                    log::debug!("fast page turn: the page before was up {:?}, not cleaned up", shown.elapsed());
+                }
+                forced.clear();
+                self.fast_debt.clear();
+                return true;
+            }
+            forced.iter_mut().filter(|u| is_turn(u)).for_each(|u| u.mode = RefreshMode::Page);
+        }
+        if let Some(shown) = debt {
+            log::debug!("fast page turn: clean-up {:?} after the page came up", shown.elapsed());
+            forced.push(Update { rect: bounds, mode: RefreshMode::Page });
+        }
+        false
+    }
+
+    /// When the page a fast turn showed gets its clean-up if nothing else
+    /// happens. Not while a finger is down or a turn waits for its page: the
+    /// next turn would then have to wait for the panel to finish it.
+    fn turn_clean_up_due(&self) -> Option<Instant> {
+        let waits = self.touch_down || self.dark_pending.is_some() || self.stack.last().is_some_and(|s| s.turning());
+        self.turn_debt.filter(|_| !waits).map(|shown| shown + FAST_TURN_PAUSE)
     }
 
     /// Counts a screen opened or closed, or a list's page shown without a
@@ -1011,10 +1072,9 @@ impl App {
         let idle = self.stack.last().filter(|s| s.has_idle_work()).map(|_| Instant::now());
         let drawer = self.drawer.as_ref().and_then(TopDrawer::deadline);
         let dark = self.dark_pending.map(|(_, due)| due);
-        [screen, idle, drawer, self.toast.as_ref().map(|t| t.until), self.wake_cleanup, dark, self.screenshot_due]
-            .into_iter()
-            .flatten()
-            .min()
+        let toast = self.toast.as_ref().map(|t| t.until);
+        let turn = self.turn_clean_up_due();
+        [screen, idle, drawer, toast, self.wake_cleanup, dark, self.screenshot_due, turn].into_iter().flatten().min()
     }
 
     pub fn on_tick(&mut self, now: Instant) {
@@ -1038,6 +1098,8 @@ impl App {
             self.forced.push(Update { rect, mode: RefreshMode::Ui });
             self.needs_redraw = true;
         }
+        // The frame pays the debt (`plan_turn`).
+        self.needs_redraw |= self.turn_clean_up_due().is_some_and(|due| now >= due);
         // Fire before the toast expires, so the shot frame has neither
         // toast nor drawer.
         if self.screenshot_due.is_some_and(|due| now >= due) {
@@ -1395,6 +1457,15 @@ impl App {
         // `end_countdown` drops the pill too: `Instant` doesn't advance across
         // suspend, so it would otherwise linger after waking.
         self.end_countdown();
+        if self.turn_debt.is_some() {
+            // A transparent sleep picture shows the page around it, which is
+            // still black and white: draw it with its grays. The sleep
+            // screen's flash is its clean-up.
+            self.forced.clear();
+            self.needs_redraw = true;
+            self.frame();
+            self.turn_debt = None;
+        }
         if let Some((dark, _)) = self.dark_pending.take() {
             self.canvas.set_dark(dark);
         }

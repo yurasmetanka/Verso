@@ -792,6 +792,13 @@ pub fn restore_fb_rotate(value: u32) {
     let _ = value;
 }
 
+/// Switches off the driver's fast mode that fast page turns use (called by
+/// the launcher on crash cleanup; only on MediaTek Kindles).
+pub fn restore_fb_fast_mode() {
+    #[cfg(feature = "kindle")]
+    kindle::restore_fb_fast_mode();
+}
+
 /// Powers a Kobo's Wi-Fi chip on or off through ntx_io (`verso
 /// --wifi-chip`, for the Wi-Fi scripts). False when it failed or there is
 /// no such switch.
