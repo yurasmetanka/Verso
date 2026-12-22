@@ -87,6 +87,10 @@ if [ "${1:-}" = "--restore-fb-rotate" ]; then
     [ -n "${VERSO_TEST_KOBO:-}" ] && echo "${2:-}" >"${VERSO_FB_SYSFS}/rotate"
     exit 0
 fi
+if [ "${1:-}" = "--restore-fb-fast-mode" ]; then
+    echo "restore-fb-fast-mode ${2:-}" >>"${T}/calls"
+    exit 0
+fi
 if [ "${1:-}" = "--restore-fb-bpp" ]; then
     echo "restore-fb-bpp ${2:-}" >>"${T}/calls"
     [ -n "${VERSO_TEST_KOBO:-}" ] && echo "${2:-}" >"${VERSO_FB_SYSFS}/bits_per_pixel"
@@ -1305,6 +1309,16 @@ grep -q '^restore-fb-grayscale 1$' "${W}/calls" || fail "grayscale not restored:
 restore_line="$(grep -n '^restore-fb-grayscale 1$' "${W}/calls" | head -n 1 | cut -d: -f1)"
 cont_line="$(grep -n '^killall -CONT awesome$' "${W}/calls" | head -n 1 | cut -d: -f1)"
 [ "${restore_line}" -lt "${cont_line}" ] || fail "grayscale restored after awesome resumed"
+
+begin "fast page turns' driver mode left on"
+fresh
+echo 0 >"${W}/tmp/verso-fb-fast-mode"
+echo crash >"${W}/queue-0.1.0"
+launch
+runs_are "0.1.0"
+ui_restored_once
+absent "${W}/tmp/verso-fb-fast-mode"
+grep -q '^restore-fb-fast-mode 0$' "${W}/calls" || fail "fast mode not restored: $(cat "${W}/calls")"
 
 begin "framebuffer rotation left turned"
 fresh

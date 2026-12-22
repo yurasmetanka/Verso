@@ -336,6 +336,11 @@ pub trait Screen {
     fn on_background(&mut self, _cx: &mut EventCx) {}
     /// Called after pixels reach the platform, before waiting for input.
     fn after_present(&mut self) {}
+    /// True while a page turn waits for its page: the page on screen is about
+    /// to go, so it isn't cleaned up now (`App::turn_debt`).
+    fn turning(&self) -> bool {
+        false
+    }
     /// True once after a frame that showed a page turn (for the exit
     /// performance line).
     fn take_page_turn(&mut self) -> bool {
