@@ -731,6 +731,7 @@ visit_book() {
                 '' | 0) ;;
                 *) end_visit "not open after ${i}s, and the Kindle shows a message" ;;
             esac
+            [ "${app}" != "${READER_APP}" ] || end_visit "open after ${i}s, but with Home still in view"
             [ "${app}" = "${MAIN_APP}" ] || end_visit "not open after ${i}s, and another app is in front"
             : >"${AMAZON_FAILED}"
             return_to_verso "not open after ${i}s"

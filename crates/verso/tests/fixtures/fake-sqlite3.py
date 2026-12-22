@@ -23,7 +23,10 @@ db, sql = args
 
 busy = pathlib.Path(db + ".busy")
 if busy.exists() and int(busy.read_text()) > 0:
-    busy.write_text(str(int(busy.read_text()) - 1))
+    # Whole at any moment: a test may be reading it.
+    left = busy.with_suffix(".left")
+    left.write_text(str(int(busy.read_text()) - 1))
+    left.replace(busy)
     sys.exit("Error: in prepare, database is locked (5)")
 
 try:
