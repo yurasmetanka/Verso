@@ -35,6 +35,9 @@ use std::time::{Duration, Instant};
 /// folder can be.
 pub const FOLDER: &str = "/dev/null/amazon-books";
 
+/// What an Amazon book's library id starts with.
+const ID_PREFIX: &str = "amazon-";
+
 /// Smaller thumbnails are Amazon's placeholders.
 const MIN_THUMBNAIL: u64 = 4096;
 /// The most `sqlite3` may print: some 20 times a very large library.
@@ -64,6 +67,12 @@ pub fn is_amazon_book(path: &Path) -> bool {
     path.parent() == Some(Path::new(FOLDER))
 }
 
+/// `id` for the log, which never names an Amazon book: its id comes from its
+/// store key.
+pub fn log_id(id: &str) -> &str {
+    if id.starts_with(ID_PREFIX) { "an Amazon book" } else { id }
+}
+
 /// Whether the device's store books are Amazon's.
 pub fn is_store() -> bool {
     crate::platform::storage::store_books().is_some_and(|dir| dir == Path::new(FOLDER))
@@ -87,8 +96,8 @@ pub fn file_uri(path: &Path) -> String {
 /// Why the catalog gave no books.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Unread {
-    /// Amazon's software was writing to it, or Verso is closing: what the
-    /// library had stays.
+    /// Amazon's software was writing to it, it took too long, or Verso is
+    /// closing: what the library had stays.
     Busy,
     /// It isn't the catalog this version knows.
     Unusable(String),
@@ -128,8 +137,10 @@ impl Catalog {
 
     /// The downloaded, protected books, in a stable order. `previous` are the
     /// books known before, whose covers are kept. Waits a little for a busy
-    /// catalog; `stopped` ends that, and a running query, early.
+    /// catalog, but not once a query has run into the timeout; `stopped` ends
+    /// that, and a running query, early.
     pub fn read(&self, previous: &[Book], stopped: &impl Fn() -> bool) -> Result<Vec<Book>, Unread> {
+        let started = Instant::now();
         for attempt in 0..3 {
             if attempt > 0 {
                 let until = Instant::now() + self.pause;
@@ -137,7 +148,7 @@ impl Catalog {
                     std::thread::sleep(self.pause.min(Duration::from_millis(50)));
                 }
             }
-            if stopped() {
+            if stopped() || started.elapsed() >= self.timeout {
                 break;
             }
             match self.try_read(previous, stopped) {
@@ -219,7 +230,7 @@ impl Catalog {
                 gone += 1;
                 continue;
             };
-            let id = format!("amazon-{}", &format!("{:x}", Sha256::digest(&key))[..32]);
+            let id = format!("{ID_PREFIX}{}", &format!("{:x}", Sha256::digest(&key))[..32]);
             let creators = authors(&credits);
             let names: Vec<_> = creators.iter().map(|c| c.name.as_str()).collect();
             let (series, series_index) = series.get(&key).cloned().unwrap_or_default();
@@ -298,10 +309,7 @@ impl Catalog {
         let status = loop {
             match child.try_wait() {
                 Ok(Some(status)) => break Ok(status),
-                Ok(None) if stopped() => break Err(Unread::Busy),
-                Ok(None) if started.elapsed() >= self.timeout => {
-                    break Err(Unread::Unusable(format!("sqlite3 took over {} s", self.timeout.as_secs())));
-                }
+                Ok(None) if stopped() || started.elapsed() >= self.timeout => break Err(Unread::Busy),
                 Ok(None) => std::thread::sleep(Duration::from_millis(10)),
                 Err(e) => break Err(failed("can't wait for", e)),
             }

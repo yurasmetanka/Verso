@@ -139,22 +139,16 @@ if [ -f "${VISIT}" ]; then
         *) tr '\0' ' ' 2>/dev/null <"/proc/${listener}/cmdline" | grep -q lipc-wait-event && kill "${listener}" 2>/dev/null ;;
     esac
 fi
-# Back from a book that didn't open, the screen may still show Verso's last
-# page: if Verso can't start after all, Home must draw over it.
-give_up() {
-    [ "${1:-}" = amazon ] && lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
-    exit 1
-}
 # Don't fight another app for the screen, and don't start while asleep:
 # pausing and restoring the Kindle UI underneath them would mess up their state.
 if pidof reader.lua >/dev/null 2>&1; then
     log "KOReader is running; close it before starting Verso"
-    give_up "$@"
+    exit 1
 fi
 POWER_STATE="$(lipc-get-prop com.lab126.powerd state 2>/dev/null)"
 if [ "${POWER_STATE}" != "active" ]; then
     log "the Kindle isn't awake (power state: ${POWER_STATE}); not starting"
-    give_up "$@"
+    exit 1
 fi
 echo $$ >"${PIDFILE}"
 
@@ -367,9 +361,9 @@ restore_auto_light() {
 }
 
 # Gives everything back to the Kindle UI and brings up Home. With "book",
-# before visit_book, the note of Verso's own screens stays for the way back,
-# and Home is skipped when its app is in front already: it would only flash.
-# Over another app (KUAL) it's needed, as closing the book leads back there.
+# before visit_book, only the note of Verso's own screens stays, for the way
+# back. Home comes up then too, though it flashes before the book: it draws
+# over Verso's last page, which would stay if the book never opened.
 restore() {
     # Nothing may interrupt this.
     trap '' INT TERM HUP USR1 USR2
@@ -388,9 +382,7 @@ restore() {
         rm -f "${FB_DUMP}"
     fi
     [ "${PILLOW_DISABLED}" = yes ] && lipc-set-prop com.lab126.pillow disableEnablePillow enable
-    if [ "${1:-}" != book ] || [ "$(appmgrd activeApp)" != "${MAIN_APP}" ]; then
-        lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
-    fi
+    lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
     # After awesome is back, and not waiting, so Home doesn't wait for it.
     if [ -f "${STATUSBAR_MARKER}" ]; then
         start -n statusbar >/dev/null 2>>"${LOG}" || log "couldn't start Amazon's statusbar again"
@@ -653,15 +645,11 @@ at_home() {
     return 1
 }
 
-# Ends the visit and this launcher, leaving the Kindle UI as it is, or with
-# "home" bringing up Home over what Verso left on the screen.
+# Ends the visit and this launcher, leaving the Kindle UI as it is.
 end_visit() {
     log "Amazon book: $1; staying in the Kindle UI"
     [ -n "${LISTENER}" ] && kill "${LISTENER}" 2>/dev/null
-    if visiting; then
-        rm -f "${VISIT}" "${REOPEN}" "${AMAZON_FAILED}"
-        [ "${2:-}" = home ] && lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
-    fi
+    visiting && rm -f "${VISIT}" "${REOPEN}" "${AMAZON_FAILED}"
     exit 0
 }
 
@@ -671,18 +659,18 @@ return_to_verso() {
     kill "${LISTENER}" 2>/dev/null
     exec 4<&-
     state="$(lipc-get-prop com.lab126.powerd state 2>/dev/null)"
-    [ "${state}" = active ] || end_visit "the Kindle isn't awake (${state})" "$2"
+    [ "${state}" = active ] || end_visit "the Kindle isn't awake (${state})"
     # Not while a computer has the storage over USB.
-    [ -f "${APP_DIR}/verso.sh" ] || end_visit "Verso's files can't be reached" "$2"
+    [ -f "${APP_DIR}/verso.sh" ] || end_visit "Verso's files can't be reached"
     visiting || end_visit "another launch took over"
     rm -f "${VISIT}"
     exec "${VERSO_LAUNCHER_SHELL:-/bin/sh}" "${APP_DIR}/verso.sh" amazon
 }
 
 # Opens REQUEST in Amazon's reader and, once the book is closed, starts Verso
-# again. Runs after the whole restore: the Kindle UI has everything back and
-# this launcher holds no lock, so being killed at any point costs only the way
-# back to Verso. The wait can last for days: it sleeps in read until appmgrd
+# again. Runs after the whole restore: the Kindle UI has everything back, with
+# Home on the screen, and this launcher holds no lock, so being killed at any
+# point costs only the way back to Verso. The wait can last for days: it sleeps in read until appmgrd
 # has news, and leaves the storage alone, since USB may take it away.
 visit_book() {
     LOG="${VISIT_LOG}"
@@ -692,7 +680,7 @@ visit_book() {
     trap - INT TERM USR1 USR2
     visiting || end_visit "another launch took over"
     state="$(lipc-get-prop com.lab126.powerd state 2>/dev/null)"
-    [ "${state}" = active ] || end_visit "the Kindle isn't awake (${state})" home
+    [ "${state}" = active ] || end_visit "the Kindle isn't awake (${state})"
 
     # restore has only asked for them, and for Home, to start. A service that
     # stays down may be off for a reason of its own, so try the book anyway.
@@ -714,14 +702,16 @@ visit_book() {
     log "Amazon book: Kindle UI ready after ${i}s${down:+, except${down}}"
 
     # Listening before the book is asked for, so its closing can't be missed.
-    # Unlinked once open: when either side is gone, the other finds out.
+    # Unlinked once open: when either side is gone, the other finds out. Open
+    # both ways first (5), so neither side can block waiting for the other.
     rm -f "${VISIT_EVENTS}"
-    mkfifo "${VISIT_EVENTS}" || end_visit "couldn't listen to the Kindle UI" home
-    lipc-wait-event -m com.lab126.appmgrd '*' >"${VISIT_EVENTS}" &
+    mkfifo "${VISIT_EVENTS}" || end_visit "couldn't listen to the Kindle UI"
+    exec 5<>"${VISIT_EVENTS}"
+    lipc-wait-event -m com.lab126.appmgrd '*' >"${VISIT_EVENTS}" 5>&- &
     LISTENER=$!
     visiting || end_visit "another launch took over"
     echo "$$ ${LISTENER}" >"${VISIT}"
-    exec 4<"${VISIT_EVENTS}"
+    exec 4<"${VISIT_EVENTS}" 5>&-
     rm -f "${VISIT_EVENTS}"
 
     # The result says little: only the reader being in front counts.
@@ -739,7 +729,7 @@ visit_book() {
             esac
             [ "${app}" = "${MAIN_APP}" ] || end_visit "not open after ${i}s, and another app is in front"
             : >"${AMAZON_FAILED}"
-            return_to_verso "not open after ${i}s" home
+            return_to_verso "not open after ${i}s"
         fi
         sleep 1
         i=$((i + 1))

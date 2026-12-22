@@ -444,6 +444,7 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   change (`Action::Language`) is applied only in `App::prepare_rebuild`,
   which rebuilds every screen, as for the interface font. Decimals reach
   Fluent as text from `format::decimal` (Fluent prints a dot).
+- **Sort keys are built once** per index or sort change (`library::sort::Keys`).
 - **Amazon books are names, not files** (`library/amazon.rs`): protected, so
   Verso never opens one. Their paths are under a folder that can't exist, they
   have no `BookFormat`, and the real path (`metadata.amazon`) goes only to the

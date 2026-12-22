@@ -244,8 +244,8 @@ documents you sent to your Kindle aren't listed.
 
 These books are protected, so Verso can't show their pages. Tap one, and Verso
 closes and opens it in Amazon's reader. When you close the book and get back to
-the Kindle's Home or library, Verso starts again where you were. You may see the
-Kindle's Home for a moment in between.
+the Kindle's Home or library, Verso starts again where you were. You see the
+Kindle's Home for a moment before the book opens and after it closes.
 
 - Opening the Kindle's Settings, the store or a menu from the book doesn't bring
   Verso back, and neither does putting the Kindle to sleep.
@@ -254,6 +254,8 @@ Kindle's Home for a moment in between.
 - If the book doesn't open within about 20 seconds, Verso comes back and says
   so. If the Kindle shows a message of its own, such as for a loan that has
   ended, the Kindle's interface stays so that you can read it.
+- If Verso's SSH server is on, it stays on while you read the book. Turn it off
+  first if you want to connect the Kindle to a computer by USB meanwhile.
 - If the Kindle restarts while the book is open, Verso doesn't come back by
   itself. Start it as usual.
 - You can't mark, pin, move, rename or delete these books in Verso. Highlights,

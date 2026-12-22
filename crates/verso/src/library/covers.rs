@@ -99,6 +99,11 @@ impl CoverImage {
     }
 }
 
+/// `book`'s path for the log, which never names an Amazon book.
+fn log_path(book: &Book) -> std::path::Display<'_> {
+    if book.metadata.amazon.is_some() { Path::new("an Amazon book").display() } else { book.path.display() }
+}
+
 /// External cover file stamp for Markdown books with a `cover:` frontmatter
 /// path and for Amazon books, whose cover is Amazon's thumbnail file, so
 /// replacing or removing the cover image invalidates the cache key.
@@ -1063,9 +1068,9 @@ fn repair_with_key(
         Ok(image) => image,
         // A read that may pass (an EIO from a reconnecting share) stays
         // pending for the next pass rather than being remembered as no art.
-        Err(e) if transient(&e) => return Err(e.context(format!("reading {}", book.path.display()))),
+        Err(e) if transient(&e) => return Err(e.context(format!("reading {}", log_path(book)))),
         Err(e) => {
-            log::debug!("title cover for {}: {e:#}", book.path.display());
+            log::debug!("title cover for {}: {e:#}", log_path(book));
             return Ok(Cover::Unavailable(unavailable(&key)));
         }
     };

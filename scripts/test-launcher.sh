@@ -1726,6 +1726,12 @@ listener_gone() {
     ! kill -0 "$(cat "${W}/listener")" 2>/dev/null
 }
 
+# Home drew over Verso's last page once, before the book was asked for.
+home_before_book() {
+    [ "$(grep -o 'appmgrd start[^ ]*' "${W}/calls" | tr '\n' ' ')" = "appmgrd start appmgrd startView " ] ||
+        fail "${1:-}: not Home once, then the book: $(grep 'appmgrd start' "${W}/calls" | tr '\n' ';')"
+}
+
 came_back_with() {
     got="$(cat "${W}/came-back" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
     [ "${got}" = "$1" ] || fail "${2:-}: Verso came back with '${got}', expected '$1'"
@@ -1741,10 +1747,12 @@ visit_is_over
 absent "${W}/tmp/verso-amazon-visit.log"
 came_back_with reopen
 called "^lipc-set-prop com.lab126.appmgrd startView READER:1:${BOOK}\$"
-# Home comes only at the very end, and the book only once everything is back.
-[ "$(grep -c 'appmgrd start ' "${W}/calls")" = 1 ] || fail "Home was started on the way to or from the book"
+# The book is asked for only once everything is back, with Home drawn over
+# Verso's last page. On the way back Home isn't started, until the very end.
+[ "$(grep -c 'appmgrd start ' "${W}/calls")" = 2 ] || fail "Home was started on the way back"
 open_line="$(grep -n 'startView' "${W}/calls" | cut -d: -f1)"
-for want in "killall -CONT awesome" "killall -CONT volumd" "start -n kfxreader" "start -n statusbar" "lipc-wait-event -m"; do
+for want in "killall -CONT awesome" "killall -CONT volumd" "start -n kfxreader" "start -n statusbar" \
+    "lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home" "lipc-wait-event -m"; do
     line="$(grep -n -- "^${want}" "${W}/calls" | head -n 1 | cut -d: -f1)"
     [ "${line:-9999}" -lt "${open_line}" ] || fail "'${want}' didn't come before the book"
 done
@@ -1797,15 +1805,15 @@ echo 1 >"${W}/activeDialogCount"
 launch
 runs_are "0.1.0"
 ui_is_back "under a message"
-not_called 'appmgrd start '
+home_before_book
 visit_is_over
-# Asleep or locked by then: Home, over what Verso left on the screen.
+# Asleep or locked by then: the Kindle UI stays.
 book_ready ""
 printf 'active\nactive\nscreenSaver\n' >"${W}/prop-state"
 launch
 runs_are "0.1.0"
 ui_is_back "over a book that didn't open"
-[ "$(tail -n 1 "${W}/calls")" = "lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home" ] || fail "no Home at the end"
+home_before_book
 visit_is_over
 
 begin "Amazon book: asleep before it's asked for"
@@ -1824,15 +1832,6 @@ launch
 runs_are "0.1.0 0.1.0"
 called "^lipc-set-prop com.lab126.appmgrd start ${BOOK}\$"
 ui_is_back "after the trip"
-
-begin "Amazon book: Home first when Verso was started from another app"
-book_ready "${CLOSED}"
-echo com.mobileread.ixtab.kindlelauncher >"${W}/activeApp"
-launch
-runs_are "0.1.0 0.1.0"
-home_line="$(grep -n 'appmgrd start app' "${W}/calls" | head -n 1 | cut -d: -f1)"
-open_line="$(grep -n 'startView' "${W}/calls" | cut -d: -f1)"
-[ "${home_line}" -lt "${open_line}" ] || fail "the book would close to KUAL"
 
 begin "Amazon book: Settings, the store and sleep aren't closing it"
 book_ready ":"
@@ -1855,7 +1854,7 @@ echo com.lab126.booklet.reader >activeApp
 event appStateChange "${reader}"
 short'
 runs_are "0.1.0"
-not_called 'appmgrd start '
+home_before_book
 # From Settings on to the library, the book is closed for good.
 scene_now 'echo KPP_SETTINGS >activeView
 echo com.lab126.KPPMainApp >activeApp
@@ -1874,7 +1873,7 @@ ${CLOSED}"
 launch
 runs_are "0.1.0"
 ui_is_back "asleep"
-not_called 'appmgrd start '
+home_before_book
 visit_is_over
 # The next launch is a plain one, and takes in what the wait logged.
 rm -f "${W}/prop-state"
@@ -1925,9 +1924,10 @@ ui_is_back "without a listener"
 visit_is_over
 
 # The launcher killed at each of its commands from the moment Verso left for
-# the book. Once it has asked for the book, the Kindle UI must be whole
-# without help; before that, the next launch puts it right, as after any
-# killed launcher. That launch is a plain one, with nothing left of the trip.
+# the book. Once restore is through (volumd comes last), the Kindle UI must be
+# whole without help, with Home drawn; before that, the next launch puts it
+# right, as after any killed launcher. That launch is a plain one, with nothing
+# left of the trip.
 begin "Amazon book: launcher killed at every step"
 k=0
 while :; do
@@ -1938,8 +1938,9 @@ while :; do
     KILL_AT=""
     [ -f "${W}/killed" ] || break
     at="killed at ${k}, $(cut -c 1-60 "${W}/killed")"
-    if grep -q 'startView' "${W}/calls" && [ "$(grep -c 'disableEnablePillow disable' "${W}/calls")" = 1 ]; then
+    if grep -q 'killall -CONT volumd' "${W}/calls" && [ "$(grep -c 'disableEnablePillow disable' "${W}/calls")" = 1 ]; then
         ui_is_back "${at}, on the trip"
+        called 'appmgrd start app://com.lab126.booklet.home'
     fi
     : >"${W}/runs"
     rm -f "${W}/came-back" "${W}/scene"
