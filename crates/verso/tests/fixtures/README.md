@@ -76,6 +76,14 @@ zipped. prose.txt is UTF-8 English and russian.txt is windows-1251 Russian.
 The unzipped files are over 30 KB, the smallest crengine caches. Regenerate with
 `python3 scripts/gen-fb2-txt-fixtures.py`. Licensed with Verso.
 
+harbour.mobi and old.prc are original MOBI books. harbour.mobi is PalmDOC
+compressed UTF-8 English with an EXTH block (two authors, a cover), a contents
+index, a link by byte offset and an Exif JPEG; its text records end inside
+characters and carry trailing bytes. An empty record pads it over the 30 KB
+crengine needs to cache it. old.prc is stored windows-1252 French, with no
+EXTH block, index or pictures. Regenerate with
+`python3 scripts/gen-mobi-fixtures.py`. Licensed with Verso.
+
 rtl.epub is an original Arabic, Hebrew, Persian, and mixed RTL/English EPUB
 with `<html dir="rtl">`, vocalized Arabic and Hebrew, Persian ZWNJ compounds,
 an LTR epigraph, and enough text to trigger `.cr3` caching. Regenerate with

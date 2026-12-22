@@ -397,6 +397,9 @@ impl CreEngine {
         typography: Option<(&Typography, &PageLayout)>,
     ) -> Result<CreDocument> {
         let format = BookFormat::from_path(path);
+        // Every way in goes through here (the reader, pre-layout): crengine must
+        // never see a MOBI it can't read.
+        let title = if format == Some(BookFormat::Mobi) { crate::library::mobi::check(path)? } else { String::new() };
         let markdown =
             if format == Some(BookFormat::Markdown) { Some(crate::markdown::render_file(path)?) } else { None };
         let raw = unsafe { sys::verso_cre_new(layout.width as c_int, layout.height as c_int, self.dpi as c_int) };
@@ -477,6 +480,9 @@ impl CreEngine {
         };
         if loaded != 0 {
             bail!("could not open {}", path.display());
+        }
+        if !title.is_empty() {
+            doc.metadata = Some(Metadata { title, ..doc.metadata() });
         }
         self.set_fallback_language(&mut doc, language);
         doc.stats.load_ms = t.elapsed().as_millis() as u32;

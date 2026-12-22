@@ -1308,6 +1308,7 @@ fn many_formats_page_within_a_small_screen() {
         (BookFormat::Pdf, Access::Free),
         (BookFormat::Comic, Access::Free),
         (BookFormat::Fb2, Access::Free),
+        (BookFormat::Mobi, Access::Free),
         (BookFormat::Text, Access::Free),
         (BookFormat::Markdown, Access::Free),
         (BookFormat::Epub, Access::Sample),
@@ -1322,10 +1323,10 @@ fn many_formats_page_within_a_small_screen() {
         title: None,
     })
     .collect();
-    // The six formats are all Verso reads; a second set of duplicates
+    // The seven formats are all Verso reads; a second set of duplicates
     // (each bought/sampled again) would only dedup away, so the
-    // column is the six full formats plus the sample: seven buttons.
-    assert_eq!(acquisitions.len(), 7);
+    // column is the seven full formats plus the sample: eight buttons.
+    assert_eq!(acquisitions.len(), 8);
     let entry = Entry {
         id: "b1".into(),
         title: "The Book".into(),
@@ -1340,14 +1341,14 @@ fn many_formats_page_within_a_small_screen() {
     let mut sheet = BookSheet::new(&t, small, &entry, "home", &DlStatus::default(), None, false, l10n);
     sheet.place(&t, l10n);
     let content = sheet.sheet.content(&t);
-    assert!(sheet.pager_row.is_some(), "seven buttons page on a small screen");
+    assert!(sheet.pager_row.is_some(), "eight buttons page on a small screen");
     assert!(sheet.buttons_rect.y >= content.y, "the column starts inside the sheet, not above it");
     assert!(sheet.note_rect.y >= content.y, "the note stands inside the sheet");
     assert!(sheet.text_rect.h >= t.row, "the text keeps a strip");
     let first_page: Vec<usize> = sheet.format_buttons.iter().map(|(_, a)| *a).collect();
     assert!(!first_page.is_empty() && first_page.contains(&0), "EPUB leads the first page");
-    // Page through every page: together they reach all seven buttons.
-    let pages = (7 + first_page.len() - 1) / first_page.len();
+    // Page through every page: together they reach all eight buttons.
+    let pages = (8 + first_page.len() - 1) / first_page.len();
     let mut reached: Vec<usize> = first_page.clone();
     for _ in 1..pages {
         let next = sheet.pager_row.as_ref().map(|(_, n)| n.rect()).expect("the pager row is placed");
@@ -1359,7 +1360,7 @@ fn many_formats_page_within_a_small_screen() {
         reached.extend(sheet.format_buttons.iter().map(|(_, a)| *a));
     }
     reached.sort_unstable();
-    assert_eq!(reached, [0, 1, 2, 3, 4, 5, 6], "every format (and the sample) is reachable by paging");
+    assert_eq!(reached, [0, 1, 2, 3, 4, 5, 6, 7], "every format (and the sample) is reachable by paging");
     assert!(
         sheet.buttons_rect.y >= content.y && sheet.buttons_rect.bottom() <= content.bottom(),
         "the column stays in the sheet"

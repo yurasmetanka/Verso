@@ -187,8 +187,8 @@ reset can't be undone. Reading starts counting again the next time you read.
 
 Verso looks for books in the folders chosen during setup (or
 `/mnt/us/documents` if you skipped it). It searches these folders and all
-their subfolders for `.epub`, `.fb2`, `.fbz`, `.fb2.zip`, `.pdf`, `.cbz`,
-`.cbt`, `.md`, `.markdown` and `.txt` files, skipping hidden files, `.sdr`
+their subfolders for `.epub`, `.fb2`, `.fbz`, `.fb2.zip`, `.mobi`, `.prc`,
+`.pdf`, `.cbz`, `.cbt`, `.md`, `.markdown` and `.txt` files, skipping hidden files, `.sdr`
 folders and symlinks. When a library folder is the whole Kindle storage, Verso
 also skips the folders of apps that live there (`extensions`, `koreader`,
 `verso`, `system`, `fonts` and a few more) so their files never show up as
@@ -418,12 +418,14 @@ Verso reads these formats:
 - **PDF** (`.pdf`)
 - **CBZ and CBT comics** (`.cbz`, `.cbt`)
 - **FB2** (`.fb2`, and zipped as `.fbz` or `.fb2.zip`)
+- **MOBI** (`.mobi`, `.prc`), the older Kindle format
 - **Text** (`.txt`)
 - **Markdown** (`.md`, `.markdown`): CommonMark, with GFM tables,
   strikethrough, task lists and footnotes
 
-Books must be free of DRM. A DRM-protected EPUB shows a notice instead of
-opening. Amazon's AZW3, KFX and MOBI books aren't supported.
+Books must be free of DRM. A DRM-protected EPUB or MOBI shows a notice instead
+of opening. Amazon's newer formats, AZW3 (also called KF8) and KFX, aren't
+supported.
 
 - **PDFs** support **Contents**, **Search** and page **Bookmarks**. You can't
   select text or look words up in a PDF yet. A PDF or comic that is
@@ -440,6 +442,14 @@ opening. Amazon's AZW3, KFX and MOBI books aren't supported.
 - **FB2 books** show the title, authors, series, genres, synopsis, cover and
   language from the book's own description. Footnotes open as in an EPUB. A
   book in `windows-1251` or another common encoding reads correctly.
+- **MOBI books** show the title, authors, synopsis, cover and language from the
+  book. Contents, links, pictures, search, highlights, the dictionary and text
+  settings work as in an EPUB. A MOBI without a contents list gets one from its
+  headings.
+- **MOBI files that don't open:** some files named `.mobi` hold only the newer
+  KF8 format, and some use a compression called HUFF/CDIC. Verso can't read
+  either kind. It lists them in the Library and shows a notice when you open
+  them. Convert them to EPUB, for example with calibre, to read them.
 - **Text files** have the file name as their title and a plain title-card
   cover. Verso detects the language from the text, so hyphenation and
   dictionaries match it. Verso lays the text out itself, so line breaks in the
@@ -1155,7 +1165,7 @@ again afterwards (right away when Automatic Wi-Fi is off, or after 90 seconds
 when it's on). Transfer stops when you tap **Done**, when the Kindle sleeps,
 when you exit to connect over USB, or after 10 minutes without activity.
 
-- **Books:** drag and drop EPUB, FB2, PDF, CBZ, CBT, Markdown or text files
+- **Books:** drag and drop EPUB, FB2, MOBI, PDF, CBZ, CBT, Markdown or text files
   into any folder, or make a new one with **+ New folder**. The library folder with the
   most books is chosen for you to start with. A plain FB2 or a text file can
   be at most 256 MB, and a text file the Library would hide (see **Text files**
@@ -1828,6 +1838,7 @@ read through the text file before sharing it publicly.
   KOReader progress for text files. FB2 books are matched like EPUBs.
 - **PDFs and comics:** PDFs don't support text selection, highlights or
   dictionary lookup.
+- **MOBI and progress sync:** progress sync with a server skips MOBI books.
 - **Comic panels:** Verso finds panels by the blank gutters between them. When
   art or a speech balloon crosses a gutter, or the gutters are slanted, panels
   can be joined into one larger step, or the page shows whole. A landscape
