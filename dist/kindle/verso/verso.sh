@@ -701,25 +701,29 @@ visit_book() {
     done
     log "Amazon book: Kindle UI ready after ${i}s${down:+, except${down}}"
 
-    # Listening before the book is asked for, so its closing can't be missed.
-    # Unlinked once open: when either side is gone, the other finds out. Open
-    # both ways first (5), so neither side can block waiting for the other.
+    # Listening from before the book is asked for: it takes seconds to open.
+    # Unlinked once open: when either side is gone, the other finds out. This
+    # launcher opens both ends, through one that never blocks (5), and hands
+    # the listener its own (6): opening by name there could come too late.
     rm -f "${VISIT_EVENTS}"
     mkfifo "${VISIT_EVENTS}" || end_visit "couldn't listen to the Kindle UI"
     exec 5<>"${VISIT_EVENTS}"
-    lipc-wait-event -m com.lab126.appmgrd '*' >"${VISIT_EVENTS}" 5>&- &
+    exec 4<"${VISIT_EVENTS}" 6>"${VISIT_EVENTS}"
+    exec 5>&-
+    rm -f "${VISIT_EVENTS}"
+    lipc-wait-event -m com.lab126.appmgrd '*' >&6 4<&- 6>&- &
     LISTENER=$!
+    exec 6>&-
     visiting || end_visit "another launch took over"
     echo "$$ ${LISTENER}" >"${VISIT}"
-    exec 4<"${VISIT_EVENTS}" 5>&-
-    rm -f "${VISIT_EVENTS}"
 
-    # The result says little: only the reader being in front counts.
+    # The result says little: only the reader being in front counts, and Home
+    # being out of view, or its events from just before would end the visit.
     lipc-set-prop com.lab126.appmgrd startView "READER:1:${REQUEST}" ||
         lipc-set-prop com.lab126.appmgrd start "${REQUEST}" || true
     REQUEST=""
     i=0
-    while app="$(appmgrd activeApp)"; [ "${app}" != "${READER_APP}" ]; do
+    while app="$(appmgrd activeApp)"; [ "${app}" != "${READER_APP}" ] || at_home; do
         if [ "${i}" -ge "${OPEN_TIMEOUT}" ]; then
             # A message of Amazon's (a loan that has ended) is for the reader.
             dialogs="$(lipc-get-prop com.lab126.winmgr activeDialogCount 2>/dev/null)"

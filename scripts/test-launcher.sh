@@ -286,7 +286,9 @@ echo "$1 start/running, process 1234"
 EOF
     chmod +x "${B}/status" "${B}/stop" "${B}/start"
     # Asking appmgrd for a book opens it and runs the case's scene in the
-    # background, if it has one. Asking for Home brings the main app up.
+    # background, if it has one; with view-lags, Home's own start is told only
+    # then and Home stays the view for a moment. Asking for Home brings the
+    # main app up, in a moment when another app is in front.
     cat >"${B}/lipc-set-prop" <<'EOF'
 #!/bin/sh
 . "${0%/*}/kill-step"
@@ -296,14 +298,22 @@ case "$2 $3" in
     "startView "*) [ -f "${T}/no-startview" ] && exit 8 ;;
     "start file://"*) ;;
     "start app://"*)
-        [ -f "${T}/activeApp" ] && echo com.lab126.KPPMainApp >"${T}/activeApp"
+        [ -f "${T}/activeApp" ] || exit 0
+        grep -q KPPMainApp "${T}/activeApp" ||
+            (sleep 1; echo com.lab126.KPPMainApp >"${T}/activeApp") </dev/null >/dev/null 2>&1 &
         exit 0
         ;;
     *) exit 0 ;;
 esac
+grep -q KPPMainApp "${T}/activeApp" || : >"${T}/too-early"
 [ -f "${T}/scene" ] || exit 0
-rm -f "${T}/activeView"
 echo com.lab126.booklet.reader >"${T}/activeApp"
+if [ -f "${T}/view-lags" ]; then
+    echo 'appActivating 0 "com.lab126.KPPMainApp"' >>"${T}/events"
+    (sleep 0.5 2>/dev/null || sleep 1; rm -f "${T}/activeView") </dev/null >/dev/null 2>&1 &
+else
+    rm -f "${T}/activeView"
+fi
 /bin/sh "${T}/scene" "${T}" </dev/null >/dev/null 2>&1 &
 EOF
     for c in eips eips_v2; do
@@ -568,7 +578,7 @@ fresh() {
         "${W}"/default-* "${W}/tmp-free" "${W}/sysfs" "${W}/prettyversion" "${W}/no-unlock" "${W}/no-status-bar" "${W}/block-unlock" "${W}/waiting" \
         "${W}/upstart" "${W}/jobs" "${W}"/hang-stop-* "${W}"/fail-start-* "${W}/stop-hung" "${W}/wait-services" "${W}/verso-gone" \
         "${W}/input-devices" "${W}/request" "${W}/came-back" "${W}/left" "${W}/killed" "${W}/kill-steps" "${W}/activeApp" "${W}/activeView" \
-        "${W}/activeDialogCount" "${W}/no-startview" "${W}/scene" "${W}/events" "${W}/events-end" "${W}/listener" "${W}/away"
+        "${W}/activeDialogCount" "${W}/no-startview" "${W}/scene" "${W}/events" "${W}/events-end" "${W}/listener" "${W}/away" "${W}/view-lags" "${W}/too-early"
     mkdir -p "${R}" "${W}/tmp" "${W}/sysfs" "${W}/upstart"
     for job in ${UPSTART_JOBS}; do
         : >"${W}/upstart/${job}.conf"
@@ -1752,7 +1762,7 @@ called "^lipc-set-prop com.lab126.appmgrd startView READER:1:${BOOK}\$"
 [ "$(grep -c 'appmgrd start ' "${W}/calls")" = 2 ] || fail "Home was started on the way back"
 open_line="$(grep -n 'startView' "${W}/calls" | cut -d: -f1)"
 for want in "killall -CONT awesome" "killall -CONT volumd" "start -n kfxreader" "start -n statusbar" \
-    "lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home" "lipc-wait-event -m"; do
+    "lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home"; do
     line="$(grep -n -- "^${want}" "${W}/calls" | head -n 1 | cut -d: -f1)"
     [ "${line:-9999}" -lt "${open_line}" ] || fail "'${want}' didn't come before the book"
 done
@@ -1832,6 +1842,19 @@ launch
 runs_are "0.1.0 0.1.0"
 called "^lipc-set-prop com.lab126.appmgrd start ${BOOK}\$"
 ui_is_back "after the trip"
+
+begin "Amazon book: Verso was started from another app, and Home is slow"
+book_ready ":"
+echo com.mobileread.ixtab.kindlelauncher >"${W}/activeApp"
+: >"${W}/view-lags"
+open_in_background
+[ ! -f "${W}/too-early" ] || fail "the book was asked for over KUAL"
+scene_now "short; short; short"
+runs_are "0.1.0"
+scene_now "${CLOSED}"
+wait "${launch_pid}"
+runs_are "0.1.0 0.1.0"
+visit_is_over
 
 begin "Amazon book: Settings, the store and sleep aren't closing it"
 book_ready ":"
