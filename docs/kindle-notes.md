@@ -211,8 +211,8 @@ stops its background upstart jobs, but leaves `cvm` and `KPPMainApp` running:
   `KPP_LIBRARY` from Settings. `historyChange` events can hold the book's path.
 - **Visiting Amazon's reader (exit `90`; launcher tests only, the whole trip is
   to verify on a device):** the launcher restores the Kindle UI completely,
-  gives up its lock, opens the book and sleeps on `lipc-wait-event -m` events. A
-  first `appActivating` with Home or the library in view starts Verso again.
+  gives up its lock, opens the book and sleeps on `lipc-wait-event -m` events. Once
+  the main app is in front with Home or the library in view, Verso starts again.
   `/tmp/verso-amazon-visit` names the waiting launcher: any other launch removes
   it, which calls the wait off. It holds nothing on `/mnt/us`, so USB works.
   Where `activeView` or `KPPMainApp` doesn't exist, the Kindle UI just stays.
