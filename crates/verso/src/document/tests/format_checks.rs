@@ -215,6 +215,55 @@ pub(super) fn kfx_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::p
     Ok(())
 }
 
+/// A big book reopens with its saved layout without being read whole: the
+/// pictures in the middle of an EPUB aren't looked at, while a chapter changed
+/// to one of the same length is noticed. Plain text has no index that would
+/// tell, so a change anywhere in it is.
+pub(super) fn big_file_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::FileExt;
+    const PADDING: usize = 5 << 20;
+    let dir = tempfile::tempdir()?;
+    let cached = |path: &std::path::Path| -> Result<bool> {
+        let mut doc = engine.open(path, layout, None)?;
+        doc.save_cache()?;
+        Ok(doc.stats.layout_cached)
+    };
+
+    let book = dir.path().join("big.epub");
+    // The second chapter starts past the part read at the start of the file.
+    let write = |second: String| -> Result<u64> {
+        write_sections_epub(&book, &[format!("<p>One.</p><!--{}-->", "x".repeat(300_000)), second]);
+        let mut out = zip::ZipWriter::new_append(std::fs::File::options().read(true).write(true).open(&book)?)?;
+        let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        out.start_file("pictures.bin", options)?;
+        out.write_all(&vec![0; PADDING])?;
+        out.finish()?;
+        Ok(std::fs::metadata(&book)?.len())
+    };
+    let size = write(chapter(1, 40))?;
+    assert!(!cached(&book)?);
+    std::fs::File::options().write(true).open(&book)?.write_all_at(b"y", size / 2)?;
+    assert!(cached(&book)?, "the middle of a big EPUB isn't read");
+    assert_eq!(write(chapter(1, 40).replacen("river", "rover", 1))?, size);
+    assert!(!cached(&book)?, "a chapter of the same length is a change");
+
+    let text = dir.path().join("big.fb2");
+    let body = chapter(1, 40).replace("<h1>", "<p>").replace("</h1>", "</p>");
+    let padding = "x".repeat(PADDING);
+    std::fs::write(
+        &text,
+        format!(
+            r#"<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body><section>{body}</section><!--{padding}--></body></FictionBook>"#
+        ),
+    )?;
+    assert!(!cached(&text)?);
+    assert!(cached(&text)?);
+    std::fs::File::options().write(true).open(&text)?.write_all_at(b"y", PADDING as u64 / 2)?;
+    assert!(!cached(&text)?, "plain text is compared whole");
+    Ok(())
+}
+
 /// FB2 (plain and zipped) and TXT open through crengine: contents from
 /// FB2 sections, notes as footnotes, the text's encoding, hyphenation in
 /// the fallback language, positions and the `.cr3` cache.

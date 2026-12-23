@@ -1588,6 +1588,27 @@ const CRENGINE_FIXES: &[(&str, &str, &str)] = &[
         "/// update page numbers for items\nvoid LVDocView::updatePageNumbers(LVTocItem * item) {\n\tif (!item->getXPointer().isNull()) {\n\t\tlvPoint p = item->getXPointer().toPoint();\n\t\tint y = p.y;\n\t\tint h = GetFullHeight();\n\t\tint page = getBookmarkPage(item->_position);\n\t\tif (page >= 0 && page < getPageCount())\n\t\t\titem->_page = page;\n\t\telse\n\t\t\titem->_page = -1;\n\t\tif (y >= 0 && y < h && h > 0)\n\t\t\titem->_percent = (int) ((lInt64) y * 10000 / h); // % * 100\n\t\telse\n\t\t\titem->_percent = -1;\n\t} else {\n\t\t//CRLog::error(\"Page position is not found for path %s\", LCSTR(item->getPath()) );\n\t\t// unknown position\n                // Don't update _page of root toc item, as it carries the alternative TOC flag\n                if (item->_level > 0)\n                    item->_page = -1;\n\t\t// And have its _percent carries the number of visible page numbers\n\t\t// with which toc item pages have been computed\n\t\titem->_percent = - getVisiblePageNumberCount(); // (as a negative number to make sure it's not used as %)\n\t}\n\tfor (int i = 0; i < item->getChildCount(); i++) {\n\t\tupdatePageNumbers(item->getChild(i));\n\t}\n}",
         "/// update page numbers for items\nvoid LVDocView::updatePageNumbers(LVTocItem * item) {\n\tupdatePageNumber(item);\n\tfor (int i = 0; i < item->getChildCount(); i++) {\n\t\tupdatePageNumbers(item->getChild(i));\n\t}\n}\n\n/// Verso: one item's page, without its children. Resolves the item's\n/// position once (getBookmarkPage() resolved it a second time).\nvoid LVDocView::updatePageNumber(LVTocItem * item) {\n\tif (!item->getXPointer().isNull()) {\n\t\tlvPoint p = item->getXPointer().toPoint();\n\t\tint y = p.y;\n\t\tint h = GetFullHeight();\n\t\tint page = y < 0 ? 0 : getExternalPageNumber(m_pages.FindNearestPage(y, 0));\n\t\tif (page >= 0 && page < getPageCount())\n\t\t\titem->_page = page;\n\t\telse\n\t\t\titem->_page = -1;\n\t\tif (y >= 0 && y < h && h > 0)\n\t\t\titem->_percent = (int) ((lInt64) y * 10000 / h); // % * 100\n\t\telse\n\t\t\titem->_percent = -1;\n\t} else {\n\t\t// Don't update _page of root toc item, as it carries the alternative TOC flag\n\t\tif (item->_level > 0)\n\t\t\titem->_page = -1;\n\t\t// And have its _percent carries the number of visible page numbers\n\t\t// with which toc item pages have been computed\n\t\titem->_percent = - getVisiblePageNumberCount(); // (as a negative number to make sure it's not used as %)\n\t}\n}",
     ),
+    // Every open, a cached one too, read the whole file for the CRC that names
+    // its saved layout: 12 s for a 150 MB book on the Kindle. A big book is
+    // known by the parts that change with it instead. Up to 4 MB the CRC stays
+    // the file's, so layouts saved before this are still found. The rule for
+    // KFX is in `Kfx::fingerprint`.
+    (
+        "crengine/src/lvdocview.cpp",
+        "/// load document from file\nbool LVDocView::LoadDocument(const lChar32 * fname, bool metadataOnly) {",
+        "/// Verso: the number that names a book's saved layout. Over 4 MB, a ZIP or a\n/// PalmDB (MOBI) is known by its size, first and last 256 KB, which hold its\n/// index; other files have none, so they are read whole.\nstatic lUInt32 versoFileCrc( LVStreamRef stream )\n{\n    const lvsize_t WHOLE = 4 << 20;\n    const int PART = 256 << 10;\n    lvsize_t size = stream->GetSize();\n    if ( size <= WHOLE )\n        return stream->getcrc32();\n    lvpos_t savepos = stream->GetPos();\n    LVArray<lUInt8> buf( PART, 0 );\n    lvsize_t head = 0, tail = 0;\n    stream->SetPos( 0 );\n    stream->Read( buf.get(), PART, &head );\n    bool indexed = head == (lvsize_t)PART\n        && ( !memcmp( buf.get(), \"PK\\x03\\x04\", 4 ) || !memcmp( buf.get() + 60, \"BOOKMOBI\", 8 ) );\n    lUInt32 crc = 0;\n    if ( indexed ) {\n        lUInt64 bytes = size;\n        crc = lStr_crc32( crc, &bytes, sizeof(bytes) );\n        crc = lStr_crc32( crc, buf.get(), PART );\n        stream->SetPos( size - PART );\n        stream->Read( buf.get(), PART, &tail );\n        crc = lStr_crc32( crc, buf.get(), PART );\n    }\n    stream->SetPos( savepos );\n    return tail == (lvsize_t)PART ? crc : stream->getcrc32();\n}\n\n/// load document from file\nbool LVDocView::LoadDocument(const lChar32 * fname, bool metadataOnly) {",
+    ),
+    (
+        "crengine/src/lvdocview.cpp",
+        "\t\t\t(int) stream->GetSize()));\n\tif (!metadataOnly)\n\t\tm_doc_props->setHex(DOC_PROP_FILE_CRC32, stream->getcrc32());",
+        "\t\t\t(int) stream->GetSize()));\n\tif (!metadataOnly)\n\t\tm_doc_props->setHex(DOC_PROP_FILE_CRC32, versoFileCrc(stream));",
+    ),
+    // Only a debug message used this CRC.
+    (
+        "crengine/src/lvdocview.cpp",
+        "\t\tlUInt32 crc = 0;\n        m_stream->getcrc32(crc);\n\t\tCRLog::debug(\"Check whether document %s crc %08x exists in cache\",\n\t\t\t\tUnicodeToUtf8(fn).c_str(), crc);\n",
+        "\t\tCRLog::debug(\"Check whether document %s exists in cache\",\n\t\t\t\tUnicodeToUtf8(fn).c_str());\n",
+    ),
     // MOBI (pdbfmt.cpp). The text's record count is in the header; the first
     // record that isn't text, which crengine used, can point past padding or
     // indexes, or past the end of the file.
