@@ -1,7 +1,7 @@
 # Verso
 
 A fast, modern e-reader for jailbroken Kindles, written in Rust. It reads
-EPUB, FB2, MOBI, PDF, CBZ/CBT comics, Markdown and plain text.
+EPUB, FB2, MOBI, KFX, PDF, CBZ/CBT comics, Markdown and plain text.
 
 **Website:** [verso-reader.app](https://verso-reader.app)
 
@@ -38,8 +38,9 @@ required), pausing Amazon's UI while you read and restoring it cleanly on exit.
 **Verso focuses on reading books well:**
 
 - **Formats:** DRM-free EPUB (2 and 3), FB2 (also zipped), MOBI (the older
-  Kindle format), manga and comics in MOBI and AZW3, PDF (with automatic margin crop and Page · Width · Columns
-  views), CBZ/CBT comics, Markdown and plain text.
+  Kindle format), manga and comics in MOBI and AZW3, KFX (Amazon's current
+  format), PDF (with automatic margin crop and Page · Width · Columns views),
+  CBZ/CBT comics, Markdown and plain text.
 - **Fast, clean reading:** crengine EPUB layout with bundled Literata, the
   Kindle's built-in fonts and `/mnt/us/fonts`, live typography previews,
   customisable top and bottom bars, footnotes, full-text book search,

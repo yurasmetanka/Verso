@@ -33,8 +33,8 @@ fn sleep_pictures_show_their_background_through_see_through_pixels() {
             // Pixel 0 see-through, pixel 1 half a 100 gray (50 on black), the rest opaque 100.
             let mut image = image::GrayImage::from_pixel(width, height, image::Luma([100]));
             let mut alpha = image::GrayImage::from_pixel(width, height, image::Luma([255]));
-            image.as_mut()[..2].copy_from_slice(&[0, 50]);
-            alpha.as_mut()[..2].copy_from_slice(&[0, 128]);
+            (*image)[..2].copy_from_slice(&[0, 50]);
+            (*alpha)[..2].copy_from_slice(&[0, 128]);
             let image = crate::library::covers::CoverImage::Gray(image);
             Some(SleepArt::Picture(crate::library::sleep::Picture { image, alpha: Some(alpha) }, self.0))
         }

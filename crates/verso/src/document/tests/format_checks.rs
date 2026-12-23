@@ -1,5 +1,5 @@
-//! Format checks for the book test: EPUBs without a mimetype, MOBI, FB2 and
-//! TXT, and Markdown.
+//! Format checks for the book test: EPUBs without a mimetype, MOBI, KFX, FB2
+//! and TXT, and Markdown.
 
 use super::*;
 
@@ -102,6 +102,116 @@ pub(super) fn mobi_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::
     std::fs::write(&path, protected)?;
     let refused = engine.open(&path, layout, None).err().expect("DRM is refused");
     assert_eq!(refused.to_string(), crate::library::epub::DRM_MESSAGE);
+    Ok(())
+}
+
+/// A chapter's own styles all count however long they are, also in a new
+/// layout of the saved book. KFX chapters carry theirs this way.
+pub(super) fn long_style_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
+    use std::io::Write;
+    let dir = tempfile::tempdir()?;
+    let bigger = Layout { font_size: layout.font_size * 3 / 2, ..layout.clone() };
+    let book = |name: &str, filler: usize| -> Result<_> {
+        let path = dir.path().join(name);
+        let mut out = zip::ZipWriter::new(std::fs::File::create(&path)?);
+        // Stored, and long enough: small files get no saved layout.
+        let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        let rules: String =
+            (0..filler).map(|n| format!(".unused{n:05} {{ margin-left: 1em; text-indent: 0 }}\n")).collect();
+        let text = "<p class=\"large\">The keeper climbed to the gallery.</p>".repeat(1500);
+        for (name, data) in [
+            ("mimetype", "application/epub+zip".to_owned()),
+            ("META-INF/container.xml", "<container xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"b.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>".to_owned()),
+            ("b.opf", "<package xmlns=\"http://www.idpf.org/2007/opf\"><metadata/><manifest><item id=\"c\" href=\"c.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"c\"/></spine></package>".to_owned()),
+            ("c.xhtml", format!("<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><style>{rules}.large {{ font-size: 3em }}</style></head><body>{text}</body></html>")),
+        ] {
+            out.start_file(name, options)?;
+            out.write_all(data.as_bytes())?;
+        }
+        out.finish()?;
+        let first = engine.open(&path, layout, None)?.page_count();
+        assert!(engine.open(&path, layout, None)?.stats.layout_cached);
+        Ok((first, engine.open(&path, &bigger, None)?.page_count()))
+    };
+    let short = book("short.epub", 0)?;
+    assert!(short.0 > 3, "{short:?}");
+    assert_eq!(book("long.epub", 2000)?, short, "100,000 bytes of other styles change nothing");
+    Ok(())
+}
+
+/// KFX through crengine, translated in memory: contents, links, notes,
+/// pictures, search, highlights and positions. The saved layout is found
+/// again without a translation, and still takes new text settings.
+pub(super) fn kfx_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::path::Path) -> Result<()> {
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let second = std::time::Duration::from_secs(1);
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("lantern.kfx");
+    std::fs::copy(fixtures.join("lantern.kfx"), &path)?;
+    let mut doc = engine.open(&path, layout, None)?;
+    assert_eq!(doc.metadata().title, "The Lantern Keeper & Other Lights");
+    let toc: Vec<_> = doc.toc()?.into_iter().map(|e| (e.level, e.title, e.page)).collect();
+    let titles: Vec<_> = toc.iter().map(|(level, title, _)| (*level, title.as_str())).collect();
+    assert_eq!(titles, [(1, "The First Evening"), (1, "The Lamp Room"), (2, "A Letter")]);
+    let (first, lamp_room) = (toc[0].2, toc[1].2);
+    assert_eq!(doc.page_images(0).len(), 1, "the cover");
+    let links: Vec<_> = doc.page_links(first).iter().map(|(id, _)| *id).collect();
+    let note = doc.link(first, links[0])?.expect("a note link leads somewhere");
+    assert!(note.note.is_some_and(|n| n.html.contains("zephyrine")), "it opens as a note");
+    let ending = doc.link(first, links[1])?.expect("a link to a later chapter leads somewhere");
+    doc.go_to_position(&ending.target)?;
+    assert!(doc.page_opening(10_000)?.text.contains("It ends here."));
+    let image = doc.image(lamp_room, 0, crate::gfx::ColorMode::Gray8)?;
+    assert_eq!((image.width, image.height), (160, 96), "a picture read from the KFX itself");
+    assert_eq!(search_all(&mut doc, "café opened — quietly", second).0.len(), 150);
+    let hits = search_all(&mut doc, "no place in any story", second).0;
+    assert_eq!((hits.len(), hits[0].page), (1, doc.page_count() - 1), "text no story shows comes last");
+    doc.annotation_clear();
+    assert!(doc.annotation_check(&hits[0].range, "no place in any story")?);
+
+    doc.go_to_page(5);
+    let position = doc.position()?;
+    let count = doc.page_count();
+    drop(doc);
+    let cached = || {
+        let names = std::fs::read_dir(cache_dir).unwrap().map(|e| e.unwrap().file_name());
+        names.filter(|n| n.to_string_lossy().starts_with("lantern.kfx.")).count()
+    };
+    assert_eq!(cached(), 1);
+    assert_eq!(std::fs::read_dir(dir.path())?.count(), 1, "nothing is written beside the book");
+    let mut doc = engine.open(&path, layout, None)?;
+    assert!(doc.stats.layout_cached);
+    doc.go_to_position(&position)?;
+    assert_eq!((doc.current_page(), doc.position()?, doc.page_count()), (5, position.clone(), count));
+    assert_eq!(doc.toc()?.into_iter().map(|e| (e.level, e.title, e.page)).collect::<Vec<_>>(), toc);
+    assert_eq!(doc.page_images(lamp_room).len(), 2, "pictures come back with the saved layout");
+    drop(doc);
+    let bigger = Layout { font_size: layout.font_size * 3 / 2, ..layout.clone() };
+    let mut doc = engine.open(&path, &bigger, None)?;
+    assert!(doc.page_count() > count, "the saved text takes a new size");
+    assert_eq!(search_all(&mut doc, "café opened — quietly", second).0.len(), 150);
+    doc.go_to_position(&position)?;
+    assert!(doc.page_opening(10_000)?.text.contains("The keeper climbed"));
+    // Laid out again without a translation, it looks as if just translated:
+    // italics, centring and spacing come from the saved layout as well.
+    let other = dir.path().join("fresh.kfx");
+    std::fs::copy(&path, &other)?;
+    let mut fresh = engine.open(&other, &bigger, None)?;
+    assert!(!fresh.stats.layout_cached);
+    assert_eq!(doc.page_count(), fresh.page_count());
+    let stride = bigger.width as usize;
+    let (mut again, mut new) = (vec![0; stride * bigger.height as usize], vec![0; stride * bigger.height as usize]);
+    for page in 0..doc.page_count() {
+        doc.go_to_page(page);
+        fresh.go_to_page(page);
+        doc.draw(&mut again, stride, false)?;
+        fresh.draw(&mut new, stride, false)?;
+        assert!(again == new, "page {page} lost its styles in a new layout");
+    }
+    drop((doc, fresh));
+
+    let refused = engine.open(&fixtures.join("fixed.kfx"), layout, None).err().expect("fixed pages are refused");
+    assert_eq!(refused.to_string(), crate::library::kfx::FIXED_MESSAGE);
     Ok(())
 }
 

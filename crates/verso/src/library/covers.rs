@@ -3,7 +3,7 @@
 //! prepared there at the panel size into `cache/sleep/covers/`; sleep only
 //! decodes that small PNG.
 use super::format::BookFormat;
-use super::{Book, Cover, LibraryIndex, Stamp, epub, fb2, mobi};
+use super::{Book, Cover, LibraryIndex, Stamp, epub, fb2, kfx, mobi};
 use crate::geom::Rect;
 use crate::gfx::{Canvas, ColorMode, luma};
 use crate::store::{SleepBackground, Store, atomic_batch, atomic_bytes};
@@ -891,6 +891,7 @@ fn render_cover(
         }
         Some(BookFormat::Fb2) => Some(fb2::cover(&book.path, cover, epub::IMAGE_LIMIT)?),
         Some(BookFormat::Mobi) => Some(mobi::cover(&book.path, cover, epub::IMAGE_LIMIT)?),
+        Some(BookFormat::Kfx) => Some(kfx::cover(&book.path, cover, epub::IMAGE_LIMIT)?),
         Some(BookFormat::Pdf | BookFormat::Comic) => None,
         Some(BookFormat::Text) | None => anyhow::bail!("unsupported book format"),
     };

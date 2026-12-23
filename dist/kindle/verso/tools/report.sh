@@ -759,6 +759,7 @@ redact_stream() {
         pos = last_ext_end(low, ".txt"); if (pos > n) n = pos
         pos = last_ext_end(low, ".mobi"); if (pos > n) n = pos
         pos = last_ext_end(low, ".prc"); if (pos > n) n = pos
+        pos = last_ext_end(low, ".kfx"); if (pos > n) n = pos
         pos = last_ext_end(low, ".pdf"); if (pos > n) n = pos
         pos = last_ext_end(low, ".cbz"); if (pos > n) n = pos
         pos = last_ext_end(low, ".cbt"); if (pos > n) n = pos

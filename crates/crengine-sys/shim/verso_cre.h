@@ -248,6 +248,18 @@ int verso_cre_load(VersoCreDoc *doc, const char *path, const char *fallback_lang
 int verso_cre_load_html(VersoCreDoc *doc, const char *html, int html_len,
                         const char *base_dir, const char *file_name, const char *lang);
 
+/* Reads up to `len` bytes at `pos` into `buf`; returns how many, -1 on error. */
+typedef int (*VersoCreRead)(void *ctx, unsigned long long pos, void *buf, int len);
+/* Opens a book the caller builds as it's read (a KFX as an EPUB): `size` bytes
+ * from `read`, which is called until `release`, when the doc is done with it.
+ * `release` is called exactly once, also on failure. The saved layout is found
+ * by `file_name`, `file_size` and `crc32`, which name the file the book comes
+ * from rather than these bytes. Returns 0 on success; after a failure the doc
+ * can load again. */
+int verso_cre_load_stream(VersoCreDoc *doc, VersoCreRead read, void (*release)(void *ctx), void *ctx,
+                          unsigned long long size, const char *base_dir, const char *file_name,
+                          unsigned long long file_size, unsigned int crc32, const char *fallback_lang);
+
 /* Lays out the book (if anything changed since the last call). */
 void verso_cre_render(VersoCreDoc *doc);
 /* 1 when the last layout laid the book out, 0 when it reused the cached

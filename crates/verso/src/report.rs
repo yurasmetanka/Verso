@@ -490,9 +490,10 @@ mod tests {
                 "web app: received /mnt/us/documents/B.txt (files) /mnt/us/verso/reports/report-20261122-120000.txt",
                 "web app: received <book 37> (files) /mnt/us/verso/reports/report-20261122-120000.txt",
             ),
-            // MOBI.
+            // MOBI and KFX.
             ("opened /mnt/us/documents/Old Boat.mobi: parse", "opened <book 38>: parse"),
             ("writing /mnt/us/documents/Pier, 1902.PRC.part: full", "writing <book 39>: full"),
+            ("translated /mnt/us/documents/New Boat_B00X.kfx in 9 ms", "translated <book 40> in 9 ms"),
         ];
         let lines: String = redacted.iter().map(|(line, _)| format!("{line}\n")).collect();
         fs::write(app.join("verso.log"), format!("{cur_log}\n{lines}")).unwrap();

@@ -33,6 +33,7 @@ app in `verso/licenses/`, and the others next to the files they cover.
 | OpenJPEG, JPEG 2000 images in PDFs | `third_party/mupdf/thirdparty/openjpeg` (`LICENSE`) | BSD-2-Clause |
 | libwebp (the decoder), WebP images in comics | `third_party/libwebp` (`COPYING`, `PATENTS`) | BSD-3-Clause |
 | Hunspell, stemming for installed dictionaries | `third_party/hunspell` | MPL-1.1, GPL-2.0-or-later or LGPL-2.1-or-later |
+| boko, which turns KFX text and styles into HTML | crates.io (`boko` 0.6.0) | GPL-3.0-or-later |
 | Dropbear, the SSH server of the developer toggle | `third_party/dropbear` | MIT-style (`LICENSE`) |
 | OpenSSH (`sftp-server` only) | `third_party/openssh-portable` | BSD-style (`LICENCE`) |
 

@@ -256,7 +256,8 @@ def manga_kf8():
     return database("Boat", [bytes(head), *packed, *(page(n) for n in range(1, PAGES + 1)), fdst, b"\xe9\x8e\r\n"])
 
 
-(out / "harbour.mobi").write_bytes(harbour())
-(out / "manga.mobi").write_bytes(manga())
-(out / "manga-kf8.mobi").write_bytes(manga_kf8())
-(out / "old.prc").write_bytes(old())
+if __name__ == "__main__":
+    (out / "harbour.mobi").write_bytes(harbour())
+    (out / "manga.mobi").write_bytes(manga())
+    (out / "manga-kf8.mobi").write_bytes(manga_kf8())
+    (out / "old.prc").write_bytes(old())
