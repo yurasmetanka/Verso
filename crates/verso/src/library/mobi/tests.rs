@@ -150,6 +150,20 @@ fn a_book_of_pictures_is_an_album_in_reading_order() -> Result<()> {
 }
 
 #[test]
+fn a_picture_on_two_pages_running_is_two_pages() -> Result<()> {
+    // The third page names the second's picture.
+    let mut book = std::fs::read(fixture("manga.mobi"))?;
+    let at = book.windows(4).position(|w| w == b"008\x83").context("the third page")?;
+    book[at + 2] = b'9';
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("book.mobi");
+    std::fs::write(&path, book)?;
+    let album = album(&path)?.context("an album")?;
+    assert_eq!(greys(&path, &album), [20, 40, 40, 80, 100, 120, 140, 160, 180, 200]);
+    Ok(())
+}
+
+#[test]
 fn damaged_and_protected_picture_books_are_no_albums() -> Result<()> {
     let whole = std::fs::read(fixture("manga.mobi"))?;
     let head = be32(&whole, PDB_HEADER).unwrap() as usize;
