@@ -899,6 +899,8 @@ fn only_plain_text_turns_are_fast() {
     assert_eq!(turn(&mut r, 6, false, true, false, slow), (Normal, true), "setting off");
     r.settings.fast_page_turns = true;
     assert_eq!(turn(&mut r, 7, false, true, false, slow), (Normal, true), "calm, with the animation");
+    assert_eq!(turn(&mut r, 8, false, true, false, 550), (Normal, true), "brisk, but the animation keeps up");
+    assert_eq!(turn(&mut r, 7, false, true, false, 450), (Fast, false), "sooner than the panel can swipe again");
     assert_eq!(turn(&mut r, 6, false, true, false, 100), (Fast, false), "flipping, with the animation");
     r.settings.page_animation = false;
     assert_eq!(turn(&mut r, 7, false, true, false, slow), (Fast, false));

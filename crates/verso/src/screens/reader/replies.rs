@@ -556,7 +556,7 @@ impl Reader {
             // that, and only a quick flip goes `Fast`.
             let animated =
                 self.settings.page_animation && self.store.has_page_animation() && self.turn_direction.is_some();
-            let mode = if fast && (!animated || self.refresh.flipping(cx.now)) {
+            let mode = if fast && (!animated || self.refresh.outruns_swipe(cx.now)) {
                 self.refresh.fast_turn(chapter_start, cx.now)
             } else if fast {
                 self.refresh.calm_turn(chapter_start, cx.now)
