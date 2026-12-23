@@ -645,6 +645,14 @@ fn copy_dir(from: &Path, to: &Path) {
 
 /// Small fixes to crengine: (file, text to find, replacement).
 const CRENGINE_FIXES: &[(&str, &str, &str)] = &[
+    // A text node holds 65535 bytes, and a longer one lost what was over a
+    // multiple of that: most styles of a chapter with many. Written in pieces;
+    // `getText()` puts them together again.
+    (
+        "crengine/src/lvtinydom.cpp",
+        "                parent->OnText(styleText.c_str(), styleText.length(), 0);",
+        "                for (int at = 0; at < styleText.length(); at += 16000)\n                    parent->OnText(styleText.c_str() + at, styleText.length() - at < 16000 ? styleText.length() - at : 16000, 0);",
+    ),
     // HarfBuzz light shaping caches each character's width by (previous,
     // character, next). crengine's hash for that key folds into the same
     // low bits for every previous character, so lookups walk long chains on
