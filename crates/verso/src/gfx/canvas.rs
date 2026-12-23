@@ -775,7 +775,7 @@ impl Canvas {
     }
 
     /// `blit_gray_picture` for a picture already dithered to the panel's
-    /// grays (`dither_picture`), copied as it is.
+    /// grays (`dither_cover`), copied as it is.
     pub fn blit_dithered_gray_picture(&mut self, rect: Rect, src: &[u8], stride: usize) {
         self.blit_gray_inner(rect, src, stride, self.dark);
     }

@@ -2,7 +2,7 @@
 //! the current one, a background decoder that prepares them, and the visible
 //! strips of Stack covers behind the front one.
 use crate::geom::Rect;
-use crate::gfx::{Canvas, ColorMode, dither_picture};
+use crate::gfx::{Canvas, ColorMode, dither_cover};
 use crate::library::{
     Book, Cover,
     covers::{self, CoverImage},
@@ -74,11 +74,11 @@ impl CachedCover {
         match &mut self {
             Self::Full(CoverImage::Gray(i)) => {
                 let w = i.width() as usize;
-                dither_picture(i, w, 0, 0);
+                dither_cover(i, w, 0, 0);
             }
             Self::Behind { top, right, w, d, rgb: false, .. } => {
-                dither_picture(top, *w as usize, 0, 0);
-                dither_picture(right, *d as usize, (*w - *d) as usize, *d as usize);
+                dither_cover(top, *w as usize, 0, 0);
+                dither_cover(right, *d as usize, (*w - *d) as usize, *d as usize);
             }
             _ => {}
         }
@@ -770,7 +770,7 @@ mod tests {
             image::GrayImage::from_pixel(covers::WIDTH, covers::HEIGHT, image::Luma([136]))
                 .save(crate::library::covers::in_shard(store.cover_path(id)))
                 .unwrap();
-            image::GrayImage::from_pixel(covers::SMALL_WIDTH, covers::SMALL_HEIGHT, image::Luma([51]))
+            image::GrayImage::from_pixel(covers::SMALL_WIDTH, covers::SMALL_HEIGHT, image::Luma([170]))
                 .save(crate::library::covers::in_shard(store.small_cover_path(id)))
                 .unwrap();
         }
@@ -784,7 +784,7 @@ mod tests {
         // Drawing them reads nothing.
         std::fs::remove_dir_all(store.cover_path("a").parent().unwrap()).unwrap();
         assert_eq!(cache.load(&store, &book("a"), w, h, Fit::Cover).map(|c| c.sample_pixel(5, 5)), Some(136));
-        assert_eq!(cache.load(&store, &book("b"), w, h, Fit::Behind(24)).map(|c| c.sample_pixel(5, 5)), Some(51));
+        assert_eq!(cache.load(&store, &book("b"), w, h, Fit::Behind(24)).map(|c| c.sample_pixel(5, 5)), Some(170));
         assert!(cache.failed.is_empty());
         assert!(cache.load(&store, &book("missing"), w, h, Fit::Cover).is_none());
         assert_eq!(cache.requests, ["missing"]);

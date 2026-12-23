@@ -7,6 +7,13 @@
 //! picture's average brightness instead. Values already on the scale, pure
 //! black and pure white stay as they are, so line art and text are untouched.
 //!
+//! Near-black is the exception: a JPEG's black is rarely 0, and mixing in
+//! the next gray turned dark areas into speckled gray. `black_point` sends it
+//! to pure black. Library and Home covers also get `cover_tone`, which
+//! deepens their dark half. Only covers: they are always scaled, while a
+//! comic prepared for the panel's 16 grays is shown as it is, and a curve
+//! would move those grays off the scale and dither them a second time.
+//!
 //! The pattern is fixed to screen coordinates, so drawing the same picture
 //! again gives the same pixels and `FrameDiff` sees no change. crengine
 //! dithers book images with the same map (`setDitherImages`, its
@@ -22,15 +29,52 @@ const MAP: [u8; 64] = [
 
 /// Every value's dithered gray at every cell of the map, so a pixel costs
 /// one lookup (16 KiB).
-static TABLE: [[u8; 256]; 64] = table();
+static TABLE: Table = table(false);
+/// `TABLE` for covers, with `cover_tone`.
+static COVER_TABLE: Table = table(true);
 
-const fn table() -> [[u8; 256]; 64] {
+type Table = [[u8; 256]; 64];
+
+/// Values up to this are shown as pure black.
+const BLACK: u32 = 10;
+/// `cover_tone` leaves values from here up as they are.
+const COVER_KNEE: u32 = 160;
+
+/// Near-black to black. The rest of the first step is stretched to meet the
+/// panel's first gray, so the grays on the scale don't move. `CRENGINE_FIXES`
+/// gives crengine's `dither_o8x8` the same rule.
+const fn black_point(v: u32) -> u32 {
+    if v <= BLACK {
+        0
+    } else if v < 17 {
+        (v - BLACK) * 17 / (17 - BLACK)
+    } else {
+        v
+    }
+}
+
+/// The curve for covers: black up to `BLACK`, then a gentle bend that is
+/// deepest (14 levels) around 50 and gone at `COVER_KNEE`.
+const fn cover_tone(v: u32) -> u32 {
+    if v <= BLACK {
+        return 0;
+    }
+    if v >= COVER_KNEE {
+        return v;
+    }
+    // KNEE * (0.8 t + 0.2 t²), where t runs from 0 at BLACK to 1 at the knee.
+    let (n, span) = (v - BLACK, COVER_KNEE - BLACK);
+    COVER_KNEE * n * (4 * span + n) / (5 * span * span)
+}
+
+const fn table(cover: bool) -> Table {
     let mut out = [[0u8; 256]; 64];
     let mut cell = 0;
     while cell < 64 {
         let mut v = 0;
         while v < 256 {
-            out[cell][v] = quantize(v as u32, MAP[cell] as u32);
+            let tone = if cover { cover_tone(v as u32) } else { black_point(v as u32) };
+            out[cell][v] = quantize(tone, MAP[cell] as u32);
             v += 1;
         }
         cell += 1;
@@ -51,7 +95,11 @@ const fn quantize(v: u32, threshold: u32) -> u8 {
 /// Dithers `row`, whose first pixel is at screen column `x` of screen row
 /// `y`, in place.
 pub fn dither_row(row: &mut [u8], x: usize, y: usize) {
-    let cells = row_cells(x, y);
+    dither_row_with(&TABLE, row, x, y);
+}
+
+fn dither_row_with(table: &'static Table, row: &mut [u8], x: usize, y: usize) {
+    let cells = row_cells(table, x, y);
     for chunk in row.chunks_mut(8) {
         for (v, cell) in chunk.iter_mut().zip(cells) {
             *v = cell[*v as usize];
@@ -61,16 +109,16 @@ pub fn dither_row(row: &mut [u8], x: usize, y: usize) {
 
 /// The map's cells for 8 pixels from screen column `x` of row `y`, so the
 /// inner loop needs no index maths.
-fn row_cells(x: usize, y: usize) -> [&'static [u8; 256]; 8] {
-    std::array::from_fn(|k| &TABLE[(y & 7) * 8 + ((x + k) & 7)])
+fn row_cells(table: &'static Table, x: usize, y: usize) -> [&'static [u8; 256]; 8] {
+    std::array::from_fn(|k| &table[(y & 7) * 8 + ((x + k) & 7)])
 }
 
-/// Dithers a whole picture `width` pixels wide in place, keyed to its own
-/// pixel (`x`, `y`) at the top left rather than to the screen: for pictures
-/// dithered once and then copied as they are on every frame (library covers).
-pub fn dither_picture(px: &mut [u8], width: usize, x: usize, y: usize) {
+/// Dithers a whole cover `width` pixels wide in place, with `cover_tone`,
+/// keyed to its own pixel (`x`, `y`) at the top left rather than to the
+/// screen: covers are dithered once, then copied as they are on every frame.
+pub fn dither_cover(px: &mut [u8], width: usize, x: usize, y: usize) {
     for (i, row) in px.chunks_mut(width).enumerate() {
-        dither_row(row, x, y + i);
+        dither_row_with(&COVER_TABLE, row, x, y + i);
     }
 }
 
@@ -78,7 +126,7 @@ pub fn dither_picture(px: &mut [u8], width: usize, x: usize, y: usize) {
 /// is `0xff` (a picture pre-flipped for dark mode is dithered first, so the
 /// panel shows the same grays as in light mode).
 pub fn dither_row_from(dst: &mut [u8], src: &[u8], x: usize, y: usize, flip: u8) {
-    let cells = row_cells(x, y);
+    let cells = row_cells(&TABLE, x, y);
     for (out, src) in dst.chunks_mut(8).zip(src.chunks(8)) {
         for ((o, &v), cell) in out.iter_mut().zip(src).zip(cells) {
             *o = cell[v as usize] ^ flip;
@@ -98,15 +146,32 @@ mod tests {
                 row.fill(v);
                 dither_row(row, 3, y + 5);
             }
+            if v as u32 <= BLACK {
+                assert!(flat.iter().all(|&o| o == 0), "near-black {v} is speckled");
+                continue;
+            }
             // Only the two nearest panel grays appear.
             let below = v / 17 * 17;
             assert!(flat.iter().all(|&o| o == below || o == below.saturating_add(17)), "{v}: {flat:?}");
             if v % 17 == 0 {
                 assert!(flat.iter().all(|&o| o == v), "panel gray {v} changed");
             }
-            // An 8×8 tile averages to the value, within half a step.
+            // An 8×8 tile averages to the value.
             let mean = flat.iter().map(|&o| o as f32).sum::<f32>() / 64.0;
-            assert!((mean - v as f32).abs() <= 8.5, "{v}: mean {mean}");
+            let want = black_point(v as u32) as f32;
+            assert!((mean - want).abs() <= 1.0, "{v}: mean {mean}");
         }
+    }
+
+    #[test]
+    fn cover_tone_deepens_the_dark_half_smoothly() {
+        let tone = |v: u8| cover_tone(v as u32) as i32;
+        for v in 1..=255u8 {
+            let (drop, step) = (v as i32 - tone(v), tone(v) - tone(v - 1));
+            assert!((0..=14).contains(&drop), "{v}: {drop} darker");
+            // No reversals or jumps, which would show as bands.
+            assert!((0..=2).contains(&step), "{v}: step {step}");
+        }
+        assert_eq!([0, 10, 51, 102, 160, 255].map(tone), [0, 0, 37, 90, 160, 255]);
     }
 }

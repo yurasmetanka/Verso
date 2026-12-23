@@ -583,7 +583,7 @@ fn home_hero_cover_falls_back_then_upgrades_when_ready() -> anyhow::Result<()> {
         },
     )?;
     store.rebuild_home_summary(&index)?;
-    image::GrayImage::from_pixel(covers::WIDTH, covers::HEIGHT, image::Luma([102]))
+    image::GrayImage::from_pixel(covers::WIDTH, covers::HEIGHT, image::Luma([187]))
         .save(crate::library::covers::in_shard(store.cover_path(&key)))?;
 
     let t = Theme::for_dpi(300);
@@ -599,7 +599,7 @@ fn home_hero_cover_falls_back_then_upgrades_when_ready() -> anyhow::Result<()> {
     books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
     let (cw, ch) = (cover.w as u32, cover.h as u32);
     let cache_key = (key.clone(), cover.w, cover.h, Fit::Hero);
-    assert_eq!(books.thumbnails.images[&cache_key].cover.sample_pixel(cw / 2, ch / 2), 102);
+    assert_eq!(books.thumbnails.images[&cache_key].cover.sample_pixel(cw / 2, ch / 2), 187);
     // Second draw before hero finishes does not duplicate the request.
     books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
     assert!(books.thumbnails.take_hero_request().is_none());

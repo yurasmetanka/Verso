@@ -987,11 +987,12 @@ const CRENGINE_FIXES: &[(&str, &str, &str)] = &[
     // Verso dithers pictures with v * 64 / 17 (gfx/dither.rs), which leaves
     // the panel's 16 grays exact. crengine's v * 961 / 255 lifts one pixel in
     // 64 of a flat panel gray a step, dotting e.g. the 0xEE background of an
-    // EPUB image with white.
+    // EPUB image with white. Near-black goes to black first, as in
+    // `black_point` there.
     (
         "crengine/include/lvdrawbuf.h",
         "lUInt32 t = DIV255(v * ((15U << 6) + 1U));",
-        "lUInt32 t = (lUInt32)v * 64U / 17U;",
+        "if (v < 17)\n\t\tv = v <= 10 ? 0 : (lUInt8)((v - 10) * 17 / 7);\n\tlUInt32 t = (lUInt32)v * 64U / 17U;",
     ),
     // Smooth scaling now keeps the image shrunk by the largest whole factor
     // that leaves it at least as large as the target, averaging each block of
