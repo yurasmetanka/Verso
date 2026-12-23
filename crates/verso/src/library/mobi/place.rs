@@ -1,7 +1,7 @@
 //! The place Amazon's reader saved in a MOBI: a byte of the unpacked text.
 //! A file with both formats has two texts, and Amazon's reader shows the KF8
 //! one, so the byte may be of the half Verso doesn't open.
-use super::{HUFF_CDIC, KF8, Mobi, NO_RECORD, album, encoding, exth};
+use super::{KF8, Mobi, album, encoding, kf8};
 use crate::amazon_place::{Found, Place, Reading};
 use crate::dictionary::text::entities;
 use anyhow::{Result, ensure};
@@ -14,22 +14,20 @@ const REFERENCE_LIMIT: usize = 40;
 const CHARACTER_LIMIT: usize = 4;
 const TAG_NAME_LIMIT: usize = 12;
 
-/// Looks up `raw`, a plain number or one followed by `:` and more. `kf8`: it's
+/// Looks up `raw`, a plain number or one followed by `:` and more. `is_kf8`: it's
 /// of the KF8 text. `None` for a form Verso doesn't know.
-pub fn place(path: &Path, raw: &str, kf8: bool, cancelled: &dyn Fn() -> bool) -> Result<Option<Found>> {
+pub fn place(path: &Path, raw: &str, is_kf8: bool, cancelled: &dyn Fn() -> bool) -> Result<Option<Found>> {
     let Ok(at) = raw.split(':').next().unwrap_or_default().parse::<usize>() else { return Ok(None) };
     let mut mobi = Mobi::open(path)?;
     ensure!(!mobi.encrypted(), super::epub::DRM_MESSAGE);
     let pages = album::album(path)?.map(|album| album.pages.len());
-    if kf8 && mobi.version() != KF8 {
-        mobi = mobi.kf8_half()?;
+    if is_kf8 && mobi.version() != KF8 {
+        // A place in KF8 text for a file without any isn't this file's.
+        ensure!(mobi.enter_kf8()?, "no KF8 text");
     }
     // KF8's first part is the text; styles and drawings come after it.
-    let length = album::parts(&mut mobi).first().map_or(mobi.text_length(), |&(_, end)| end);
+    let length = kf8::parts(&mut mobi).first().map_or(mobi.text_length(), |part| part.end);
     let percent = (at as f64 / length.max(1) as f64).min(1.0);
-    if mobi.compression() == HUFF_CDIC {
-        return Ok(Some(Found { place: Place::Unknown, percent }));
-    }
     if let Some(pages) = pages {
         // Amazon's place is the page's start, before its picture.
         let marks = album::places(&mut mobi)?;
@@ -60,20 +58,6 @@ pub fn place(path: &Path, raw: &str, kf8: bool, cancelled: &dyn Fn() -> bool) ->
 #[cfg(test)]
 pub fn picture_places(path: &Path) -> Result<Vec<usize>> {
     album::places(&mut Mobi::open(path)?)
-}
-
-impl Mobi {
-    /// The KF8 book after the older one in the same file, its records counted
-    /// from its own first.
-    fn kf8_half(mut self) -> Result<Self> {
-        let start = self.own_direction()?.1.filter(|&start| start != NO_RECORD);
-        // A place in KF8 text for a file without any isn't this file's.
-        let Some(start) = start else { anyhow::bail!("no KF8 text ({} entry)", exth::KF8_START) };
-        self.head = self.record(start as usize, super::HEAD_LIMIT)?;
-        self.base = start as usize;
-        ensure!(self.head.len() >= super::HEADER_MIN && self.head[16..].starts_with(b"MOBI"), super::DAMAGED_MESSAGE);
-        Ok(self)
-    }
 }
 
 /// Reads the characters of unpacked HTML with the byte each starts at.

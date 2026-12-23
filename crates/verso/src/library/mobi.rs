@@ -7,21 +7,27 @@
 //! own title and locale. The length and the language sample decompress the
 //! text (PalmDOC, or stored).
 //!
-//! [`check`] runs before crengine opens a book. crengine trusts most of the
+//! [`Mobi::check`] runs before crengine opens a book. crengine trusts most of the
 //! header, and shows a file it can't read as plain text: pages of garbage. So
 //! the kinds it can't open get a message, and a file whose header doesn't add
 //! up never reaches it:
 //! - DRM: refused, like a protected EPUB. Nothing here reads its text.
-//! - KF8 alone (an AZW3, whatever its name). A file holding both the old format
-//!   and KF8 opens as the old one, which comes first.
-//! - HUFF/CDIC compression, which crengine has no decoder for.
+//! - HUFF/CDIC compression in the older format, which crengine has no decoder for.
+//!
+//! [`open`] sorts out which way a book goes. KF8 (an AZW3, whatever its name)
+//! is translated for crengine, like a KFX: see [`kf8`]. A file holding both
+//! the old format and KF8 opens as the old one, which comes first, unless
+//! that one is refused for its compression.
 //!
 //! A book that is only pictures (manga, comics) goes another way: [`album`]
 //! lists its pages, and it opens like a CBZ, whichever of these kinds it is.
 mod album;
+mod huff;
 mod index;
+mod kf8;
 mod place;
 
+use super::package::Translated;
 use super::{Creator, Metadata, PageProgression, epub, language, squash};
 pub use album::{Album, album};
 use anyhow::{Context, Result, bail, ensure};
@@ -34,10 +40,10 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 // The reader shows these in a toast, which cuts off after about 50 characters.
-pub const KF8_MESSAGE: &str = "Can't open KF8 (AZW3) books. Convert it to EPUB.";
 pub const HUFF_MESSAGE: &str = "Can't open HUFF/CDIC MOBI. Convert it to EPUB.";
 pub const KIND_MESSAGE: &str = "This file isn't a MOBI book Verso can open.";
 pub const DAMAGED_MESSAGE: &str = "This MOBI book is damaged or incomplete.";
+pub const LARGE_MESSAGE: &str = "This book has too much text to open.";
 
 /// The Palm database type and creator of a MOBI book, and where they are.
 pub const MAGIC: (usize, &[u8; 8]) = (60, b"BOOKMOBI");
@@ -91,9 +97,10 @@ struct Mobi {
     /// Each record's offset, then the file's length.
     offsets: Vec<u64>,
     head: Vec<u8>,
-    /// The record `head` is, which its other numbers count from: 0, or where
-    /// the KF8 half of a file with both formats starts.
+    /// The record `head` is, from which it counts the others: 0, or where the
+    /// KF8 part of a file holding both formats starts.
     base: usize,
+    huff: Option<huff::Huff>,
 }
 
 fn be16(bytes: &[u8], at: usize) -> Option<u16> {
@@ -118,19 +125,22 @@ impl Mobi {
         offsets.push(size);
         // The offset of a record past the end: a download cut short.
         ensure!(count >= 2 && offsets.is_sorted() && offsets[count - 1] < size, DAMAGED_MESSAGE);
-        let mut mobi = Self { file, offsets, head: Vec::new(), base: 0 };
+        let mut mobi = Self { file, offsets, head: Vec::new(), base: 0, huff: None };
         mobi.head = mobi.record(0, HEAD_LIMIT)?;
-        ensure!(mobi.head.len() >= HEADER_MIN && mobi.head[16..].starts_with(b"MOBI"), KIND_MESSAGE);
+        ensure!(is_head(&mobi.head), KIND_MESSAGE);
         Ok(mobi)
     }
 
-    /// The number of records.
+    /// The number of records, from the head on.
     fn count(&self) -> usize {
-        self.offsets.len() - 1
+        self.offsets.len() - 1 - self.base
     }
     fn record(&mut self, index: usize, limit: u64) -> Result<Vec<u8>> {
-        let index = index.saturating_add(self.base);
-        ensure!(index < self.count(), DAMAGED_MESSAGE);
+        self.stored(self.base.saturating_add(index), limit)
+    }
+    /// A record by its place in the file.
+    fn stored(&mut self, index: usize, limit: u64) -> Result<Vec<u8>> {
+        ensure!(index < self.offsets.len() - 1, DAMAGED_MESSAGE);
         let (start, end) = (self.offsets[index], self.offsets[index + 1]);
         ensure!(end - start <= limit, DAMAGED_MESSAGE);
         let mut out = vec![0; (end - start) as usize];
@@ -169,10 +179,15 @@ impl Mobi {
     fn codepage(&self) -> u32 {
         self.u32(28)
     }
+    /// The record a field of the header names, if the header has that field.
+    fn named_record(&self, at: usize) -> Option<usize> {
+        let record = self.u32(at);
+        (at + 4 <= 16usize.saturating_add(self.header_length()) && record != 0 && record != NO_RECORD)
+            .then_some(record as usize)
+    }
     /// The first picture's record.
     fn first_image(&self) -> Option<usize> {
-        let first = self.u32(108);
-        (first != 0 && first != NO_RECORD).then_some(first as usize).filter(|&i| i < self.count())
+        self.named_record(108).filter(|&i| i < self.count())
     }
 
     /// The EXTH entries (type, data); an error when they run past record 0.
@@ -211,15 +226,32 @@ impl Mobi {
         Ok(self.head.get(at..at.saturating_add(length)).map(|b| self.field(b)).unwrap_or_default())
     }
 
-    /// Why crengine can't open this book, if it can't.
+    /// Goes on with the KF8 part of a file holding both formats, if it has one.
+    fn enter_kf8(&mut self) -> Result<bool> {
+        let Some(start) = self.own_direction()?.1.map(|start| start as usize) else { return Ok(false) };
+        // Some old files have a number there that means nothing.
+        if start < 2 || start >= self.count() || !self.record(start - 1, HEAD_LIMIT)?.starts_with(b"BOUNDARY") {
+            return Ok(false);
+        }
+        let head = self.record(start, HEAD_LIMIT)?;
+        if !is_head(&head) || be32(&head, 36) != Some(KF8) {
+            return Ok(false);
+        }
+        (self.head, self.base, self.huff) = (head, start, None);
+        Ok(true)
+    }
+
+    /// Why this book can't be opened, if it can't. From here on it is the
+    /// format it opens as: a file holding both may become the KF8.
     fn check(&mut self) -> Result<()> {
         ensure!(!self.encrypted(), epub::DRM_MESSAGE);
-        // The header's file version: 8 is KF8, and no older part comes first.
-        ensure!(self.version() != KF8, KF8_MESSAGE);
-        ensure!(self.compression() != HUFF_CDIC, HUFF_MESSAGE);
+        if self.version() != KF8 && self.compression() == HUFF_CDIC {
+            ensure!(self.enter_kf8()?, HUFF_MESSAGE);
+            ensure!(!self.encrypted(), epub::DRM_MESSAGE);
+        }
         // Books, news and plain documents, as crengine takes them.
         ensure!(matches!(self.u32(24), 2 | 3 | 257..=259 | 517 | 518), KIND_MESSAGE);
-        ensure!(matches!(self.compression(), STORED | PALMDOC), DAMAGED_MESSAGE);
+        ensure!(matches!(self.compression(), STORED | PALMDOC | HUFF_CDIC), DAMAGED_MESSAGE);
         ensure!((1..self.count()).contains(&self.text_records()), DAMAGED_MESSAGE);
         // crengine allocates what these say and walks the entries.
         ensure!(self.u32(88) as usize <= self.head.len(), DAMAGED_MESSAGE);
@@ -235,15 +267,36 @@ impl Mobi {
         // Which kinds of extra bytes trail each record.
         let flags = if self.header_length() >= 0xE4 { self.u16(242) } else { 0 };
         raw.truncate(text_end(&raw, flags));
-        Ok(if self.compression() == PALMDOC { unpack(&raw) } else { raw })
+        match self.compression() {
+            PALMDOC => Ok(unpack(&raw)),
+            HUFF_CDIC => {
+                if self.huff.is_none() {
+                    self.huff = Some(huff::Huff::read(self)?);
+                }
+                self.huff.as_mut().context(DAMAGED_MESSAGE)?.unpack(&raw, UNPACKED_LIMIT)
+            }
+            _ => Ok(raw),
+        }
     }
 
     /// Passes each text record from `first` on to `visit`, as UTF-8 (one
-    /// character may be split between two), until it returns false.
+    /// character may be split between two), until it returns false or the HTML
+    /// ends: KF8 has styles after it.
     fn text(&mut self, first: usize, mut visit: impl FnMut(&[u8]) -> bool) -> Result<()> {
         let encoding = encoding(self.codepage());
+        let end = kf8::parts(self).first().map_or(usize::MAX, |part| part.end);
+        // Every record but the last unpacks to as much.
+        let mut at = (first - 1) * usize::from(self.u16(10));
         for index in first..=self.text_records() {
-            let bytes = self.text_record(index)?;
+            if at >= end {
+                break;
+            }
+            let mut bytes = self.text_record(index)?;
+            bytes.truncate(end.saturating_sub(at));
+            at += bytes.len();
+            if bytes.is_empty() {
+                continue;
+            }
             let more = match encoding {
                 None => visit(&bytes),
                 Some(encoding) => visit(encoding.decode_without_bom_handling(&bytes).0.as_bytes()),
@@ -275,7 +328,7 @@ impl Mobi {
         let Some(start) = kf8.filter(|_| direction.is_none()) else { return Ok(direction) };
         // A head that isn't one says nothing.
         let Ok(head) = self.record(start as usize, HEAD_LIMIT) else { return Ok(None) };
-        if head.len() < HEADER_MIN || !head[16..].starts_with(b"MOBI") {
+        if !is_head(&head) {
             return Ok(None);
         }
         let own = std::mem::replace(&mut self.head, head);
@@ -316,6 +369,10 @@ impl Mobi {
             && self.file.read_exact(&mut magic).is_ok()
             && is_picture(&magic)
     }
+}
+
+fn is_head(record: &[u8]) -> bool {
+    record.len() >= HEADER_MIN && record[16..].starts_with(b"MOBI")
 }
 
 fn is_picture(bytes: &[u8]) -> bool {
@@ -438,19 +495,51 @@ fn locale_language(locale: u32) -> &'static str {
     LANGUAGES.iter().find(|(id, _)| *id == locale & 0x3FF).map_or("", |(_, code)| code)
 }
 
-/// Refuses, with a message for the reader, a book crengine can't open.
-/// Returns the title: crengine reads it as UTF-8, with entities left in.
-pub fn check(path: &Path) -> Result<String> {
+/// A book on its way to crengine.
+pub enum Opened {
+    /// crengine reads the file itself. The title is for show: crengine reads
+    /// it as UTF-8, with entities left in.
+    Old {
+        title: String,
+    },
+    Kf8(Box<kf8::Opened>),
+}
+
+/// Refuses, with a message for the reader, a book that can't be opened.
+pub fn open(path: &Path) -> Result<Opened> {
     let mut mobi = Mobi::open(path)?;
     mobi.check()?;
-    mobi.title()
+    if mobi.version() == KF8 {
+        return Ok(Opened::Kf8(Box::new(kf8::Opened::new(path)?)));
+    }
+    Ok(Opened::Old { title: mobi.title()? })
 }
 
 /// Reads the book's metadata without filling an empty title from the file
-/// name (an upload's `.part` file has the wrong one). Kinds [`check`] refuses
+/// name (an upload's `.part` file has the wrong one). Kinds [`open`] refuses
 /// still list with what their header says; a damaged file fails.
 pub fn read_metadata(path: &Path) -> Result<Metadata> {
     let mut mobi = Mobi::open(path)?;
+    let mut m = said(&mut mobi)?;
+    match mobi.check() {
+        Ok(()) => {
+            let (mut counter, mut read) = (epub::TextCounter::default(), 0);
+            mobi.text(1, |html| {
+                html.iter().for_each(|&b| counter.feed(b));
+                read += html.len() as u64;
+                read < epub::LENGTH_LIMIT
+            })?;
+            m.length = counter.finish().min(u32::MAX.into()) as u32;
+        }
+        Err(e) if e.to_string() == DAMAGED_MESSAGE => return Err(e),
+        // Listed, with the reason shown when it's opened.
+        Err(_) => {}
+    }
+    Ok(m)
+}
+
+/// What the header says about the book.
+fn said(mobi: &mut Mobi) -> Result<Metadata> {
     let entries: Vec<(u32, Vec<u8>)> = mobi.exth()?.into_iter().map(|(k, data)| (k, data.to_vec())).collect();
     let fields = |kind| entries.iter().filter(move |(k, _)| *k == kind).map(|(_, data)| data.as_slice());
     let first = |kind| fields(kind).map(|data| mobi.field(data)).find(|s| !s.is_empty()).unwrap_or_default();
@@ -474,31 +563,20 @@ pub fn read_metadata(path: &Path) -> Result<Metadata> {
     m.drm_protected = mobi.encrypted();
     m.cover = mobi.cover_record(&entries).map(|index| index.to_string());
     m.page_progression = mobi.direction()?;
-    match mobi.check() {
-        Ok(()) => {
-            let (mut counter, mut read) = (epub::TextCounter::default(), 0);
-            mobi.text(1, |html| {
-                html.iter().for_each(|&b| counter.feed(b));
-                read += html.len() as u64;
-                read < epub::LENGTH_LIMIT
-            })?;
-            m.length = counter.finish().min(u32::MAX.into()) as u32;
-        }
-        Err(e) if e.to_string() == DAMAGED_MESSAGE => return Err(e),
-        // Listed, with the reason shown when it's opened.
-        Err(_) => {}
-    }
     Ok(m)
 }
 
 /// [`read_metadata`] with an empty title filled from the file name.
 pub fn read(path: &Path) -> Result<Metadata> {
     let mut metadata = read_metadata(path)?;
+    fill_title(&mut metadata, path);
+    Ok(metadata)
+}
+fn fill_title(metadata: &mut Metadata, path: &Path) {
     if metadata.title.is_empty() {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         metadata.title = super::format::split_name(&name).0.to_owned();
     }
-    Ok(metadata)
 }
 
 /// The description as written, usually HTML; `None` when it has no text.

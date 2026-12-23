@@ -930,7 +930,8 @@ mod tests {
         let hrefs: Vec<_> = json_book.acquisitions().iter().map(|a| a.href.as_str()).collect();
         assert!(hrefs.iter().any(|h| h.ends_with("example.epub")), "{hrefs:?}");
         assert!(!hrefs.iter().any(|h| h.contains("kepub")), "{hrefs:?}");
-        assert!(json_book.acquisitions().iter().any(|a| a.format.is_none() && !a.downloadable()));
+        let formats = |book: &Entry| book.acquisitions().iter().map(|a| a.format).collect::<Vec<_>>();
+        assert_eq!(formats(json_book), formats(atom_book));
         assert_eq!(json_book.cover, atom_book.cover.clone());
         assert_eq!(json_book.thumbnail, atom_book.thumbnail.clone());
     }
@@ -1126,6 +1127,7 @@ mod tests {
         type Case = (Vec<LinkCase>, Vec<ExpectedLink>);
         let epub = Some(BookFormat::Epub);
         let pdf = Some(BookFormat::Pdf);
+        let mobi = Some(BookFormat::Mobi);
         let cases: Vec<Case> = vec![
             (vec![("a.epub", "application/epub+zip", false)], vec![("a.epub", epub, Access::Free)]),
             (
@@ -1135,8 +1137,8 @@ mod tests {
             (vec![("wrapped.epub", "application/epub+zip", true)], vec![("wrapped.epub", epub, Access::Free)]),
             (vec![("wrapped.pdf", "application/pdf", true)], vec![("wrapped.pdf", pdf, Access::Free)]),
             (vec![("book.acsm", "application/vnd.adobe.acsm+xml", true)], vec![("book.acsm", None, Access::Other)]),
-            (vec![("book.azw3", "application/x-mobipocket-ebook", false)], vec![("book.azw3", None, Access::Free)]),
-            (vec![("book.azw3", "application/x-mobipocket-ebook", true)], vec![("book.azw3", None, Access::Other)]),
+            (vec![("book.azw3", "application/x-mobipocket-ebook", false)], vec![("book.azw3", mobi, Access::Free)]),
+            (vec![("book.azw3", "application/x-mobipocket-ebook", true)], vec![("book.azw3", mobi, Access::Free)]),
             (vec![("licence.epub", "application/octet-stream", true)], vec![("licence.epub", epub, Access::Other)]),
             (vec![("licence.bin", "application/octet-stream", true)], vec![("licence.bin", None, Access::Other)]),
             (vec![("story.pdf", "application/octet-stream", false)], vec![("story.pdf", pdf, Access::Free)]),
