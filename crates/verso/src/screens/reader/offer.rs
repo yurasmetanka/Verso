@@ -309,9 +309,15 @@ impl Check {
             Source::Server(remote, _) => Some(remote),
             Source::Koreader(_) | Source::Amazon(_) => None,
         };
+        // Amazon's reader saves the start of its own page: the last lines of
+        // the one before, for a book that was only opened there.
+        let just_behind = |page: usize| {
+            matches!(&source, Source::Amazon(Saved { found: Found { place: Place::Text(_), .. }, .. }))
+                && page + 1 == here.1
+        };
         let by_progress = found.is_none();
         match found.or_else(|| source.percent().map(|p| page_by_progress(p, pages))) {
-            Some((page, page_progress)) if crate::sync::elsewhere(remote, page, here.1) => {
+            Some((page, page_progress)) if crate::sync::elsewhere(remote, page, here.1) && !just_behind(page) => {
                 Located::Offer { source, page, page_progress, by_progress, here }
             }
             _ => Located::Record(source),

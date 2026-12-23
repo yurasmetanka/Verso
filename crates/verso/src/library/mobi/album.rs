@@ -8,7 +8,7 @@
 //! kept in a part of its own (`kindle:flow`). KF8 repeats a page's picture for
 //! its panel zoom, or has a larger one for it, so those aren't pages.
 use super::index::{Entry, Index};
-use super::kf8::parts;
+use super::kf8::{page_places, parts};
 use super::{KF8, Mobi, NO_RECORD};
 use crate::library::PageProgression;
 use anyhow::Result;
@@ -81,13 +81,15 @@ pub fn album(path: &Path) -> Result<Option<Album>> {
     Ok(Some(Album { pages, contents, direction: mobi.direction()? }))
 }
 
-/// Where the text of a picture book has each page's picture. The numbers aren't
-/// looked up, so it works for either half of a file with both formats.
+/// Where each page of a picture book is for Amazon's reader: in KF8 where the
+/// page's own HTML starts, else its picture. The numbers aren't looked up, so
+/// it works for either half of a file with both formats.
 pub fn places(mobi: &mut Mobi) -> Result<Vec<usize>> {
     let mut seen = HashSet::new();
     let marks = read_marks(mobi)?.unwrap_or_default();
     let new = |mark: &Mark| seen.insert((mark.section, mark.pictures[0]));
-    Ok(marks.into_iter().filter(new).map(|mark| mark.at).collect())
+    let pictures: Vec<_> = marks.into_iter().filter(new).map(|mark| mark.at).collect();
+    if mobi.version() == KF8 { page_places(mobi, &pictures) } else { Ok(pictures) }
 }
 
 /// A picture in the text.

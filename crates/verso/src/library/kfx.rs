@@ -25,9 +25,9 @@ use boko::kfx::ion::{IonParser, IonValue};
 use boko::kfx::symbols::KfxSymbol;
 use container::Kfx;
 pub use container::{MAGIC_LENGTH, is_kfx, is_part};
-pub use place::place;
 #[cfg(test)]
-pub use place::raw as raw_place;
+pub use place::raw_place;
+pub use place::{is_known, place, raw};
 use std::path::Path;
 use translate::{field, list, string, text_of};
 
