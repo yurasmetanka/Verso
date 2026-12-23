@@ -245,6 +245,38 @@ struct Text {
     fragments: Vec<usize>,
     /// The parts after the first.
     others: Vec<Vec<u8>>,
+    placed: Vec<Placed>,
+}
+/// A fragment's first byte as stored, where it is in the finished text, and
+/// its length.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Placed {
+    stored: usize,
+    place: usize,
+    length: usize,
+}
+
+/// The HTML put together, which Amazon's reader counts its places in.
+pub fn html(mobi: &mut Mobi) -> Result<Vec<u8>> {
+    Ok(Text::read(mobi)?.html)
+}
+/// Where Amazon's reader says the pages of a picture book start, for the
+/// stored places of their pictures: at the first byte of the fragment.
+pub fn page_places(mobi: &mut Mobi, pictures: &[usize]) -> Result<Vec<usize>> {
+    let placed = Text::read(mobi)?.placed;
+    let mut last = None;
+    Ok(pictures
+        .iter()
+        .map(|&picture| {
+            let index = placed.partition_point(|fragment| fragment.stored <= picture).checked_sub(1);
+            let Some(fragment) = index.map(|index| placed[index]).filter(|f| picture - f.stored < f.length) else {
+                return picture;
+            };
+            // A second picture in it is a page further on.
+            let again = std::mem::replace(&mut last, index) == index;
+            if again { fragment.place + (picture - fragment.stored) } else { fragment.place }
+        })
+        .collect())
 }
 
 impl Text {
@@ -275,8 +307,8 @@ impl Text {
             .map(|entry| Some((entry.number(FRAGMENTS)? as usize, span(entry)?)))
             .collect::<Option<_>>()
             .context(DAMAGED_MESSAGE)?;
-        let files = assemble(&mut html, &skeletons, &fragments).context(DAMAGED_MESSAGE)?;
-        Ok(Self { html, files, fragments: fragments.into_iter().map(|(place, _)| place).collect(), others })
+        let (files, placed) = assemble(&mut html, &skeletons, &fragments).context(DAMAGED_MESSAGE)?;
+        Ok(Self { html, files, fragments: fragments.into_iter().map(|(place, _)| place).collect(), others, placed })
     }
 
     /// The place `offset` bytes into a fragment.
@@ -293,10 +325,11 @@ fn assemble(
     html: &mut [u8],
     skeletons: &[(usize, (usize, usize))],
     fragments: &[(usize, usize)],
-) -> Option<Vec<Range<usize>>> {
+) -> Option<(Vec<Range<usize>>, Vec<Placed>)> {
     if skeletons.is_empty() {
-        return Some(std::iter::once(0..html.len()).collect());
+        return Some((std::iter::once(0..html.len()).collect(), Vec::new()));
     }
+    let mut placed: Vec<Placed> = Vec::with_capacity(fragments.len());
     let mut effort = html.len().saturating_mul(MOVE_LIMIT);
     let (mut files, mut next, mut free) = (Vec::with_capacity(skeletons.len()), 0usize, 0);
     for &(count, (start, length)) in skeletons {
@@ -315,6 +348,7 @@ fn assemble(
         // the start, what's after it at the end.
         let (mut before, mut after) = (0, file.len() - length);
         file[after..].copy_from_slice(skeleton);
+        let first = placed.len();
         for &(place, length) in own {
             let mut place = place.checked_sub(start)?;
             if place > before + (file.len() - after) {
@@ -332,10 +366,16 @@ fn assemble(
             }
             let (fragment, later) = rest.split_at(length);
             file[before..before + length].copy_from_slice(fragment);
+            // Those it goes before move on.
+            for other in placed[first..].iter_mut().rev().take_while(|other| other.place >= start + place) {
+                effort = effort.checked_sub(1)?;
+                other.place += length;
+            }
+            placed.push(Placed { stored: end - rest.len(), place: start + place, length });
             (before, rest) = (before + length, later);
         }
     }
-    Some(files)
+    Some((files, placed))
 }
 /// Moves the text around the gap so that `place` bytes are before it.
 fn move_gap(file: &mut [u8], before: &mut usize, after: &mut usize, place: usize) {

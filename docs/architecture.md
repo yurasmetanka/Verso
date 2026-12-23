@@ -471,6 +471,12 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   which rebuilds every screen, as for the interface font. Decimals reach
   Fluent as text from `format::decimal` (Fluent prints a dot).
 - **Sort keys are built once** per index or sort change (`library::sort::Keys`).
+- **Amazon's place files are changed only when safe** (`amazon_place.rs`): only
+  `lpr` and its time, in a file read whole and in a form Verso knows, after
+  pages were turned, and never over a newer place not yet offered. The engine
+  thread does it on a thread of its own as the book closes, and waits for it at
+  exit. `amazon_seen` is saved before the file, so Verso isn't offered its own
+  place.
 - **Amazon books are names, not files** (`library/amazon.rs`): protected, so
   Verso never opens one. Their paths are under a folder that can't exist, they
   have no `BookFormat`, and the real path (`metadata.amazon`) goes only to the

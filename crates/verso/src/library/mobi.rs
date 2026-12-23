@@ -34,7 +34,7 @@ use anyhow::{Context, Result, bail, ensure};
 use encoding_rs::Encoding;
 #[cfg(test)]
 pub use place::picture_places;
-pub use place::place;
+pub use place::{place, raw};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;

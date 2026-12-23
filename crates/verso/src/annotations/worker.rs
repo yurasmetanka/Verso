@@ -35,8 +35,9 @@ pub enum Reply {
 #[derive(Default)]
 pub struct Checks {
     pub koreader: Option<KoreaderCheck>,
-    /// Amazon's reader: the book's state as loaded for this open.
-    pub amazon: Option<crate::store::BookState>,
+    /// Amazon's reader: the book's record, by its name and as loaded for this
+    /// open.
+    pub amazon: Option<(String, crate::store::BookState)>,
 }
 /// The KOReader check on open: the book's
 /// sidecar metadata file and its state as loaded for this open.
@@ -114,9 +115,10 @@ impl Worker {
                         send(Reply::Koreader(result));
                     }
                 }
-                if let Some(state) = checks.amazon {
+                if let Some((id, state)) = checks.amazon {
                     let started = std::time::Instant::now();
-                    let result = amazon_place::check(&b.path, &state, &|| stopping.load(Ordering::Relaxed))
+                    let wait = |seen| store.save_amazon_waiting(&id, seen);
+                    let result = amazon_place::check(&b.path, &state, &wait, &|| stopping.load(Ordering::Relaxed))
                         .map_err(|e| format!("{e:#}"));
                     // Never the place itself, which says what was read.
                     log::info!(

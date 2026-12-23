@@ -2,7 +2,7 @@
 //! A file with both formats has two texts, and Amazon's reader shows the KF8
 //! one, so the byte may be of the half Verso doesn't open.
 use super::{KF8, Mobi, album, encoding, kf8};
-use crate::amazon_place::{Found, Place, Reading};
+use crate::amazon_place::{Finder, Found, Here, Place, Reading};
 use crate::dictionary::text::entities;
 use anyhow::{Result, ensure};
 use encoding_rs::Encoding;
@@ -13,6 +13,8 @@ const REFERENCE_LIMIT: usize = 40;
 /// A UTF-8 character's bytes; damaged text may run on without a first one.
 const CHARACTER_LIMIT: usize = 4;
 const TAG_NAME_LIMIT: usize = 12;
+/// How much is read between looks at whether to stop.
+const PIECE: usize = 64 * 1024;
 
 /// Looks up `raw`, a plain number or one followed by `:` and more. `is_kf8`: it's
 /// of the KF8 text. `None` for a form Verso doesn't know.
@@ -38,34 +40,82 @@ pub fn place(path: &Path, raw: &str, is_kf8: bool, cancelled: &dyn Fn() -> bool)
         };
         return Ok(Some(Found { place: Place::Page(page.min(pages.saturating_sub(1))), percent }));
     }
-    let mut text = Text::new(encoding(mobi.codepage()), at);
-    let mut read = 0;
-    for index in 1..=mobi.text_records() {
-        if cancelled() {
-            return Ok(None);
+    let (mut reading, mut reached) = (Reading::default(), false);
+    let whole = characters(&mut mobi, cancelled, |byte, c| {
+        if !reached && byte >= at {
+            reached = true;
+            reading.here();
         }
-        let bytes = mobi.text_record(index)?;
-        let end = bytes.len().min(length.saturating_sub(read));
-        bytes[..end].iter().for_each(|&b| text.feed(b));
-        read += bytes.len();
+        reading.push(c);
+    })?;
+    if !whole {
+        return Ok(None);
     }
-    text.end();
     // Past the last character: the end.
-    Ok(Some(text.reading.found().unwrap_or(Found { place: Place::Unknown, percent })))
+    Ok(Some(reading.found().unwrap_or(Found { place: Place::Unknown, percent })))
 }
 
-/// Where each page's picture is in the text of a picture book.
+/// The number Amazon's reader has for a place in the KF8 text. `None` when
+/// the text isn't there.
+pub fn raw(path: &Path, here: &Here, cancelled: &dyn Fn() -> bool) -> Result<Option<String>> {
+    let mut mobi = Mobi::open(path)?;
+    ensure!(!mobi.encrypted(), super::epub::DRM_MESSAGE);
+    let byte = match here {
+        Here::Page(page) => {
+            let pages = album::album(path)?.map_or(0, |album| album.pages.len());
+            ensure!(mobi.version() == KF8 || mobi.enter_kf8()?, "no KF8 text");
+            let places = album::places(&mut mobi)?;
+            ensure!(places.len() == pages, "{} pages, but {pages} in Verso", places.len());
+            places.get(*page).copied()
+        }
+        Here::Text { text, percent } => {
+            ensure!(mobi.version() == KF8 || mobi.enter_kf8()?, "no KF8 text");
+            let mut finder = Finder::new(text);
+            let whole = characters(&mut mobi, cancelled, |byte, c| finder.push(c, byte))?;
+            finder.best(*percent).filter(|_| whole)
+        }
+    };
+    Ok(byte.map(|byte| byte.to_string()))
+}
+
+/// Passes each shown character of the book's text on, with the byte it starts
+/// at for Amazon's reader. False when it was stopped.
+fn characters(mobi: &mut Mobi, cancelled: &dyn Fn() -> bool, visit: impl FnMut(usize, char)) -> Result<bool> {
+    let mut text = Text::new(encoding(mobi.codepage()), visit);
+    if mobi.version() == KF8 {
+        for piece in kf8::html(mobi)?.chunks(PIECE) {
+            if cancelled() {
+                return Ok(false);
+            }
+            piece.iter().for_each(|&b| text.feed(b));
+        }
+    } else {
+        let mut left = mobi.text_length();
+        for index in 1..=mobi.text_records() {
+            if cancelled() {
+                return Ok(false);
+            }
+            let bytes = mobi.text_record(index)?;
+            let end = bytes.len().min(left);
+            bytes[..end].iter().for_each(|&b| text.feed(b));
+            left -= end;
+        }
+    }
+    text.end();
+    Ok(true)
+}
+
+/// Where Amazon's reader has each page of a picture book.
 #[cfg(test)]
 pub fn picture_places(path: &Path) -> Result<Vec<usize>> {
     album::places(&mut Mobi::open(path)?)
 }
 
 /// Reads the characters of unpacked HTML with the byte each starts at.
-struct Text {
-    reading: Reading,
+struct Text<F> {
+    visit: F,
     encoding: Option<&'static Encoding>,
-    /// The byte the place is at, and the one being read.
-    target: usize,
+    /// The byte being read.
     at: usize,
     state: State,
     /// The character or reference being read, and where it starts.
@@ -73,7 +123,6 @@ struct Text {
     start: usize,
     /// Inside an element whose text isn't shown: what ends it.
     hidden: Option<&'static [u8]>,
-    reached: bool,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum State {
@@ -81,19 +130,9 @@ enum State {
     Tag,
     Reference,
 }
-impl Text {
-    fn new(encoding: Option<&'static Encoding>, target: usize) -> Self {
-        Self {
-            reading: Reading::default(),
-            encoding,
-            target,
-            at: 0,
-            state: State::Text,
-            pending: Vec::new(),
-            start: 0,
-            hidden: None,
-            reached: false,
-        }
+impl<F: FnMut(usize, char)> Text<F> {
+    fn new(encoding: Option<&'static Encoding>, visit: F) -> Self {
+        Self { visit, encoding, at: 0, state: State::Text, pending: Vec::new(), start: 0, hidden: None }
     }
     fn feed(&mut self, b: u8) {
         match self.state {
@@ -164,11 +203,7 @@ impl Text {
         if self.hidden.is_some() {
             return;
         }
-        if !self.reached && self.start >= self.target {
-            self.reached = true;
-            self.reading.here();
-        }
-        text.chars().for_each(|c| self.reading.push(c));
+        text.chars().for_each(|c| (self.visit)(self.start, c));
     }
     fn end(&mut self) {
         match self.state {
@@ -184,10 +219,17 @@ mod tests {
     use super::*;
 
     fn at(html: &str, target: usize) -> Option<(u64, String)> {
-        let mut text = Text::new(None, target);
+        let (mut reading, mut reached) = (Reading::default(), false);
+        let mut text = Text::new(None, |byte, c| {
+            if !reached && byte >= target {
+                reached = true;
+                reading.here();
+            }
+            reading.push(c);
+        });
         html.bytes().for_each(|b| text.feed(b));
         text.end();
-        match text.reading.found()?.place {
+        match reading.found()?.place {
             Place::Text(place) => Some((place.before, place.text)),
             _ => None,
         }

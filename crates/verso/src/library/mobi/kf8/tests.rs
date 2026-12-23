@@ -223,7 +223,7 @@ fn damaged_and_protected_books_are_refused_and_never_panic() -> Result<()> {
 fn fragments_go_where_they_say() {
     let assembled = |stored: &str, skeletons: &[(usize, (usize, usize))], fragments: &[(usize, usize)]| {
         let mut html = stored.as_bytes().to_vec();
-        let files = assemble(&mut html, skeletons, fragments)?;
+        let files = assemble(&mut html, skeletons, fragments)?.0;
         Some((String::from_utf8(html).unwrap(), files))
     };
     let whole = |text: &str| Some((text.to_owned(), std::iter::once(0..text.len()).collect()));
@@ -236,6 +236,13 @@ fn fragments_go_where_they_say() {
     let two = assembled("<b></b>11<i></i>22", &[(1, (0, 7)), (1, (9, 7))], &[(3, 2), (12, 2)]).unwrap();
     assert_eq!(two, ("<b>11</b><i>22</i>".to_owned(), vec![0..9, 9..18]));
     assert_eq!(assembled("text", &[], &[]), whole("text"));
+    // Where the stored fragments went, one of them moved by the next.
+    let mut html = b"<b></b>1122<i></i>33".to_vec();
+    let placed = assemble(&mut html, &[(2, (0, 7)), (1, (11, 7))], &[(3, 2), (3, 2), (14, 2)]).unwrap().1;
+    for (fragment, text) in placed.iter().zip(["11", "22", "33"]) {
+        assert_eq!(&html[fragment.place..][..fragment.length], text.as_bytes());
+    }
+    assert_eq!(placed.iter().map(|fragment| fragment.stored).collect::<Vec<_>>(), [7, 9, 18]);
     for (skeletons, fragments) in [
         (&[(1, (0, 7))][..], &[(8, 2)][..]),
         (&[(1, (0, 7))], &[(3, 9)]),
@@ -270,7 +277,7 @@ fn only_tags_and_styles_are_rewritten() {
         let html = format!("<body>{body}</body>").into_bytes();
         let files = std::iter::once(0..html.len()).collect();
         let others = vec![b"a{}".to_vec(), b"<?xml?><svg><image href=\"kindle:embed:0002\"/></svg>\n".to_vec()];
-        let text = Text { html, files, fragments: vec![0], others };
+        let text = Text { html, files, fragments: vec![0], others, placed: Vec::new() };
         let page = Markup::new(&text, std::iter::empty()).file(text.files[0].clone(), &mut 0);
         String::from_utf8(page).unwrap()[6..].trim_end_matches("</body>").to_owned()
     };
