@@ -196,5 +196,6 @@ def old():
     return database("Le_Port", [head, *records])
 
 
-(out / "harbour.mobi").write_bytes(harbour())
-(out / "old.prc").write_bytes(old())
+if __name__ == "__main__":
+    (out / "harbour.mobi").write_bytes(harbour())
+    (out / "old.prc").write_bytes(old())

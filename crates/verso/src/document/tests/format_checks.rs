@@ -1,5 +1,5 @@
-//! Format checks for the book test: EPUBs without a mimetype, MOBI, FB2 and
-//! TXT, and Markdown.
+//! Format checks for the book test: EPUBs without a mimetype, MOBI, KFX, FB2
+//! and TXT, and Markdown.
 
 use super::*;
 
@@ -102,6 +102,66 @@ pub(super) fn mobi_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::
     std::fs::write(&path, protected)?;
     let refused = engine.open(&path, layout, None).err().expect("DRM is refused");
     assert_eq!(refused.to_string(), crate::library::epub::DRM_MESSAGE);
+    Ok(())
+}
+
+/// KFX through crengine, translated in memory: contents, links, notes,
+/// pictures, search, highlights and positions. The saved layout is found
+/// again without a translation, and still takes new text settings.
+pub(super) fn kfx_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::path::Path) -> Result<()> {
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let second = std::time::Duration::from_secs(1);
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("lantern.kfx");
+    std::fs::copy(fixtures.join("lantern.kfx"), &path)?;
+    let mut doc = engine.open(&path, layout, None)?;
+    assert_eq!(doc.metadata().title, "The Lantern Keeper & Other Lights");
+    let toc: Vec<_> = doc.toc()?.into_iter().map(|e| (e.level, e.title, e.page)).collect();
+    let titles: Vec<_> = toc.iter().map(|(level, title, _)| (*level, title.as_str())).collect();
+    assert_eq!(titles, [(1, "The First Evening"), (1, "The Lamp Room"), (2, "A Letter")]);
+    let (first, lamp_room) = (toc[0].2, toc[1].2);
+    assert_eq!(doc.page_images(0).len(), 1, "the cover");
+    let links: Vec<_> = doc.page_links(first).iter().map(|(id, _)| *id).collect();
+    let note = doc.link(first, links[0])?.expect("a note link leads somewhere");
+    assert!(note.note.is_some_and(|n| n.html.contains("zephyrine")), "it opens as a note");
+    let ending = doc.link(first, links[1])?.expect("a link to a later chapter leads somewhere");
+    doc.go_to_position(&ending.target)?;
+    assert!(doc.page_opening(10_000)?.text.contains("It ends here."));
+    let image = doc.image(lamp_room, 0, crate::gfx::ColorMode::Gray8)?;
+    assert_eq!((image.width, image.height), (160, 96), "a picture read from the KFX itself");
+    assert_eq!(search_all(&mut doc, "café opened — quietly", second).0.len(), 150);
+    let hits = search_all(&mut doc, "no place in any story", second).0;
+    assert_eq!((hits.len(), hits[0].page), (1, doc.page_count() - 1), "text no story shows comes last");
+    doc.annotation_clear();
+    assert!(doc.annotation_check(&hits[0].range, "no place in any story")?);
+
+    doc.go_to_page(5);
+    let position = doc.position()?;
+    let count = doc.page_count();
+    drop(doc);
+    let cached = || {
+        let names = std::fs::read_dir(cache_dir).unwrap().map(|e| e.unwrap().file_name());
+        names.filter(|n| n.to_string_lossy().starts_with("lantern.kfx.")).count()
+    };
+    assert_eq!(cached(), 1);
+    assert_eq!(std::fs::read_dir(dir.path())?.count(), 1, "nothing is written beside the book");
+    let mut doc = engine.open(&path, layout, None)?;
+    assert!(doc.stats.layout_cached);
+    doc.go_to_position(&position)?;
+    assert_eq!((doc.current_page(), doc.position()?, doc.page_count()), (5, position.clone(), count));
+    assert_eq!(doc.toc()?.into_iter().map(|e| (e.level, e.title, e.page)).collect::<Vec<_>>(), toc);
+    assert_eq!(doc.page_images(lamp_room).len(), 2, "pictures come back with the saved layout");
+    drop(doc);
+    let bigger = Layout { font_size: layout.font_size * 3 / 2, ..layout.clone() };
+    let mut doc = engine.open(&path, &bigger, None)?;
+    assert!(doc.page_count() > count, "the saved text takes a new size");
+    assert_eq!(search_all(&mut doc, "café opened — quietly", second).0.len(), 150);
+    doc.go_to_position(&position)?;
+    assert!(doc.page_opening(10_000)?.text.contains("The keeper climbed"));
+    drop(doc);
+
+    let refused = engine.open(&fixtures.join("fixed.kfx"), layout, None).err().expect("fixed pages are refused");
+    assert_eq!(refused.to_string(), crate::library::kfx::FIXED_MESSAGE);
     Ok(())
 }
 

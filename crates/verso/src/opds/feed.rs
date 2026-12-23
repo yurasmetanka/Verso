@@ -248,6 +248,8 @@ pub(crate) fn format_for_mime(mime: &str) -> Option<BookFormat> {
         "application/pdf" => BookFormat::Pdf,
         "application/x-cbz" | "application/vnd.comicbook+zip" | "application/x-cbt" => BookFormat::Comic,
         "text/fb2+xml" | "application/x-fictionbook+xml" => BookFormat::Fb2,
+        // calibre's name for KFX.
+        "application/x-mobi10-ebook" => BookFormat::Kfx,
         "text/plain" => BookFormat::Text,
         "text/markdown" | "text/x-markdown" => BookFormat::Markdown,
         _ => return None,
@@ -380,6 +382,7 @@ mod tests {
             ("application/x-cbt", Some(BookFormat::Comic)),
             ("text/fb2+xml", Some(BookFormat::Fb2)),
             ("application/x-fictionbook+xml", Some(BookFormat::Fb2)),
+            ("application/x-mobi10-ebook", Some(BookFormat::Kfx)),
             ("text/plain", Some(BookFormat::Text)),
             ("text/markdown", Some(BookFormat::Markdown)),
             ("text/x-markdown", Some(BookFormat::Markdown)),

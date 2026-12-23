@@ -612,7 +612,8 @@ fn format_rank(format: BookFormat) -> u8 {
         BookFormat::Comic => 2,
         BookFormat::Fb2 => 3,
         BookFormat::Mobi => 4,
-        BookFormat::Text => 5,
-        BookFormat::Markdown => 6,
+        BookFormat::Kfx => 5,
+        BookFormat::Text => 6,
+        BookFormat::Markdown => 7,
     }
 }
