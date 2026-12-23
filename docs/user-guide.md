@@ -520,13 +520,16 @@ opening. Amazon's AZW3, KFX and MOBI books aren't supported.
   turn a page after a pause. Pages with pictures and dark mode keep the normal
   page turn. Faint traces of earlier pages can build up sooner than with normal
   page turns. If you notice them, set **Book pages** on the same page to flash
-  more often. With this setting on, the page turn animation plays only in dark
-  mode.
+  more often. With the page turn animation also on, a turn after a pause plays
+  the animation, and only quick flipping is in black and white.
 - **Page turn animation** (**Settings → Display**, off by default): when on,
   a page swipes in from the side as it turns. The setting is only on Kindles
   with a MediaTek chip: Paperwhite 5, 6 and 7, Colorsoft, Basic 4 and 5, and the
-  Scribes. Page turns that flash, such as chapter starts, pages with pictures
-  and the periodic full refresh, don't animate. In dark mode, some Kindles play
+  Scribes. Page turns that flash, such as chapter starts and the periodic full
+  refresh, don't animate. Pages with pictures swipe in too, instead of flashing
+  each time; if **Book pages** is set to never flash, every sixth picture page
+  still does, to clear the traces pictures leave. In dark mode they keep their
+  usual refresh. In dark mode, some Kindles play
   the animation and others, such as the Paperwhite 6, turn the page without
   it. The Colorsoft never animates dark pages.
 - **Font’s own hinting** (**Settings → Display**, off by default): when on,
