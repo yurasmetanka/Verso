@@ -14,6 +14,10 @@
 //! driver night mode swipes too, sent directly as KOReader sends it
 //! (`send_night_swipe`), since FBInk forces AUTO + partial on animated refreshes.
 //!
+//! MediaTek Kindles may replace a large `DU` refresh with the slower `REAGL`,
+//! which would undo fast page turns. From a whole-screen `Fast` refresh until
+//! the next other one, the driver's "fast mode" stops that (`set_fast_mode`).
+//!
 //! Verso turns its frames in software on top of one framebuffer rotation,
 //! the session's upright one: what the backend's `Setup` asks for (the
 //! Kindle model's `Profile::upright`, a Kobo's canonical upright), else the
@@ -225,6 +229,10 @@ pub struct Display {
     unreliable_wait_for: bool,
     /// The page turn animation (`Platform::set_next_swipe`).
     swipe: Swipe,
+    /// The driver keeps large `DU` refreshes as they are (`set_fast_mode`).
+    fast_mode: bool,
+    /// Setting that failed: not tried again this session.
+    fast_mode_off: bool,
     /// Whether the last presented canvas was dark, for the log line when
     /// dark mode goes on or off.
     last_dark: Option<bool>,
@@ -242,6 +250,9 @@ const FB_ROTATE_MARKER: &str = "verso-fb-rotate";
 /// Holds the bit depth found at launch while Verso has changed it
 /// (`--restore-fb-bpp`).
 const FB_BPP_MARKER: &str = "verso-fb-bpp";
+/// Holds what the launcher puts back (0: off) while Verso has the MediaTek
+/// Kindle driver's fast mode on (`--restore-fb-fast-mode`).
+const FB_FAST_MODE_MARKER: &str = "verso-fb-fast-mode";
 /// The MediaTek Kobo driver's global night mode switch.
 const HWTCON_CMD: &str = "/proc/hwtcon/cmd";
 
@@ -260,6 +271,10 @@ fn rotate_marker_path() -> std::path::PathBuf {
 
 fn bpp_marker_path() -> std::path::PathBuf {
     marker_path(FB_BPP_MARKER)
+}
+
+fn fast_mode_marker_path() -> std::path::PathBuf {
+    marker_path(FB_FAST_MODE_MARKER)
 }
 
 fn read_marker(path: &std::path::Path) -> Option<u32> {
@@ -550,6 +565,10 @@ impl Display {
                 align,
                 unreliable_wait_for: setup.unreliable_wait_for,
                 swipe: Swipe::default(),
+                // Left on by a Verso (and launcher) that died: the first
+                // refresh puts it back.
+                fast_mode: fast_mode_marker_path().exists(),
+                fast_mode_off: false,
                 last_dark: None,
                 failed_refreshes: 0,
             })
@@ -783,6 +802,13 @@ impl Display {
                 self.swipe.set(plan.dir);
             }
         }
+        let fast_turn = updates.iter().any(|u| u.mode == RefreshMode::Fast && u.rect == canvas_bounds);
+        if fast_turn {
+            // A flash sent with the driver's default is waited for under it:
+            // FBInk notes that fast mode changes what the driver's waits see.
+            self.wait_for_pending_flash("present/before_fast_turn");
+        }
+        self.set_fast_mode(fast_turn);
         for (i, u) in updates.iter().enumerate() {
             if u.rect.intersect(&canvas_bounds).is_none() {
                 continue;
@@ -828,6 +854,37 @@ impl Display {
             }
         }
         Ok(())
+    }
+
+    /// Keeps the MediaTek Kindle driver from turning large `DU` refreshes into
+    /// `REAGL`, or (`false`) puts its default back. The switch is global in
+    /// the driver and Amazon's reader relies on the default, so it is on only
+    /// while pages turn fast, and a marker has the launcher put it back if
+    /// Verso dies meanwhile.
+    fn set_fast_mode(&mut self, on: bool) {
+        if self.fast_mode == on || self.fast_mode_off || !self.caps.is_mtk || self.caps.column != Column::Kindle {
+            return;
+        }
+        if on && let Err(e) = std::fs::write(fast_mode_marker_path(), "0") {
+            // Without the marker a crash would leave it on for Amazon's UI.
+            log::warn!("fast page turns: couldn't note the driver's fast mode, so it stays off: {e}");
+            let _ = std::fs::remove_file(fast_mode_marker_path());
+            self.fast_mode_off = true;
+            return;
+        }
+        // SAFETY: plain FFI call with a valid fd; FBInk checks the platform.
+        let rc = unsafe { fb::fbink_mtk_toggle_auto_reagl(self.fd, !on) };
+        if on == (rc < 0) {
+            let _ = std::fs::remove_file(fast_mode_marker_path());
+        }
+        if rc < 0 {
+            log::warn!("fast page turns: the driver refused its fast mode ({on}): {rc}; turns may be slower");
+            // Turning it back off is tried again, at the latest on exit.
+            self.fast_mode_off = on;
+        } else {
+            log::debug!("fast page turns: driver fast mode {}", if on { "on" } else { "off" });
+            self.fast_mode = on;
+        }
     }
 
     /// Whether the framebuffer still holds `canvas`, as last presented.
@@ -936,6 +993,7 @@ impl Drop for Display {
     fn drop(&mut self) {
         // Don't hand the display back to the launcher mid-flash on an error exit.
         self.wait_for_pending_flash("drop/pending_flash");
+        self.set_fast_mode(false);
         self.hand_back_grayscale();
         self.hand_back_mode();
         // SAFETY: closes the session opened in `open`; the mapping isn't used after this.
@@ -976,6 +1034,30 @@ pub fn restore_fb_bpp(orig: u32) {
         return;
     };
     set_fb_info_outside_session("restore-fb-bpp", KEEP_CURRENT_ROTATE, bpp, KEEP_CURRENT_GRAYSCALE);
+}
+
+/// Switches the MediaTek Kindle driver's fast mode off outside a live
+/// `Display` session (called by the launcher after a crash).
+#[cfg_attr(not(feature = "kindle"), allow(dead_code))]
+pub fn restore_fb_fast_mode() {
+    // SAFETY: plain FFI calls; FBInkConfig is valid when zeroed. `fbink_init`
+    // finds the model, without which the switch is refused.
+    unsafe {
+        let fd = fb::fbink_open();
+        if fd < 0 {
+            eprintln!("restore-fb-fast-mode: fbink_open failed: {fd}");
+            return;
+        }
+        let mut cfg: fb::FBInkConfig = std::mem::zeroed();
+        cfg.is_quiet = true;
+        cfg.no_viewport = true;
+        let rc = fb::fbink_init(fd, &cfg);
+        let rc = if rc < 0 { rc } else { fb::fbink_mtk_toggle_auto_reagl(fd, true) };
+        if rc < 0 {
+            eprintln!("restore-fb-fast-mode: failed: {rc}");
+        }
+        fb::fbink_close(fd);
+    }
 }
 
 fn set_fb_info_outside_session(what: &str, rotate: u32, bpp: u8, grayscale: u8) {

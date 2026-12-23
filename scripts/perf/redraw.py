@@ -303,6 +303,7 @@ def main():
                         help='Copy STATE/dictionary-cache (e.g. a dictionary.py cold state) into the run state')
     parser.add_argument('--dark-mode', action='store_true', help='Enable Settings::dark_mode')
     parser.add_argument('--page-animation', action='store_true', help='Enable Settings::page_animation')
+    parser.add_argument('--fast-page-turns', action='store_true', help='Enable Settings::fast_page_turns')
     parser.add_argument('--rtl', action='store_true',
                         help='Page forward on the left and seek from the right (for RTL books)')
     parser.add_argument('--env', action='append', default=[], metavar='KEY=VALUE',
@@ -355,6 +356,8 @@ def main():
         settings['dark_mode'] = True
     if args.page_animation:
         settings['page_animation'] = True
+    if args.fast_page_turns:
+        settings['fast_page_turns'] = True
     if args.page_layout is not None:
         settings['page_layout'] = args.page_layout
     else:

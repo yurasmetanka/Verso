@@ -26,12 +26,7 @@ impl Screen for Reader {
     /// while the book is laid out either, so turning back and forth doesn't
     /// stack relayouts.
     fn can_auto_turn(&self) -> bool {
-        !self.layout.running()
-            && matches!(self.overlay, Overlay::None)
-            && self.selection.selected.is_none()
-            && !self.selection.extending
-            && self.extension.is_none()
-            && self.search_bar.is_none()
+        !self.layout.running() && self.plain_reading()
     }
     fn waiting_for_dark(&self) -> bool {
         self.error.is_none()
@@ -58,13 +53,7 @@ impl Screen for Reader {
     fn allows_top_drawer(&self) -> bool {
         match self.overlay {
             Overlay::Menu(_) => true,
-            Overlay::None => {
-                self.selection.selected.is_none()
-                    && !self.selection.extending
-                    && self.extension.is_none()
-                    && self.search_bar.is_none()
-            }
-            _ => false,
+            _ => self.plain_reading(),
         }
     }
 
@@ -313,6 +302,9 @@ impl Screen for Reader {
             || self.selection.busy()
             || self.layout.busy()
             || self.shown.as_ref().is_some_and(|p| !self.is_target(p) || p.dark != self.dark)
+    }
+    fn turning(&self) -> bool {
+        !self.layout.busy() && self.shown.as_ref().is_some_and(|p| !self.is_target(p))
     }
     fn deadline(&self) -> Option<Instant> {
         let step = match &self.overlay {

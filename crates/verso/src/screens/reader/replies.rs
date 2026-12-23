@@ -545,7 +545,18 @@ impl Reader {
             // `Clean` full flash in light mode); the flash cadence counts
             // the step as any turn.
             let within_page = self.panels_on() && shown_page == Some(page.number);
-            let mode = self.refresh.turn(page.images && !within_page, chapter_start, cx.dark, cx.now);
+            // Pictures need their grays. Dark pages stay on the normal
+            // refresh: see `App::plan_turn`.
+            let fast = self.settings.fast_page_turns
+                && self.turn_direction.is_some()
+                && !page.images
+                && !cx.dark
+                && self.plain_reading();
+            let mode = if fast {
+                self.refresh.fast_turn(chapter_start, cx.now)
+            } else {
+                self.refresh.turn(page.images && !within_page, chapter_start, cx.dark, cx.now)
+            };
             // Only a plain turn: flashes stay as they are.
             if mode == RefreshMode::Page
                 && self.settings.page_animation
@@ -598,6 +609,14 @@ impl Reader {
         self.error = None;
         self.shown = Some(page);
         cx.refresh(self.screen, RefreshMode::Ui);
+    }
+    /// The bare page: no menu, sheet, selection or search bar.
+    pub(super) fn plain_reading(&self) -> bool {
+        matches!(self.overlay, Overlay::None)
+            && self.selection.selected.is_none()
+            && !self.selection.extending
+            && self.extension.is_none()
+            && self.search_bar.is_none()
     }
     /// The Text sheet or Font list is open: text settings are being tried.
     pub(super) fn trying_text(&self) -> bool {

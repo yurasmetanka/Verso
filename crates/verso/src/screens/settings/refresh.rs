@@ -1,7 +1,8 @@
 //! Settings → Display → Full refresh: how often the whole screen flashes to
 //! clear ghosting, counted in book pages (`page_flash`, the reader's own
 //! cadence) and in screen changes outside the reader (`screen_flash`, the
-//! app's: a screen opened or closed, a page of a list).
+//! app's: a screen opened or closed, a page of a list). Also Fast page turns,
+//! which decides when the book pages' flashes come.
 use std::borrow::Cow;
 
 use crate::i18n::L10n;
@@ -81,6 +82,9 @@ impl Page for RefreshPage {
                 .search(l10n.t("refresh-pages-search"))
                 .note(l10n.t("display-full-refresh-note"))
                 .keywords(l10n.keywords("display-kw-flash")),
+                Row::switch("fast_turns", l10n.t("refresh-fast-turns"), s.fast_page_turns)
+                    .note(l10n.t("refresh-fast-turns-note"))
+                    .keywords(l10n.keywords("refresh-kw-fast-turns")),
             ]),
             Section::new(vec![
                 Row::choice(
@@ -102,6 +106,9 @@ impl Page for RefreshPage {
             ("pages", RowEvent::Choose(i)) => {
                 save(&self.store, cx, "settings-what-page-refresh", |s| s.page_flash = FLASH_CHOICES[i]);
             }
+            ("fast_turns", RowEvent::Switch(on)) => {
+                save(&self.store, cx, "settings-what-fast-turns", |s| s.fast_page_turns = on);
+            }
             ("screens", RowEvent::Choose(i)) => {
                 save(&self.store, cx, "settings-what-screen-refresh", |s| s.screen_flash = FLASH_CHOICES[i]);
             }
@@ -120,7 +127,7 @@ mod tests {
     use crate::ui::theme::Theme;
 
     #[test]
-    fn rows_save_both_counts_and_the_value_names_them() {
+    fn rows_save_and_the_value_names_both_counts() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
@@ -134,6 +141,10 @@ mod tests {
         let s = store.settings();
         assert_eq!((s.page_flash, s.screen_flash), (3, 1));
         assert_eq!(PageId::Refresh.summary(&store), "Full refresh every 3 pages · menus every screen");
+        assert!(!store.settings().fast_page_turns, "off by default");
+        let switch = page.control("fast_turns");
+        tap(&mut page, &t, screen, switch);
+        assert!(store.settings().fast_page_turns);
         // A hand-edited value shows as the nearest offered.
         store.update_settings(|s| s.screen_flash = 5).unwrap();
         assert_eq!(PageId::Refresh.summary(&store), "Full refresh every 3 pages · menus every 6 screens");

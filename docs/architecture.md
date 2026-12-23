@@ -176,7 +176,7 @@ z-order (bottom to top): active `Screen` → `TopDrawer` → queued startup
   the grayscale flag (`GrayscaleFlag`): night while dark, day while light, even
   if Amazon's dark mode was on. It puts the value found back at exit; while the two differ, `/tmp/verso-fb-grayscale` holds it so
   `verso.sh` restores it after a crash. A Kindle found turned at launch (set to
-  its profile's `upright`) notes its found rotation in `/tmp/verso-fb-rotate` the same way. Dark frames never get eclipse waveforms
+  its profile's `upright`) notes its found rotation in `/tmp/verso-fb-rotate` the same way, and `/tmp/verso-fb-fast-mode` exists while the driver's fast mode (fast page turns) is on. Dark frames never get eclipse waveforms
   until night mode is engaged: if the switch fails, they use `Light` (one
   `warn` line), with no retry until Verso wants a different flag value.
 
@@ -224,9 +224,9 @@ against the previous frame in **16×16 tiles**:
 
 | `RefreshMode` | Purpose | Light mono | Light color | Dark mono (eclipse) | Dark color (eclipse) | Flashes? |
 | --- | --- | --- | --- | --- | --- | --- |
-| `Fast` | Press feedback, slider drags, selection | `WFM_DU` | `WFM_DU` | `WFM_DUNM` (MTK) / `WFM_DU` (i.MX) | `WFM_DUNM` / `WFM_DU` | No |
+| `Fast` | Press feedback, slider drags, selection, fast page turns (light only) | `WFM_DU` | `WFM_DU` | `WFM_DUNM` (MTK) / `WFM_DU` (i.MX) | `WFM_DUNM` / `WFM_DU` | No |
 | `Ui` | Menus, chrome, `fast_debt` cleanup, wake strip | `WFM_GL16` (MTK) / `WFM_GC16` (i.MX) | `WFM_GL16` | `WFM_GLKW16` | `WFM_GLKW16` | No |
-| `Page` | Reading page turns | `WFM_REAGL` | `WFM_GLRC16` | `WFM_GLKW16` | `WFM_GLRCK16` | No (i.MX light `REAGL` is a full update that doesn't flash) |
+| `Page` | Reading page turns, a fast page turn's clean-up | `WFM_REAGL` | `WFM_GLRC16` | `WFM_GLKW16` | `WFM_GLRCK16` | No (i.MX light `REAGL` is a full update that doesn't flash) |
 | `Clean` | Pictures only: image pages and covers (Tiles grid paging, Home/Library, sort and view, scans, moves, selection results; List uses `Ui`) | `WFM_GC16` | `WFM_GCC16` | `WFM_GCK16` | `WFM_GCCK16` | Light; dark per `dark_pictures` |
 | `Full` | Light chapter starts, periodic flash, wake, first frame, sleep cover, dark mode switches, layout changes, drawer Refresh, drawer close (its area only) | `WFM_GC16` | `WFM_GCC16` | `WFM_GCK16` | `WFM_GCCK16` | Yes |
 
@@ -245,6 +245,14 @@ drops queued refreshes and fast debt.
   (`EventCx::dark`) `dark_page_flash` replaces `page_flash` when set, chapter
   starts flash only with `dark_chapter_flash`. Rapid turns (`< 400 ms` apart)
   defer periodic flashes up to `2 × page_flash` turns.
+- **Fast page turns (`fast_page_turns`, off by default):** `Refresh::fast_turn`
+  gives light text pages `Fast`, forced over the whole screen. `App::plan_turn`
+  binarizes that frame and sets `turn_debt`. The next frame that isn't another
+  fast turn pays it with a full-screen `Page`; `FAST_TURN_PAUSE` after the turn
+  a deadline asks for that frame, but not while a finger is down or a turn waits
+  for its page. Never fence the clean-up: the next turn would wait for it.
+  Periodic and chapter flashes wait for the first turn after a pause. Pictures,
+  jumps, open sheets and dark mode keep their usual refresh.
 - **Screen cadence (`App::pace_screen_flash`):** outside the reader
   (`Screen::paces_flashes`), every `screen_flash`th push, pop or unflashed
   list page (`Screen::take_page_change`) becomes a whole-screen `Full`; a

@@ -352,3 +352,144 @@ fn dark_refresh_action_queues_platform_update_without_flashing() {
     assert_eq!(app.dark_refresh_request(), Some(driver));
     assert!(app.frame().is_empty(), "the next frame takes the new waveforms; nothing flashes");
 }
+
+/// A gray page that turns fast on a page key, as the reader does with
+/// `Settings::fast_page_turns`.
+struct FlipScreen {
+    waiting: Rc<Cell<bool>>,
+}
+impl Screen for FlipScreen {
+    fn fills_canvas(&self) -> bool {
+        true
+    }
+    fn paces_flashes(&self) -> bool {
+        true
+    }
+    fn turning(&self) -> bool {
+        self.waiting.get()
+    }
+    fn draw(&mut self, cx: &mut DrawCx) {
+        cx.canvas.fill(200);
+        cx.fill(Rect::new(0, 0, 40, 40), 90);
+    }
+    fn on_gesture(&mut self, _: Gesture, _: &mut EventCx) -> Action {
+        Action::None
+    }
+    fn on_key(&mut self, _: KeyAction, cx: &mut EventCx) -> Action {
+        cx.refresh(cx.screen, RefreshMode::Fast);
+        Action::None
+    }
+}
+fn flip_app() -> (App, Rc<Cell<bool>>) {
+    let info =
+        DeviceInfo { name: "test".into(), width: 600, height: 800, dpi: 150, color: crate::gfx::ColorMode::Gray8 };
+    let waiting = Rc::new(Cell::new(false));
+    let mut app = App::new(&info, Theme::for_dpi(150), Box::new(FlipScreen { waiting: waiting.clone() }));
+    app.refresh_all(RefreshMode::Full);
+    app.frame();
+    (app, waiting)
+}
+fn flip(app: &mut App) -> Vec<Update> {
+    app.on_key(KeyAction::PageNext, KeyFrom::Button);
+    app.frame()
+}
+/// The page's background and text as the canvas has them.
+fn grays(app: &App) -> (u8, u8) {
+    (app.canvas.raw()[600 * 400], app.canvas.raw()[0])
+}
+
+#[test]
+fn a_fast_turn_is_cleaned_up_once_after_a_pause_and_a_new_turn_cancels_it() {
+    let (mut app, waiting) = flip_app();
+    let whole = |mode| vec![Update { rect: Rect::new(0, 0, 600, 800), mode }];
+    assert_eq!(app.deadline(), None);
+    // Quick turns: black and white, one refresh each, no clean-up between.
+    for _ in 0..3 {
+        assert_eq!(flip(&mut app), whole(RefreshMode::Fast));
+        assert_eq!(grays(&app), (255, 0));
+        app.on_tick(Instant::now());
+        assert!(app.frame().is_empty());
+    }
+    let first = app.deadline().unwrap();
+    std::thread::sleep(Duration::from_millis(2));
+    flip(&mut app);
+    let due = app.deadline().unwrap();
+    assert!(due > first, "a new turn starts the pause over");
+    app.on_tick(first);
+    assert!(app.frame().is_empty());
+    // A finger down or a page on its way holds it back, without a timer.
+    let p = crate::geom::Point::new(300, 400);
+    app.on_gesture(Gesture::Down(p));
+    assert_eq!(app.deadline(), None);
+    app.on_tick(due);
+    assert!(app.frame().is_empty());
+    app.on_gesture(Gesture::Cancel(p));
+    waiting.set(true);
+    assert_eq!(app.deadline(), None);
+    app.on_tick(due);
+    assert!(app.frame().is_empty());
+    waiting.set(false);
+    // The pause: one clean refresh with the grays, then nothing more to do.
+    app.on_tick(due);
+    assert_eq!(app.frame(), whole(RefreshMode::Page));
+    assert_eq!(grays(&app), (200, 90));
+    assert_eq!(app.deadline(), None);
+    app.on_tick(due + Duration::from_secs(60));
+    assert!(app.frame().is_empty());
+}
+
+#[test]
+fn other_frames_pay_for_a_fast_turns_clean_up() {
+    let page = Update { rect: Rect::new(0, 0, 600, 800), mode: RefreshMode::Page };
+    let local = Update { rect: Rect::new(40, 80, 200, 160), mode: RefreshMode::Full };
+    let full = Update { mode: RefreshMode::Full, ..page };
+    // What comes after the turn, and what it sends.
+    type Case = (fn(&mut App), Vec<Update>);
+    let cases: [Case; 4] = [
+        (|app| app.needs_redraw = true, vec![page]),
+        (|app| app.toast = Some(Toast::new("Saved", None, Instant::now())), vec![page]),
+        (
+            |app| app.forced.push(Update { rect: Rect::new(40, 80, 200, 160), mode: RefreshMode::Full }),
+            vec![page, local],
+        ),
+        (|app| app.refresh_all(RefreshMode::Full), vec![full]),
+    ];
+    for (i, (then, sent)) in cases.into_iter().enumerate() {
+        let (mut app, _) = flip_app();
+        flip(&mut app);
+        then(&mut app);
+        app.needs_redraw = true;
+        assert_eq!(app.frame(), sent, "case {i}");
+        assert_eq!(grays(&app), (200, 90), "case {i}");
+        assert_eq!(app.turn_debt, None, "case {i}");
+    }
+    // A turn takes over the clean-up of a pressed control.
+    let (mut app, _) = flip_app();
+    app.fast_debt.push(Rect::new(0, 0, 32, 32));
+    assert_eq!(flip(&mut app), vec![Update { mode: RefreshMode::Fast, ..page }]);
+    assert!(app.fast_debt.is_empty());
+    // Sleep: the canvas a transparent sleep picture shows has its grays, and
+    // nothing is left to wake for.
+    app.on_sleep();
+    assert_eq!(grays(&app), (200, 90));
+    assert_eq!((app.turn_debt, app.deadline()), (None, None));
+}
+
+#[test]
+fn a_fast_turn_under_an_overlay_beside_a_flash_or_in_dark_mode_comes_in_clean() {
+    let whole = |mode| Update { rect: Rect::new(0, 0, 600, 800), mode };
+    type Case = (fn(&mut App), RefreshMode);
+    let cases: [Case; 3] = [
+        (|app| app.show_exit_prompt(false), RefreshMode::Page),
+        (|app| app.forced.push(Update { rect: app.canvas.bounds(), mode: RefreshMode::Full }), RefreshMode::Full),
+        (|app| app.canvas.set_dark(true), RefreshMode::Page),
+    ];
+    for (i, (before, mode)) in cases.into_iter().enumerate() {
+        let (mut app, _) = flip_app();
+        before(&mut app);
+        app.forced.push(whole(RefreshMode::Fast));
+        app.needs_redraw = true;
+        assert_eq!(app.frame(), vec![whole(mode)], "case {i}");
+        assert_eq!(app.turn_debt, None, "case {i}");
+    }
+}
