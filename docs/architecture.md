@@ -239,6 +239,10 @@ drops queued refreshes and fast debt.
 - **Non-blocking flashes (`platform/flash.rs`):** `Display::present` records
   FBInk's refresh marker in `FlashFence` instead of blocking ~300 ms, and
   awaits it lazily right before the next framebuffer write or exit.
+- **Picture books (`library/mobi/album.rs`):** a MOBI or AZW3 with almost no
+  text is opened by MuPDF, not crengine: `album` finds each page picture's place
+  in the file and `vm_open_pictures` reads them from there as a CBZ would be, so
+  opening never reads the whole file. EXTH 527 (or 525) gives the direction.
 - **Periodic cadence (`reader/mod.rs`):** flashes every `page_flash` turns
   (default `0` = never). Pages with images request `Clean` and TOC chapter
   starts `Full`; both reset the counter. In dark mode

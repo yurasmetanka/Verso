@@ -55,6 +55,7 @@ mod panels;
 
 use crate::geom::{Point, Rect};
 use crate::gfx::dither_row;
+use crate::library::mobi::Album;
 use crate::page_layout::PageLayout;
 
 /// The resource store (decoded images, fonts, glyphs) of the open PDF's context.
@@ -707,6 +708,25 @@ impl Pdf {
         Ok(Self { ctx, doc })
     }
 
+    /// The pictures of a picture book as a comic's pages.
+    fn open_album(path: &Path, album: &Album, max_store: usize) -> Result<Self> {
+        use std::os::unix::ffi::OsStrExt;
+        let c_path = CString::new(path.as_os_str().as_bytes()).context("the file name has a NUL byte")?;
+        let count = c_int::try_from(album.pages.len())?;
+        let (offsets, lengths): (Vec<u64>, Vec<u32>) = album.pages.iter().copied().unzip();
+        // SAFETY: a new context, owned by the returned value or dropped with it.
+        let ctx = unsafe { sys::vm_ctx_new(max_store) };
+        ensure!(!ctx.is_null(), "out of memory opening the comic");
+        let mut pdf = Self { ctx, doc: std::ptr::null_mut() };
+        // SAFETY: both arrays hold `count` numbers and are copied; doc is
+        // written only on success, and dropping a null one does nothing.
+        let code = unsafe {
+            sys::vm_open_pictures(ctx, c_path.as_ptr(), offsets.as_ptr(), lengths.as_ptr(), count, &mut pdf.doc)
+        };
+        pdf.check(code).context("Couldn't open the comic")?;
+        Ok(pdf)
+    }
+
     fn check(&self, code: c_int) -> Result<()> {
         if code == sys::VM_OK {
             return Ok(());
@@ -1027,6 +1047,8 @@ pub struct PdfDocument {
     search: Option<Search>,
     /// A comic: its pages are pictures, which dark mode leaves as they are.
     comic: bool,
+    /// The contents of a picture book; MuPDF gives any other file's.
+    contents: Option<Vec<(String, usize, usize)>>,
     path: std::path::PathBuf,
     metadata: Option<Metadata>,
 }
@@ -1043,7 +1065,38 @@ impl PdfDocument {
         view: Option<PdfView>,
         near: usize,
     ) -> Result<Self> {
-        let pdf = Pdf::open(path, STORE_BYTES)?;
+        let comic =
+            crate::library::format::BookFormat::from_path(path) == Some(crate::library::format::BookFormat::Comic);
+        Self::show(Pdf::open(path, STORE_BYTES)?, comic, None, path, screen, dpi, layout, view, near)
+    }
+
+    /// [`Self::open`] for the picture book at `path`: a comic, whatever its
+    /// format.
+    pub fn open_album(
+        path: &Path,
+        album: Album,
+        screen: (u32, u32),
+        dpi: u32,
+        layout: &PageLayout,
+        view: Option<PdfView>,
+        near: usize,
+    ) -> Result<Self> {
+        let pdf = Pdf::open_album(path, &album, STORE_BYTES)?;
+        Self::show(pdf, true, Some(album.contents), path, screen, dpi, layout, view, near)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn show(
+        pdf: Pdf,
+        comic: bool,
+        contents: Option<Vec<(String, usize, usize)>>,
+        path: &Path,
+        screen: (u32, u32),
+        dpi: u32,
+        layout: &PageLayout,
+        view: Option<PdfView>,
+        near: usize,
+    ) -> Result<Self> {
         let pages = pdf.page_count()?;
         ensure!(pages > 0, "The PDF has no pages");
         let mut view = view.unwrap_or_default();
@@ -1064,8 +1117,8 @@ impl PdfDocument {
             comic_rtl: None,
             gamma: None,
             search: None,
-            comic: crate::library::format::BookFormat::from_path(path)
-                == Some(crate::library::format::BookFormat::Comic),
+            comic,
+            contents,
             path: path.to_owned(),
             metadata: None,
         };
@@ -1504,6 +1557,16 @@ impl Document for PdfDocument {
     }
 
     fn toc(&mut self) -> Result<Vec<TocEntry>> {
+        if let Some(contents) = &self.contents {
+            let entry = |(title, level, page): &(String, usize, usize)| TocEntry {
+                title: title.clone(),
+                level: *level,
+                page: *page,
+                position: position(*page, 0),
+                y: None,
+            };
+            return Ok(contents.iter().map(entry).collect());
+        }
         let mut entries: Vec<TocEntry> = self
             .pdf
             .outline()?
@@ -1521,14 +1584,20 @@ impl Document for PdfDocument {
         self.metadata
             .get_or_insert_with(|| {
                 // A comic's title and writers are in its ComicInfo.xml, as in the library.
+                // A picture book's are where its format keeps them.
                 if self.comic {
-                    let meta = crate::library::comic::read_metadata(&self.path).unwrap_or_default();
+                    let meta = match self.contents {
+                        Some(_) => crate::library::read_metadata(&self.path),
+                        None => crate::library::comic::read_metadata(&self.path),
+                    };
+                    let meta = meta.unwrap_or_default();
                     return Metadata {
                         title: meta.title,
                         authors: meta.authors,
                         language: meta.language,
                         publisher_fonts: false,
                         page_progression: meta.page_progression,
+                        comic: true,
                     };
                 }
                 Metadata {
@@ -1537,6 +1606,7 @@ impl Document for PdfDocument {
                     language: String::new(),
                     publisher_fonts: false,
                     page_progression: None,
+                    comic: false,
                 }
             })
             .clone()
@@ -2336,5 +2406,31 @@ mod tests {
         flip_rgb(&mut fast);
         apply_table(&mut slow, 4, &table);
         assert_eq!(fast, slow);
+    }
+
+    /// A picture book's pages come from inside the MOBI, in the text's order.
+    #[test]
+    fn a_mobi_of_pictures_draws_its_pages_and_reads_right_to_left() {
+        for name in ["manga.mobi", "manga-kf8.mobi"] {
+            let path = Path::new(FIXTURES).join(name);
+            let album = crate::library::mobi::album(&path).unwrap().expect("a picture book");
+            let page = PageLayout::default();
+            let mut d = PdfDocument::open_album(&path, album, (600, 900), 300, &page, None, 0).unwrap();
+            assert!(d.rtl() && Document::metadata(&mut d).comic, "{name}");
+            assert_eq!(d.page_count(), 10, "{name}");
+            assert_eq!(d.toc().unwrap().len(), if name == "manga.mobi" { 2 } else { 0 }, "{name}");
+            for n in [0, 9, 4] {
+                d.go_to_page(n);
+                let mut out = vec![0; 600 * 900];
+                d.draw(&mut out, 600, false).unwrap();
+                // Dithered to the panel's grays: the page's own on average.
+                let middle: Vec<u32> = (400..450)
+                    .flat_map(|y| (250..350).map(move |x| (y, x)))
+                    .map(|(y, x)| out[y * 600 + x].into())
+                    .collect();
+                let mean = middle.iter().sum::<u32>() / middle.len() as u32;
+                assert!(mean.abs_diff(20 * (n as u32 + 1)) <= 3, "{name} page {n}: {mean}");
+            }
+        }
     }
 }

@@ -113,3 +113,65 @@ fn books_crengine_cannot_open_are_refused_with_the_reason() -> Result<()> {
     }
     Ok(())
 }
+
+/// Page n of the picture fixtures is a flat grey of 20 * n.
+fn greys(path: &Path, album: &Album) -> Vec<u8> {
+    let bytes = std::fs::read(path).unwrap();
+    let picture = |&(at, length): &(u64, u32)| image::load_from_memory(&bytes[at as usize..][..length as usize]);
+    album.pages.iter().map(|page| picture(page).unwrap().to_luma8().get_pixel(0, 0).0[0]).collect()
+}
+
+#[test]
+fn a_book_of_pictures_is_an_album_in_reading_order() -> Result<()> {
+    let expected: Vec<u8> = (1..=10).map(|n| 20 * n).collect();
+    // Pictures stored in another order than shown, and a contents index.
+    let path = fixture("manga.mobi");
+    let old = album(&path)?.context("an album")?;
+    assert_eq!(greys(&path, &old), expected);
+    assert_eq!(old.contents, [("Low Tide".to_owned(), 1, 0), ("High Tide".to_owned(), 1, 5)]);
+    assert_eq!(old.direction, Some(PageProgression::Rtl));
+    // KF8: a page in an SVG, each picture named twice, styles after the text.
+    let path = fixture("manga-kf8.mobi");
+    let kf8 = album(&path)?.context("an album")?;
+    assert_eq!(greys(&path, &kf8), expected);
+    assert_eq!(kf8.direction, Some(PageProgression::Rtl), "from its writing mode");
+
+    for name in ["manga.mobi", "manga-kf8.mobi"] {
+        let m = read(&fixture(name))?;
+        assert_eq!(m.page_progression, Some(PageProgression::Rtl), "{name}");
+        assert!(m.title.starts_with("The Paper Boat") && m.cover.is_some(), "{name}: {m:?}");
+    }
+    // Books to read, one with a picture.
+    for name in ["harbour.mobi", "old.prc"] {
+        assert_eq!(album(&fixture(name))?, None, "{name}");
+        assert_eq!(read(&fixture(name))?.page_progression, None, "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn damaged_and_protected_picture_books_are_no_albums() -> Result<()> {
+    let whole = std::fs::read(fixture("manga.mobi"))?;
+    let head = be32(&whole, PDB_HEADER).unwrap() as usize;
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("book.mobi");
+    let with = |at: usize, bytes: &[u8]| {
+        let mut book = whole.clone();
+        book[head + at..][..bytes.len()].copy_from_slice(bytes);
+        book
+    };
+    std::fs::write(&path, with(12, &[0, 2]))?;
+    assert_eq!(album(&path)?, None, "protected");
+    // A contents index that isn't there costs the contents, not the book.
+    std::fs::write(&path, with(244, &[0, 0, 0xF0, 0]))?;
+    let album = super::album(&path)?.context("an album")?;
+    assert_eq!((album.pages.len(), album.contents.len()), (10, 0));
+    // Never a panic, whatever is in the header.
+    for at in (0..248).step_by(4) {
+        for value in [0u32, 1, 0xFFFF, 0x7FFF_FFFF, u32::MAX] {
+            std::fs::write(&path, with(at, &value.to_be_bytes()))?;
+            let _ = super::album(&path);
+        }
+    }
+    Ok(())
+}

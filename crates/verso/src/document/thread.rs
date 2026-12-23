@@ -1061,8 +1061,20 @@ impl EngineLoop {
         self.prelayout.before_open(&self.engine);
         self.dimensions = (layout.width, layout.height);
         let format = BookFormat::from_path(&path);
-        let mut book = if matches!(format, Some(BookFormat::Pdf | BookFormat::Comic)) {
-            let near = pdf::parse_position(position).map_or(0, |(page, _)| page);
+        let near = pdf::parse_position(position).map_or(0, |(page, _)| page);
+        let started = Instant::now();
+        // A damaged file has no album; the engine says what's wrong with it.
+        let album = (format == Some(BookFormat::Mobi)).then(|| crate::library::mobi::album(&path)).and_then(|album| {
+            album.unwrap_or_else(|e| {
+                log::info!("not read as a picture book: {e:#}");
+                None
+            })
+        });
+        let mut book = if let Some(album) = album {
+            let d = PdfDocument::open_album(&path, album, self.dimensions, self.dpi, page, pdf, near)?;
+            log::info!("opened a picture book in {:?}", started.elapsed());
+            Book::Pdf(Box::new(d))
+        } else if matches!(format, Some(BookFormat::Pdf | BookFormat::Comic)) {
             Book::Pdf(Box::new(PdfDocument::open(&path, self.dimensions, self.dpi, page, pdf, near)?))
         } else {
             if format == Some(BookFormat::Epub) {

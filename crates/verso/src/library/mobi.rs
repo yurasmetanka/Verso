@@ -1,4 +1,4 @@
-//! MOBI books (`.mobi`, `.prc`): the older Mobipocket format, a Palm database
+//! MOBI books (`.mobi`, `.prc`, `.azw3`): the older Mobipocket format, a Palm database
 //! whose record 0 holds the headers, followed by records of compressed HTML
 //! and one record per picture. Never invokes crengine.
 //!
@@ -12,10 +12,17 @@
 //! the kinds it can't open get a message, and a file whose header doesn't add
 //! up never reaches it:
 //! - DRM: refused, like a protected EPUB. Nothing here reads its text.
-//! - KF8 alone (an AZW3 named `.mobi`). A file holding both the old format
+//! - KF8 alone (an AZW3, whatever its name). A file holding both the old format
 //!   and KF8 opens as the old one, which comes first.
 //! - HUFF/CDIC compression, which crengine has no decoder for.
-use super::{Creator, Metadata, epub, language, squash};
+//!
+//! A book that is only pictures (manga, comics) goes another way: [`album`]
+//! lists its pages, and it opens like a CBZ, whichever of these kinds it is.
+mod album;
+mod index;
+
+use super::{Creator, Metadata, PageProgression, epub, language, squash};
+pub use album::{Album, album};
 use anyhow::{Context, Result, bail, ensure};
 use encoding_rs::Encoding;
 use std::fs::File;
@@ -50,6 +57,8 @@ const STORED: u16 = 1;
 const PALMDOC: u16 = 2;
 const HUFF_CDIC: u16 = 17480;
 const UTF8: u32 = 65001;
+/// The file version of KF8, AZW3's format.
+const KF8: u32 = 8;
 const NO_RECORD: u32 = u32::MAX;
 
 /// Record 0's EXTH types.
@@ -62,8 +71,14 @@ mod exth {
     /// Pictures, counted from the first one.
     pub const COVER: u32 = 201;
     pub const THUMBNAIL: u32 = 202;
+    /// The record where a file's KF8 part starts, after the older format's.
+    pub const KF8_START: u32 = 121;
     pub const TITLE: u32 = 503;
     pub const LANGUAGE: u32 = 524;
+    /// `horizontal-lr`, `horizontal-rl`, `vertical-rl`.
+    pub const WRITING_MODE: u32 = 525;
+    /// `ltr`, `rtl` or `default`.
+    pub const DIRECTION: u32 = 527;
 }
 
 /// An open MOBI file: its record table and record 0.
@@ -136,6 +151,9 @@ impl Mobi {
     fn encrypted(&self) -> bool {
         self.u16(12) != 0
     }
+    fn version(&self) -> u32 {
+        self.u32(36)
+    }
     /// The MOBI header's length, from offset 16.
     fn header_length(&self) -> usize {
         self.u32(20) as usize
@@ -189,7 +207,7 @@ impl Mobi {
     fn check(&mut self) -> Result<()> {
         ensure!(!self.encrypted(), epub::DRM_MESSAGE);
         // The header's file version: 8 is KF8, and no older part comes first.
-        ensure!(self.u32(36) != 8, KF8_MESSAGE);
+        ensure!(self.version() != KF8, KF8_MESSAGE);
         ensure!(self.compression() != HUFF_CDIC, HUFF_MESSAGE);
         // Books, news and plain documents, as crengine takes them.
         ensure!(matches!(self.u32(24), 2 | 3 | 257..=259 | 517 | 518), KIND_MESSAGE);
@@ -242,17 +260,53 @@ impl Mobi {
         squash(&quick_xml::escape::unescape(&text).unwrap_or((&text).into()))
     }
 
+    /// Which way the pages turn, if the book says: its page direction, else
+    /// its writing mode. Either half of a file holding both formats may.
+    fn direction(&mut self) -> Result<Option<PageProgression>> {
+        let (direction, kf8) = self.own_direction()?;
+        let Some(start) = kf8.filter(|_| direction.is_none()) else { return Ok(direction) };
+        // A head that isn't one says nothing.
+        let Ok(head) = self.record(start as usize, HEAD_LIMIT) else { return Ok(None) };
+        if head.len() < HEADER_MIN || !head[16..].starts_with(b"MOBI") {
+            return Ok(None);
+        }
+        let own = std::mem::replace(&mut self.head, head);
+        let found = self.own_direction();
+        self.head = own;
+        Ok(found.map_or(None, |(direction, _)| direction))
+    }
+    /// This head's direction, and where it says the KF8 part starts.
+    fn own_direction(&self) -> Result<(Option<PageProgression>, Option<u32>)> {
+        let entries = self.exth()?;
+        let text = |kind| {
+            let data = entries.iter().find(|(k, _)| *k == kind).map_or(&[][..], |(_, data)| data);
+            self.field(data).to_ascii_lowercase()
+        };
+        let direction = match text(exth::DIRECTION).as_str() {
+            "rtl" => Some(PageProgression::Rtl),
+            "ltr" => Some(PageProgression::Ltr),
+            // Converters write `horizontal-lr` whether anyone chose it or not.
+            _ => text(exth::WRITING_MODE).ends_with("-rl").then_some(PageProgression::Rtl),
+        };
+        let kf8 = entries.iter().find(|(k, _)| *k == exth::KF8_START).and_then(|(_, data)| be32(data, 0));
+        Ok((direction, kf8.filter(|&start| start != NO_RECORD)))
+    }
+
     /// The cover's record: the picture EXTH names, else its thumbnail.
     fn cover_record(&mut self, entries: &[(u32, Vec<u8>)]) -> Option<usize> {
         let first = self.first_image()?;
         [exth::COVER, exth::THUMBNAIL].into_iter().find_map(|kind| {
             let offset = entries.iter().find(|(k, _)| *k == kind).and_then(|(_, data)| be32(data, 0))?;
             let index = first.checked_add(offset as usize).filter(|&i| i < self.count())?;
-            let mut magic = [0; 4];
-            self.file.seek(SeekFrom::Start(self.offsets[index])).ok()?;
-            self.file.read_exact(&mut magic).ok()?;
-            is_picture(&magic).then_some(index)
+            self.holds_picture(index).then_some(index)
         })
+    }
+    fn holds_picture(&mut self, index: usize) -> bool {
+        let mut magic = [0; 4];
+        index < self.count()
+            && self.file.seek(SeekFrom::Start(self.offsets[index])).is_ok()
+            && self.file.read_exact(&mut magic).is_ok()
+            && is_picture(&magic)
     }
 }
 
@@ -411,6 +465,7 @@ pub fn read_metadata(path: &Path) -> Result<Metadata> {
     m.synopsis = Some(fields(exth::DESCRIPTION).any(|data| epub::has_text(&mobi.decode(data))));
     m.drm_protected = mobi.encrypted();
     m.cover = mobi.cover_record(&entries).map(|index| index.to_string());
+    m.page_progression = mobi.direction()?;
     match mobi.check() {
         Ok(()) => {
             let (mut counter, mut read) = (epub::TextCounter::default(), 0);
