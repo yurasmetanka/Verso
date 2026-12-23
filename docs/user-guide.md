@@ -244,8 +244,10 @@ hide them all, turn off **Settings → Library → Amazon books** (on by default
 
 These books are protected, so Verso can't show their pages. Tap one, and Verso
 closes and opens it in Amazon's reader. When you close the book and get back to
-the Kindle's Home or library, Verso starts again where you were. You see the
-Kindle's Home for a moment before the book opens and after it closes.
+the Kindle's Home or library, Verso starts again where you were. Verso's last
+page stays on the screen until the book opens. You see the Kindle's Home for a
+moment after the book closes, and before it opens too if you started Verso from
+another app, such as KUAL.
 
 - Opening the Kindle's Settings, the store or a menu from the book doesn't bring
   Verso back, and neither does putting the Kindle to sleep.
