@@ -245,12 +245,15 @@ drops queued refreshes and fast debt.
   opening never reads the whole file. EXTH 527 (or 525) gives the direction.
 - **Periodic cadence (`reader/mod.rs`):** flashes every `page_flash` turns
   (default `0` = never). Pages with images request `Clean` and TOC chapter
-  starts `Full`; both reset the counter. In dark mode
+  starts `Full`; both reset the counter. With the page turn animation, light
+  image pages take `Page` instead, and only `page_flash` flashes them. With
+  `swipe_flashes` a light flash is sent as a swipe too (`Display::send_swipe`). In dark mode
   (`EventCx::dark`) `dark_page_flash` replaces `page_flash` when set, chapter
   starts flash only with `dark_chapter_flash`. Rapid turns (`< 400 ms` apart)
   defer periodic flashes up to `2 × page_flash` turns.
 - **Fast page turns (`fast_page_turns`, off by default):** `Refresh::fast_turn`
-  gives light text pages `Fast`, forced over the whole screen. `App::plan_turn`
+  gives light text pages `Fast`, forced over the whole screen; with the page
+  turn animation on, only while flipping (`Refresh::flipping`). `App::plan_turn`
   binarizes that frame and sets `turn_debt`. The next frame that isn't another
   fast turn pays it with a full-screen `Page`; `FAST_TURN_PAUSE` after the turn
   a deadline asks for that frame, but not while a finger is down or a turn waits

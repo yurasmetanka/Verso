@@ -70,22 +70,30 @@ impl Page for RefreshPage {
     fn sections(&self) -> Vec<Section> {
         let s = self.store.settings();
         let l10n = self.store.l10n();
+        let mut pages = vec![
+            Row::choice(
+                "pages",
+                l10n.t("refresh-pages"),
+                options(l10n.t("display-refresh-every-page"), l10n),
+                Some(flash_choice(s.page_flash)),
+            )
+            .proportional()
+            .search(l10n.t("refresh-pages-search"))
+            .note(l10n.t("display-full-refresh-note"))
+            .keywords(l10n.keywords("display-kw-flash")),
+            Row::switch("fast_turns", l10n.t("refresh-fast-turns"), s.fast_page_turns)
+                .note(l10n.t("refresh-fast-turns-note"))
+                .keywords(l10n.keywords("refresh-kw-fast-turns")),
+        ];
+        if self.store.has_page_animation() {
+            pages.push(
+                Row::switch("swipe_flashes", l10n.t("refresh-swipe-flashes"), s.swipe_flashes)
+                    .note(l10n.t("refresh-swipe-flashes-note"))
+                    .keywords(l10n.keywords("refresh-kw-swipe-flashes")),
+            );
+        }
         vec![
-            Section::new(vec![
-                Row::choice(
-                    "pages",
-                    l10n.t("refresh-pages"),
-                    options(l10n.t("display-refresh-every-page"), l10n),
-                    Some(flash_choice(s.page_flash)),
-                )
-                .proportional()
-                .search(l10n.t("refresh-pages-search"))
-                .note(l10n.t("display-full-refresh-note"))
-                .keywords(l10n.keywords("display-kw-flash")),
-                Row::switch("fast_turns", l10n.t("refresh-fast-turns"), s.fast_page_turns)
-                    .note(l10n.t("refresh-fast-turns-note"))
-                    .keywords(l10n.keywords("refresh-kw-fast-turns")),
-            ]),
+            Section::new(pages),
             Section::new(vec![
                 Row::choice(
                     "screens",
@@ -108,6 +116,9 @@ impl Page for RefreshPage {
             }
             ("fast_turns", RowEvent::Switch(on)) => {
                 save(&self.store, cx, "settings-what-fast-turns", |s| s.fast_page_turns = on);
+            }
+            ("swipe_flashes", RowEvent::Switch(on)) => {
+                save(&self.store, cx, "settings-what-swipe-flashes", |s| s.swipe_flashes = on);
             }
             ("screens", RowEvent::Choose(i)) => {
                 save(&self.store, cx, "settings-what-screen-refresh", |s| s.screen_flash = FLASH_CHOICES[i]);
@@ -145,6 +156,14 @@ mod tests {
         let switch = page.control("fast_turns");
         tap(&mut page, &t, screen, switch);
         assert!(store.settings().fast_page_turns);
+        assert!(!page.row_ids().contains(&"swipe_flashes"), "no animating display, no switch");
+        let store = store.with_page_animation(true);
+        let mut page = SettingsPage::new(&t, screen, store.clone(), RefreshPage::new(store.clone()));
+        draw(&mut page, &t, screen);
+        assert!(!store.settings().swipe_flashes, "off by default");
+        let switch = page.control("swipe_flashes");
+        tap(&mut page, &t, screen, switch);
+        assert!(store.settings().swipe_flashes);
         // A hand-edited value shows as the nearest offered.
         store.update_settings(|s| s.screen_flash = 5).unwrap();
         assert_eq!(PageId::Refresh.summary(&store), "Full refresh every 3 pages · menus every 6 screens");
