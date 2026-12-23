@@ -152,6 +152,8 @@ impl Mobi {
     /// The EXTH entries (type, data); an error when they run past record 0.
     fn exth(&self) -> Result<Vec<(u32, &[u8])>> {
         let start = 16usize.saturating_add(self.header_length());
+        // crengine looks for the entries there, wherever in the file that is.
+        ensure!(start <= self.head.len(), DAMAGED_MESSAGE);
         if self.u32(128) & 0x40 == 0 || !self.head.get(start..).is_some_and(|b| b.starts_with(b"EXTH")) {
             return Ok(Vec::new());
         }
