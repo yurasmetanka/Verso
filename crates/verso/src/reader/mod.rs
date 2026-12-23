@@ -395,6 +395,12 @@ pub const RAPID_TURN: Duration = Duration::from_millis(400);
 /// sooner; longer keeps slower flipping fast.
 pub const FAST_TURN_PAUSE: Duration = Duration::from_millis(600);
 
+/// Fast page turns with the page turn animation on: turns closer together
+/// than this outrun it and are `Fast`; all others play it, as pages with
+/// pictures do. A little over the time a swipe takes on the panel
+/// (`waveform::SWIPE_ON_SCREEN`), which plays no second one before that.
+const SWIPE_PAUSE: Duration = Duration::from_millis(500);
+
 /// Counts page turns between full flashes. Pages with images get a
 /// `Clean`, except ones that swipe in, which count as text (in dark mode `Settings::dark_pictures` decides how it looks), and
 /// chapter starts flash in light mode, and in dark mode only with
@@ -459,8 +465,12 @@ impl Refresh {
     pub fn calm_turn(&mut self, chapter_start: bool, now: Instant) -> RefreshMode {
         self.turn(false, chapter_start || self.chapter_owed, false, now)
     }
+    /// Whether a turn shown at `now` comes too soon to play the animation.
+    pub fn outruns_swipe(&self, now: Instant) -> bool {
+        self.last_turn.is_some_and(|t| now.saturating_duration_since(t) < SWIPE_PAUSE)
+    }
     /// Whether a turn shown at `now` is part of a quick flip.
-    pub fn flipping(&self, now: Instant) -> bool {
+    fn flipping(&self, now: Instant) -> bool {
         self.last_turn.is_some_and(|t| now.saturating_duration_since(t) < FAST_TURN_PAUSE)
     }
     /// The refresh for a light page of text with fast page turns on:
