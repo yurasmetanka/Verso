@@ -29,6 +29,10 @@ const MAX_PARTS: usize = 512;
 /// The most read at once of an index or of one piece of Ion data.
 const HEAD_LIMIT: u64 = 16 * 1024 * 1024;
 const ION_LIMIT: u64 = 32 * 1024 * 1024;
+/// A file up to this size is identified by all of it, a bigger one by this
+/// much of its start, where its index is, and of its end.
+const WHOLE_LIMIT: u64 = 4 * 1024 * 1024;
+const END_LENGTH: u64 = 256 * 1024;
 const ENTITY_MAGIC: &[u8; 4] = b"ENTY";
 /// boko looks this name up from the start for every element, so it's first.
 const SEMANTIC_TYPE: &str = "yj.semantics.type";
@@ -228,18 +232,29 @@ impl Kfx {
         self.entities.iter().find(|e| e.kind == sym(kind)).copied().map(|e| self.value(&e)).transpose()
     }
 
-    /// The size and CRC-32 of all the files, which name the saved layout.
+    /// The files' total size and a CRC-32 that name the saved layout. A big
+    /// file counts by its size and ends, not its pictures: reading it whole on
+    /// every open is slow on the Kindle. `versoFileCrc` in crengine-sys's
+    /// `build.rs` is the same rule for the books crengine opens itself.
     pub fn fingerprint(&self, seed: &[u8]) -> Result<(u64, u32)> {
         let mut crc = flate2::Crc::new();
         crc.update(seed);
-        let mut buffer = vec![0; 256 * 1024];
-        for part in &self.parts {
-            let mut at = 0;
-            while at < part.size {
-                let n = buffer.len().min((part.size - at) as usize);
-                part.file.read_exact_at(&mut buffer[..n], at)?;
-                crc.update(&buffer[..n]);
-                at += n as u64;
+        let mut buffer = vec![0; END_LENGTH as usize];
+        for Part { file, size, .. } in &self.parts {
+            let mut add = |range: std::ops::Range<u64>| -> Result<()> {
+                for at in range.clone().step_by(buffer.len()) {
+                    let piece = &mut buffer[..END_LENGTH.min(range.end - at) as usize];
+                    file.read_exact_at(piece, at)?;
+                    crc.update(piece);
+                }
+                Ok(())
+            };
+            if *size <= WHOLE_LIMIT {
+                add(0..*size)?;
+            } else {
+                add(0..END_LENGTH)?;
+                add(size - END_LENGTH..*size)?;
+                crc.update(&size.to_le_bytes());
             }
         }
         Ok((self.parts.iter().map(|p| p.size).sum(), crc.sum()))
