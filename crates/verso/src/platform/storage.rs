@@ -64,9 +64,10 @@ pub struct DevicePaths {
     /// no KOReader to import from (the simulator).
     pub koreader: Option<PathBuf>,
     /// The device store's own book folder, whose extensionless books Verso
-    /// shows as read-only EPUBs: the Kobo's `.kobo/kepub`. None where the
-    /// device has no such store; read it through [`store_books`], which
-    /// honors the development and test overrides.
+    /// shows as read-only EPUBs: the Kobo's `.kobo/kepub`. On the Kindle a
+    /// folder that can't exist, for Amazon's books (`library::amazon`). None
+    /// where the device has no such store; read it through [`store_books`],
+    /// which honors the development and test overrides.
     pub store_books: Option<PathBuf>,
     /// Scratch files that must not outlive a reboot (crash markers).
     pub temp: PathBuf,
@@ -92,7 +93,8 @@ pub fn paths() -> &'static DevicePaths {
 
 /// The folder holding the device store's own books, if it has one
 /// ([`DevicePaths::store_books`]). `$VERSO_STORE_BOOKS` names one on desktop
-/// builds, for development and the simulator, like `VERSO_KOREADER`; tests
+/// builds, for development and the simulator, like `VERSO_KOREADER`, and
+/// `$VERSO_AMAZON_CATALOG` a made-up Kindle catalog; tests
 /// override it per thread with [`override_store_books`]. Read through this
 /// rather than the field: the overrides don't change [`paths`].
 pub fn store_books() -> Option<PathBuf> {
@@ -103,6 +105,10 @@ pub fn store_books() -> Option<PathBuf> {
     #[cfg(feature = "desktop")]
     if let Some(dir) = std::env::var_os("VERSO_STORE_BOOKS") {
         return Some(PathBuf::from(dir));
+    }
+    #[cfg(feature = "desktop")]
+    if std::env::var_os("VERSO_AMAZON_CATALOG").is_some() {
+        return Some(crate::library::amazon::FOLDER.into());
     }
     paths().store_books.clone()
 }
@@ -221,7 +227,7 @@ fn device() -> DevicePaths {
         system_fonts: Some("/usr/java/lib/fonts".into()),
         script_fonts: Some(us.join("verso/fonts/scripts")),
         koreader: Some(us.join("koreader")),
-        store_books: None,
+        store_books: Some(crate::library::amazon::FOLDER.into()),
         temp: "/tmp".into(),
         sleep: us.join("verso/sleep"),
         sleep_cache: us.join("verso/cache/sleep"),

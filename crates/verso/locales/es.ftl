@@ -564,7 +564,6 @@ folder-picker-title = Añadir carpeta
 folder-open-error = No se pudo abrir esta carpeta.
 folder-up-to = Subir a { $folder }
 folder-no-subfolders = Sin subcarpetas
-folder-choice-no-books = Aún no hay libros en este { $device }. Verso abre EPUB, PDF, FB2, TXT, cómics y Markdown, pero no AZW3, KFX o MOBI de Amazon. Envía algunos por Wi-Fi desde un ordenador o móvil.
 folder-choice-loose-cap = Hay más de 1.000 libros sueltos en la raíz del { $device }, fuera de carpetas, donde Verso no busca. Muévelos a una carpeta por USB o con Archivos en Transferencia Wi-Fi.
 folder-choice-loose =
     { $count ->
@@ -2264,7 +2263,6 @@ web-book-download-title = Descargar { $name }
 web-book-finished-title = Terminado el { $date }
 web-book-invalid-header = { $name }: No es un archivo { $format } válido. Usa la pestaña Archivos para otros archivos.
 web-book-new = nuevo
-web-book-unsupported = { $name }: aquí solo se admiten libros EPUB, PDF, FB2, cómic (CBZ, CBT), Markdown y texto (TXT). Usa la pestaña Archivos para el resto.
 web-book-word = libro
 web-books-drop = Suelta libros aquí o
 web-books-empty = Aún no hay libros en la biblioteca.

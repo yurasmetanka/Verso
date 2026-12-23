@@ -552,7 +552,6 @@ folder-picker-title = Добавяне на папка
 folder-open-error = Тази папка не може да се отвори.
 folder-up-to = Нагоре до { $folder }
 folder-no-subfolders = Няма подпапки
-folder-choice-no-books = Още няма книги на { $device }. Verso чете EPUB, PDF, FB2, TXT, комикси и Markdown, но не AZW3, KFX и MOBI на Amazon. Изпратете книги по Wi-Fi от компютър или телефон.
 folder-choice-loose-cap = 1000+ книги са пръснати на най-горното ниво на { $device }, извън всяка папка, където Verso не търси. Преместете ги в папка през USB или с Файлове в Wi-Fi пренос.
 folder-choice-loose =
     { $count ->
@@ -2097,7 +2096,6 @@ web-book-download-title = Изтегляне на { $name }
 web-book-finished-title = Прочетена { $date }
 web-book-invalid-header = { $name }: Този файл не е валиден { $format }. Използвайте раздела „Файлове“ за други файлове.
 web-book-new = нова
-web-book-unsupported = { $name }: тук могат да се добавят само книги EPUB, PDF, FB2, комикси (CBZ, CBT), Markdown и текст (TXT). Използвайте раздела „Файлове“ за други файлове.
 web-book-word = книга
 web-books-drop = Пуснете книги тук или
 web-books-empty = В библиотеката още няма книги.

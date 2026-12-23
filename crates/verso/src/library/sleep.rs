@@ -543,7 +543,7 @@ fn scale(image: DynamicImage, part: Rect, (w, h): (u32, u32)) -> (CoverImage, Op
             let (x, y, pw, ph) = (part.x as u32, part.y as u32, part.w as u32, part.h as u32);
             let other = if (pw, ph) != other.dimensions() { other.crop_imm(x, y, pw, ph) } else { other };
             let mut rgba = other.into_rgba8();
-            for p in rgba.as_mut().as_chunks_mut::<4>().0 {
+            for p in rgba.as_chunks_mut::<4>().0 {
                 let a = p[3] as u32;
                 for c in &mut p[..3] {
                     *c = ((*c as u32 * a + 127) / 255) as u8;

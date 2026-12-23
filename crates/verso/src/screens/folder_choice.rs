@@ -36,7 +36,7 @@ pub const STATUS_MM: f32 = 12.0;
 
 pub fn no_books_text(l10n: L10n) -> String {
     let dev = crate::platform::device_name();
-    l10n.fmt("folder-choice-no-books", &[("device", dev.into())])
+    l10n.fmt("folder-choice-empty", &[("device", dev.into())])
 }
 
 /// A folder list was saved (or `VERSO_BOOKS` sets one).

@@ -213,7 +213,8 @@ impl Books {
     #[allow(clippy::too_many_arguments)]
     fn draw_book_row(&self, cx: &mut DrawCx, book: &Book, r: Rect, pressed: bool, status: i32, fg: u8, sub: u8) {
         let t = cx.theme;
-        let state = self.states.get(&book.id);
+        let state = self.shown_state(book);
+        let state = state.as_deref();
         // A check when finished, DNF when did not finish, the percent while reading, nothing unopened.
         let mut right = r.right();
         if state.is_some_and(|s| s.done()) {

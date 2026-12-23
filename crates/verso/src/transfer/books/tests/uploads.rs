@@ -98,7 +98,7 @@ fn pdf_uploads_check_the_header_and_open_like_the_library() {
 }
 
 #[test]
-fn fb2_and_text_uploads_check_their_content_and_the_text_files_rule() {
+fn fb2_mobi_kfx_and_text_uploads_check_their_content_and_the_text_files_rule() {
     let env = Env::new();
     let refused = |name: &str, body: &[u8], what: &str| {
         let (status, reply) = env.upload(&env.library_dir, name, body);
@@ -132,6 +132,18 @@ fn fb2_and_text_uploads_check_their_content_and_the_text_files_rule() {
         let book = accepted(name, body);
         assert_eq!((book["title"].as_str(), book["filename"].as_str()), (Some("Сказка о мостах"), Some(saved)));
     }
+    // A MOBI by its Palm type; the library's reader catches a broken one.
+    let mobi = fixture_bytes("harbour.mobi");
+    refused("fake.mobi", &fb2, "isn't a valid MOBI");
+    refused("cut.mobi", &mobi[..mobi.len() / 2], "Not a valid MOBI book");
+    assert_eq!(accepted("Boat.mobi", &mobi)["title"], "A Harbour Tale & Other Boats");
+    assert_eq!(accepted("Port.prc", &fixture_bytes("old.prc"))["title"], "Le Port endormi à l’aube");
+    // A KFX the same way; a protected one is accepted, like a protected EPUB.
+    let kfx = fixture_bytes("lantern.kfx");
+    refused("fake.kfx", &fb2, "isn't a valid KFX");
+    refused("cut.kfx", &kfx[..kfx.len() / 2], "Not a valid KFX book");
+    assert_eq!(accepted("Lamp.kfx", &kfx)["title"], "The Lantern Keeper & Other Lights");
+    assert_eq!(accepted("Bought.kfx", b"\xEADRMION\xEE and the rest")["title"], "Bought");
     // A plain FB2 or TXT over 256 MB is refused before its body is sent.
     let over = library::fb2::XML_LIMIT + 1;
     let folder = encode(env.library_dir.to_str().unwrap());

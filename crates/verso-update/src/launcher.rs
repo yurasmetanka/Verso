@@ -19,7 +19,8 @@ use std::path::Path;
 /// 2: [`EXIT_RESTART`].
 /// 3: puts Wi-Fi back from the restore marker on exit.
 /// 4: [`EXIT_PASSCODE`].
-pub const PROTOCOL: u32 = 4;
+/// 5: [`EXIT_AMAZON_BOOK`].
+pub const PROTOCOL: u32 = 5;
 pub const PROTOCOL_ENV: &str = "VERSO_LAUNCHER_PROTOCOL";
 /// The file to create once this version has shown that it works; set only
 /// by a launcher that checks it.
@@ -43,6 +44,11 @@ pub const EXIT_UNSUPPORTED: i32 = 88;
 /// Kindle UI can show. The launcher lets it draw until the Kindle is
 /// unlocked, then starts Verso again without bringing back Home. Protocol 4.
 pub const EXIT_PASSCODE: i32 = 89;
+/// Exit code: open the Amazon book named in the request file
+/// (`verso-amazon-book` in the temporary folder) in Amazon's reader. The
+/// launcher brings back the Kindle UI in full, asks it for the book, and
+/// starts Verso again once the book is closed. Protocol 5, Kindle only.
+pub const EXIT_AMAZON_BOOK: i32 = 90;
 
 /// One of these empty files is present while the launcher moves files,
 /// naming the job; the next launch finishes it. The launcher renames one

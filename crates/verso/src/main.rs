@@ -27,6 +27,7 @@ compile_error!("Enable exactly one backend: `desktop` (default), `kindle` or `ko
 #[cfg(not(any(feature = "desktop", feature = "kindle", feature = "kobo")))]
 compile_error!("Enable a backend: `desktop` (default), `kindle` or `kobo`.");
 
+mod amazon_place;
 mod annotations;
 mod app;
 mod calibre;
@@ -433,11 +434,12 @@ fn run() -> Result<i32> {
     let store = store.with_fonts(worker.shared_fonts());
     worker.set_dark(settings.dark_mode);
     let t_screen = Instant::now();
-    // Started again after a passcode unlock: what was open before.
+    // Started again after a passcode unlock or an Amazon book: what was open
+    // before.
     let reopen =
         opts.screen.is_none().then(|| screens::books::resume::take(&platform::storage::paths().temp)).flatten();
     if let Some(state) = &reopen {
-        log::info!("reopening after the passcode: book {:?}, library {}", state.open_book, state.library_open);
+        log::info!("reopening what was open: book {:?}, library {}", state.open_book, state.library_open);
     }
     let services = app::Services::device(store.clone(), platform.waker());
     let net = services.drawer_worker();
@@ -472,6 +474,9 @@ fn run() -> Result<i32> {
     app.set_dark(settings.dark_mode);
     app.set_services(services);
     app.set_net(net.clone());
+    if screens::books::amazon::take_failed(&platform::storage::paths().temp) {
+        app.notify(store.l10n().t("library-amazon-failed").into_owned());
+    }
     app.set_ui_font(settings.ui_font.as_ref());
     // After a rollback, the restored version says why with its first frame.
     if let Some(rollback) = store.updates().rollback() {
@@ -587,7 +592,7 @@ fn run() -> Result<i32> {
         let updates = app.frame();
         let frame_us = frame_started.elapsed().as_micros();
         // Taken every frame, so a swipe never outlives the frame that asked.
-        let swipe = app.take_swipe();
+        let swipe = app.take_swipe(&updates);
         if !updates.is_empty() {
             platform.set_next_swipe(swipe);
             let t = Instant::now();

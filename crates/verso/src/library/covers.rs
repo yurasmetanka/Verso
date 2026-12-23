@@ -3,7 +3,7 @@
 //! prepared there at the panel size into `cache/sleep/covers/`; sleep only
 //! decodes that small PNG.
 use super::format::BookFormat;
-use super::{Book, Cover, LibraryIndex, Stamp, epub, fb2};
+use super::{Book, Cover, LibraryIndex, Stamp, epub, fb2, kfx, mobi};
 use crate::geom::Rect;
 use crate::gfx::{Canvas, ColorMode, luma};
 use crate::store::{SleepBackground, Store, atomic_batch, atomic_bytes};
@@ -99,9 +99,19 @@ impl CoverImage {
     }
 }
 
+/// `book`'s path for the log, which never names an Amazon book.
+fn log_path(book: &Book) -> std::path::Display<'_> {
+    if book.metadata.amazon.is_some() { Path::new("an Amazon book").display() } else { book.path.display() }
+}
+
 /// External cover file stamp for Markdown books with a `cover:` frontmatter
-/// path, so replacing or removing the cover image invalidates the cache key.
+/// path and for Amazon books, whose cover is Amazon's thumbnail file, so
+/// replacing or removing the cover image invalidates the cache key.
 fn external_cover_stamp(book: &Book) -> Option<Stamp> {
+    if book.metadata.amazon.is_some() {
+        let meta = std::fs::metadata(book.metadata.cover.as_deref()?).ok()?;
+        return super::worker::stamp(&meta).ok();
+    }
     if BookFormat::from_path(&book.path) != Some(BookFormat::Markdown) {
         return None;
     }
@@ -884,12 +894,19 @@ fn render_cover(
 ) -> Result<CoverImage> {
     let cover = book.metadata.cover.as_ref().context("no cover")?;
     let bytes = match BookFormat::from_path(&book.path) {
+        // The path has the book's store key in it, and errors are logged.
+        None if book.metadata.amazon.is_some() => Some(
+            read_bounded_image(Path::new(cover), epub::IMAGE_LIMIT)
+                .map_err(|_| anyhow::anyhow!("an Amazon thumbnail didn't read"))?,
+        ),
         Some(BookFormat::Epub) => Some(epub::entry(&mut epub::open(&book.path)?, cover, epub::IMAGE_LIMIT)?),
         Some(BookFormat::Markdown) => {
             let cover_path = crate::markdown::resolve_cover_path(&book.path, cover)?;
             Some(read_bounded_image(&cover_path, epub::IMAGE_LIMIT)?)
         }
         Some(BookFormat::Fb2) => Some(fb2::cover(&book.path, cover, epub::IMAGE_LIMIT)?),
+        Some(BookFormat::Mobi) => Some(mobi::cover(&book.path, cover, epub::IMAGE_LIMIT)?),
+        Some(BookFormat::Kfx) => Some(kfx::cover(&book.path, cover, epub::IMAGE_LIMIT)?),
         Some(BookFormat::Pdf | BookFormat::Comic) => None,
         Some(BookFormat::Text) | None => anyhow::bail!("unsupported book format"),
     };
@@ -1053,9 +1070,9 @@ fn repair_with_key(
         Ok(image) => image,
         // A read that may pass (an EIO from a reconnecting share) stays
         // pending for the next pass rather than being remembered as no art.
-        Err(e) if transient(&e) => return Err(e.context(format!("reading {}", book.path.display()))),
+        Err(e) if transient(&e) => return Err(e.context(format!("reading {}", log_path(book)))),
         Err(e) => {
-            log::debug!("title cover for {}: {e:#}", book.path.display());
+            log::debug!("title cover for {}: {e:#}", log_path(book));
             return Ok(Cover::Unavailable(unavailable(&key)));
         }
     };

@@ -395,8 +395,14 @@ pub const RAPID_TURN: Duration = Duration::from_millis(400);
 /// sooner; longer keeps slower flipping fast.
 pub const FAST_TURN_PAUSE: Duration = Duration::from_millis(600);
 
-/// Counts page turns between full flashes. Pages with images always get a
-/// `Clean` (in dark mode `Settings::dark_pictures` decides how it looks), and
+/// Fast page turns with the page turn animation on: turns closer together
+/// than this outrun it and are `Fast`; all others play it, as pages with
+/// pictures do. A little over the time a swipe takes on the panel
+/// (`waveform::SWIPE_ON_SCREEN`), which plays no second one before that.
+const SWIPE_PAUSE: Duration = Duration::from_millis(500);
+
+/// Counts page turns between full flashes. Pages with images get a
+/// `Clean`, except ones that swipe in, which count as text (in dark mode `Settings::dark_pictures` decides how it looks), and
 /// chapter starts flash in light mode, and in dark mode only with
 /// `dark_chapter_flash` (text on black ghosts little, so by default a dark
 /// chapter start isn't worth the white flash); `every` (0 = never) adds a
@@ -454,6 +460,19 @@ impl Refresh {
             RefreshMode::Page
         }
     }
+    /// The refresh for a light page of text that swipes in after a pause, with
+    /// fast page turns on: a flash the last flip owes comes first.
+    pub fn calm_turn(&mut self, chapter_start: bool, now: Instant) -> RefreshMode {
+        self.turn(false, chapter_start || self.chapter_owed, false, now)
+    }
+    /// Whether a turn shown at `now` comes too soon to play the animation.
+    pub fn outruns_swipe(&self, now: Instant) -> bool {
+        self.last_turn.is_some_and(|t| now.saturating_duration_since(t) < SWIPE_PAUSE)
+    }
+    /// Whether a turn shown at `now` is part of a quick flip.
+    fn flipping(&self, now: Instant) -> bool {
+        self.last_turn.is_some_and(|t| now.saturating_duration_since(t) < FAST_TURN_PAUSE)
+    }
     /// The refresh for a light page of text with fast page turns on:
     /// `Fast`, or `Full` for a chapter start or a due periodic flash. Both
     /// wait while turns come less than [`FAST_TURN_PAUSE`] apart, however
@@ -461,7 +480,7 @@ impl Refresh {
     pub fn fast_turn(&mut self, chapter_start: bool, now: Instant) -> RefreshMode {
         self.since_flash += 1;
         self.chapter_owed |= chapter_start;
-        let flipping = self.last_turn.is_some_and(|t| now.saturating_duration_since(t) < FAST_TURN_PAUSE);
+        let flipping = self.flipping(now);
         self.last_turn = Some(now);
         let due = self.every > 0 && self.since_flash >= self.every;
         if !flipping && (self.chapter_owed || due) {
@@ -679,6 +698,11 @@ mod tests {
         assert_eq!([r.fast_turn(false, at(0)), r.fast_turn(true, at(100))], [fast, fast]);
         assert_eq!(r.turn(true, false, false, at(200)), clean);
         assert_eq!(r.fast_turn(false, at(200 + pause)), fast);
+        // So does an animated turn after the pause.
+        let mut r = Refresh::new(0);
+        assert_eq!([r.fast_turn(false, at(0)), r.fast_turn(true, at(100))], [fast, fast]);
+        let turns = [100 + pause, 100 + 2 * pause].map(|ms| r.calm_turn(false, at(ms)));
+        assert_eq!(turns, [full, RefreshMode::Page]);
     }
     #[test]
     fn zones_prioritise_menu_and_leave_forward_accessible_on_both_edges() {

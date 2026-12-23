@@ -5,7 +5,7 @@
 //! test-only `scan` and `fingerprint_for_test` call them directly.
 use super::types::{push_error, working_time};
 use super::*;
-use crate::library::{epub, format};
+use crate::library::{amazon, epub, format};
 
 pub struct Scan {
     pub index: LibraryIndex,
@@ -23,6 +23,9 @@ pub struct Scan {
 pub struct StoreBooks<'a> {
     pub dir: &'a Path,
     pub shown: bool,
+    /// The store is Amazon's: its books, already read from its catalog
+    /// (`library::amazon`), since `dir` holds no files.
+    pub amazon: Option<&'a [Book]>,
 }
 impl StoreBooks<'_> {
     pub fn holds(&self, path: &Path) -> bool {
@@ -270,9 +273,15 @@ pub fn scan_roots(
         }
     }
     let shown_store = store_books.filter(|s| s.shown);
-    if let Some(store) = shown_store {
+    let amazon = shown_store.and_then(|store| store.amazon);
+    if let Some(store) = shown_store.filter(|_| amazon.is_none()) {
         enumerate_store(store.dir, cancelled, &mut paths, &mut uncertain, &mut errors);
     }
+    // A library folder can hold the files of Amazon's books (`documents`).
+    // Listed as Amazon's, they open in its reader; as files they can't open.
+    let amazon_files: HashSet<_> =
+        amazon.unwrap_or_default().iter().filter_map(|b| b.metadata.amazon.as_ref()).map(|a| &a.location).collect();
+    paths.retain(|path| !amazon_files.contains(path));
     let is_store = |path: &Path| store_books.is_some_and(|s| s.holds(path));
     if shown_store.is_none() {
         // A library folder holding the store folder lists its books too.
@@ -282,7 +291,11 @@ pub fn scan_roots(
     // than ask `BookFormat` for the folder again.
     let read = |path: &Path| if is_store(path) { epub::read(path) } else { read_metadata(path) };
     // Readable store books show; the others stay hidden in the index.
-    let shows = |book: &Book| !is_store(&book.path) || (!book.drm_protected && book.error.is_none());
+    // A protected AZW3 is Amazon's, not one to list as a book that won't open.
+    let shows = |book: &Book| {
+        (!is_store(&book.path) || (!book.drm_protected && book.error.is_none()))
+            && !(book.drm_protected && format::is_azw3(&book.path))
+    };
     paths.sort();
     paths.dedup();
     log::info!(
@@ -405,6 +418,9 @@ pub fn scan_roots(
         if cancelled() {
             return None;
         }
+        if amazon::is_amazon_book(&cached.path) {
+            continue; // The catalog has the current list.
+        }
         let in_uncertain = || uncertain.iter().any(|p| cached.path.starts_with(p));
         if !found.contains(&cached.path) || in_uncertain() {
             let store_book = is_store(&cached.path);
@@ -442,10 +458,14 @@ pub fn scan_roots(
     empty_folders.dedup();
     // New store books went through identity assignment like any book, but
     // show only once read: a protected or partly downloaded one must never
-    // flash in, nor its UUID filename stand in for a title.
-    for book in books.iter_mut().filter(|b| b.metadata_pending && is_store(&b.path)) {
+    // flash in, nor its UUID filename stand in for a title. An AZW3 may be
+    // protected too.
+    let waits = |b: &Book| is_store(&b.path) || format::is_azw3(&b.path);
+    for book in books.iter_mut().filter(|b| b.metadata_pending && waits(b)) {
         book.available = false;
     }
+    // Their ids come from Amazon's keys, not from `assign_ids`.
+    books.extend(amazon.unwrap_or_default().iter().cloned());
     let mut index = LibraryIndex { books, empty_folders, ..LibraryIndex::default() };
     // New books appear with filename titles before their metadata is read. An
     // unchanged, edit-only, or version-only scan has nothing to show early.
@@ -469,7 +489,7 @@ pub fn scan_roots(
             Err(e) => book.error = Some(format!("{e:#}")),
         }
         book.metadata_pending = false;
-        if is_store(&book.path) {
+        if is_store(&book.path) || format::is_azw3(&book.path) {
             book.available = shows(book);
         }
         if reads % 64 == 0 {

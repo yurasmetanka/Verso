@@ -611,7 +611,9 @@ fn format_rank(format: BookFormat) -> u8 {
         BookFormat::Pdf => 1,
         BookFormat::Comic => 2,
         BookFormat::Fb2 => 3,
-        BookFormat::Text => 4,
-        BookFormat::Markdown => 5,
+        BookFormat::Mobi => 4,
+        BookFormat::Kfx => 5,
+        BookFormat::Text => 6,
+        BookFormat::Markdown => 7,
     }
 }

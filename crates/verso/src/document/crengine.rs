@@ -1,13 +1,15 @@
 //! `Document` on top of crengine (via crengine-sys).
 
+use crate::amazon_place::TextPlace;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::ffi::{CStr, CString};
-use std::os::raw::{c_char, c_int};
+use std::os::raw::{c_char, c_int, c_void};
 use std::path::Path;
 use std::time::Instant;
 
 use crate::library::format::BookFormat;
+use crate::library::kfx;
 use crate::page_layout::PageLayout;
 use anyhow::{Context, Result, bail};
 use crengine_sys as sys;
@@ -397,6 +399,10 @@ impl CreEngine {
         typography: Option<(&Typography, &PageLayout)>,
     ) -> Result<CreDocument> {
         let format = BookFormat::from_path(path);
+        // Every way in goes through here (the reader, pre-layout): crengine must
+        // never see a MOBI it can't read, nor a KFX at all.
+        let title = if format == Some(BookFormat::Mobi) { crate::library::mobi::check(path)? } else { String::new() };
+        let kfx_book = if format == Some(BookFormat::Kfx) { Some(kfx::Opened::new(path)?) } else { None };
         let markdown =
             if format == Some(BookFormat::Markdown) { Some(crate::markdown::render_file(path)?) } else { None };
         let raw = unsafe { sys::verso_cre_new(layout.width as c_int, layout.height as c_int, self.dpi as c_int) };
@@ -471,12 +477,17 @@ impl CreEngine {
                     c_lang.as_ptr(),
                 )
             }
+        } else if let Some(book) = kfx_book {
+            load_kfx(raw, path, book, language)?
         } else {
             let c_lang = CString::new(language)?;
             unsafe { sys::verso_cre_load(raw, cstr(path)?.as_ptr(), c_lang.as_ptr()) }
         };
         if loaded != 0 {
             bail!("could not open {}", path.display());
+        }
+        if !title.is_empty() {
+            doc.metadata = Some(Metadata { title, ..doc.metadata() });
         }
         self.set_fallback_language(&mut doc, language);
         doc.stats.load_ms = t.elapsed().as_millis() as u32;
@@ -499,6 +510,58 @@ impl CreEngine {
         );
         Ok(doc)
     }
+}
+
+/// Opens a KFX: from the saved layout without its text, else translated.
+fn load_kfx(raw: *mut sys::VersoCreDoc, path: &Path, book: kfx::Opened, language: &str) -> Result<c_int> {
+    let id = book.identity()?;
+    // With no text, this loads only if crengine has the layout.
+    if load_package(raw, path, book.saved()?, id, language)? == 0 {
+        return Ok(0);
+    }
+    let t = Instant::now();
+    let package = kfx::Opened::new(path)?.translate()?;
+    log::info!("translated {} in {} ms", path.display(), t.elapsed().as_millis());
+    load_package(raw, path, package, id, language)
+}
+
+fn load_package(
+    raw: *mut sys::VersoCreDoc,
+    path: &Path,
+    package: kfx::Package,
+    id: kfx::Identity,
+    language: &str,
+) -> Result<c_int> {
+    extern "C" fn read(ctx: *mut c_void, at: u64, buf: *mut c_void, len: c_int) -> c_int {
+        // SAFETY: `ctx` is the package below until `release`, and crengine
+        // gives `len` bytes at `buf`.
+        let (package, out) = unsafe {
+            (&*ctx.cast::<kfx::Package>(), std::slice::from_raw_parts_mut(buf.cast::<u8>(), len.max(0) as usize))
+        };
+        package.read(at, out).map_or(-1, |n| n as c_int)
+    }
+    extern "C" fn release(ctx: *mut c_void) {
+        // SAFETY: called once, with the package below.
+        drop(unsafe { Box::from_raw(ctx.cast::<kfx::Package>()) });
+    }
+    let dir = cstr(path.parent().unwrap_or(Path::new(".")))?;
+    let name = CString::new(path.file_name().context("book has no file name")?.as_encoded_bytes())?;
+    let (language, size) = (CString::new(language)?, package.size());
+    let ctx = Box::into_raw(Box::new(package)).cast();
+    Ok(unsafe {
+        sys::verso_cre_load_stream(
+            raw,
+            read,
+            release,
+            ctx,
+            size,
+            dir.as_ptr(),
+            name.as_ptr(),
+            id.size,
+            id.crc,
+            language.as_ptr(),
+        )
+    })
 }
 
 /// How long opening a book took.
@@ -1015,6 +1078,7 @@ impl Document for CreDocument {
                     language: self.prop(c"language"),
                     publisher_fonts: false,
                     page_progression: None,
+                    comic: false,
                 };
                 self.metadata.insert(m).clone()
             }
@@ -1150,6 +1214,32 @@ impl CreDocument {
         }
         self.counted = true;
         u64::try_from(unsafe { sys::verso_cre_text_offset(self.raw, std::ptr::null()) }).ok()
+    }
+
+    /// Where a place known by its text is, without moving. The text whole,
+    /// anywhere near; else a part of it, right there: Verso may show a reading
+    /// or a note in its middle that the book's own text doesn't have.
+    pub fn find_text(&mut self, place: &TextPlace) -> Result<Option<Position>> {
+        const PART: usize = 12;
+        /// Visible characters: the counts differ by what each parser skips.
+        const NEAR: u64 = 5_000;
+        let characters: Vec<char> = place.text.chars().collect();
+        if characters.is_empty() {
+            return Ok(None);
+        }
+        let parts =
+            characters.as_chunks::<PART>().0.iter().enumerate().map(|(i, part)| (&part[..], (i * PART) as u64, NEAR));
+        for (text, skipped, window) in std::iter::once((&characters[..], 0, u64::from(u32::MAX))).chain(parts) {
+            let text = CString::new(text.iter().collect::<String>())?;
+            let before = (place.before + skipped).min(i64::MAX as u64) as std::os::raw::c_longlong;
+            let found = read_string(|buf, len| unsafe {
+                sys::verso_cre_find_text(self.raw, text.as_ptr(), before, window as std::os::raw::c_longlong, buf, len)
+            })?;
+            if !found.is_empty() {
+                return Ok(Some(Position(found)));
+            }
+        }
+        Ok(None)
     }
 
     #[cfg(test)]

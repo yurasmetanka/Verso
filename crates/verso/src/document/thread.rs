@@ -149,6 +149,12 @@ pub enum Command {
         request: LocateRequest,
         position: Position,
     },
+    /// The page holding a place known by its text; replies with
+    /// `Reply::Located`.
+    LocateText {
+        request: LocateRequest,
+        place: crate::amazon_place::TextPlace,
+    },
     /// Replaces any running search. Steps interleave with other commands.
     Search {
         request: SearchRequest,
@@ -874,12 +880,25 @@ impl EngineLoop {
                     // Renders always go to their page, so the engine's place
                     // can move here.
                     let found = match d {
-                        Book::Cre(d) => d.go_to_position(&position).ok().map(|()| {
-                            let page = d.current_page();
-                            d.go_to_page(page);
-                            (page, d.page_progress())
-                        }),
+                        Book::Cre(d) => page_of(d, &position),
                         Book::Pdf(d) => d.locate(&position),
+                    };
+                    self.out.send(Reply::Located { request, found });
+                }
+            }
+            Command::LocateText { request, place } => {
+                if request.generation == self.generation
+                    && let Some(d) = &mut self.doc
+                {
+                    let found = match d {
+                        Book::Cre(d) => match d.find_text(&place) {
+                            Ok(position) => position.and_then(|position| page_of(d, &position)),
+                            Err(e) => {
+                                log::warn!("finding a place by its text: {e:#}");
+                                None
+                            }
+                        },
+                        Book::Pdf(_) => None,
                     };
                     self.out.send(Reply::Located { request, found });
                 }
@@ -1061,8 +1080,21 @@ impl EngineLoop {
         self.prelayout.before_open(&self.engine);
         self.dimensions = (layout.width, layout.height);
         let format = BookFormat::from_path(&path);
-        let mut book = if matches!(format, Some(BookFormat::Pdf | BookFormat::Comic)) {
-            let near = pdf::parse_position(position).map_or(0, |(page, _)| page);
+        let near = pdf::parse_position(position).map_or(0, |(page, _)| page);
+        let started = Instant::now();
+        // A damaged file has no album; the engine says what's wrong with it.
+        let album = (format == Some(BookFormat::Mobi)).then(|| crate::library::mobi::album(&path)).and_then(|album| {
+            album.unwrap_or_else(|e| {
+                log::info!("not read as a picture book: {e:#}");
+                None
+            })
+        });
+        let is_album = album.is_some();
+        let mut book = if let Some(album) = album {
+            let d = PdfDocument::open_album(&path, album, self.dimensions, self.dpi, page, pdf, near)?;
+            log::info!("opened a picture book in {:?}", started.elapsed());
+            Book::Pdf(Box::new(d))
+        } else if matches!(format, Some(BookFormat::Pdf | BookFormat::Comic)) {
             Book::Pdf(Box::new(PdfDocument::open(&path, self.dimensions, self.dpi, page, pdf, near)?))
         } else {
             if format == Some(BookFormat::Epub) {
@@ -1077,7 +1109,12 @@ impl EngineLoop {
             Book::Cre(d)
         };
         let mut lost = false;
-        if !position.0.is_empty()
+        // A place from when crengine opened this picture book: as far in.
+        let from_text = is_album && !position.0.is_empty() && pdf::parse_position(position).is_none();
+        if from_text {
+            let last = book.doc().page_count().saturating_sub(1);
+            book.doc().go_to_page(pdf::page_at_progress(progress, last));
+        } else if !position.0.is_empty()
             && let Err(e) = book.doc().go_to_position(position)
         {
             log::warn!("{e}");
@@ -1438,6 +1475,13 @@ fn coalesce(
     }
     Some(c)
 }
+/// The page holding `position` and its progress, moving the engine there.
+fn page_of(d: &mut CreDocument, position: &Position) -> Option<(usize, u32)> {
+    d.go_to_position(position).ok()?;
+    let page = d.current_page();
+    d.go_to_page(page);
+    Some((page, d.page_progress()))
+}
 /// Whether the command reads or moves through the current layout (`generation`),
 /// which a partial layout can't serve.
 fn needs_full_layout(c: &Command, generation: u64) -> bool {
@@ -1450,7 +1494,7 @@ fn needs_full_layout(c: &Command, generation: u64) -> bool {
         Command::Link(r) => r.generation,
         Command::Image(r) => r.generation,
         Command::Panel(r) => r.generation,
-        Command::Locate { request, .. } => request.generation,
+        Command::Locate { request, .. } | Command::LocateText { request, .. } => request.generation,
         Command::Search { request, .. } => request.generation,
         _ => return false,
     };

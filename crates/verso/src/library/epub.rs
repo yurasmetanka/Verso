@@ -516,7 +516,7 @@ fn spine_encrypted<R: Read + Seek>(zip: &mut ZipArchive<R>, package_path: &str, 
 /// `<script>`, `<style>` or comments counts. Not a parser: unclosed or odd
 /// markup only makes the count a little off.
 #[derive(Default)]
-struct TextCounter {
+pub(super) struct TextCounter {
     count: u64,
     space: bool,
     state: Lex,
@@ -552,7 +552,7 @@ const SKIPPED: [&[u8]; 3] = [b"head", b"script", b"style"];
 const ENTITY_MAX: u8 = 16;
 
 impl TextCounter {
-    fn feed(&mut self, b: u8) {
+    pub(super) fn feed(&mut self, b: u8) {
         match &mut self.state {
             Lex::Text => self.text(b),
             Lex::Entity(len) => {
@@ -644,7 +644,7 @@ impl TextCounter {
         }
     }
 
-    fn finish(self) -> u64 {
+    pub(super) fn finish(self) -> u64 {
         self.count + if let Lex::Entity(len) = self.state { len as u64 } else { 0 }
     }
 }
@@ -729,7 +729,7 @@ fn creators(meta: &Node) -> Vec<super::Creator> {
 }
 
 /// Whether a description shows any text once its markup is left out.
-fn has_text(description: &str) -> bool {
+pub(super) fn has_text(description: &str) -> bool {
     let mut tag = false;
     description.chars().any(|c| {
         match c {

@@ -13,7 +13,7 @@ use super::groups::{self, Browse, Groups};
 use super::home::Summary;
 use super::previews;
 use super::sort::{self, Sort};
-use super::{Book, Cover, LibraryIndex, Metadata, PathChange, Stamp, assign_ids, covers, read_metadata, sleep};
+use super::{Book, Cover, LibraryIndex, Metadata, PathChange, Stamp, amazon, assign_ids, covers, read_metadata, sleep};
 use crate::platform::Waker;
 use crate::store::{BookState, FolderPreview, Store, book_id_with_size};
 use anyhow::Result;
@@ -58,6 +58,8 @@ struct Background {
     /// worker's life, and whether its books are listed.
     store_books: Option<PathBuf>,
     show_store_books: bool,
+    /// Where the store books come from on a Kindle; read only while shown.
+    amazon: amazon::Catalog,
     /// Stretch covers to fill their 2:3 frame without margins.
     stretch_covers: bool,
     /// The sizes tile thumbnails are kept at, most recently drawn first.
@@ -171,8 +173,9 @@ impl Worker {
         let settings = store.settings();
         let text_files = settings.text_files();
         let stretch_covers = settings.stretch_covers;
-        let show_store_books = settings.show_store_books;
+        let show_store_books = settings.store_books_shown();
         let store_books = crate::platform::storage::store_books();
+        let amazon = amazon::Catalog::device();
         let shared = Arc::new(SyncState {
             state: Mutex::new(Shared {
                 requested: true,
@@ -206,6 +209,7 @@ impl Worker {
                     text_files,
                     store_books,
                     show_store_books,
+                    amazon,
                     stretch_covers,
                     tile_sizes: Vec::new(),
                     index,

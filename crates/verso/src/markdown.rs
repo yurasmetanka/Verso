@@ -332,6 +332,7 @@ fn extract_metadata(book_path: Option<&Path>, input: &str) -> Metadata {
         length: text_length(body),
         page_progression: None,
         drm_protected: false,
+        amazon: None,
         version: Metadata::VERSION,
     }
 }

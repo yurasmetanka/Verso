@@ -560,7 +560,6 @@ folder-picker-title = Ajouter un dossier
 folder-open-error = Impossible d’ouvrir ce dossier.
 folder-up-to = Remonter à { $folder }
 folder-no-subfolders = Aucun sous-dossier
-folder-choice-no-books = Pas encore de livres sur { $device }. Verso lit EPUB, PDF, FB2, TXT, BD et Markdown, mais pas les AZW3, KFX ou MOBI d’Amazon. Envoyez-en par Wi-Fi depuis un ordinateur ou téléphone.
 folder-choice-loose-cap = Au moins 1 000 livres sont à la racine de { $device }, hors des dossiers où Verso cherche. Déplacez-les dans un dossier via USB ou depuis Fichiers dans le transfert Wi-Fi.
 folder-choice-loose =
     { $count ->
@@ -2131,7 +2130,6 @@ web-book-download-title = Télécharger { $name }
 web-book-finished-title = Terminé le { $date }
 web-book-invalid-header = { $name } : ce fichier n’est pas un fichier { $format } valide. Pour les autres fichiers, utilisez l’onglet Fichiers.
 web-book-new = nouveau
-web-book-unsupported = { $name } : seuls les livres EPUB, PDF, FB2, les bandes dessinées (CBZ, CBT) et les livres Markdown ou texte (TXT) peuvent être ajoutés ici. Pour les autres fichiers, utilisez l’onglet Fichiers.
 web-book-word = livre
 web-books-drop = Déposez des livres ici ou
 web-books-empty = La bibliothèque ne contient encore aucun livre.

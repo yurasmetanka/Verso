@@ -61,6 +61,10 @@ impl Books {
             .or(Some(displayed))
     }
     pub(super) fn open(&mut self, id: String, cx: &mut EventCx) {
+        if let Some(amazon) = self.book(&id).and_then(|b| b.metadata.amazon.clone()) {
+            self.open_amazon(amazon.location, cx);
+            return;
+        }
         if let Some(error) = &self.engine_error {
             cx.toast(error.clone(), None);
             return;

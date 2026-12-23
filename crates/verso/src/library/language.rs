@@ -8,7 +8,7 @@ use crate::dictionary::languages::normalize_language;
 use anyhow::{Context, Result, ensure};
 use quick_xml::{Reader, events::Event};
 use serde::{Deserialize, Serialize};
-use std::io::{BufReader, Read, Seek};
+use std::io::{BufRead, BufReader, Read, Seek};
 use std::path::Path;
 use zip::ZipArchive;
 
@@ -132,7 +132,7 @@ pub fn benchmark(index: &super::LibraryIndex) -> serde_json::Value {
 /// For EPUBs, samples from the middle of the linear spine to avoid front/back
 /// matter in another language; for Markdown, strips frontmatter and markup from
 /// the opening prose; for FB2, the start of the bodies without the notes;
-/// for text files, the opening text; for PDFs, reads the first pages' text (none in scans); comics have none.
+/// for MOBI and KFX, the middle of the text; for text files, the opening text; for PDFs, reads the first pages' text (none in scans); comics have none.
 pub fn sample(path: &Path) -> Result<String> {
     match BookFormat::from_path(path) {
         Some(BookFormat::Epub) => sample_with(path, LIMITS),
@@ -142,6 +142,8 @@ pub fn sample(path: &Path) -> Result<String> {
         Some(BookFormat::Comic) => Ok(String::new()),
         Some(BookFormat::Fb2) => Ok(truncate(super::fb2::sample(path, SAMPLE_LIMIT)?)),
         Some(BookFormat::Text) => Ok(truncate(super::text::sample(path, SAMPLE_LIMIT)?)),
+        Some(BookFormat::Mobi) => super::mobi::sample(path),
+        Some(BookFormat::Kfx) => super::kfx::sample(path),
         None => anyhow::bail!("Unsupported book format: {}", path.display()),
     }
 }
@@ -295,8 +297,23 @@ fn document_text<R: Read + Seek>(
 ) -> Result<()> {
     let file = zip.by_name(name)?;
     let limit = (*budget).min(file.size());
+    let (read, result) = markup_text(BufReader::new(file.take(limit)), skip, text);
+    *budget -= read.min(*budget);
+    result
+}
+
+/// The text of UTF-8 HTML, up to [`SAMPLE_LIMIT`] bytes.
+pub(super) fn html_sample(html: &[u8]) -> String {
+    let mut text = Text::default();
+    // What precedes broken markup still counts.
+    let _ = markup_text(html, 0, &mut text);
+    truncate(text.out)
+}
+
+/// Collects the text after byte `skip`, returning how many bytes were read.
+fn markup_text(html: impl BufRead, skip: u64, text: &mut Text) -> (u64, Result<()>) {
     let before = text.out.len();
-    let mut reader = Reader::from_reader(BufReader::new(file.take(limit)));
+    let mut reader = Reader::from_reader(html);
     let config = reader.config_mut();
     config.check_end_names = false;
     config.allow_unmatched_ends = true;
@@ -353,10 +370,9 @@ fn document_text<R: Read + Seek>(
             break Ok(());
         }
     };
-    *budget -= reader.buffer_position().min(*budget);
     // Malformed markup (or a document cut off by the read budget) ends the
     // document; the text before it still counts.
-    if text.out.len() > before { Ok(()) } else { result }
+    (reader.buffer_position(), if text.out.len() > before { Ok(()) } else { result })
 }
 
 /// The sample cut to `SAMPLE_LIMIT` bytes, at a word boundary when there is one.

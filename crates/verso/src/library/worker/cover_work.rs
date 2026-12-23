@@ -66,7 +66,9 @@ impl Background {
                         let book = &mut self.index.books[i];
                         book.fingerprint = fingerprint;
                         book.fingerprint_attempted = true;
-                        self.unsaved = true;
+                        // Shown nowhere, but published: opening a book whose
+                        // copy on the UI side lacks it hashes the file again.
+                        self.changed();
                         fingerprinted += 1;
                         if fingerprinted % SAVE_EVERY == 0 {
                             self.save(errors, "library identity");

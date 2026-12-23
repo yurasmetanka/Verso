@@ -101,6 +101,10 @@ pub struct BookState {
     /// The last KOReader position offered, taken or imported for this book.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub koreader_seen: Option<crate::koreader::Seen>,
+    /// The last place from Amazon's reader offered for this book, as Amazon
+    /// writes it (`amazon_place`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amazon_seen: Option<crate::koreader::Seen>,
     /// The last sync server position offered or answered for this book.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sync_seen: Option<crate::sync::Seen>,

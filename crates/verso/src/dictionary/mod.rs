@@ -9,7 +9,7 @@ pub mod languages;
 mod markup;
 mod model;
 pub mod sets;
-mod text;
+pub mod text;
 pub mod worker;
 pub(crate) use text::entities;
 

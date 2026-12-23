@@ -881,6 +881,54 @@ fn folder_mark_all_picks_the_store_folders_books_by_the_tree() -> anyhow::Result
 }
 
 #[test]
+fn an_amazon_book_only_opens_and_shows_its_details() -> anyhow::Result<()> {
+    use crate::library::amazon::{AmazonBook, FOLDER};
+    let (store, root) = store_books_fixture("amazon")?;
+    let _kindle = crate::platform::storage::override_store_books(FOLDER);
+    let mut index = store.library();
+    let file = PathBuf::from("/mnt/us/documents/Пік 1.kfx");
+    for b in index.books.iter_mut().filter(|b| b.path.starts_with("/store")) {
+        b.path = PathBuf::from(FOLDER).join(&b.id);
+        b.metadata.amazon = Some(Box::new(AmazonBook { location: file.clone(), progress: Some(4200) }));
+    }
+    store.save_library(&index)?;
+    let t = Theme::for_dpi(300);
+    let screen = Rect::new(0, 0, 1272, 1696);
+    let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store);
+    assert_eq!(books.folder_book_ids("/books".as_ref()).len(), 20, "marking a folder leaves them out");
+    with_cx(&t, screen, |cx| {
+        books.navigate(Some(FOLDER.into()), cx);
+        books.open_menu("20".into(), Point::new(200, 600), &t);
+        let labels: Vec<&str> = books.menu().unwrap().items.iter().map(|(_, l)| l.as_str()).collect();
+        assert_eq!(labels, ["Open", "Details"]);
+        books.overlay = None;
+        books.book_menu_chosen("20".into(), BookAction::Details, cx);
+        let details = books.details().unwrap().content.clone();
+        assert!(details.contains("42%") && !details.contains("/mnt/us") && !details.contains("/dev"), "{details}");
+        books.overlay = None;
+
+        // A launcher that can't open one (none here) isn't asked to.
+        books.open("20".into(), cx);
+        assert!(cx.toast.is_some() && !books.has_pending_work() && books.reader.is_none());
+
+        // The message is drawn first, then Verso leaves with the request.
+        let dir = tempfile::tempdir().unwrap();
+        books.amazon_open = Some(file.clone());
+        assert!(books.has_pending_work());
+        let action = books.leave_for_amazon(dir.path(), &file, cx);
+        assert!(matches!(action, Action::ExitWith(verso_update::launcher::EXIT_AMAZON_BOOK)));
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("verso-amazon-book")).unwrap(),
+            "file:///mnt/us/documents/%D0%9F%D1%96%D0%BA%201.kfx\n"
+        );
+        assert!(resume::take(dir.path()).is_some_and(|s| s.library_open), "and comes back to the library");
+    });
+    drop(books);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
 fn the_store_folder_shows_its_name_and_blocks_folder_actions() -> anyhow::Result<()> {
     let (store, root) = store_books_fixture("store-folder")?;
     let _kobo = crate::platform::storage::override_store_books("/store");

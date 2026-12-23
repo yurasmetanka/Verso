@@ -192,7 +192,11 @@ impl Details {
         } else {
             book.path.display().to_string()
         };
-        parts.push(format!("{}{err}", l10n.fmt("book-details-file", &[("path", file.into())])));
+        if book.metadata.amazon.is_some() {
+            parts.push(l10n.t("book-details-amazon").into_owned());
+        } else {
+            parts.push(format!("{}{err}", l10n.fmt("book-details-file", &[("path", file.into())])));
+        }
         if let Some(stats) = reading_stats(state, l10n) {
             parts.push(stats);
         }
