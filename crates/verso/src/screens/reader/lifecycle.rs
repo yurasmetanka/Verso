@@ -169,6 +169,25 @@ impl Reader {
         };
         saved.and(dictionary)
     }
+    /// Puts the page Amazon's own reader opens this book at, once the pages
+    /// were turned: a book only looked into keeps its place there.
+    pub(super) fn tell_amazon(&self) {
+        let (Some(page), Some(book)) = (&self.shown, &self.book_path) else { return };
+        if !self.settings.amazon_progress
+            || !crate::amazon_place::applies(book)
+            || self.offer.on_opened_page(Some((page.generation, page.number)))
+        {
+            return;
+        }
+        self.worker.send(Command::Leaving(Box::new(crate::amazon_place::Leaving {
+            book: book.clone(),
+            id: self.id.clone(),
+            store: self.store.clone(),
+            last_opened: self.opened_before,
+            position: page.position.clone(),
+            page: page.number,
+        })));
+    }
     pub fn close(&mut self) -> anyhow::Result<()> {
         self.stop_pending();
         // Close can't wait behind the hash of a large book that isn't in the index.
@@ -178,6 +197,7 @@ impl Reader {
         let saved = self.save_all_and_dictionary(false);
         self.sync_closed();
         saved?;
+        self.tell_amazon();
         // The page buffers go before the book thread trims the heap on Close.
         self.shown = None;
         // Never presented, so never sent; a reopen derives it again.

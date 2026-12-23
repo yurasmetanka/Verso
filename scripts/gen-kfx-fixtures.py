@@ -41,6 +41,7 @@ RAW_IMAGE, WIDTH, HEIGHT, BODY, BOOK_METADATA, GROUPS, KEY, CATEGORY = (
 DOCUMENT, ALT, SHARED, CLASS, DISPLAY, NOTE, FOOTNOTE = 538, 584, 608, 615, 616, 617, 281
 ANNOTATIONS, NOTE_TYPE, MATH, MATHML = 683, 687, 688, 690
 RENDER, VARIANTS, RUBY, RUBY_NAME, RUBY_ID, HEADING = 601, 635, 756, 757, 758, 790
+POSITION_START, POSITION_ELEMENT, POSITIONS = 184, 185, 265
 SHARED_TABLE = 851
 
 
@@ -134,6 +135,7 @@ class Book:
     def __init__(self, main=None):
         self.main = main or Container()
         self.texts, self.toc, self.sections, self.eid = [], [], [], 1000
+        self.lengths = {}
 
     def id(self):
         self.eid += 1
@@ -145,6 +147,7 @@ class Book:
 
     def text(self, text, **more):
         fields = {ID: self.id(), TYPE: Sym(TEXT), CONTENT: self.string(text)}
+        self.lengths[fields[ID]] = len(text)
         for key, value in more.items():
             fields[globals()[key]] = value
         return fields
@@ -186,6 +189,19 @@ class Book:
                                   WIDTH: size[0], HEIGHT: size[1],
                                   **{globals()[key]: value for key, value in more.items()}})
         into.add(RAW_IMAGE, f"resource/{name}", Raw(data))
+
+    def positions(self):
+        """The table of where each element starts, in characters of the book:
+        here in the order of their numbers, with one for all that isn't text.
+        Long texts have a second entry, for the part from the tenth character."""
+        table, start = [], 0
+        for eid in range(1001, self.eid + 1):
+            length = self.lengths.get(eid, 1)
+            table.append({POSITION_START: start, POSITION_ELEMENT: eid})
+            if length > 100:
+                table.append({POSITION_START: start + 10, POSITION_ELEMENT: eid, OFFSET: 10})
+            start += length
+        self.main.add(POSITIONS, None, table)
 
     def finish(self, metadata, into=None, fixed=False):
         order = [{ORDER_NAME: Sym(DEFAULT), SECTIONS: [Sym(name) for name in self.sections]}]
@@ -301,6 +317,7 @@ def lantern():
     book.section("section-two", book.page("story-side"), book.page("story-two"))
 
     book.string("This string has no place in any story.")
+    book.positions()
     book.finish([("title", "The Lantern Keeper & Other Lights"), ("author", "Mara Lindqvist"),
                  ("author", "Zoë Márquez"), ("language", "en-GB"), ("ASIN", "B00VERSO01"),
                  ("description", "<p>A lamp, a ferry and a green notebook.</p>"), ("cover_image", "cover")])

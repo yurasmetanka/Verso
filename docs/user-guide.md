@@ -1366,19 +1366,27 @@ imported, or bring back items you removed in Verso.
 
 ---
 
-### From Amazon's own reader
+### With Amazon's own reader
 
-A KFX or MOBI book in your library can also be read in the Kindle's own reader.
+A KFX, AZW3 or MOBI book in your library can also be read in the Kindle's own reader.
 When you open it in Verso after reading on there, Verso offers **Go there**
-or **Stay here** (on by default; **Settings → Reading → Check Amazon's reader**).
+or **Stay here** (on by default; **Settings → Reading → Share the place with
+Amazon's reader**).
 Go there turns to the page with the same words, or to the same page of a picture
 book. When Verso can't find the words, the page comes from the percentage and
 may be a few pages off.
 
 Amazon's reader saves its place when you leave the book or the Kindle sleeps, so
-leave the book first. Verso only reads that place and changes nothing of
-Amazon's. It doesn't work the other way: Amazon's reader doesn't get Verso's
-place.
+leave the book first.
+
+It works the other way too. When you close a book in Verso after turning pages,
+Verso puts its place in the file where Amazon's reader keeps its own, and that
+reader opens the book on the page with those words. Nothing else in the file
+changes: Amazon's furthest page read, notes and highlights stay. This needs the
+book to have been opened in Amazon's reader once, and doesn't work for older
+MOBI files, or for picture books in KFX. If Amazon's reader has a newer place
+that you haven't answered for yet, Verso leaves it alone and asks again the next
+time you open the book.
 
 ## 9. Syncing your reading position
 
@@ -1934,8 +1942,8 @@ read through the text file before sharing it publicly.
   dictionary lookup.
 - **MOBI, AZW3, KFX and progress sync:** progress sync with a server skips MOBI,
   AZW3 and KFX books, and KOReader doesn't open KFX.
-- **Amazon's own reader:** Verso reads the place it saved in a KFX or MOBI book,
-  but Amazon's reader doesn't get Verso's.
+- **Amazon's own reader:** it gets Verso's place only in books it has opened
+  before, and not in older MOBI files or KFX picture books.
 - **Comic panels:** Verso finds panels by the blank gutters between them. When
   art or a speech balloon crosses a gutter, or the gutters are slanted, panels
   can be joined into one larger step, or the page shows whole. A landscape
