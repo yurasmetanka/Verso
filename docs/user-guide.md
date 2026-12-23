@@ -236,11 +236,11 @@ protected store books are hidden, such as *12 DRM-protected books are hidden.*
 Turning it off hides the store books and the count without touching the files.
 
 **Amazon books (Kindle):** Verso can list the books you bought or borrowed from
-the Kindle store and downloaded to this Kindle. Turn on **Settings → Library →
-Amazon books** (off by default). The books then show in an **Amazon books**
-folder in Library, and in Authors, Series, Status, All books and Search, with
-their covers and how far you've read. Books that aren't downloaded, samples and
-documents you sent to your Kindle aren't listed.
+the Kindle store and downloaded to this Kindle. They show in an **Amazon
+books** folder in Library, and in Authors, Series, Status, All books and
+Search, with their covers and how far you've read. Books that aren't
+downloaded, samples and documents you sent to your Kindle aren't listed. To
+hide them all, turn off **Settings → Library → Amazon books** (on by default).
 
 These books are protected, so Verso can't show their pages. Tap one, and Verso
 closes and opens it in Amazon's reader. When you close the book and get back to

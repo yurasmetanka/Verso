@@ -128,8 +128,7 @@ pub struct Settings {
     /// there is a store. Settings → Library.
     pub show_store_books: bool,
     /// List the downloaded books of the Kindle store, which open in Amazon's
-    /// reader (`library::amazon`). Kindle only, off unless chosen.
-    /// Settings → Library.
+    /// reader (`library::amazon`). Kindle only. Settings → Library.
     pub amazon_books: bool,
     /// Show the Reading stats card on Home. Settings → Library → Home.
     pub home_reading_stats: bool,
@@ -338,7 +337,7 @@ impl Default for Settings {
             text_files: true,
             text_files_min_kb: TextFiles::DEFAULT_MIN_KB,
             show_store_books: true,
-            amazon_books: false,
+            amazon_books: true,
             home_reading_stats: true,
             untested_seen: Vec::new(),
             koreader_progress: true,

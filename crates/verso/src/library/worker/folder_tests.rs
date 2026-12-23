@@ -605,6 +605,7 @@ fn amazon_books_come_and_go_with_the_setting_and_the_catalog() -> Result<()> {
     let catalog = amazon::tests::Fake::installed(&["B1", "B2"]);
     let _kindle = crate::platform::storage::override_store_books(amazon::FOLDER);
     let store = Store::at(dir.path().join("data"));
+    store.update_settings(|s| s.amazon_books = false)?;
     let worker = Worker::new(store.clone(), vec![library.clone()], Waker::new(|| {}));
     let amazon_titles = || {
         let index = worker.current();
@@ -621,9 +622,8 @@ fn amazon_books_come_and_go_with_the_setting_and_the_catalog() -> Result<()> {
             std::thread::sleep(Duration::from_millis(5));
         }
     };
-    // Off unless chosen, and then nothing reads the catalog.
+    // While it's off, nothing reads the catalog.
     catalog.busy(99);
-    assert!(!store.settings().amazon_books);
     settled(1, &[]);
     worker.rescan();
     assert!(!worker.set_show_store_books(store.settings().store_books_shown()));

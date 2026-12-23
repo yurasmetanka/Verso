@@ -754,19 +754,19 @@ mod tests {
         assert_eq!(note(&page), None);
     }
 
-    /// The Kindle has a switch for Amazon's books in its place, off at first.
+    /// The Kindle has a switch for Amazon's books in its place, on at first.
     #[test]
-    fn amazon_books_switch_starts_off() {
+    fn amazon_books_switch_starts_on() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
         let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
         let mut page = SettingsPage::new(&t, screen, store.clone(), LibraryPage::new(env(&store)));
         draw(&mut page, &t, screen);
-        assert!(!page.row_ids().contains(&"store_books") && !store.settings().store_books_shown());
+        assert!(!page.row_ids().contains(&"store_books") && store.settings().store_books_shown());
         let switch = page.control("amazon_books");
         tap(&mut page, &t, screen, switch);
-        assert!(store.settings().amazon_books && store.settings().store_books_shown());
+        assert!(!store.settings().amazon_books && !store.settings().store_books_shown());
     }
 
     /// The import from KOReader: Cancel writes nothing, Import leaves out
