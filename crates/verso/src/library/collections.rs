@@ -102,6 +102,8 @@ pub struct Folder {
 
 /// The name the store books' folder sorts by, as the screen shows it.
 pub const STORE_BOOKS_NAME: &str = "Store books";
+/// The same for the Kindle store's (`library::amazon`).
+pub const AMAZON_BOOKS_NAME: &str = "Amazon books";
 
 /// Built off the UI thread by the library worker (see `worker::Snapshot`),
 /// and shared with the screen without copying.
@@ -213,9 +215,15 @@ impl Collections {
         })
     }
 
-    /// The name `path` sorts by: its own, or [`STORE_BOOKS_NAME`].
+    /// The name `path` sorts by: its own, or the store books' one.
     fn sort_name(&self, path: &Path) -> String {
-        if self.store_books.as_deref() == Some(path) { STORE_BOOKS_NAME.to_owned() } else { name(path) }
+        if self.store_books.as_deref() != Some(path) {
+            name(path)
+        } else if path == Path::new(super::amazon::FOLDER) {
+            AMAZON_BOOKS_NAME.to_owned()
+        } else {
+            STORE_BOOKS_NAME.to_owned()
+        }
     }
 
     /// The names more than one of `folders` has: top-level roots that share a

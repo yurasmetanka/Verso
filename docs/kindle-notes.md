@@ -198,9 +198,28 @@ stops its background upstart jobs, but leaves `cvm` and `KPPMainApp` running:
   dump), waits for `outOfScreenSaver`, pauses again and restarts Verso.
   `lipc-wait-event <source> <name>` prints only the event's arguments and
   exits `0` on the event, `255` on a `-s` timeout.
+- **Amazon books (measured, PW5 5.19.2, unless noted):** the catalog is
+  `/var/local/cc.db`, SQLite with a rollback journal. Downloaded store books are
+  `Entries` rows with `p_type` `Entry:Item`, `p_cdeType` `EBOK` (`EBSP` samples,
+  `PDOC` personal documents), `p_isArchived` 0 and a `p_location`; a series' name
+  is a row of type `Entry:Item:Series` (read in others' notes, to verify). Some
+  indexes need Amazon's own ICU collation: no plain `ORDER BY` with the stock
+  `sqlite3`. `appmgrd`'s `startView "READER:1:file://<percent-encoded>"` opens a book in
+  3–4 s, and `activeApp` then reads `com.lab126.booklet.reader`; the reading
+  jobs must run. Closing it gives `appActivating` for `com.lab126.KPPMainApp`
+  about 1 s before that app is in front; `activeView` tells `KPP_HOME` and
+  `KPP_LIBRARY` from Settings. `historyChange` events can hold the book's path.
+- **Visiting Amazon's reader (exit `90`; launcher tests only, the whole trip is
+  to verify on a device):** the launcher restores the Kindle UI completely,
+  gives up its lock, opens the book and sleeps on `lipc-wait-event -m` events. A
+  first `appActivating` with Home or the library in view starts Verso again.
+  `/tmp/verso-amazon-visit` names the waiting launcher: any other launch removes
+  it, which calls the wait off. It holds nothing on `/mnt/us`, so USB works.
+  Where `activeView` or `KPPMainApp` doesn't exist, the Kindle UI just stays.
 - **Exit codes:** `0` normal, `85` install staged update, `86` go back to
   `update/previous/`, `87` restart without saving (protocol 2, after developer
-  live-data edits), `88` unsupported hardware, `89` passcode (protocol 4).
+  live-data edits), `88` unsupported hardware, `89` passcode (protocol 4),
+  `90` open an Amazon book (protocol 5).
   Updates journal with empty renamed files plus `sync` and a 120 s trial
   waiting for `/tmp/verso-started`; a crash, hang or two interrupted starts
   roll back. Non-zero/signal/panic exits write a crash report via

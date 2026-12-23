@@ -235,6 +235,34 @@ default) turns scanning of the store folder on or off, and shows how many
 protected store books are hidden, such as *12 DRM-protected books are hidden.*
 Turning it off hides the store books and the count without touching the files.
 
+**Amazon books (Kindle):** Verso can list the books you bought or borrowed from
+the Kindle store and downloaded to this Kindle. They show in an **Amazon
+books** folder in Library, and in Authors, Series, Status, All books and
+Search, with their covers and how far you've read. Books that aren't
+downloaded, samples and documents you sent to your Kindle aren't listed. To
+hide them all, turn off **Settings → Library → Amazon books** (on by default).
+
+These books are protected, so Verso can't show their pages. Tap one, and Verso
+closes and opens it in Amazon's reader. When you close the book and get back to
+the Kindle's Home or library, Verso starts again where you were. You see the
+Kindle's Home for a moment before the book opens and after it closes.
+
+- Opening the Kindle's Settings, the store or a menu from the book doesn't bring
+  Verso back, and neither does putting the Kindle to sleep.
+- Verso comes back only once. To stay in the Kindle's own interface, exit Verso
+  as usual after it comes back.
+- If the book doesn't open within about 20 seconds, Verso comes back and says
+  so. If the Kindle shows a message of its own, such as for a loan that has
+  ended, the Kindle's interface stays so that you can read it.
+- If Verso's SSH server is on, it stays on while you read the book. Turn it off
+  first if you want to connect the Kindle to a computer by USB meanwhile.
+- If the Kindle restarts while the book is open, Verso doesn't come back by
+  itself. Start it as usual.
+- You can't mark, pin, move, rename or delete these books in Verso. Highlights,
+  dictionaries, reading statistics and progress sync are Amazon's too. Verso
+  reads the list of books again each time it starts, and when you tap
+  **Refresh** in Library.
+
 - **Ordering:** subfolders come first, by name, including empty ones. Books
   follow. The **Sort** button, here and in Search, offers:
   - **Title** (default). When a book has a sort title in its metadata, Verso
@@ -1200,7 +1228,7 @@ when you exit to connect over USB, or after 10 minutes without activity.
   above) is refused with the reason. You can also search books
   (accents don't matter), download them or delete them. Store books are
   read-only: they have no **Delete** button, and downloading one saves it with
-  an `.epub` name.
+  an `.epub` name. Amazon books aren't in the web app.
 - **Highlights:** the books you highlighted in, with a search of their own.
   Tap a book's title or its eye button to preview its highlights, notes and
   bookmarks on the page, grouped by chapter and shown in each highlight's
@@ -1861,6 +1889,10 @@ read through the text file before sharing it publicly.
 
 ## 12. Known limitations
 
+- **Amazon books:** some firmware versions may not tell Verso when a
+  book is closed. You then stay in the Kindle's interface and start Verso
+  yourself. If you searched in Library before you opened the book, the search is
+  gone when Verso comes back.
 - **Text files and KOReader:** KOReader lays a `.txt` out as preformatted text, so
   its reading position can't be matched in Verso. Verso doesn't offer or import
   KOReader progress for text files. FB2 books are matched like EPUBs.

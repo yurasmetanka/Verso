@@ -219,6 +219,7 @@ fn pick_books<'a>(home: &Summary, index: &'a LibraryIndex, opened: Option<&HashS
     let usable = |b: &&Book| {
         b.available
             && b.error.is_none()
+            && !crate::library::amazon::is_amazon_book(&b.path)
             && !matches!(BookFormat::from_path(&b.path), Some(BookFormat::Pdf | BookFormat::Comic))
     };
     let by_id = |id: &str| index.books.iter().filter(usable).find(|b| b.id == id);

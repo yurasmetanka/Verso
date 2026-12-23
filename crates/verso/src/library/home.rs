@@ -109,6 +109,8 @@ fn stripped(book: &Book) -> Book {
             page_progression: m.page_progression,
             // Read by the metadata read, persisted on the book below.
             drm_protected: m.drm_protected,
+            // Home never offers Amazon books (`Keys::can_start`).
+            amazon: None,
             version: m.version,
         },
         // Only whether there is one.
@@ -185,6 +187,9 @@ impl Keys<'_> {
             && self.book.error.is_none()
             // A Kindle's own folder can hold dozens of bought books.
             && !self.book.drm_protected
+            // Read in Amazon's reader: Verso can't tell which are started.
+            // By path, as Home's own entries are stripped.
+            && !super::amazon::is_amazon_book(&self.book.path)
     }
 }
 

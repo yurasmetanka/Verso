@@ -93,13 +93,13 @@ pub fn split_name(name: &str) -> (&str, Option<&str>) {
 impl BookFormat {
     /// Classifies `path` by its file name's extension (case-insensitive). A
     /// store book (see [`is_store_book`]) is an EPUB: its name has no
-    /// extension at all.
+    /// extension at all. An Amazon book has no format Verso reads.
     pub fn from_path(path: &Path) -> Option<Self> {
         // A known extension first: a store book's name has none, and this
         // keeps the store folder's lookup off the common path.
         match matched(path.file_name()?.to_str()?) {
             Some((_, format)) => Some(format),
-            None => is_store_book(path).then_some(Self::Epub),
+            None => (is_store_book(path) && !super::amazon::is_amazon_book(path)).then_some(Self::Epub),
         }
     }
 
@@ -140,7 +140,7 @@ impl BookFormat {
     /// extension (CBZ or CBT). A store book is an EPUB by its place.
     pub fn label(path: &Path) -> Option<&'static str> {
         let Some((ext, format)) = matched(path.file_name()?.to_str()?) else {
-            return is_store_book(path).then(|| Self::Epub.name());
+            return Self::from_path(path).map(Self::name);
         };
         Some(if format == Self::Comic && ext.eq_ignore_ascii_case("cbt") { "CBT" } else { format.name() })
     }

@@ -67,7 +67,8 @@ TAB="$(printf '\t')"
 # stage (stage version 2 and ask for the update, as Verso does), stage-module
 # and stage-removal (stage a module install or removal that keeps the
 # version), update (ask without staging), ok, goback, restart (Restart to apply, noting the
-# protocol the launcher told it), passcode (the Kindle asks for its PIN), fail,
+# protocol the launcher told it), passcode (the Kindle asks for its PIN), book
+# (leave for an Amazon book), book-killed (killed while leaving), fail,
 # unsupported, crash, panic, hang, powerloss or fbswitch (Kobo).
 make_app() {
     printf '#!/bin/sh\n# Fake Verso %s (scripts/test-launcher.sh)\nV=%s\n' "$1" "$1"
@@ -100,6 +101,15 @@ fi
 [ -n "${VERSO_TEST_KOBO:-}" ] &&
     env | grep -E '^(PRODUCT|PLATFORM|WIFI_MODULE|INTERFACE|LANG|DBUS_SESSION_BUS_ADDRESS|NICKEL_HOME)=' | sort >"${T}/env"
 echo "${V}" >>"${T}/runs"
+# What Verso takes when it starts: the screens to reopen, and that a book
+# didn't open.
+for f in reopen amazon-failed; do
+    [ -f "${VERSO_TMP}/verso-${f}" ] || continue
+    # Noted first: rm can be where the launcher is killed, with the case going
+    # on at once.
+    echo "${f}" >>"${T}/came-back"
+    rm -f "${VERSO_TMP}/verso-${f}"
+done
 # Automatic Wi-Fi's launch state, as Verso notes it before its first switch.
 [ -f "${T}/wifi-launch-state" ] && cp "${T}/wifi-launch-state" "${VERSO_TMP}/verso-wifi-restore"
 b=""
@@ -135,6 +145,13 @@ case "${b:-ok}" in
     goback) : >"${VERSO_STARTED_MARKER}"; exit 86 ;;
     restart) echo "${VERSO_LAUNCHER_PROTOCOL:-}" >>"${T}/protocol"; : >"${VERSO_STARTED_MARKER}"; exit 87 ;;
     passcode) : >"${VERSO_TMP}/verso-reopen"; : >"${VERSO_STARTED_MARKER}"; exit 89 ;;
+    book | book-killed)
+        cat "${T}/request" >"${VERSO_TMP}/verso-amazon-book"
+        : >"${VERSO_TMP}/verso-reopen"
+        : >"${VERSO_STARTED_MARKER}"
+        [ "${b}" = book ] || kill -KILL $$
+        : >"${T}/left"
+        exit 90 ;;
     fail) echo "Error: opening the framebuffer" >&2; exit 3 ;;
     unsupported) echo "this Kindle isn't supported yet: 32 bpp" >&2; exit 88 ;;
     crash | silent_crash) kill -SEGV $$ ;;
@@ -175,8 +192,27 @@ if [ "$1" = "verso" ] && [ -f "${VERSO_TEST_DIR}/verso-running" ]; then
 fi
 exit 1
 EOF
+    # With KILL_AT=N, the Nth fake command after Verso left for a book kills
+    # the launcher alone, once.
+    cat >"${B}/kill-step" <<'EOF'
+if [ -n "${KILL_AT:-}" ] && [ -f "${VERSO_TEST_DIR}/left" ] && [ ! -f "${VERSO_TEST_DIR}/killed" ]; then
+    echo x >>"${VERSO_TEST_DIR}/kill-steps"
+    if [ "$(wc -l <"${VERSO_TEST_DIR}/kill-steps")" -ge "${KILL_AT}" ]; then
+        echo "${0##*/} $*" >"${VERSO_TEST_DIR}/killed"
+        kill -KILL "${VERSO_LAUNCHER_PID}"
+    fi
+fi
+EOF
     cat >"${B}/lipc-get-prop" <<'EOF'
 #!/bin/sh
+. "${0%/*}/kill-step"
+# The app, view and dialogs in front, once a case sets them (book_ready).
+f="${VERSO_TEST_DIR}/$2"
+case "$2" in
+    activeApp) [ -f "${f}" ] && { cat "${f}"; exit 0; } ;;
+    activeView) [ -f "${f}" ] || exit 1; cat "${f}"; exit 0 ;;
+    activeDialogCount) cat "${f}" 2>/dev/null || echo 0; exit 0 ;;
+esac
 if [ "$1" = "com.lab126.appmgrd" ] && [ "$2" = "activeApp" ]; then
     if [ -f "${VERSO_TEST_DIR}/sh-active" ]; then
         echo com.notmarek.shell_integration.launcher
@@ -201,6 +237,7 @@ echo active
 EOF
     cat >"${B}/killall" <<'EOF'
 #!/bin/sh
+. "${0%/*}/kill-step"
 echo "killall $*" >>"${VERSO_TEST_DIR}/calls"
 if [ -f "${VERSO_TEST_DIR}/no-status-bar" ]; then
     case " $* " in
@@ -214,6 +251,7 @@ EOF
     # goes; fail-start-<job> makes its start fail, as a pre-start that refuses.
     cat >"${B}/status" <<'EOF'
 #!/bin/sh
+. "${0%/*}/kill-step"
 echo "status $*" >>"${VERSO_TEST_DIR}/calls"
 s="$(sed -n "s|^$1 ||p" "${VERSO_TEST_DIR}/jobs" 2>/dev/null)"
 case "${s}" in
@@ -243,6 +281,7 @@ echo "$1 stop/waiting"
 EOF
     cat >"${B}/start" <<'EOF'
 #!/bin/sh
+. "${0%/*}/kill-step"
 echo "start $*" >>"${VERSO_TEST_DIR}/calls"
 T="${VERSO_TEST_DIR}"
 [ "$1" = -n ] && shift
@@ -252,7 +291,38 @@ sed -i "s|^$1 .*|$1 start/running|" "${T}/jobs"
 echo "$1 start/running, process 1234"
 EOF
     chmod +x "${B}/status" "${B}/stop" "${B}/start"
-    for c in lipc-set-prop eips eips_v2; do
+    # Asking appmgrd for a book opens it and runs the case's scene in the
+    # background, if it has one; with view-lags, Home's own start is told only
+    # then and Home stays the view for a moment. Asking for Home brings the
+    # main app up, in a moment when another app is in front.
+    cat >"${B}/lipc-set-prop" <<'EOF'
+#!/bin/sh
+. "${0%/*}/kill-step"
+T="${VERSO_TEST_DIR}"
+echo "lipc-set-prop $*" >>"${T}/calls"
+case "$2 $3" in
+    "startView "*) [ -f "${T}/no-startview" ] && exit 8 ;;
+    "start file://"*) ;;
+    "start app://"*)
+        [ -f "${T}/activeApp" ] || exit 0
+        grep -q KPPMainApp "${T}/activeApp" ||
+            (sleep 1; echo com.lab126.KPPMainApp >"${T}/activeApp") </dev/null >/dev/null 2>&1 &
+        exit 0
+        ;;
+    *) exit 0 ;;
+esac
+grep -q KPPMainApp "${T}/activeApp" || : >"${T}/too-early"
+[ -f "${T}/scene" ] || exit 0
+echo com.lab126.booklet.reader >"${T}/activeApp"
+if [ -f "${T}/view-lags" ]; then
+    echo 'appActivating 0 "com.lab126.KPPMainApp"' >>"${T}/events"
+    (sleep 0.5 2>/dev/null || sleep 1; rm -f "${T}/activeView") </dev/null >/dev/null 2>&1 &
+else
+    rm -f "${T}/activeView"
+fi
+/bin/sh "${T}/scene" "${T}" </dev/null >/dev/null 2>&1 &
+EOF
+    for c in eips eips_v2; do
         printf '#!/bin/sh\necho "%s $*" >>"${VERSO_TEST_DIR}/calls"\n' "${c}" >"${B}/${c}"
     done
     # powerd's unlock after the PIN dialog, unless no-unlock says it never came
@@ -260,6 +330,22 @@ EOF
     cat >"${B}/lipc-wait-event" <<'EOF'
 #!/bin/sh
 echo "lipc-wait-event $*" >>"${VERSO_TEST_DIR}/calls"
+if [ "$1" = -m ]; then
+    # Prints the lines a scene adds to events, until it's killed, nobody
+    # reads them or the case ends it (events-end).
+    echo $$ >"${VERSO_TEST_DIR}/listener"
+    n=0
+    while [ ! -f "${VERSO_TEST_DIR}/events-end" ]; do
+        m="$(wc -l <"${VERSO_TEST_DIR}/events")" || exit 1
+        if [ "${m}" -gt "${n}" ]; then
+            new="$(tail -n +$((n + 1)) "${VERSO_TEST_DIR}/events" | head -n $((m - n)))"
+            printf '%s\n' "${new}" 2>/dev/null || exit 1
+            n="${m}"
+        fi
+        usleep 50000 2>/dev/null || sleep 0.05 2>/dev/null || sleep 1
+    done
+    exit 0
+fi
 if [ -f "${VERSO_TEST_DIR}/block-unlock" ]; then
     : >"${VERSO_TEST_DIR}/waiting"
     exec sleep 30
@@ -349,6 +435,10 @@ EOF
         fi
         printf '%s\n' "${finish}" >>"${B}/${c}"
     done
+    # rm too is a step the launcher can be killed at (kill-step, which the
+    # pretend Kobo has no copy of).
+    sed -i '1a\
+[ -z "${KILL_AT:-}" ] || . "${0%/*}/kill-step"' "${B}/rm"
     chmod 755 "${B}"/*
 }
 
@@ -493,7 +583,8 @@ fresh() {
     rm -rf "${R}" "${W}/tmp" "${W}/runs" "${W}/calls" "${W}/protocol" "${W}/steps" "${W}/rules" "${W}/rules.new" "${W}/sh-active" "${W}/ssh-running" "${W}/verso-running" "${W}/wifi-launch-state" "${W}"/prop-* "${W}/fake-dmesg" "${W}/deny-docs-rename" "${W}"/queue-* \
         "${W}"/default-* "${W}/tmp-free" "${W}/sysfs" "${W}/prettyversion" "${W}/no-unlock" "${W}/no-status-bar" "${W}/block-unlock" "${W}/waiting" \
         "${W}/upstart" "${W}/jobs" "${W}"/hang-stop-* "${W}"/fail-start-* "${W}/stop-hung" "${W}/wait-services" "${W}/verso-gone" \
-        "${W}/input-devices"
+        "${W}/input-devices" "${W}/request" "${W}/came-back" "${W}/left" "${W}/killed" "${W}/kill-steps" "${W}/activeApp" "${W}/activeView" \
+        "${W}/activeDialogCount" "${W}/no-startview" "${W}/scene" "${W}/events" "${W}/events-end" "${W}/listener" "${W}/away" "${W}/view-lags" "${W}/too-early"
     mkdir -p "${R}" "${W}/tmp" "${W}/sysfs" "${W}/upstart"
     for job in ${UPSTART_JOBS}; do
         : >"${W}/upstart/${job}.conf"
@@ -512,11 +603,12 @@ fresh() {
 }
 
 # Runs the installed launcher like KUAL does, in its own process group;
-# CRASH_AT=$1 loses power at that step.
+# CRASH_AT=$1 loses power at that step, KILL_AT=N kills only the launcher at
+# its Nth command after Verso left for a book.
 launch() {
     : >"${W}/steps"
     (
-        COUNT_STEPS="${COUNT_STEPS:-}" CRASH_AT="${1:-}" VERSO_TEST_DIR="${W}" VERSO_TEST_SCRIPT="${SELF}" VERSO_TEST_SHELL="${SH}" \
+        COUNT_STEPS="${COUNT_STEPS:-}" CRASH_AT="${1:-}" KILL_AT="${KILL_AT:-}" VERSO_OPEN_TIMEOUT=1 VERSO_TEST_DIR="${W}" VERSO_TEST_SCRIPT="${SELF}" VERSO_TEST_SHELL="${SH}" \
             VERSO_STORAGE_ROOT="${R}" VERSO_TMP="${W}/tmp" VERSO_FB="${W}/fb" VERSO_FB_SYSFS="${W}/sysfs" VERSO_LAUNCHER_BIN="${W}/bin" \
             VERSO_UPSTART_DIR="${W}/upstart" VERSO_LAUNCHER_SHELL="${SH}" VERSO_START_TIMEOUT=2 VERSO_REFUSAL_WAIT=0 \
             VERSO_BOOT_ID="${W}/boot-id" VERSO_PRETTYVERSION="${W}/prettyversion" VERSO_INPUT_DEVICES="${W}/input-devices" \
@@ -1510,7 +1602,7 @@ runs_are "0.1.0 0.1.0 0.1.0"
 installed_is 1
 no_update_state
 ui_restored_once
-[ "$(tr '\n' ' ' <"${W}/protocol")" = "4 4 " ] || fail "protocol told: $(cat "${W}/protocol")"
+[ "$(tr '\n' ' ' <"${W}/protocol")" = "5 5 " ] || fail "protocol told: $(cat "${W}/protocol")"
 grep -q "restarting Verso" "${R}/verso/verso.log" || fail "no 'restarting' line in the log"
 
 begin "passcode: the Kindle's PIN dialog, then Verso again"
@@ -1582,6 +1674,364 @@ kill -TERM "${term_pid}"
 wait "${launch_pid}" 2>/dev/null || true
 absent "${W}/tmp/verso-reopen" "${W}/tmp/verso-launcher.pid" "${W}/tmp/verso-launcher.lock"
 ui_restored_once
+
+# --- Amazon books (visit_book) ---
+
+BOOK="file:///mnt/us/documents/A%20b%C3%A9%27s.kfx"
+
+# What scenes use: they run in the case's folder, where the files the fake
+# commands answer from are.
+SCENE='main="\"com.lab126.KPPMainApp\"" reader="\"com.lab126.booklet.reader\""
+event() { echo "$*" >>events; }
+short() { usleep 200000 2>/dev/null || sleep 0.2 2>/dev/null || sleep 1; }'
+
+# A fresh Kindle on Home, where Verso leaves once for BOOK. $1 is the scene:
+# what Amazon's software does once the book is open ("" = it never opens).
+book_ready() {
+    fresh
+    echo com.lab126.KPPMainApp >"${W}/activeApp"
+    echo KPP_HOME >"${W}/activeView"
+    : >"${W}/events"
+    echo "${BOOK}" >"${W}/request"
+    echo book >"${W}/queue-0.1.0"
+    [ -z "$1" ] || printf '%s\n' 'cd "$1" || exit 1' "${SCENE}" \
+        'event historyChange 0 "\"view=KPP_HOME file:///mnt/us/documents/A%20b\""' \
+        'event appPaused "${main}"' "$1" >"${W}/scene"
+}
+
+# A book closed to Home, as the Kindle in #72 (5.19.2) told it.
+CLOSED='short
+echo KPP_HOME >activeView
+event appActivating 0 "${main}"
+event appStateChange "${main}"
+short
+echo com.lab126.KPPMainApp >activeApp
+event appActivating 1 "${main}"
+event appPaused "${reader}"'
+
+# Waits up to 5 s for a command to succeed.
+wait_for() {
+    n=0
+    until "$@"; do
+        [ "${n}" -lt 50 ] || return 1
+        usleep 100000 2>/dev/null || sleep 0.1 2>/dev/null || sleep 1
+        n=$((n + 1))
+    done
+}
+
+# Launches in the background and waits until the book is open.
+open_in_background() {
+    launch &
+    launch_pid=$!
+    wait_for grep -qs "Amazon book: open after" "${W}/tmp/verso-amazon-visit.log" || fail "the book never opened"
+}
+
+# Goes on with the scene.
+scene_now() {
+    (cd "${W}" && eval "${SCENE}" && eval "$1")
+}
+
+# The Kindle UI has everything back, however often it was taken: the last
+# word on each thing the launcher pauses is to give it back.
+ui_is_back() {
+    for pair in "awesome=killall -CONT awesome" "volumd=killall -CONT volumd" \
+        "disableEnablePillow=lipc-set-prop com.lab126.pillow disableEnablePillow enable"; do
+        last="$(grep -- "${pair%%=*}" "${W}/calls" | tail -n 1)"
+        [ "${last}" = "${pair#*=}" ] || fail "$1: the Kindle UI isn't back: last was '${last}'"
+    done
+    ! grep -q ' stop/' "${W}/jobs" || fail "$1: jobs left stopped: $(grep ' stop/' "${W}/jobs" | tr '\n' ' ')"
+}
+
+# Nothing of a trip is left: files, or processes that would wait on.
+visit_is_over() {
+    absent "${W}/tmp/verso-amazon-book" "${W}/tmp/verso-amazon-failed" "${W}/tmp/verso-amazon-visit" \
+        "${W}/tmp/verso-amazon-events" "${W}/tmp/verso-reopen" "${W}/tmp/verso-launcher.pid" "${W}/tmp/verso-launcher.lock"
+    [ ! -f "${W}/listener" ] || wait_for listener_gone || fail "${1:-}: lipc-wait-event still runs"
+}
+listener_gone() {
+    ! kill -0 "$(cat "${W}/listener")" 2>/dev/null
+}
+
+# Home drew over Verso's last page once, before the book was asked for.
+home_before_book() {
+    [ "$(grep -o 'appmgrd start[^ ]*' "${W}/calls" | tr '\n' ' ')" = "appmgrd start appmgrd startView " ] ||
+        fail "${1:-}: not Home once, then the book: $(grep 'appmgrd start' "${W}/calls" | tr '\n' ';')"
+}
+
+came_back_with() {
+    got="$(cat "${W}/came-back" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
+    [ "${got}" = "$1" ] || fail "${2:-}: Verso came back with '${got}', expected '$1'"
+}
+
+begin "Amazon book: opened, closed, back in Verso"
+book_ready "${CLOSED}"
+: >"${W}/wait-services"
+launch
+runs_are "0.1.0 0.1.0"
+ui_is_back "after the trip"
+visit_is_over
+absent "${W}/tmp/verso-amazon-visit.log"
+came_back_with reopen
+called "^lipc-set-prop com.lab126.appmgrd startView READER:1:${BOOK}\$"
+# The book is asked for only once everything is back, with Home drawn over
+# Verso's last page. On the way back Home isn't started, until the very end.
+[ "$(grep -c 'appmgrd start ' "${W}/calls")" = 2 ] || fail "Home was started on the way back"
+open_line="$(grep -n 'startView' "${W}/calls" | cut -d: -f1)"
+for want in "killall -CONT awesome" "killall -CONT volumd" "start -n kfxreader" "start -n statusbar" \
+    "lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home"; do
+    line="$(grep -n -- "^${want}" "${W}/calls" | head -n 1 | cut -d: -f1)"
+    [ "${line:-9999}" -lt "${open_line}" ] || fail "'${want}' didn't come before the book"
+done
+logged "Verso ended: bye (code 90)"
+logged "Amazon book: closed; starting Verso again"
+logged "launched from amazon"
+! grep -q 'kfx$\|%20\|KPP_HOME' "${R}/verso/verso.log" || fail "the log names the book"
+
+begin "Amazon book: not asked for, nothing new happens"
+book_ready "${CLOSED}"
+echo ok >"${W}/queue-0.1.0"
+# Left by a Verso that couldn't exit after all.
+cat "${W}/request" >"${W}/tmp/verso-amazon-book"
+launch
+runs_are "0.1.0"
+ui_restored_once
+not_called 'startView\|lipc-wait-event'
+! grep -q "Amazon book" "${R}/verso/verso.log" || fail "a plain exit says something about Amazon books"
+
+begin "Amazon book: Verso killed on its way out"
+book_ready "${CLOSED}"
+echo book-killed >"${W}/queue-0.1.0"
+launch
+runs_are "0.1.0"
+ui_restored_once
+not_called 'startView'
+absent "${W}/tmp/verso-reopen"
+
+begin "Amazon book: a request that isn't a plain address"
+for request in "" "/mnt/us/documents/a.kfx" "file:///mnt/us/a b.kfx" 'file:///mnt/us/"a".kfx' 'file:///mnt/us/`a`.kfx'; do
+    book_ready "${CLOSED}"
+    echo "${request}" >"${W}/request"
+    launch
+    runs_are "0.1.0"
+    ui_restored_once
+    not_called 'startView'
+    visit_is_over
+done
+
+begin "Amazon book: never opens, back in Verso with a message"
+book_ready ""
+launch
+runs_are "0.1.0 0.1.0"
+came_back_with "reopen amazon-failed"
+ui_is_back "after a book that didn't open"
+visit_is_over
+# The Kindle says why instead: that message stays up.
+book_ready ""
+echo 1 >"${W}/activeDialogCount"
+launch
+runs_are "0.1.0"
+ui_is_back "under a message"
+home_before_book
+visit_is_over
+# Asleep or locked by then: the Kindle UI stays.
+book_ready ""
+printf 'active\nactive\nscreenSaver\n' >"${W}/prop-state"
+launch
+runs_are "0.1.0"
+ui_is_back "over a book that didn't open"
+home_before_book
+visit_is_over
+
+begin "Amazon book: asleep before it's asked for"
+book_ready "${CLOSED}"
+printf 'active\nscreenSaver\n' >"${W}/prop-state"
+launch
+runs_are "0.1.0"
+ui_restored_once
+not_called 'startView'
+visit_is_over
+
+begin "Amazon book: a Kindle without startView"
+book_ready "${CLOSED}"
+: >"${W}/no-startview"
+launch
+runs_are "0.1.0 0.1.0"
+called "^lipc-set-prop com.lab126.appmgrd start ${BOOK}\$"
+ui_is_back "after the trip"
+
+begin "Amazon book: Verso was started from another app, and Home is slow"
+book_ready ":"
+echo com.mobileread.ixtab.kindlelauncher >"${W}/activeApp"
+: >"${W}/view-lags"
+open_in_background
+[ ! -f "${W}/too-early" ] || fail "the book was asked for over KUAL"
+scene_now "short; short; short"
+runs_are "0.1.0"
+scene_now "${CLOSED}"
+wait "${launch_pid}"
+runs_are "0.1.0 0.1.0"
+visit_is_over
+
+begin "Amazon book: Settings, the store and sleep aren't closing it"
+book_ready ":"
+open_in_background
+scene_now 'echo KPP_SETTINGS >activeView
+event appActivating 0 "${main}"
+echo com.lab126.KPPMainApp >activeApp
+event appActivating 1 "${main}"
+event appPaused "${reader}"
+short
+rm -f activeView
+echo com.lab126.booklet.reader >activeApp
+event appActivating 1 "${reader}"
+event appPaused "${main}"
+short
+echo com.lab126.store >activeApp
+event appActivating 1 "\"com.lab126.store\""
+short
+echo com.lab126.booklet.reader >activeApp
+event appStateChange "${reader}"
+short'
+runs_are "0.1.0"
+home_before_book
+# From Settings on to the library, the book is closed for good.
+scene_now 'echo KPP_SETTINGS >activeView
+echo com.lab126.KPPMainApp >activeApp
+event appActivating 1 "${main}"
+short
+echo KPP_LIBRARY >activeView
+event historyChange 0 "view=KPP_LIBRARY"'
+wait "${launch_pid}"
+runs_are "0.1.0 0.1.0"
+ui_is_back "after Settings"
+visit_is_over
+
+begin "Amazon book: closed as the Kindle falls asleep"
+book_ready "echo screenSaver >prop-state
+${CLOSED}"
+launch
+runs_are "0.1.0"
+ui_is_back "asleep"
+home_before_book
+visit_is_over
+# The next launch is a plain one, and takes in what the wait logged.
+rm -f "${W}/prop-state"
+launch
+runs_are "0.1.0 0.1.0"
+logged "isn't awake (screenSaver)"
+came_back_with ""
+
+begin "Amazon book: a computer has the storage while it's open"
+book_ready ":"
+open_in_background
+read -r visitor listener <"${W}/tmp/verso-amazon-visit"
+if [ -d "/proc/${visitor}/fd" ]; then
+    held="$(ls -l "/proc/${visitor}/fd" "/proc/${listener}/fd" "/proc/${visitor}/cwd" "/proc/${listener}/cwd" | grep -F -- "-> ${R}")"
+    [ -z "${held}" ] || fail "the wait holds the storage: ${held}"
+fi
+mv "${R}" "${W}/away"
+scene_now "${CLOSED}"
+wait "${launch_pid}"
+[ ! -e "${R}" ] || fail "something was written where the storage was"
+rm -rf "${R}"
+mv "${W}/away" "${R}"
+runs_are "0.1.0"
+ui_is_back "with the storage gone"
+visit_is_over
+
+begin "Amazon book: Verso started by hand while it's open"
+book_ready ":"
+open_in_background
+read -r visitor listener <"${W}/tmp/verso-amazon-visit"
+launch
+wait "${launch_pid}"
+! kill -0 "${visitor}" 2>/dev/null || fail "the first launcher still waits"
+# The note of the open screens was for the way back only.
+came_back_with ""
+scene_now "${CLOSED}"
+runs_are "0.1.0 0.1.0"
+ui_is_back "after the second launch"
+visit_is_over
+
+begin "Amazon book: Verso started by hand while it's still opening"
+book_ready ""
+launch &
+launch_pid=$!
+wait_for grep -qs opening "${W}/tmp/verso-amazon-visit" || fail "the book was never asked for"
+launch
+runs_are "0.1.0"
+# It never opens, so the first launcher brings Verso back, once.
+wait "${launch_pid}"
+runs_are "0.1.0 0.1.0"
+came_back_with "reopen amazon-failed"
+ui_is_back "after a second start"
+visit_is_over
+
+begin "Amazon book: never opens, and Settings was opened meanwhile"
+book_ready ""
+launch &
+launch_pid=$!
+wait_for grep -qs opening "${W}/tmp/verso-amazon-visit" || fail "the book was never asked for"
+echo KPP_SETTINGS >"${W}/activeView"
+wait "${launch_pid}"
+runs_are "0.1.0"
+ui_is_back "under Settings"
+visit_is_over
+
+begin "Amazon book: Settings announced before its view changes"
+book_ready ":"
+open_in_background
+scene_now 'echo KPP_HOME >activeView
+event appActivating 0 "${main}"
+short
+echo KPP_SETTINGS >activeView
+echo com.lab126.KPPMainApp >activeApp
+event appActivating 1 "${main}"
+short; short; short'
+runs_are "0.1.0"
+scene_now 'echo KPP_HOME >activeView
+event historyChange 0 "view=KPP_HOME"'
+wait "${launch_pid}"
+runs_are "0.1.0 0.1.0"
+visit_is_over
+
+begin "Amazon book: the listener goes away"
+book_ready ":"
+open_in_background
+: >"${W}/events-end"
+wait "${launch_pid}"
+runs_are "0.1.0"
+ui_is_back "without a listener"
+visit_is_over
+
+# The launcher killed at each of its commands from the moment Verso left for
+# the book. Once restore is through (volumd comes last), the Kindle UI must be
+# whole without help, with Home drawn; before that, the next launch puts it
+# right, as after any killed launcher. That launch is a plain one, with nothing
+# left of the trip.
+begin "Amazon book: launcher killed at every step"
+k=0
+while :; do
+    k=$((k + STEP_EVERY))
+    book_ready "${CLOSED}"
+    KILL_AT="${k}"
+    launch
+    KILL_AT=""
+    [ -f "${W}/killed" ] || break
+    at="killed at ${k}, $(cut -c 1-60 "${W}/killed")"
+    if grep -q 'killall -CONT volumd' "${W}/calls" && [ "$(grep -c 'disableEnablePillow disable' "${W}/calls")" = 1 ]; then
+        ui_is_back "${at}, on the trip"
+        called 'appmgrd start app://com.lab126.booklet.home'
+    fi
+    : >"${W}/runs"
+    rm -f "${W}/came-back" "${W}/scene"
+    launch
+    [ "$(cat "${W}/runs")" = 0.1.0 ] || fail "${at}: the next launch ran '$(tr '\n' ' ' <"${W}/runs")'"
+    came_back_with "" "${at}"
+    ui_is_back "${at}, after the next launch"
+    visit_is_over "${at}"
+done
+[ "${k}" -gt 20 ] || [ "${STEP_EVERY}" -gt 1 ] || fail "only ${k} steps to kill it at"
 
 begin "Amazon's services stopped while Verso runs"
 fresh
