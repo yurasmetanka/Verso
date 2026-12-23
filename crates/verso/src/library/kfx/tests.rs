@@ -59,6 +59,10 @@ fn metadata_covers_and_samples_come_from_the_file_and_its_sdr_folder() -> Result
     assert_eq!(read(&alone)?.title, "Alone");
     let page = &translated(&alone)?.chapters[0];
     assert!(page.contains("[Picture]") && page.contains("Its picture comes from another file."), "{page}");
+    // A formula shows as itself, its description, or a note that it's there.
+    for (text, times) in [("<mn>7</mn>", 1), ("the square root of two", 1), ("[Formula]", 2), ("not MathML", 0)] {
+        assert_eq!(page.matches(text).count(), times, "{text}: {page}");
+    }
     assert_ne!(Opened::new(&alone)?.identity()?, Opened::new(&fixture("split.kfx"))?.identity()?);
     Ok(())
 }
@@ -98,7 +102,10 @@ fn every_way_a_book_holds_text_reaches_the_page() -> Result<()> {
         assert!(two.contains(text), "{what}: {two}");
     }
     assert!(left_over.contains("<p>This string has no place in any story.</p>"));
-    assert!(!book.css.contains("line-height"), "KFX's default would override the reader's: {}", book.css);
+    assert!(
+        book.chapters.iter().all(|page| !page.contains("line-height")),
+        "KFX's default would override the reader's"
+    );
 
     let toc: Vec<_> = book.toc.iter().map(|e| (e.label.as_str(), e.target.as_str(), e.children.len())).collect();
     assert_eq!(toc, [("The First Evening", "c1#1007", 0), ("The Lamp Room", "c2#1084", 1)]);

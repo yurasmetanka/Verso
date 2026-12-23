@@ -8,6 +8,7 @@ note, two page templates, and one string nothing shows. Its pictures are a
 cover, a JPEG, a JPEG XR with a PNG twin, and a JPEG XR without one.
 split.kfx keeps its metadata and picture in files of split.sdr, as Kindles
 do. The first numbers its own names; the second uses the main file's numbers.
+It ends with formulas: as MathML, with a description, and two with neither.
 fixed.kfx says its pages are fixed.
 Tests make the damaged and protected variants by changing lantern.kfx."""
 import importlib.util
@@ -38,6 +39,7 @@ NAVIGATION, NAV_CONTAINER, NAV_CONTAINERS, NAV_UNIT, INDEX = 389, 391, 392, 393,
 RAW_IMAGE, WIDTH, HEIGHT, BODY, BOOK_METADATA, GROUPS, KEY, CATEGORY = (
     417, 422, 423, 454, 490, 491, 492, 495)
 DOCUMENT, ALT, SHARED, CLASS, DISPLAY, NOTE, FOOTNOTE = 538, 584, 608, 615, 616, 617, 281
+ANNOTATIONS, NOTE_TYPE, MATH, MATHML = 683, 687, 688, 690
 RENDER, VARIANTS, RUBY, RUBY_NAME, RUBY_ID, HEADING = 601, 635, 756, 757, 758, 790
 SHARED_TABLE = 851
 
@@ -155,6 +157,11 @@ class Book:
     def image(self, resource, **more):
         return {ID: self.id(), TYPE: Sym(IMAGE), SOURCE: Sym(resource),
                 **{globals()[key]: value for key, value in more.items()}}
+
+    def formula(self, *notes):
+        """A formula, whose notes are its source and its description."""
+        notes = [{NOTE_TYPE: Sym(kind), CONTENT: self.string(text)} for kind, text in notes]
+        return {ID: self.id(), TYPE: Sym(BOX), CLASS: Sym(MATH), **({ANNOTATIONS: notes} if notes else {})}
 
     def story(self, name, items):
         self.main.add(STORY, name, {STORY_NAME: Sym(name), ITEMS: items})
@@ -307,7 +314,11 @@ def split():
     metadata.number("only-in-metadata")
     book.picture("cover", PNG, (60, 90), cover(), into=pictures)
     book.story("story-one", [book.heading("The Split Chapter", 1), book.image("cover"),
-                             book.text("Its picture comes from another file.")])
+                             book.text("Its picture comes from another file."),
+                             book.formula((MATHML, "<math><mi>e</mi><mo>=</mo><mn>7</mn></math>")),
+                             book.formula((MATHML, "not MathML"), (ALT, "the square root of two")),
+                             book.formula((MATHML, "not MathML either"), (ALT, "no accessible name found.")),
+                             book.formula()])
     book.section("section-one", book.page("story-one"))
     book.finish([("title", "A Book in Three Files"), ("author", "Mara Lindqvist"), ("language", "en"),
                  ("cover_image", "cover")], into=metadata)

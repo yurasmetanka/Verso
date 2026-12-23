@@ -24,7 +24,7 @@ use anyhow::{Context, Result, ensure};
 use boko::kfx::ion::{IonParser, IonValue};
 use boko::kfx::symbols::KfxSymbol;
 use container::Kfx;
-pub use container::{MAGIC_LENGTH, is_kfx};
+pub use container::{MAGIC_LENGTH, is_kfx, is_part};
 pub use package::Package;
 use std::path::Path;
 use translate::{field, list, string, text_of};
@@ -38,7 +38,7 @@ pub const FIXED_MESSAGE: &str = "Can't open KFX books with a fixed page layout."
 
 /// Part of the saved layout's name. Raise it when the translation changes, so
 /// books are translated again.
-const TRANSLATION: &[u8] = b"verso-kfx-1";
+const TRANSLATION: &[u8] = b"verso-kfx-2";
 const CREATOR_LIMIT: usize = 100;
 
 fn sym(kind: KfxSymbol) -> u64 {

@@ -158,7 +158,23 @@ pub(super) fn kfx_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::p
     assert_eq!(search_all(&mut doc, "café opened — quietly", second).0.len(), 150);
     doc.go_to_position(&position)?;
     assert!(doc.page_opening(10_000)?.text.contains("The keeper climbed"));
-    drop(doc);
+    // Laid out again without a translation, it looks as if just translated:
+    // italics, centring and spacing come from the saved layout as well.
+    let other = dir.path().join("fresh.kfx");
+    std::fs::copy(&path, &other)?;
+    let mut fresh = engine.open(&other, &bigger, None)?;
+    assert!(!fresh.stats.layout_cached);
+    assert_eq!(doc.page_count(), fresh.page_count());
+    let stride = bigger.width as usize;
+    let (mut again, mut new) = (vec![0; stride * bigger.height as usize], vec![0; stride * bigger.height as usize]);
+    for page in 0..doc.page_count() {
+        doc.go_to_page(page);
+        fresh.go_to_page(page);
+        doc.draw(&mut again, stride, false)?;
+        fresh.draw(&mut new, stride, false)?;
+        assert!(again == new, "page {page} lost its styles in a new layout");
+    }
+    drop((doc, fresh));
 
     let refused = engine.open(&fixtures.join("fixed.kfx"), layout, None).err().expect("fixed pages are refused");
     assert_eq!(refused.to_string(), crate::library::kfx::FIXED_MESSAGE);

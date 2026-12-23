@@ -30,6 +30,7 @@ const INLINE: &str = "\u{1}inline";
 const LINK: &str = "href=\"kfx:";
 const LEFT_OVER: &str = "Text without a place in the book";
 const PICTURE: &str = "[Picture]";
+const FORMULA: &str = "[Formula]";
 const CENTER: &str = "\u{1}center";
 const RIGHT: &str = "\u{1}right";
 /// How boko writes the line height KFX gives text that has none.
@@ -40,8 +41,10 @@ type Fields = Vec<(u64, IonValue)>;
 /// The book as the files of an EPUB.
 #[derive(Default)]
 pub struct Translation {
+    /// Each has its styles in its head, which crengine saves with the text. A
+    /// linked stylesheet is read again for every new layout, and a book opened
+    /// from its saved layout has none to read.
     pub chapters: Vec<String>,
-    pub css: String,
     pub toc: Vec<TocEntry>,
 }
 pub struct TocEntry {
@@ -153,6 +156,7 @@ pub fn translate(book: &mut Kfx, title: &str) -> Result<Translation> {
     };
     t.anchors()?;
     let mut pool = GlobalStylePool::new();
+    let mut used = Vec::new();
     let mut out = Translation::default();
     let mut ids = HashSet::new();
     for section in t.sections()? {
@@ -175,7 +179,16 @@ pub fn translate(book: &mut Kfx, title: &str) -> Result<Translation> {
             .map(|id| pool.pool().get(id).is_some_and(|s| !s.is_default()).then(|| format!("c{}", id.0)))
             .collect();
         let classes: Vec<Option<&str>> = classes.iter().map(Option::as_deref).collect();
-        out.chapters.push(synthesize_xhtml_document_with_class_list(&chapter, &classes, title, Some("style.css")).body);
+        out.chapters.push(synthesize_xhtml_document_with_class_list(&chapter, &classes, title, None).body);
+        used.push(chapter.styles.iter().map(|(id, _)| pool.remap(t.chapter, id)).collect::<Vec<_>>());
+    }
+    let mut fonts = String::new();
+    t.fonts(&mut fonts)?;
+    for (chapter, used) in out.chapters.iter_mut().zip(used) {
+        // KFX states its default line height in every style, which would stop
+        // the reader's own from applying.
+        let css = generate_css(pool.pool(), &used).stylesheet.replace(DEFAULT_LINE_HEIGHT, "");
+        add_styles(chapter, &fonts, &css);
     }
     t.add_left_over(&mut out);
     ensure!(!out.chapters.is_empty(), DAMAGED_MESSAGE);
@@ -190,12 +203,17 @@ pub fn translate(book: &mut Kfx, title: &str) -> Result<Translation> {
             *chapter = resolve_links(chapter, target);
         }
     }
-    // KFX states its default line height in every style, which would stop the
-    // reader's own from applying.
-    out.css = generate_css(pool.pool(), &pool.used_styles()).stylesheet.replace(DEFAULT_LINE_HEIGHT, "");
-    t.fonts(&mut out.css)?;
     out.toc = t.contents(target)?;
     Ok(out)
+}
+
+/// Puts a chapter's rules in its head. Font names can hold what would end the
+/// element there; both the font and its uses change alike.
+fn add_styles(chapter: &mut String, fonts: &str, css: &str) {
+    if let Some(at) = chapter.find("</head>") {
+        let rules = format!("{fonts}{css}").replace(['<', '&'], "_");
+        chapter.insert_str(at, &format!("  <style type=\"text/css\">\n{rules}</style>\n"));
+    }
 }
 
 /// The value of `kind` in a struct, annotated or not.
@@ -365,6 +383,16 @@ impl Translator<'_> {
         if let Some(notes) = get(&fields, KfxSymbol::Annotations) {
             self.hide_references(&notes, depth)?;
         }
+        // boko leaves out a formula with neither MathML it can read nor a
+        // description.
+        if is(get(&fields, KfxSymbol::YjClassification).as_ref(), KfxSymbol::Math) && !self.readable_formula(&fields) {
+            let text = self.plain(&IonValue::Struct(fields.clone()), depth)?;
+            let text = if text.trim().is_empty() { FORMULA.to_owned() } else { text };
+            let kept = [KfxSymbol::Id, KfxSymbol::Style, KfxSymbol::Render];
+            fields.retain(|(key, _)| kept.iter().any(|&kind| sym(kind) == *key));
+            fields.push((sym(KfxSymbol::Type), IonValue::Symbol(sym(KfxSymbol::Text))));
+            fields.push((sym(KfxSymbol::Content), IonValue::String(text)));
+        }
         if let Some(content) = take(&mut fields, KfxSymbol::Content) {
             let content = self.content(content, &mut fields)?;
             fields.push((sym(KfxSymbol::Content), content));
@@ -511,6 +539,20 @@ impl Translator<'_> {
             IonValue::Struct(fields) => fields.iter().try_for_each(|(_, v)| self.hide_references(v, depth + 1)),
             _ => Ok(()),
         }
+    }
+
+    /// Whether boko shows this formula, as boko decides it.
+    fn readable_formula(&self, fields: &[(u64, IonValue)]) -> bool {
+        let notes = fields.iter().find(|(key, _)| *key == sym(KfxSymbol::Annotations)).map(|(_, notes)| notes);
+        list(notes).iter().any(|note| {
+            let Some((name, index)) = field(note, KfxSymbol::Content).and_then(|v| text_ref(self.book, v)) else {
+                return false;
+            };
+            let text = self.texts.lists.get(&name).and_then(|list| list.get(index)).map_or("", |(text, _)| text);
+            let kind = field(note, KfxSymbol::AnnotationType);
+            (is(kind, KfxSymbol::Mathml) && boko::math::mathml::parse_math_str(text).is_some())
+                || (is(kind, KfxSymbol::AltText) && !text.trim().is_empty() && text != "no accessible name found.")
+        })
     }
 
     /// A picture between paragraphs is a block in KFX and part of the line in

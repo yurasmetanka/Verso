@@ -25,7 +25,7 @@ pub fn is_kfx(head: &[u8]) -> bool {
 /// The files in a book's `.sdr` folder that can hold parts of it.
 const PART_EXTENSIONS: [&str; 7] = ["azw", "azw8", "azw9", "kfx", "md", "res", "yj"];
 const PART_DEPTH: usize = 4;
-const MAX_PARTS: usize = 64;
+const MAX_PARTS: usize = 512;
 /// The most read at once of an index or of one piece of Ion data.
 const HEAD_LIMIT: u64 = 16 * 1024 * 1024;
 const ION_LIMIT: u64 = 32 * 1024 * 1024;
@@ -293,9 +293,18 @@ fn side_parts(path: &Path) -> Vec<PathBuf> {
     let mut parts = Vec::new();
     collect(&crate::library::files::sidecar(path), PART_DEPTH, &mut parts);
     parts.sort();
-    parts.truncate(MAX_PARTS);
+    if parts.len() > MAX_PARTS {
+        log::warn!("{} files beside a KFX book; reading {MAX_PARTS}", parts.len());
+        parts.truncate(MAX_PARTS);
+    }
     parts
 }
+
+/// Whether a file in the `.sdr` folder may be part of the book, by its name.
+pub fn is_part(name: &str) -> bool {
+    name.rsplit_once('.').is_some_and(|(_, ext)| PART_EXTENSIONS.iter().any(|e| ext.eq_ignore_ascii_case(e)))
+}
+
 fn collect(dir: &Path, depth: usize, parts: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
@@ -308,10 +317,7 @@ fn collect(dir: &Path, depth: usize, parts: &mut Vec<PathBuf>) {
             if depth > 1 {
                 collect(&path, depth - 1, parts);
             }
-        } else if name
-            .rsplit_once('.')
-            .is_some_and(|(_, ext)| PART_EXTENSIONS.iter().any(|e| ext.eq_ignore_ascii_case(e)))
-        {
+        } else if is_part(&name) {
             parts.push(path);
         }
     }

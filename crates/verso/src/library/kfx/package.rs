@@ -52,7 +52,6 @@ impl Package {
         let translation = translation.unwrap_or_default();
         add("book.opf", opf(metadata, translation.chapters.len()));
         add("toc.ncx", ncx(&translation.toc));
-        add("style.css", translation.css);
         for (i, chapter) in translation.chapters.into_iter().enumerate() {
             add(&format!("c{i}"), chapter);
         }
@@ -150,8 +149,7 @@ fn opf(metadata: &Metadata, chapters: usize) -> String {
     if !metadata.language.is_empty() {
         let _ = write!(out, "<dc:language>{}</dc:language>", escape_xml(&metadata.language));
     }
-    out += "</metadata><manifest><item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>\
-            <item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>";
+    out += "</metadata><manifest><item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>";
     for i in 0..chapters {
         let _ = write!(out, "<item id=\"c{i}\" href=\"c{i}\" media-type=\"application/xhtml+xml\"/>");
     }

@@ -643,7 +643,7 @@ struct BookData {
 /// `Book.epub` and `Book.pdf` in one folder share `Book.sdr`, each keeping its
 /// own `metadata.<ext>.lua` there. The sidecar is shared when it holds another
 /// format's metadata and that format's file is beside the book, or folders
-/// (`assets`) when a KFX is: Kindles keep parts of the book itself there. Only the
+/// (`assets`) or parts of a book when a KFX is: Kindles keep those there. Only the
 /// sidecar is read, never the whole folder. Works whether or not the book
 /// still exists. `None` when there is no sidecar folder; a plain file with
 /// that name is not KOReader data. Any other read error stops the caller.
@@ -666,7 +666,7 @@ fn book_data(book: &Path) -> Result<Option<BookData>> {
             Some(format) if occupied(&book.with_extension(format))? => shared = true,
             // A stale spelling of this book's extension, e.g. after `.EPUB` → `.epub`.
             Some(format) if format.eq_ignore_ascii_case(ext) => own.push(path.clone()),
-            None if entry.file_type()?.is_dir() => {
+            None if entry.file_type()?.is_dir() || super::kfx::is_part(&name.to_string_lossy()) => {
                 if ext.eq_ignore_ascii_case("kfx") {
                     own.push(path.clone());
                 } else if occupied(&book.with_extension("kfx"))? {
@@ -1052,9 +1052,10 @@ mod tests {
         std::fs::create_dir_all(kfx.join("Book.sdr/assets"))?;
         std::fs::write(kfx.join("Book.kfx"), b"kfx")?;
         std::fs::write(kfx.join("Book.sdr/assets/metadata.kfx"), b"part")?;
+        std::fs::write(kfx.join("Book.sdr/pictures.res"), b"part")?;
         std::fs::write(kfx.join("Book.sdr/metadata.epub.lua"), b"progress")?;
         delete_sidecar(&kfx.join("Book.epub"))?;
-        assert_eq!(names(&kfx.join("Book.sdr"))?, ["assets"]);
+        assert_eq!(names(&kfx.join("Book.sdr"))?, ["assets", "pictures.res"]);
         std::fs::write(kfx.join("Book.epub"), b"epub")?;
         std::fs::write(kfx.join("Book.sdr/metadata.epub.lua"), b"progress")?;
         std::fs::remove_file(kfx.join("Book.kfx"))?;
