@@ -1995,6 +1995,22 @@ wait "${launch_pid}"
 runs_are "0.1.0 0.1.0"
 visit_is_over
 
+begin "Amazon book: Home shows late and says nothing more"
+book_ready ":"
+open_in_background
+scene_now 'echo com.lab126.KPPMainApp >activeApp
+echo "" >activeView
+event appActivating 1 "${main}"
+sleep 0.7
+echo KPP_HOME >activeView'
+wait_for test ! -e "${W}/tmp/verso-amazon-visit" || {
+    fail "Verso didn't come back by itself"
+    scene_now 'event historyChange 0 "view=KPP_HOME"'
+}
+wait "${launch_pid}"
+runs_are "0.1.0 0.1.0"
+visit_is_over
+
 begin "Amazon book: the listener goes away"
 book_ready ":"
 open_in_background

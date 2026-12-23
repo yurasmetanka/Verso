@@ -706,6 +706,7 @@ visit_book() {
 
     # restore has only asked for them, and for Home, to start. A service that
     # stays down may be off for a reason of its own, so try the book anyway.
+    again=""
     i=0
     while :; do
         down=""
@@ -716,8 +717,13 @@ visit_book() {
                 *" start/running"*) continue ;;
                 # Still stopping when restore asked for it, so it stayed down.
                 *" stop/waiting"*)
-                    case " ${STOPPED_JOBS} " in
-                        *" ${job} "*) start -n "${job}" >/dev/null 2>&1 ;;
+                    # Once each: one that can't stay up is left alone.
+                    case " ${STOPPED_JOBS} |${again} " in
+                        *"|"*" ${job} "*) ;;
+                        *" ${job} "*)
+                            again="${again} ${job}"
+                            start -n "${job}" >/dev/null 2>&1
+                            ;;
                     esac
                     ;;
             esac
@@ -784,6 +790,8 @@ visit_book() {
             *appActivating*"${MAIN_APP}"*) main_app_arrives || continue ;;
             *) [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] || continue ;;
         esac
+        # Home can be late, and might not announce itself again.
+        at_home || { sleep 1; [ "$(appmgrd activeApp)" = "${MAIN_APP}" ]; } || continue
         at_home && return_to_verso "closed"
     done
     end_visit "lost track of the Kindle UI"
