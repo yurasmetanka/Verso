@@ -105,8 +105,10 @@ echo "${V}" >>"${T}/runs"
 # didn't open.
 for f in reopen amazon-failed; do
     [ -f "${VERSO_TMP}/verso-${f}" ] || continue
-    rm -f "${VERSO_TMP}/verso-${f}"
+    # Noted first: rm can be where the launcher is killed, with the case going
+    # on at once.
     echo "${f}" >>"${T}/came-back"
+    rm -f "${VERSO_TMP}/verso-${f}"
 done
 # Automatic Wi-Fi's launch state, as Verso notes it before its first switch.
 [ -f "${T}/wifi-launch-state" ] && cp "${T}/wifi-launch-state" "${VERSO_TMP}/verso-wifi-restore"
