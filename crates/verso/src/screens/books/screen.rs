@@ -363,7 +363,8 @@ impl Screen for Books {
             }
             // While selecting, the cover takes the default grayscale mode; a
             // Ui hint would override the fast tick box drawn over its corner.
-            let state = self.states.get(&book.id);
+            let state = self.shown_state(book);
+            let state = state.as_deref();
             let home_entry = self.is_home().then(|| self.home.books.iter().find(|e| e.book.id == book.id)).flatten();
             let finished = state.map_or_else(|| home_entry.is_some_and(|e| e.status.finished), |s| s.finished);
             let did_not_finish = state.is_some_and(|s| s.did_not_finish);
@@ -587,12 +588,18 @@ impl Screen for Books {
         )
     }
     fn has_pending_work(&self) -> bool {
+        if self.amazon_open.is_some() {
+            return true;
+        }
         self.reader.is_none()
             && self.pending_deletes.is_empty()
             && self.pending_marks.is_empty()
             && matches!(&self.overlay, Some(Overlay::Confirm(c)) if c.working)
     }
     fn run_pending_work(&mut self, cx: &mut EventCx) -> Action {
+        if let Some(location) = self.amazon_open.take() {
+            return self.leave_for_amazon(&crate::platform::storage::paths().temp, &location, cx);
+        }
         if !self.pending_deletes.is_empty() || !self.pending_marks.is_empty() {
             return Action::None;
         }
@@ -936,6 +943,9 @@ impl Screen for Books {
                 log::warn!("saving the last sleep picture: {e:#}");
             }
         }
+    }
+    fn exit_refused(&mut self) {
+        amazon::forget_request(&crate::platform::storage::paths().temp);
     }
     fn on_quit(&mut self) -> anyhow::Result<()> {
         self.persist_paste();

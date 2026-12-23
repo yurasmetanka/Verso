@@ -924,6 +924,7 @@ settings-what-settings = settings
 settings-what-skip-hidden = skipping hidden sections
 settings-what-sleep-screen = sleep screen
 settings-what-store-books = store books
+settings-what-amazon-books = Amazon books
 settings-what-stretch-covers = stretch covers
 settings-what-sync-address = the sync address
 settings-what-sync-options = sync options
@@ -1142,6 +1143,11 @@ library-folders-count =
         [one] { $count } folder
        *[other] { $count } folders
     }
+library-amazon-books = Amazon books
+library-amazon-books-note = Books you downloaded from the Kindle store. They open in Amazon’s reader, and Verso comes back when you close them.
+library-amazon-opening = Opening in Amazon’s reader…
+library-amazon-failed = Amazon’s reader didn’t open the book.
+library-amazon-restart = Exit Verso and start it again to open Amazon books.
 library-store-books = Store books
 library-store-books-folder = Store books
 library-store-books-note =
@@ -1163,6 +1169,7 @@ library-covers-formats = formats
 library-koreader-import = KOReader import
 library-kw-folders = books, location, add folder
 library-kw-text-files = txt, plain text
+library-kw-amazon-books = kindle store, purchased, kindle unlimited, borrowed, drm, protected
 library-kw-store-books = kobo, kepub, drm, protected, hidden
 library-kw-home = recent, stats, reading stats
 library-kw-covers = thumbnails, badges, stretch, aspect ratio, margins
@@ -2770,6 +2777,7 @@ common-delete = Delete
 book-author-unknown = Unknown author
 book-details-author = Author: { $author }
 book-details-file = File: { $path }
+book-details-amazon = Opens in Amazon’s reader.
 book-details-format = Format: { $format }
 book-details-language = Language: { $language }
 book-details-metadata-error = Metadata error: { $error }

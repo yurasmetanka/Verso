@@ -236,8 +236,9 @@ impl Books {
         }
         // The store-books setting changed: the pass adds or hides the device
         // store's books, like the text-file rule's.
-        if self.library.set_show_store_books(settings.show_store_books) {
-            log::info!("store books shown: {}", settings.show_store_books);
+        let store_books = settings.store_books_shown();
+        if self.library.set_show_store_books(store_books) {
+            log::info!("store books shown: {store_books}");
             self.scanning = true;
             self.working = true;
             self.library_counts_scanning = true;

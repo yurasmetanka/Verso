@@ -579,6 +579,7 @@ fn the_idle_cover_branch_finishes_the_startup_identity_work() -> Result<()> {
         text_files: store.settings().text_files(),
         store_books: None,
         show_store_books: true,
+        amazon: crate::library::amazon::Catalog::device(),
         stretch_covers: false,
         tile_sizes: Vec::new(),
         index,

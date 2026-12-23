@@ -243,7 +243,7 @@ impl Books {
     /// `GET /api/books/<id>`
     pub fn download(&self, id: &str) -> Response {
         let index = self.library.current();
-        let Some(book) = index.books.iter().find(|b| b.available && b.id == id) else {
+        let Some(book) = index.books.iter().find(|b| listed(b) && b.id == id) else {
             return err(404, "Book not found.");
         };
         let (file, len) = match super::files::open_regular(&book.path, true) {
@@ -274,7 +274,7 @@ impl Books {
             return locked;
         }
         let index = self.library.current();
-        let Some(book) = index.books.iter().find(|b| b.available && b.id == id).cloned() else {
+        let Some(book) = index.books.iter().find(|b| listed(b) && b.id == id).cloned() else {
             return err(404, "Book not found.");
         };
         if files::in_store_books(&book.path) {
@@ -301,7 +301,7 @@ impl Books {
     /// the user guide's highlights (`crate::guide`) out of the web app.
     fn book_highlights(&self, id: &str) -> Result<(String, String, String, Collection), Response> {
         let index = self.library.current();
-        let Some(book) = index.books.iter().find(|b| b.available && b.id == id) else {
+        let Some(book) = index.books.iter().find(|b| listed(b) && b.id == id) else {
             return Err(err(404, "Book not found."));
         };
         let ann_id = annotation_id_of(book);
@@ -544,9 +544,15 @@ pub(super) fn sweep_scratch(dir: &Path) {
     }
 }
 
-/// Available books in Title order: the web listing doesn't follow the library's sort.
+/// Whether the web app lists `book`. Not Amazon's: it can neither download
+/// nor change them, and they have no highlights here.
+fn listed(book: &Book) -> bool {
+    book.available && book.metadata.amazon.is_none()
+}
+
+/// Listed books in Title order: the web listing doesn't follow the library's sort.
 fn title_order(books: &[Book]) -> Vec<&Book> {
-    let mut shown: Vec<usize> = (0..books.len()).filter(|&i| books[i].available).collect();
+    let mut shown: Vec<usize> = (0..books.len()).filter(|&i| listed(&books[i])).collect();
     library::sort::order(books, &mut shown, library::sort::Sort::Title, &Default::default());
     shown.into_iter().map(|i| &books[i]).collect()
 }

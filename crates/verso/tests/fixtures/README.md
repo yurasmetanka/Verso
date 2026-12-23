@@ -111,3 +111,7 @@ kavita.opds.xml (Kavita `OpdsService.cs`), standard-ebooks.opds.xml
 (Standard Ebooks `templates/OpdsAcquisitionEntry.php`) and the
 windows-1251 / UTF-16 encoding feeds. None of them carry book text beyond
 short titles.
+
+`fake-sqlite3.py` isn't a book: it stands in for the Kindle's `sqlite3`
+program in the Amazon books tests and `scripts/capture-amazon-books.py`,
+which make their own catalogs with it.

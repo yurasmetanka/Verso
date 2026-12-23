@@ -108,7 +108,7 @@ z-order (bottom to top): active `Screen` → `TopDrawer` → queued startup
 | **Main UI thread** | Process | Owns `Platform`, `App`, `Canvas`, `FrameDiff`, `Screen` stack and `GestureDetector`. Never blocks on engine, disk scan or network I/O. |
 | `verso-book` | `document::thread::Worker` (`Rc`) | **Sole owner of `CreEngine` / `CreDocument` and the open `PdfDocument` (whose MuPDF context and capped resource store live and die with it).** Registers fonts on `Command::Start`, opens books, lays out typography, renders pages + neighbor prefetch into a bounded `PixelPool` (≤4 buffers / 32 MiB), resolves TOC, links, selection, incremental search (60 ms slices) and annotations (a relayout keeps checked ones painted and only re-locates them), and calls `malloc_trim(0)` on book close. |
 | `verso --prelayout` | `document::prelayout::Runner` (child process) | Runs at idle (`nice 19`, `IOPRIO_CLASS_IDLE`, `PR_SET_PDEATHSIG(SIGKILL)`) to pre-populate crengine's `.cr3` cache for up to 8 likely-next books (skipping slow books and keeping MRU index 0 pinned). Killed before any interactive book open, followed by `verso_cre_cache_reload()`. Never writes Verso JSON data. `verso-book` starts it only after reading `home.json`, the library index and `books/` to check that some book needs layout. |
-| `verso-library` | Shared via `Weak` in `Store` | Incremental EPUB, FB2, MOBI, KFX, TXT, PDF, comic and Markdown scanning (a `.txt` is a book only by the text-file rule in `library/format.rs`, applied here, in discovery, folder counts and `apply_home`; a change to it rescans; the scan and folder counts skip discovery's app folders at the storage root; Kobo builds also scan the store's `.kobo/kepub` folder as extensionless EPUBs, hiding DRM-protected books and keeping store books read-only), metadata/cover extraction (FB2, MOBI, KFX and TXT are read in Rust, never calling crengine) (short-lived MuPDF contexts for PDFs/comics, dropped before returning; upload checks and language detection do the same), tile thumbnails, `library.json`/`home.json`/`opened.json` rebuilds, folder hierarchy and Browse by’s metadata groups (`library/groups.rs`, in each snapshot; the screen builds only Status, from reading states), sleep pictures and book sleep covers (prepared once each, so sleep only decodes a small cached PNG), Home/Library warm-up, recursive delete counts and folder/selection deletes (including reading-state removal). Ordinary work pauses while reading or during Wi-Fi transfer; a one-shot sleep cover still runs for an opening book. |
+| `verso-library` | Shared via `Weak` in `Store` | Incremental EPUB, FB2, MOBI, KFX, TXT, PDF, comic and Markdown scanning (a `.txt` is a book only by the text-file rule in `library/format.rs`, applied here, in discovery, folder counts and `apply_home`; a change to it rescans; the scan and folder counts skip discovery's app folders at the storage root; Kobo builds also scan the store's `.kobo/kepub` folder as extensionless EPUBs, hiding DRM-protected books and keeping store books read-only; Kindle builds list Amazon's downloaded books from its catalog when `amazon_books` is on, through the Kindle's `sqlite3` program, and leave their files out of the library folders' lists), metadata/cover extraction (FB2, MOBI, KFX and TXT are read in Rust, never calling crengine) (short-lived MuPDF contexts for PDFs/comics, dropped before returning; upload checks and language detection do the same), tile thumbnails, `library.json`/`home.json`/`opened.json` rebuilds, folder hierarchy and Browse by’s metadata groups (`library/groups.rs`, in each snapshot; the screen builds only Status, from reading states), sleep pictures and book sleep covers (prepared once each, so sleep only decodes a small cached PNG), Home/Library warm-up, recursive delete counts and folder/selection deletes (including reading-state removal). Ordinary work pauses while reading or during Wi-Fi transfer; a one-shot sleep cover still runs for an opening book. |
 | `verso-thumb` | `screens::books::Thumbnails` | Decodes cached cover PNGs (bounded cache: 6 MiB `Gray8`, 18 MiB `Color32`) and prefetches visible/nearby library pages and Home covers. |
 | `verso-dictionary` | `Store::dictionary_service` (`OnceLock`, lazy) | **Sole owner** of StarDict indexes/definitions, `dictionaries.json` writes, `.vwf` mmaps, Hunspell handles (`malloc_trim(0)` on release), swapping/removing downloaded packs, and deleting native dictionaries. |
 | `verso-dict-download` | `dictionary::downloads` (`Store::dictionary_downloads`) | Fetches the signed `dictionaries/catalog.json`, downloads/resumes pack archives, checks SHA-256, unpacks to `.staging/<id>`, and hands off to `verso-dictionary` to swap in. |
@@ -464,11 +464,14 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   change (`Action::Language`) is applied only in `App::prepare_rebuild`,
   which rebuilds every screen, as for the interface font. Decimals reach
   Fluent as text from `format::decimal` (Fluent prints a dot).
-- **No `Store` self-cycles:** worker clones strip handles to their own services,
-  including `catalog_downloads` in `Store::catalog_context`.
-- **Sort keys are built once** per index or sort change (`library::sort::Keys`;
-  Recently read also when the opened order changes), so comparisons never fold
-  text or parse numbers.
+- **Sort keys are built once** per index or sort change (`library::sort::Keys`).
+- **Amazon books are names, not files** (`library/amazon.rs`): protected, so
+  Verso never opens one. Their paths are under a folder that can't exist, they
+  have no `BookFormat`, and the real path (`metadata.amazon`) goes only to the
+  launcher (`EXIT_AMAZON_BOOK`), which opens the book in Amazon's reader and
+  starts Verso again when it is closed. New code that handles "every book"
+  must leave them out if it reads files or writes reading state. Never log a
+  title, path or key of one.
 - **Immutable annotations:** editing a note or a highlight's style writes a
   new `<rec-id>.json` and atomically swaps `book-<id>.json`; never mutate an
   existing record file in place. A commit re-serializes every loaded record and
@@ -485,4 +488,3 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   someone's book: it never goes into the log, and replies are never stored.
   Optional DeepL API keys are sent only in `Authorization: DeepL-Auth-Key`,
   never echoed by Wi-Fi transfer GETs, and redacted from problem reports.
-- **Never edit `third_party/`:** patch library code at build time instead.

@@ -56,6 +56,7 @@ use std::sync::Arc;
 use verso_update::check::Offer;
 
 mod actions;
+pub mod amazon;
 mod browse;
 pub(crate) mod continue_card;
 mod cover_draw;
@@ -357,6 +358,9 @@ pub struct Books {
     /// True once every saved record in `books/` has been loaded, so ids absent
     /// from `states` are known to have default state without storing them.
     states_loaded: bool,
+    /// An Amazon book tapped, its file: Verso exits for it once the frame
+    /// saying so is up (`amazon`).
+    amazon_open: Option<PathBuf>,
     /// `Store::bulk_saves` when `states` was last known current: the
     /// KOReader import in Settings writes many states at once.
     bulk_saves_seen: u64,
@@ -632,6 +636,7 @@ impl Books {
             path_press: Press::default(),
             states: HashMap::new(),
             states_loaded: false,
+            amazon_open: None,
             bulk_saves_seen,
             fonts,
             title_rect,
