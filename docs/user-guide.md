@@ -527,11 +527,16 @@ opening. Amazon's AZW3, KFX and MOBI books aren't supported.
   with a MediaTek chip: Paperwhite 5, 6 and 7, Colorsoft, Basic 4 and 5, and the
   Scribes. Page turns that flash, such as chapter starts and the periodic full
   refresh, don't animate. Pages with pictures swipe in too, instead of flashing
-  each time; if **Book pages** is set to never flash, every sixth picture page
-  still does, to clear the traces pictures leave. In dark mode they keep their
+  each time, so they can leave more traces: **Settings → Display → Full refresh
+  → Book pages** sets how often a page flashes. In dark mode they keep their
   usual refresh. In dark mode, some Kindles play
   the animation and others, such as the Paperwhite 6, turn the page without
   it. The Colorsoft never animates dark pages.
+- **Swipe full refreshes** (**Settings → Display → Full refresh**, off by
+  default, experimental): with the page turn animation on, page turns that flash
+  swipe in too, while they clear the traces. Whether the screen can do both at
+  once depends on the Kindle: if not, the page flashes as usual. It does nothing
+  in dark mode or on the Colorsoft.
 - **Font’s own hinting** (**Settings → Display**, off by default): when on,
   letters use the hints the font carries, as its designer drew them, which
   some readers find sharper. Off, Verso adjusts letters to the pixel grid
@@ -916,8 +921,8 @@ books reopen instantly.
   the whole screen flashes to clear ghosting. A flash takes a moment, so
   more flashes mean cleaner screens but slower changes.
   - **Book pages** counts the pages you turn: *Every page*, *Every 3*,
-    *Every 6*, *Every 12* or *Never* (default). Chapter starts and images
-    always flash. When you flip pages quickly, the regular flashes wait until
+    *Every 6*, *Every 12* or *Never* (default). Chapter starts always
+    flash, and so do pictures unless the page turn animation is on. When you flip pages quickly, the regular flashes wait until
     you stop.
   - **Menus and library** counts each screen you open or close, such as a
     Settings page, and each page of a list: *Every screen*, *Every 3*,

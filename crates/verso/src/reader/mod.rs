@@ -395,13 +395,8 @@ pub const RAPID_TURN: Duration = Duration::from_millis(400);
 /// sooner; longer keeps slower flipping fast.
 pub const FAST_TURN_PAUSE: Duration = Duration::from_millis(600);
 
-/// With the page turn animation, pages with pictures swipe in without a flash;
-/// with no periodic flash set, every this many of them flashes, since their
-/// grays leave more traces than text.
-const ANIMATED_PICTURES: u32 = 6;
-
 /// Counts page turns between full flashes. Pages with images get a
-/// `Clean`, except animated ones ([`Refresh::picture_turn`]) (in dark mode `Settings::dark_pictures` decides how it looks), and
+/// `Clean`, except ones that swipe in, which count as text (in dark mode `Settings::dark_pictures` decides how it looks), and
 /// chapter starts flash in light mode, and in dark mode only with
 /// `dark_chapter_flash` (text on black ghosts little, so by default a dark
 /// chapter start isn't worth the white flash); `every` (0 = never) adds a
@@ -409,8 +404,6 @@ const ANIMATED_PICTURES: u32 = 6;
 /// share the count, so switching mid-book doesn't restart it.
 pub struct Refresh {
     since_flash: u32,
-    /// Pictures turned to without a flash since the last one.
-    pictures: u32,
     every: u32,
     dark_every: Option<u32>,
     dark_chapter_flash: bool,
@@ -423,7 +416,6 @@ impl Refresh {
     pub fn new(every: u32) -> Self {
         Self {
             since_flash: 0,
-            pictures: 0,
             every,
             dark_every: None,
             dark_chapter_flash: false,
@@ -462,17 +454,6 @@ impl Refresh {
             RefreshMode::Page
         }
     }
-    /// The refresh for a light page with pictures that swipes in: as a page of
-    /// text, except that without a periodic flash every
-    /// [`ANIMATED_PICTURES`]th gets the `Clean` it would have without the
-    /// animation. Rapid turns put it off as they do a periodic flash.
-    pub fn picture_turn(&mut self, chapter_start: bool, now: Instant) -> RefreshMode {
-        self.pictures += 1;
-        let rapid = self.last_turn.is_some_and(|t| now.saturating_duration_since(t) < RAPID_TURN);
-        let wait = if rapid { ANIMATED_PICTURES * 2 } else { ANIMATED_PICTURES };
-        let image = self.every == 0 && self.pictures >= wait;
-        self.turn(image, chapter_start, false, now)
-    }
     /// The refresh for a light page of text that swipes in after a pause, with
     /// fast page turns on: a flash the last flip owes comes first.
     pub fn calm_turn(&mut self, chapter_start: bool, now: Instant) -> RefreshMode {
@@ -502,7 +483,6 @@ impl Refresh {
     /// A flash starts the counts over.
     fn flashed(&mut self) {
         self.since_flash = 0;
-        self.pictures = 0;
         self.chapter_owed = false;
     }
 }
@@ -713,27 +693,6 @@ mod tests {
         assert_eq!([r.fast_turn(false, at(0)), r.fast_turn(true, at(100))], [fast, fast]);
         let turns = [100 + pause, 100 + 2 * pause].map(|ms| r.calm_turn(false, at(ms)));
         assert_eq!(turns, [full, RefreshMode::Page]);
-    }
-    #[test]
-    fn animated_pictures_flash_only_now_and_then() {
-        let start = Instant::now();
-        let at = |ms: u64| start + Duration::from_millis(ms);
-        let (full, clean, page) = (RefreshMode::Full, RefreshMode::Clean, RefreshMode::Page);
-        // No periodic flash: every 6th picture, however many pages of text.
-        let mut r = Refresh::new(0);
-        let modes: Vec<_> = (0..12).map(|i| r.picture_turn(false, at(i * 1000))).collect();
-        assert_eq!(modes, [page, page, page, page, page, clean].repeat(2));
-        assert!((12..40).all(|i| r.turn(false, false, false, at(i * 1000)) == page));
-        assert_eq!(r.picture_turn(false, at(40_000)), page);
-        // Flipping puts it off, up to twice as many.
-        let mut r = Refresh::new(0);
-        let modes: Vec<_> = (0..12).map(|i| r.picture_turn(false, at(i * 200))).collect();
-        assert_eq!((modes[..11].iter().all(|&m| m == page), modes[11]), (true, clean));
-        // A periodic flash replaces it, and a chapter start still flashes.
-        let mut r = Refresh::new(8);
-        let modes: Vec<_> = (0..8).map(|i| r.picture_turn(false, at(i * 1000))).collect();
-        assert_eq!((modes[..7].iter().all(|&m| m == page), modes[7]), (true, full));
-        assert_eq!(r.picture_turn(true, at(9000)), full);
     }
     #[test]
     fn zones_prioritise_menu_and_leave_forward_accessible_on_both_edges() {

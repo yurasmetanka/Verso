@@ -242,8 +242,8 @@ drops queued refreshes and fast debt.
 - **Periodic cadence (`reader/mod.rs`):** flashes every `page_flash` turns
   (default `0` = never). Pages with images request `Clean` and TOC chapter
   starts `Full`; both reset the counter. With the page turn animation, light
-  image pages take `Page` instead (`Refresh::picture_turn`), and every 6th
-  flashes when `page_flash` is `0`. In dark mode
+  image pages take `Page` instead, and only `page_flash` flashes them. With
+  `swipe_flashes` a light flash is sent as a swipe too (`Display::send_swipe`). In dark mode
   (`EventCx::dark`) `dark_page_flash` replaces `page_flash` when set, chapter
   starts flash only with `dark_chapter_flash`. Rapid turns (`< 400 ms` apart)
   defer periodic flashes up to `2 × page_flash` turns.

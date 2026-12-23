@@ -42,7 +42,7 @@ use crate::platform::flash::FlashFence;
 use crate::platform::framebuffer::{Format, Layout, Writer};
 use crate::platform::waveform::{
     Column, DarkRefresh, DarkRendering, GRAYSCALE_8BIT, GRAYSCALE_8BIT_INVERTED, GrayscaleFlag, KOBO_MTK_ALIGN,
-    PanelCaps, Swipe, SwipeDir, align_region, plan_refresh,
+    PanelCaps, Swipe, SwipeDir, Waveform, align_region, plan_refresh,
 };
 use crate::platform::{FrameCheck, Orientation, RefreshMode, TurnDirection, Unsupported, Update};
 
@@ -73,9 +73,16 @@ const _: () = assert!(std::mem::size_of::<MtkUpdate>() == 96);
 /// `MXCFB_SEND_UPDATE_MTK`: `_IOW('F', 0x2E, struct mxcfb_update_data_mtk)`.
 const MXCFB_SEND_UPDATE_MTK: u32 = 0x4060_462e;
 const MTK_EPDC_FLAG_ENABLE_SWIPE: u32 = 0x1_0000;
+const MTK_WAVEFORM_MODE_GC16: u32 = 2;
 const MTK_WAVEFORM_MODE_GLKW16: u32 = 9;
 const UPDATE_MODE_FULL: u32 = 1;
 const TEMP_USE_AMBIENT: i32 = 0x1000;
+
+/// Markers for the swipes Verso sends itself, away from FBInk's own.
+fn next_swipe_marker() -> u32 {
+    static MARKER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x5000_0000);
+    MARKER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
 
 fn swipe_index(dir: SwipeDir) -> fb::MTK_SWIPE_DIRECTION_INDEX_T {
     match dir {
@@ -777,7 +784,12 @@ impl Display {
         let polarity_changed = self.sync_grayscale(Some(dark));
         let rendering = self.rendering.for_frame(self.grayscale.is_some_and(|g| g.night()));
         let full_screen = [Update { rect: canvas_bounds, mode: RefreshMode::Full }];
-        let updates = if polarity_changed { &full_screen[..] } else { updates };
+        let updates = if polarity_changed {
+            self.swipe.request(None);
+            &full_screen[..]
+        } else {
+            updates
+        };
         let mut swipe = self.swipe.plan(
             updates,
             canvas_bounds,
@@ -830,12 +842,24 @@ impl Display {
             let plan = plan_refresh(u.mode, dark, self.caps(), rendering, self.dark_refresh);
             self.cfg.wfm_mode = plan.waveform.to_fbink();
             self.cfg.is_flashing = plan.is_flashing;
+            // Verso sends these swipes itself, with their own waveform.
+            let own = match plan.waveform {
+                _ if dark => Some(MTK_WAVEFORM_MODE_GLKW16),
+                Waveform::Gc16 => Some(MTK_WAVEFORM_MODE_GC16),
+                _ => None,
+            };
+            // A color panel's flash has a waveform of its own: no swipe.
+            let animated = swipe.is_some_and(|s| s.update == i) && (own.is_some() || !plan.is_flashing);
             // FBInk then picks the waveform and update mode itself.
-            let animated = swipe.is_some_and(|s| s.update == i);
             self.cfg.is_animated = animated;
+            let mut own_marker = None;
             // SAFETY: FFI call with a valid fd and config.
-            let rc = match swipe.filter(|_| animated && dark) {
-                Some(s) => self.send_night_swipe(r.x as u32, r.y as u32, r.w as u32, r.h as u32, s.dir),
+            let rc = match swipe.filter(|_| animated).zip(own) {
+                Some((s, waveform)) => {
+                    let marker = next_swipe_marker();
+                    own_marker = Some(marker);
+                    self.send_swipe([r.y as u32, r.x as u32, r.w as u32, r.h as u32], s.dir, waveform, marker)
+                }
                 None => unsafe {
                     fb::fbink_refresh(self.fd, r.y as u32, r.x as u32, r.w as u32, r.h as u32, &self.cfg)
                 },
@@ -847,9 +871,9 @@ impl Display {
             if rc < 0 {
                 self.failed_refreshes += 1;
                 log::warn!("refresh of {r:?} ({:?}) failed: {rc}", u.mode);
-            } else if plan.mark_flash_fence && !animated {
+            } else if plan.mark_flash_fence {
                 // SAFETY: reads FBInk's marker for the refresh just sent.
-                let marker = unsafe { fb::fbink_get_last_marker() };
+                let marker = own_marker.unwrap_or_else(|| unsafe { fb::fbink_get_last_marker() });
                 self.flash_fence.mark_flash(marker);
             }
         }
@@ -907,16 +931,16 @@ impl Display {
         }
     }
 
-    /// A swipe under driver night mode, as KOReader sends it: GLKW16, full,
-    /// with the swipe flag. FBInk would force AUTO + partial, which the PW6
-    /// driver doesn't animate in night mode.
-    fn send_night_swipe(&self, x: u32, y: u32, w: u32, h: u32, dir: SwipeDir) -> i32 {
-        static MARKER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x5000_0000);
+    /// A swipe of `region` (y, x, w, h) as a full update in `waveform`. Under
+    /// driver night mode GLKW16, as KOReader sends it: FBInk would force AUTO +
+    /// partial, which the PW6 driver doesn't animate there. For a light flash
+    /// GC16, which clears ghosting; whether a driver animates it is untried.
+    fn send_swipe(&self, region: [u32; 4], dir: SwipeDir, waveform: u32, marker: u32) -> i32 {
         let update = MtkUpdate {
-            region: [y, x, w, h],
-            waveform_mode: MTK_WAVEFORM_MODE_GLKW16,
+            region,
+            waveform_mode: waveform,
             update_mode: UPDATE_MODE_FULL,
-            update_marker: MARKER.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            update_marker: marker,
             temp: TEMP_USE_AMBIENT,
             flags: MTK_EPDC_FLAG_ENABLE_SWIPE,
             swipe_data: [u32::from(swipe_index(dir)), u32::from(SWIPE_STEPS)],

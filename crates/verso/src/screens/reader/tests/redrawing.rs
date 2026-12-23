@@ -838,6 +838,11 @@ fn plain_page_turns_ask_for_a_swipe_in_their_direction() {
     assert_eq!(turn(&mut r, 12, false), (page, None), "a jump");
     assert_eq!(turn(&mut r, 4, false), (Some(RefreshMode::Clean), None), "a jump to pictures");
     assert_eq!(turn(&mut r, 12, false), (page, None), "a jump away");
+    r.refresh.set_every(1);
+    assert_eq!(turn(&mut r, 11, true), (Some(RefreshMode::Full), None), "a flash");
+    r.settings.swipe_flashes = true;
+    assert_eq!(turn(&mut r, 12, true), (Some(RefreshMode::Full), Some(Forward)), "a flash that is to swipe");
+    r.refresh.set_every(0);
     r.settings.page_animation = false;
     assert_eq!(turn(&mut r, 4, true), (Some(RefreshMode::Clean), None), "pictures, setting off");
     remove_store("swipe");

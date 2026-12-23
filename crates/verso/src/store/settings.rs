@@ -75,6 +75,10 @@ pub struct Settings {
     /// Display, on Kindles whose display can (`Store::has_page_animation`);
     /// ignored elsewhere.
     pub page_animation: bool,
+    /// With `page_animation`, light turns that flash swipe too, if the panel
+    /// can: untested on most, a plain flash where it can't. Settings → Display
+    /// → Full refresh.
+    pub swipe_flashes: bool,
     /// Text pages turn in black and white (`RefreshMode::Fast`), with a clean
     /// refresh once the reader rests on one (`Refresh::fast_turn`). Settings
     /// → Display → Full refresh.
@@ -314,6 +318,7 @@ impl Default for Settings {
             orientation: Orientation::Portrait,
             auto_rotate: AutoRotate::Off,
             page_animation: false,
+            swipe_flashes: false,
             fast_page_turns: false,
             developer: false,
             hostname: verso_mdns::DEFAULT_LABEL.to_owned(),
@@ -1051,6 +1056,7 @@ mod tests {
                 "orientation",
                 "auto_rotate",
                 "page_animation",
+                "swipe_flashes",
                 "fast_page_turns",
                 "developer",
                 "hostname",
