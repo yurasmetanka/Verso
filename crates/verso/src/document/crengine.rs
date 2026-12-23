@@ -8,7 +8,8 @@ use std::path::Path;
 use std::time::Instant;
 
 use crate::library::format::BookFormat;
-use crate::library::kfx;
+use crate::library::package::{Identity, Package, Translated};
+use crate::library::{kfx, mobi};
 use crate::page_layout::PageLayout;
 use anyhow::{Context, Result, bail};
 use crengine_sys as sys;
@@ -399,8 +400,14 @@ impl CreEngine {
     ) -> Result<CreDocument> {
         let format = BookFormat::from_path(path);
         // Every way in goes through here (the reader, pre-layout): crengine must
-        // never see a MOBI it can't read, nor a KFX at all.
-        let title = if format == Some(BookFormat::Mobi) { crate::library::mobi::check(path)? } else { String::new() };
+        // never see a MOBI it can't read, nor a KFX or KF8 at all.
+        let (title, kf8_book) = match format {
+            Some(BookFormat::Mobi) => match mobi::open(path)? {
+                mobi::Opened::Old { title } => (title, None),
+                mobi::Opened::Kf8(book) => (String::new(), Some(book)),
+            },
+            _ => (String::new(), None),
+        };
         let kfx_book = if format == Some(BookFormat::Kfx) { Some(kfx::Opened::new(path)?) } else { None };
         let markdown =
             if format == Some(BookFormat::Markdown) { Some(crate::markdown::render_file(path)?) } else { None };
@@ -477,7 +484,9 @@ impl CreEngine {
                 )
             }
         } else if let Some(book) = kfx_book {
-            load_kfx(raw, path, book, language)?
+            load_translated(raw, path, book, language)?
+        } else if let Some(book) = kf8_book {
+            load_translated(raw, path, *book, language)?
         } else {
             let c_lang = CString::new(language)?;
             unsafe { sys::verso_cre_load(raw, cstr(path)?.as_ptr(), c_lang.as_ptr()) }
@@ -511,15 +520,15 @@ impl CreEngine {
     }
 }
 
-/// Opens a KFX: from the saved layout without its text, else translated.
-fn load_kfx(raw: *mut sys::VersoCreDoc, path: &Path, book: kfx::Opened, language: &str) -> Result<c_int> {
+/// Opens a KFX or KF8: from the saved layout without its text, else translated.
+fn load_translated<T: Translated>(raw: *mut sys::VersoCreDoc, path: &Path, book: T, language: &str) -> Result<c_int> {
     let id = book.identity()?;
     // With no text, this loads only if crengine has the layout.
     if load_package(raw, path, book.saved()?, id, language)? == 0 {
         return Ok(0);
     }
     let t = Instant::now();
-    let package = kfx::Opened::new(path)?.translate()?;
+    let package = T::new(path)?.translate()?;
     log::info!("translated {} in {} ms", path.display(), t.elapsed().as_millis());
     load_package(raw, path, package, id, language)
 }
@@ -527,21 +536,20 @@ fn load_kfx(raw: *mut sys::VersoCreDoc, path: &Path, book: kfx::Opened, language
 fn load_package(
     raw: *mut sys::VersoCreDoc,
     path: &Path,
-    package: kfx::Package,
-    id: kfx::Identity,
+    package: Package,
+    id: Identity,
     language: &str,
 ) -> Result<c_int> {
     extern "C" fn read(ctx: *mut c_void, at: u64, buf: *mut c_void, len: c_int) -> c_int {
         // SAFETY: `ctx` is the package below until `release`, and crengine
         // gives `len` bytes at `buf`.
-        let (package, out) = unsafe {
-            (&*ctx.cast::<kfx::Package>(), std::slice::from_raw_parts_mut(buf.cast::<u8>(), len.max(0) as usize))
-        };
+        let (package, out) =
+            unsafe { (&*ctx.cast::<Package>(), std::slice::from_raw_parts_mut(buf.cast::<u8>(), len.max(0) as usize)) };
         package.read(at, out).map_or(-1, |n| n as c_int)
     }
     extern "C" fn release(ctx: *mut c_void) {
         // SAFETY: called once, with the package below.
-        drop(unsafe { Box::from_raw(ctx.cast::<kfx::Package>()) });
+        drop(unsafe { Box::from_raw(ctx.cast::<Package>()) });
     }
     let dir = cstr(path.parent().unwrap_or(Path::new(".")))?;
     let name = CString::new(path.file_name().context("book has no file name")?.as_encoded_bytes())?;

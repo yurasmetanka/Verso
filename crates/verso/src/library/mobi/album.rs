@@ -8,7 +8,8 @@
 //! kept in a part of its own (`kindle:flow`). KF8 repeats a page's picture for
 //! its panel zoom, or has a larger one for it, so those aren't pages.
 use super::index::{Entry, Index};
-use super::{HUFF_CDIC, KF8, Mobi, NO_RECORD, be32};
+use super::kf8::parts;
+use super::{KF8, Mobi, NO_RECORD};
 use crate::library::PageProgression;
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
@@ -28,8 +29,6 @@ const MAX_BETWEEN: usize = 8;
 const TAG_LIMIT: usize = 4096;
 /// The most mentions of pictures: a file has no more records.
 const MARK_LIMIT: usize = 65_535;
-/// The most read of KF8's list of parts.
-const PARTS_LIMIT: u64 = 1024 * 1024;
 /// The most read of a part to find the picture it wraps: hundreds of bytes.
 const WRAPPER_LIMIT: usize = 16 * 1024;
 /// The most text in one book.
@@ -50,7 +49,7 @@ pub struct Album {
 pub fn album(path: &Path) -> Result<Option<Album>> {
     let mut mobi = Mobi::open(path)?;
     let text_records = mobi.text_records();
-    if mobi.encrypted() || mobi.compression() == HUFF_CDIC || !(1..mobi.count()).contains(&text_records) {
+    if mobi.encrypted() || !(1..mobi.count()).contains(&text_records) {
         return Ok(None);
     }
     let Some(first) = mobi.first_image() else { return Ok(None) };
@@ -100,7 +99,7 @@ fn read_marks(mobi: &mut Mobi) -> Result<Option<Vec<Mark>>> {
     let mut at = 0;
     for index in 1..=mobi.text_records() {
         let text = mobi.text_record(index)?;
-        let split = parts.first().map_or(text.len(), |&(_, end)| end.saturating_sub(at).min(text.len()));
+        let split = parts.first().map_or(text.len(), |part| part.end.saturating_sub(at).min(text.len()));
         text[..split].iter().for_each(|&b| scan.feed(b));
         rest.extend_from_slice(&text[split..]);
         at += text.len();
@@ -111,7 +110,7 @@ fn read_marks(mobi: &mut Mobi) -> Result<Option<Vec<Mark>>> {
     if scan.a_book_to_read() {
         return Ok(None);
     }
-    let base = parts.first().map_or(0, |&(_, end)| end);
+    let base = parts.first().map_or(0, |part| part.end);
     let mut marks = Vec::new();
     // Each part is read once, however often it's mentioned.
     let mut wrapped: HashMap<u32, Option<[u32; 2]>> = HashMap::new();
@@ -120,8 +119,8 @@ fn read_marks(mobi: &mut Mobi) -> Result<Option<Vec<Mark>>> {
             Mention::Picture(pictures) => marks.push(Mark { at, section, pictures }),
             Mention::Part(part) => {
                 let picture = *wrapped.entry(part).or_insert_with(|| {
-                    let &(start, end) = parts.get(part as usize)?;
-                    let svg = rest.get(start.max(base) - base..end.max(base) - base)?;
+                    let part = parts.get(part as usize)?;
+                    let svg = rest.get(part.start.max(base) - base..part.end.max(base) - base)?;
                     first_picture(svg)
                 });
                 marks.extend(picture.map(|pictures| Mark { at, section, pictures }));
@@ -144,20 +143,6 @@ fn first_picture(svg: &[u8]) -> Option<[u32; 2]> {
         }
     }
     None
-}
-
-/// KF8's parts (`FDST`): the first is the HTML. Empty for the older format.
-fn parts(mobi: &mut Mobi) -> Vec<(usize, usize)> {
-    let record = mobi.u32(192);
-    if mobi.version() != KF8 || record == NO_RECORD {
-        return Vec::new();
-    }
-    let data = mobi.record(record as usize, PARTS_LIMIT).unwrap_or_default();
-    if !data.starts_with(b"FDST") {
-        return Vec::new();
-    }
-    let pairs = data.get(12..).unwrap_or_default().as_chunks::<8>().0;
-    pairs.iter().filter_map(|pair| Some((be32(pair, 0)? as usize, be32(pair, 4)? as usize))).collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -447,16 +447,15 @@ Verso reads these formats:
 - **CBZ and CBT comics** (`.cbz`, `.cbt`)
 - **FB2** (`.fb2`, and zipped as `.fbz` or `.fb2.zip`)
 - **MOBI** (`.mobi`, `.prc`), the older Kindle format
-- **AZW3** (`.azw3`), the newer Kindle format, when the book is made of page
-  pictures, such as manga
+- **AZW3** (`.azw3`), also called KF8, the Kindle format that followed MOBI
 - **KFX** (`.kfx`), Amazon's current format
 - **Text** (`.txt`)
 - **Markdown** (`.md`, `.markdown`): CommonMark, with GFM tables,
   strikethrough, task lists and footnotes
 
 Books must be free of DRM. A DRM-protected EPUB, MOBI or KFX shows a
-notice instead of opening. Most books bought from Amazon are protected. AZW3 (also
-called KF8) books of text aren't supported.
+notice instead of opening. Most books bought from Amazon are protected. The
+Library doesn't list a protected AZW3 at all.
 
 - **PDFs** support **Contents**, **Search** and page **Bookmarks**. You can't
   select text or look words up in a PDF yet. A PDF or comic that is
@@ -481,10 +480,17 @@ called KF8) books of text aren't supported.
   as manga sent with Send to Kindle, opens as a comic. It has the same **Page
   view** settings and opens without laying out any text. It reads right to left
   when the file says so; you can change that in **Page view**.
-- **MOBI files that don't open:** some files named `.mobi`, and AZW3 files with
-  text, hold only the newer KF8 format, and some use a compression called HUFF/CDIC. Verso can't read
-  either kind. It lists them in the Library and shows a notice when you open
-  them. Convert them to EPUB, for example with calibre, to read them.
+- **AZW3 books** show the title, authors, synopsis, cover and language from the
+  book. Contents, links, pictures, the book's own styles and fonts, search,
+  highlights, the dictionary and text settings work as in an EPUB. Verso
+  translates the book the first time you open it. After that it opens like any
+  other book. Nothing is written beside the book.
+- **Two books in one file:** some `.mobi` files hold the same book twice, as an
+  older MOBI and as an AZW3. Verso opens the older one.
+- **MOBI files that don't open:** some older MOBI files use a compression called
+  HUFF/CDIC. Verso can read it only when the file also holds an AZW3. It lists
+  the other files in the Library and shows a notice when you open them. Convert
+  them to EPUB, for example with calibre, to read them.
 - **KFX books** show the title, authors, synopsis, cover and language from the
   book. Contents, links, footnotes, pictures, tables, search, highlights, the
   dictionary and text settings work as in an EPUB. The first time you open a

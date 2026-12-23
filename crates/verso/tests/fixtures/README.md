@@ -84,6 +84,16 @@ crengine needs to cache it. old.prc is stored windows-1252 French, with no
 EXTH block, index or pictures. Regenerate with
 `python3 scripts/gen-mobi-fixtures.py`. Licensed with Verso.
 
+lamplight.azw3, lamplight-both.mobi and lamplight-huff.mobi are one original
+KF8 book, written byte by byte without Amazon's or anyone else's code. It has a
+cover drawn by an SVG, two chapters cut into fragments, nested contents, links
+to places with and without an ID, a stand-in for an embedded font (packed and
+mixed, not a real font), pictures, and lines in five scripts. lamplight.azw3 has
+an empty record that pads it over the 30 KB crengine needs to cache it. The
+other two hold an older MOBI edition as well, compressed with PalmDOC and with
+HUFF/CDIC. Regenerate with `python3 scripts/gen-azw3-fixtures.py`. Licensed with
+Verso.
+
 lantern.kfx, split.kfx (with split.sdr) and fixed.kfx are original KFX books,
 written byte by byte without Amazon's or anyone else's KFX code. lantern.kfx
 has a cover, two chapters with a contents list, a note, links, a table, a
