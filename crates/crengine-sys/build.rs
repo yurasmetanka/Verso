@@ -1617,6 +1617,12 @@ const CRENGINE_FIXES: &[(&str, &str, &str)] = &[
         "                        buf2.reset();\n                        if (recLen > 8) {",
         "                        buf2.reset();\n                        if (recLen < 8 || recLen > (lUInt32)_records[0].size)\n                            break;\n                        if (recLen > 8) {",
     ),
+    // The same for the title.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "            if (!title_set) {",
+        "            if (!title_set && preamble.fullNameLength <= (lUInt32)_records[0].size) {",
+    ),
     // A record of nothing but the bytes of a cut character read before its start.
     (
         "crengine/src/pdbfmt.cpp",
