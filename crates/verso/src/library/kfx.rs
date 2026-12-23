@@ -17,6 +17,7 @@
 //! pages are pictures or placed text, which don't reflow.
 mod container;
 mod package;
+mod place;
 mod translate;
 
 use super::{Creator, Metadata, PageProgression, epub, language, squash};
@@ -26,6 +27,9 @@ use boko::kfx::symbols::KfxSymbol;
 use container::Kfx;
 pub use container::{MAGIC_LENGTH, is_kfx, is_part};
 pub use package::Package;
+pub use place::place;
+#[cfg(test)]
+pub use place::raw as raw_place;
 use std::path::Path;
 use translate::{field, list, string, text_of};
 

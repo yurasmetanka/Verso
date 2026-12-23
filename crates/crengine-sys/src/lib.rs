@@ -290,6 +290,14 @@ unsafe extern "C" {
     pub fn verso_cre_restore(doc: *mut VersoCreDoc, position: *const c_char) -> c_int;
     pub fn verso_cre_progress(doc: *mut VersoCreDoc) -> c_int;
     pub fn verso_cre_text_offset(doc: *mut VersoCreDoc, position: *const c_char) -> std::os::raw::c_longlong;
+    pub fn verso_cre_find_text(
+        doc: *mut VersoCreDoc,
+        text: *const c_char,
+        before: c_longlong,
+        window: c_longlong,
+        buf: *mut c_char,
+        len: c_int,
+    ) -> c_int;
     pub fn verso_cre_text_length(doc: *mut VersoCreDoc) -> std::os::raw::c_longlong;
     pub fn verso_cre_hidden_ranges(doc: *mut VersoCreDoc, out: *mut VersoCreRange, capacity: c_int) -> c_int;
     pub fn verso_cre_pages(doc: *mut VersoCreDoc, starts: *mut u16, flows: *mut u16, capacity: c_int) -> c_int;

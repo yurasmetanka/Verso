@@ -27,6 +27,7 @@ compile_error!("Enable exactly one backend: `desktop` (default), `kindle` or `ko
 #[cfg(not(any(feature = "desktop", feature = "kindle", feature = "kobo")))]
 compile_error!("Enable a backend: `desktop` (default), `kindle` or `kobo`.");
 
+mod amazon_place;
 mod annotations;
 mod app;
 mod calibre;

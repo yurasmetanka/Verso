@@ -304,6 +304,11 @@ int verso_cre_progress(VersoCreDoc *doc);
 /* Characters of book text before `position` (an XPointer, e.g. a TOC entry's),
  * or before the current page when NULL. Independent of layout. -1 if unknown. */
 long long verso_cre_text_offset(VersoCreDoc *doc, const char *position);
+/* The position where `text` starts, given without its invisible characters
+ * (UTF-8), nearest to `before` visible characters into the book and at most
+ * `window` from there. Returns the position's length as `copy_utf8` does, or 0
+ * when the text isn't there. */
+int verso_cre_find_text(VersoCreDoc *doc, const char *text, long long before, long long window, char *buf, int len);
 /* Characters of text in the whole book. */
 long long verso_cre_text_length(VersoCreDoc *doc);
 typedef struct VersoCreRange { uint64_t start, end; } VersoCreRange;

@@ -99,6 +99,8 @@ pub(super) struct State {
     /// The KOReader check's reply, for the reader to take
     /// (`Reader::koreader_checked`).
     pub koreader: Option<Result<Option<(crate::koreader::OnOpen, crate::koreader::Progress)>, String>>,
+    /// The same for Amazon's reader (`Reader::amazon_checked`).
+    pub amazon: Option<Result<Option<crate::amazon_place::Saved>, String>>,
 }
 impl State {
     pub fn new(l10n: L10n) -> Self {

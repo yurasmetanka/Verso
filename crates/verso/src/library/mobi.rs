@@ -20,11 +20,15 @@
 //! lists its pages, and it opens like a CBZ, whichever of these kinds it is.
 mod album;
 mod index;
+mod place;
 
 use super::{Creator, Metadata, PageProgression, epub, language, squash};
 pub use album::{Album, album};
 use anyhow::{Context, Result, bail, ensure};
 use encoding_rs::Encoding;
+#[cfg(test)]
+pub use place::picture_places;
+pub use place::place;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -87,6 +91,9 @@ struct Mobi {
     /// Each record's offset, then the file's length.
     offsets: Vec<u64>,
     head: Vec<u8>,
+    /// The record `head` is, which its other numbers count from: 0, or where
+    /// the KF8 half of a file with both formats starts.
+    base: usize,
 }
 
 fn be16(bytes: &[u8], at: usize) -> Option<u16> {
@@ -111,7 +118,7 @@ impl Mobi {
         offsets.push(size);
         // The offset of a record past the end: a download cut short.
         ensure!(count >= 2 && offsets.is_sorted() && offsets[count - 1] < size, DAMAGED_MESSAGE);
-        let mut mobi = Self { file, offsets, head: Vec::new() };
+        let mut mobi = Self { file, offsets, head: Vec::new(), base: 0 };
         mobi.head = mobi.record(0, HEAD_LIMIT)?;
         ensure!(mobi.head.len() >= HEADER_MIN && mobi.head[16..].starts_with(b"MOBI"), KIND_MESSAGE);
         Ok(mobi)
@@ -122,6 +129,7 @@ impl Mobi {
         self.offsets.len() - 1
     }
     fn record(&mut self, index: usize, limit: u64) -> Result<Vec<u8>> {
+        let index = index.saturating_add(self.base);
         ensure!(index < self.count(), DAMAGED_MESSAGE);
         let (start, end) = (self.offsets[index], self.offsets[index + 1]);
         ensure!(end - start <= limit, DAMAGED_MESSAGE);

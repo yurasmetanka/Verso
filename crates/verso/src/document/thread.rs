@@ -149,6 +149,12 @@ pub enum Command {
         request: LocateRequest,
         position: Position,
     },
+    /// The page holding a place known by its text; replies with
+    /// `Reply::Located`.
+    LocateText {
+        request: LocateRequest,
+        place: crate::amazon_place::TextPlace,
+    },
     /// Replaces any running search. Steps interleave with other commands.
     Search {
         request: SearchRequest,
@@ -874,12 +880,25 @@ impl EngineLoop {
                     // Renders always go to their page, so the engine's place
                     // can move here.
                     let found = match d {
-                        Book::Cre(d) => d.go_to_position(&position).ok().map(|()| {
-                            let page = d.current_page();
-                            d.go_to_page(page);
-                            (page, d.page_progress())
-                        }),
+                        Book::Cre(d) => page_of(d, &position),
                         Book::Pdf(d) => d.locate(&position),
+                    };
+                    self.out.send(Reply::Located { request, found });
+                }
+            }
+            Command::LocateText { request, place } => {
+                if request.generation == self.generation
+                    && let Some(d) = &mut self.doc
+                {
+                    let found = match d {
+                        Book::Cre(d) => match d.find_text(&place) {
+                            Ok(position) => position.and_then(|position| page_of(d, &position)),
+                            Err(e) => {
+                                log::warn!("finding a place by its text: {e:#}");
+                                None
+                            }
+                        },
+                        Book::Pdf(_) => None,
                     };
                     self.out.send(Reply::Located { request, found });
                 }
@@ -1456,6 +1475,13 @@ fn coalesce(
     }
     Some(c)
 }
+/// The page holding `position` and its progress, moving the engine there.
+fn page_of(d: &mut CreDocument, position: &Position) -> Option<(usize, u32)> {
+    d.go_to_position(position).ok()?;
+    let page = d.current_page();
+    d.go_to_page(page);
+    Some((page, d.page_progress()))
+}
 /// Whether the command reads or moves through the current layout (`generation`),
 /// which a partial layout can't serve.
 fn needs_full_layout(c: &Command, generation: u64) -> bool {
@@ -1468,7 +1494,7 @@ fn needs_full_layout(c: &Command, generation: u64) -> bool {
         Command::Link(r) => r.generation,
         Command::Image(r) => r.generation,
         Command::Panel(r) => r.generation,
-        Command::Locate { request, .. } => request.generation,
+        Command::Locate { request, .. } | Command::LocateText { request, .. } => request.generation,
         Command::Search { request, .. } => request.generation,
         _ => return false,
     };

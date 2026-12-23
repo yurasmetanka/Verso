@@ -141,6 +141,9 @@ pub struct Settings {
     pub untested_seen: Vec<String>,
     /// When a book opens, offer KOReader's newer position. Settings → Reading.
     pub koreader_progress: bool,
+    /// When a book opens, offer the newer place from Amazon's own reader.
+    /// Kindle only. Settings → Reading.
+    pub amazon_progress: bool,
     /// Leave marked non-linear notes out of progress for books without their
     /// own choice. Settings → Reading.
     pub hide_notes: bool,
@@ -346,6 +349,7 @@ impl Default for Settings {
             home_reading_stats: true,
             untested_seen: Vec::new(),
             koreader_progress: true,
+            amazon_progress: true,
             hide_notes: false,
             skip_hidden: false,
             dictionary_expanded: true,
@@ -829,6 +833,7 @@ mod tests {
         assert_eq!(settings.prelayout, PrelayoutMode::Automatic);
         assert_eq!(settings.folder_preview, FolderPreview::Stack);
         assert!(settings.koreader_progress, "KOReader progress is on by default, in existing files too");
+        assert!(settings.amazon_progress, "and so is Amazon's reader's");
         assert!(!settings.progress_sync.on, "progress sync is off");
         assert_eq!(settings.ui_font, None, "the interface font is Inter");
         assert!(settings.stop_kindle_store, "the Kindle Store is stopped by default, in existing files too");
@@ -1088,6 +1093,7 @@ mod tests {
                 "home_reading_stats",
                 "untested_seen",
                 "koreader_progress",
+                "amazon_progress",
                 "hide_notes",
                 "skip_hidden",
                 "dictionary_expanded",
