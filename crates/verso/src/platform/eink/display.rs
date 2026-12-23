@@ -853,16 +853,27 @@ impl Display {
             // FBInk then picks the waveform and update mode itself.
             self.cfg.is_animated = animated;
             let mut own_marker = None;
-            // SAFETY: FFI call with a valid fd and config.
-            let rc = match swipe.filter(|_| animated).zip(own) {
-                Some((s, waveform)) => {
-                    let marker = next_swipe_marker();
-                    own_marker = Some(marker);
-                    self.send_swipe([r.y as u32, r.x as u32, r.w as u32, r.h as u32], s.dir, waveform, marker)
+            let sent = swipe.filter(|_| animated).zip(own).is_some_and(|(s, waveform)| {
+                let marker = next_swipe_marker();
+                let region = [r.y as u32, r.x as u32, r.w as u32, r.h as u32];
+                let rc = self.send_swipe(region, s.dir, waveform, marker);
+                if rc < 0 {
+                    // The page must still show: refresh it without the swipe.
+                    let e = std::io::Error::last_os_error();
+                    log::warn!("page turn animation off for this session: swipe in waveform {waveform} refused: {e}");
+                    self.swipe.failed();
+                    self.cfg.is_animated = false;
+                    return false;
                 }
-                None => unsafe {
-                    fb::fbink_refresh(self.fd, r.y as u32, r.x as u32, r.w as u32, r.h as u32, &self.cfg)
-                },
+                own_marker = Some(marker);
+                true
+            });
+            let animated = self.cfg.is_animated;
+            let rc = if sent {
+                0
+            } else {
+                // SAFETY: FFI call with a valid fd and config.
+                unsafe { fb::fbink_refresh(self.fd, r.y as u32, r.x as u32, r.w as u32, r.h as u32, &self.cfg) }
             };
             self.cfg.is_animated = false;
             if animated {
