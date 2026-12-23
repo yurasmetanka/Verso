@@ -63,6 +63,9 @@ impl Index {
     }
 }
 
+/// The most kinds of numbers in an index; real ones have under twenty.
+const TAG_LIMIT: usize = 64;
+
 /// How entries are packed (`TAGX`): control bytes whose bits say which tags
 /// follow, and how many numbers each has.
 struct Packing {
@@ -76,6 +79,7 @@ impl Packing {
         ensure!(data.starts_with(b"TAGX"), DAMAGED_MESSAGE);
         let word = |at| be32(data, at).context(DAMAGED_MESSAGE);
         let tags = data.get(12..word(4)? as usize).context(DAMAGED_MESSAGE)?;
+        ensure!(tags.len() <= 4 * TAG_LIMIT, DAMAGED_MESSAGE);
         Ok(Self { control_bytes: word(8)? as usize, tags: tags.as_chunks::<4>().0.to_vec() })
     }
 
