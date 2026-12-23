@@ -541,18 +541,18 @@ impl Translator<'_> {
         }
     }
 
-    /// Whether boko shows this formula, as boko decides it.
+    /// Whether boko shows this formula. As boko does, it looks only at the
+    /// first note of each kind.
     fn readable_formula(&self, fields: &[(u64, IonValue)]) -> bool {
         let notes = fields.iter().find(|(key, _)| *key == sym(KfxSymbol::Annotations)).map(|(_, notes)| notes);
-        list(notes).iter().any(|note| {
-            let Some((name, index)) = field(note, KfxSymbol::Content).and_then(|v| text_ref(self.book, v)) else {
-                return false;
-            };
-            let text = self.texts.lists.get(&name).and_then(|list| list.get(index)).map_or("", |(text, _)| text);
-            let kind = field(note, KfxSymbol::AnnotationType);
-            (is(kind, KfxSymbol::Mathml) && boko::math::mathml::parse_math_str(text).is_some())
-                || (is(kind, KfxSymbol::AltText) && !text.trim().is_empty() && text != "no accessible name found.")
-        })
+        let text = |kind| {
+            let note = list(notes).iter().find(|note| is(field(note, KfxSymbol::AnnotationType), kind))?;
+            let (name, index) = text_ref(self.book, field(note, KfxSymbol::Content)?)?;
+            Some(self.texts.lists.get(&name)?.get(index)?.0.as_str())
+        };
+        text(KfxSymbol::Mathml).and_then(boko::math::mathml::parse_math_str).is_some()
+            || text(KfxSymbol::AltText)
+                .is_some_and(|text| !text.trim().is_empty() && text != "no accessible name found.")
     }
 
     /// A picture between paragraphs is a block in KFX and part of the line in

@@ -105,6 +105,40 @@ pub(super) fn mobi_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::
     Ok(())
 }
 
+/// A chapter's own styles all count however long they are, also in a new
+/// layout of the saved book. KFX chapters carry theirs this way.
+pub(super) fn long_style_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
+    use std::io::Write;
+    let dir = tempfile::tempdir()?;
+    let bigger = Layout { font_size: layout.font_size * 3 / 2, ..layout.clone() };
+    let book = |name: &str, filler: usize| -> Result<_> {
+        let path = dir.path().join(name);
+        let mut out = zip::ZipWriter::new(std::fs::File::create(&path)?);
+        // Stored, and long enough: small files get no saved layout.
+        let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        let rules: String =
+            (0..filler).map(|n| format!(".unused{n:05} {{ margin-left: 1em; text-indent: 0 }}\n")).collect();
+        let text = "<p class=\"large\">The keeper climbed to the gallery.</p>".repeat(1500);
+        for (name, data) in [
+            ("mimetype", "application/epub+zip".to_owned()),
+            ("META-INF/container.xml", "<container xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"b.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>".to_owned()),
+            ("b.opf", "<package xmlns=\"http://www.idpf.org/2007/opf\"><metadata/><manifest><item id=\"c\" href=\"c.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"c\"/></spine></package>".to_owned()),
+            ("c.xhtml", format!("<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><style>{rules}.large {{ font-size: 3em }}</style></head><body>{text}</body></html>")),
+        ] {
+            out.start_file(name, options)?;
+            out.write_all(data.as_bytes())?;
+        }
+        out.finish()?;
+        let first = engine.open(&path, layout, None)?.page_count();
+        assert!(engine.open(&path, layout, None)?.stats.layout_cached);
+        Ok((first, engine.open(&path, &bigger, None)?.page_count()))
+    };
+    let short = book("short.epub", 0)?;
+    assert!(short.0 > 3, "{short:?}");
+    assert_eq!(book("long.epub", 2000)?, short, "100,000 bytes of other styles change nothing");
+    Ok(())
+}
+
 /// KFX through crengine, translated in memory: contents, links, notes,
 /// pictures, search, highlights and positions. The saved layout is found
 /// again without a translation, and still takes new text settings.
