@@ -1,6 +1,6 @@
 //! The library index is independent of the reading engine.
 //!
-//! `epub`, `fb2`, `text` and `markdown` parse metadata/covers without opening crengine,
+//! `epub`, `fb2`, `mobi`, `kfx`, `text` and `markdown` parse metadata/covers without opening crengine,
 //! `pdf` reads a PDF's through MuPDF, `comic` a comic's `ComicInfo.xml`;
 //! `worker` scans configured roots incrementally by `(size, mtime)`, generates
 //! cover and tile thumbnails (`covers`), builds the folder hierarchy
@@ -22,7 +22,9 @@ pub mod genres;
 pub mod groups;
 pub mod home;
 pub mod intake;
+pub mod kfx;
 pub mod language;
+pub mod mobi;
 pub mod pdf;
 pub mod previews;
 pub mod search;
@@ -86,7 +88,7 @@ pub struct Metadata {
     /// older than metadata version 4).
     pub length: u32,
     /// Reading direction from `<spine page-progression-direction>`; `None` when
-    /// absent or in records older than metadata version 6.
+    /// absent or in records older than metadata version 6 (7 for MOBI).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_progression: Option<PageProgression>,
     /// Whether the book's content is DRM-encrypted, from the metadata read
@@ -104,7 +106,7 @@ pub struct Metadata {
 }
 impl Metadata {
     /// Bumped when `read_metadata` learns a field or changes parsing.
-    pub const VERSION: u32 = 6;
+    pub const VERSION: u32 = 7;
 }
 
 /// One author of a book.
@@ -159,6 +161,8 @@ pub fn read_metadata(path: &std::path::Path) -> anyhow::Result<Metadata> {
         Some(format::BookFormat::Comic) => comic::read(path),
         Some(format::BookFormat::Fb2) => fb2::read(path),
         Some(format::BookFormat::Text) => text::read(path),
+        Some(format::BookFormat::Mobi) => mobi::read(path),
+        Some(format::BookFormat::Kfx) => kfx::read(path),
         None => anyhow::bail!("Unsupported book format: {}", path.display()),
     }
 }
@@ -169,6 +173,8 @@ pub fn read_synopsis(path: &std::path::Path) -> anyhow::Result<Option<String>> {
         Some(format::BookFormat::Epub) => epub::synopsis(path),
         Some(format::BookFormat::Markdown) => crate::markdown::synopsis(path),
         Some(format::BookFormat::Fb2) => fb2::synopsis(path),
+        Some(format::BookFormat::Mobi) => mobi::synopsis(path),
+        Some(format::BookFormat::Kfx) => kfx::synopsis(path),
         Some(format::BookFormat::Pdf | format::BookFormat::Comic | format::BookFormat::Text) => Ok(None),
         None => anyhow::bail!("Unsupported book format: {}", path.display()),
     }

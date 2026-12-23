@@ -2144,20 +2144,97 @@ void verso_cre_set_size(VersoCreDoc *doc, int width, int height) {
     }
 }
 
+// Default hyphenation language: the book's own (e.g. "ru", "en-GB"), else the
+// caller's (a TXT declares none), else English.
+static void use_book_language(VersoCreDoc *doc, const char *fallback_lang) {
+    lString32 lang = doc->view->getLanguage();
+    if (lang.empty() && fallback_lang && *fallback_lang)
+        lang = Utf8ToUnicode(fallback_lang);
+    if (lang.empty())
+        lang = U"en";
+    TextLangMan::setMainLang(lang);
+    set_str(doc->view, PROP_TEXTLANG_MAIN_LANG, UnicodeToUtf8(lang).c_str());
+}
+
 int verso_cre_load(VersoCreDoc *doc, const char *path, const char *fallback_lang) {
     GUARD(-1, {
         forget_page(doc);
         if (!doc->view->LoadDocument(path) || !doc->view->getDocument())
             return -1;
-        // Default hyphenation language: the book's own (e.g. "ru", "en-GB"),
-        // else the caller's (a TXT declares none), else English.
-        lString32 lang = doc->view->getLanguage();
-        if (lang.empty() && fallback_lang && *fallback_lang)
-            lang = Utf8ToUnicode(fallback_lang);
-        if (lang.empty())
-            lang = U"en";
-        TextLangMan::setMainLang(lang);
-        set_str(doc->view, PROP_TEXTLANG_MAIN_LANG, UnicodeToUtf8(lang).c_str());
+        use_book_language(doc, fallback_lang);
+        return 0;
+    })
+}
+
+// A read-only file whose bytes come from the caller.
+class CallbackStream : public LVNamedStream {
+    VersoCreRead read_;
+    void (*release_)(void *);
+    void *ctx_;
+    lvsize_t size_;
+    lvpos_t pos_;
+
+public:
+    CallbackStream(VersoCreRead read, void (*release)(void *), void *ctx, lvsize_t size)
+        : read_(read), release_(release), ctx_(ctx), size_(size), pos_(0) {
+        m_mode = LVOM_READ;
+    }
+    virtual ~CallbackStream() { release_(ctx_); }
+    virtual lverror_t Seek(lvoffset_t offset, lvseek_origin_t origin, lvpos_t *new_pos) {
+        lvpos_t base = origin == LVSEEK_CUR ? pos_ : origin == LVSEEK_END ? size_ : 0;
+        lvpos_t pos = base + offset; // wraps past the end for one before the start
+        if (pos > size_)
+            return LVERR_FAIL;
+        pos_ = pos;
+        if (new_pos)
+            *new_pos = pos;
+        return LVERR_OK;
+    }
+    virtual lverror_t Read(void *buf, lvsize_t count, lvsize_t *bytes_read) {
+        lvsize_t done = 0;
+        count = count < size_ - pos_ ? count : size_ - pos_;
+        while (done < count) {
+            lvsize_t want = count - done < (1 << 20) ? count - done : (1 << 20);
+            int got = read_(ctx_, pos_, (lUInt8 *)buf + done, (int)want);
+            if (got <= 0) {
+                if (bytes_read)
+                    *bytes_read = done;
+                return LVERR_FAIL;
+            }
+            done += got;
+            pos_ += got;
+        }
+        if (bytes_read)
+            *bytes_read = done;
+        return LVERR_OK;
+    }
+    virtual lvsize_t GetSize() { return size_; }
+    virtual lverror_t GetSize(lvsize_t *size) {
+        *size = size_;
+        return LVERR_OK;
+    }
+    virtual lverror_t SetSize(lvsize_t) { return LVERR_NOTIMPL; }
+    virtual lverror_t Write(const void *, lvsize_t, lvsize_t *) { return LVERR_NOTIMPL; }
+    virtual bool Eof() { return pos_ >= size_; }
+};
+
+int verso_cre_load_stream(VersoCreDoc *doc, VersoCreRead read, void (*release)(void *ctx), void *ctx,
+                          unsigned long long size, const char *base_dir, const char *file_name,
+                          unsigned long long file_size, unsigned int crc32, const char *fallback_lang) {
+    GUARD(-1, {
+        LVStreamRef stream(new CallbackStream(read, release, ctx, (lvsize_t)size));
+        lString32 fn = Utf8ToUnicode(file_name);
+        stream->SetName(fn.c_str());
+        forget_page(doc);
+        doc->view->Clear();
+        CRPropRef props = doc->view->getDocProps();
+        props->setString(DOC_PROP_FILE_PATH, Utf8ToUnicode(base_dir));
+        props->setString(DOC_PROP_FILE_NAME, fn);
+        props->setString(DOC_PROP_FILE_SIZE, lString32::itoa((lInt64)file_size));
+        props->setHex(DOC_PROP_FILE_CRC32, crc32);
+        if (!doc->view->LoadDocument(stream, false) || !doc->view->getDocument())
+            return -1;
+        use_book_language(doc, fallback_lang);
         return 0;
     })
 }

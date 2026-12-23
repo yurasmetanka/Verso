@@ -552,7 +552,6 @@ folder-picker-title = Klasör ekle
 folder-open-error = Bu klasör açılamadı.
 folder-up-to = Üst: { $folder }
 folder-no-subfolders = Alt klasör yok
-folder-choice-no-books = { $device } cihazında henüz kitap yok. Verso EPUB, PDF, FB2, TXT, çizgi roman ve Markdown açar, ama Amazon’un AZW3, KFX ya da MOBI kitaplarını açmaz. Wi-Fi ile kitap gönderin.
 folder-choice-loose-cap = { $device } cihazının en üstünde, hiçbir klasörde olmayan 1.000’den fazla kitap var. Verso buraya bakmaz. Bunları USB ile ya da Wi-Fi aktarımındaki Dosyalar ile bir klasöre taşıyın.
 folder-choice-loose =
     { $count ->
@@ -2182,7 +2181,6 @@ web-book-download-title = { $name } indir
 web-book-finished-title = { $date } tarihinde bitti
 web-book-invalid-header = { $name }: Bu dosya geçerli bir { $format } dosyası değil. Diğer dosyalar için Dosyalar sekmesini kullanın.
 web-book-new = yeni
-web-book-unsupported = { $name }: Buraya yalnızca EPUB, PDF, FB2, çizgi roman (CBZ, CBT), Markdown ve metin (TXT) kitapları eklenebilir. Diğer dosyalar için Dosyalar sekmesini kullanın.
 web-book-word = kitap
 web-books-drop = Kitapları buraya bırakın ya da
 web-books-empty = Kitaplıkta henüz kitap yok.

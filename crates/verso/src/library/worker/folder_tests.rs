@@ -43,7 +43,7 @@ fn empty_rule_nested_hidden_sidecars_and_other_formats() -> Result<()> {
     // other files doesn't.
     let kindle = root.with_extension("kindle");
     std::fs::create_dir_all(kindle.join("Text"))?;
-    std::fs::write(kindle.join("book.azw3"), b"kindle")?;
+    std::fs::write(kindle.join("book.azw"), b"kindle")?;
     std::fs::write(kindle.join("Text/notes.docx"), b"text")?;
     let other_files = library(&kindle).index;
     std::fs::remove_dir_all(&kindle)?;
@@ -651,6 +651,50 @@ fn amazon_books_come_and_go_with_the_setting_and_the_catalog() -> Result<()> {
     // Off again, all are gone.
     assert!(worker.set_show_store_books(false));
     settled(1, &[]);
+    Ok(())
+}
+
+#[test]
+fn an_amazon_book_in_a_library_folder_is_listed_once() -> Result<()> {
+    use crate::library::amazon;
+    let dir = tempfile::tempdir()?;
+    let catalog = amazon::tests::Fake::installed(&["B1"]);
+    // Both are protected; the catalog knows only the first.
+    for name in ["B1.kfx", "Other.kfx"] {
+        std::fs::write(catalog.folder().join(name), b"\xEADRMION\xEE")?;
+    }
+    let _kindle = crate::platform::storage::override_store_books(amazon::FOLDER);
+    let store = Store::at(dir.path().join("data"));
+    store.update_settings(|s| s.amazon_books = false)?;
+    let worker = Worker::new(store.clone(), vec![catalog.folder().to_owned()], Waker::new(|| {}));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let settled = |want: &[&str]| loop {
+        let index = worker.current();
+        let mut listed: Vec<_> = index
+            .books
+            .iter()
+            .filter(|b| b.available && !b.metadata_pending)
+            .map(|b| {
+                format!(
+                    "{}{}",
+                    b.path.file_stem().unwrap().to_string_lossy(),
+                    if b.drm_protected { " DRM" } else { "" }
+                )
+            })
+            .map(|name| if name.starts_with("amazon-") { "Amazon's".to_owned() } else { name })
+            .collect();
+        listed.sort();
+        if listed == want {
+            break;
+        }
+        assert!(Instant::now() < deadline, "listed {listed:?}, want {want:?}");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    settled(&["B1 DRM", "Other DRM"]);
+    assert!(worker.set_show_store_books(true));
+    settled(&["Amazon's", "Other DRM"]);
+    assert!(worker.set_show_store_books(false));
+    settled(&["B1 DRM", "Other DRM"]);
     Ok(())
 }
 

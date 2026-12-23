@@ -636,7 +636,8 @@ struct BookData {
     /// The sidecar folder.
     dir: PathBuf,
     /// What goes with the book: every entry when the book owns the sidecar, or
-    /// only its `metadata.<ext>.lua` files when another format shares it.
+    /// only its `metadata.<ext>.lua` files, and a KFX's parts, when another
+    /// format shares it.
     files: Vec<PathBuf>,
     whole: bool,
 }
@@ -644,7 +645,8 @@ struct BookData {
 /// KOReader names a sidecar after the file name without its extension, so
 /// `Book.epub` and `Book.pdf` in one folder share `Book.sdr`, each keeping its
 /// own `metadata.<ext>.lua` there. The sidecar is shared when it holds another
-/// format's metadata and that format's file is beside the book. Only the
+/// format's metadata and that format's file is beside the book, or folders
+/// (`assets`) or parts of a book when a KFX is: Kindles keep those there. Only the
 /// sidecar is read, never the whole folder. Works whether or not the book
 /// still exists. `None` when there is no sidecar folder; a plain file with
 /// that name is not KOReader data. Any other read error stops the caller.
@@ -659,13 +661,21 @@ fn book_data(book: &Path) -> Result<Option<BookData>> {
     let ext = book.extension().and_then(|e| e.to_str()).unwrap_or_default();
     let (mut all, mut own, mut shared) = (Vec::new(), Vec::new(), false);
     for entry in std::fs::read_dir(&dir).context("Couldn't read KOReader data")? {
-        let name = entry?.file_name();
+        let entry = entry?;
+        let name = entry.file_name();
         let path = dir.join(&name);
         match metadata_format(&name) {
             Some(format) if format == ext => own.push(path.clone()),
             Some(format) if occupied(&book.with_extension(format))? => shared = true,
             // A stale spelling of this book's extension, e.g. after `.EPUB` → `.epub`.
             Some(format) if format.eq_ignore_ascii_case(ext) => own.push(path.clone()),
+            None if entry.file_type()?.is_dir() || super::kfx::is_part(&name.to_string_lossy()) => {
+                if ext.eq_ignore_ascii_case("kfx") {
+                    own.push(path.clone());
+                } else if occupied(&book.with_extension("kfx"))? {
+                    shared = true;
+                }
+            }
             _ => {}
         }
         all.push(path);
@@ -710,7 +720,8 @@ pub fn delete_sidecar(book: &Path) -> Result<()> {
         return std::fs::remove_dir_all(&data.dir).context("Couldn't remove KOReader data");
     }
     for file in data.files {
-        std::fs::remove_file(file).context("Couldn't remove KOReader data")?;
+        let removed = if file.is_dir() { std::fs::remove_dir_all(&file) } else { std::fs::remove_file(&file) };
+        removed.context("Couldn't remove KOReader data")?;
     }
     Ok(())
 }
@@ -1038,6 +1049,21 @@ mod tests {
         std::fs::remove_file(&book)?;
         delete_sidecar(&book)?;
         assert_eq!(names(&other.join("Book.sdr"))?, ["cover.jpg", "metadata.pdf.lua"]);
+
+        // A KFX's parts stay with it, and go with it.
+        let kfx = root.join("Kfx");
+        std::fs::create_dir_all(kfx.join("Book.sdr/assets"))?;
+        std::fs::write(kfx.join("Book.kfx"), b"kfx")?;
+        std::fs::write(kfx.join("Book.sdr/assets/metadata.kfx"), b"part")?;
+        std::fs::write(kfx.join("Book.sdr/pictures.res"), b"part")?;
+        std::fs::write(kfx.join("Book.sdr/metadata.epub.lua"), b"progress")?;
+        delete_sidecar(&kfx.join("Book.epub"))?;
+        assert_eq!(names(&kfx.join("Book.sdr"))?, ["assets", "pictures.res"]);
+        std::fs::write(kfx.join("Book.epub"), b"epub")?;
+        std::fs::write(kfx.join("Book.sdr/metadata.epub.lua"), b"progress")?;
+        std::fs::remove_file(kfx.join("Book.kfx"))?;
+        delete_sidecar(&kfx.join("Book.kfx"))?;
+        assert_eq!(names(&kfx.join("Book.sdr"))?, ["metadata.epub.lua"]);
         std::fs::remove_dir_all(root)?;
         Ok(())
     }

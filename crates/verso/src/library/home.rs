@@ -185,6 +185,8 @@ impl Keys<'_> {
             && !self.status.finished
             && !self.status.did_not_finish
             && self.book.error.is_none()
+            // A Kindle's own folder can hold dozens of bought books.
+            && !self.book.drm_protected
             // Read in Amazon's reader: Verso can't tell which are started.
             // By path, as Home's own entries are stripped.
             && !super::amazon::is_amazon_book(&self.book.path)
@@ -405,6 +407,9 @@ mod tests {
         let mut unopened: Vec<_> = (0..10).map(|id| Entry::new(&book(id), &BookState::default())).collect();
         unopened[9].status.finished = true;
         unopened[8].book.error = Some(String::new());
+        let mut protected = unopened[0].clone();
+        protected.book.drm_protected = true;
+        assert!(unopened[0].keys().can_start() && !protected.keys().can_start());
         let ids = |s: &Summary| s.books.iter().map(|e| e.book.id.clone()).collect::<Vec<_>>();
         let summary = Summary::select(unopened.clone());
         assert_eq!(ids(&summary), ["7", "6", "5", "4", "3", "2", "1", "0"]);

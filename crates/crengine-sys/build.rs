@@ -645,6 +645,14 @@ fn copy_dir(from: &Path, to: &Path) {
 
 /// Small fixes to crengine: (file, text to find, replacement).
 const CRENGINE_FIXES: &[(&str, &str, &str)] = &[
+    // A text node holds 65535 bytes, and a longer one lost what was over a
+    // multiple of that: most styles of a chapter with many. Written in pieces;
+    // `getText()` puts them together again.
+    (
+        "crengine/src/lvtinydom.cpp",
+        "                parent->OnText(styleText.c_str(), styleText.length(), 0);",
+        "                for (int at = 0; at < styleText.length(); at += 16000)\n                    parent->OnText(styleText.c_str() + at, styleText.length() - at < 16000 ? styleText.length() - at : 16000, 0);",
+    ),
     // HarfBuzz light shaping caches each character's width by (previous,
     // character, next). crengine's hash for that key folds into the same
     // low bits for every previous character, so lookups walk long chains on
@@ -1579,6 +1587,89 @@ const CRENGINE_FIXES: &[(&str, &str, &str)] = &[
         "crengine/src/lvdocview.cpp",
         "/// update page numbers for items\nvoid LVDocView::updatePageNumbers(LVTocItem * item) {\n\tif (!item->getXPointer().isNull()) {\n\t\tlvPoint p = item->getXPointer().toPoint();\n\t\tint y = p.y;\n\t\tint h = GetFullHeight();\n\t\tint page = getBookmarkPage(item->_position);\n\t\tif (page >= 0 && page < getPageCount())\n\t\t\titem->_page = page;\n\t\telse\n\t\t\titem->_page = -1;\n\t\tif (y >= 0 && y < h && h > 0)\n\t\t\titem->_percent = (int) ((lInt64) y * 10000 / h); // % * 100\n\t\telse\n\t\t\titem->_percent = -1;\n\t} else {\n\t\t//CRLog::error(\"Page position is not found for path %s\", LCSTR(item->getPath()) );\n\t\t// unknown position\n                // Don't update _page of root toc item, as it carries the alternative TOC flag\n                if (item->_level > 0)\n                    item->_page = -1;\n\t\t// And have its _percent carries the number of visible page numbers\n\t\t// with which toc item pages have been computed\n\t\titem->_percent = - getVisiblePageNumberCount(); // (as a negative number to make sure it's not used as %)\n\t}\n\tfor (int i = 0; i < item->getChildCount(); i++) {\n\t\tupdatePageNumbers(item->getChild(i));\n\t}\n}",
         "/// update page numbers for items\nvoid LVDocView::updatePageNumbers(LVTocItem * item) {\n\tupdatePageNumber(item);\n\tfor (int i = 0; i < item->getChildCount(); i++) {\n\t\tupdatePageNumbers(item->getChild(i));\n\t}\n}\n\n/// Verso: one item's page, without its children. Resolves the item's\n/// position once (getBookmarkPage() resolved it a second time).\nvoid LVDocView::updatePageNumber(LVTocItem * item) {\n\tif (!item->getXPointer().isNull()) {\n\t\tlvPoint p = item->getXPointer().toPoint();\n\t\tint y = p.y;\n\t\tint h = GetFullHeight();\n\t\tint page = y < 0 ? 0 : getExternalPageNumber(m_pages.FindNearestPage(y, 0));\n\t\tif (page >= 0 && page < getPageCount())\n\t\t\titem->_page = page;\n\t\telse\n\t\t\titem->_page = -1;\n\t\tif (y >= 0 && y < h && h > 0)\n\t\t\titem->_percent = (int) ((lInt64) y * 10000 / h); // % * 100\n\t\telse\n\t\t\titem->_percent = -1;\n\t} else {\n\t\t// Don't update _page of root toc item, as it carries the alternative TOC flag\n\t\tif (item->_level > 0)\n\t\t\titem->_page = -1;\n\t\t// And have its _percent carries the number of visible page numbers\n\t\t// with which toc item pages have been computed\n\t\titem->_percent = - getVisiblePageNumberCount(); // (as a negative number to make sure it's not used as %)\n\t}\n}",
+    ),
+    // MOBI (pdbfmt.cpp). The text's record count is in the header; the first
+    // record that isn't text, which crengine used, can point past padding or
+    // indexes, or past the end of the file.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "            _recordCount = preamble.firstNonBookIndex - 1;",
+        "            _recordCount = preamble.recordCount;",
+    ),
+    // The bytes trailing each text record were left on the last one.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "        if (_mobiExtraDataFlags && index < _recordCount)",
+        "        if (_mobiExtraDataFlags && index <= _recordCount)",
+    ),
+    // Their size has 7 bits a byte: over 127 bytes it came out far too big, so
+    // nothing was removed and the bytes were decompressed as text.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                    lUInt32 n2 = buf[buf.length()-2];\n                    n = (n & 0x7F) | ((n2 & 0x7F) << 16);",
+        "                    lUInt32 n2 = buf.length() > 1 ? buf[buf.length()-2] : 0;\n                    n = (n & 0x7F) | ((n2 & 0x7F) << 7);",
+    ),
+    // Entries longer than the record they are in were read into a buffer of
+    // another size, and a wrong count went on past the end of the file.
+    // `library/mobi.rs` refuses such files first.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                        buf2.reset();\n                        if (recLen > 8) {",
+        "                        buf2.reset();\n                        if (recLen < 8 || recLen > (lUInt32)_records[0].size)\n                            break;\n                        if (recLen > 8) {",
+    ),
+    // The same for the title.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "            if (!title_set) {",
+        "            if (!title_set && preamble.fullNameLength <= (lUInt32)_records[0].size) {",
+    ),
+    // A record of nothing but the bytes of a cut character read before its start.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                    for (int i=n; i>0; i--) {",
+        "                    for (int i=n; i>0 && buf.length()>0; i--) {",
+    ),
+    // A copy from 0 bytes back read past the end of the output.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                        if (srcpos >= 0) {",
+        "                        if (srcpos >= 0 && srcpos < dst.length()) {",
+    ),
+    // A book without pictures has 0xFFFFFFFF here, read as record -1.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                for ( int index=preamble.firstImageIndex; index<_records.length(); index++ ) {",
+        "                for ( int index=preamble.firstImageIndex; index>0 && index<_records.length(); index++ ) {",
+    ),
+    // JPEGs that don't start with a JFIF block (camera photos start with an
+    // Exif one) weren't shown.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                    if (buf[0]==0xff && buf[1]==0xd8 && buf[2]==0xFF && buf[3]==0xe0)",
+        "                    if (buf[0]==0xff && buf[1]==0xd8 && buf[2]==0xFF)",
+    ),
+    // Text that isn't UTF-8 had its encoding guessed, though the header names
+    // the Windows codepage. UTF-8 under a codepage's name still counts as
+    // UTF-8, but only once a character shows it: plain ASCII is either.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                    if (isCorrectUtf8Text(parserStream))\n                        parser.SetCharset(U\"utf-8\");\n",
+        "                    lUInt32 codepage = pdb->getMobiEncoding();\n                    bool known = (codepage >= 1250 && codepage <= 1254) || codepage == 1257;\n                    bool ascii = true;\n                    lUInt8 start[16384];\n                    lvsize_t got = 0;\n                    parserStream->SetPos(0);\n                    parserStream->Read(start, sizeof(start), &got);\n                    for (lvsize_t i = 0; i < got && ascii; i++)\n                        ascii = start[i] < 0x80;\n                    if (codepage == 65001 || (!(known && ascii) && isCorrectUtf8Text(parserStream)))\n                        parser.SetCharset(U\"utf-8\");\n                    else if (known)\n                        parser.SetCharset((lString32(U\"windows-\") + lString32::itoa((int)codepage)).c_str());\n",
+    ),
+    // A book without a contents index gets its contents from its headings, as
+    // plain HTML does.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                        toc->clear();\n                    }\n                }\n            } else {\n",
+        "                        toc->clear();\n                    }\n                }\n                if (doc->getToc()->getChildCount() == 0)\n                    doc->buildTocFromHeadings();\n            } else {\n",
+    ),
+    // The windows-1252 table had windows-1251's letters in 11 places: œ came out
+    // as њ and € as Ђ. Still one character a byte, so nothing moves in books
+    // already read.
+    (
+        "crengine/src/crtxtenc.cpp",
+        "static const lChar32 __cp1252[128] = {\n    /* 0x80*/\n    0x0402, 0x0403, 0x201a, 0x0453,\n    0x201e, 0x2026, 0x2020, 0x2021,\n    0x20ac, 0x2030, 0x0409, 0x2039,\n    0x040a, 0x040c, 0x040b, 0x040f,\n    /* 0x90*/\n    0x0452, 0x2018, 0x2019, 0x201c,\n    0x201d, 0x2022, 0x2013, 0x2014,\n    0x0000, 0x2122, 0x0459, 0x203a,\n    0x045a, 0x045c, 0x045b, 0x045f,\n",
+        "static const lChar32 __cp1252[128] = {\n    /* 0x80*/\n    0x20ac, 0x0081, 0x201a, 0x0192,\n    0x201e, 0x2026, 0x2020, 0x2021,\n    0x02c6, 0x2030, 0x0160, 0x2039,\n    0x0152, 0x008d, 0x017d, 0x008f,\n    /* 0x90*/\n    0x0090, 0x2018, 0x2019, 0x201c,\n    0x201d, 0x2022, 0x2013, 0x2014,\n    0x02dc, 0x2122, 0x0161, 0x203a,\n    0x0153, 0x009d, 0x017e, 0x0178,\n",
     ),
 ];
 

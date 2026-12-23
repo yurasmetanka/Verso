@@ -76,6 +76,23 @@ zipped. prose.txt is UTF-8 English and russian.txt is windows-1251 Russian.
 The unzipped files are over 30 KB, the smallest crengine caches. Regenerate with
 `python3 scripts/gen-fb2-txt-fixtures.py`. Licensed with Verso.
 
+harbour.mobi and old.prc are original MOBI books. harbour.mobi is PalmDOC
+compressed UTF-8 English with an EXTH block (two authors, a cover), a contents
+index, a link by byte offset and an Exif JPEG; its text records end inside
+characters and carry trailing bytes. An empty record pads it over the 30 KB
+crengine needs to cache it. old.prc is stored windows-1252 French, with no
+EXTH block, index or pictures. Regenerate with
+`python3 scripts/gen-mobi-fixtures.py`. Licensed with Verso.
+
+lantern.kfx, split.kfx (with split.sdr) and fixed.kfx are original KFX books,
+written byte by byte without Amazon's or anyone else's KFX code. lantern.kfx
+has a cover, two chapters with a contents list, a note, links, a table, a
+list, pictures (JPEG, and JPEG XR headers with and without a PNG twin), a word
+with a reading, and text held in each way the format allows. split.kfx keeps
+its metadata and its picture in split.sdr. fixed.kfx is one page of a
+fixed-layout book. Regenerate with `python3 scripts/gen-kfx-fixtures.py`.
+Licensed with Verso.
+
 rtl.epub is an original Arabic, Hebrew, Persian, and mixed RTL/English EPUB
 with `<html dir="rtl">`, vocalized Arabic and Hebrew, Persian ZWNJ compounds,
 an LTR epigraph, and enough text to trigger `.cr3` caching. Regenerate with

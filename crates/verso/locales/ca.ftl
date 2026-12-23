@@ -564,7 +564,6 @@ folder-picker-title = Afegeix una carpeta
 folder-open-error = No s’ha pogut obrir aquesta carpeta.
 folder-up-to = Puja a { $folder }
 folder-no-subfolders = No hi ha subcarpetes
-folder-choice-no-books = Encara no hi ha llibres en aquest { $device }. Verso obre EPUB, PDF, FB2, TXT, còmics i Markdown, però no AZW3, KFX ni MOBI d’Amazon. Envia’n per Wi-Fi des d’un ordinador o un mòbil.
 folder-choice-loose-cap = Hi ha més de 1.000 llibres a l’arrel del { $device }, fora de qualsevol carpeta. Verso no els hi cerca. Mou-los a una carpeta per USB o des de «Fitxers» a «Transferència per Wi-Fi».
 folder-choice-loose =
     { $count ->
@@ -2254,7 +2253,6 @@ web-book-download-title = Baixa { $name }
 web-book-finished-title = Acabat { $date }
 web-book-invalid-header = { $name }: no és un fitxer { $format } vàlid. Fes servir la pestanya «Fitxers» per a altres fitxers.
 web-book-new = nou
-web-book-unsupported = { $name }: aquí només es poden afegir llibres en format EPUB, PDF, FB2, còmic (CBZ, CBT), Markdown i text (TXT). Fes servir la pestanya «Fitxers» per a altres fitxers.
 web-book-word = llibre
 web-books-drop = Deixa anar els llibres aquí o
 web-books-empty = Encara no hi ha llibres a la biblioteca.

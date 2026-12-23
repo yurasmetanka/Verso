@@ -38,6 +38,11 @@ impl Fake {
         fake
     }
 
+    /// Where its books' files are.
+    pub fn folder(&self) -> &Path {
+        self.dir.path()
+    }
+
     /// The next `runs` queries find it busy.
     pub fn busy(&self, runs: u32) {
         std::fs::write(self.dir.path().join("cc.db.busy"), runs.to_string()).unwrap();

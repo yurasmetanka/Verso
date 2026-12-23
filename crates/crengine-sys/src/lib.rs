@@ -2,7 +2,7 @@
 //! Hand-written: the interface is small. See that header for what each
 //! function does. Use crengine from one thread at a time.
 
-use std::os::raw::{c_char, c_int, c_longlong};
+use std::os::raw::{c_char, c_int, c_longlong, c_uint, c_void};
 
 // `verso_cre_selection_text` fields.
 pub const VERSO_CRE_SELECTION_START: c_int = 0;
@@ -230,6 +230,18 @@ unsafe extern "C" {
     pub fn verso_cre_set_hanging_punctuation(doc: *mut VersoCreDoc, on: c_int);
 
     pub fn verso_cre_load(doc: *mut VersoCreDoc, path: *const c_char, fallback_lang: *const c_char) -> c_int;
+    pub fn verso_cre_load_stream(
+        doc: *mut VersoCreDoc,
+        read: extern "C" fn(ctx: *mut c_void, pos: u64, buf: *mut c_void, len: c_int) -> c_int,
+        release: extern "C" fn(ctx: *mut c_void),
+        ctx: *mut c_void,
+        size: u64,
+        base_dir: *const c_char,
+        file_name: *const c_char,
+        file_size: u64,
+        crc32: c_uint,
+        fallback_lang: *const c_char,
+    ) -> c_int;
     pub fn verso_cre_load_html(
         doc: *mut VersoCreDoc,
         html: *const c_char,

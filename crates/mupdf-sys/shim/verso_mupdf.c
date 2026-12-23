@@ -2,8 +2,9 @@
  * fz_try and turns a caught exception into VM_ERROR and a message, so no
  * longjmp ever leaves this file.
  *
- * Comics: CBZ/CBT open through MuPDF's CBZ handler; ComicInfo.xml is read
- * with vm_archive_entry. WebP pages have no MuPDF decoder: build.rs's
+ * Comics: CBZ/CBT open through MuPDF's CBZ handler, and so do the pictures
+ * inside another file (vm_open_pictures); ComicInfo.xml is read with
+ * vm_archive_entry. WebP pages have no MuPDF decoder: build.rs's
  * MUPDF_FIXES hand them to vm_new_webp_image, a custom fz_image that keeps
  * the compressed bytes and decodes with libwebp on demand, scaled by the
  * l2factor MuPDF asks for (alpha flattened onto white). */
@@ -109,20 +110,15 @@ void vm_empty_store(vm_ctx *c) {
 
 /* ---- Documents ---- */
 
-int vm_open(vm_ctx *c, const char *path, vm_doc **out) {
+/* The document of vm_open or vm_open_pictures, checked: takes over doc. */
+static int adopt(vm_ctx *c, fz_document *doc, vm_doc **out) {
     fz_context *ctx = c->fz;
-    fz_document *doc = NULL;
     int locked = 0, pages = 0;
     vm_doc *d;
 
-    *out = NULL;
-    c->error[0] = 0;
-    fz_var(doc);
     fz_var(locked);
     fz_var(pages);
     fz_try(ctx) {
-        /* The handler is picked by content, then by extension. */
-        doc = fz_open_document(ctx, path);
         locked = fz_needs_password(ctx, doc);
         /* Loads (or repairs) the page tree, so a broken file fails here
          * rather than on the first page. */
@@ -151,6 +147,143 @@ int vm_open(vm_ctx *c, const char *path, vm_doc **out) {
     d->list_page = -1;
     *out = d;
     return VM_OK;
+}
+
+int vm_open(vm_ctx *c, const char *path, vm_doc **out) {
+    fz_context *ctx = c->fz;
+    fz_document *doc = NULL;
+
+    *out = NULL;
+    c->error[0] = 0;
+    fz_var(doc);
+    fz_try(ctx) {
+        /* The handler is picked by content, then by extension. */
+        doc = fz_open_document(ctx, path);
+    }
+    fz_catch(ctx)
+        return fail(c);
+    return adopt(c, doc, out);
+}
+
+/* The pictures of vm_open_pictures as an archive, for MuPDF's CBZ handler.
+ * Entry i is called "<i>.jpg", whatever its kind: the handler wants a
+ * picture's extension and sorts by number, then goes by content. */
+typedef struct {
+    fz_archive super;
+    int count;
+    uint64_t *offsets;
+    uint32_t *lengths;
+    char (*names)[16];
+} pictures;
+
+static void pictures_drop(fz_context *ctx, fz_archive *arch) {
+    pictures *p = (pictures *)arch;
+    fz_free(ctx, p->offsets);
+    fz_free(ctx, p->lengths);
+    fz_free(ctx, p->names);
+}
+
+static int pictures_count(fz_context *ctx, fz_archive *arch) {
+    (void)ctx;
+    return ((pictures *)arch)->count;
+}
+
+static const char *pictures_list(fz_context *ctx, fz_archive *arch, int i) {
+    pictures *p = (pictures *)arch;
+    (void)ctx;
+    return i >= 0 && i < p->count ? p->names[i] : NULL;
+}
+
+static int pictures_find(pictures *p, const char *name) {
+    int i = atoi(name);
+    return i >= 0 && i < p->count && strcmp(p->names[i], name) == 0 ? i : -1;
+}
+
+static int pictures_has(fz_context *ctx, fz_archive *arch, const char *name) {
+    (void)ctx;
+    return pictures_find((pictures *)arch, name) >= 0;
+}
+
+static fz_buffer *pictures_read(fz_context *ctx, fz_archive *arch, const char *name) {
+    pictures *p = (pictures *)arch;
+    int i = pictures_find(p, name);
+    fz_buffer *buf;
+
+    if (i < 0)
+        return NULL;
+    buf = fz_new_buffer(ctx, p->lengths[i]);
+    fz_try(ctx) {
+        fz_seek(ctx, arch->file, (int64_t)p->offsets[i], SEEK_SET);
+        buf->len = fz_read(ctx, arch->file, buf->data, p->lengths[i]);
+        if (buf->len != p->lengths[i])
+            fz_throw(ctx, FZ_ERROR_FORMAT, "a picture is cut short");
+    }
+    fz_catch(ctx) {
+        fz_drop_buffer(ctx, buf);
+        fz_rethrow(ctx);
+    }
+    return buf;
+}
+
+static fz_stream *pictures_open(fz_context *ctx, fz_archive *arch, const char *name) {
+    fz_buffer *buf = pictures_read(ctx, arch, name);
+    fz_stream *stm = NULL;
+
+    if (!buf)
+        return NULL;
+    fz_try(ctx)
+        stm = fz_open_buffer(ctx, buf);
+    fz_always(ctx)
+        fz_drop_buffer(ctx, buf);
+    fz_catch(ctx)
+        fz_rethrow(ctx);
+    return stm;
+}
+
+int vm_open_pictures(vm_ctx *c, const char *path, const uint64_t *offsets, const uint32_t *lengths, int count,
+                     vm_doc **out) {
+    fz_context *ctx = c->fz;
+    fz_document *doc = NULL;
+    fz_stream *file = NULL;
+    pictures *p = NULL;
+    int i;
+
+    *out = NULL;
+    c->error[0] = 0;
+    if (count <= 0)
+        return fail_with(c, VM_ERROR, "no pages");
+    fz_var(doc);
+    fz_var(file);
+    fz_var(p);
+    fz_try(ctx) {
+        file = fz_open_file(ctx, path);
+        p = fz_new_derived_archive(ctx, file, pictures);
+        p->super.format = "pictures";
+        p->super.drop_archive = pictures_drop;
+        p->super.count_entries = pictures_count;
+        p->super.list_entry = pictures_list;
+        p->super.has_entry = pictures_has;
+        p->super.read_entry = pictures_read;
+        p->super.open_entry = pictures_open;
+        p->offsets = fz_malloc_array(ctx, count, uint64_t);
+        p->lengths = fz_malloc_array(ctx, count, uint32_t);
+        p->names = fz_malloc(ctx, (size_t)count * sizeof *p->names);
+        for (i = 0; i < count; i++) {
+            p->offsets[i] = offsets[i];
+            p->lengths[i] = lengths[i];
+            snprintf(p->names[i], sizeof p->names[i], "%d.jpg", i);
+        }
+        p->count = count;
+        doc = fz_open_document_with_stream_and_dir(ctx, "cbz", NULL, &p->super);
+    }
+    fz_always(ctx) {
+        /* The document holds the archive, and that the file. */
+        fz_drop_archive(ctx, (fz_archive *)p);
+        fz_drop_stream(ctx, file);
+    }
+    fz_catch(ctx)
+        return fail(c);
+    return adopt(c, doc, out);
 }
 
 void vm_doc_drop(vm_ctx *c, vm_doc *d) {

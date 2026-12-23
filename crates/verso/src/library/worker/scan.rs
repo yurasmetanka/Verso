@@ -277,6 +277,11 @@ pub fn scan_roots(
     if let Some(store) = shown_store.filter(|_| amazon.is_none()) {
         enumerate_store(store.dir, cancelled, &mut paths, &mut uncertain, &mut errors);
     }
+    // A library folder can hold the files of Amazon's books (`documents`).
+    // Listed as Amazon's, they open in its reader; as files they can't open.
+    let amazon_files: HashSet<_> =
+        amazon.unwrap_or_default().iter().filter_map(|b| b.metadata.amazon.as_ref()).map(|a| &a.location).collect();
+    paths.retain(|path| !amazon_files.contains(path));
     let is_store = |path: &Path| store_books.is_some_and(|s| s.holds(path));
     if shown_store.is_none() {
         // A library folder holding the store folder lists its books too.
@@ -286,7 +291,11 @@ pub fn scan_roots(
     // than ask `BookFormat` for the folder again.
     let read = |path: &Path| if is_store(path) { epub::read(path) } else { read_metadata(path) };
     // Readable store books show; the others stay hidden in the index.
-    let shows = |book: &Book| !is_store(&book.path) || (!book.drm_protected && book.error.is_none());
+    // A protected AZW3 is Amazon's, not one to list as a book that won't open.
+    let shows = |book: &Book| {
+        (!is_store(&book.path) || (!book.drm_protected && book.error.is_none()))
+            && !(book.drm_protected && format::is_azw3(&book.path))
+    };
     paths.sort();
     paths.dedup();
     log::info!(
@@ -449,8 +458,10 @@ pub fn scan_roots(
     empty_folders.dedup();
     // New store books went through identity assignment like any book, but
     // show only once read: a protected or partly downloaded one must never
-    // flash in, nor its UUID filename stand in for a title.
-    for book in books.iter_mut().filter(|b| b.metadata_pending && is_store(&b.path)) {
+    // flash in, nor its UUID filename stand in for a title. An AZW3 may be
+    // protected too.
+    let waits = |b: &Book| is_store(&b.path) || format::is_azw3(&b.path);
+    for book in books.iter_mut().filter(|b| b.metadata_pending && waits(b)) {
         book.available = false;
     }
     // Their ids come from Amazon's keys, not from `assign_ids`.
@@ -478,7 +489,7 @@ pub fn scan_roots(
             Err(e) => book.error = Some(format!("{e:#}")),
         }
         book.metadata_pending = false;
-        if is_store(&book.path) {
+        if is_store(&book.path) || format::is_azw3(&book.path) {
             book.available = shows(book);
         }
         if reads % 64 == 0 {

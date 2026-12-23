@@ -248,6 +248,8 @@ pub(crate) fn format_for_mime(mime: &str) -> Option<BookFormat> {
         "application/pdf" => BookFormat::Pdf,
         "application/x-cbz" | "application/vnd.comicbook+zip" | "application/x-cbt" => BookFormat::Comic,
         "text/fb2+xml" | "application/x-fictionbook+xml" => BookFormat::Fb2,
+        // calibre's name for KFX.
+        "application/x-mobi10-ebook" => BookFormat::Kfx,
         "text/plain" => BookFormat::Text,
         "text/markdown" | "text/x-markdown" => BookFormat::Markdown,
         _ => return None,
@@ -270,7 +272,18 @@ pub(crate) fn format_from_href(href: &str) -> Option<BookFormat> {
     // still an extension separator, and decoding byte-wise would
     // mangle anything non-ASCII on the way through.
     let decoded = percent_encoding::percent_decode_str(name).decode_utf8_lossy();
-    BookFormat::from_path(Path::new(&*decoded))
+    let path = Path::new(&*decoded);
+    BookFormat::from_path(path).filter(|_| !crate::library::format::is_azw3(path))
+}
+
+/// Mobipocket's MIME type also covers AZW3 (KF8), of which Verso opens only
+/// picture books, and a catalogue doesn't say which those are. So
+/// the href must say MOBI: its extension, or a path segment of its own
+/// (calibre's `/get/mobi/12/library`, calibre-web's `/download/12/mobi/`).
+fn mobi_from_href(href: &str) -> Option<BookFormat> {
+    let path = href.split(['?', '#']).next().unwrap_or(href);
+    let named = path.split('/').any(|segment| segment.eq_ignore_ascii_case("mobi"));
+    (named || format_from_href(href) == Some(BookFormat::Mobi)).then_some(BookFormat::Mobi)
 }
 
 /// The format and access an acquisition link's outer type decides,
@@ -280,8 +293,9 @@ pub(crate) fn format_from_href(href: &str) -> Option<BookFormat> {
 /// whether an `indirectAcquisition` wraps the link, and `access`
 /// what the kind terms named. MIME parameters never change the
 /// format. A missing or `octet-stream` outer type lets the href's
-/// extension decide the format; any other outer type decides it
-/// alone, so an explicit non-book outer type (`.acsm`) is never
+/// extension decide the format; Mobipocket's needs the href to agree
+/// ([`mobi_from_href`]); any other outer type decides it alone, so an
+/// explicit non-book outer type (`.acsm`) is never
 /// given a book's format from an inner type or the href. Under an
 /// `indirectAcquisition` an explicit outer type that is
 /// `octet-stream` or no readable format is rejected outright
@@ -297,7 +311,13 @@ pub(crate) fn acquisition_outer(
 ) -> (Option<BookFormat>, Access) {
     let mime = mime.split(';').next().unwrap_or_default().trim();
     let octet_stream = mime.eq_ignore_ascii_case("application/octet-stream");
-    let format = if mime.is_empty() || octet_stream { format_from_href(href) } else { format_for_mime(mime) };
+    let format = if mime.is_empty() || octet_stream {
+        format_from_href(href)
+    } else if mime.eq_ignore_ascii_case("application/x-mobipocket-ebook") {
+        mobi_from_href(href)
+    } else {
+        format_for_mime(mime)
+    };
     let rejected = has_indirect && !mime.is_empty() && (octet_stream || format.is_none());
     (format, if rejected { Access::Other } else { access })
 }
@@ -364,10 +384,12 @@ mod tests {
             ("application/x-cbt", Some(BookFormat::Comic)),
             ("text/fb2+xml", Some(BookFormat::Fb2)),
             ("application/x-fictionbook+xml", Some(BookFormat::Fb2)),
+            ("application/x-mobi10-ebook", Some(BookFormat::Kfx)),
             ("text/plain", Some(BookFormat::Text)),
             ("text/markdown", Some(BookFormat::Markdown)),
             ("text/x-markdown", Some(BookFormat::Markdown)),
-            // Formats Verso does not read, and the undecided ones.
+            // Formats Verso does not read, and the undecided ones
+            // (Mobipocket's needs the href too).
             ("application/x-mobipocket-ebook", None),
             ("application/xhtml+xml", None),
             ("application/vnd.adobe.acsm+xml", None),
@@ -380,6 +402,24 @@ mod tests {
         assert!(is_kepub_mime("application/kepub+zip"));
         assert!(is_kepub_mime("Application/Kepub+Zip; charset=x"));
         assert!(!is_kepub_mime("application/epub+zip"));
+    }
+
+    #[test]
+    fn mobipockets_mime_type_needs_the_href_to_say_mobi() {
+        let mime = "application/x-mobipocket-ebook";
+        for (href, mobi) in [
+            ("http://h/get/mobi/12/library", true),
+            ("/opds/download/12/mobi/", true),
+            ("/books/Tale.MOBI?key=1", true),
+            ("/books/old.prc", true),
+            ("/books/Tale.azw3", false),
+            ("/get/azw3/12/library", false),
+            ("/ebooks/11.kf8.images", false),
+            ("/download/12?format=mobi", false),
+        ] {
+            let (format, _) = acquisition_outer(mime, href, false, Access::Free);
+            assert_eq!(format, mobi.then_some(BookFormat::Mobi), "{href}");
+        }
     }
 
     #[test]
