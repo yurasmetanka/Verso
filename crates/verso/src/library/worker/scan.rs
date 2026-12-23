@@ -282,7 +282,11 @@ pub fn scan_roots(
     // than ask `BookFormat` for the folder again.
     let read = |path: &Path| if is_store(path) { epub::read(path) } else { read_metadata(path) };
     // Readable store books show; the others stay hidden in the index.
-    let shows = |book: &Book| !is_store(&book.path) || (!book.drm_protected && book.error.is_none());
+    // A protected AZW3 is Amazon's, not one to list as a book that won't open.
+    let shows = |book: &Book| {
+        (!is_store(&book.path) || (!book.drm_protected && book.error.is_none()))
+            && !(book.drm_protected && format::is_azw3(&book.path))
+    };
     paths.sort();
     paths.dedup();
     log::info!(
@@ -469,7 +473,7 @@ pub fn scan_roots(
             Err(e) => book.error = Some(format!("{e:#}")),
         }
         book.metadata_pending = false;
-        if is_store(&book.path) {
+        if is_store(&book.path) || format::is_azw3(&book.path) {
             book.available = shows(book);
         }
         if reads % 64 == 0 {
