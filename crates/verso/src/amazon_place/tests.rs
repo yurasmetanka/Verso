@@ -145,6 +145,7 @@ fn both(old: &str, new: &str) -> Result<Vec<u8>> {
     let (mut first, mut second) = (records(old)?, records(new)?);
     let cover = [201u32.to_be_bytes(), 12u32.to_be_bytes()].concat();
     let at = first[0].windows(8).position(|w| w == cover).context("no cover entry")?;
+    first.push(b"BOUNDARY".to_vec());
     let start = first.len() as u32;
     first[0][at..at + 4].copy_from_slice(&121u32.to_be_bytes());
     first[0][at + 8..at + 12].copy_from_slice(&start.to_be_bytes());

@@ -564,7 +564,7 @@ folder-picker-title = Add folder
 folder-open-error = Couldn’t open this folder.
 folder-up-to = Up to { $folder }
 folder-no-subfolders = No subfolders
-folder-choice-empty = No books on this { $device } yet. Verso opens EPUB, PDF, FB2, MOBI, KFX, TXT, comics and Markdown, but not AZW3 or DRM books. Send some over Wi-Fi from a computer or phone.
+folder-choice-no-books = No books on this { $device } yet. Verso opens EPUB, PDF, FB2, MOBI, AZW3, KFX, TXT, comics and Markdown, but not DRM books. Send some over Wi-Fi from a computer or phone.
 folder-choice-loose-cap = 1,000+ books are loose at the top of the { $device }, outside any folder, where Verso doesn’t look. Move them into a folder over USB, or with Files in Wi-Fi transfer.
 folder-choice-loose =
     { $count ->
