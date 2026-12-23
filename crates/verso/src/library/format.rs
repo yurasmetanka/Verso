@@ -25,7 +25,8 @@ pub enum BookFormat {
     Fb2,
     /// Plain text (`.txt`).
     Text,
-    /// The older Mobipocket format, `.mobi` or `.prc` (not KF8, AZW3's).
+    /// The older Mobipocket format, `.mobi` or `.prc`. `.azw3` (KF8) is listed
+    /// with it: only its picture books open.
     Mobi,
     /// Amazon's current format, `.kfx` (not AZW3 or protected `.azw`).
     Kfx,
@@ -38,6 +39,7 @@ const EXTENSIONS: [(&str, BookFormat); 13] = [
     ("markdown", BookFormat::Markdown),
     ("epub", BookFormat::Epub),
     ("mobi", BookFormat::Mobi),
+    ("azw3", BookFormat::Mobi),
     ("md", BookFormat::Markdown),
     ("pdf", BookFormat::Pdf),
     ("cbz", BookFormat::Comic),
@@ -69,6 +71,11 @@ pub fn is_store_book_in(path: &Path, store_dir: &Path) -> bool {
             .file_name()
             .and_then(|name| name.to_str())
             .is_some_and(|name| !name.is_empty() && !name.starts_with('.') && !name.contains('.'))
+}
+
+/// Whether `path` is named as an AZW3, of which only picture books open.
+pub fn is_azw3(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("azw3"))
 }
 
 /// Whether `path` is one of the device's store books, directly inside its
@@ -137,18 +144,22 @@ impl BookFormat {
     }
 
     /// The name of the format of the book at `path`, a comic by its own
-    /// extension (CBZ or CBT). A store book is an EPUB by its place.
+    /// extension (CBZ or CBT), as is an AZW3. A store book is an EPUB by its place.
     pub fn label(path: &Path) -> Option<&'static str> {
         let Some((ext, format)) = matched(path.file_name()?.to_str()?) else {
             return is_store_book(path).then(|| Self::Epub.name());
         };
-        Some(if format == Self::Comic && ext.eq_ignore_ascii_case("cbt") { "CBT" } else { format.name() })
+        Some(match format {
+            Self::Comic if ext.eq_ignore_ascii_case("cbt") => "CBT",
+            Self::Mobi if ext.eq_ignore_ascii_case("azw3") => "AZW3",
+            _ => format.name(),
+        })
     }
 
     /// All recognized extensions (lowercase, without leading dot).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL_EXTENSIONS: [&'static str; 13] =
-        ["epub", "md", "markdown", "pdf", "cbz", "cbt", "fb2", "fbz", "fb2.zip", "txt", "mobi", "prc", "kfx"];
+    pub const ALL_EXTENSIONS: [&'static str; 14] =
+        ["epub", "md", "markdown", "pdf", "cbz", "cbt", "fb2", "fbz", "fb2.zip", "txt", "mobi", "azw3", "prc", "kfx"];
 
     /// Whether the library lists the file at `path`: every book format, a
     /// text file only when `text` does. `size` is asked for text files only;
@@ -283,7 +294,7 @@ mod tests {
             ("novel.mobi", Some(BookFormat::Mobi)),
             ("Novel.PRC", Some(BookFormat::Mobi)),
             ("novel.kfx", Some(BookFormat::Kfx)),
-            ("novel.azw3", None),
+            ("novel.azw3", Some(BookFormat::Mobi)),
             ("archive.zip", None),
             ("fb2.zip", None),
             (".txt", None),
@@ -328,7 +339,7 @@ mod tests {
         assert_eq!(BookFormat::Kfx.extension(), "kfx");
         assert_eq!(
             BookFormat::ALL_EXTENSIONS,
-            ["epub", "md", "markdown", "pdf", "cbz", "cbt", "fb2", "fbz", "fb2.zip", "txt", "mobi", "prc", "kfx"]
+            ["epub", "md", "markdown", "pdf", "cbz", "cbt", "fb2", "fbz", "fb2.zip", "txt", "mobi", "azw3", "prc", "kfx"]
         );
         let mut listed: Vec<_> = EXTENSIONS.iter().map(|(e, _)| *e).collect();
         listed.sort();

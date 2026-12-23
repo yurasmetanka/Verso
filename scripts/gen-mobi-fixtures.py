@@ -7,7 +7,14 @@ bytes after each text record (a cut character's rest and an index entry, one
 over 127 bytes long). old.prc is an early Mobipocket file: stored
 windows-1252 text whose first accented letter comes late, no EXTH, no index
 and no pictures. Tests make the damaged, protected, KF8 and HUFF/CDIC
-variants from harbour.mobi by changing its header."""
+variants from harbour.mobi by changing its header.
+
+manga.mobi and manga-kf8.mobi are picture books: nothing but full-page
+pictures, marked as read from right to left. Page n of both is a flat grey of
+20 * n. The first is the older format with a contents index, and stores its
+pictures in another order than it shows them. The second is KF8, which names
+pictures differently, repeats them for its panel zoom, and wraps its first
+page in an SVG."""
 import struct
 import zlib
 from pathlib import Path
@@ -196,6 +203,61 @@ def old():
     return database("Le_Port", [head, *records])
 
 
+PAGES = 10
+
+
+def page(n):
+    return png(60, 90, lambda x, y: (20 * n,) * 3)
+
+
+def manga():
+    # Page n is picture 11 - n: the text's order counts, not the file's.
+    html = '<html><head><guide></guide></head><body>'
+    starts = {}
+    for n in range(1, PAGES + 1):
+        starts[n] = len(html)
+        html += f'<p height="0pt" width="0pt" align="center"><img recindex="{PAGES + 1 - n:05}" align="baseline"/></p><mbp:pagebreak/>'
+    text = (html + "</body></html>").encode()
+    packed = [palmdoc(text[i:i + RECORD]) for i in range(0, len(text), RECORD)]
+    index = len(packed) + 1
+    meta = exth([(100, b"Mara Lindqvist"), (201, struct.pack(">I", PAGES - 1)), (503, b"The Paper Boat 1"), (524, b"en"),
+                 (525, b"horizontal-rl"), (527, b"rtl")])
+    head = record0(compression=2, text=len(text), records=len(packed), encoding=65001, title=b"Boat", locale=9,
+                   version=6, first_image=index + 3, ncx=index, meta=meta)
+    return database("Boat", [head, *packed, *ncx([(starts[1], "Low Tide", 0), (starts[6], "High Tide", 0)]),
+                             *(page(n) for n in range(PAGES, 0, -1)), b"\xe9\x8e\r\n"])
+
+
+def manga_kf8():
+    def base32(n):
+        digits = "0123456789ABCDEFGHIJKLMNOPQRSTUV"
+        return "".join(digits[n >> shift & 31] for shift in (15, 10, 5, 0))
+    def embed(n):
+        return f"kindle:embed:{base32(n)}?mime=image/png"
+    body = ""
+    for n in range(1, PAGES + 1):
+        picture = '<img src="kindle:flow:0002?mime=image/svg+xml"/>' if n == 1 else f'<img src="{embed(n)}"/>'
+        body += ('<html><head><title>Page</title><link href="kindle:flow:0001?mime=text/css"/></head><body></body></html>'
+                 f'<div>{picture}</div><div class="zoom"><img src="{embed(n)}"/></div>')
+    flows = [body, ".zoom{display:none}" + "/* not text */" * 400,
+             f'<svg xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="{embed(1)}"/></svg>']
+    text = "".join(flows).encode()
+    packed = [palmdoc(text[i:i + RECORD]) for i in range(0, len(text), RECORD)]
+    bounds, at = b"", 0
+    for flow in flows:
+        bounds += struct.pack(">II", at, at + len(flow))
+        at += len(flow)
+    fdst = b"FDST" + struct.pack(">II", 12, len(flows)) + bounds
+    meta = exth([(100, b"Mara Lindqvist"), (122, b"true"), (201, struct.pack(">I", 0)), (503, b"The Paper Boat 2"), (524, b"en"),
+                 (525, b"horizontal-rl")])
+    head = bytearray(record0(compression=2, text=len(text), records=len(packed), encoding=65001, title=b"Boat",
+                             locale=9, version=8, first_image=len(packed) + 1, meta=meta))
+    struct.pack_into(">II", head, 192, len(packed) + 1 + PAGES, len(flows))
+    return database("Boat", [bytes(head), *packed, *(page(n) for n in range(1, PAGES + 1)), fdst, b"\xe9\x8e\r\n"])
+
+
 if __name__ == "__main__":
     (out / "harbour.mobi").write_bytes(harbour())
+    (out / "manga.mobi").write_bytes(manga())
+    (out / "manga-kf8.mobi").write_bytes(manga_kf8())
     (out / "old.prc").write_bytes(old())
