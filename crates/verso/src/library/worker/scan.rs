@@ -446,8 +446,10 @@ pub fn scan_roots(
     empty_folders.dedup();
     // New store books went through identity assignment like any book, but
     // show only once read: a protected or partly downloaded one must never
-    // flash in, nor its UUID filename stand in for a title.
-    for book in books.iter_mut().filter(|b| b.metadata_pending && is_store(&b.path)) {
+    // flash in, nor its UUID filename stand in for a title. An AZW3 may be
+    // protected too.
+    let waits = |b: &Book| is_store(&b.path) || format::is_azw3(&b.path);
+    for book in books.iter_mut().filter(|b| b.metadata_pending && waits(b)) {
         book.available = false;
     }
     let mut index = LibraryIndex { books, empty_folders, ..LibraryIndex::default() };

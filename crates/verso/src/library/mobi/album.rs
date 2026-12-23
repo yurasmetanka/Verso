@@ -30,6 +30,8 @@ const TAG_LIMIT: usize = 4096;
 const MARK_LIMIT: usize = 65_535;
 /// The most read of KF8's list of parts.
 const PARTS_LIMIT: u64 = 1024 * 1024;
+/// The most read of a part to find the picture it wraps: hundreds of bytes.
+const WRAPPER_LIMIT: usize = 16 * 1024;
 /// The most text in one book.
 const TEXT_LIMIT: usize = 16 * 1024 * 1024;
 
@@ -54,7 +56,7 @@ pub fn album(path: &Path) -> Result<Option<Album>> {
     let Some(first) = mobi.first_image() else { return Ok(None) };
     let Some(marks) = read_marks(&mut mobi)? else { return Ok(None) };
     let (mut pages, mut places) = (Vec::new(), Vec::new());
-    let (mut seen, mut section, mut last) = (HashSet::new(), 0, None);
+    let (mut seen, mut section) = (HashSet::new(), 0);
     for mark in marks {
         if mark.section != section {
             (seen, section) = (HashSet::new(), mark.section);
@@ -63,10 +65,9 @@ pub fn album(path: &Path) -> Result<Option<Album>> {
         let numbers = mark.pictures.iter().filter(|number| **number > 0);
         let Some(index) = numbers.map(record).find(|&index| mobi.holds_picture(index)) else { continue };
         // Again in the same section, it's the page's zoom.
-        if !seen.insert(index) || last == Some(index) {
+        if !seen.insert(index) {
             continue;
         }
-        last = Some(index);
         let (start, end) = (mobi.offsets[index], mobi.offsets[index + 1]);
         pages.push((start, u32::try_from(end - start)?));
         places.push(mark.at);
@@ -133,7 +134,7 @@ fn read_marks(mobi: &mut Mobi) -> Result<Option<Vec<Mark>>> {
 /// The picture an SVG wraps.
 fn first_picture(svg: &[u8]) -> Option<[u32; 2]> {
     let mut scan = Scan::default();
-    for &b in svg {
+    for &b in svg.iter().take(WRAPPER_LIMIT) {
         scan.feed(b);
         if let Some(&(_, _, mention)) = scan.marks.first() {
             return match mention {
