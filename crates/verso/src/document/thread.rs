@@ -1070,6 +1070,7 @@ impl EngineLoop {
                 None
             })
         });
+        let is_album = album.is_some();
         let mut book = if let Some(album) = album {
             let d = PdfDocument::open_album(&path, album, self.dimensions, self.dpi, page, pdf, near)?;
             log::info!("opened a picture book in {:?}", started.elapsed());
@@ -1089,7 +1090,12 @@ impl EngineLoop {
             Book::Cre(d)
         };
         let mut lost = false;
-        if !position.0.is_empty()
+        // A place from when crengine opened this picture book: as far in.
+        let from_text = is_album && !position.0.is_empty() && pdf::parse_position(position).is_none();
+        if from_text {
+            let last = book.doc().page_count().saturating_sub(1);
+            book.doc().go_to_page(pdf::page_at_progress(progress, last));
+        } else if !position.0.is_empty()
             && let Err(e) = book.doc().go_to_position(position)
         {
             log::warn!("{e}");

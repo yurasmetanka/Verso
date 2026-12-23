@@ -5,13 +5,13 @@
 //!
 //! Both formats qualify. The older one names a picture by its number
 //! (`recindex`), KF8 by a base-32 one (`kindle:embed`), sometimes from an SVG
-//! kept in a part of its own (`kindle:flow`). KF8 repeats a page's picture
-//! for its panel zoom, so only a picture's first mention is a page.
+//! kept in a part of its own (`kindle:flow`). KF8 repeats a page's picture for
+//! its panel zoom, or has a larger one for it, so those aren't pages.
 use super::index::{Entry, Index};
 use super::{HUFF_CDIC, KF8, Mobi, NO_RECORD, be32};
 use crate::library::PageProgression;
 use anyhow::Result;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// Fewer pictures than this, and it's a leaflet with illustrations.
@@ -19,11 +19,15 @@ const MIN_PAGES: usize = 5;
 /// The letters that may stand before the first and after the last picture: a
 /// contents page, credits. They aren't shown.
 const MAX_AROUND: usize = 3000;
+/// And per picture, so a short text with a few pictures after it stays text.
+const MAX_AROUND_EACH: usize = 40;
 /// The letters between pictures, per picture: page numbers, a chapter's name.
 /// More is a book to read, with pictures in it.
 const MAX_BETWEEN: usize = 8;
 /// The most of a tag kept.
 const TAG_LIMIT: usize = 4096;
+/// The most mentions of pictures: a file has no more records.
+const MARK_LIMIT: usize = 65_535;
 /// The most read of KF8's list of parts.
 const PARTS_LIMIT: u64 = 1024 * 1024;
 /// The most text in one book.
@@ -49,14 +53,23 @@ pub fn album(path: &Path) -> Result<Option<Album>> {
     }
     let Some(first) = mobi.first_image() else { return Ok(None) };
     let Some(marks) = read_marks(&mut mobi)? else { return Ok(None) };
-    let (mut seen, mut pages, mut places) = (HashSet::new(), Vec::new(), Vec::new());
-    for (at, number) in marks {
-        let index = first.saturating_add(number as usize).saturating_sub(1);
-        if number > 0 && seen.insert(index) && mobi.holds_picture(index) {
-            let (start, end) = (mobi.offsets[index], mobi.offsets[index + 1]);
-            pages.push((start, u32::try_from(end - start)?));
-            places.push(at);
+    let (mut pages, mut places) = (Vec::new(), Vec::new());
+    let (mut seen, mut section, mut last) = (HashSet::new(), 0, None);
+    for mark in marks {
+        if mark.section != section {
+            (seen, section) = (HashSet::new(), mark.section);
         }
+        let record = |number: &u32| first.saturating_add(*number as usize).saturating_sub(1);
+        let numbers = mark.pictures.iter().filter(|number| **number > 0);
+        let Some(index) = numbers.map(record).find(|&index| mobi.holds_picture(index)) else { continue };
+        // Again in the same section, it's the page's zoom.
+        if !seen.insert(index) || last == Some(index) {
+            continue;
+        }
+        last = Some(index);
+        let (start, end) = (mobi.offsets[index], mobi.offsets[index + 1]);
+        pages.push((start, u32::try_from(end - start)?));
+        places.push(mark.at);
     }
     if pages.len() < MIN_PAGES {
         return Ok(None);
@@ -68,9 +81,17 @@ pub fn album(path: &Path) -> Result<Option<Album>> {
     Ok(Some(Album { pages, contents, direction: mobi.direction()? }))
 }
 
-/// Where the text mentions each picture, and its number; `None` when there is
+/// A picture in the text.
+struct Mark {
+    at: usize,
+    section: usize,
+    /// Its numbers, best first: the next is for when one isn't there.
+    pictures: [u32; 2],
+}
+
+/// Where the text mentions each picture, and its numbers; `None` when there is
 /// too much to read. A novel is given up on within a few records.
-fn read_marks(mobi: &mut Mobi) -> Result<Option<Vec<(usize, u32)>>> {
+fn read_marks(mobi: &mut Mobi) -> Result<Option<Vec<Mark>>> {
     let parts = parts(mobi);
     let mut scan = Scan::default();
     // The parts after the first: styles, and pictures wrapped in SVG.
@@ -82,7 +103,7 @@ fn read_marks(mobi: &mut Mobi) -> Result<Option<Vec<(usize, u32)>>> {
         text[..split].iter().for_each(|&b| scan.feed(b));
         rest.extend_from_slice(&text[split..]);
         at += text.len();
-        if scan.too_much_text() || at > TEXT_LIMIT {
+        if scan.too_much_text() || at > TEXT_LIMIT || scan.marks.len() > MARK_LIMIT {
             return Ok(None);
         }
     }
@@ -91,23 +112,37 @@ fn read_marks(mobi: &mut Mobi) -> Result<Option<Vec<(usize, u32)>>> {
     }
     let base = parts.first().map_or(0, |&(_, end)| end);
     let mut marks = Vec::new();
-    for (at, mention) in scan.marks {
+    // Each part is read once, however often it's mentioned.
+    let mut wrapped: HashMap<u32, Option<[u32; 2]>> = HashMap::new();
+    for (at, section, mention) in scan.marks {
         match mention {
-            Mention::Picture(number) => marks.push((at, number)),
+            Mention::Picture(pictures) => marks.push(Mark { at, section, pictures }),
             Mention::Part(part) => {
-                let range =
-                    parts.get(part as usize).map(|&(start, end)| (start.max(base) - base, end.max(base) - base));
-                let Some(svg) = range.and_then(|(start, end)| rest.get(start..end)) else { continue };
-                let mut inner = Scan::default();
-                svg.iter().for_each(|&b| inner.feed(b));
-                marks.extend(inner.marks.into_iter().filter_map(|(_, mention)| match mention {
-                    Mention::Picture(number) => Some((at, number)),
-                    Mention::Part(_) => None,
-                }));
+                let picture = *wrapped.entry(part).or_insert_with(|| {
+                    let &(start, end) = parts.get(part as usize)?;
+                    let svg = rest.get(start.max(base) - base..end.max(base) - base)?;
+                    first_picture(svg)
+                });
+                marks.extend(picture.map(|pictures| Mark { at, section, pictures }));
             }
         }
     }
     Ok(Some(marks))
+}
+
+/// The picture an SVG wraps.
+fn first_picture(svg: &[u8]) -> Option<[u32; 2]> {
+    let mut scan = Scan::default();
+    for &b in svg {
+        scan.feed(b);
+        if let Some(&(_, _, mention)) = scan.marks.first() {
+            return match mention {
+                Mention::Picture(pictures) => Some(pictures),
+                Mention::Part(_) => None,
+            };
+        }
+    }
+    None
 }
 
 /// KF8's parts (`FDST`): the first is the HTML. Empty for the older format.
@@ -126,7 +161,8 @@ fn parts(mobi: &mut Mobi) -> Vec<(usize, usize)> {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Mention {
-    Picture(u32),
+    /// The number to try first, and the one after it (0: none).
+    Picture([u32; 2]),
     Part(u32),
 }
 
@@ -138,7 +174,12 @@ struct Scan {
     tag: Option<(usize, Vec<u8>)>,
     /// Inside an element whose text isn't shown: what ends it.
     hidden: Option<&'static [u8]>,
-    marks: Vec<(usize, Mention)>,
+    /// Counts pages as the file divides them: KF8's files, page breaks.
+    section: usize,
+    /// The section whose pictures after the first are for its zoom.
+    zoomed: Option<usize>,
+    /// Where each picture is, its section, and what it names.
+    marks: Vec<(usize, usize, Mention)>,
     letters: usize,
     /// `letters` at the first and the last picture.
     first: usize,
@@ -175,7 +216,13 @@ impl Scan {
             }
             return;
         }
-        if tag.ends_with(b"/") && !matches!(name, b"img" | b"image") {
+        if matches!(name, b"html" | b"mbp:pagebreak" | b"mbp:pagebreak/") {
+            self.section += 1;
+        }
+        if tag.windows(ZOOM.len()).any(|w| w == ZOOM) {
+            self.zoomed = Some(self.section);
+        }
+        if tag.ends_with(b"/") && !matches!(name, b"img" | b"image" | b"svg:image") {
             return;
         }
         self.hidden = match name {
@@ -186,21 +233,32 @@ impl Scan {
         };
         if matches!(name, b"img" | b"image" | b"svg:image")
             && let Some(mention) = mention(&tag)
+            && self.marks.len() <= MARK_LIMIT
         {
+            let begun = self.marks.last().is_some_and(|&(_, section, _)| section == self.section);
+            if begun && self.zoomed == Some(self.section) {
+                return;
+            }
             if self.marks.is_empty() {
                 self.first = self.letters;
             }
             self.last = self.letters;
-            self.marks.push((at, mention));
+            self.marks.push((at, self.section, mention));
         }
     }
     fn too_much_text(&self) -> bool {
         self.letters > MAX_AROUND + MAX_BETWEEN * self.marks.len().max(MIN_PAGES)
     }
     fn a_book_to_read(&self) -> bool {
-        self.too_much_text() || self.last - self.first > MAX_BETWEEN * self.marks.len()
+        let around = self.letters - (self.last - self.first);
+        self.too_much_text()
+            || around > MAX_AROUND_EACH * self.marks.len()
+            || self.last - self.first > MAX_BETWEEN * self.marks.len()
     }
 }
+
+/// Marks what a double tap zooms, in KF8.
+const ZOOM: &[u8] = b"app-amzn-magnify";
 
 /// The picture an image tag (in lower case) shows, or the part that does.
 fn mention(tag: &[u8]) -> Option<Mention> {
@@ -210,11 +268,12 @@ fn mention(tag: &[u8]) -> Option<Mention> {
         std::str::from_utf8(&digits[..end]).ok().and_then(|digits| u32::from_str_radix(digits, base).ok())
     };
     // The full-size picture over the one for old Kindles.
-    [&b"hirecindex="[..], b"recindex="]
-        .into_iter()
-        .find_map(|name| number(after(name)?.trim_ascii_start().trim_start_matches_quote(), 10))
+    let old = |name| number(after(name)?.trim_ascii_start().trim_start_matches_quote(), 10);
+    let (large, plain) = (old(b"hirecindex="), old(b" recindex="));
+    large
+        .or(plain)
         .or_else(|| number(after(b"kindle:embed:")?, 32))
-        .map(Mention::Picture)
+        .map(|best| Mention::Picture([best, plain.filter(|p| *p != best).unwrap_or(0)]))
         .or_else(|| number(after(b"kindle:flow:")?, 32).map(Mention::Part))
 }
 
@@ -286,16 +345,16 @@ mod tests {
     #[test]
     fn image_tags_name_their_picture() {
         let cases = [
-            (r#"<img recindex="00012"/>"#, Some(Mention::Picture(12))),
-            (r#"<IMG height="5" recindex='00012' hirecindex="00013">"#, Some(Mention::Picture(13))),
-            (r#"<img src="kindle:embed:0010?mime=image/jpg"/>"#, Some(Mention::Picture(32))),
-            (r#"<image xlink:href="kindle:embed:001V?mime=image/jpg"/>"#, Some(Mention::Picture(63))),
+            (r#"<img recindex="00012"/>"#, Some(Mention::Picture([12, 0]))),
+            (r#"<IMG height="5" recindex='00012' hirecindex="00013">"#, Some(Mention::Picture([13, 12]))),
+            (r#"<img src="kindle:embed:0010?mime=image/jpg"/>"#, Some(Mention::Picture([32, 0]))),
+            (r#"<image xlink:href="kindle:embed:001V?mime=image/jpg"/>"#, Some(Mention::Picture([63, 0]))),
             (r#"<img src="kindle:flow:0002?mime=image/svg+xml"/>"#, Some(Mention::Part(2))),
             (r#"<img src="x.jpg"/>"#, None),
             (r#"<div style="kindle:embed:0001">"#, None),
         ];
         for (html, expected) in cases {
-            assert_eq!(scan(html).marks.first().map(|&(_, m)| m), expected, "{html}");
+            assert_eq!(scan(html).marks.first().map(|&(_, _, m)| m), expected, "{html}");
         }
     }
 
@@ -308,6 +367,27 @@ mod tests {
         assert!(!scan(&format!("<p>{}</p>{}", "credits ".repeat(100), pages(""))).a_book_to_read(), "credits before");
         assert!(scan(&pages("<p>The boat sailed at dawn.</p>")).a_book_to_read(), "a picture book for children");
         assert!(scan(&format!("<p>{}</p>{}", "novel ".repeat(1000), pages(""))).a_book_to_read(), "a novel");
+        assert!(
+            scan(&format!("<p>{}</p>{}", "article ".repeat(200), picture.repeat(5))).a_book_to_read(),
+            "an article"
+        );
         assert_eq!(scan(&format!("{head}x")).letters, 1);
+    }
+
+    #[test]
+    fn a_zoomed_page_is_one_page_and_a_repeated_one_is_two() {
+        let picture = |n: u32| format!(r#"<img src="kindle:embed:000{n}?mime=image/jpg"/>"#);
+        let sections = |html: &str| scan(html).marks.iter().map(|&(_, section, _)| section).collect::<Vec<_>>();
+        let zoomed = format!(r#"<html><p>{}</p><a class="app-amzn-magnify"></a>{}"#, picture(1), picture(2));
+        assert_eq!(sections(&zoomed.repeat(2)), [1, 2], "a larger picture for the zoom");
+        let spread = format!("<html>{}{}", picture(1), picture(2));
+        assert_eq!(sections(&spread.repeat(2)), [1, 1, 2, 2], "two pictures on a page");
+        assert_eq!(sections(&format!("{}<mbp:pagebreak/>{}", picture(1), picture(1))), [0, 1], "a page twice");
+    }
+
+    #[test]
+    fn mentions_stop_at_a_limit() {
+        let marks = scan(&r#"<img recindex="1"/>"#.repeat(MARK_LIMIT + 50)).marks.len();
+        assert_eq!(marks, MARK_LIMIT + 1);
     }
 }

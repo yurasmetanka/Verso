@@ -34,7 +34,7 @@ pub enum BookFormat {
 
 /// Extensions and their formats, longest first so `fb2.zip` wins over a bare
 /// `zip` (which is never a book).
-const EXTENSIONS: [(&str, BookFormat); 13] = [
+const EXTENSIONS: [(&str, BookFormat); 14] = [
     ("fb2.zip", BookFormat::Fb2),
     ("markdown", BookFormat::Markdown),
     ("epub", BookFormat::Epub),
@@ -339,7 +339,10 @@ mod tests {
         assert_eq!(BookFormat::Kfx.extension(), "kfx");
         assert_eq!(
             BookFormat::ALL_EXTENSIONS,
-            ["epub", "md", "markdown", "pdf", "cbz", "cbt", "fb2", "fbz", "fb2.zip", "txt", "mobi", "azw3", "prc", "kfx"]
+            [
+                "epub", "md", "markdown", "pdf", "cbz", "cbt", "fb2", "fbz", "fb2.zip", "txt", "mobi", "azw3", "prc",
+                "kfx"
+            ]
         );
         let mut listed: Vec<_> = EXTENSIONS.iter().map(|(e, _)| *e).collect();
         listed.sort();

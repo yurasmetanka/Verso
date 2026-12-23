@@ -390,6 +390,11 @@ pub fn position(page: usize, part: usize) -> Position {
     Position(if part == 0 { format!("pdf:{page}") } else { format!("pdf:{page}.{part}") })
 }
 
+/// The page `progress` (of 10000) into a book whose last page is `last`.
+pub fn page_at_progress(progress: u32, last: usize) -> usize {
+    (progress.min(10_000) as usize * last + 5000) / 10_000
+}
+
 /// The page and part of a PDF position.
 pub fn parse_position(p: &Position) -> Option<(usize, usize)> {
     let rest = p.0.strip_prefix("pdf:")?;
@@ -2406,6 +2411,13 @@ mod tests {
         flip_rgb(&mut fast);
         apply_table(&mut slow, 4, &table);
         assert_eq!(fast, slow);
+    }
+
+    #[test]
+    fn progress_gives_the_nearest_page() {
+        let pages = [0, 4999, 5000, 10_000, 20_000].map(|progress| page_at_progress(progress, 9));
+        assert_eq!(pages, [0, 4, 5, 9, 9]);
+        assert_eq!(page_at_progress(5000, 0), 0);
     }
 
     /// A picture book's pages come from inside the MOBI, in the text's order.

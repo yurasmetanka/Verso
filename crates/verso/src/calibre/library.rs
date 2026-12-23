@@ -274,7 +274,9 @@ impl Device for LibraryDevice {
 
     fn extensions(&self) -> Vec<String> {
         let text = self.store.settings().text_files().show;
-        let formats = BookFormat::ALL_EXTENSIONS.iter().filter(|ext| text || **ext != "txt");
+        // Not AZW3: calibre would send one it can convert to EPUB, and only
+        // picture books open.
+        let formats = BookFormat::ALL_EXTENSIONS.iter().filter(|ext| **ext != "azw3" && (text || **ext != "txt"));
         formats.map(|ext| (*ext).to_owned()).collect()
     }
 
