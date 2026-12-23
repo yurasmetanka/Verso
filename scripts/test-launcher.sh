@@ -1953,6 +1953,48 @@ runs_are "0.1.0 0.1.0"
 ui_is_back "after the second launch"
 visit_is_over
 
+begin "Amazon book: Verso started by hand while it's still opening"
+book_ready ""
+launch &
+launch_pid=$!
+wait_for grep -qs opening "${W}/tmp/verso-amazon-visit" || fail "the book was never asked for"
+launch
+runs_are "0.1.0"
+# It never opens, so the first launcher brings Verso back, once.
+wait "${launch_pid}"
+runs_are "0.1.0 0.1.0"
+came_back_with "reopen amazon-failed"
+ui_is_back "after a second start"
+visit_is_over
+
+begin "Amazon book: never opens, and Settings was opened meanwhile"
+book_ready ""
+launch &
+launch_pid=$!
+wait_for grep -qs opening "${W}/tmp/verso-amazon-visit" || fail "the book was never asked for"
+echo KPP_SETTINGS >"${W}/activeView"
+wait "${launch_pid}"
+runs_are "0.1.0"
+ui_is_back "under Settings"
+visit_is_over
+
+begin "Amazon book: Settings announced before its view changes"
+book_ready ":"
+open_in_background
+scene_now 'echo KPP_HOME >activeView
+event appActivating 0 "${main}"
+short
+echo KPP_SETTINGS >activeView
+echo com.lab126.KPPMainApp >activeApp
+event appActivating 1 "${main}"
+short; short; short'
+runs_are "0.1.0"
+scene_now 'echo KPP_HOME >activeView
+event historyChange 0 "view=KPP_HOME"'
+wait "${launch_pid}"
+runs_are "0.1.0 0.1.0"
+visit_is_over
+
 begin "Amazon book: the listener goes away"
 book_ready ":"
 open_in_background

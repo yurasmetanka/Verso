@@ -20,6 +20,9 @@ if "-separator" in args:
     separator = args[at + 1]
     del args[at : at + 2]
 db, sql = args
+if not readonly and sql.lstrip().upper().startswith("SELECT"):
+    # Tests write their catalog with this; Verso only ever reads one.
+    sys.exit("fake-sqlite3.py: Verso must open the catalog with -readonly")
 
 busy = pathlib.Path(db + ".busy")
 if busy.exists() and int(busy.read_text()) > 0:

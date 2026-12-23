@@ -129,8 +129,14 @@ fi
 # From here this launch goes ahead or the Kindle UI stays: either way no other
 # launcher may bring Verso up when a book is closed.
 if [ -f "${VISIT}" ]; then
-    visitor="" listener=""
-    read -r visitor listener 2>/dev/null <"${VISIT}"
+    visitor="" listener="" stage=""
+    read -r visitor listener stage 2>/dev/null <"${VISIT}"
+    # The book is on its way and would open over Verso. If it doesn't open,
+    # that launcher starts Verso itself, OPEN_TIMEOUT seconds on at the latest.
+    if [ "${stage}" = opening ] && launcher_alive "${visitor}"; then
+        log "an Amazon book is opening; not starting Verso over it"
+        exit 0
+    fi
     # First, so a launcher that can't take the signal yet sees it too.
     rm -f "${VISIT}"
     launcher_alive "${visitor}" && kill "${visitor}" 2>/dev/null
@@ -645,6 +651,20 @@ at_home() {
     return 1
 }
 
+# The main app has said it is coming (appActivating): waits up to 3 s until it
+# is in front, and then a moment more, as documents/Verso.sh does, so awesome
+# isn't paused halfway through the change. Before that its view may still be
+# the one from before the book, too.
+main_app_arrives() {
+    n=0
+    until [ "$(appmgrd activeApp)" = "${MAIN_APP}" ]; do
+        [ "${n}" -lt 30 ] || return 1
+        usleep 100000 2>/dev/null || sleep 0.1 2>/dev/null || sleep 1
+        n=$((n + 1))
+    done
+    usleep 200000 2>/dev/null || sleep 0.2 2>/dev/null || sleep 1
+}
+
 # Ends the visit and this launcher, leaving the Kindle UI as it is.
 end_visit() {
     log "Amazon book: $1; staying in the Kindle UI"
@@ -664,6 +684,8 @@ return_to_verso() {
     [ -f "${APP_DIR}/verso.sh" ] || end_visit "Verso's files can't be reached"
     visiting || end_visit "another launch took over"
     rm -f "${VISIT}"
+    # Still ignored since restore, and the next launch couldn't trap it.
+    trap - HUP
     exec "${VERSO_LAUNCHER_SHELL:-/bin/sh}" "${APP_DIR}/verso.sh" amazon
 }
 
@@ -689,10 +711,17 @@ visit_book() {
         down=""
         for job in ${READING_JOBS}; do
             [ -f "${UPSTART_DIR}/${job}.conf" ] || continue
-            case "$(job_state "${job}")" in
-                *" start/running"*) ;;
-                *) down="${down} ${job}" ;;
+            state="$(job_state "${job}")"
+            case "${state}" in
+                *" start/running"*) continue ;;
+                # Still stopping when restore asked for it, so it stayed down.
+                *" stop/waiting"*)
+                    case " ${STOPPED_JOBS} " in
+                        *" ${job} "*) start -n "${job}" >/dev/null 2>&1 ;;
+                    esac
+                    ;;
             esac
+            down="${down} ${job}"
         done
         [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] || down="${down} Home"
         [ -n "${down}" ] && [ "${i}" -lt 10 ] || break
@@ -715,7 +744,7 @@ visit_book() {
     LISTENER=$!
     exec 6>&-
     visiting || end_visit "another launch took over"
-    echo "$$ ${LISTENER}" >"${VISIT}"
+    echo "$$ ${LISTENER} opening" >"${VISIT}"
 
     # The result says little: only the reader being in front counts, and Home
     # being out of view, or its events from just before would end the visit.
@@ -733,23 +762,26 @@ visit_book() {
             esac
             [ "${app}" != "${READER_APP}" ] || end_visit "open after ${i}s, but with Home still in view"
             [ "${app}" = "${MAIN_APP}" ] || end_visit "not open after ${i}s, and another app is in front"
+            at_home || end_visit "not open after ${i}s, and Home isn't in view"
             : >"${AMAZON_FAILED}"
             return_to_verso "not open after ${i}s"
         fi
         sleep 1
         i=$((i + 1))
     done
+    visiting || end_visit "another launch took over"
+    echo "$$ ${LISTENER}" >"${VISIT}"
     log "Amazon book: open after ${i}s"
 
     # Events are only a reason to look: what is in front now decides, so old
     # ones do no harm. The main app announces itself (appActivating) about a
-    # second before it is in front; its view is enough then, and going at once
-    # keeps the flash of Home short. Settings, the store, menus, dialogs and
-    # sleep are none of these. Events can hold the book's path: never logged.
+    # second before it is in front. Settings, the store, menus, dialogs and
+    # sleep are no reason to come back. Events can hold the book's path: never
+    # logged.
     while read -r event <&4; do
         visiting || end_visit "another launch took over"
         case "${event}" in
-            *appActivating*"${MAIN_APP}"*) ;;
+            *appActivating*"${MAIN_APP}"*) main_app_arrives || continue ;;
             *) [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] || continue ;;
         esac
         at_home && return_to_verso "closed"
@@ -935,6 +967,7 @@ run_loop
 if [ "${RC}" = "${EXIT_AMAZON_BOOK}" ] && [ "$0" = "${SELF}" ] && read_request; then
     cd / || exit 1
     echo $$ >"${VISIT}"
+    STOPPED_JOBS="$(tr '\n' ' ' 2>/dev/null <"${SERVICES_MARKER}")"
     restore book
     visit_book
 fi

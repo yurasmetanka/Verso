@@ -23,6 +23,8 @@ pub fn take_failed(dir: &Path) -> bool {
 /// Verso isn't leaving after all.
 pub(super) fn forget_request(dir: &Path) {
     let _ = std::fs::remove_file(dir.join(REQUEST));
+    // The note for the way back goes too, or a later restart would follow it.
+    let _ = std::fs::remove_file(dir.join(resume::MARKER));
 }
 
 impl Books {
