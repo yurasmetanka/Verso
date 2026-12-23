@@ -444,7 +444,7 @@ footer a { color: inherit; }
           <!-- No accept filter: phones grey out extensions they have no file type for (.fb2). queueFiles checks names. -->
           <input type="file" id="book-input" multiple hidden>
         </div>
-        <p class="drop-hint" data-i18n="web-books-formats">Accepts .epub, .pdf, .fb2, .fbz, .fb2.zip, .mobi, .prc, .cbz, .cbt, .md, .markdown, and .txt files.</p>
+        <p class="drop-hint" data-i18n="web-books-formats">Accepts .epub, .pdf, .fb2, .fbz, .fb2.zip, .mobi, .azw3, .prc, .cbz, .cbt, .md, .markdown, and .txt files.</p>
         <div class="drop-dest">
           <label for="book-folder" data-i18n="web-save-to">Save to:</label>
           <select id="book-folder"></select>
@@ -2378,7 +2378,7 @@ function bookFormat(name) {
   if (lower.endsWith(".fbz") || lower.endsWith(".fb2.zip")) return "fbz";
   if (lower.endsWith(".md") || lower.endsWith(".markdown")) return "markdown";
   if (lower.endsWith(".txt")) return "txt";
-  if (lower.endsWith(".mobi") || lower.endsWith(".prc")) return "mobi";
+  if (lower.endsWith(".mobi") || lower.endsWith(".azw3") || lower.endsWith(".prc")) return "mobi";
   return null;
 }
 

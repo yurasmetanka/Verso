@@ -1021,6 +1021,7 @@ impl Document for CreDocument {
                     language: self.prop(c"language"),
                     publisher_fonts: false,
                     page_progression: None,
+                    comic: false,
                 };
                 self.metadata.insert(m).clone()
             }

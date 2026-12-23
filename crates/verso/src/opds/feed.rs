@@ -270,10 +270,12 @@ pub(crate) fn format_from_href(href: &str) -> Option<BookFormat> {
     // still an extension separator, and decoding byte-wise would
     // mangle anything non-ASCII on the way through.
     let decoded = percent_encoding::percent_decode_str(name).decode_utf8_lossy();
-    BookFormat::from_path(Path::new(&*decoded))
+    let path = Path::new(&*decoded);
+    BookFormat::from_path(path).filter(|_| !crate::library::format::is_azw3(path))
 }
 
-/// Mobipocket's MIME type also covers AZW3 (KF8), which Verso can't open, so
+/// Mobipocket's MIME type also covers AZW3 (KF8), of which Verso opens only
+/// picture books, and a catalogue doesn't say which those are. So
 /// the href must say MOBI: its extension, or a path segment of its own
 /// (calibre's `/get/mobi/12/library`, calibre-web's `/download/12/mobi/`).
 fn mobi_from_href(href: &str) -> Option<BookFormat> {
