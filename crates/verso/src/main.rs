@@ -591,7 +591,7 @@ fn run() -> Result<i32> {
         let updates = app.frame();
         let frame_us = frame_started.elapsed().as_micros();
         // Taken every frame, so a swipe never outlives the frame that asked.
-        let swipe = app.take_swipe();
+        let swipe = app.take_swipe(&updates);
         if !updates.is_empty() {
             platform.set_next_swipe(swipe);
             let t = Instant::now();

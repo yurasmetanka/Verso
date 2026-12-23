@@ -466,8 +466,8 @@ impl Swipe {
         self.next = swipe;
     }
     /// Plans one `present` of `updates` at `now`, spending the request.
-    /// Only the full-screen `Page` update swipes, of a light frame or a dark
-    /// one under engaged driver night mode (`dark` is the frame's rendering).
+    /// Only the full-screen update swipes: `Page`, of a light frame or a dark
+    /// one, or a light flash (asked for with `Settings::swipe_flashes`). Dark means under engaged driver night mode (`dark` is the frame's rendering).
     /// A software-flipped dark frame would get light waveforms. Under driver
     /// night mode the display sends the swipe as KOReader does (GLKW16, full);
     /// the PW6 doesn't animate it, other models may. A turn
@@ -489,8 +489,10 @@ impl Swipe {
         {
             return None;
         }
-        let update =
-            updates.iter().position(|u| u.mode == RefreshMode::Page && u.rect.intersect(&bounds) == Some(bounds))?;
+        let update = updates.iter().position(|u| {
+            let swipes = u.mode == RefreshMode::Page || dark.is_none() && u.mode >= RefreshMode::Clean;
+            swipes && u.rect.intersect(&bounds) == Some(bounds)
+        })?;
         let dir = panel_swipe(turn, orientation);
         Some(SwipePlan { update, dir, set_first: self.set != Some(dir) })
     }
@@ -565,8 +567,8 @@ mod tests {
         );
         let half = Update { rect: Rect::new(0, 0, 600, 400), ..page };
         for (updates, dark) in [
-            (vec![Update { mode: RefreshMode::Full, ..page }], None),
-            (vec![Update { mode: RefreshMode::Clean, ..page }], None),
+            (vec![Update { mode: RefreshMode::Full, ..page }], Some(DriverNight)),
+            (vec![Update { mode: RefreshMode::Fast, ..page }], None),
             (vec![half, bar], None),
             (vec![page], Some(Eclipse)),
             (vec![page], Some(Light)),
@@ -577,6 +579,10 @@ mod tests {
         }
         swipe.request(forward);
         assert!(swipe.plan(&[page], screen, Some(DriverNight), portrait, later()).is_some(), "driver night mode");
+        for mode in [RefreshMode::Clean, RefreshMode::Full] {
+            swipe.request(forward);
+            assert!(swipe.plan(&[Update { mode, ..page }], screen, None, portrait, later()).is_some(), "a light flash");
+        }
         // A turn while the last swipe plays doesn't swipe.
         swipe.request(forward);
         let now = later();

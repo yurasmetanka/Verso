@@ -560,13 +560,14 @@ impl Reader {
                 self.refresh.fast_turn(chapter_start, cx.now)
             } else if fast {
                 self.refresh.calm_turn(chapter_start, cx.now)
-            } else if animated && page.images && !within_page && !cx.dark {
-                self.refresh.picture_turn(chapter_start, cx.now)
             } else {
-                self.refresh.turn(page.images && !within_page, chapter_start, cx.dark, cx.now)
+                // A light page with pictures swipes in as text does: Book pages
+                // says how often it flashes.
+                let picture = page.images && !within_page && (!animated || cx.dark);
+                self.refresh.turn(picture, chapter_start, cx.dark, cx.now)
             };
-            // Only a plain turn: flashes stay as they are.
-            if mode == RefreshMode::Page
+            // A flash stays as it is, unless it is to swipe too.
+            if (mode == RefreshMode::Page || self.settings.swipe_flashes && !cx.dark)
                 && animated
                 && let Some(dir) = self.turn_direction
             {
