@@ -67,6 +67,25 @@ fn metadata_covers_and_samples_come_from_the_file_and_its_sdr_folder() -> Result
     Ok(())
 }
 
+/// A big KFX is told apart by its index and its end, not by reading it whole.
+#[test]
+fn the_middle_of_a_big_book_is_not_read_to_identify_it() -> Result<()> {
+    use std::os::unix::fs::FileExt;
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("big.kfx");
+    std::fs::copy(fixture("lantern.kfx"), &path)?;
+    let file = std::fs::File::options().write(true).open(&path)?;
+    const SIZE: u64 = 5 << 20;
+    file.set_len(SIZE)?;
+    let identity = || Opened::new(&path)?.identity();
+    let first = identity()?;
+    file.write_all_at(b"x", SIZE / 2)?;
+    assert_eq!(identity()?, first);
+    file.write_all_at(b"x", SIZE - 1)?;
+    assert_ne!(identity()?, first);
+    Ok(())
+}
+
 #[test]
 fn every_way_a_book_holds_text_reaches_the_page() -> Result<()> {
     let book = translated(&fixture("lantern.kfx"))?;

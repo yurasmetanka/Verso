@@ -445,10 +445,13 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   orientation rebuilds via `RelayoutState::book_generation`) and request ID so
   stale replies are always dropped.
 - **KFX is translated, not parsed by crengine:** `library/kfx` turns the book
-  into an EPUB that exists only in memory (`verso_cre_load_stream`), its `.cr3`
-  named by the KFX files' size and CRC. Raise `TRANSLATION` when the output
-  changes, or saved layouts and new ones disagree. `Book.sdr` can hold parts of
-  a `Book.kfx`, so whatever moves or deletes one handles both (`library/files.rs`).
+  into an EPUB that exists only in memory (`verso_cre_load_stream`). Raise
+  `TRANSLATION` when the output changes, or saved layouts and new ones disagree.
+  `Book.sdr` can hold parts of a `Book.kfx`, so whatever moves or deletes one
+  handles both (`library/files.rs`).
+- **No open reads a whole big book:** a `.cr3` is named by the file's size and a
+  CRC, which over 4 MB covers only the file's ends (`versoFileCrc`,
+  `Kfx::fingerprint`). Formats without an index there (FB2, TXT) are read whole.
 - **Screens vs crengine pages:** the `verso_cre` interface counts screens.
   With two pages in landscape a screen is two crengine pages (the shim's
   `screen_range` spans both), so every page number, range and search slice
