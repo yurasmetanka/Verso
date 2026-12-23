@@ -43,7 +43,7 @@ fn empty_rule_nested_hidden_sidecars_and_other_formats() -> Result<()> {
     // other files doesn't.
     let kindle = root.with_extension("kindle");
     std::fs::create_dir_all(kindle.join("Text"))?;
-    std::fs::write(kindle.join("book.azw3"), b"kindle")?;
+    std::fs::write(kindle.join("book.azw"), b"kindle")?;
     std::fs::write(kindle.join("Text/notes.docx"), b"text")?;
     let other_files = library(&kindle).index;
     std::fs::remove_dir_all(&kindle)?;

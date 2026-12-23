@@ -554,7 +554,6 @@ folder-picker-title = Добавить папку
 folder-open-error = Не удалось открыть эту папку.
 folder-up-to = Наверх: { $folder }
 folder-no-subfolders = Нет подпапок
-folder-choice-no-books = На этом { $device } пока нет книг. Verso открывает EPUB, PDF, FB2, TXT, комиксы и Markdown, но не AZW3, KFX или MOBI. Передайте книги по Wi-Fi с компьютера.
 folder-choice-loose-cap = Более 1000 книг в корне { $device } вне папок — Verso там не ищет. Переместите их в папку по USB или через «Файлы» в передаче по Wi-Fi.
 folder-choice-loose =
     { $count ->
@@ -2052,7 +2051,6 @@ web-book-download-title = Скачать { $name }
 web-book-finished-title = Прочитана { $date }
 web-book-invalid-header = { $name }: этот файл не является корректным { $format }. Для других файлов используйте вкладку «Файлы».
 web-book-new = новая
-web-book-unsupported = { $name }: здесь можно добавлять только книги EPUB, PDF, FB2, комиксы (CBZ, CBT), Markdown и текст (TXT). Для других файлов используйте вкладку «Файлы».
 web-book-word = книгу
 web-books-drop = Перетащите книги сюда или
 web-books-empty = В библиотеке пока нет книг.

@@ -1,5 +1,5 @@
-//! Format checks for the book test: EPUBs without a mimetype, FB2 and TXT, and
-//! Markdown.
+//! Format checks for the book test: EPUBs without a mimetype, MOBI, FB2 and
+//! TXT, and Markdown.
 
 use super::*;
 
@@ -30,6 +30,79 @@ pub(super) fn missing_mimetype_checks(engine: &CreEngine, layout: &Layout, book:
     assert!(!doc.toc().unwrap().is_empty());
     drop(doc);
     let _ = std::fs::remove_file(&path);
+}
+
+/// MOBI through crengine: contents from its index, links by byte offset,
+/// pictures (also a JPEG starting with Exif), text in the header's codepage,
+/// search, highlights, positions and the cache; a kind it can't read never
+/// gets to it.
+pub(super) fn mobi_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::path::Path) -> Result<()> {
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let second = std::time::Duration::from_secs(1);
+    let path = fixtures.join("harbour.mobi");
+    let mut doc = engine.open(&path, layout, None)?;
+    assert_eq!(doc.metadata().title, "A Harbour Tale & Other Boats");
+    let toc: Vec<_> = doc.toc()?.into_iter().map(|e| (e.level, e.title, e.page)).collect();
+    let titles: Vec<_> = toc.iter().map(|(level, title, _)| (*level, title.as_str())).collect();
+    assert_eq!(titles, [(1, "The First Boat"), (1, "The Lantern Room"), (2, "A Letter")]);
+    let lantern = toc[1].2;
+    doc.go_to_page(0);
+    let (id, _) = doc.page_links(0)[0];
+    let link = doc.link(0, id)?.expect("a filepos link leads somewhere");
+    doc.go_to_position(&link.target)?;
+    assert_eq!(doc.current_page(), lantern, "the link and the contents agree");
+    assert_eq!(doc.page_images(lantern).len(), 1, "the chapter's Exif JPEG");
+    let picture = doc.image(lantern, 0, crate::gfx::ColorMode::Gray8)?;
+    assert_eq!((picture.width, picture.height), (160, 96));
+    // Two bytes per dash, some split between records, none lost to or
+    // followed by the bytes trailing a record.
+    assert_eq!(search_all(&mut doc, "café opened — quietly", second).0.len(), 120);
+    let hits = search_all(&mut doc, "zephyrine", second).0;
+    assert_eq!((hits.len(), hits[0].page), (1, lantern));
+    doc.annotation_clear();
+    assert!(doc.annotation_check(&hits[0].range, "zephyrine")?);
+    doc.annotation_keep(0, true)?;
+    doc.annotation_finish(1);
+    assert_eq!(doc.annotation_page(lantern).len(), 1, "a highlight is painted");
+    let last = doc.page_count() - 1;
+    doc.go_to_page(last);
+    let ending = doc.page_opening(10_000)?.text;
+    assert!(ending.ends_with("It ends here."), "{ending:?}");
+
+    doc.go_to_page(5);
+    let position = doc.position()?;
+    let count = doc.page_count();
+    drop(doc);
+    let cached = || {
+        let names = std::fs::read_dir(cache_dir).unwrap().map(|e| e.unwrap().file_name());
+        names.filter(|n| n.to_string_lossy().starts_with("harbour.mobi.")).count()
+    };
+    assert_eq!(cached(), 1);
+    let mut doc = engine.open(&path, layout, None)?;
+    assert!(doc.stats.layout_cached);
+    doc.go_to_position(&position)?;
+    assert_eq!((doc.current_page(), doc.position()?, doc.page_count()), (5, position, count));
+    assert_eq!(doc.toc()?.into_iter().map(|e| (e.level, e.title, e.page)).collect::<Vec<_>>(), toc);
+    let hits = search_all(&mut doc, "zephyrine", second).0;
+    assert_eq!(doc.page_images(hits[0].page).len(), 1, "pictures come back with the cache");
+    drop(doc);
+
+    // Plain ASCII for longer than an encoding guess reads, then windows-1252.
+    let mut old = engine.open(&fixtures.join("old.prc"), layout, None)?;
+    assert_eq!(old.metadata().title, "Le Port endormi à l’aube");
+    assert_eq!(search_all(&mut old, "jusqu’à la jetée — et l’œuvre", second).0.len(), 1);
+    assert_eq!(old.toc()?.into_iter().map(|e| e.title).collect::<Vec<_>>(), ["Le Port", "La Marée"]);
+    drop(old);
+
+    let mut protected = std::fs::read(&path)?;
+    let head = u32::from_be_bytes(protected[78..82].try_into()?) as usize;
+    protected[head + 13] = 2;
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("protected.mobi");
+    std::fs::write(&path, protected)?;
+    let refused = engine.open(&path, layout, None).err().expect("DRM is refused");
+    assert_eq!(refused.to_string(), crate::library::epub::DRM_MESSAGE);
+    Ok(())
 }
 
 /// FB2 (plain and zipped) and TXT open through crengine: contents from

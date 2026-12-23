@@ -97,11 +97,13 @@ impl Reader {
             _ => {}
         }
     }
-    /// A book of text, a PDF or a comic (a PDF opened from a comic file).
+    /// A book of text, a PDF or a comic (a PDF opened from a comic file or a
+    /// picture book).
     pub(super) fn kind(&self) -> BookKind {
         let comic = || {
-            self.book_path.as_deref().and_then(crate::library::format::BookFormat::from_path)
-                == Some(crate::library::format::BookFormat::Comic)
+            self.metadata.comic
+                || self.book_path.as_deref().and_then(crate::library::format::BookFormat::from_path)
+                    == Some(crate::library::format::BookFormat::Comic)
         };
         match &self.pdf {
             None => BookKind::Text,

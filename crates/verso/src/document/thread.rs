@@ -1061,8 +1061,21 @@ impl EngineLoop {
         self.prelayout.before_open(&self.engine);
         self.dimensions = (layout.width, layout.height);
         let format = BookFormat::from_path(&path);
-        let mut book = if matches!(format, Some(BookFormat::Pdf | BookFormat::Comic)) {
-            let near = pdf::parse_position(position).map_or(0, |(page, _)| page);
+        let near = pdf::parse_position(position).map_or(0, |(page, _)| page);
+        let started = Instant::now();
+        // A damaged file has no album; the engine says what's wrong with it.
+        let album = (format == Some(BookFormat::Mobi)).then(|| crate::library::mobi::album(&path)).and_then(|album| {
+            album.unwrap_or_else(|e| {
+                log::info!("not read as a picture book: {e:#}");
+                None
+            })
+        });
+        let is_album = album.is_some();
+        let mut book = if let Some(album) = album {
+            let d = PdfDocument::open_album(&path, album, self.dimensions, self.dpi, page, pdf, near)?;
+            log::info!("opened a picture book in {:?}", started.elapsed());
+            Book::Pdf(Box::new(d))
+        } else if matches!(format, Some(BookFormat::Pdf | BookFormat::Comic)) {
             Book::Pdf(Box::new(PdfDocument::open(&path, self.dimensions, self.dpi, page, pdf, near)?))
         } else {
             if format == Some(BookFormat::Epub) {
@@ -1077,7 +1090,12 @@ impl EngineLoop {
             Book::Cre(d)
         };
         let mut lost = false;
-        if !position.0.is_empty()
+        // A place from when crengine opened this picture book: as far in.
+        let from_text = is_album && !position.0.is_empty() && pdf::parse_position(position).is_none();
+        if from_text {
+            let last = book.doc().page_count().saturating_sub(1);
+            book.doc().go_to_page(pdf::page_at_progress(progress, last));
+        } else if !position.0.is_empty()
             && let Err(e) = book.doc().go_to_position(position)
         {
             log::warn!("{e}");

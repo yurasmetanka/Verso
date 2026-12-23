@@ -134,7 +134,7 @@ impl Reader {
             } if generation == self.cache.generation => {
                 // A comic's direction, when the library didn't carry it
                 // (the view's override still wins in `is_rtl`).
-                if self.kind() == BookKind::Comic && metadata.page_progression.is_some() {
+                if metadata.comic && metadata.page_progression.is_some() {
                     self.comic_progression = metadata.page_progression;
                 }
                 self.metadata = metadata;

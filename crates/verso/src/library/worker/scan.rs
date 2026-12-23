@@ -282,7 +282,11 @@ pub fn scan_roots(
     // than ask `BookFormat` for the folder again.
     let read = |path: &Path| if is_store(path) { epub::read(path) } else { read_metadata(path) };
     // Readable store books show; the others stay hidden in the index.
-    let shows = |book: &Book| !is_store(&book.path) || (!book.drm_protected && book.error.is_none());
+    // A protected AZW3 is Amazon's, not one to list as a book that won't open.
+    let shows = |book: &Book| {
+        (!is_store(&book.path) || (!book.drm_protected && book.error.is_none()))
+            && !(book.drm_protected && format::is_azw3(&book.path))
+    };
     paths.sort();
     paths.dedup();
     log::info!(
@@ -442,8 +446,10 @@ pub fn scan_roots(
     empty_folders.dedup();
     // New store books went through identity assignment like any book, but
     // show only once read: a protected or partly downloaded one must never
-    // flash in, nor its UUID filename stand in for a title.
-    for book in books.iter_mut().filter(|b| b.metadata_pending && is_store(&b.path)) {
+    // flash in, nor its UUID filename stand in for a title. An AZW3 may be
+    // protected too.
+    let waits = |b: &Book| is_store(&b.path) || format::is_azw3(&b.path);
+    for book in books.iter_mut().filter(|b| b.metadata_pending && waits(b)) {
         book.available = false;
     }
     let mut index = LibraryIndex { books, empty_folders, ..LibraryIndex::default() };
@@ -469,7 +475,7 @@ pub fn scan_roots(
             Err(e) => book.error = Some(format!("{e:#}")),
         }
         book.metadata_pending = false;
-        if is_store(&book.path) {
+        if is_store(&book.path) || format::is_azw3(&book.path) {
             book.available = shows(book);
         }
         if reads % 64 == 0 {

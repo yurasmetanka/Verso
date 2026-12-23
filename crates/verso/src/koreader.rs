@@ -61,10 +61,10 @@ impl Progress {
 const PAGED: [&str; 3] = ["pdf", "cbz", "cbt"];
 
 /// Formats KOReader keeps an XPointer for, by the book's last extension.
-const FLOWING: [&str; 4] = ["epub", "fb2", "fbz", "txt"];
+const FLOWING: [&str; 6] = ["epub", "fb2", "fbz", "txt", "mobi", "prc"];
 
 /// The book's `metadata.<ext>.lua` inside its `Book.sdr` sidecar, for an
-/// EPUB, FB2, TXT, PDF or comic. KOReader names both by the last extension
+/// EPUB, FB2, TXT, MOBI, PDF or comic. KOReader names both by the last extension
 /// only: `Book.fb2.zip` keeps `Book.fb2.sdr/metadata.zip.lua`. Each format
 /// keeps its own file there, so a sidecar shared by `Book.epub` and
 /// `Book.pdf` works too. None for other books (Markdown, which also keeps
@@ -469,6 +469,7 @@ mod tests {
         assert_eq!(metadata_path(&dir.join("War.fbz")), Some(dir.join("War.sdr/metadata.fbz.lua")));
         assert_eq!(metadata_path(&dir.join("War.fb2.zip")), Some(dir.join("War.fb2.sdr/metadata.zip.lua")));
         assert_eq!(metadata_path(&dir.join("Diary.txt")), Some(dir.join("Diary.sdr/metadata.txt.lua")));
+        assert_eq!(metadata_path(&dir.join("Boat.mobi")), Some(dir.join("Boat.sdr/metadata.mobi.lua")));
         assert_eq!(metadata_path(&dir.join("Notes.md")), None, "no Markdown");
         assert_eq!(metadata_path(&dir.join("Archive.zip")), None, "a bare zip isn't a book");
         // A book without a sidecar, and a plain file where the folder would be.
