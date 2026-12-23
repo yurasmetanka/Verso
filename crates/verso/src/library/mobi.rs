@@ -154,7 +154,10 @@ impl Mobi {
         let start = 16usize.saturating_add(self.header_length());
         // crengine looks for the entries there, wherever in the file that is.
         ensure!(start <= self.head.len(), DAMAGED_MESSAGE);
-        if self.u32(128) & 0x40 == 0 || !self.head.get(start..).is_some_and(|b| b.starts_with(b"EXTH")) {
+        if self.u32(128) & 0x40 == 0 {
+            return Ok(Vec::new());
+        }
+        if self.head.get(start..start + 4).context(DAMAGED_MESSAGE)? != b"EXTH" {
             return Ok(Vec::new());
         }
         let count = be32(&self.head, start + 8).context(DAMAGED_MESSAGE)?;
