@@ -398,8 +398,8 @@ impl Background {
 
         let identity_started = (Instant::now(), self.channel.waited.get());
         // Fingerprinting new additions is deferred until metadata and covers are
-        // visible. Only possible moves need it before identity assignment. Identity
-        // is persisted but not displayed, so it changes no UI publication.
+        // visible. Only possible moves need it before identity assignment. It
+        // isn't displayed, so it is published once, when all are done.
         let mut fingerprinted = 0;
         if !interrupted {
             (interrupted, fingerprinted) = self.fingerprint_books(&mut errors);
