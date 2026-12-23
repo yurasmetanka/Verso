@@ -1601,6 +1601,20 @@ const CRENGINE_FIXES: &[(&str, &str, &str)] = &[
         "                    lUInt32 n2 = buf[buf.length()-2];\n                    n = (n & 0x7F) | ((n2 & 0x7F) << 16);",
         "                    lUInt32 n2 = buf.length() > 1 ? buf[buf.length()-2] : 0;\n                    n = (n & 0x7F) | ((n2 & 0x7F) << 7);",
     ),
+    // Entries longer than the record they are in were read into a buffer of
+    // another size, and a wrong count went on past the end of the file.
+    // `library/mobi.rs` refuses such files first.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                        buf2.reset();\n                        if (recLen > 8) {",
+        "                        buf2.reset();\n                        if (recLen < 8 || recLen > (lUInt32)_records[0].size)\n                            break;\n                        if (recLen > 8) {",
+    ),
+    // A record of nothing but the bytes of a cut character read before its start.
+    (
+        "crengine/src/pdbfmt.cpp",
+        "                    for (int i=n; i>0; i--) {",
+        "                    for (int i=n; i>0 && buf.length()>0; i--) {",
+    ),
     // A copy from 0 bytes back read past the end of the output.
     (
         "crengine/src/pdbfmt.cpp",

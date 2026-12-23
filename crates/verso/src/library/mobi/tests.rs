@@ -90,6 +90,8 @@ fn books_crengine_cannot_open_are_refused_with_the_reason() -> Result<()> {
         ("a 4 GB title", changed(&[(88, max)]), DAMAGED_MESSAGE, false),
         ("4 billion EXTH entries", changed(&[(256, max)]), DAMAGED_MESSAGE, false),
         ("a 4 GB EXTH entry", changed(&[(264, max)]), DAMAGED_MESSAGE, false),
+        ("a header longer than its record", changed(&[(20, &[0, 1, 0, 0])]), DAMAGED_MESSAGE, false),
+        ("a 4 GB header", changed(&[(20, max)]), DAMAGED_MESSAGE, false),
         ("scrambled text", scrambled, DAMAGED_MESSAGE, false),
         ("half a download", whole[..whole.len() / 2].to_vec(), DAMAGED_MESSAGE, false),
         ("a cut record table", whole[..100].to_vec(), DAMAGED_MESSAGE, false),
