@@ -567,7 +567,7 @@ impl Reader {
                 self.refresh.turn(picture, chapter_start, cx.dark, cx.now)
             };
             // A flash stays as it is, unless it is to swipe too.
-            if (mode == RefreshMode::Page || self.settings.swipe_flashes && !cx.dark)
+            if (mode == RefreshMode::Page || mode >= RefreshMode::Clean && self.settings.swipe_flashes && !cx.dark)
                 && animated
                 && let Some(dir) = self.turn_direction
             {
