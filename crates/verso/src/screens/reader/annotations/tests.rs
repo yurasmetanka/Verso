@@ -770,7 +770,7 @@ fn editing_a_highlight_range_keeps_metadata_and_skips_unchanged() {
     let mut book = crate::library::selection_tests::book(1);
     book.fingerprint = "book-fp".into();
     let mut state = ready(&["first", "second"]);
-    state.service = Some(worker::Worker::new(store, book, crate::platform::Waker::new(|| {}), None));
+    state.service = Some(worker::Worker::new(store, book, crate::platform::Waker::new(|| {}), Default::default()));
     let before = Annotation {
         style: Style::Underline,
         color: Color::Blue,

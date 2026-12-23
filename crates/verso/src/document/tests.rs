@@ -17,8 +17,8 @@ use draw_checks::{
     color_draw_checks, image_scaling_checks, missing_glyph_checks, small_caps_and_blend_checks, viewer_image_checks,
 };
 use format_checks::{
-    big_file_checks, fb2_txt_checks, kfx_checks, long_style_checks, markdown_checks, missing_mimetype_checks,
-    mobi_checks, toc_checks,
+    amazon_place_checks, big_file_checks, fb2_txt_checks, kfx_checks, long_style_checks, markdown_checks,
+    missing_mimetype_checks, mobi_checks, toc_checks,
 };
 use hidden_checks::hidden_ranges_checks;
 use layout_checks::{
@@ -502,6 +502,7 @@ fn opens_draws_and_relays_out_a_book() {
     mobi_checks(&engine, &layout, &cache_dir).unwrap();
     long_style_checks(&engine, &layout).unwrap();
     kfx_checks(&engine, &layout, &cache_dir).unwrap();
+    amazon_place_checks(&engine, &layout).unwrap();
     toc_checks(&engine, &layout).unwrap();
     partial_layout_checks(&engine, &layout);
     cache_eviction_checks(&engine, &cache_dir, &layout);

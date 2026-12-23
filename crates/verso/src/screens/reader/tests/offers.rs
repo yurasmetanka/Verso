@@ -496,3 +496,66 @@ fn a_percentage_only_remote_locates_by_progress() {
     assert_eq!(sync_seen(&mut r), Some(crate::sync::Seen::of(&phone)));
     remove_store("server-percent");
 }
+
+/// A place from Amazon's reader is found by its text; *Go there* turns to its
+/// page, and it's kept as seen as Amazon wrote it.
+#[test]
+fn the_amazon_card_goes_to_the_page_its_text_is_on() {
+    use crate::amazon_place::{Found, Place, Saved, TextPlace};
+    let theme = Theme::for_dpi(150);
+    let text = TextPlace { before: 1200, text: "Itwasadark".into() };
+    let saved = |place| Saved {
+        found: Found { place, percent: 0.3 },
+        raw: Position("5000:5000".into()),
+        modified: KOREADER_AT,
+    };
+    for (place, answer) in [(Place::Text(text.clone()), Some((9, 4500))), (Place::Unknown, None)] {
+        let (mut r, commands) = opened_reader("amazon-go", &theme, false);
+        r.offer.wait_for_amazon(true);
+        assert!(r.busy(), "waiting for the I/O thread");
+        test_cx(&theme, |cx| r.amazon_checked(Ok(Some(saved(place))), cx));
+        let asked = commands.try_iter().find_map(|c| match c {
+            Command::LocateText { request, place } => Some((request, place)),
+            _ => None,
+        });
+        // With only a percentage there is nothing to ask.
+        assert_eq!(asked.as_ref().map(|(_, place)| place), answer.map(|_| &text));
+        if let Some((request, _)) = asked {
+            test_cx(&theme, |cx| r.receive(Reply::Located { request, found: answer }, cx));
+        }
+        let card = r.offer.card().expect("the card is up");
+        let page = if answer.is_some() { 9 } else { 6 };
+        assert!(card.title.starts_with(&format!("Amazon’s reader: p. {}", page + 1)), "{}", card.title);
+        let (_, go) = card.buttons();
+        tap_at(&mut r, &theme, go.center());
+        assert!(commands.try_iter().any(|c| matches!(c, Command::Page { number, .. } if number == page)));
+        r.persistence.flush().unwrap();
+        assert_eq!(r.store.book("book").amazon_seen, Some(saved(Place::Unknown).seen()));
+        drop(r);
+        remove_store("amazon-go");
+    }
+}
+
+#[test]
+fn amazons_reader_is_checked_only_when_the_setting_is_on() {
+    let (_dir, path) = crate::amazon_place::tests::read_there("harbour.mobi", ".mbs", "5000:1", 100).unwrap();
+    for on in [false, true] {
+        let name = format!("amazon-setting-{on}");
+        let (mut r, _commands) = test_reader(&name);
+        r.settings.amazon_progress = on;
+        let mut book = crate::library::selection_tests::book(1);
+        book.path = path.clone();
+        r.annotations(book, &BookState::default());
+        let mut replies = vec![];
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !replies.iter().any(|r| matches!(r, crate::annotations::worker::Reply::Loaded(_))) {
+            assert!(Instant::now() < deadline, "the I/O thread didn't load");
+            replies.extend(r.annotations.service.as_ref().unwrap().drain());
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let found = replies.iter().any(|r| matches!(r, crate::annotations::worker::Reply::Amazon(Ok(Some(_)))));
+        assert_eq!(found, on);
+        drop(r);
+        remove_store(&name);
+    }
+}

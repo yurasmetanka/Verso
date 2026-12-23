@@ -1,7 +1,7 @@
 //! Offers of a newer position from elsewhere, made on open: KOReader's
-//! sidecar (the I/O thread reads it) and progress sync's server (`verso-sync`
-//! pulls it, `server_sync` filters it). One offer at a time: when both
-//! sources have one, the newer wins and the other isn't recorded, so it can
+//! sidecar, Amazon's reader (the I/O thread reads both) and progress sync's server (`verso-sync`
+//! pulls it, `server_sync` filters it). One offer at a time: when more
+//! sources have one, the newest wins and the others aren't recorded, so they can
 //! come up on the next open. The book thread finds the page without moving
 //! the reader; a position that isn't in the book falls back to its
 //! percentage. A position on another page gets a card over the page the book
@@ -11,6 +11,7 @@
 //! The reader's side: `koreader_checked`, `offer_server`, `offer_locate`,
 //! `offer_located`, `card_visible`, `offer_answer`.
 use super::*;
+use crate::amazon_place::{Found, Place, Saved, TextPlace};
 use crate::clock::LocalDateTime;
 use crate::document::Position;
 use crate::document::thread::LocateRequest;
@@ -35,6 +36,8 @@ pub(super) fn lost(l10n: L10n) -> Cow<'static, str> {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Source {
     Koreader(Progress),
+    /// Amazon's own reader on this Kindle (`amazon_place`).
+    Amazon(Saved),
     /// With our last push's timestamp, as `server_sync::State::pulled`.
     Server(Remote, u64),
 }
@@ -45,6 +48,7 @@ impl Source {
     pub fn at(&self) -> u64 {
         match self {
             Source::Koreader(p) => p.modified,
+            Source::Amazon(saved) => saved.modified,
             Source::Server(r, _) => r.timestamp,
         }
     }
@@ -55,16 +59,31 @@ impl Source {
             _ => LocalDateTime::at(self.at()),
         }
     }
-    pub fn position(&self) -> Option<&Position> {
+    pub fn position(&self) -> Option<Position> {
         match self {
-            Source::Koreader(p) => Some(&p.position).filter(|p| !p.0.is_empty()),
-            Source::Server(r, _) => r.position.as_ref(),
+            Source::Koreader(p) => Some(p.position.clone()).filter(|p| !p.0.is_empty()),
+            Source::Amazon(saved) => match saved.found.place {
+                Place::Page(page) => Some(crate::document::pdf::position(page, 0)),
+                Place::Text(_) | Place::Unknown => None,
+            },
+            Source::Server(r, _) => r.position.clone(),
+        }
+    }
+    /// How the book thread finds the source's page.
+    fn lookup(&self) -> Lookup {
+        match (self.position(), self) {
+            (Some(position), _) => Lookup::Position(position),
+            (None, Source::Amazon(Saved { found: Found { place: Place::Text(text), .. }, .. })) => {
+                Lookup::Text(text.clone())
+            }
+            _ => Lookup::Percent,
         }
     }
     /// 0–1. KOReader's 0 means missing.
     fn percent(&self) -> Option<f64> {
         match self {
             Source::Koreader(p) => Some(p.percent).filter(|&p| p > 0.0),
+            Source::Amazon(saved) => Some(saved.found.percent),
             Source::Server(r, _) => r.percent,
         }
     }
@@ -72,6 +91,7 @@ impl Source {
     pub fn device(&self, l10n: L10n) -> Cow<'_, str> {
         match self {
             Source::Koreader(_) => Cow::Borrowed("KOReader"),
+            Source::Amazon(_) => l10n.t("offer-amazon-reader"),
             Source::Server(r, _) => device_name(r, l10n),
         }
     }
@@ -79,9 +99,19 @@ impl Source {
     fn kind(&self) -> &'static str {
         match self {
             Source::Koreader(_) => "KOReader",
+            Source::Amazon(_) => "Amazon's reader",
             Source::Server(..) => "server",
         }
     }
+}
+
+/// What to ask the book thread for a source's page.
+#[derive(Debug, PartialEq)]
+pub(super) enum Lookup {
+    Position(Position),
+    Text(TextPlace),
+    /// Nothing: the percentage tells the page.
+    Percent,
 }
 
 /// The name a server record's device goes by on the card and the pill.
@@ -104,6 +134,8 @@ pub(super) struct Check {
     seen: Option<Position>,
     /// The I/O thread is checking the sidecar.
     reading: bool,
+    /// It's looking for a place from Amazon's reader.
+    reading_amazon: bool,
     stage: Stage,
     /// The newest offer taken this open: an older one is dropped unrecorded.
     newest: u64,
@@ -151,9 +183,26 @@ impl Check {
             ..Self::default()
         }
     }
+    /// The Amazon setting is on and that check was sent to the I/O thread.
+    pub fn wait_for_amazon(&mut self, waiting: bool) {
+        self.reading_amazon = waiting;
+    }
+    /// The I/O thread's reply about Amazon's reader.
+    pub fn checked_amazon(&mut self, result: Result<Option<Saved>, String>) {
+        if !std::mem::take(&mut self.reading_amazon) {
+            return;
+        }
+        match result {
+            Err(e) => log::warn!("the place in Amazon's reader: {e}"),
+            Ok(Some(saved)) => {
+                self.offer(Source::Amazon(saved));
+            }
+            Ok(None) => {}
+        }
+    }
     /// Waiting for the I/O or the book thread.
     pub fn busy(&self) -> bool {
-        self.reading || matches!(self.stage, Stage::Found(_) | Stage::Locating(..))
+        self.reading || self.reading_amazon || matches!(self.stage, Stage::Found(_) | Stage::Locating(..))
     }
     /// The saved position is the KOReader position Verso last dealt with
     /// (imported, or taken from the card).
@@ -209,15 +258,15 @@ impl Check {
     }
     /// The book-thread query for a found position, once. A source with only
     /// a percentage has no position to look up.
-    pub fn locate(&mut self, generation: u64) -> Option<(LocateRequest, Option<Position>)> {
+    pub fn locate(&mut self, generation: u64) -> Option<(LocateRequest, Lookup)> {
         if !matches!(self.stage, Stage::Found(_)) {
             return None;
         }
         let Stage::Found(source) = std::mem::take(&mut self.stage) else { unreachable!() };
         let request = self.request(generation);
-        let position = source.position().cloned();
+        let lookup = source.lookup();
         self.stage = Stage::Locating(request, source);
-        Some((request, position))
+        Some((request, lookup))
     }
     /// A new book-thread query id, for the card's lookups and the pill's.
     pub fn request(&mut self, generation: u64) -> LocateRequest {
@@ -258,7 +307,7 @@ impl Check {
         };
         let remote = match &source {
             Source::Server(remote, _) => Some(remote),
-            Source::Koreader(_) => None,
+            Source::Koreader(_) | Source::Amazon(_) => None,
         };
         let by_progress = found.is_none();
         match found.or_else(|| source.percent().map(|p| page_by_progress(p, pages))) {
@@ -296,7 +345,7 @@ pub(super) struct Card {
     /// The source's page in layout `here.0`.
     pub page: usize,
     /// Where *Go there* jumps: the source's position, or None when it was
-    /// located by its percentage (the page then).
+    /// located by its text or percentage (the page then).
     pub jump: Option<Position>,
     /// The page the card is shown over, as (generation, number).
     pub here: (u64, usize),
@@ -347,7 +396,7 @@ impl Card {
         go.place(Rect::new(rect.right() - pad - button_w, y, button_w, t.button_h), t);
         let mut stay = Button::new(l10n.t("offer-stay-here"), ButtonKind::Secondary);
         stay.place(Rect::new(go.rect().x - t.mm(3.0) - button_w, y, button_w, t.button_h), t);
-        let jump = if by_progress { None } else { source.position().cloned() };
+        let jump = if by_progress { None } else { source.position() };
         Self { source, page, jump, here, title, detail, stay, go, rect, touch: false }
     }
     #[cfg(test)]
@@ -416,6 +465,16 @@ impl Reader {
         }
         self.offer_changed(had_card, cx);
     }
+    /// The I/O thread's check of Amazon's reader arrived.
+    pub(super) fn amazon_checked(
+        &mut self,
+        result: Result<Option<crate::amazon_place::Saved>, String>,
+        cx: &mut EventCx,
+    ) {
+        let had_card = self.offer.card().is_some();
+        self.offer.checked_amazon(result);
+        self.offer_changed(had_card, cx);
+    }
     /// A new position from the server (rules 1–3 hold): offered while the
     /// reader is still on the page it opened at, and not after a wake;
     /// otherwise it waits for the pill.
@@ -446,12 +505,12 @@ impl Reader {
             let dropped = self.offer.abandon();
             self.offer_dropped(dropped);
         } else if self.pages > 0
-            && let Some((request, position)) = self.offer.locate(self.cache.generation)
+            && let Some((request, lookup)) = self.offer.locate(self.cache.generation)
         {
-            match position {
-                Some(position) => self.worker.send(Command::Locate { request, position }),
-                // A percentage alone needs no lookup.
-                None => self.offer_located(request, None, cx),
+            match lookup {
+                Lookup::Position(position) => self.worker.send(Command::Locate { request, position }),
+                Lookup::Text(place) => self.worker.send(Command::LocateText { request, place }),
+                Lookup::Percent => self.offer_located(request, None, cx),
             }
         }
     }
@@ -499,6 +558,7 @@ impl Reader {
     fn offer_record(&mut self, source: offer::Source) {
         match source {
             offer::Source::Koreader(progress) => self.persistence.save_seen(progress.seen()),
+            offer::Source::Amazon(saved) => self.persistence.save_amazon_seen(saved.seen()),
             offer::Source::Server(remote, _) => self.record_sync_seen(&remote),
         }
     }
@@ -588,7 +648,7 @@ mod tests {
         check.shown(1, 0);
         check.shown(1, 1);
         let (request, position) = check.locate(1).unwrap();
-        assert_eq!(position.unwrap().0, "/k");
+        assert_eq!(position, Lookup::Position(Position("/k".into())));
         assert!(check.locate(1).is_none(), "asked once");
         // Another request's reply is ignored; this one's offers the card.
         let other = LocateRequest { id: request.id + 1, ..request };

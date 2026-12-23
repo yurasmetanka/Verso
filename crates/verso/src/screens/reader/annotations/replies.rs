@@ -102,6 +102,10 @@ impl State {
                 self.koreader = Some(result);
                 None
             }
+            worker::Reply::Amazon(result) => {
+                self.amazon = Some(result);
+                None
+            }
             worker::Reply::Exported(result) => {
                 // Shown in the list's status line only: a toast would cover the
                 // details buttons, and export takes well under a second.

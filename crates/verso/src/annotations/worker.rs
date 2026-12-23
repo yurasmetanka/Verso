@@ -2,7 +2,7 @@
 //! success is reported only after the durable manifest commit.
 use super::import::Preview;
 use super::*;
-use crate::{koreader, library::Book, platform::Waker};
+use crate::{amazon_place, koreader, library::Book, platform::Waker};
 use std::{
     sync::{
         Arc,
@@ -28,6 +28,15 @@ pub enum Reply {
     /// KOReader's position for the book (`koreader::check`), sent before
     /// `Loaded` when the worker was started with a check.
     Koreader(Result<Option<(koreader::OnOpen, koreader::Progress)>, String>),
+    /// The place from Amazon's reader (`amazon_place::check`), sent likewise.
+    Amazon(Result<Option<amazon_place::Saved>, String>),
+}
+/// What to look for before the book's annotations are loaded.
+#[derive(Default)]
+pub struct Checks {
+    pub koreader: Option<KoreaderCheck>,
+    /// Amazon's reader: the book's state as loaded for this open.
+    pub amazon: Option<crate::store::BookState>,
 }
 /// The KOReader check on open: the book's
 /// sidecar metadata file and its state as loaded for this open.
@@ -75,9 +84,9 @@ fn hash_file(path: &std::path::Path, stop: &AtomicBool) -> Result<Option<String>
     Ok(Some(format!("{:x}", hash.finalize())))
 }
 impl Worker {
-    /// Starts the book's I/O thread. A KOReader `check` runs first, before
-    /// the book is hashed, so its reply can arrive with the first page.
-    pub fn new(store: Store, book: Book, waker: Waker, check: Option<KoreaderCheck>) -> Self {
+    /// Starts the book's I/O thread. The `checks` run first, before
+    /// the book is hashed, so their replies can arrive with the first page.
+    pub fn new(store: Store, book: Book, waker: Waker, checks: Checks) -> Self {
         let (tx, commands) = mpsc::channel();
         let (results, rx) = mpsc::channel();
         let mut b = book.clone();
@@ -92,7 +101,7 @@ impl Worker {
                     let _ = results.send(r);
                     waker.wake();
                 };
-                if let Some(check) = check {
+                if let Some(check) = checks.koreader {
                     let started = std::time::Instant::now();
                     let result = koreader::check(&check.path, &check.state, &|| stopping.load(Ordering::Relaxed))
                         .map_err(|e| format!("{e:#}"));
@@ -103,6 +112,20 @@ impl Worker {
                     );
                     if !stopping.load(Ordering::Relaxed) {
                         send(Reply::Koreader(result));
+                    }
+                }
+                if let Some(state) = checks.amazon {
+                    let started = std::time::Instant::now();
+                    let result = amazon_place::check(&b.path, &state, &|| stopping.load(Ordering::Relaxed))
+                        .map_err(|e| format!("{e:#}"));
+                    // Never the place itself, which says what was read.
+                    log::info!(
+                        "Amazon's reader check: found={:?} elapsed_us={}",
+                        result.as_ref().map(|r| r.is_some()),
+                        started.elapsed().as_micros()
+                    );
+                    if !stopping.load(Ordering::Relaxed) {
+                        send(Reply::Amazon(result));
                     }
                 }
                 let loaded = (|| -> Result<_> {
@@ -231,7 +254,7 @@ mod tests {
             &source,
             "return { annotations = { { drawer='lighten', pos0='/a', pos1='/b', text='Quote' } } }",
         )?;
-        let worker = Worker::new(store.clone(), book, Waker::new(|| {}), None);
+        let worker = Worker::new(store.clone(), book, Waker::new(|| {}), Checks::default());
         // A barrier that, unlike flush(), doesn't cancel the queued preview.
         let barrier = || {
             let (tx, rx) = mpsc::channel();
@@ -268,7 +291,7 @@ mod tests {
         let real_fp = crate::library::worker::fingerprint_for_test(&path)?;
 
         let load_fp = |book: Book| -> Result<String> {
-            let worker = Worker::new(store.clone(), book, Waker::new(|| {}), None);
+            let worker = Worker::new(store.clone(), book, Waker::new(|| {}), Checks::default());
             worker.flush()?;
             let fp = worker
                 .drain()
@@ -313,7 +336,7 @@ mod tests {
         book.fingerprint.clear();
 
         // Stopping mid-hash must not emit Loaded(Ok) with a partial fingerprint.
-        let worker = Worker::new(store.clone(), book.clone(), Waker::new(|| {}), None);
+        let worker = Worker::new(store.clone(), book.clone(), Waker::new(|| {}), Checks::default());
         worker.stop_loading();
         worker.flush()?;
         let replies: Vec<_> = worker.drain().collect();
@@ -322,7 +345,7 @@ mod tests {
 
         // Dropping directly while hashing an infinite stream returns promptly.
         let started = std::time::Instant::now();
-        let worker = Worker::new(store, book, Waker::new(|| {}), None);
+        let worker = Worker::new(store, book, Waker::new(|| {}), Checks::default());
         drop(worker);
         assert!(started.elapsed() < std::time::Duration::from_secs(5));
         Ok(())

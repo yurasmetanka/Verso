@@ -82,6 +82,15 @@ pub fn album(path: &Path) -> Result<Option<Album>> {
     Ok(Some(Album { pages, contents, direction: mobi.direction()? }))
 }
 
+/// Where the text of a picture book has each page's picture. The numbers aren't
+/// looked up, so it works for either half of a file with both formats.
+pub fn places(mobi: &mut Mobi) -> Result<Vec<usize>> {
+    let mut seen = HashSet::new();
+    let marks = read_marks(mobi)?.unwrap_or_default();
+    let new = |mark: &Mark| seen.insert((mark.section, mark.pictures[0]));
+    Ok(marks.into_iter().filter(new).map(|mark| mark.at).collect())
+}
+
 /// A picture in the text.
 struct Mark {
     at: usize,
@@ -147,7 +156,7 @@ fn first_picture(svg: &[u8]) -> Option<[u32; 2]> {
 }
 
 /// KF8's parts (`FDST`): the first is the HTML. Empty for the older format.
-fn parts(mobi: &mut Mobi) -> Vec<(usize, usize)> {
+pub fn parts(mobi: &mut Mobi) -> Vec<(usize, usize)> {
     let record = mobi.u32(192);
     if mobi.version() != KF8 || record == NO_RECORD {
         return Vec::new();

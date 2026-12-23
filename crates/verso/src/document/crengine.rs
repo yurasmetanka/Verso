@@ -1,5 +1,6 @@
 //! `Document` on top of crengine (via crengine-sys).
 
+use crate::amazon_place::TextPlace;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::ffi::{CStr, CString};
@@ -1213,6 +1214,32 @@ impl CreDocument {
         }
         self.counted = true;
         u64::try_from(unsafe { sys::verso_cre_text_offset(self.raw, std::ptr::null()) }).ok()
+    }
+
+    /// Where a place known by its text is, without moving. The text whole,
+    /// anywhere near; else a part of it, right there: Verso may show a reading
+    /// or a note in its middle that the book's own text doesn't have.
+    pub fn find_text(&mut self, place: &TextPlace) -> Result<Option<Position>> {
+        const PART: usize = 12;
+        /// Visible characters: the counts differ by what each parser skips.
+        const NEAR: u64 = 5_000;
+        let characters: Vec<char> = place.text.chars().collect();
+        if characters.is_empty() {
+            return Ok(None);
+        }
+        let parts =
+            characters.as_chunks::<PART>().0.iter().enumerate().map(|(i, part)| (&part[..], (i * PART) as u64, NEAR));
+        for (text, skipped, window) in std::iter::once((&characters[..], 0, u64::from(u32::MAX))).chain(parts) {
+            let text = CString::new(text.iter().collect::<String>())?;
+            let before = (place.before + skipped).min(i64::MAX as u64) as std::os::raw::c_longlong;
+            let found = read_string(|buf, len| unsafe {
+                sys::verso_cre_find_text(self.raw, text.as_ptr(), before, window as std::os::raw::c_longlong, buf, len)
+            })?;
+            if !found.is_empty() {
+                return Ok(Some(Position(found)));
+            }
+        }
+        Ok(None)
     }
 
     #[cfg(test)]

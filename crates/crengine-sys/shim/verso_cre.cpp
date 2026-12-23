@@ -2440,6 +2440,77 @@ long long verso_cre_text_offset(VersoCreDoc *doc, const char *position) {
         return text_offset(doc, pos);
     })
 }
+// Characters that each parser keeps differently: spaces, soft hyphens,
+// joiners, a picture's stand-in. `visible` in `amazon_place.rs` is the same list.
+static bool invisible(lChar32 c) {
+    return c <= 0x20 || (c >= 0x7F && c <= 0xA0) || c == 0xAD || c == 0x1680 || (c >= 0x2000 && c <= 0x200F)
+        || (c >= 0x2028 && c <= 0x202F) || (c >= 0x205F && c <= 0x206F) || c == 0x3000 || c == 0xFEFF || c == 0xFFFC;
+}
+namespace {
+// Finds a run of visible characters across text nodes (Knuth-Morris-Pratt, so
+// the book is read once), keeping where the last ones were.
+struct TextFinder {
+    lString32 text;
+    std::vector<int> fallback;
+    std::vector<std::pair<ldomNode *, int>> last;
+    long long before, window;
+    long long seen = 0;
+    int matched = 0;
+    long long best = -1;
+    ldomXPointer found;
+
+    TextFinder(const lString32 &t, long long at, long long within)
+        : text(t), fallback(t.length(), 0), last(t.length()), before(at), window(within) {
+        for (int i = 1, k = 0; i < text.length(); ++i) {
+            while (k > 0 && text[i] != text[k]) k = fallback[k - 1];
+            if (text[i] == text[k]) ++k;
+            fallback[i] = k;
+        }
+    }
+    // Later matches are only farther away.
+    bool done() const {
+        long long start = seen - text.length();
+        return start > before + window || (best >= 0 && start > before + best);
+    }
+    void feed(ldomNode *node, int offset, lChar32 c) {
+        int n = text.length();
+        last[seen % n] = {node, offset};
+        ++seen;
+        while (matched > 0 && c != text[matched]) matched = fallback[matched - 1];
+        if (c == text[matched]) ++matched;
+        if (matched < n) return;
+        matched = fallback[matched - 1];
+        long long start = seen - n;
+        long long distance = start > before ? start - before : before - start;
+        if (distance <= window && (best < 0 || distance < best)) {
+            best = distance;
+            found = ldomXPointer(last[start % n].first, last[start % n].second);
+        }
+    }
+    void walk(ldomNode *node) {
+        if (!node || done()) return;
+        if (node->isText()) {
+            lString32 s = node->getText();
+            for (int i = 0; i < s.length(); ++i)
+                if (!invisible(s[i])) feed(node, i, s[i]);
+            return;
+        }
+        if (node->getNodeId() == el_binary) return;
+        for (int i = 0; i < node->getChildCount(); ++i) walk(node->getChildNode(i));
+    }
+};
+}
+int verso_cre_find_text(VersoCreDoc *doc, const char *text, long long before, long long window, char *buf, int len) {
+    GUARD(-1, {
+        lString32 wanted = Utf8ToUnicode(text);
+        ldomDocument *dom = doc->view->getDocument();
+        if (wanted.empty() || !dom) return 0;
+        TextFinder finder(wanted, before, window);
+        finder.walk(dom->getRootNode());
+        if (finder.found.isNull()) return 0;
+        return copy_utf8(finder.found.toString(), buf, len);
+    })
+}
 long long verso_cre_text_length(VersoCreDoc *doc) {
     GUARD(-1, {
         if (!doc->offsets_collected) collect_offsets(doc);

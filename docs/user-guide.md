@@ -1360,6 +1360,20 @@ imported, or bring back items you removed in Verso.
 
 ---
 
+### From Amazon's own reader
+
+A KFX or MOBI book in your library can also be read in the Kindle's own reader.
+When you open it in Verso after reading on there, Verso offers **Go there**
+or **Stay here** (on by default; **Settings → Reading → Check Amazon's reader**).
+Go there turns to the page with the same words, or to the same page of a picture
+book. When Verso can't find the words, the page comes from the percentage and
+may be a few pages off.
+
+Amazon's reader saves its place when you leave the book or the Kindle sleeps, so
+leave the book first. Verso only reads that place and changes nothing of
+Amazon's. It doesn't work the other way: Amazon's reader doesn't get Verso's
+place.
+
 ## 9. Syncing your reading position
 
 Progress sync keeps your place in a book the same on every device that reads
@@ -1913,8 +1927,9 @@ read through the text file before sharing it publicly.
 - **PDFs and comics:** PDFs don't support text selection, highlights or
   dictionary lookup.
 - **MOBI, AZW3, KFX and progress sync:** progress sync with a server skips MOBI,
-  AZW3 and KFX books. Verso doesn't read the position Amazon's own reader saved in a KFX
-  book, and KOReader doesn't open KFX.
+  AZW3 and KFX books, and KOReader doesn't open KFX.
+- **Amazon's own reader:** Verso reads the place it saved in a KFX or MOBI book,
+  but Amazon's reader doesn't get Verso's.
 - **Comic panels:** Verso finds panels by the blank gutters between them. When
   art or a speech balloon crosses a gutter, or the gutters are slanted, panels
   can be joined into one larger step, or the page shows whole. A landscape

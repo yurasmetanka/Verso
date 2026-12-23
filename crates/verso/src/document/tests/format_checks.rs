@@ -713,3 +713,46 @@ pub(super) fn toc_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
     }
     Ok(())
 }
+
+/// Places of Amazon's reader found through crengine: each is a byte of the
+/// MOBI, or a character of an element of the KFX, and must come out as the
+/// same character on its page.
+pub(super) fn amazon_place_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
+    use crate::amazon_place::Place;
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let visible = |s: &str| s.chars().filter(|&c| crate::amazon_place::visible(c)).collect::<String>();
+    let mut checked = 0;
+    let mut found = |doc: &mut CreDocument, place: Place| -> Result<()> {
+        let Place::Text(place) = place else { return Ok(()) };
+        let Some(position) = doc.find_text(&place)? else { panic!("not found: {place:?}") };
+        // The words at that very place.
+        doc.go_to_position(&position)?;
+        let text = visible(&doc.opening_at(&position, 200)?.text);
+        // Past something Verso writes in the text (a reading, a missing
+        // picture's description), it's the next part.
+        let near = [0, 12, 24].iter().any(|&n| {
+            let part: String = place.text.chars().skip(n).take(12).collect();
+            part.chars().count() == 12 && text.starts_with(&part)
+        });
+        let same = text.starts_with(&place.text) || place.text.starts_with(&text);
+        assert!(same || near, "{place:?}: {text}");
+        checked += 1;
+        Ok(())
+    };
+    for name in ["harbour.mobi", "old.prc"] {
+        let path = fixtures.join(name);
+        let mut doc = engine.open(&path, layout, None)?;
+        for at in (0..60_000).step_by(997) {
+            let place = crate::library::mobi::place(&path, &format!("{at}:{at}:1:AA=="), false, &|| false)?.unwrap();
+            found(&mut doc, place.place)?;
+        }
+    }
+    let path = fixtures.join("lantern.kfx");
+    let mut doc = engine.open(&path, layout, None)?;
+    for (element, offset) in (1001..1110).flat_map(|element| [(element, 0), (element, 9)]) {
+        let raw = crate::library::kfx::raw_place(element, offset, 0);
+        found(&mut doc, crate::library::kfx::place(&path, &raw, &|| false)?.unwrap().place)?;
+    }
+    assert!(checked > 100, "{checked}");
+    Ok(())
+}
