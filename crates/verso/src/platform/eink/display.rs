@@ -802,7 +802,13 @@ impl Display {
                 self.swipe.set(plan.dir);
             }
         }
-        self.set_fast_mode(updates.iter().any(|u| u.mode == RefreshMode::Fast && u.rect == canvas_bounds));
+        let fast_turn = updates.iter().any(|u| u.mode == RefreshMode::Fast && u.rect == canvas_bounds);
+        if fast_turn {
+            // A flash sent with the driver's default is waited for under it:
+            // FBInk notes that fast mode changes what the driver's waits see.
+            self.wait_for_pending_flash("present/before_fast_turn");
+        }
+        self.set_fast_mode(fast_turn);
         for (i, u) in updates.iter().enumerate() {
             if u.rect.intersect(&canvas_bounds).is_none() {
                 continue;

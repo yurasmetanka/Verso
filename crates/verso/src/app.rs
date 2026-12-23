@@ -1457,6 +1457,10 @@ impl App {
         // `end_countdown` drops the pill too: `Instant` doesn't advance across
         // suspend, so it would otherwise linger after waking.
         self.end_countdown();
+        // First, because a pending switch keeps `frame` from drawing.
+        if let Some((dark, _)) = self.dark_pending.take() {
+            self.canvas.set_dark(dark);
+        }
         if self.turn_debt.is_some() {
             // A transparent sleep picture shows the page around it, which is
             // still black and white: draw it with its grays. The sleep
@@ -1465,9 +1469,6 @@ impl App {
             self.needs_redraw = true;
             self.frame();
             self.turn_debt = None;
-        }
-        if let Some((dark, _)) = self.dark_pending.take() {
-            self.canvas.set_dark(dark);
         }
         // Before the reader's send for sleep: that one waits for a *Sync now*
         // under way to stop.
