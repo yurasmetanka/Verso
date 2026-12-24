@@ -247,6 +247,7 @@ fn failed_opens_keep_state_successful_presentation_unhides_keeps_finished_and_sa
             annotation_revision: 0,
             contrast: 0,
             hinting: Default::default(),
+            deep_blacks: true,
             dark: false,
             annotations: vec![],
             painted: vec![],

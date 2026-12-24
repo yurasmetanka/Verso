@@ -12,7 +12,7 @@ pub use canvas::RotateScratch;
 pub use canvas::{BLUE, Canvas, ColorMode, GREEN, ORANGE, PINK, Tint, YELLOW, highlight_gray, luma};
 #[cfg(feature = "desktop")]
 pub use canvas::{save_gray_png, save_rgba_png};
-pub use dither::{dither_cover, dither_row};
+pub use dither::{dither_picture, dither_row, tone};
 pub use icons::{Icon, IconRenderer};
 #[cfg(test)]
 pub use text::shown_start;

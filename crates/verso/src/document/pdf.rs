@@ -1049,6 +1049,8 @@ pub struct PdfDocument {
     /// view's `direction` override wins over it.
     comic_rtl: Option<crate::library::PageProgression>,
     gamma: Option<[u8; 256]>,
+    /// `Document::set_deep_blacks`.
+    deep_blacks: bool,
     search: Option<Search>,
     /// A comic: its pages are pictures, which dark mode leaves as they are.
     comic: bool,
@@ -1121,6 +1123,7 @@ impl PdfDocument {
             images: HashMap::new(),
             comic_rtl: None,
             gamma: None,
+            deep_blacks: false,
             search: None,
             comic,
             contents,
@@ -1407,7 +1410,7 @@ impl PdfDocument {
                     apply_table(line, 1, gamma);
                 }
                 // Dither in light polarity, then flip dark comics.
-                dither_row(line, x as usize, y as usize + row);
+                dither_row(line, x as usize, y as usize + row, self.deep_blacks);
                 if flip != 0 {
                     line.iter_mut().for_each(|v| *v ^= flip);
                 }
@@ -1634,6 +1637,14 @@ impl Document for PdfDocument {
 
     fn contrast(&self) -> i32 {
         self.view.contrast
+    }
+
+    fn set_deep_blacks(&mut self, on: bool) {
+        self.deep_blacks = on;
+    }
+
+    fn deep_blacks(&self) -> bool {
+        self.deep_blacks
     }
 
     fn page_count(&mut self) -> usize {
@@ -2196,14 +2207,15 @@ mod tests {
             let offset = page.y as usize * stride + page.x as usize;
             assert!(d.pdf.render(0, part.scale, part.src, 1, &mut raw, offset, stride).unwrap());
             let mut actual = vec![0; stride * h];
-            for contrast in [0, 3, -3] {
+            for (contrast, deep) in [(0, false), (3, false), (-3, true)] {
                 d.set_contrast(contrast);
+                d.set_deep_blacks(deep);
                 let mut expected = raw.clone();
                 for (y, line) in expected.chunks_exact_mut(stride).enumerate() {
                     if let Some(gamma) = &d.gamma {
                         line.iter_mut().for_each(|v| *v = gamma[*v as usize]);
                     }
-                    dither_row(line, 0, y);
+                    dither_row(line, 0, y, deep);
                 }
                 for dark in [false, true] {
                     d.draw(&mut actual, stride, dark).unwrap();

@@ -179,7 +179,7 @@ fn main() {
                 verso_cre_go_to_page(doc, page);
                 let mut buf = vec![255u8; (s.w * s.h) as usize];
                 let mut shot = vec![255u8; (s.w * s.h) as usize];
-                verso_cre_draw(doc, buf.as_mut_ptr(), s.w, s.h, s.w, 0);
+                verso_cre_draw(doc, buf.as_mut_ptr(), s.w, s.h, s.w, 0, std::ptr::null());
                 let before = page_starts(doc);
                 verso_cre_go_to_page(doc, page);
                 let place = |doc| {
@@ -191,13 +191,13 @@ fn main() {
 
                 let t = Instant::now();
                 verso_cre_gamma(24);
-                verso_cre_draw(doc, shot.as_mut_ptr(), s.w, s.h, s.w, 0);
+                verso_cre_draw(doc, shot.as_mut_ptr(), s.w, s.h, s.w, 0, std::ptr::null());
                 let contrast = ms(t);
                 verso_cre_gamma(15);
 
                 let t = Instant::now();
                 verso_cre_set_hinting(doc, 1);
-                verso_cre_draw(doc, shot.as_mut_ptr(), s.w, s.h, s.w, 0);
+                verso_cre_draw(doc, shot.as_mut_ptr(), s.w, s.h, s.w, 0, std::ptr::null());
                 let switch = ms(t);
                 let laid_out = verso_cre_laid_out(doc);
                 let stayed = place(doc) == at;

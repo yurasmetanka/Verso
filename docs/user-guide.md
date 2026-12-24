@@ -598,6 +598,13 @@ called KF8) books of text aren't supported.
   swipe in too, while they clear the traces. Whether the screen can do both at
   once depends on the Kindle: if not, the page flashes as usual. It does nothing
   in dark mode or on the Colorsoft.
+- **Deeper blacks in pictures** (**Settings → Display → Interface**, on by
+  default): makes the dark parts of pictures darker, because black on an e-ink
+  screen looks a little gray. It applies to covers, manga and comic pages,
+  pictures in books and sleep screen pictures. Light parts and the text of
+  books don't change. Very faint detail in the darkest shadows can disappear.
+  Turn it off to see pictures as they are in the file. The setting is only on
+  devices with a black and white screen.
 - **Font’s own hinting** (**Settings → Display**, off by default): when on,
   letters use the hints the font carries, as its designer drew them, which
   some readers find sharper. Off, Verso adjusts letters to the pixel grid

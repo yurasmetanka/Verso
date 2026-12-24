@@ -29,7 +29,7 @@
 //! layout where the book allows it; the next full layout ends it, and any other
 //! command for that layout gets that full layout first. A prefetched page
 //! yields to a turn queued behind it (dropped; the reader asks again) and
-//! to a `Close`, `Layout`, `Contrast`, `Hinting`, `Hide`, `Position` or `Panel` (a
+//! to a `Close`, `Layout`, `Contrast`, `Hinting`, `DeepBlacks`, `Hide`, `Position` or `Panel` (a
 //! long-press's panel query) waiting behind the prefetches, and to what
 //! answers about the shown page: `Select`, `Link`, `Image`, `Opening` and
 //! the start of a `Search` (see `schedule`). A `Position` drops the
@@ -215,6 +215,9 @@ pub enum Command {
     /// Draws the following pages in this hinting, and opens books in it. Like
     /// `Contrast`: the layout stays, so the reader draws its pages again.
     Hinting(FontHinting),
+    /// Draws pictures on the following pages, and in books opened later, with
+    /// `Settings::deep_blacks` on or off. Like `Contrast`.
+    DeepBlacks(bool),
     /// Replies with `Jumped` carrying `jump`, whatever page holds the position.
     Position {
         generation: u64,
@@ -421,6 +424,7 @@ impl Worker {
                     own,
                     out,
                     dark: worker_dark,
+                    deep_blacks: false,
                     dpi,
                     color,
                     doc: None,
@@ -544,6 +548,7 @@ struct EngineLoop {
     own: mpsc::Sender<Command>,
     out: Replies,
     dark: Arc<AtomicBool>,
+    deep_blacks: bool,
     dpi: u32,
     color: ColorMode,
     doc: Option<Book>,
@@ -847,6 +852,12 @@ impl EngineLoop {
                     d.set_hinting(hinting);
                 }
             }
+            Command::DeepBlacks(on) => {
+                self.deep_blacks = on;
+                if let Some(d) = &mut self.doc {
+                    d.doc().set_deep_blacks(on);
+                }
+            }
             Command::CancelSearch => self.search = None,
             Command::Link(request) => {
                 if request.generation == self.generation
@@ -1108,6 +1119,7 @@ impl EngineLoop {
             d.remember_progress(position.clone(), progress);
             Book::Cre(d)
         };
+        book.doc().set_deep_blacks(self.deep_blacks);
         let mut lost = false;
         // A place from when crengine opened this picture book: as far in.
         let from_text = is_album && !position.0.is_empty() && pdf::parse_position(position).is_none();
@@ -1393,6 +1405,7 @@ fn schedule(
                     | Command::Layout { .. }
                     | Command::Contrast(_)
                     | Command::Hinting(_)
+                    | Command::DeepBlacks(_)
                     | Command::Hide { .. }
                     | Command::Position { .. }
                     | Command::Panel(_)
