@@ -1,8 +1,7 @@
-//! Settings → Reading → Progress sync: Off or On, then checking the server
-//! and sending the position, each Automatic or Manual (turning sync Off keeps
-//! both for turning it On again), links to the server and options pages, and
-//! *Sync now* with the last result. On a Kindle, sync with Amazon's own reader
-//! (`amazon_place`) is On or Off on its own, below. Syncs run on `verso-sync`; the page sends
+//! Settings → Reading → Progress sync (`hub.rs`) → Server settings: checking
+//! the server and sending the position, each Automatic or Manual, links to the
+//! server and options pages, and *Sync now* with the last result. Syncs run on
+//! `verso-sync`; the page sends
 //! the job and picks up the answer in `on_background`. Reading the last result
 //! never starts the service. The server page (the preset, the address, the
 //! login, Readest signing in and out and *Test connection*) is in
@@ -27,15 +26,14 @@ use crate::ui::widgets::{Button, ButtonKind};
 use super::model::{Page, Row, RowEvent, RowId, Section};
 use super::{Env, PageId, relabel_due, save};
 
+mod hub;
 mod options;
 mod server;
 mod sign_in_panel;
+pub(super) use hub::{ProgressSyncPage, summary};
 pub(super) use options::{SyncOptionsPage, options_summary};
 pub(super) use server::{SyncServerPage, server_summary};
 
-fn on_names(l10n: L10n) -> [Cow<'static, str>; 2] {
-    [l10n.t("switch-off"), l10n.t("switch-on")]
-}
 /// A direction's choices, by index.
 const DIRECTIONS: [Direction; 2] = [Direction::Automatic, Direction::Manual];
 fn direction_names(l10n: L10n) -> [Cow<'static, str>; 2] {
@@ -56,15 +54,10 @@ fn preset_name(sync: &Config, l10n: L10n) -> Cow<'static, str> {
     preset_names(l10n)[index(&PRESETS, &sync.preset)].clone()
 }
 
-/// The Progress sync row's value: "Off", or the server, followed by the
-/// directions unless both are Automatic. Without a server, Amazon's reader on
-/// a Kindle that syncs with it.
-pub(super) fn summary(s: &Settings, l10n: L10n) -> String {
+/// The Server settings row's value: the server, followed by the directions
+/// unless both are Automatic.
+pub(super) fn server_settings_summary(s: &Settings, l10n: L10n) -> String {
     let sync = &s.progress_sync;
-    if !sync.on {
-        let amazon = s.amazon_progress && crate::library::amazon::is_store();
-        return l10n.t(if amazon { "offer-amazon-reader" } else { "switch-off" }).into_owned();
-    }
     let server = preset_name(sync, l10n);
     match (sync.checks_automatically(), sync.sends_automatically()) {
         (true, true) => server.into_owned(),
@@ -151,7 +144,7 @@ impl Asking {
     }
 }
 
-pub(super) struct ProgressSyncPage {
+pub(super) struct ServerSettingsPage {
     env: Env,
     /// *Sync now*, until its answer comes.
     asking: Asking,
@@ -163,7 +156,7 @@ pub(super) struct ProgressSyncPage {
     relabel_at: Cell<Option<Instant>>,
 }
 
-impl ProgressSyncPage {
+impl ServerSettingsPage {
     pub(super) fn new(env: Env) -> Self {
         let asking = Asking::new(&env, Ask::SyncNow);
         let l10n = env.store.l10n();
@@ -183,34 +176,20 @@ impl ProgressSyncPage {
 
     /// The login is complete and nothing is on its way.
     fn can_sync(&self) -> bool {
-        self.env.store.settings().progress_sync.has_login() && self.asking.id.is_none()
+        let sync = self.env.store.settings().progress_sync;
+        sync.on && sync.has_login() && self.asking.id.is_none()
     }
 }
 
-impl Page for ProgressSyncPage {
+impl Page for ServerSettingsPage {
     fn id(&self) -> PageId {
-        PageId::ProgressSync
+        PageId::ServerSettings
     }
 
     fn sections(&self) -> Vec<Section> {
         let s = self.env.store.settings();
         let l10n = self.env.store.l10n();
         let sync = &s.progress_sync;
-        let sync_row = Row::choice("sync", l10n.t("sync-label"), on_names(l10n), Some(usize::from(sync.on)))
-            .search(l10n.t("sync-search"))
-            .keywords(l10n.keywords("sync-kw-sync"));
-        // The Kindle's own reader needs no server.
-        let amazon = crate::library::amazon::is_store().then(|| {
-            let on = Some(usize::from(s.amazon_progress));
-            let row = Row::choice("amazon", l10n.t("sync-amazon"), on_names(l10n), on)
-                .keywords(l10n.keywords("sync-kw-amazon"))
-                .note(l10n.t("sync-amazon-note"));
-            Section::new(vec![row])
-        });
-        if !sync.on {
-            let server = Section::new(vec![sync_row.note(l10n.t("sync-off-note"))]);
-            return std::iter::once(server).chain(amazon).collect();
-        }
         let direction = |id: RowId, label: Cow<'static, str>, value: Direction| {
             Row::choice(id, label, direction_names(l10n), Some(index(&DIRECTIONS, &value)))
         };
@@ -229,13 +208,13 @@ impl Page for ProgressSyncPage {
         self.shown_at.set(shown.and_then(|s| s.last_for(sync)).map(|(at, _)| *at));
         self.schedule_relabel();
         let note = match status {
+            // Search finds this page while sync is off.
+            _ if !sync.on => l10n.t("sync-note-off").into_owned(),
             None => l10n.t("toast-syncing").into_owned(),
             Some(status) => status_note(status.as_ref(), sync, unix_now(), l10n),
         };
         let actions = Row::custom("actions", l10n.t("sync-now")).keywords(l10n.keywords("sync-kw-actions")).note(note);
-        let sections =
-            [Section::new(vec![sync_row, check_row, send_row]), Section::new(vec![server, options, actions])];
-        sections.into_iter().chain(amazon).collect()
+        vec![Section::new(vec![check_row, send_row]), Section::new(vec![server, options, actions])]
     }
 
     fn custom_height(&self, _id: RowId, _w: i32, t: &Theme, _text: &mut crate::gfx::TextRenderer) -> i32 {
@@ -264,13 +243,6 @@ impl Page for ProgressSyncPage {
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         let store = &self.env.store;
         match (id, event) {
-            // Off keeps the directions for turning sync on again.
-            ("sync", RowEvent::Choose(i)) => {
-                save(store, cx, "settings-what-progress-sync", |s| s.progress_sync.on = i == 1);
-            }
-            ("amazon", RowEvent::Choose(i)) => {
-                save(store, cx, "settings-what-amazon", |s| s.amazon_progress = i == 1);
-            }
             ("check", RowEvent::Choose(i)) => {
                 save(store, cx, "settings-what-progress-sync", |s| s.progress_sync.check = DIRECTIONS[i]);
             }

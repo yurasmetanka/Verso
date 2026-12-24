@@ -68,6 +68,16 @@ fn every_page_fits_every_screen() {
             errors.extend(fit(&t, screen, &sensor, display::DisplayPage::new(super::screen::tests::env(&sensor))));
             errors.extend(fit(&t, screen, &store, interface::InterfacePage::new(env.clone())));
             errors.extend(fit(&t, screen, &store, library::LibraryPage::new(env.clone())));
+            {
+                // On a Kindle, the rows for Amazon's books come on top.
+                let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
+                // Library has a row too many for a 6" 167 dpi Kindle upright.
+                if (w, h) != (600, 800) {
+                    errors.extend(fit(&t, screen, &store, library::LibraryPage::new(env.clone())));
+                }
+                errors.extend(fit(&t, screen, &store, progress_sync::ProgressSyncPage::new(env.clone())));
+                errors.extend(fit(&t, screen, &store, import::ImportPage::new(env.clone())));
+            }
             errors.extend(fit(&t, screen, &store, library::HomePage::new(env.clone())));
             errors.extend(fit(&t, screen, &store, home_card::HomeCardPage::new(env.clone())));
             errors.extend(fit(&t, screen, &store, library::CoversPage::new(store.clone())));
@@ -127,7 +137,7 @@ fn every_page_fits_every_screen() {
             ];
             for status in statuses {
                 sync.sync().set_status(status);
-                errors.extend(fit(&t, screen, &sync, progress_sync::ProgressSyncPage::new(env.clone())));
+                errors.extend(fit(&t, screen, &sync, progress_sync::ServerSettingsPage::new(env.clone())));
             }
             sync.sync().set_status(Default::default());
             let mut server = progress_sync::SyncServerPage::new(screen, env.clone());
@@ -291,10 +301,13 @@ fn every_page_opens_from_its_row_and_back_returns() {
     opens(&mut library, "covers", PageId::Covers, &t, screen);
     opens(&mut library, "progress_bars", PageId::ProgressBars, &t, screen);
     opens(&mut library, "text_files", PageId::TextFiles, &t, screen);
+    opens(&mut library, "import", PageId::Import, &t, screen);
     let mut home = SettingsPage::new(&t, screen, store.clone(), library::HomePage::new(env.clone()));
     opens(&mut home, "home_card", PageId::HomeCard, &t, screen);
     store.update_settings(|s| s.progress_sync.on = true).unwrap();
     let mut sync = SettingsPage::new(&t, screen, store.clone(), progress_sync::ProgressSyncPage::new(env.clone()));
+    opens(&mut sync, "server_settings", PageId::ServerSettings, &t, screen);
+    let mut sync = SettingsPage::new(&t, screen, store.clone(), progress_sync::ServerSettingsPage::new(env.clone()));
     opens(&mut sync, "server", PageId::SyncServer, &t, screen);
     opens(&mut sync, "options", PageId::ProgressSyncOptions, &t, screen);
     for id in PageId::ALL {

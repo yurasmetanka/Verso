@@ -159,7 +159,7 @@ fn page_entry(id: PageId, store: &Store) -> Entry {
 }
 
 /// Page `id`'s rows, and the pages its links open with theirs. A page
-/// under `id` whose link is hidden now (the sync server while sync is Off)
+/// under `id` whose link is hidden now
 /// comes after them, so search still finds it.
 fn add_rows(id: PageId, t: &Theme, screen: Rect, env: &Env, out: &mut Vec<Entry>) {
     let l10n = env.store.l10n();

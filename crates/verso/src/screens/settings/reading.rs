@@ -1,7 +1,6 @@
 //! Settings → Reading: links to Text, Page layout, Page numbers, Tap zones,
-//! Highlights and Progress sync, the page buttons (on Kindles with buttons)
-//! and KOReader's progress; plus the Page numbers, Tap zones and Highlights
-//! pages.
+//! Highlights and Progress sync, and the page buttons (on Kindles with
+//! buttons); plus the Page numbers, Tap zones and Highlights pages.
 use std::borrow::Cow;
 
 use crate::annotations::{Color, Style};
@@ -127,11 +126,6 @@ impl Page for ReadingPage {
                     .keywords(l10n.keywords("reading-kw-double-tap")),
             );
         }
-        rest.push(
-            Row::switch("koreader", l10n.t("reading-koreader"), s.koreader_progress)
-                .note(l10n.t("reading-koreader-note"))
-                .keywords(l10n.keywords("reading-kw-koreader")),
-        );
         vec![
             Section::new(vec![
                 Row::link("text", PageId::Text.title(l10n)).value(PageId::Text.summary(store)).opens(PageId::Text),
@@ -171,9 +165,6 @@ impl Page for ReadingPage {
             }
             ("double_tap", RowEvent::Switch(on)) => {
                 save(store, cx, "settings-what-double-tap", |s| s.double_tap_turn = on)
-            }
-            ("koreader", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-koreader", |s| s.koreader_progress = on)
             }
             _ => false,
         };
@@ -550,12 +541,6 @@ mod tests {
         let mut page = SettingsPage::new(&t, screen, store.clone(), ReadingPage::new(env(&store)));
         draw(&mut page, &t, screen);
         assert!(!page.row_ids().contains(&"swap") && !page.row_ids().contains(&"double_tap"));
-        for on in [false, true] {
-            let koreader = page.control("koreader");
-            tap(&mut page, &t, screen, koreader);
-            assert_eq!(store.settings().koreader_progress, on);
-            draw(&mut page, &t, screen);
-        }
         let mut numbers = SettingsPage::new(&t, screen, store.clone(), PagesPage::new(store.clone()));
         draw(&mut numbers, &t, screen);
         let book = numbers.control("page_numbers").columns(2, 0)[1];

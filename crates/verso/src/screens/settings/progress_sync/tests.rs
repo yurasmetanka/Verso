@@ -15,9 +15,9 @@ use crate::sync::service::{Reply, SignInStep};
 use crate::sync::{Config, Direction, ReadestLogin, WifiRule};
 use std::time::Duration;
 
-fn page(store: &Store) -> (Theme, Rect, SettingsPage<ProgressSyncPage>) {
+fn page(store: &Store) -> (Theme, Rect, SettingsPage<ServerSettingsPage>) {
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-    let mut page = SettingsPage::new(&t, screen, store.clone(), ProgressSyncPage::new(env(store)));
+    let mut page = SettingsPage::new(&t, screen, store.clone(), ServerSettingsPage::new(env(store)));
     draw(&mut page, &t, screen);
     (t, screen, page)
 }
@@ -90,62 +90,80 @@ fn saving_a_password_stores_only_its_md5() {
     assert!(page.row_ids().contains(&"http_warning"));
 }
 
-/// Sync with Amazon's reader shows on a Kindle, whatever the server's is.
+/// The page itself: on a Kindle, sync with Amazon's reader, everywhere the
+/// check for KOReader's progress, each saved on its own.
 #[test]
-fn amazon_s_reader_syncs_without_a_server() {
+fn progress_sync_gathers_every_reader() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::at(dir.path().join("data"));
-    assert_eq!(PageId::ProgressSync.summary(&store), "Off");
-    let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
-    let (t, screen, mut page) = page(&store);
-    assert_eq!(page.row_ids(), ["sync", "amazon"]);
-    assert_eq!(PageId::ProgressSync.summary(&store), "Amazon’s reader");
-    let off = page.control("amazon").columns(2, 0)[0];
-    tap(&mut page, &t, screen, off);
-    assert!(!store.settings().amazon_progress && !store.settings().progress_sync.on);
-    assert_eq!(PageId::ProgressSync.summary(&store), "Off");
+    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+    let summary = || PageId::ProgressSync.summary(&store);
+    let mut page = SettingsPage::new(&t, screen, store.clone(), ProgressSyncPage::new(env(&store)));
     draw(&mut page, &t, screen);
-    let on = page.control("sync").columns(2, 0)[1];
-    tap(&mut page, &t, screen, on);
-    assert!(store.settings().progress_sync.on && !store.settings().amazon_progress);
-    assert_eq!(page.page.sections().last().unwrap().rows[0].id, "amazon");
+    assert_eq!(page.row_ids(), ["koreader", "sync", "server_settings"]);
+    assert_eq!(summary(), "KOReader");
+
+    let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
+    let mut page = SettingsPage::new(&t, screen, store.clone(), ProgressSyncPage::new(env(&store)));
+    draw(&mut page, &t, screen);
+    assert_eq!(page.row_ids(), ["amazon", "koreader", "sync", "server_settings"]);
+    assert_eq!(summary(), "Amazon · KOReader");
+    let amazon = page.control("amazon");
+    tap(&mut page, &t, screen, amazon);
+    assert!(!store.settings().amazon_progress && store.settings().koreader_progress);
+    assert_eq!(summary(), "KOReader");
+    let koreader = page.control("koreader");
+    tap(&mut page, &t, screen, koreader);
+    assert!(!store.settings().koreader_progress);
+    assert_eq!(summary(), "Off");
+    store.update_settings(|s| s.progress_sync.on = true).unwrap();
+    assert_eq!(summary(), "BookOrbit");
+    store.update_settings(|s| (s.amazon_progress, s.koreader_progress) = (true, true)).unwrap();
+    assert_eq!(summary(), "BookOrbit · Amazon · KOReader");
 }
 
-/// Each direction saves on its own, and turning sync Off hides every other
-/// row but keeps both directions for turning it On again (§2 of the plan).
+/// The settings open only while server sync is on. Each direction saves on its
+/// own, and both are kept through Off (§2 of the plan).
 #[test]
-fn off_hides_the_other_rows_and_keeps_the_directions() {
+fn off_disables_the_settings_and_keeps_the_directions() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::at(dir.path().join("data"));
-    let (t, screen, mut page) = page(&store);
-    assert_eq!(page.row_ids(), ["sync"], "Off shows only the Sync row");
-    let on = page.control("sync").columns(2, 0)[1];
-    tap(&mut page, &t, screen, on);
-    draw(&mut page, &t, screen);
-    assert_eq!(page.row_ids()[..3], ["sync", "check", "send"]);
+    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
+    let mut hub = SettingsPage::new(&t, screen, store.clone(), ProgressSyncPage::new(env(&store)));
+    draw(&mut hub, &t, screen);
+    assert!(!enabled(&hub, "server_settings"));
+    let link = hub.control("server_settings");
+    assert!(matches!(tap(&mut hub, &t, screen, link).0, Action::None), "nothing opens while it's off");
+    let switch = hub.control("sync");
+    tap(&mut hub, &t, screen, switch);
+    draw(&mut hub, &t, screen);
+    assert!(store.settings().progress_sync.on && enabled(&hub, "server_settings"));
+    assert!(matches!(tap(&mut hub, &t, screen, link).0, Action::Push(_)));
 
+    let (_, _, mut page) = page(&store);
+    assert_ne!(note(&page, "actions").as_deref(), Some("Server sync is off. Turn it on in Progress sync."));
+    assert_eq!(page.row_ids(), ["check", "send", "server", "options", "actions"]);
     let check_manual = page.control("check").columns(2, 0)[1];
     tap(&mut page, &t, screen, check_manual);
     let sync = store.settings().progress_sync;
     assert_eq!((sync.check, sync.send), (Direction::Manual, Direction::Automatic));
-    assert_eq!(PageId::ProgressSync.summary(&store), "BookOrbit · send only");
+    assert_eq!(PageId::ServerSettings.summary(&store), "BookOrbit · send only");
     draw(&mut page, &t, screen);
     let send_manual = page.control("send").columns(2, 0)[1];
     tap(&mut page, &t, screen, send_manual);
     assert_eq!(store.settings().progress_sync.send, Direction::Manual);
-    assert_eq!(PageId::ProgressSync.summary(&store), "BookOrbit · Manual");
+    assert_eq!(PageId::ServerSettings.summary(&store), "BookOrbit · Manual");
     draw(&mut page, &t, screen);
     let check_automatic = page.control("check").columns(2, 0)[0];
     tap(&mut page, &t, screen, check_automatic);
-    assert_eq!(PageId::ProgressSync.summary(&store), "BookOrbit · check only");
+    assert_eq!(PageId::ServerSettings.summary(&store), "BookOrbit · check only");
 
-    draw(&mut page, &t, screen);
-    let off = page.control("sync").columns(2, 0)[0];
-    tap(&mut page, &t, screen, off);
-    draw(&mut page, &t, screen);
-    assert_eq!(page.row_ids(), ["sync"]);
-    assert_eq!(PageId::ProgressSync.summary(&store), "Off");
-    tap(&mut page, &t, screen, on);
+    draw(&mut hub, &t, screen);
+    tap(&mut hub, &t, screen, switch);
+    assert!(!store.settings().progress_sync.on);
+    assert_eq!(note(&page, "actions").as_deref(), Some("Server sync is off. Turn it on in Progress sync."));
+    draw(&mut hub, &t, screen);
+    tap(&mut hub, &t, screen, switch);
     let sync = store.settings().progress_sync;
     assert!(sync.on);
     assert_eq!((sync.check, sync.send), (Direction::Automatic, Direction::Manual), "kept through Off");
