@@ -1383,8 +1383,9 @@ reader** in the first-time setup or **Settings → Library → Amazon's reader
 import**. Verso looks for the places, shows how many it found, and changes
 nothing until you tap **Import**. The library then shows each book's progress,
 and the book opens on that page without asking. A place you reached later in
-Verso stays. Highlights and notes aren't imported, and no book is marked
-finished.
+Verso stays. A book that Amazon's reader left at the very end (100%) is marked
+finished, unless you changed its status in Verso since. Highlights and notes
+aren't imported.
 
 It works the other way too. When you close a book in Verso after turning pages,
 Verso puts its place in the file where Amazon's reader keeps its own, and that

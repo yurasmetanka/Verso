@@ -66,8 +66,9 @@ pub struct Preview {
     pub newer_in_koreader: usize,
     pub newer_in_verso: usize,
     pub up_to_date: usize,
-    /// Books the import marks finished: complete in KOReader, and KOReader's
-    /// status newer than Verso's (`koreader::marks_finished`).
+    /// Books the import marks finished: complete in KOReader or at the end in
+    /// Amazon's reader, and that newer than Verso's status
+    /// (`koreader::marks_finished`).
     pub finished: usize,
     /// Books with no KOReader position, only a `complete` status, that the
     /// import marks finished (also counted in `finished`).
@@ -300,13 +301,16 @@ pub fn scan_amazon(
             scan.preview.open_skipped += usize::from(amazon_place::has_place(&book.path));
             continue;
         }
-        let found = store.book_checked(&book.id).and_then(|state| amazon_place::find(&book.path, &state, cancelled));
+        let found = store.book_checked(&book.id).and_then(|state| {
+            let found = amazon_place::find(&book.path, &state, cancelled)?;
+            Ok(found.map(|(import, saved)| (import, saved, state)))
+        });
         if cancelled() {
             return None;
         }
         progress(done + 1, total);
         let preview = &mut scan.preview;
-        let (import, saved) = match found {
+        let (import, saved, state) = match found {
             Ok(Some(found)) => found,
             Ok(None) => continue,
             Err(e) => {
@@ -324,8 +328,11 @@ pub fn scan_amazon(
             Import::Known => preview.up_to_date += 1,
             Import::Older => preview.newer_in_verso += 1,
         }
-        if let Some(saved) = saved {
+        if let Some(saved) = saved
+            && let Some(next) = amazon_place::decide(&state, &saved)
+        {
             preview.changes += 1;
+            preview.finished += usize::from(next.done() && !state.done());
             scan.entries.push(Entry { id: book.id.clone(), from: From::Amazon(saved) });
         }
     }
@@ -774,6 +781,8 @@ mod tests {
             unreadable: 1,
             unreadable_books: vec![broken.1.clone()],
             changes: 3,
+            // The picture book is on its last page.
+            finished: 1,
             ..Preview::default()
         };
         assert_eq!(found.preview, expected);
@@ -808,6 +817,27 @@ mod tests {
         let state = store.book("1");
         assert!(crate::document::pdf::parse_position(&state.position).is_some_and(|(page, _)| page > 0));
         assert_eq!(state.progress, 10_000);
+        assert_eq!((state.finished, state.status_at, state.continues()), (true, 1000, false), "read to the end there");
+
+        // Imported before the end counted as finished: marked now, and only that.
+        let unmarked = BookState { finished: false, status_at: 0, last_opened: 4000, ..state.clone() };
+        store.save_book("1", &unmarked)?;
+        let found = scan(&store);
+        assert_eq!((found.preview.changes, found.preview.finished, found.preview.up_to_date), (1, 1, 3));
+        run_import(&store, &found, &index);
+        let marked = store.book("1");
+        assert_eq!((marked.finished, marked.status_at, marked.last_opened), (true, 1000, 4000));
+        assert_eq!(marked.position, state.position);
+        assert_eq!(scan(&store).preview.changes, 0);
+        // Marked unfinished in Verso: left alone.
+        let mut resumed = state;
+        resumed.mark_finished(false, 5000);
+        store.save_book("1", &resumed)?;
+        assert_eq!(scan(&store).preview.changes, 0);
+        // Even when the place itself is new to Verso.
+        store.save_book("1", &BookState { amazon_seen: None, last_opened: 500, ..resumed })?;
+        let found = scan(&store);
+        assert_eq!((found.preview.changes, found.preview.finished), (1, 0));
         assert!(scan_amazon(&store, &index, None, &|| true, &mut |_, _| {}).is_none(), "cancelled");
         Ok(())
     }
