@@ -662,8 +662,9 @@ Reader Menu.
     **Settings → Display**. It switches that setting on or off.
   - **Swap keys**, on Kindles with page buttons. It switches **Settings →
     Reading → Swap page buttons** on or off.
-  - **Sync**, while progress sync isn't Off. It works like **Sync now** in
-    **Settings → Reading → Progress sync**, and a message shows the result.
+  - **Sync**, while sync with a server is on. It works like **Sync now** in
+    **Settings → Reading → Progress sync → Server settings**, and a message shows
+    the result.
   - **About**, which opens [About this Kindle](#about-this-kindle) over the
     screen you are on: the device details, memory, storage and processor
     use. Back returns you to that screen.
@@ -1286,8 +1287,8 @@ when you exit to connect over USB, or after 10 minutes without activity.
   network you trust. Under **Sync**, paste the address, username and password
   of your progress sync server. Verso keeps only a hash of the password, and
   the page never shows it again. Turn sync on and choose the server on the
-  Kindle, in **Settings → Reading → Progress sync**. The same network warning
-  applies.
+  Kindle, in **Settings → Reading → Progress sync**. The same
+  network warning applies.
 
 ### Sending books from calibre
 
@@ -1347,10 +1348,11 @@ encrypted, so only use it on a network you trust.
 KOReader imports only go one way, from KOReader to Verso. Verso never changes
 KOReader's files.
 
-- **When you open a book** (on by default; **Settings → Reading → Check
-  KOReader progress**): if KOReader has saved a newer reading position on a
+- **When you open a book** (on by default; **Settings → Reading → Progress
+  sync → Check KOReader progress**): if KOReader has saved a newer reading position on a
   different page, Verso offers **Go there** or **Stay here**.
-- **Whole library** (**Settings → Library → KOReader import**): Verso reads each
+- **Whole library** (**Settings → Library → Import → KOReader
+  import**): Verso reads each
   book's `.sdr` folder and `/mnt/us/koreader/history.lua`. It first shows a
   preview: how many books will be updated or marked finished or did not finish,
   and how many new highlights, notes and bookmarks it found. Then it imports
@@ -1370,14 +1372,21 @@ imported, or bring back items you removed in Verso.
 
 A KFX, AZW3 or MOBI book in your library can also be read in the Kindle's own reader.
 When you open it in Verso after reading on there, Verso offers **Go there**
-or **Stay here** (on by default; **Settings → Reading → Share the place with
-Amazon's reader**).
-Go there turns to the page with the same words, or to the same page of a picture
+or **Stay here** (on by default; **Settings → Reading → Progress sync →
+Sync with Amazon's reader**). Go there turns to the page with the same words, or to the same page of a picture
 book. When Verso can't find the words, the page comes from the percentage and
 may be a few pages off.
 
 Amazon's reader saves its place when you leave the book or the Kindle sleeps, so
 leave the book first.
+
+To bring over your place in every such book at once, choose **From Amazon's
+reader** in the first-time setup or **Settings → Library → Import →
+Amazon's reader import**. Verso looks for the places, shows how many it found, and changes
+nothing until you tap **Import**. The library then shows each book's progress,
+and the book opens on that page without asking. A place you reached later in
+Verso stays. Highlights and notes aren't imported, and no book is marked
+finished.
 
 It works the other way too. When you close a book in Verso after turning pages,
 Verso puts its place in the file where Amazon's reader keeps its own, and that
@@ -1397,9 +1406,12 @@ synced. With *CrossPoint*, *Readest* or *Other*, Verso can also send your
 highlights (see **Send highlights** below). Books, bookmarks and reading statistics never leave the
 Kindle.
 
-Turn it on in **Settings → Reading → Progress sync** by setting **Sync** to
-**On**. The page then shows the two directions of sync, each **Automatic** (the
-default) or **Manual**:
+On a Kindle the **Progress sync** page also has **Sync with Amazon's reader**, which needs no
+server (see *With Amazon's own reader* above).
+
+Turn on **Settings → Reading → Progress sync → Server sync**, then open
+**Server settings** below it. The page shows the two directions of sync, each
+**Automatic** (the default) or **Manual**:
 
 - **Check the server** looks for a place in the book that another device read
   further to.

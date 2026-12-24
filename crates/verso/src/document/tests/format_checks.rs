@@ -810,7 +810,7 @@ pub(super) fn toc_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
 /// MOBI, or a character of an element of the KFX, and must come out as the
 /// same character on its page.
 pub(super) fn amazon_place_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
-    use crate::amazon_place::Place;
+    use crate::amazon_place::{Found, Place};
     let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let visible = |s: &str| s.chars().filter(|&c| crate::amazon_place::visible(c)).collect::<String>();
     let mut checked = 0;
@@ -819,6 +819,11 @@ pub(super) fn amazon_place_checks(engine: &CreEngine, layout: &Layout) -> Result
         let Some(position) = doc.find_text(&place)? else { panic!("not found: {place:?}") };
         // The words at that very place.
         doc.go_to_position(&position)?;
+        // An imported place opens on the same page.
+        let page = doc.current_page();
+        doc.go_to_page(0);
+        doc.go_to_position(&crate::amazon_place::opening(&Found { place: Place::Text(place.clone()), percent: 0.5 }))?;
+        assert_eq!(doc.current_page(), page, "{place:?}");
         let text = visible(&doc.opening_at(&position, 200)?.text);
         // Past something Verso writes in the text (a reading, a missing
         // picture's description), it's the next part.
