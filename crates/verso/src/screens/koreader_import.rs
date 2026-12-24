@@ -1,14 +1,16 @@
-//! Settings → Library → *KOReader import* (progress and highlights): the
-//! sheet that reads KOReader's data for the whole library, shows what it
+//! Settings → Library → *KOReader import* (progress and highlights) and, on a
+//! Kindle, *Import from Amazon's reader* (places): the
+//! sheet that reads that data for the whole library, shows what it
 //! found and imports it after the user confirms. The work runs on a
 //! [`Job`] thread; nothing is written before *Import*. [`Flow`] is that
-//! work without the sheet, which setup's From KOReader page also shows.
+//! work without the sheet, which setup's From KOReader and From
+//! Amazon's reader pages also show.
 use std::borrow::Cow;
 
 use crate::geom::Rect;
 use crate::gfx::HAlign;
 use crate::i18n::L10n;
-use crate::koreader::bulk::{Event, ImportPhase, Imported, Job, Preview, Scan, UNREADABLE_SHOWN};
+use crate::koreader::bulk::{Event, ImportPhase, Imported, Job, Origin, Preview, Scan, UNREADABLE_SHOWN};
 use crate::platform::Waker;
 use crate::store::Store;
 use crate::sync::service::Job as SyncJob;
@@ -38,6 +40,7 @@ enum Stage {
 /// The scan, the preview and the import, without the sheet: Settings'
 /// sheet and setup's From KOReader page each drive one.
 pub(crate) struct Flow {
+    origin: Origin,
     store: Store,
     waker: Waker,
     stage: Stage,
@@ -46,14 +49,18 @@ pub(crate) struct Flow {
 
 impl Flow {
     /// Starts the scan. `open` is the book open in the reader: it's left out.
-    pub(crate) fn scan(store: Store, waker: Waker, open: Option<String>) -> Self {
-        let job = Job::scan(store.clone(), open, waker.clone());
-        Self { store, waker, stage: Stage::Scanning(0, 0), job: Some(job) }
+    pub(crate) fn scan(origin: Origin, store: Store, waker: Waker, open: Option<String>) -> Self {
+        let job = Job::scan(origin, store.clone(), open, waker.clone());
+        Self { origin, store, waker, stage: Stage::Scanning(0, 0), job: Some(job) }
     }
 
     /// A preview with something to import.
     pub(crate) fn importable(&self) -> bool {
         matches!(&self.stage, Stage::Preview(scan) if scan.preview.importable())
+    }
+
+    pub(crate) fn scanning(&self) -> bool {
+        matches!(self.stage, Stage::Scanning(..))
     }
 
     pub(crate) fn importing(&self) -> bool {
@@ -112,12 +119,12 @@ impl Flow {
                 self.mark_highlighted(&result);
                 match result.error {
                     None => {
-                        let text = imported_text(&result, l10n);
+                        let text = imported_text(self.origin, &result, l10n);
                         self.stage = Stage::Done(result);
                         Some(text)
                     }
                     Some(ref e) => {
-                        log::error!("KOReader import: {e:#}");
+                        log::error!("bulk import: {e:#}");
                         let error = e.to_string();
                         let mut result = result;
                         result.error = None;
@@ -157,13 +164,21 @@ impl Flow {
 
     /// The main text and the note under it.
     pub(crate) fn text(&self, l10n: L10n) -> (String, Cow<'static, str>) {
+        let amazon = self.origin == Origin::Amazon;
         match &self.stage {
+            Stage::Scanning(_, 0) if amazon => (l10n.t("am-import-scanning").into_owned(), "".into()),
+            Stage::Scanning(done, total) if amazon => (
+                l10n.fmt("am-import-scanning-progress", &[("done", (*done).into()), ("total", (*total).into())]),
+                "".into(),
+            ),
+            Stage::Failed(FlowError::Read) if amazon => (l10n.t("am-import-read-failed").into_owned(), "".into()),
+            Stage::Failed(FlowError::Import) if amazon => (l10n.t("am-import-failed").into_owned(), "".into()),
             Stage::Scanning(_, 0) => (l10n.t("ko-import-scanning").into_owned(), "".into()),
             Stage::Scanning(done, total) => (
                 l10n.fmt("ko-import-scanning-progress", &[("done", (*done).into()), ("total", (*total).into())]),
                 "".into(),
             ),
-            Stage::Preview(scan) => preview_text(&scan.preview, l10n),
+            Stage::Preview(scan) => preview_text(self.origin, &scan.preview, l10n),
             Stage::Importing(phase, done, total) => {
                 let id = match phase {
                     ImportPhase::Progress => "ko-import-importing-progress",
@@ -171,13 +186,13 @@ impl Flow {
                 };
                 (l10n.fmt(id, &[("done", (*done).into()), ("total", (*total).into())]), "".into())
             }
-            Stage::Done(imported) => (format!("{}.", imported_text(imported, l10n)), "".into()),
+            Stage::Done(imported) => (format!("{}.", imported_text(self.origin, imported, l10n)), "".into()),
             Stage::Failed(FlowError::Read) => (l10n.t("ko-import-read-failed").into_owned(), "".into()),
             Stage::Failed(FlowError::Import) => (l10n.t("ko-import-failed").into_owned(), "".into()),
             Stage::Failed(FlowError::Save { imported, error }) => (
                 l10n.fmt(
                     "ko-import-save-failed",
-                    &[("imported", failed_text(imported, l10n).into()), ("error", error.as_str().into())],
+                    &[("imported", failed_text(self.origin, imported, l10n).into()), ("error", error.as_str().into())],
                 ),
                 "".into(),
             ),
@@ -242,14 +257,31 @@ pub struct ImportSheet {
 impl ImportSheet {
     /// Opens the sheet and starts the scan. `open` is the book open in the
     /// reader under Settings: it's left out.
-    pub fn open(t: &Theme, screen: Rect, store: Store, waker: Waker, open: Option<String>, l10n: L10n) -> Self {
+    pub fn open(
+        origin: Origin,
+        t: &Theme,
+        screen: Rect,
+        store: Store,
+        waker: Waker,
+        open: Option<String>,
+        l10n: L10n,
+    ) -> Self {
         // Below the top bar, or the full height under it where a sliver of
         // the page would be left above it.
         let full = screen.h - t.top_bar;
         let height = if full - t.mm(80.0) < t.mm(19.0) { full } else { t.mm(80.0) };
-        let sheet = Sheet::open(l10n.t("ko-import-title"), height, screen, t);
-        let mut this =
-            Self { sheet, flow: Flow::scan(store, waker, open), l10n, body: Rect::default(), buttons: Vec::new() };
+        let title = match origin {
+            Origin::Koreader => l10n.t("ko-import-title"),
+            Origin::Amazon => l10n.t("am-import-title"),
+        };
+        let sheet = Sheet::open(title, height, screen, t);
+        let mut this = Self {
+            sheet,
+            flow: Flow::scan(origin, store, waker, open),
+            l10n,
+            body: Rect::default(),
+            buttons: Vec::new(),
+        };
         this.place(t);
         this
     }
@@ -358,7 +390,13 @@ pub(crate) fn draw_text(cx: &mut DrawCx, text: &str, note: &str, b: Rect) {
 
 /// What a finished import says: "Imported KOReader progress for 3 books
 /// and highlights for 2".
-fn imported_text(i: &Imported, l10n: L10n) -> String {
+fn imported_text(origin: Origin, i: &Imported, l10n: L10n) -> String {
+    if origin == Origin::Amazon {
+        return match i.written {
+            0 => l10n.t("am-import-done-none").into_owned(),
+            n => l10n.count("am-import-done-progress", n),
+        };
+    }
     match (i.written, i.highlights_written) {
         (0, 0) => l10n.t("ko-import-done-none").into_owned(),
         (p, 0) => l10n.count("ko-import-done-progress", p),
@@ -368,9 +406,9 @@ fn imported_text(i: &Imported, l10n: L10n) -> String {
 }
 
 /// What a stopped import got through: "Imported 3 of 5 books' progress".
-fn failed_text(i: &Imported, l10n: L10n) -> String {
+fn failed_text(origin: Origin, i: &Imported, l10n: L10n) -> String {
     let key = match (i.total > 0, i.highlights_total > 0) {
-        (false, false) => return l10n.t("ko-import-done-none").into_owned(),
+        (false, false) => return imported_text(origin, i, l10n),
         (true, false) => "ko-import-partial-progress",
         (false, true) => "ko-import-partial-highlights",
         (true, true) => "ko-import-partial-both",
@@ -387,20 +425,29 @@ fn failed_text(i: &Imported, l10n: L10n) -> String {
 }
 
 /// The preview: what the import will do, and the note under it.
-fn preview_text(p: &Preview, l10n: L10n) -> (String, Cow<'static, str>) {
+fn preview_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static, str>) {
+    let amazon = origin == Origin::Amazon;
     let mut lines = Vec::new();
     if p.found() == 0 && p.open_skipped == 0 {
         // Restyles of earlier imports get no line of their own, but they
         // aren't "nothing found" either: the import is offered.
         if p.unreadable == 0 && p.highlight_books == 0 && p.restyle_books == 0 {
+            if amazon {
+                return (l10n.t("am-import-empty").into_owned(), l10n.t("am-import-empty-note"));
+            }
             return (l10n.t("ko-import-empty").into_owned(), l10n.t("ko-import-empty-note"));
         }
     } else {
-        lines.push(l10n.count("ko-import-found-progress", p.found() + p.open_skipped));
+        let found = p.found() + p.open_skipped;
+        lines.push(if amazon {
+            l10n.count("am-import-found-progress", found)
+        } else {
+            l10n.count("ko-import-found-progress", found)
+        });
     }
     for (count, key) in [
         (p.not_started, "ko-import-not-started"),
-        (p.newer_in_koreader, "ko-import-newer-ko"),
+        (p.newer_in_koreader, if amazon { "am-import-newer" } else { "ko-import-newer-ko" }),
         (p.newer_in_verso, "ko-import-newer-verso"),
         (p.up_to_date, "ko-import-up-to-date"),
         (p.open_skipped, "ko-import-open-skipped"),
@@ -445,7 +492,13 @@ fn preview_text(p: &Preview, l10n: L10n) -> (String, Cow<'static, str>) {
         };
         lines.push(line);
     }
-    let note = if !p.importable() { l10n.t("ko-import-note-up-to-date") } else { l10n.t("ko-import-note-one-way") };
+    let note = if !p.importable() {
+        l10n.t("ko-import-note-up-to-date")
+    } else if amazon {
+        l10n.t("am-import-note")
+    } else {
+        l10n.t("ko-import-note-one-way")
+    };
     (lines.join("\n"), note)
 }
 
@@ -475,7 +528,7 @@ fn fullest_preview() -> Preview {
 /// The fullest preview's text and note (setup's page checks it fits).
 #[cfg(test)]
 pub(crate) fn fullest_text(l10n: L10n) -> (String, Cow<'static, str>) {
-    preview_text(&fullest_preview(), l10n)
+    preview_text(Origin::Koreader, &fullest_preview(), l10n)
 }
 
 /// The preview with every line, for `screens/fit_tests.rs`.
@@ -487,7 +540,7 @@ pub(super) fn fit_samples(
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     let dir = std::env::temp_dir().join("verso-import-fit");
-    let mut sheet = ImportSheet::open(t, screen, Store::at(dir), Waker::new(|| {}), None, l10n);
+    let mut sheet = ImportSheet::open(Origin::Koreader, t, screen, Store::at(dir), Waker::new(|| {}), None, l10n);
     sheet.flow.job = None;
     let mut scan = Scan::default();
     scan.preview = fullest_preview();
@@ -511,24 +564,50 @@ mod tests {
     fn preview_text_names_counts_and_unreadable_books() {
         let l10n = L10n::default();
         let mut full = fullest_preview();
-        let (text, note) = preview_text(&full, l10n);
+        let (text, note) = preview_text(Origin::Koreader, &full, l10n);
         assert!(text.starts_with("KOReader progress found for 148 books:\n    118 not started in Verso\n"), "{text}");
         assert!(text.contains("    23 marked finished, 4 did not finish\n"), "{text}");
         assert!(text.contains("A long book title 2.epub and 2 more"), "{text}");
         assert!(text.contains("37 books with new highlights: 412 highlights, 58 notes, 20 bookmarks"), "{text}");
         assert!(note.contains("one way"));
         full.changes = 0;
-        assert!(preview_text(&full, l10n).1.contains("one way"), "highlights alone import");
+        assert!(preview_text(Origin::Koreader, &full, l10n).1.contains("one way"), "highlights alone import");
         full.highlight_books = 0;
-        assert!(preview_text(&full, l10n).1.starts_with("Nothing to import"));
-        assert_eq!(preview_text(&Preview::default(), l10n).0, "No KOReader progress or highlights found.");
+        assert!(preview_text(Origin::Koreader, &full, l10n).1.starts_with("Nothing to import"));
+        assert_eq!(
+            preview_text(Origin::Koreader, &Preview::default(), l10n).0,
+            "No KOReader progress or highlights found."
+        );
         let restyles = Preview { restyle_books: 1, ..Default::default() };
         assert_eq!(
-            preview_text(&restyles, l10n),
+            preview_text(Origin::Koreader, &restyles, l10n),
             (String::new(), "Imported one way; KOReader's files aren't changed.".into())
         );
         let only = Preview { highlight_books: 1, notes: 1, ..Default::default() };
-        assert_eq!(preview_text(&only, l10n).0, "1 book with new highlights: 1 note");
+        assert_eq!(preview_text(Origin::Koreader, &only, l10n).0, "1 book with new highlights: 1 note");
+    }
+
+    #[test]
+    fn amazon_s_import_names_its_own_reader() {
+        let l10n = L10n::default();
+        let preview = |p: &Preview| preview_text(Origin::Amazon, p, l10n);
+        assert_eq!(preview(&Preview::default()).0, "No Amazon’s reader progress found.");
+        let found = Preview { not_started: 2, newer_in_koreader: 1, changes: 3, ..Default::default() };
+        let (text, note) = preview(&found);
+        assert_eq!(
+            text,
+            "Amazon’s reader progress found for 3 books:\n    2 not started in Verso\n    1 newer in Amazon’s reader"
+        );
+        assert!(note.starts_with("Only your place"), "{note}");
+        let imported = Imported {
+            written: 1,
+            total: 1,
+            highlights_written: 0,
+            highlights_total: 0,
+            highlighted: Vec::new(),
+            error: None,
+        };
+        assert_eq!(imported_text(Origin::Amazon, &imported, l10n), "Imported Amazon’s reader progress for 1 book");
     }
 
     #[test]
@@ -538,8 +617,13 @@ mod tests {
         let store = Store::at(dir.path().to_path_buf());
         let mut scan = Scan::default();
         scan.preview = Preview { changes: 26, highlight_books: 22, ..Default::default() };
-        let mut flow =
-            Flow { store: store.clone(), waker: Waker::new(|| {}), stage: Stage::Preview(Box::new(scan)), job: None };
+        let mut flow = Flow {
+            origin: Origin::Koreader,
+            store: store.clone(),
+            waker: Waker::new(|| {}),
+            stage: Stage::Preview(Box::new(scan)),
+            job: None,
+        };
 
         // Starting import from progress + highlights begins in the progress phase with the preview's changes count.
         flow.import();
@@ -572,7 +656,13 @@ mod tests {
         // Highlights-only preview starts directly in the highlights phase.
         let mut hl_scan = Scan::default();
         hl_scan.preview = Preview { highlight_books: 4, highlights: 9, ..Default::default() };
-        let mut hl_flow = Flow { store, waker: Waker::new(|| {}), stage: Stage::Preview(Box::new(hl_scan)), job: None };
+        let mut hl_flow = Flow {
+            origin: Origin::Koreader,
+            store,
+            waker: Waker::new(|| {}),
+            stage: Stage::Preview(Box::new(hl_scan)),
+            job: None,
+        };
         hl_flow.import();
         assert_eq!(hl_flow.text(l10n), ("Importing highlights… 0 of 4".into(), "".into()));
         hl_flow.job = None;
@@ -598,6 +688,7 @@ mod tests {
             })
         };
         let flow = |job| Flow {
+            origin: Origin::Koreader,
             store: store.clone(),
             waker: Waker::new(|| {}),
             stage: Stage::Importing(ImportPhase::Highlights, 0, 1),

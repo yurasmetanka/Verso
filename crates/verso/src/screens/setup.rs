@@ -1,6 +1,6 @@
 //! First-time setup: a few pages over Home on the first launch (Welcome,
-//! Library, Turning pages, Your page, From KOReader, Ready), with Back /
-//! Skip / Next and "2 of 6". Every choice
+//! Library, Turning pages, Your page, From KOReader, From Amazon's reader,
+//! Ready), with Back / Skip / Next and "2 of 6". Every choice
 //! is saved the moment it is made, through the same settings as Settings;
 //! only Skip and Ready set `Settings::setup_done`, so quitting midway
 //! shows setup again from Welcome with the choices in place. Settings →
@@ -16,8 +16,9 @@
 //! with books on a first setup (the walk starts when setup opens), with
 //! Wi-Fi transfer under it while there are no books.
 //!
-//! From KOReader shows only when KOReader is installed (decided when setup
-//! opens, so the page count stays). Leaving the Library page hands the
+//! From KOReader shows only when KOReader is installed, and From Amazon's
+//! reader only on a Kindle (decided when setup opens, so the page count
+//! stays). Leaving the Library page hands the
 //! chosen folders to the library worker; the page waits until a scan of
 //! exactly those folders has finished (the bulk scan reads `library.json`),
 //! then shows the bulk import's preview and *Import*. While a book is open
@@ -30,6 +31,7 @@ use crate::document::TocEntry;
 use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon, TextRenderer};
 use crate::i18n::{self, L10n};
+use crate::koreader::bulk::Origin;
 use crate::library::worker::Worker as LibraryWorker;
 use crate::platform::{DeviceModel, Waker};
 use crate::reader::{BOOKMARK_CORNER_MM, Zone, tap_zone};
@@ -77,8 +79,13 @@ pub struct SetupResume {
     pub page: usize,
     /// The untested-model line on Welcome.
     pub untested: bool,
-    /// The From KOReader page is shown.
+    pub imports: Imports,
+}
+/// The import pages shown.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Imports {
     pub koreader: bool,
+    pub amazon: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,7 +94,7 @@ enum Page {
     Library,
     Turning,
     Layout,
-    Koreader,
+    Import(Origin),
     Ready,
 }
 
@@ -98,7 +105,8 @@ impl Page {
             Page::Library => "setup-page-library",
             Page::Turning => "setup-page-turning",
             Page::Layout => "setup-page-layout",
-            Page::Koreader => "setup-page-koreader",
+            Page::Import(Origin::Koreader) => "setup-page-koreader",
+            Page::Import(Origin::Amazon) => "setup-page-amazon",
             Page::Ready => "setup-page-ready",
         };
         l10n.t(key)
@@ -114,8 +122,11 @@ fn gestures(l10n: L10n) -> [(Icon, Cow<'static, str>); 4] {
     ]
 }
 
-fn koreader_intro(l10n: L10n) -> Cow<'static, str> {
-    l10n.t("setup-koreader-intro")
+fn import_intro(origin: Origin, l10n: L10n) -> Cow<'static, str> {
+    match origin {
+        Origin::Koreader => l10n.t("setup-koreader-intro"),
+        Origin::Amazon => l10n.t("setup-amazon-intro"),
+    }
 }
 
 struct WelcomeLayout {
@@ -202,12 +213,15 @@ pub struct SetupScreen {
     // Your page, with sample bar values.
     layout: LayoutView,
     sample_toc: Vec<TocEntry>,
-    // From KOReader: the library worker (only with the page), the import
-    // once the library was scanned, and the folders it scanned.
+    // The import pages: the library worker (only with one of them), the
+    // import once the library was scanned, whose it is, and the folders it
+    // scanned.
+    imports: Imports,
     library: Option<LibraryWorker>,
     /// The book open in the reader under Settings: the import leaves it out.
     open: Option<String>,
     flow: Option<Flow>,
+    flow_origin: Origin,
     flow_folders: Vec<PathBuf>,
     import: Button,
     // Ready
@@ -217,9 +231,12 @@ pub struct SetupScreen {
 
 impl SetupScreen {
     pub fn new(t: &Theme, screen: Rect, store: Store, waker: Waker, untested: bool) -> Self {
-        let koreader = crate::koreader::bulk::koreader_dir().is_some_and(|k| k.is_dir());
+        let imports = Imports {
+            koreader: crate::koreader::bulk::koreader_dir().is_some_and(|k| k.is_dir()),
+            amazon: crate::library::amazon::is_store(),
+        };
         let l10n = store.l10n();
-        Self::build(t, screen, store, waker, untested, koreader, l10n)
+        Self::build(t, screen, store, waker, untested, imports, l10n)
     }
 
     /// The book open in the reader underneath, which the import leaves out.
@@ -233,13 +250,21 @@ impl SetupScreen {
         self
     }
 
-    fn build(t: &Theme, screen: Rect, store: Store, waker: Waker, untested: bool, koreader: bool, l10n: L10n) -> Self {
+    fn build(
+        t: &Theme,
+        screen: Rect,
+        store: Store,
+        waker: Waker,
+        untested: bool,
+        imports: Imports,
+        l10n: L10n,
+    ) -> Self {
         let settings = store.settings();
-        let mut pages = vec![Page::Welcome, Page::Library, Page::Turning, Page::Layout, Page::Ready];
-        if koreader {
-            pages.insert(4, Page::Koreader);
-        }
-        let library = koreader.then(|| store.library_worker(waker.clone()));
+        let mut pages = vec![Page::Welcome, Page::Library, Page::Turning, Page::Layout];
+        pages.extend(imports.koreader.then_some(Page::Import(Origin::Koreader)));
+        pages.extend(imports.amazon.then_some(Page::Import(Origin::Amazon)));
+        pages.push(Page::Ready);
+        let library = (imports.koreader || imports.amazon).then(|| store.library_worker(waker.clone()));
         let mut top = TopBar::new("", false);
         top.place(screen, t);
         let content = screen.split_top(t.top_bar).1.inset(t.margin);
@@ -376,6 +401,8 @@ impl SetupScreen {
             library,
             open: None,
             flow: None,
+            flow_origin: Origin::Koreader,
+            imports,
             flow_folders: Vec::new(),
             import,
             auto_check,
@@ -388,7 +415,7 @@ impl SetupScreen {
     /// Setup rebuilt after the display turned, on the page it showed.
     pub fn resume(t: &Theme, screen: Rect, store: Store, waker: Waker, state: &SetupResume) -> Self {
         let l10n = store.l10n();
-        let mut this = Self::build(t, screen, store, waker, state.untested, state.koreader, l10n);
+        let mut this = Self::build(t, screen, store, waker, state.untested, state.imports, l10n);
         this.go(state.page);
         this
     }
@@ -547,23 +574,31 @@ impl SetupScreen {
         cx.paragraph(&l10n.t("setup-ready-rerun"), t.small.gray(INK2), Rect::new(c.x, y, c.w, t.mm(6.0)), HAlign::Left);
     }
 
-    // ---- From KOReader ----
+    // ---- From KOReader, From Amazon's reader ----
 
     /// Hands the chosen folders to the library and, on the page, starts the
-    /// KOReader scan once the library scanned them. A preview for other
-    /// folders (the user went back and changed them) starts again.
+    /// scan once the library scanned them. A preview for other
+    /// folders (the user went back and changed them) or from the other page
+    /// starts again.
     fn sync_koreader(&mut self) {
         let Some(library) = &self.library else { return };
         let folders = self.store.library_folders();
         library.set_roots(folders.clone());
-        if self.current() != Page::Koreader {
+        let Page::Import(origin) = self.current() else {
+            // A scan of a whole library would slow the other pages.
+            if self.flow.as_ref().is_some_and(Flow::scanning) {
+                self.flow = None;
+            }
             return;
-        }
-        if self.flow.as_ref().is_some_and(|f| !f.importing()) && self.flow_folders != folders {
+        };
+        if self.flow.as_ref().is_some_and(|f| !f.importing())
+            && (self.flow_folders != folders || self.flow_origin != origin)
+        {
             self.flow = None;
         }
         if self.flow.is_none() && (library.scanned().as_ref() == Some(&folders) || library.paused()) {
-            self.flow = Some(Flow::scan(self.store.clone(), self.waker.clone(), self.open.clone()));
+            self.flow = Some(Flow::scan(origin, self.store.clone(), self.waker.clone(), self.open.clone()));
+            self.flow_origin = origin;
             self.flow_folders = folders;
         }
     }
@@ -579,12 +614,12 @@ impl SetupScreen {
         self.next.enabled = enabled;
     }
 
-    /// From KOReader's intro, and the area for the import's text under it.
+    /// An import page's intro, and the area for the import's text under it.
     /// In landscape the intro and *Import* share the left column.
-    fn koreader_areas(&self, text: &mut TextRenderer, t: &Theme, l10n: L10n) -> (Rect, Rect) {
+    fn import_areas(&self, origin: Origin, text: &mut TextRenderer, t: &Theme, l10n: L10n) -> (Rect, Rect) {
         let c = self.body;
         let w = self.import.rect().w;
-        let h = text.measure(&koreader_intro(l10n), t.body, Some(w as f32)).1.ceil() as i32;
+        let h = text.measure(&import_intro(origin, l10n), t.body, Some(w as f32)).1.ceil() as i32;
         let intro = Rect { w, h, ..c };
         if w < c.w {
             // No button under the text: it may run to just above Back / Next.
@@ -595,11 +630,11 @@ impl SetupScreen {
         (intro, Rect::new(c.x, y, c.w, self.import.rect().y - t.mm(3.0) - y))
     }
 
-    fn draw_koreader(&mut self, cx: &mut DrawCx) {
+    fn draw_import(&mut self, origin: Origin, cx: &mut DrawCx) {
         let t = cx.theme;
         let l10n = cx.l10n;
-        let (intro, text) = self.koreader_areas(cx.text, t, l10n);
-        cx.paragraph(&koreader_intro(l10n), t.body, intro, HAlign::Left);
+        let (intro, text) = self.import_areas(origin, cx.text, t, l10n);
+        cx.paragraph(&import_intro(origin, l10n), t.body, intro, HAlign::Left);
         match &self.flow {
             None => koreader_import::draw_text(cx, &l10n.t("setup-waiting-library"), "", text),
             Some(flow) => {
@@ -612,7 +647,7 @@ impl SetupScreen {
         }
     }
 
-    fn koreader_gesture(&mut self, g: &Gesture) {
+    fn import_gesture(&mut self, g: &Gesture) {
         if let Some(flow) = &mut self.flow
             && flow.importable()
             && self.import.on_gesture(g)
@@ -666,7 +701,7 @@ impl Screen for SetupScreen {
         self.sync_koreader();
         let (moved, _) = self.flow.as_mut().map_or((false, None), |f| f.on_background(cx.l10n));
         self.sync_nav_enabled();
-        if self.current() == Page::Koreader && (moved || waiting != self.flow.is_none()) {
+        if matches!(self.current(), Page::Import(_)) && (moved || waiting != self.flow.is_none()) {
             cx.redraw();
         }
         if self.folders.on_background(cx) && self.current() == Page::Library {
@@ -680,16 +715,15 @@ impl Screen for SetupScreen {
         cx.redraw();
     }
 
-    /// Scripted screenshots wait for the walk, and on From KOReader for the
-    /// library scan and the KOReader scan.
+    /// Scripted screenshots wait for the walk, and on an import page for the
+    /// library scan and the import's.
     fn busy(&self) -> bool {
-        let koreader = self.current() == Page::Koreader && self.flow.as_ref().is_none_or(Flow::busy);
-        self.folders.busy() || koreader
+        let import = matches!(self.current(), Page::Import(_)) && self.flow.as_ref().is_none_or(Flow::busy);
+        self.folders.busy() || import
     }
 
     fn relayout_state(&self, state: &mut RelayoutState) {
-        let koreader = self.library.is_some();
-        state.setup = Some(SetupResume { page: self.page, untested: self.untested, koreader });
+        state.setup = Some(SetupResume { page: self.page, untested: self.untested, imports: self.imports });
     }
 
     /// Not during the KOReader import, which a rebuild would cancel, or
@@ -715,7 +749,7 @@ impl Screen for SetupScreen {
             Page::Turning => self.draw_turning(cx),
             // Below: its slot picker opens over the buttons.
             Page::Layout => {}
-            Page::Koreader => self.draw_koreader(cx),
+            Page::Import(origin) => self.draw_import(origin, cx),
             Page::Ready => self.draw_ready(cx),
         }
         self.back.draw(cx);
@@ -872,7 +906,7 @@ impl SetupScreen {
             Page::Library => return self.library_gesture(&g, cx),
             Page::Turning => self.turning_gesture(&g, cx),
             Page::Layout => self.layout_gesture(&g, cx),
-            Page::Koreader => self.koreader_gesture(&g),
+            Page::Import(_) => self.import_gesture(&g),
             _ => {}
         }
         Action::None
@@ -888,7 +922,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
     use crate::ui::fit::{Parts, text_h};
     let store = Store::at(std::env::temp_dir().join("verso-setup-fit"))
         .with_model_name("Kindle Paperwhite Signature Edition (2024)".into());
-    let s = SetupScreen::build(t, screen, store.clone(), Waker::new(|| {}), false, false, l10n);
+    let s = SetupScreen::build(t, screen, store.clone(), Waker::new(|| {}), false, Imports::default(), l10n);
     let subtitle = l10n.t("setup-welcome-subtitle");
     let model = store.model_name().unwrap_or_else(|| crate::platform::device_name().to_owned());
     let untested_msg = l10n.fmt("untested-message", &[("model", model.into())]);
@@ -904,7 +938,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
         }
         samples.push(parts);
     }
-    let (_, area) = s.koreader_areas(text, t, l10n);
+    let (_, area) = s.import_areas(Origin::Koreader, text, t, l10n);
     let (main, note) = koreader_import::fullest_text(l10n);
     let needed = text_h(text, &main, t.body, area.w) + t.mm(3.0) + text_h(text, &note, t.small, area.w);
     let buttons = [s.import.rect(), s.back.rect(), s.next.rect(), s.skip.rect()];
@@ -1054,9 +1088,18 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let t = Theme::for_dpi(300);
         let store = Store::at(dir.path().join("data"));
-        let without = SetupScreen::build(&t, SCREEN, store.clone(), Waker::new(|| {}), false, false, L10n::default());
+        let without = SetupScreen::build(
+            &t,
+            SCREEN,
+            store.clone(),
+            Waker::new(|| {}),
+            false,
+            Imports::default(),
+            L10n::default(),
+        );
         assert_eq!(without.pages.len(), 5, "no KOReader, no page");
 
+        let imports = Imports { koreader: true, amazon: true };
         // A book in each folder; only the second has KOReader progress.
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
         let (first, second) = (dir.path().join("us/First"), dir.path().join("us/Second"));
@@ -1069,8 +1112,8 @@ mod tests {
         std::fs::write(&sidecar, "return { last_xpointer = '/k', percent_finished = 0.5 }")?;
         store.save_library_folders(vec![first.clone()])?;
 
-        let mut s = SetupScreen::build(&t, SCREEN, store.clone(), Waker::new(|| {}), false, true, L10n::default());
-        assert_eq!(s.pages[4], Page::Koreader);
+        let mut s = SetupScreen::build(&t, SCREEN, store.clone(), Waker::new(|| {}), false, imports, L10n::default());
+        assert_eq!(s.pages[4..], [Page::Import(Origin::Koreader), Page::Import(Origin::Amazon), Page::Ready]);
         // The Library page added the second folder.
         store.save_library_folders(vec![first, second])?;
         s.go(4);
@@ -1092,7 +1135,7 @@ mod tests {
         assert!(matches!(tap(&mut s, &t, |s| s.skip.rect()), Action::None));
         assert!(matches!(tap(&mut s, &t, |s| s.back.rect()), Action::None));
         assert!(matches!(tap(&mut s, &t, |s| s.next.rect()), Action::None));
-        assert_eq!(s.current(), Page::Koreader);
+        assert_eq!(s.current(), Page::Import(Origin::Koreader));
 
         let started = Instant::now();
         while s.importing() {
@@ -1101,6 +1144,16 @@ mod tests {
             with_cx(&t, |cx| s.on_background(cx));
         }
         assert!(s.skip.enabled && s.back.enabled && s.next.enabled);
+        // The next page scans again, for Amazon's reader.
+        tap(&mut s, &t, |s| s.next.rect());
+        assert_eq!(s.current(), Page::Import(Origin::Amazon));
+        let started = Instant::now();
+        while s.flow.as_ref().is_none_or(|f| f.preview().is_none()) {
+            assert!(started.elapsed().as_secs() < 20, "no preview");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            with_cx(&t, |cx| s.on_background(cx));
+        }
+        assert!(!s.flow.as_ref().unwrap().importable(), "no place from Amazon's reader");
         tap(&mut s, &t, |s| s.next.rect());
         assert_eq!(s.current(), Page::Ready);
         Ok(())
@@ -1131,7 +1184,7 @@ mod tests {
             store.clone(),
             Waker::new(|| {}),
             false,
-            false,
+            Imports::default(),
             L10n::default(),
         );
         assert!(matches!(tap(&mut s, &t, |s| s.language.rect()), Action::None));
@@ -1159,7 +1212,8 @@ mod tests {
             for (dpi, w, h) in [(167, 600, 800), (167, 800, 600), (300, 1272, 1696), (300, 1696, 1272)] {
                 let t = Theme::for_dpi(dpi);
                 let screen = Rect::new(0, 0, w, h);
-                let s = SetupScreen::build(&t, screen, store.clone(), Waker::new(|| {}), false, false, l10n);
+                let s =
+                    SetupScreen::build(&t, screen, store.clone(), Waker::new(|| {}), false, Imports::default(), l10n);
                 let lang = s.language.rect();
                 let start = s.start.rect();
                 let skip = s.skip_setup.rect();

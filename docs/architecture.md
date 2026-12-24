@@ -477,6 +477,10 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   thread does it on a thread of its own as the book closes, and waits for it at
   exit. `amazon_seen` is saved before the file, so Verso isn't offered its own
   place.
+- **An imported place is words until the book opens** (`amazon_place/import.rs`):
+  the bulk import runs no layout engine, so `BookState.position` holds
+  `amazon:<characters before>:<words>`, which `CreDocument::go_to_position`
+  finds. The first page shown saves the book's own position over it.
 - **Amazon books are names, not files** (`library/amazon.rs`): protected, so
   Verso never opens one. Their paths are under a folder that can't exist, they
   have no `BookFormat`, and the real path (`metadata.amazon`) goes only to the

@@ -1,7 +1,8 @@
 //! Settings → Reading → Progress sync: Off or On, then checking the server
 //! and sending the position, each Automatic or Manual (turning sync Off keeps
 //! both for turning it On again), links to the server and options pages, and
-//! *Sync now* with the last result. Syncs run on `verso-sync`; the page sends
+//! *Sync now* with the last result. On a Kindle, sync with Amazon's own reader
+//! (`amazon_place`) is On or Off on its own, below. Syncs run on `verso-sync`; the page sends
 //! the job and picks up the answer in `on_background`. Reading the last result
 //! never starts the service. The server page (the preset, the address, the
 //! login, Readest signing in and out and *Test connection*) is in
@@ -56,11 +57,13 @@ fn preset_name(sync: &Config, l10n: L10n) -> Cow<'static, str> {
 }
 
 /// The Progress sync row's value: "Off", or the server, followed by the
-/// directions unless both are Automatic.
+/// directions unless both are Automatic. Without a server, Amazon's reader on
+/// a Kindle that syncs with it.
 pub(super) fn summary(s: &Settings, l10n: L10n) -> String {
     let sync = &s.progress_sync;
     if !sync.on {
-        return l10n.t("switch-off").into_owned();
+        let amazon = s.amazon_progress && crate::library::amazon::is_store();
+        return l10n.t(if amazon { "offer-amazon-reader" } else { "switch-off" }).into_owned();
     }
     let server = preset_name(sync, l10n);
     match (sync.checks_automatically(), sync.sends_automatically()) {
@@ -196,8 +199,17 @@ impl Page for ProgressSyncPage {
         let sync_row = Row::choice("sync", l10n.t("sync-label"), on_names(l10n), Some(usize::from(sync.on)))
             .search(l10n.t("sync-search"))
             .keywords(l10n.keywords("sync-kw-sync"));
+        // The Kindle's own reader needs no server.
+        let amazon = crate::library::amazon::is_store().then(|| {
+            let on = Some(usize::from(s.amazon_progress));
+            let row = Row::choice("amazon", l10n.t("sync-amazon"), on_names(l10n), on)
+                .keywords(l10n.keywords("sync-kw-amazon"))
+                .note(l10n.t("sync-amazon-note"));
+            Section::new(vec![row])
+        });
         if !sync.on {
-            return vec![Section::new(vec![sync_row.note(l10n.t("sync-off-note"))])];
+            let server = Section::new(vec![sync_row.note(l10n.t("sync-off-note"))]);
+            return std::iter::once(server).chain(amazon).collect();
         }
         let direction = |id: RowId, label: Cow<'static, str>, value: Direction| {
             Row::choice(id, label, direction_names(l10n), Some(index(&DIRECTIONS, &value)))
@@ -221,7 +233,9 @@ impl Page for ProgressSyncPage {
             Some(status) => status_note(status.as_ref(), sync, unix_now(), l10n),
         };
         let actions = Row::custom("actions", l10n.t("sync-now")).keywords(l10n.keywords("sync-kw-actions")).note(note);
-        vec![Section::new(vec![sync_row, check_row, send_row]), Section::new(vec![server, options, actions])]
+        let sections =
+            [Section::new(vec![sync_row, check_row, send_row]), Section::new(vec![server, options, actions])];
+        sections.into_iter().chain(amazon).collect()
     }
 
     fn custom_height(&self, _id: RowId, _w: i32, t: &Theme, _text: &mut crate::gfx::TextRenderer) -> i32 {
@@ -253,6 +267,9 @@ impl Page for ProgressSyncPage {
             // Off keeps the directions for turning sync on again.
             ("sync", RowEvent::Choose(i)) => {
                 save(store, cx, "settings-what-progress-sync", |s| s.progress_sync.on = i == 1);
+            }
+            ("amazon", RowEvent::Choose(i)) => {
+                save(store, cx, "settings-what-amazon", |s| s.amazon_progress = i == 1);
             }
             ("check", RowEvent::Choose(i)) => {
                 save(store, cx, "settings-what-progress-sync", |s| s.progress_sync.check = DIRECTIONS[i]);

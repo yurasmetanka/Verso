@@ -12,6 +12,7 @@
 //! book at a changed place. It ignores one in an `.mbs`, whose place comes
 //! with data of its own, so those are only read.
 mod finder;
+mod import;
 
 use crate::document::Position;
 use crate::koreader::Seen;
@@ -19,6 +20,9 @@ use crate::library::{kfx, mobi};
 use crate::store::{BookState, Store};
 use anyhow::{Context, Result, bail, ensure};
 pub use finder::Finder;
+#[cfg(test)]
+pub use import::opening;
+pub use import::{Import, decide, find, has_place, text_of};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -185,9 +189,7 @@ pub fn check(
     if !is_new(modified, state.last_opened, seen) {
         return Ok(None);
     }
-    let size = std::fs::metadata(&path)?.len();
-    ensure!(size <= FILE_LIMIT, "a {size}-byte file");
-    let Some(raw) = last_place(&std::fs::read(&path)?)? else { return Ok(None) };
+    let Some(raw) = read_place(&path)? else { return Ok(None) };
     // Opened and closed there on the same page.
     if seen.is_some_and(|s| s.position.0 == raw) {
         return Ok(None);
@@ -195,6 +197,22 @@ pub fn check(
     if seen != Some(&waiting(modified)) {
         wait(waiting(modified))?;
     }
+    look_up(book, &path, raw, modified, cancelled)
+}
+/// The last place in one of Amazon's files.
+fn read_place(path: &Path) -> Result<Option<String>> {
+    let size = std::fs::metadata(path)?.len();
+    ensure!(size <= FILE_LIMIT, "a {size}-byte file");
+    last_place(&std::fs::read(path)?)
+}
+/// Finds in the book the place `raw` from Amazon's file at `path`.
+fn look_up(
+    book: &Path,
+    path: &Path,
+    raw: String,
+    modified: u64,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Option<Saved>> {
     let kf8 = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("azw3f"));
     let found = match crate::library::format::BookFormat::from_path(book) {
         Some(crate::library::format::BookFormat::Kfx) => kfx::place(book, &raw, cancelled)?,

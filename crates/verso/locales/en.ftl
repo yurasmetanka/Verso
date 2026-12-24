@@ -731,6 +731,30 @@ ko-import-unreadable-more =
     }
 ko-import-note-up-to-date = Nothing to import: Verso already has all of it.
 ko-import-note-one-way = Imported one way; KOReader's files aren't changed.
+am-import-title = Import from Amazon’s reader
+am-import-read-failed = Couldn't read Amazon’s reader data.
+am-import-failed = Couldn't import from Amazon’s reader.
+am-import-scanning = Reading Amazon’s reader data…
+am-import-scanning-progress = Reading Amazon’s reader data… { $done } of { $total }
+am-import-done-none = Nothing imported from Amazon’s reader
+am-import-done-progress =
+    { $count ->
+        [one] Imported Amazon’s reader progress for { $count } book
+       *[other] Imported Amazon’s reader progress for { $count } books
+    }
+am-import-empty = No Amazon’s reader progress found.
+am-import-empty-note = Amazon’s reader keeps your place in each KFX, AZW3 and MOBI book you open there. Protected books show their progress without an import.
+am-import-found-progress =
+    { $count ->
+        [one] Amazon’s reader progress found for { $count } book:
+       *[other] Amazon’s reader progress found for { $count } books:
+    }
+am-import-newer =
+    { $count ->
+        [one] { "    " }{ $count } newer in Amazon’s reader
+       *[other] { "    " }{ $count } newer in Amazon’s reader
+    }
+am-import-note = Only your place in each book. Highlights and notes stay in Amazon’s reader.
 
 ## Updates, Rollback & What's New
 
@@ -901,7 +925,7 @@ settings-what-interface-font = interface font
 settings-what-keyboard-layouts = keyboard layouts
 settings-what-kindle-store = the Kindle Store setting
 settings-what-koreader = KOReader progress
-settings-what-amazon = progress from Amazon’s reader
+settings-what-amazon = sync with Amazon’s reader
 settings-what-language = language
 settings-what-notes-progress = notes out of progress
 settings-what-orientation = orientation
@@ -1168,6 +1192,7 @@ library-covers-stretched = stretched
 library-covers-series = series numbers
 library-covers-formats = formats
 library-koreader-import = KOReader import
+library-amazon-import = Amazon’s reader import
 library-kw-folders = books, location, add folder
 library-kw-text-files = txt, plain text
 library-kw-amazon-books = kindle store, purchased, kindle unlimited, borrowed, drm, protected
@@ -1175,6 +1200,7 @@ library-kw-store-books = kobo, kepub, drm, protected, hidden
 library-kw-home = recent, stats, reading stats
 library-kw-covers = thumbnails, badges, stretch, aspect ratio, margins
 library-kw-koreader = progress, positions, koreader
+library-kw-amazon-import = progress, positions, kindle, amazon
 library-kw-calibre = calibre, wireless device, send to device
 library-reset-stats = Reset reading stats
 library-reset-stats-note = Deletes the reading time, pages and sessions of every book. Finished dates stay.
@@ -1384,13 +1410,10 @@ reading-double-tap = Double-tap to turn pages
 reading-double-tap-note = Double-tap the back or the side of the Kindle to go to the next page.
 reading-koreader = Check KOReader progress
 reading-koreader-note = When you open a book, offer KOReader’s newer position.
-reading-amazon = Share the place with Amazon’s reader
-reading-amazon-note = For KFX, AZW3 and MOBI books: offers the newer place from Amazon’s reader, and gives it yours when you close one (not in older MOBI).
 reading-kw-sync = bookorbit, server, position
 reading-kw-swap = reverse, keys
 reading-kw-double-tap = tap, back, frame, gesture, next page
 reading-kw-koreader = sync, position, koreader
-reading-kw-amazon = sync, position, progress, kindle, amazon
 highlights-style = Style
 highlights-colour = Colour
 highlights-note-colour = Highlight saves new highlights in this style and colour. Picking a style or colour in a highlight’s details, or by long-pressing Highlight, also changes them here.
@@ -1577,6 +1600,9 @@ sync-now = Sync now
 sync-label = Sync
 sync-search = Progress sync
 sync-off-note = Pick up where you left off on a phone, a web reader or another e-reader, through a BookOrbit or KOReader sync server.
+sync-amazon = Sync with Amazon’s reader
+sync-amazon-note = Pick up where you left off in the Kindle’s own reader, and the other way round. For KFX, AZW3 and MOBI books, with no server or Wi-Fi. Older MOBI books only sync from there.
+sync-kw-amazon = sync, position, progress, kindle, amazon
 sync-check-server = Check the server
 sync-send-position = Send my position
 # The row on Progress sync that opens Sync options; a short form of its title.
@@ -1931,6 +1957,7 @@ setup-page-library = Library
 setup-page-turning = Turning pages
 setup-page-layout = Your page
 setup-page-koreader = From KOReader
+setup-page-amazon = From Amazon’s reader
 setup-page-ready = Ready
 setup-skip = Skip
 setup-back = Back
@@ -1955,6 +1982,7 @@ setup-gesture-bookmark = Tap the top-right corner to bookmark a page.
 setup-updates-every = Every { $hours } hours, only when Wi-Fi is already on.
 setup-ready-rerun = Run setup again: Settings → Help.
 setup-koreader-intro = Bring reading progress, highlights, notes and bookmarks over from KOReader, for every book in your library.
+setup-amazon-intro = Continue your KFX, AZW3 and MOBI books where you stopped in the Kindle’s own reader.
 setup-waiting-library = Waiting for the library scan…
 setup-page-count = { $current } of { $total }
 transfer-stop-title = Stop Wi-Fi transfer?

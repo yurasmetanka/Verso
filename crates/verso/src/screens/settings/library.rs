@@ -1,6 +1,6 @@
 //! Settings → Library: links to the library folders, text files, the
 //! Kobo/Tolino Store books switch with its hidden protected count, Home,
-//! Covers, Progress bars, Catalogs, Calibre and the KOReader import; the Home, Covers and
+//! Covers, Progress bars, Catalogs, Calibre and the imports from KOReader and Amazon's reader; the Home, Covers and
 //! Progress bars pages; and the Library folders screen, the one settings page
 //! that pages, since it's a list rather than settings. Home also has Reset
 //! reading stats, which asks, then resets every book's on a thread.
@@ -9,6 +9,7 @@ use std::borrow::Cow;
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
+use crate::koreader::bulk::Origin;
 use crate::platform::Waker;
 use crate::screens::books::ConfirmDelete;
 use crate::screens::folder_choice::{FolderChoice, chosen_folders};
@@ -154,27 +155,31 @@ impl Page for LibraryPage {
                 .keywords(l10n.keywords("library-kw-home"))
                 .opens(PageId::Home),
         );
-        vec![
-            Section::new(first),
-            Section::new(vec![
-                Row::link("covers", PageId::Covers.title(l10n))
-                    .value(PageId::Covers.summary(store))
-                    .keywords(l10n.keywords("library-kw-covers"))
-                    .opens(PageId::Covers),
-                Row::link("progress_bars", PageId::ProgressBars.title(l10n))
-                    .value(PageId::ProgressBars.summary(store))
-                    .opens(PageId::ProgressBars),
-                Row::link("catalogs", PageId::Catalogs.title(l10n))
-                    .value(PageId::Catalogs.summary(store))
-                    .keywords(l10n.keywords("catalog-kw-open"))
-                    .opens(PageId::Catalogs),
-                Row::link("calibre", PageId::Calibre.title(l10n))
-                    .value(PageId::Calibre.summary(store))
-                    .keywords(l10n.keywords("library-kw-calibre"))
-                    .opens(PageId::Calibre),
-                Row::link("koreader", l10n.t("library-koreader-import")).keywords(l10n.keywords("library-kw-koreader")),
-            ]),
-        ]
+        let mut rest = vec![
+            Row::link("covers", PageId::Covers.title(l10n))
+                .value(PageId::Covers.summary(store))
+                .keywords(l10n.keywords("library-kw-covers"))
+                .opens(PageId::Covers),
+            Row::link("progress_bars", PageId::ProgressBars.title(l10n))
+                .value(PageId::ProgressBars.summary(store))
+                .opens(PageId::ProgressBars),
+            Row::link("catalogs", PageId::Catalogs.title(l10n))
+                .value(PageId::Catalogs.summary(store))
+                .keywords(l10n.keywords("catalog-kw-open"))
+                .opens(PageId::Catalogs),
+            Row::link("calibre", PageId::Calibre.title(l10n))
+                .value(PageId::Calibre.summary(store))
+                .keywords(l10n.keywords("library-kw-calibre"))
+                .opens(PageId::Calibre),
+            Row::link("koreader", l10n.t("library-koreader-import")).keywords(l10n.keywords("library-kw-koreader")),
+        ];
+        if crate::library::amazon::is_store() {
+            rest.push(
+                Row::link("amazon", l10n.t("library-amazon-import"))
+                    .keywords(l10n.keywords("library-kw-amazon-import")),
+            );
+        }
+        vec![Section::new(first), Section::new(rest)]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
@@ -201,9 +206,10 @@ impl Page for LibraryPage {
             ("catalogs", RowEvent::Tap) => {
                 return Action::Push(PageId::Catalogs.open(cx.theme, cx.screen, &self.env));
             }
-            ("koreader", RowEvent::Tap) => {
+            ("koreader" | "amazon", RowEvent::Tap) => {
+                let origin = if id == "amazon" { Origin::Amazon } else { Origin::Koreader };
                 let (store, waker, open) = (store.clone(), self.env.waker.clone(), self.env.open_book.clone());
-                self.import = Some(ImportSheet::open(cx.theme, cx.screen, store, waker, open, cx.l10n));
+                self.import = Some(ImportSheet::open(origin, cx.theme, cx.screen, store, waker, open, cx.l10n));
             }
             // Books picks the change up when Settings closes, as for the
             // text-file rule.
@@ -764,6 +770,7 @@ mod tests {
         let mut page = SettingsPage::new(&t, screen, store.clone(), LibraryPage::new(env(&store)));
         draw(&mut page, &t, screen);
         assert!(!page.row_ids().contains(&"store_books") && store.settings().store_books_shown());
+        assert!(page.row_ids().contains(&"amazon"), "the import from Amazon's reader");
         let switch = page.control("amazon_books");
         tap(&mut page, &t, screen, switch);
         assert!(!store.settings().amazon_books && !store.settings().store_books_shown());
