@@ -446,6 +446,9 @@ impl Screen for Reader {
         if let Some(result) = self.annotations.koreader.take() {
             self.koreader_checked(result, cx);
         }
+        if let Some(result) = self.annotations.amazon.take() {
+            self.amazon_checked(result, cx);
+        }
         let before_rtl = self.is_rtl();
         self.receive_language();
         if self.is_rtl() != before_rtl {
@@ -555,6 +558,9 @@ impl Screen for Reader {
         // Saved first, as at close: the sync thread reads `sync_seen`.
         let saved = self.save_all_and_dictionary(true);
         self.sync_quit();
+        if saved.is_ok() {
+            self.tell_amazon();
+        }
         saved
     }
 }

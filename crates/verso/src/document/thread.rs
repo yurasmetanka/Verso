@@ -149,6 +149,15 @@ pub enum Command {
         request: LocateRequest,
         position: Position,
     },
+    /// The page holding a place known by its text; replies with
+    /// `Reply::Located`.
+    LocateText {
+        request: LocateRequest,
+        place: crate::amazon_place::TextPlace,
+    },
+    /// Sent before `Close`: finds the page's words, then tells Amazon's reader
+    /// where they are, on a thread of its own.
+    Leaving(Box<crate::amazon_place::Leaving>),
     /// Replaces any running search. Steps interleave with other commands.
     Search {
         request: SearchRequest,
@@ -438,6 +447,7 @@ impl Worker {
                     contents: Arc::default(),
                     contents_task: None,
                     text_map_owed: false,
+                    telling: None,
                 }
                 .run();
             })
@@ -577,6 +587,8 @@ struct EngineLoop {
     contents_task: Option<ContentsTask>,
     /// A layout overtook the open's contents task: its text map is still owed.
     text_map_owed: bool,
+    /// Telling Amazon's reader where a closed book was left.
+    telling: Option<JoinHandle<()>>,
 }
 impl EngineLoop {
     fn run(mut self) {
@@ -626,6 +638,10 @@ impl EngineLoop {
             old.close();
         }
         self.prelayout.shutdown();
+        // Before Verso is gone and Amazon's reader can open the book.
+        if let Some(telling) = self.telling.take() {
+            let _ = telling.join();
+        }
     }
     /// The next command (from `pending`, then the channel), or None once the
     /// channel closed. A running annotation check or search steps only while
@@ -885,12 +901,25 @@ impl EngineLoop {
                     // Renders always go to their page, so the engine's place
                     // can move here.
                     let found = match d {
-                        Book::Cre(d) => d.go_to_position(&position).ok().map(|()| {
-                            let page = d.current_page();
-                            d.go_to_page(page);
-                            (page, d.page_progress())
-                        }),
+                        Book::Cre(d) => page_of(d, &position),
                         Book::Pdf(d) => d.locate(&position),
+                    };
+                    self.out.send(Reply::Located { request, found });
+                }
+            }
+            Command::LocateText { request, place } => {
+                if request.generation == self.generation
+                    && let Some(d) = &mut self.doc
+                {
+                    let found = match d {
+                        Book::Cre(d) => match d.find_text(&place) {
+                            Ok(position) => position.and_then(|position| page_of(d, &position)),
+                            Err(e) => {
+                                log::warn!("finding a place by its text: {e:#}");
+                                None
+                            }
+                        },
+                        Book::Pdf(_) => None,
                     };
                     self.out.send(Reply::Located { request, found });
                 }
@@ -981,6 +1010,7 @@ impl EngineLoop {
                     self.out.send(Reply::Jumped { jump, page });
                 }
             }
+            Command::Leaving(leaving) => self.tell_amazon(*leaving),
             Command::Close => self.close_book(),
             Command::Prelayout { layout, typography, page } => {
                 // Its cache file is final before another process may touch it.
@@ -996,6 +1026,43 @@ impl EngineLoop {
             Command::Start | Command::Shutdown => {}
         }
         Ok(())
+    }
+    /// Reading the book's file takes a while on a Kindle, so the next book
+    /// doesn't wait for it; quitting does (`run`).
+    fn tell_amazon(&mut self, leaving: crate::amazon_place::Leaving) {
+        use crate::amazon_place::Here;
+        let here = match &mut self.doc {
+            Some(Book::Cre(doc)) => {
+                let text = doc.opening_at(&leaving.position, OPENING_CHARS).map(|opening| opening.text);
+                let offsets = doc.text_offsets(std::slice::from_ref(&leaving.position));
+                match (text, offsets) {
+                    (Ok(text), Some((offsets, length))) if length > 0 => {
+                        let Some(offset) = offsets.first().copied().flatten() else { return };
+                        Here::Text { text, percent: offset as f64 / length as f64 }
+                    }
+                    _ => return,
+                }
+            }
+            Some(Book::Pdf(_)) => Here::Page(leaving.page),
+            None => return,
+        };
+        let before = self.telling.take();
+        let tell = move || {
+            // One at a time, in order.
+            if let Some(before) = before {
+                let _ = before.join();
+            }
+            let started = Instant::now();
+            // Never the place itself, which says what was read.
+            match leaving.tell(&here) {
+                Ok(told) => log::info!("telling Amazon's reader: {told:?} in {:?}", started.elapsed()),
+                Err(e) => log::warn!("telling Amazon's reader: {e:#}"),
+            }
+        };
+        match std::thread::Builder::new().name("verso-amazon".into()).spawn(tell) {
+            Ok(thread) => self.telling = Some(thread),
+            Err(e) => log::warn!("telling Amazon's reader: {e}"),
+        }
     }
     /// Drops the open book and its page buffers.
     fn close_book(&mut self) {
@@ -1072,8 +1139,21 @@ impl EngineLoop {
         self.prelayout.before_open(&self.engine);
         self.dimensions = (layout.width, layout.height);
         let format = BookFormat::from_path(&path);
-        let mut book = if matches!(format, Some(BookFormat::Pdf | BookFormat::Comic)) {
-            let near = pdf::parse_position(position).map_or(0, |(page, _)| page);
+        let near = pdf::parse_position(position).map_or(0, |(page, _)| page);
+        let started = Instant::now();
+        // A damaged file has no album; the engine says what's wrong with it.
+        let album = (format == Some(BookFormat::Mobi)).then(|| crate::library::mobi::album(&path)).and_then(|album| {
+            album.unwrap_or_else(|e| {
+                log::info!("not read as a picture book: {e:#}");
+                None
+            })
+        });
+        let is_album = album.is_some();
+        let mut book = if let Some(album) = album {
+            let d = PdfDocument::open_album(&path, album, self.dimensions, self.dpi, page, pdf, near)?;
+            log::info!("opened a picture book in {:?}", started.elapsed());
+            Book::Pdf(Box::new(d))
+        } else if matches!(format, Some(BookFormat::Pdf | BookFormat::Comic)) {
             Book::Pdf(Box::new(PdfDocument::open(&path, self.dimensions, self.dpi, page, pdf, near)?))
         } else {
             if format == Some(BookFormat::Epub) {
@@ -1089,7 +1169,12 @@ impl EngineLoop {
         };
         book.doc().set_deep_blacks(self.deep_blacks);
         let mut lost = false;
-        if !position.0.is_empty()
+        // A place from when crengine opened this picture book: as far in.
+        let from_text = is_album && !position.0.is_empty() && pdf::parse_position(position).is_none();
+        if from_text {
+            let last = book.doc().page_count().saturating_sub(1);
+            book.doc().go_to_page(pdf::page_at_progress(progress, last));
+        } else if !position.0.is_empty()
             && let Err(e) = book.doc().go_to_position(position)
         {
             log::warn!("{e}");
@@ -1451,6 +1536,13 @@ fn coalesce(
     }
     Some(c)
 }
+/// The page holding `position` and its progress, moving the engine there.
+fn page_of(d: &mut CreDocument, position: &Position) -> Option<(usize, u32)> {
+    d.go_to_position(position).ok()?;
+    let page = d.current_page();
+    d.go_to_page(page);
+    Some((page, d.page_progress()))
+}
 /// Whether the command reads or moves through the current layout (`generation`),
 /// which a partial layout can't serve.
 fn needs_full_layout(c: &Command, generation: u64) -> bool {
@@ -1463,7 +1555,7 @@ fn needs_full_layout(c: &Command, generation: u64) -> bool {
         Command::Link(r) => r.generation,
         Command::Image(r) => r.generation,
         Command::Panel(r) => r.generation,
-        Command::Locate { request, .. } => request.generation,
+        Command::Locate { request, .. } | Command::LocateText { request, .. } => request.generation,
         Command::Search { request, .. } => request.generation,
         _ => return false,
     };

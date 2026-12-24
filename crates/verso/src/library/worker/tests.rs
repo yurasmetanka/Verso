@@ -561,9 +561,15 @@ fn the_idle_cover_branch_finishes_the_startup_identity_work() -> Result<()> {
     index.books[0].fingerprint_attempted = false;
     let id = index.books[0].id.clone();
     let store = Store::at(dir.path().join("data"));
+    // Its cover is made: a new one would publish the index as well.
+    index.books[0].cover = covers::generate(&index.books[0], &store, &[], &covers::Listing::of(&store), false)?;
     store.save_library(&index)?;
     // Finished books are named in the statistics when they are synced.
     store.save_book(&id, &BookState { finished: true, status_at: 1_700_000_000, ..Default::default() })?;
+    // Home and the UI's index have the book from before it is hashed.
+    let on_home = || store.home_summary().unwrap().books[0].book.fingerprint.clone();
+    store.rebuild_home_summary(&index)?;
+    assert_eq!(on_home(), "");
     // As after a startup pass interrupted by a sleep cover request: its
     // cover work done, the identity step and what follows it left to idle.
     let shared = Arc::new(SyncState {
@@ -579,6 +585,7 @@ fn the_idle_cover_branch_finishes_the_startup_identity_work() -> Result<()> {
         text_files: store.settings().text_files(),
         store_books: None,
         show_store_books: true,
+        amazon: crate::library::amazon::Catalog::device(),
         stretch_covers: false,
         tile_sizes: Vec::new(),
         index,
@@ -594,7 +601,7 @@ fn the_idle_cover_branch_finishes_the_startup_identity_work() -> Result<()> {
         attempted: HashSet::new(),
         startup: Some(Instant::now()),
         revision: 0,
-        published: false,
+        published: true,
         collections: None,
         groups: None,
         roots_changed: false,
@@ -616,7 +623,12 @@ fn the_idle_cover_branch_finishes_the_startup_identity_work() -> Result<()> {
     shared.wake.notify_all();
     thread.join().unwrap();
     assert!(named(&id), "idle cover work never named the books in the statistics");
-    assert!(!store.library_to_edit()?.books[0].fingerprint.is_empty());
+    let fingerprint = store.library_to_edit()?.books[0].fingerprint.clone();
+    assert!(!fingerprint.is_empty());
+    // A book opened from either copy isn't hashed again.
+    assert_eq!(on_home(), fingerprint);
+    let published = shared.state.lock().unwrap().latest.take().expect("the hash is published");
+    assert_eq!(published.index.books[0].fingerprint, fingerprint);
     Ok(())
 }
 

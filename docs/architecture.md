@@ -108,7 +108,7 @@ z-order (bottom to top): active `Screen` → `TopDrawer` → queued startup
 | **Main UI thread** | Process | Owns `Platform`, `App`, `Canvas`, `FrameDiff`, `Screen` stack and `GestureDetector`. Never blocks on engine, disk scan or network I/O. |
 | `verso-book` | `document::thread::Worker` (`Rc`) | **Sole owner of `CreEngine` / `CreDocument` and the open `PdfDocument` (whose MuPDF context and capped resource store live and die with it).** Registers fonts on `Command::Start`, opens books, lays out typography, renders pages + neighbor prefetch into a bounded `PixelPool` (≤4 buffers / 32 MiB), resolves TOC, links, selection, incremental search (60 ms slices) and annotations (a relayout keeps checked ones painted and only re-locates them), and calls `malloc_trim(0)` on book close. |
 | `verso --prelayout` | `document::prelayout::Runner` (child process) | Runs at idle (`nice 19`, `IOPRIO_CLASS_IDLE`, `PR_SET_PDEATHSIG(SIGKILL)`) to pre-populate crengine's `.cr3` cache for up to 8 likely-next books (skipping slow books and keeping MRU index 0 pinned). Killed before any interactive book open, followed by `verso_cre_cache_reload()`. Never writes Verso JSON data. `verso-book` starts it only after reading `home.json`, the library index and `books/` to check that some book needs layout. |
-| `verso-library` | Shared via `Weak` in `Store` | Incremental EPUB, FB2, TXT, PDF, comic and Markdown scanning (a `.txt` is a book only by the text-file rule in `library/format.rs`, applied here, in discovery, folder counts and `apply_home`; a change to it rescans; the scan and folder counts skip discovery's app folders at the storage root; Kobo builds also scan the store's `.kobo/kepub` folder as extensionless EPUBs, hiding DRM-protected books and keeping store books read-only), metadata/cover extraction (FB2 and TXT stream, never calling crengine) (short-lived MuPDF contexts for PDFs/comics, dropped before returning; upload checks and language detection do the same), tile thumbnails, `library.json`/`home.json`/`opened.json` rebuilds, folder hierarchy and Browse by’s metadata groups (`library/groups.rs`, in each snapshot; the screen builds only Status, from reading states), sleep pictures and book sleep covers (prepared once each, so sleep only decodes a small cached PNG), Home/Library warm-up, recursive delete counts and folder/selection deletes (including reading-state removal). Ordinary work pauses while reading or during Wi-Fi transfer; a one-shot sleep cover still runs for an opening book. |
+| `verso-library` | Shared via `Weak` in `Store` | Incremental EPUB, FB2, MOBI, KFX, TXT, PDF, comic and Markdown scanning (a `.txt` is a book only by the text-file rule in `library/format.rs`, applied here, in discovery, folder counts and `apply_home`; a change to it rescans; the scan and folder counts skip discovery's app folders at the storage root; Kobo builds also scan the store's `.kobo/kepub` folder as extensionless EPUBs, hiding DRM-protected books and keeping store books read-only; Kindle builds list Amazon's downloaded books from its catalog when `amazon_books` is on, through the Kindle's `sqlite3` program, and leave their files out of the library folders' lists), metadata/cover extraction (FB2, MOBI, KFX and TXT are read in Rust, never calling crengine) (short-lived MuPDF contexts for PDFs/comics, dropped before returning; upload checks and language detection do the same), tile thumbnails, `library.json`/`home.json`/`opened.json` rebuilds, folder hierarchy and Browse by’s metadata groups (`library/groups.rs`, in each snapshot; the screen builds only Status, from reading states), sleep pictures and book sleep covers (prepared once each, so sleep only decodes a small cached PNG), Home/Library warm-up, recursive delete counts and folder/selection deletes (including reading-state removal). Ordinary work pauses while reading or during Wi-Fi transfer; a one-shot sleep cover still runs for an opening book. |
 | `verso-thumb` | `screens::books::Thumbnails` | Decodes cached cover PNGs (bounded cache: 6 MiB `Gray8`, 18 MiB `Color32`) and prefetches visible/nearby library pages and Home covers. |
 | `verso-dictionary` | `Store::dictionary_service` (`OnceLock`, lazy) | **Sole owner** of StarDict indexes/definitions, `dictionaries.json` writes, `.vwf` mmaps, Hunspell handles (`malloc_trim(0)` on release), swapping/removing downloaded packs, and deleting native dictionaries. |
 | `verso-dict-download` | `dictionary::downloads` (`Store::dictionary_downloads`) | Fetches the signed `dictionaries/catalog.json`, downloads/resumes pack archives, checks SHA-256, unpacks to `.staging/<id>`, and hands off to `verso-dictionary` to swap in. |
@@ -239,14 +239,21 @@ drops queued refreshes and fast debt.
 - **Non-blocking flashes (`platform/flash.rs`):** `Display::present` records
   FBInk's refresh marker in `FlashFence` instead of blocking ~300 ms, and
   awaits it lazily right before the next framebuffer write or exit.
+- **Picture books (`library/mobi/album.rs`):** a MOBI or AZW3 with almost no
+  text is opened by MuPDF, not crengine: `album` finds each page picture's place
+  in the file and `vm_open_pictures` reads them from there as a CBZ would be, so
+  opening never reads the whole file. EXTH 527 (or 525) gives the direction.
 - **Periodic cadence (`reader/mod.rs`):** flashes every `page_flash` turns
   (default `0` = never). Pages with images request `Clean` and TOC chapter
-  starts `Full`; both reset the counter. In dark mode
+  starts `Full`; both reset the counter. With the page turn animation, light
+  image pages take `Page` instead, and only `page_flash` flashes them. With
+  `swipe_flashes` a light flash is sent as a swipe too (`Display::send_swipe`). In dark mode
   (`EventCx::dark`) `dark_page_flash` replaces `page_flash` when set, chapter
   starts flash only with `dark_chapter_flash`. Rapid turns (`< 400 ms` apart)
   defer periodic flashes up to `2 × page_flash` turns.
 - **Fast page turns (`fast_page_turns`, off by default):** `Refresh::fast_turn`
-  gives light text pages `Fast`, forced over the whole screen. `App::plan_turn`
+  gives light text pages `Fast`, forced over the whole screen; with the page
+  turn animation on, only while flipping (`Refresh::flipping`). `App::plan_turn`
   binarizes that frame and sets `turn_debt`. The next frame that isn't another
   fast turn pays it with a full-screen `Page`; `FAST_TURN_PAUSE` after the turn
   a deadline asks for that frame, but not while a finger is down or a turn waits
@@ -279,7 +286,7 @@ support are checked once per run).
   home-synopsis.json           The Continue reading card's synopsis excerpt (book id, file stamp, plain text, ≤8 KiB), written by its read thread; a mismatch means read again
   library-navigation.json      Saved Library view (Browse by), folder or group, and pages
   reading-speed.json           Global seed reading speed (chars/sec)
-  books/<id>.json              Authoritative BookState (XPointer or `pdf:<page>[.<part>]`, page, progress, finished, status_at, rereading, did_not_finish, language, reading_speed, reading_info, pdf_view, koreader_seen, sync_seen, wikipedia_language, stats)
+  books/<id>.json              Authoritative BookState (XPointer or `pdf:<page>[.<part>]`, page, progress, finished, status_at, rereading, did_not_finish, language, reading_speed, reading_info, pdf_view, koreader_seen, amazon_seen, sync_seen, wikipedia_language, stats)
                                hide_notes inherits Settings when unset. hidden_sections stores {position, level}. progress counts main text only. raw_progress records whole-book progress for reopening when it differs.
   sync-clippings.json          Highlights sent to the server (written by `verso-sync` only, scoped to the account without the password key): books `due`, per book the ids and digests `sent`, ids `removed` (never reused), `backfilled`, `unsupported`. Losing it resends every highlight, which the server takes twice harmlessly
   calibre.json                 Written by `verso-calibre` only: calibre's device info and, by calibre `lpath`, each book's file (with its size and modified time) and calibre metadata (no thumbnail); pruned of missing or replaced files, and seeded once per change from calibre's USB/MTP `metadata.calibre`
@@ -437,6 +444,17 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   `crengine-sys`. Every reply carries a monotonic `generation` (preserved across
   orientation rebuilds via `RelayoutState::book_generation`) and request ID so
   stale replies are always dropped.
+- **KFX and KF8 (AZW3) are translated, not parsed by crengine:** `library/kfx`
+  and `library/mobi/kf8.rs` turn the book into an EPUB that exists only in
+  memory (`library/package.rs`, `verso_cre_load_stream`). Raise that module's
+  `TRANSLATION` when the output changes, or saved layouts and new ones disagree.
+  `kf8.rs` says how a KF8 position maps to one in crengine. `Book.sdr` can hold
+  parts of a `Book.kfx`, so whatever moves or deletes one handles both
+  (`library/files.rs`).
+- **No open reads a whole big book:** a `.cr3` is named by the file's size and a
+  CRC, which over 4 MB covers only the file's ends (`versoFileCrc`,
+  `Kfx::fingerprint`) and in a KF8 leaves out the pictures. Formats without an
+  index there (FB2, TXT) are read whole.
 - **Screens vs crengine pages:** the `verso_cre` interface counts screens.
   With two pages in landscape a screen is two crengine pages (the shim's
   `screen_range` spans both), so every page number, range and search slice
@@ -452,11 +470,20 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   change (`Action::Language`) is applied only in `App::prepare_rebuild`,
   which rebuilds every screen, as for the interface font. Decimals reach
   Fluent as text from `format::decimal` (Fluent prints a dot).
-- **No `Store` self-cycles:** worker clones strip handles to their own services,
-  including `catalog_downloads` in `Store::catalog_context`.
-- **Sort keys are built once** per index or sort change (`library::sort::Keys`;
-  Recently read also when the opened order changes), so comparisons never fold
-  text or parse numbers.
+- **Sort keys are built once** per index or sort change (`library::sort::Keys`).
+- **Amazon's place files are changed only when safe** (`amazon_place.rs`): only
+  `lpr` and its time, in a file read whole and in a form Verso knows, after
+  pages were turned, and never over a newer place not yet offered. The engine
+  thread does it on a thread of its own as the book closes, and waits for it at
+  exit. `amazon_seen` is saved before the file, so Verso isn't offered its own
+  place.
+- **Amazon books are names, not files** (`library/amazon.rs`): protected, so
+  Verso never opens one. Their paths are under a folder that can't exist, they
+  have no `BookFormat`, and the real path (`metadata.amazon`) goes only to the
+  launcher (`EXIT_AMAZON_BOOK`), which opens the book in Amazon's reader and
+  starts Verso again when it is closed. New code that handles "every book"
+  must leave them out if it reads files or writes reading state. Never log a
+  title, path or key of one.
 - **Immutable annotations:** editing a note or a highlight's style writes a
   new `<rec-id>.json` and atomically swaps `book-<id>.json`; never mutate an
   existing record file in place. A commit re-serializes every loaded record and
@@ -473,4 +500,3 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   someone's book: it never goes into the log, and replies are never stored.
   Optional DeepL API keys are sent only in `Authorization: DeepL-Auth-Key`,
   never echoed by Wi-Fi transfer GETs, and redacted from problem reports.
-- **Never edit `third_party/`:** patch library code at build time instead.

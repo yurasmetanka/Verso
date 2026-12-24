@@ -75,6 +75,10 @@ pub struct Settings {
     /// Display, on Kindles whose display can (`Store::has_page_animation`);
     /// ignored elsewhere.
     pub page_animation: bool,
+    /// With `page_animation`, light turns that flash swipe too, if the panel
+    /// can: untested on most, a plain flash where it can't. Settings → Display
+    /// → Full refresh.
+    pub swipe_flashes: bool,
     /// Text pages turn in black and white (`RefreshMode::Fast`), with a clean
     /// refresh once the reader rests on one (`Refresh::fast_turn`). Settings
     /// → Display → Full refresh.
@@ -131,6 +135,9 @@ pub struct Settings {
     /// List the device store's DRM-free books (Kobo's `.kobo/kepub`) where
     /// there is a store. Settings → Library.
     pub show_store_books: bool,
+    /// List the downloaded books of the Kindle store, which open in Amazon's
+    /// reader (`library::amazon`). Kindle only. Settings → Library.
+    pub amazon_books: bool,
     /// Show the Reading stats card on Home. Settings → Library → Home.
     pub home_reading_stats: bool,
     /// Untested Kindle models whose notice was dismissed
@@ -138,6 +145,9 @@ pub struct Settings {
     pub untested_seen: Vec<String>,
     /// When a book opens, offer KOReader's newer position. Settings → Reading.
     pub koreader_progress: bool,
+    /// When a book opens, offer the newer place from Amazon's own reader.
+    /// Kindle only. Settings → Reading.
+    pub amazon_progress: bool,
     /// Leave marked non-linear notes out of progress for books without their
     /// own choice. Settings → Reading.
     pub hide_notes: bool,
@@ -318,6 +328,7 @@ impl Default for Settings {
             orientation: Orientation::Portrait,
             auto_rotate: AutoRotate::Off,
             page_animation: false,
+            swipe_flashes: false,
             fast_page_turns: false,
             developer: false,
             hostname: verso_mdns::DEFAULT_LABEL.to_owned(),
@@ -339,9 +350,11 @@ impl Default for Settings {
             text_files: true,
             text_files_min_kb: TextFiles::DEFAULT_MIN_KB,
             show_store_books: true,
+            amazon_books: true,
             home_reading_stats: true,
             untested_seen: Vec::new(),
             koreader_progress: true,
+            amazon_progress: true,
             hide_notes: false,
             skip_hidden: false,
             dictionary_expanded: true,
@@ -413,10 +426,15 @@ impl Settings {
     pub fn text_files(&self) -> TextFiles {
         TextFiles { show: self.text_files, min_kb: self.text_files_min_kb }
     }
+    /// Whether the library lists the device store's books, by the setting for
+    /// this device's store.
+    pub fn store_books_shown(&self) -> bool {
+        if crate::library::amazon::is_store() { self.amazon_books } else { self.show_store_books }
+    }
     /// What Home's Library counts for `roots` depend on besides the index:
     /// store books count only where the device has a store.
     pub fn library_scope(&self, roots: &[std::path::PathBuf]) -> crate::library::home::LibraryScope {
-        let store_books = self.show_store_books && crate::platform::storage::store_books().is_some();
+        let store_books = self.store_books_shown() && crate::platform::storage::store_books().is_some();
         crate::library::home::LibraryScope::new(roots, self.text_files(), store_books)
     }
     /// The dark-mode waveform settings the platform needs.
@@ -823,6 +841,7 @@ mod tests {
         assert_eq!(settings.prelayout, PrelayoutMode::Automatic);
         assert_eq!(settings.folder_preview, FolderPreview::Stack);
         assert!(settings.koreader_progress, "KOReader progress is on by default, in existing files too");
+        assert!(settings.amazon_progress, "and so is Amazon's reader's");
         assert!(!settings.progress_sync.on, "progress sync is off");
         assert_eq!(settings.ui_font, None, "the interface font is Inter");
         assert!(settings.stop_kindle_store, "the Kindle Store is stopped by default, in existing files too");
@@ -1059,6 +1078,7 @@ mod tests {
                 "orientation",
                 "auto_rotate",
                 "page_animation",
+                "swipe_flashes",
                 "fast_page_turns",
                 "developer",
                 "hostname",
@@ -1082,6 +1102,7 @@ mod tests {
                 "home_reading_stats",
                 "untested_seen",
                 "koreader_progress",
+                "amazon_progress",
                 "hide_notes",
                 "skip_hidden",
                 "dictionary_expanded",

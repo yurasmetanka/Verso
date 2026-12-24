@@ -5,6 +5,8 @@ use super::*;
 
 impl Books {
     pub(super) fn open_menu(&mut self, id: String, anchor: Point, t: &Theme) {
+        // Amazon's reader keeps their status, so there is nothing to mark.
+        let amazon = self.book(&id).is_some_and(|b| b.metadata.amazon.is_some());
         let state = match self.states.get(&id) {
             Some(state) => state.clone(),
             None if self.states_loaded => BookState::default(),
@@ -21,7 +23,8 @@ impl Books {
         if self.book(&id).is_some_and(|b| b.metadata.synopsis == Some(true)) {
             push(BookAction::Synopsis, Icon::List, "library-action-synopsis");
         }
-        if state.finished {
+        if amazon {
+        } else if state.finished {
             push(BookAction::MarkUnfinished, Icon::Close, "library-action-mark-unfinished");
         } else if state.did_not_finish {
             push(BookAction::MarkFinished, Icon::Check, "library-action-mark-finished");
@@ -34,7 +37,8 @@ impl Books {
         }
         // Pinning never changes a reading status: did-not-finish books can't be
         // pinned, and with Recent books off a pin would show nowhere.
-        if state.pinned() {
+        if amazon {
+        } else if state.pinned() {
             push(BookAction::UnpinFromHome, Icon::PinOff, "library-action-unpin");
         } else if !state.did_not_finish && self.home_recent_books {
             push(BookAction::PinToHome, Icon::Pin, "library-action-pin");
@@ -74,13 +78,8 @@ impl Books {
                 // Home entries are stripped summaries; show the full record,
                 // reading library.json if no index is in memory yet (rare).
                 if let Some(book) = self.full_book(&id, true) {
-                    self.overlay = Some(Overlay::Details(Details::new(
-                        cx.theme,
-                        self.screen,
-                        &book,
-                        &self.store.book(&id),
-                        cx.l10n,
-                    )));
+                    let state = book.metadata.amazon.as_ref().map_or_else(|| self.store.book(&id), |a| a.state());
+                    self.overlay = Some(Overlay::Details(Details::new(cx.theme, self.screen, &book, &state, cx.l10n)));
                 }
             }
             BookAction::Synopsis => self.show_synopsis(&id, cx),
@@ -391,7 +390,8 @@ impl Books {
             self.refresh(cx.theme);
         }
     }
-    /// Ids of the available books in `folder` and its subfolders, including
+    /// Ids of the available books in `folder` and its subfolders that Verso
+    /// can mark finished (all but Amazon's), including
     /// the store folder's books when the tree hangs it from `folder` (the
     /// folder's counts include them, but they are not beneath it on disk).
     pub(super) fn folder_book_ids(&self, folder: &std::path::Path) -> Vec<String> {
@@ -401,6 +401,7 @@ impl Books {
             .iter()
             .filter(|b| {
                 b.available
+                    && b.metadata.amazon.is_none()
                     && (b.path.starts_with(folder) || store_books.as_ref().is_some_and(|paths| paths.contains(&b.path)))
             })
             .map(|b| b.id.clone())

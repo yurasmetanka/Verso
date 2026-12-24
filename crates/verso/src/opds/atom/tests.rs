@@ -499,7 +499,8 @@ fn standard_ebooks_fixture() {
     let hrefs: Vec<_> = book.acquisitions().iter().map(|a| a.href.as_str()).collect();
     assert!(hrefs.iter().any(|h| h.ends_with("example.epub")), "{hrefs:?}");
     assert!(!hrefs.iter().any(|h| h.contains("kepub")), "{hrefs:?}");
-    assert!(book.acquisitions().iter().any(|a| a.format.is_none() && !a.downloadable()), "{:?}", book.acquisitions());
+    let azw3 = book.acquisitions().iter().find(|a| a.href.ends_with(".azw3")).expect("the azw3");
+    assert_eq!((azw3.format, azw3.downloadable()), (Some(BookFormat::Mobi), true));
 }
 
 #[test]

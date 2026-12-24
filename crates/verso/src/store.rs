@@ -101,6 +101,10 @@ pub struct BookState {
     /// The last KOReader position offered, taken or imported for this book.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub koreader_seen: Option<crate::koreader::Seen>,
+    /// The last place from Amazon's reader offered for this book, as Amazon
+    /// writes it (`amazon_place`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amazon_seen: Option<crate::koreader::Seen>,
     /// The last sync server position offered or answered for this book.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sync_seen: Option<crate::sync::Seen>,
@@ -845,6 +849,32 @@ impl Store {
         self.book_saves.fetch_add(1, std::sync::atomic::Ordering::Release);
         drop(lock);
         self.sync_home(id, s);
+        Ok(())
+    }
+    /// Records the place Verso put in Amazon's file, as if it were offered.
+    /// Nothing for a book without a record.
+    pub(crate) fn save_amazon_seen(&self, id: &str, seen: crate::koreader::Seen) -> Result<()> {
+        let lock = self.lock_books();
+        let Some(state) = self.book_state_to_edit(id)? else { return Ok(()) };
+        self.write_amazon_seen(&lock, id, state, seen)
+    }
+    /// Records, as the book opens, that a place from Amazon's reader waits for
+    /// an answer. A book opened for the first time gets its record here.
+    pub(crate) fn save_amazon_waiting(&self, id: &str, seen: crate::koreader::Seen) -> Result<()> {
+        let lock = self.lock_books();
+        let state = self.book_state_to_edit(id)?.unwrap_or_default();
+        self.write_amazon_seen(&lock, id, state, seen)
+    }
+    fn write_amazon_seen(
+        &self,
+        lock: &BookWrite,
+        id: &str,
+        mut state: BookState,
+        seen: crate::koreader::Seen,
+    ) -> Result<()> {
+        state.amazon_seen = Some(seen);
+        self.write_book(lock, id, &state)?;
+        self.book_saves.fetch_add(1, std::sync::atomic::Ordering::Release);
         Ok(())
     }
     /// Holds off every other write of a book record. They share `<path>.tmp`,

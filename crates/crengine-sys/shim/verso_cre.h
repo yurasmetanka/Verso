@@ -248,6 +248,18 @@ int verso_cre_load(VersoCreDoc *doc, const char *path, const char *fallback_lang
 int verso_cre_load_html(VersoCreDoc *doc, const char *html, int html_len,
                         const char *base_dir, const char *file_name, const char *lang);
 
+/* Reads up to `len` bytes at `pos` into `buf`; returns how many, -1 on error. */
+typedef int (*VersoCreRead)(void *ctx, unsigned long long pos, void *buf, int len);
+/* Opens a book the caller builds as it's read (a KFX as an EPUB): `size` bytes
+ * from `read`, which is called until `release`, when the doc is done with it.
+ * `release` is called exactly once, also on failure. The saved layout is found
+ * by `file_name`, `file_size` and `crc32`, which name the file the book comes
+ * from rather than these bytes. Returns 0 on success; after a failure the doc
+ * can load again. */
+int verso_cre_load_stream(VersoCreDoc *doc, VersoCreRead read, void (*release)(void *ctx), void *ctx,
+                          unsigned long long size, const char *base_dir, const char *file_name,
+                          unsigned long long file_size, unsigned int crc32, const char *fallback_lang);
+
 /* Lays out the book (if anything changed since the last call). */
 void verso_cre_render(VersoCreDoc *doc);
 /* 1 when the last layout laid the book out, 0 when it reused the cached
@@ -295,6 +307,11 @@ int verso_cre_progress(VersoCreDoc *doc);
 /* Characters of book text before `position` (an XPointer, e.g. a TOC entry's),
  * or before the current page when NULL. Independent of layout. -1 if unknown. */
 long long verso_cre_text_offset(VersoCreDoc *doc, const char *position);
+/* The position where `text` starts, given without its invisible characters
+ * (UTF-8), nearest to `before` visible characters into the book and at most
+ * `window` from there. Returns the position's length as `copy_utf8` does, or 0
+ * when the text isn't there. */
+int verso_cre_find_text(VersoCreDoc *doc, const char *text, long long before, long long window, char *buf, int len);
 /* Characters of text in the whole book. */
 long long verso_cre_text_length(VersoCreDoc *doc);
 typedef struct VersoCreRange { uint64_t start, end; } VersoCreRange;

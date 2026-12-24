@@ -26,7 +26,7 @@ pub struct Acquisition {
     pub href: String,
     /// The format Verso reads it as, from its MIME type (the href's
     /// extension for an `octet-stream` or missing type). `None` for a
-    /// format Verso does not read (MOBI, AZW3, XHTML, …); intake's sniff
+    /// format Verso does not read (XHTML, ACSM, …); intake's sniff
     /// has the last word on the downloaded bytes either way.
     pub format: Option<BookFormat>,
     /// The server's stated size, when it gives one.
@@ -248,6 +248,9 @@ pub(crate) fn format_for_mime(mime: &str) -> Option<BookFormat> {
         "application/pdf" => BookFormat::Pdf,
         "application/x-cbz" | "application/vnd.comicbook+zip" | "application/x-cbt" => BookFormat::Comic,
         "text/fb2+xml" | "application/x-fictionbook+xml" => BookFormat::Fb2,
+        // Any Kindle format up to AZW3, then calibre's names for AZW3 and KFX.
+        "application/x-mobipocket-ebook" | "application/x-mobi8-ebook" => BookFormat::Mobi,
+        "application/x-mobi10-ebook" => BookFormat::Kfx,
         "text/plain" => BookFormat::Text,
         "text/markdown" | "text/x-markdown" => BookFormat::Markdown,
         _ => return None,
@@ -280,8 +283,8 @@ pub(crate) fn format_from_href(href: &str) -> Option<BookFormat> {
 /// whether an `indirectAcquisition` wraps the link, and `access`
 /// what the kind terms named. MIME parameters never change the
 /// format. A missing or `octet-stream` outer type lets the href's
-/// extension decide the format; any other outer type decides it
-/// alone, so an explicit non-book outer type (`.acsm`) is never
+/// extension decide the format; any other outer type decides it alone, so an
+/// explicit non-book outer type (`.acsm`) is never
 /// given a book's format from an inner type or the href. Under an
 /// `indirectAcquisition` an explicit outer type that is
 /// `octet-stream` or no readable format is rejected outright
@@ -364,11 +367,13 @@ mod tests {
             ("application/x-cbt", Some(BookFormat::Comic)),
             ("text/fb2+xml", Some(BookFormat::Fb2)),
             ("application/x-fictionbook+xml", Some(BookFormat::Fb2)),
+            ("application/x-mobi10-ebook", Some(BookFormat::Kfx)),
             ("text/plain", Some(BookFormat::Text)),
             ("text/markdown", Some(BookFormat::Markdown)),
             ("text/x-markdown", Some(BookFormat::Markdown)),
+            ("application/x-mobipocket-ebook", Some(BookFormat::Mobi)),
+            ("application/x-mobi8-ebook", Some(BookFormat::Mobi)),
             // Formats Verso does not read, and the undecided ones.
-            ("application/x-mobipocket-ebook", None),
             ("application/xhtml+xml", None),
             ("application/vnd.adobe.acsm+xml", None),
             ("application/octet-stream", None),

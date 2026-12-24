@@ -2144,20 +2144,97 @@ void verso_cre_set_size(VersoCreDoc *doc, int width, int height) {
     }
 }
 
+// Default hyphenation language: the book's own (e.g. "ru", "en-GB"), else the
+// caller's (a TXT declares none), else English.
+static void use_book_language(VersoCreDoc *doc, const char *fallback_lang) {
+    lString32 lang = doc->view->getLanguage();
+    if (lang.empty() && fallback_lang && *fallback_lang)
+        lang = Utf8ToUnicode(fallback_lang);
+    if (lang.empty())
+        lang = U"en";
+    TextLangMan::setMainLang(lang);
+    set_str(doc->view, PROP_TEXTLANG_MAIN_LANG, UnicodeToUtf8(lang).c_str());
+}
+
 int verso_cre_load(VersoCreDoc *doc, const char *path, const char *fallback_lang) {
     GUARD(-1, {
         forget_page(doc);
         if (!doc->view->LoadDocument(path) || !doc->view->getDocument())
             return -1;
-        // Default hyphenation language: the book's own (e.g. "ru", "en-GB"),
-        // else the caller's (a TXT declares none), else English.
-        lString32 lang = doc->view->getLanguage();
-        if (lang.empty() && fallback_lang && *fallback_lang)
-            lang = Utf8ToUnicode(fallback_lang);
-        if (lang.empty())
-            lang = U"en";
-        TextLangMan::setMainLang(lang);
-        set_str(doc->view, PROP_TEXTLANG_MAIN_LANG, UnicodeToUtf8(lang).c_str());
+        use_book_language(doc, fallback_lang);
+        return 0;
+    })
+}
+
+// A read-only file whose bytes come from the caller.
+class CallbackStream : public LVNamedStream {
+    VersoCreRead read_;
+    void (*release_)(void *);
+    void *ctx_;
+    lvsize_t size_;
+    lvpos_t pos_;
+
+public:
+    CallbackStream(VersoCreRead read, void (*release)(void *), void *ctx, lvsize_t size)
+        : read_(read), release_(release), ctx_(ctx), size_(size), pos_(0) {
+        m_mode = LVOM_READ;
+    }
+    virtual ~CallbackStream() { release_(ctx_); }
+    virtual lverror_t Seek(lvoffset_t offset, lvseek_origin_t origin, lvpos_t *new_pos) {
+        lvpos_t base = origin == LVSEEK_CUR ? pos_ : origin == LVSEEK_END ? size_ : 0;
+        lvpos_t pos = base + offset; // wraps past the end for one before the start
+        if (pos > size_)
+            return LVERR_FAIL;
+        pos_ = pos;
+        if (new_pos)
+            *new_pos = pos;
+        return LVERR_OK;
+    }
+    virtual lverror_t Read(void *buf, lvsize_t count, lvsize_t *bytes_read) {
+        lvsize_t done = 0;
+        count = count < size_ - pos_ ? count : size_ - pos_;
+        while (done < count) {
+            lvsize_t want = count - done < (1 << 20) ? count - done : (1 << 20);
+            int got = read_(ctx_, pos_, (lUInt8 *)buf + done, (int)want);
+            if (got <= 0) {
+                if (bytes_read)
+                    *bytes_read = done;
+                return LVERR_FAIL;
+            }
+            done += got;
+            pos_ += got;
+        }
+        if (bytes_read)
+            *bytes_read = done;
+        return LVERR_OK;
+    }
+    virtual lvsize_t GetSize() { return size_; }
+    virtual lverror_t GetSize(lvsize_t *size) {
+        *size = size_;
+        return LVERR_OK;
+    }
+    virtual lverror_t SetSize(lvsize_t) { return LVERR_NOTIMPL; }
+    virtual lverror_t Write(const void *, lvsize_t, lvsize_t *) { return LVERR_NOTIMPL; }
+    virtual bool Eof() { return pos_ >= size_; }
+};
+
+int verso_cre_load_stream(VersoCreDoc *doc, VersoCreRead read, void (*release)(void *ctx), void *ctx,
+                          unsigned long long size, const char *base_dir, const char *file_name,
+                          unsigned long long file_size, unsigned int crc32, const char *fallback_lang) {
+    GUARD(-1, {
+        LVStreamRef stream(new CallbackStream(read, release, ctx, (lvsize_t)size));
+        lString32 fn = Utf8ToUnicode(file_name);
+        stream->SetName(fn.c_str());
+        forget_page(doc);
+        doc->view->Clear();
+        CRPropRef props = doc->view->getDocProps();
+        props->setString(DOC_PROP_FILE_PATH, Utf8ToUnicode(base_dir));
+        props->setString(DOC_PROP_FILE_NAME, fn);
+        props->setString(DOC_PROP_FILE_SIZE, lString32::itoa((lInt64)file_size));
+        props->setHex(DOC_PROP_FILE_CRC32, crc32);
+        if (!doc->view->LoadDocument(stream, false) || !doc->view->getDocument())
+            return -1;
+        use_book_language(doc, fallback_lang);
         return 0;
     })
 }
@@ -2363,6 +2440,77 @@ long long verso_cre_text_offset(VersoCreDoc *doc, const char *position) {
         if (!position) return text_offset(doc, doc->view->getBookmark());
         ldomXPointer pos = doc->view->getDocument()->createXPointer(Utf8ToUnicode(position));
         return text_offset(doc, pos);
+    })
+}
+// Characters that each parser keeps differently: spaces, soft hyphens,
+// joiners, a picture's stand-in. `visible` in `amazon_place.rs` is the same list.
+static bool invisible(lChar32 c) {
+    return c <= 0x20 || (c >= 0x7F && c <= 0xA0) || c == 0xAD || c == 0x1680 || (c >= 0x2000 && c <= 0x200F)
+        || (c >= 0x2028 && c <= 0x202F) || (c >= 0x205F && c <= 0x206F) || c == 0x3000 || c == 0xFEFF || c == 0xFFFC;
+}
+namespace {
+// Finds a run of visible characters across text nodes (Knuth-Morris-Pratt, so
+// the book is read once), keeping where the last ones were.
+struct TextFinder {
+    lString32 text;
+    std::vector<int> fallback;
+    std::vector<std::pair<ldomNode *, int>> last;
+    long long before, window;
+    long long seen = 0;
+    int matched = 0;
+    long long best = -1;
+    ldomXPointer found;
+
+    TextFinder(const lString32 &t, long long at, long long within)
+        : text(t), fallback(t.length(), 0), last(t.length()), before(at), window(within) {
+        for (int i = 1, k = 0; i < text.length(); ++i) {
+            while (k > 0 && text[i] != text[k]) k = fallback[k - 1];
+            if (text[i] == text[k]) ++k;
+            fallback[i] = k;
+        }
+    }
+    // Later matches are only farther away.
+    bool done() const {
+        long long start = seen - text.length();
+        return start > before + window || (best >= 0 && start > before + best);
+    }
+    void feed(ldomNode *node, int offset, lChar32 c) {
+        int n = text.length();
+        last[seen % n] = {node, offset};
+        ++seen;
+        while (matched > 0 && c != text[matched]) matched = fallback[matched - 1];
+        if (c == text[matched]) ++matched;
+        if (matched < n) return;
+        matched = fallback[matched - 1];
+        long long start = seen - n;
+        long long distance = start > before ? start - before : before - start;
+        if (distance <= window && (best < 0 || distance < best)) {
+            best = distance;
+            found = ldomXPointer(last[start % n].first, last[start % n].second);
+        }
+    }
+    void walk(ldomNode *node) {
+        if (!node || done()) return;
+        if (node->isText()) {
+            lString32 s = node->getText();
+            for (int i = 0; i < s.length(); ++i)
+                if (!invisible(s[i])) feed(node, i, s[i]);
+            return;
+        }
+        if (node->getNodeId() == el_binary) return;
+        for (int i = 0; i < node->getChildCount(); ++i) walk(node->getChildNode(i));
+    }
+};
+}
+int verso_cre_find_text(VersoCreDoc *doc, const char *text, long long before, long long window, char *buf, int len) {
+    GUARD(-1, {
+        lString32 wanted = Utf8ToUnicode(text);
+        ldomDocument *dom = doc->view->getDocument();
+        if (wanted.empty() || !dom) return 0;
+        TextFinder finder(wanted, before, window);
+        finder.walk(dom->getRootNode());
+        if (finder.found.isNull()) return 0;
+        return copy_utf8(finder.found.toString(), buf, len);
     })
 }
 long long verso_cre_text_length(VersoCreDoc *doc) {

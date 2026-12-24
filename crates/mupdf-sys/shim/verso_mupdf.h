@@ -11,6 +11,7 @@
 #define VERSO_MUPDF_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -43,6 +44,11 @@ void vm_empty_store(vm_ctx *ctx);
  * 96 dpi when they don't say. VM_PASSWORD for a password-protected PDF, which
  * is not opened; VM_ERROR for a document with no pages. */
 int vm_open(vm_ctx *ctx, const char *path, vm_doc **out);
+/* Opens as a comic the count pictures stored in the file at path (UTF-8):
+ * page i is the lengths[i] bytes from offsets[i], a JPEG, PNG, GIF or WebP. The
+ * file stays open; the arrays are copied. Errors as vm_open's. */
+int vm_open_pictures(vm_ctx *ctx, const char *path, const uint64_t *offsets, const uint32_t *lengths, int count,
+                     vm_doc **out);
 void vm_doc_drop(vm_ctx *ctx, vm_doc *doc);
 
 int vm_page_count(vm_ctx *ctx, vm_doc *doc, int *count);

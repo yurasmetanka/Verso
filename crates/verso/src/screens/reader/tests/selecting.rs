@@ -489,7 +489,7 @@ fn the_passage_bar_floats_beside_the_passage_and_yields_its_handles() {
     use crate::annotations::{Color, Style};
     let book = crate::library::selection_tests::book(1);
     r.annotations.service =
-        Some(crate::annotations::worker::Worker::new(r.store.clone(), book, r.worker.waker(), None));
+        Some(crate::annotations::worker::Worker::new(r.store.clone(), book, r.worker.waker(), Default::default()));
     r.annotations.ready = true;
     open(&mut r);
     let picker = |r: &Reader| match &r.overlay {
@@ -601,7 +601,7 @@ fn adjust_fixture(name: &str) -> (Reader, std::sync::mpsc::Receiver<Command>) {
     let (mut r, commands) = test_reader(name);
     let book = crate::library::selection_tests::book(1);
     r.annotations.service =
-        Some(crate::annotations::worker::Worker::new(r.store.clone(), book, r.worker.waker(), None));
+        Some(crate::annotations::worker::Worker::new(r.store.clone(), book, r.worker.waker(), Default::default()));
     r.annotations.ready = true;
     r.annotations.revision = 1;
     r.annotations.painted = 1;
@@ -1173,7 +1173,7 @@ fn a_style_picked_in_the_details_is_saved_remembered_and_used_by_the_next_highli
     let (mut r, commands) = test_reader("highlight-style");
     let book = crate::library::selection_tests::book(1);
     r.annotations.service =
-        Some(crate::annotations::worker::Worker::new(r.store.clone(), book, r.worker.waker(), None));
+        Some(crate::annotations::worker::Worker::new(r.store.clone(), book, r.worker.waker(), Default::default()));
     r.annotations.ready = true;
     let range = crate::document::TextRange { start: Position("/a".into()), end: Position("/b".into()) };
     r.annotations.collection.add(crate::annotations::Annotation {

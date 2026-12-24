@@ -305,11 +305,16 @@ impl Background {
             push_error(&mut errors, format!("Couldn't read the library index, so changes aren't saved: {e}"));
         }
         self.set_status(true, true, &errors);
+        let amazon = self.amazon_books();
         let mut checkpoint_index: Option<Arc<LibraryIndex>> = None;
         let unread = self.index_unread.is_some();
         let result = {
             // Not `store_scan`: the closure below borrows other fields mutably.
-            let store_books = self.store_books.as_deref().map(|dir| StoreBooks { dir, shown: self.show_store_books });
+            let store_books = self.store_books.as_deref().map(|dir| StoreBooks {
+                dir,
+                shown: self.show_store_books,
+                amazon: amazon.as_deref(),
+            });
             let (channel, store, roots, text_files) = (&self.channel, &self.store, &self.roots, &self.text_files);
             let (built, grouped) = (&mut self.collections, &mut self.groups);
             // Checkpoints happen only when the scan found new files to read.
@@ -398,8 +403,8 @@ impl Background {
 
         let identity_started = (Instant::now(), self.channel.waited.get());
         // Fingerprinting new additions is deferred until metadata and covers are
-        // visible. Only possible moves need it before identity assignment. Identity
-        // is persisted but not displayed, so it changes no UI publication.
+        // visible. Only possible moves need it before identity assignment. It
+        // isn't displayed, so it is published once, when all are done.
         let mut fingerprinted = 0;
         if !interrupted {
             (interrupted, fingerprinted) = self.fingerprint_books(&mut errors);
@@ -685,9 +690,35 @@ impl Background {
             Err(error) => log::warn!("updating Home after an add: {error:#}"),
         }
     }
-    /// The store folder for the scan, with whether its books are shown.
+    /// The store folder, with whether its books are shown.
     pub(super) fn store_scan(&self) -> Option<StoreBooks<'_>> {
-        self.store_books.as_deref().map(|dir| StoreBooks { dir, shown: self.show_store_books })
+        self.store_books.as_deref().map(|dir| StoreBooks { dir, shown: self.show_store_books, amazon: None })
+    }
+    /// Amazon's books for the scan; None where the device's store isn't
+    /// Amazon's. While they aren't shown its catalog isn't touched. A busy
+    /// catalog keeps the books known; one that can't be used shows none.
+    fn amazon_books(&self) -> Option<Vec<Book>> {
+        if self.store_books.as_deref() != Some(Path::new(amazon::FOLDER)) {
+            return None;
+        }
+        if !self.show_store_books {
+            return Some(Vec::new());
+        }
+        let known = || self.index.books.iter().filter(|b| amazon::is_amazon_book(&b.path)).cloned().collect::<Vec<_>>();
+        let started = Instant::now();
+        let books = match self.amazon.read(&known(), &|| self.channel.stopped()) {
+            Ok(books) => books,
+            Err(amazon::Unread::Busy) => {
+                log::warn!("Amazon books: the catalog is busy; keeping the books known");
+                known()
+            }
+            Err(amazon::Unread::Unusable(why)) => {
+                log::warn!("Amazon books: none shown, the catalog can't be used: {why}");
+                Vec::new()
+            }
+        };
+        log::info!("Amazon books: catalog read in {:?}", started.elapsed());
+        Some(books)
     }
     /// What Home's Library counts depend on besides the index.
     fn scope(&self) -> LibraryScope {

@@ -818,6 +818,8 @@ pub struct Metadata {
     pub publisher_fonts: bool,
     /// A comic's `Manga` in ComicInfo.xml; `None` for books and PDFs.
     pub page_progression: Option<crate::library::PageProgression>,
+    /// Shown as a comic: a comic file, or a book of nothing but pictures.
+    pub comic: bool,
 }
 
 #[derive(Clone, Debug)]

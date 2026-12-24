@@ -219,6 +219,7 @@ fn pick_books<'a>(home: &Summary, index: &'a LibraryIndex, opened: Option<&HashS
     let usable = |b: &&Book| {
         b.available
             && b.error.is_none()
+            && !crate::library::amazon::is_amazon_book(&b.path)
             && !matches!(BookFormat::from_path(&b.path), Some(BookFormat::Pdf | BookFormat::Comic))
     };
     let by_id = |id: &str| index.books.iter().filter(usable).find(|b| b.id == id);
@@ -426,6 +427,13 @@ pub fn run_child() -> Result<()> {
         // The stamp of the file laid out, in case it changed since the scan.
         let stamp = stamp_of(&path).unwrap_or(stamp);
         send(&Report::Started { path: path.clone(), key: key.clone() })?;
+        // Opens as a comic, with nothing to lay out. Remembered as failed.
+        if BookFormat::from_path(&path) == Some(BookFormat::Mobi)
+            && crate::library::mobi::album(&path).is_ok_and(|album| album.is_some())
+        {
+            send(&Report::Failed { key, path, stamp, error: "a picture book".into() })?;
+            continue;
+        }
         match engine.open_with_language(&path, &language, &layout, Some((&job.typography, &job.page))) {
             Ok(mut doc) => {
                 let (stats, pages) = (doc.stats, doc.page_count());

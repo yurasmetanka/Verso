@@ -482,9 +482,12 @@ impl Thumbnails {
                     // an update still moves thumbnails into their shards; the
                     // repair finds the moved file.
                     if covers::is_not_found(&e) {
-                        log::debug!("cover cache for {} missing: {e:#}", book.id);
+                        log::debug!("cover cache for {} missing: {e:#}", crate::library::amazon::log_id(&book.id));
                     } else {
-                        log::warn!("cover cache for {} failed to load: {e:#}", book.id);
+                        log::warn!(
+                            "cover cache for {} failed to load: {e:#}",
+                            crate::library::amazon::log_id(&book.id)
+                        );
                     }
                     self.failed.insert(failure);
                     self.requests.push(book.id.clone());

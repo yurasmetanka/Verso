@@ -63,6 +63,11 @@ encoding_rs = "0.8"
 fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
 unic-langid = "0.9.6"
+# KFX books: Ion data, symbols, and storylines to XHTML and CSS. GPL-3.0.
+# Pinned: a change in what it writes needs a new `TRANSLATION` in library/kfx.rs.
+boko = { version = "=0.6.0", default-features = false }
+# Finds tags and addresses in a KF8's HTML, megabytes at a time.
+memchr = "2"
 
 [features]
 default = ["desktop"]

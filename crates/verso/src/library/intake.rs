@@ -55,7 +55,7 @@ const TAR_MAGIC: (usize, &[u8; 5]) = (257, b"ustar");
 const FB2_HEADER_WITHIN: usize = 64;
 
 /// The refusal for a file that isn't a book; the transfer page says the same.
-const UNSUPPORTED_BOOK: &str = "Only EPUB, PDF, FB2, comic (CBZ, CBT), Markdown and text (TXT) books can be added here. Use the Files tab for other files.";
+const UNSUPPORTED_BOOK: &str = "Only EPUB, PDF, FB2, MOBI, KFX, comic (CBZ, CBT), Markdown and text (TXT) books can be added here. Use the Files tab for other files.";
 const WINDOWS_UNSAFE: [char; 7] = [':', '*', '?', '"', '<', '>', '|'];
 const MAX_FILENAME_BYTES: usize = 235;
 
@@ -596,6 +596,17 @@ pub fn sniff(format: BookFormat, name: &str, first: &[u8]) -> Result<(), Error> 
                 return Err(Error::Invalid("This file isn't a valid FB2 book. Use the Files tab for other files."));
             }
         }
+        BookFormat::Mobi => {
+            let (at, magic) = super::mobi::MAGIC;
+            if !first.get(at..).is_some_and(|b| b.starts_with(magic)) {
+                return Err(Error::Invalid("This file isn't a valid MOBI book. Use the Files tab for other files."));
+            }
+        }
+        BookFormat::Kfx => {
+            if !super::kfx::is_kfx(first) {
+                return Err(Error::Invalid("This file isn't a valid KFX book. Use the Files tab for other files."));
+            }
+        }
         BookFormat::Text => {
             // UTF-16 holds NUL bytes; anything else with one isn't text.
             let utf16 = first.starts_with(&[0xFF, 0xFE]) || first.starts_with(&[0xFE, 0xFF]);
@@ -660,6 +671,8 @@ pub fn header_bytes(format: BookFormat, name: &str) -> usize {
         BookFormat::Comic => ZIP_HEADER.len(),
         BookFormat::Fb2 if is_zipped_fb2(name) => ZIP_HEADER.len(),
         BookFormat::Fb2 => FB2_HEADER_WITHIN,
+        BookFormat::Mobi => super::mobi::MAGIC.0 + super::mobi::MAGIC.1.len(),
+        BookFormat::Kfx => super::kfx::MAGIC_LENGTH,
         BookFormat::Markdown | BookFormat::Text => 1,
     }
 }
@@ -675,6 +688,8 @@ pub fn read_book_metadata(path: &Path, format: BookFormat) -> Result<Metadata, E
         BookFormat::Comic => (super::comic::read_metadata(path), "Not a valid comic"),
         BookFormat::Fb2 => (super::fb2::read_metadata(path), "Not a valid FB2 book"),
         BookFormat::Text => (super::text::read_metadata(path), "Not a valid text file"),
+        BookFormat::Mobi => (super::mobi::read_metadata(path), "Not a valid MOBI book"),
+        BookFormat::Kfx => (super::kfx::read_metadata(path), "Not a valid KFX book"),
         BookFormat::Markdown => (crate::markdown::read_metadata(path), "Not a valid Markdown file"),
     };
     read.map_err(|e| Error::Metadata(e.context(invalid.to_owned())))

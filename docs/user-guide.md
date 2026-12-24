@@ -187,8 +187,8 @@ reset can't be undone. Reading starts counting again the next time you read.
 
 Verso looks for books in the folders chosen during setup (or
 `/mnt/us/documents` if you skipped it). It searches these folders and all
-their subfolders for `.epub`, `.fb2`, `.fbz`, `.fb2.zip`, `.pdf`, `.cbz`,
-`.cbt`, `.md`, `.markdown` and `.txt` files, skipping hidden files, `.sdr`
+their subfolders for `.epub`, `.fb2`, `.fbz`, `.fb2.zip`, `.mobi`, `.prc`,
+`.azw3`, `.kfx`, `.pdf`, `.cbz`, `.cbt`, `.md`, `.markdown` and `.txt` files, skipping hidden files, `.sdr`
 folders and symlinks. When a library folder is the whole Kindle storage, Verso
 also skips the folders of apps that live there (`extensions`, `koreader`,
 `verso`, `system`, `fonts` and a few more) so their files never show up as
@@ -234,6 +234,34 @@ Encrypted store books stay hidden. **Settings → Library → Store books** (on 
 default) turns scanning of the store folder on or off, and shows how many
 protected store books are hidden, such as *12 DRM-protected books are hidden.*
 Turning it off hides the store books and the count without touching the files.
+
+**Amazon books (Kindle):** Verso can list the books you bought or borrowed from
+the Kindle store and downloaded to this Kindle. They show in an **Amazon
+books** folder in Library, and in Authors, Series, Status, All books and
+Search, with their covers and how far you've read. Books that aren't
+downloaded, samples and documents you sent to your Kindle aren't listed. To
+hide them all, turn off **Settings → Library → Amazon books** (on by default).
+
+These books are protected, so Verso can't show their pages. Tap one, and Verso
+closes and opens it in Amazon's reader. When you close the book and get back to
+the Kindle's Home or library, Verso starts again where you were. You see the
+Kindle's Home for a moment before the book opens and after it closes.
+
+- Opening the Kindle's Settings, the store or a menu from the book doesn't bring
+  Verso back, and neither does putting the Kindle to sleep.
+- Verso comes back only once. To stay in the Kindle's own interface, exit Verso
+  as usual after it comes back.
+- If the book doesn't open within about 20 seconds, Verso comes back and says
+  so. If the Kindle shows a message of its own, such as for a loan that has
+  ended, the Kindle's interface stays so that you can read it.
+- If Verso's SSH server is on, it stays on while you read the book. Turn it off
+  first if you want to connect the Kindle to a computer by USB meanwhile.
+- If the Kindle restarts while the book is open, Verso doesn't come back by
+  itself. Start it as usual.
+- You can't mark, pin, move, rename or delete these books in Verso. Highlights,
+  dictionaries, reading statistics and progress sync are Amazon's too. Verso
+  reads the list of books again each time it starts, and when you tap
+  **Refresh** in Library.
 
 - **Ordering:** subfolders come first, by name, including empty ones. Books
   follow. The **Sort** button, here and in Search, offers:
@@ -418,12 +446,16 @@ Verso reads these formats:
 - **PDF** (`.pdf`)
 - **CBZ and CBT comics** (`.cbz`, `.cbt`)
 - **FB2** (`.fb2`, and zipped as `.fbz` or `.fb2.zip`)
+- **MOBI** (`.mobi`, `.prc`), the older Kindle format
+- **AZW3** (`.azw3`), also called KF8, the Kindle format that followed MOBI
+- **KFX** (`.kfx`), Amazon's current format
 - **Text** (`.txt`)
 - **Markdown** (`.md`, `.markdown`): CommonMark, with GFM tables,
   strikethrough, task lists and footnotes
 
-Books must be free of DRM. A DRM-protected EPUB shows a notice instead of
-opening. Amazon's AZW3, KFX and MOBI books aren't supported.
+Books must be free of DRM. A DRM-protected EPUB, MOBI or KFX shows a
+notice instead of opening. Most books bought from Amazon are protected. The
+Library doesn't list a protected AZW3 at all.
 
 - **PDFs** support **Contents**, **Search** and page **Bookmarks**. You can't
   select text or look words up in a PDF yet. A PDF or comic that is
@@ -440,6 +472,41 @@ opening. Amazon's AZW3, KFX and MOBI books aren't supported.
 - **FB2 books** show the title, authors, series, genres, synopsis, cover and
   language from the book's own description. Footnotes open as in an EPUB. A
   book in `windows-1251` or another common encoding reads correctly.
+- **MOBI books** show the title, authors, synopsis, cover and language from the
+  book. Contents, links, pictures, search, highlights, the dictionary and text
+  settings work as in an EPUB. A MOBI without a contents list gets one from its
+  headings.
+- **Manga and comics in MOBI and AZW3:** a book that is only page pictures, such
+  as manga sent with Send to Kindle, opens as a comic. It has the same **Page
+  view** settings and opens without laying out any text. It reads right to left
+  when the file says so; you can change that in **Page view**.
+- **AZW3 books** show the title, authors, synopsis, cover and language from the
+  book. Contents, links, pictures, the book's own styles and fonts, search,
+  highlights, the dictionary and text settings work as in an EPUB. Verso
+  translates the book the first time you open it. After that it opens like any
+  other book. Nothing is written beside the book.
+- **Two books in one file:** some `.mobi` files hold the same book twice, as an
+  older MOBI and as an AZW3. Verso opens the older one.
+- **MOBI files that don't open:** some older MOBI files use a compression called
+  HUFF/CDIC. Verso can read it only when the file also holds an AZW3. It lists
+  the other files in the Library and shows a notice when you open them. Convert
+  them to EPUB, for example with calibre, to read them.
+- **KFX books** show the title, authors, synopsis, cover and language from the
+  book. Contents, links, footnotes, pictures, tables, search, highlights, the
+  dictionary and text settings work as in an EPUB. The first time you open a
+  KFX book, Verso translates it, which takes longer for a large book. After
+  that it opens like any other book. Nothing is written beside the book.
+- **KFX books in several files:** a Kindle can keep parts of a KFX book in a
+  folder next to it with the same name ending in `.sdr`. Verso reads them from
+  there. If you copy such a book yourself, copy that folder too. When text is
+  missing, Verso shows a notice instead of opening the book with gaps.
+- **KFX files that don't open:** books with a fixed page layout, such as comics
+  and some textbooks, show a notice. So do damaged files.
+- **What looks different in a KFX:** pictures in the JPEG XR format show as
+  their description or `[Picture]`, and drawings made of vector shapes aren't
+  shown. Japanese reading aids (ruby) appear in brackets after the word.
+  Vertical text is laid out horizontally. Text that the book doesn't place on
+  any page is added at the end, under its own heading.
 - **Text files** have the file name as their title and a plain title-card
   cover. Verso detects the language from the text, so hyphenation and
   dictionaries match it. Verso lays the text out itself, so line breaks in the
@@ -520,13 +587,16 @@ opening. Amazon's AZW3, KFX and MOBI books aren't supported.
   turn a page after a pause. Pages with pictures and dark mode keep the normal
   page turn. Faint traces of earlier pages can build up sooner than with normal
   page turns. If you notice them, set **Book pages** on the same page to flash
-  more often. With this setting on, the page turn animation plays only in dark
-  mode.
+  more often. With the page turn animation also on, a turn after a pause plays
+  the animation, and only quick flipping is in black and white.
 - **Page turn animation** (**Settings → Display**, off by default): when on,
   a page swipes in from the side as it turns. The setting is only on Kindles
   with a MediaTek chip: Paperwhite 5, 6 and 7, Colorsoft, Basic 4 and 5, and the
-  Scribes. Page turns that flash, such as chapter starts, pages with pictures
-  and the periodic full refresh, don't animate. In dark mode, some Kindles play
+  Scribes. Page turns that flash, such as chapter starts and the periodic full
+  refresh, don't animate. Pages with pictures swipe in too, instead of flashing
+  each time, so they can leave more traces: **Settings → Display → Full refresh
+  → Book pages** sets how often a page flashes. In dark mode they keep their
+  usual refresh. In dark mode, some Kindles play
   the animation and others, such as the Paperwhite 6, turn the page without
   it. The Colorsoft never animates dark pages.
 - **Deeper blacks in pictures** (**Settings → Display → Interface**, on by
@@ -536,6 +606,11 @@ opening. Amazon's AZW3, KFX and MOBI books aren't supported.
   books don't change. Very faint detail in the darkest shadows can disappear.
   Turn it off to see pictures as they are in the file. The setting is only on
   devices with a black and white screen.
+- **Swipe full refreshes** (**Settings → Display → Full refresh**, off by
+  default, experimental): with the page turn animation on, page turns that flash
+  swipe in too, while they clear the traces. Whether the screen can do both at
+  once depends on the Kindle: if not, the page flashes as usual. It does nothing
+  in dark mode or on the Colorsoft.
 - **Font’s own hinting** (**Settings → Display**, off by default): when on,
   letters use the hints the font carries, as its designer drew them, which
   some readers find sharper. Off, Verso adjusts letters to the pixel grid
@@ -925,8 +1000,8 @@ books reopen instantly.
   the whole screen flashes to clear ghosting. A flash takes a moment, so
   more flashes mean cleaner screens but slower changes.
   - **Book pages** counts the pages you turn: *Every page*, *Every 3*,
-    *Every 6*, *Every 12* or *Never* (default). Chapter starts and images
-    always flash. When you flip pages quickly, the regular flashes wait until
+    *Every 6*, *Every 12* or *Never* (default). Chapter starts always
+    flash, and so do pictures unless the page turn animation is on. When you flip pages quickly, the regular flashes wait until
     you stop.
   - **Menus and library** counts each screen you open or close, such as a
     Settings page, and each page of a list: *Every screen*, *Every 3*,
@@ -1178,14 +1253,14 @@ again afterwards (right away when Automatic Wi-Fi is off, or after 90 seconds
 when it's on). Transfer stops when you tap **Done**, when the Kindle sleeps,
 when you exit to connect over USB, or after 10 minutes without activity.
 
-- **Books:** drag and drop EPUB, FB2, PDF, CBZ, CBT, Markdown or text files
+- **Books:** drag and drop EPUB, FB2, MOBI, AZW3, KFX, PDF, CBZ, CBT, Markdown or text files
   into any folder, or make a new one with **+ New folder**. The library folder with the
   most books is chosen for you to start with. A plain FB2 or a text file can
   be at most 256 MB, and a text file the Library would hide (see **Text files**
   above) is refused with the reason. You can also search books
   (accents don't matter), download them or delete them. Store books are
   read-only: they have no **Delete** button, and downloading one saves it with
-  an `.epub` name.
+  an `.epub` name. Amazon books aren't in the web app.
 - **Highlights:** the books you highlighted in, with a search of their own.
   Tap a book's title or its eye button to preview its highlights, notes and
   bookmarks on the page, grouped by chapter and shown in each highlight's
@@ -1302,6 +1377,28 @@ Importing is safe to run more than once: it won't duplicate anything already
 imported, or bring back items you removed in Verso.
 
 ---
+
+### With Amazon's own reader
+
+A KFX, AZW3 or MOBI book in your library can also be read in the Kindle's own reader.
+When you open it in Verso after reading on there, Verso offers **Go there**
+or **Stay here** (on by default; **Settings → Reading → Share the place with
+Amazon's reader**).
+Go there turns to the page with the same words, or to the same page of a picture
+book. When Verso can't find the words, the page comes from the percentage and
+may be a few pages off.
+
+Amazon's reader saves its place when you leave the book or the Kindle sleeps, so
+leave the book first.
+
+It works the other way too. When you close a book in Verso after turning pages,
+Verso puts its place in the file where Amazon's reader keeps its own, and that
+reader opens the book on the page with those words. Nothing else in the file
+changes: Amazon's furthest page read, notes and highlights stay. This needs the
+book to have been opened in Amazon's reader once, and doesn't work for older
+MOBI files, or for picture books in KFX. If Amazon's reader has a newer place
+that you haven't answered for yet, Verso leaves it alone and asks again the next
+time you open the book.
 
 ## 9. Syncing your reading position
 
@@ -1846,11 +1943,19 @@ read through the text file before sharing it publicly.
 
 ## 12. Known limitations
 
+- **Amazon books:** some firmware versions may not tell Verso when a
+  book is closed. You then stay in the Kindle's interface and start Verso
+  yourself. If you searched in Library before you opened the book, the search is
+  gone when Verso comes back.
 - **Text files and KOReader:** KOReader lays a `.txt` out as preformatted text, so
   its reading position can't be matched in Verso. Verso doesn't offer or import
   KOReader progress for text files. FB2 books are matched like EPUBs.
 - **PDFs and comics:** PDFs don't support text selection, highlights or
   dictionary lookup.
+- **MOBI, AZW3, KFX and progress sync:** progress sync with a server skips MOBI,
+  AZW3 and KFX books, and KOReader doesn't open KFX.
+- **Amazon's own reader:** it gets Verso's place only in books it has opened
+  before, and not in older MOBI files or KFX picture books.
 - **Comic panels:** Verso finds panels by the blank gutters between them. When
   art or a speech balloon crosses a gutter, or the gutters are slanted, panels
   can be joined into one larger step, or the page shows whole. A landscape
