@@ -1400,7 +1400,7 @@ reader** in the first-time setup or **Settings → Library → Import →
 Amazon's reader import**. Verso looks for the places, shows how many it found, and changes
 nothing until you tap **Import**. The library then shows each book's progress,
 and the book opens on that page without asking. A place you reached later in
-Verso stays. A book that Amazon's reader left at the very end (100%) is marked
+Verso stays. A book that Amazon's reader left on its last pages (99% or more) is marked
 finished, unless you changed its status in Verso since. Highlights and notes
 aren't imported.
 

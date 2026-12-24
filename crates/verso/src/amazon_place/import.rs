@@ -12,8 +12,10 @@ use std::path::Path;
 /// What starts a [`Position`] that is words to find: then how many visible
 /// characters come before, `:` and the words.
 const WORDS: &str = "amazon:";
-/// The progress of a place at the book's end, which the library shows as 100%.
-const END: u32 = 10_000;
+/// The progress from which a place is at the book's end. Never 100%: the place
+/// is where the last page starts, with a page or a short back matter after it.
+/// 42 finished books on a Kindle were at 99.3% to 99.95%, the next at 91%.
+const END: u32 = 9_900;
 
 /// How a place of Amazon's compares with Verso's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,7 +74,7 @@ pub fn find(book: &Path, state: &BookState, cancelled: &dyn Fn() -> bool) -> Res
 }
 
 fn progress(saved: &Saved) -> u32 {
-    (saved.found.percent.clamp(0.0, 1.0) * f64::from(END)).round() as u32
+    (saved.found.percent.clamp(0.0, 1.0) * 10_000.0).round() as u32
 }
 
 /// The book's record with the place taken; None when there is nothing to
