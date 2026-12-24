@@ -594,6 +594,11 @@ Reader Menu.
     **Settings → Display**. It switches that setting on or off.
   - **Swap keys**, on Kindles with page buttons. It switches **Settings →
     Reading → Swap page buttons** on or off.
+  - **Fast turns**, which switches **Settings → Display → Full refresh → Fast
+    page turns** on or off.
+  - **Deep black**, on devices with a black and white screen. It switches
+    **Settings → Display → Interface → Deeper blacks in pictures** on or off,
+    and the pictures below the Top Drawer change at once.
   - **Sync**, while progress sync isn't Off. It works like **Sync now** in
     **Settings → Reading → Progress sync**, and a message shows the result.
   - **About**, which opens [About this Kindle](#about-this-kindle) over the
@@ -606,8 +611,8 @@ Reader Menu.
 
 Hold a tile for about half a second to open its settings instead of switching
 it. Dark mode opens **Dark mode**, and Wi-Fi, SSH and Transfer open **Wi-Fi &
-transfer**. Orientation and Animation open **Display**, Refresh opens **Full
-refresh**, Sleep opens **Sleep screen**, Swap keys opens **Reading**, Sync
+transfer**. Orientation and Animation open **Display**, Refresh and Fast turns open **Full
+refresh**, Deep black opens **Interface**, Sleep opens **Sleep screen**, Swap keys opens **Reading**, Sync
 opens **Progress sync** and Calibre opens **Calibre**. The settings open over
 the screen you are on, so Back returns you to it. You can lift your finger anywhere, and nothing on the
 settings page changes. The other tiles do nothing when held.

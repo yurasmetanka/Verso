@@ -10,6 +10,11 @@ impl TopDrawer {
     /// are narrow.
     pub fn tile_view(&self, tile: Tile, l10n: L10n) -> (TileState, Icon, Cow<'static, str>, Cow<'static, str>) {
         let narrow = self.tiles.len() >= 6;
+        // A setting's tile.
+        let switch = |on: bool, title| {
+            let (state, sub) = if on { (TileState::On, "drawer-on") } else { (TileState::Off, "drawer-off") };
+            (state, tile.icon(), title, l10n.t(sub))
+        };
         match tile {
             Tile::Wifi => {
                 let (state, sub) = match (self.net.wifi_pending, self.net.wifi) {
@@ -49,14 +54,7 @@ impl TopDrawer {
                 };
                 (state, tile.icon(), "SSH".into(), sub)
             }
-            Tile::DarkMode => {
-                let (state, sub) = if self.dark {
-                    (TileState::On, l10n.t("drawer-on"))
-                } else {
-                    (TileState::Off, l10n.t("drawer-off"))
-                };
-                (state, tile.icon(), l10n.t("tile-dark-mode"), sub)
-            }
+            Tile::DarkMode => switch(self.dark, l10n.t("tile-dark-mode")),
             Tile::Orientation => {
                 let icon = if self.orientation.is_landscape() { Icon::Landscape } else { Icon::Portrait };
                 let (state, sub) = match self.auto_rotate {
@@ -82,22 +80,10 @@ impl TopDrawer {
             }
             Tile::Report => (TileState::Off, tile.icon(), l10n.t("tile-report"), l10n.t("drawer-problem-report")),
             Tile::About => (TileState::Off, tile.icon(), l10n.t("tile-about"), l10n.t("drawer-ram-cpu")),
-            Tile::PageAnimation => {
-                let (state, sub) = if self.page_animation == Some(true) {
-                    (TileState::On, l10n.t("drawer-on"))
-                } else {
-                    (TileState::Off, l10n.t("drawer-off"))
-                };
-                (state, tile.icon(), l10n.t("drawer-tile-animation"), sub)
-            }
-            Tile::SwapPageButtons => {
-                let (state, sub) = if self.swap_page_buttons == Some(true) {
-                    (TileState::On, l10n.t("drawer-on"))
-                } else {
-                    (TileState::Off, l10n.t("drawer-off"))
-                };
-                (state, tile.icon(), l10n.t("drawer-tile-swap-keys"), sub)
-            }
+            Tile::PageAnimation => switch(self.page_animation == Some(true), l10n.t("drawer-tile-animation")),
+            Tile::SwapPageButtons => switch(self.swap_page_buttons == Some(true), l10n.t("drawer-tile-swap-keys")),
+            Tile::FastTurns => switch(self.fast_turns, l10n.t("drawer-tile-fast-turns")),
+            Tile::DeepBlacks => switch(self.deep_blacks == Some(true), l10n.t("drawer-tile-deep-blacks")),
             Tile::Sync => (TileState::Off, tile.icon(), l10n.t("drawer-tile-sync"), l10n.t("drawer-now")),
             // What a tap does, as every other tile's sub-label says what its
             // tap does; a tap explains itself in the toast it raises.

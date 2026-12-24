@@ -87,11 +87,15 @@ pub enum Icon {
     Camera,
     /// The top bar's Catalogs button (Lucide `library`).
     Library,
+    /// The Top Drawer's Fast turns tile (Lucide `zap`).
+    Zap,
+    /// The Top Drawer's Deep black tile (Lucide `contrast`, its half filled).
+    Contrast,
 }
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 59] = [
+    pub const ALL: [Icon; 61] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -151,6 +155,8 @@ impl Icon {
         Icon::Sync,
         Icon::Camera,
         Icon::Library,
+        Icon::Zap,
+        Icon::Contrast,
     ];
 
     fn svg(self) -> &'static str {
@@ -214,6 +220,8 @@ impl Icon {
             Icon::Sync => include_str!("../../../../assets/icons/refresh-cw.svg"),
             Icon::Camera => include_str!("../../../../assets/icons/camera.svg"),
             Icon::Library => include_str!("../../../../assets/icons/library.svg"),
+            Icon::Zap => include_str!("../../../../assets/icons/zap.svg"),
+            Icon::Contrast => include_str!("../../../../assets/icons/contrast.svg"),
         }
     }
 }

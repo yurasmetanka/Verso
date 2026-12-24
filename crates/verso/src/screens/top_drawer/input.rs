@@ -180,6 +180,15 @@ impl TopDrawer {
                 self.swap_page_buttons = Some(on);
                 Some(DrawerEvent::SwapPageButtons(on))
             }
+            Tile::FastTurns => {
+                self.fast_turns = !self.fast_turns;
+                Some(DrawerEvent::FastTurns(self.fast_turns))
+            }
+            Tile::DeepBlacks => {
+                let on = !self.deep_blacks?;
+                self.deep_blacks = Some(on);
+                Some(DrawerEvent::DeepBlacks(on))
+            }
             Tile::Sync => Some(DrawerEvent::Sync),
             Tile::Screenshot => Some(DrawerEvent::Screenshot),
         }

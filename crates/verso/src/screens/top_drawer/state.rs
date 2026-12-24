@@ -45,6 +45,8 @@ impl TopDrawer {
             auto_rotate: None,
             page_animation: None,
             swap_page_buttons: None,
+            fast_turns: false,
+            deep_blacks: None,
             sync: false,
             net,
             clock: None,
@@ -118,6 +120,31 @@ impl TopDrawer {
         self.swap_page_buttons = swapped;
         self.place(t);
         self
+    }
+
+    /// Whether fast page turns are on.
+    pub fn with_fast_turns(mut self, on: bool) -> Self {
+        self.fast_turns = on;
+        self
+    }
+
+    /// Puts the tile back after a failed save.
+    pub fn set_fast_turns(&mut self, on: bool) {
+        self.fast_turns = on;
+    }
+
+    /// On a black and white screen: whether deeper blacks are on.
+    pub fn with_deep_blacks(mut self, t: &Theme, deep_blacks: Option<bool>) -> Self {
+        self.deep_blacks = deep_blacks;
+        self.place(t);
+        self
+    }
+
+    /// Puts the tile back after a failed save.
+    pub fn set_deep_blacks(&mut self, on: bool) {
+        if self.deep_blacks.is_some() {
+            self.deep_blacks = Some(on);
+        }
     }
 
     /// Shows the Sync tile: progress sync isn't Off.
@@ -261,6 +288,7 @@ impl TopDrawer {
             bluetooth: self.net.bluetooth.is_some(),
             page_animation: self.page_animation.is_some(),
             page_buttons: self.swap_page_buttons.is_some(),
+            deep_blacks: self.deep_blacks.is_some(),
             sync: self.sync,
         };
         shown_tiles(&self.chosen, support)

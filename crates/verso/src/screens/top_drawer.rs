@@ -10,7 +10,8 @@
 //! Settings always last. A Bluetooth tile shows
 //! once a reading finds the device has it, a Page turn animation tile
 //! where the display can animate, and a Swap page buttons tile on Kindles
-//! with page buttons; a Sync tile while progress sync isn't Off
+//! with page buttons; a Deep black tile on black and white screens; a Sync
+//! tile while progress sync isn't Off
 //! (`TileSupport`). The Orientation tile swaps the
 //! grid for the rotation panel (`RotationPicker`) in place, growing the drawer only where the tiles are
 //! shorter than the picker; on devices with a motion sensor a row below
@@ -93,6 +94,10 @@ pub enum Tile {
     Report,
     PageAnimation,
     SwapPageButtons,
+    /// Fast page turns (`Settings::fast_page_turns`).
+    FastTurns,
+    /// Deeper blacks in pictures (`Settings::deep_blacks`).
+    DeepBlacks,
     Sync,
     Screenshot,
     /// Opens the About page. Saved as `system_info`, its first name, so
@@ -104,12 +109,14 @@ pub enum Tile {
 /// The tiles only some Kindles can show: Bluetooth once a reading finds
 /// it, Page turn animation where the display can (`Store::has_page_animation`),
 /// Swap page buttons where there are some (`Store::has_page_buttons`),
+/// Deep black on black and white screens (`Store::color_mode`),
 /// and Sync while progress sync isn't Off.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TileSupport {
     pub bluetooth: bool,
     pub page_animation: bool,
     pub page_buttons: bool,
+    pub deep_blacks: bool,
     pub sync: bool,
 }
 
@@ -118,8 +125,8 @@ pub struct TileSupport {
 pub enum TileState {
     /// White, black outline: off, or an action.
     Off,
-    /// Solid black: Wi-Fi or Bluetooth on, SSH running, Dark mode, Page
-    /// turn animation or Swap page buttons on.
+    /// Solid black: Wi-Fi or Bluetooth on, SSH running, Dark mode or
+    /// another setting's tile on.
     On,
     /// Light gray with a dashed outline: switching; taps are ignored.
     Pending,
@@ -153,6 +160,10 @@ pub enum DrawerEvent {
     PageAnimation(bool),
     /// Swap the page buttons or put them back.
     SwapPageButtons(bool),
+    /// Switch fast page turns on or off.
+    FastTurns(bool),
+    /// Switch deeper blacks in pictures on or off.
+    DeepBlacks(bool),
     /// Progress sync's *Sync now*.
     Sync,
     /// A tap on Screenshot: save one after a short delay.
@@ -350,6 +361,10 @@ pub struct TopDrawer {
     page_animation: Option<bool>,
     /// Swap page buttons on or off; `None` without page buttons.
     swap_page_buttons: Option<bool>,
+    /// Fast page turns on or off.
+    fast_turns: bool,
+    /// Deeper blacks in pictures on or off; `None` on a color screen.
+    deep_blacks: Option<bool>,
     /// Progress sync isn't Off: the Sync tile shows.
     sync: bool,
     net: NetState,

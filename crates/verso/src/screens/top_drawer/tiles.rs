@@ -15,6 +15,7 @@ impl TileSupport {
             Tile::Bluetooth => self.bluetooth,
             Tile::PageAnimation => self.page_animation,
             Tile::SwapPageButtons => self.page_buttons,
+            Tile::DeepBlacks => self.deep_blacks,
             Tile::Sync => self.sync,
             _ => true,
         }
@@ -35,7 +36,7 @@ pub fn shown_tiles(saved: &[Tile], support: TileSupport) -> Vec<Tile> {
 
 impl Tile {
     /// Every tile, in the order the Top Drawer editor lists those not shown.
-    pub const ALL: [Tile; 17] = [
+    pub const ALL: [Tile; 19] = [
         Tile::Wifi,
         Tile::Bluetooth,
         Tile::Ssh,
@@ -44,6 +45,8 @@ impl Tile {
         Tile::Refresh,
         Tile::PageAnimation,
         Tile::SwapPageButtons,
+        Tile::FastTurns,
+        Tile::DeepBlacks,
         Tile::Sync,
         Tile::Screenshot,
         Tile::Transfer,
@@ -72,6 +75,9 @@ impl Tile {
             Tile::Report => l10n.t("tile-report"),
             Tile::PageAnimation => l10n.t("tile-page-animation"),
             Tile::SwapPageButtons => l10n.t("tile-swap-page-buttons"),
+            // As their switches in Settings.
+            Tile::FastTurns => l10n.t("refresh-fast-turns"),
+            Tile::DeepBlacks => l10n.t("interface-deep-blacks"),
             Tile::Sync => l10n.t("tile-sync"),
             Tile::Screenshot => l10n.t("tile-screenshot"),
             Tile::About => l10n.t("tile-about"),
@@ -87,7 +93,8 @@ impl Tile {
             Tile::DarkMode => Some(PageId::DarkMode),
             // Auto-rotate and Page turn animation rows.
             Tile::Orientation | Tile::PageAnimation => Some(PageId::Display),
-            Tile::Refresh => Some(PageId::Refresh),
+            Tile::Refresh | Tile::FastTurns => Some(PageId::Refresh),
+            Tile::DeepBlacks => Some(PageId::Interface),
             Tile::Sleep => Some(PageId::SleepScreen),
             Tile::SwapPageButtons => Some(PageId::Reading),
             Tile::Sync => Some(PageId::ProgressSync),
@@ -113,6 +120,8 @@ impl Tile {
             Tile::Report => Icon::Report,
             Tile::PageAnimation => Icon::BookOpen,
             Tile::SwapPageButtons => Icon::Sort,
+            Tile::FastTurns => Icon::Zap,
+            Tile::DeepBlacks => Icon::Contrast,
             Tile::Sync => Icon::Sync,
             Tile::Screenshot => Icon::Camera,
             Tile::About => Icon::Info,

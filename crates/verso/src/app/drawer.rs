@@ -2,15 +2,17 @@
 //! touches and events to the app, and keeps the Wi-Fi/SSH worker and the
 //! drawer's tiles in step.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Instant;
 
 use super::App;
 use crate::geom::Rect;
+use crate::gfx::ColorMode;
 use crate::platform::{RefreshMode, SleepRefusal, Update, Waker, wifi};
-use crate::screens::TopDrawerBookAction;
 use crate::screens::top_drawer::{self, DrawerEvent, DrawerWorker, NetOps, TopDrawer};
-use crate::store::{AutoRotate, Store};
+use crate::screens::{Action, TopDrawerBookAction};
+use crate::store::{AutoRotate, Settings, Store};
 use crate::sync::service::{Ask, Asker};
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::widgets::Toast;
@@ -138,6 +140,11 @@ impl App {
                 &self.theme,
                 services.store.has_page_buttons().then_some(settings.swap_page_buttons),
             )
+            .with_fast_turns(settings.fast_page_turns)
+            .with_deep_blacks(
+                &self.theme,
+                (services.store.color_mode() == ColorMode::Gray8).then_some(settings.deep_blacks),
+            )
             .with_sync(&self.theme, settings.progress_sync.on)
             .with_auto_brightness(&self.theme, services.store.has_light_sensor().then_some(self.auto_brightness))
             .with_on_levels(settings.light_on),
@@ -196,6 +203,31 @@ impl App {
         if let Err(e) = services.store.update_settings(|s| s.light_on = Some(levels)) {
             log::error!("saving the light's on levels: {e:#}");
         }
+    }
+
+    /// Saves a setting its tile switched; the drawer stays open. The screen
+    /// below takes it at once, so an open book's pictures change behind the
+    /// drawer and its next page turn follows it. A failed save shows the
+    /// `failed` message and puts the tile back with `restore`.
+    fn save_drawer_switch(
+        &mut self,
+        failed: Cow<'static, str>,
+        save: impl FnOnce(&mut Settings),
+        restore: impl FnOnce(&mut TopDrawer),
+    ) {
+        let Some(services) = &self.services else { return };
+        if let Err(e) = services.store.update_settings(save) {
+            log::error!("saving a Top Drawer tile's setting: {e:#}");
+            self.toast = Some(Toast::new(failed, None, Instant::now()));
+            if let Some(drawer) = &mut self.drawer {
+                restore(drawer);
+            }
+            return;
+        }
+        self.with_screen(|screen, cx| {
+            screen.on_background(cx);
+            Action::None
+        });
     }
 
     fn drawer_gesture(&mut self, g: Gesture) {
@@ -281,30 +313,26 @@ impl App {
                 }
                 self.switch_dark(dark);
             }
-            DrawerEvent::PageAnimation(on) => {
-                // The drawer stays open; an open book takes the setting
-                // from the store (`Reader::sync_settings`).
-                let Some(services) = &self.services else { return };
-                if let Err(e) = services.store.update_settings(|s| s.page_animation = on) {
-                    log::error!("saving page turn animation: {e:#}");
-                    self.toast =
-                        Some(Toast::new(self.l10n.t("toast-save-page-animation-failed"), None, Instant::now()));
-                    if let Some(drawer) = &mut self.drawer {
-                        drawer.set_page_animation(!on);
-                    }
-                }
-            }
-            DrawerEvent::SwapPageButtons(on) => {
-                // The drawer stays open; the next press reads the setting.
-                let Some(services) = &self.services else { return };
-                if let Err(e) = services.store.update_settings(|s| s.swap_page_buttons = on) {
-                    log::error!("saving swap page buttons: {e:#}");
-                    self.toast = Some(Toast::new(self.l10n.t("toast-save-page-buttons-failed"), None, Instant::now()));
-                    if let Some(drawer) = &mut self.drawer {
-                        drawer.set_swap_page_buttons(!on);
-                    }
-                }
-            }
+            DrawerEvent::PageAnimation(on) => self.save_drawer_switch(
+                self.l10n.t("toast-save-page-animation-failed"),
+                |s| s.page_animation = on,
+                |d| d.set_page_animation(!on),
+            ),
+            DrawerEvent::SwapPageButtons(on) => self.save_drawer_switch(
+                self.l10n.t("toast-save-page-buttons-failed"),
+                |s| s.swap_page_buttons = on,
+                |d| d.set_swap_page_buttons(!on),
+            ),
+            DrawerEvent::FastTurns(on) => self.save_drawer_switch(
+                self.l10n.t("toast-save-fast-turns-failed"),
+                |s| s.fast_page_turns = on,
+                |d| d.set_fast_turns(!on),
+            ),
+            DrawerEvent::DeepBlacks(on) => self.save_drawer_switch(
+                self.l10n.t("toast-save-deep-blacks-failed"),
+                |s| s.deep_blacks = on,
+                |d| d.set_deep_blacks(!on),
+            ),
             DrawerEvent::Orientation(orientation) => {
                 self.drop_drawer();
                 // ▲ in the rotation panel: the way it already is, which
@@ -507,6 +535,8 @@ pub(super) mod tests {
         cancels: Rc<Cell<usize>>,
         swipes: Rc<Cell<usize>>,
         open_on_tap: bool,
+        /// `on_background` calls.
+        backgrounds: Rc<Cell<usize>>,
     }
     impl Screen for Under {
         fn draw(&mut self, cx: &mut DrawCx) {
@@ -525,6 +555,9 @@ pub(super) mod tests {
         fn on_text_input(&mut self, _: &TextInput, _: &mut EventCx) -> bool {
             true
         }
+        fn on_background(&mut self, _: &mut EventCx) {
+            self.backgrounds.set(self.backgrounds.get() + 1);
+        }
         fn allows_top_drawer(&self) -> bool {
             self.allows
         }
@@ -537,6 +570,7 @@ pub(super) mod tests {
         taps: Rc<Cell<usize>>,
         cancels: Rc<Cell<usize>>,
         swipes: Rc<Cell<usize>>,
+        backgrounds: Rc<Cell<usize>>,
         ops: Arc<top_drawer::tests::FakeNet>,
         pub store: Store,
         _dir: tempfile::TempDir,
@@ -545,7 +579,15 @@ pub(super) mod tests {
         let (taps, cancels, swipes) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
         let info =
             DeviceInfo { name: "test".into(), width: 600, height: 800, dpi: 150, color: crate::gfx::ColorMode::Gray8 };
-        let under = Under { allows, taps: taps.clone(), cancels: cancels.clone(), swipes: swipes.clone(), open_on_tap };
+        let backgrounds = Rc::new(Cell::new(0));
+        let under = Under {
+            allows,
+            taps: taps.clone(),
+            cancels: cancels.clone(),
+            swipes: swipes.clone(),
+            open_on_tap,
+            backgrounds: backgrounds.clone(),
+        };
         let mut app = App::new(&info, Theme::for_dpi(150), Box::new(under));
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().to_path_buf());
@@ -557,7 +599,7 @@ pub(super) mod tests {
             wifi: ops.keeper(),
         });
         app.frame();
-        DrawerApp { app, taps, cancels, swipes, ops, store, _dir: dir }
+        DrawerApp { app, taps, cancels, swipes, backgrounds, ops, store, _dir: dir }
     }
     fn swipe(app: &mut App, from: crate::geom::Point, to: crate::geom::Point) {
         app.on_gesture(Gesture::Down(from));
@@ -1215,6 +1257,7 @@ pub(super) mod tests {
                 cancels: d.cancels.clone(),
                 swipes: d.swipes.clone(),
                 open_on_tap: true,
+                backgrounds: d.backgrounds.clone(),
             })]
         });
         assert!(d.app.canvas.is_dark(), "dark polarity survives relayout");
@@ -1236,7 +1279,10 @@ pub(super) mod tests {
         let mut d = drawer_app(true, true);
         let store = d.store.clone().with_page_animation(true).with_page_buttons(true);
         store
-            .update_settings(|s| s.drawer_tiles = vec![Tile::PageAnimation, Tile::SwapPageButtons, Tile::Settings])
+            .update_settings(|s| {
+                s.drawer_tiles =
+                    vec![Tile::PageAnimation, Tile::SwapPageButtons, Tile::FastTurns, Tile::DeepBlacks, Tile::Settings]
+            })
             .unwrap();
         d.app.set_services(Services {
             store: store.clone(),
@@ -1253,6 +1299,25 @@ pub(super) mod tests {
         let p = tile(&d.app, Tile::SwapPageButtons);
         tap(&mut d.app, p);
         assert!(d.app.drawer.is_some() && store.settings().swap_page_buttons);
+        let p = tile(&d.app, Tile::FastTurns);
+        tap(&mut d.app, p);
+        assert!(d.app.drawer.is_some() && store.settings().fast_page_turns);
+        let p = tile(&d.app, Tile::DeepBlacks);
+        let before = d.backgrounds.get();
+        tap(&mut d.app, p);
+        assert!(d.app.drawer.is_some() && !store.settings().deep_blacks, "on by default");
+        assert_eq!(d.backgrounds.get(), before + 1, "the screen below takes it at once");
+
+        // A failed save puts the tile back and says so.
+        let state =
+            |app: &App| app.drawer.as_ref().unwrap().tile_view(Tile::DeepBlacks, crate::i18n::L10n::default()).0;
+        assert_eq!(state(&d.app), top_drawer::TileState::Off);
+        let settings_path = d._dir.path().join("settings.json");
+        std::fs::remove_file(&settings_path).unwrap();
+        std::fs::create_dir_all(settings_path.join("block-rename")).unwrap();
+        tap(&mut d.app, p);
+        assert_eq!(state(&d.app), top_drawer::TileState::Off);
+        assert!(d.app.toast.is_some());
     }
 
     /// The Sync tile shows only while progress sync isn't Off; it closes the
