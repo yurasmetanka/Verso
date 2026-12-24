@@ -215,6 +215,147 @@ pub(super) fn kfx_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::p
     Ok(())
 }
 
+/// A big book reopens with its saved layout without being read whole: the
+/// pictures in the middle of an EPUB aren't looked at, while a chapter changed
+/// to one of the same length is noticed. Plain text has no index that would
+/// tell, so a change anywhere in it is.
+pub(super) fn big_file_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::FileExt;
+    const PADDING: usize = 5 << 20;
+    let dir = tempfile::tempdir()?;
+    let cached = |path: &std::path::Path| -> Result<bool> {
+        let mut doc = engine.open(path, layout, None)?;
+        doc.save_cache()?;
+        Ok(doc.stats.layout_cached)
+    };
+
+    let book = dir.path().join("big.epub");
+    // The second chapter starts past the part read at the start of the file.
+    let write = |second: String| -> Result<u64> {
+        write_sections_epub(&book, &[format!("<p>One.</p><!--{}-->", "x".repeat(300_000)), second]);
+        let mut out = zip::ZipWriter::new_append(std::fs::File::options().read(true).write(true).open(&book)?)?;
+        let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        out.start_file("pictures.bin", options)?;
+        out.write_all(&vec![0; PADDING])?;
+        out.finish()?;
+        Ok(std::fs::metadata(&book)?.len())
+    };
+    let size = write(chapter(1, 40))?;
+    assert!(!cached(&book)?);
+    std::fs::File::options().write(true).open(&book)?.write_all_at(b"y", size / 2)?;
+    assert!(cached(&book)?, "the middle of a big EPUB isn't read");
+    assert_eq!(write(chapter(1, 40).replacen("river", "rover", 1))?, size);
+    assert!(!cached(&book)?, "a chapter of the same length is a change");
+
+    let text = dir.path().join("big.fb2");
+    let body = chapter(1, 40).replace("<h1>", "<p>").replace("</h1>", "</p>");
+    let padding = "x".repeat(PADDING);
+    std::fs::write(
+        &text,
+        format!(
+            r#"<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body><section>{body}</section><!--{padding}--></body></FictionBook>"#
+        ),
+    )?;
+    assert!(!cached(&text)?);
+    assert!(cached(&text)?);
+    std::fs::File::options().write(true).open(&text)?.write_all_at(b"y", PADDING as u64 / 2)?;
+    assert!(!cached(&text)?, "plain text is compared whole");
+    Ok(())
+}
+
+/// KF8 (AZW3) text through crengine: contents, links to places with no ID of
+/// their own, an SVG cover, pictures, search and positions. The saved layout
+/// opens without the text, and keeps the look of the book's linked styles.
+pub(super) fn kf8_checks(engine: &CreEngine, layout: &Layout, cache_dir: &std::path::Path) -> Result<()> {
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let second = std::time::Duration::from_secs(1);
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("lamplight.azw3");
+    std::fs::copy(fixtures.join("lamplight.azw3"), &path)?;
+    let mut doc = engine.open(&path, layout, None)?;
+    assert_eq!(doc.metadata().title, "Lamplight & Other Evenings");
+    let toc: Vec<_> = doc.toc()?.into_iter().map(|e| (e.level, e.title, e.page)).collect();
+    let titles: Vec<_> = toc.iter().map(|(level, title, _)| (*level, title.as_str())).collect();
+    assert_eq!(titles, [(1, "The First Evening"), (2, "The Pier"), (1, "The Lamp Room"), (2, "A Letter")]);
+    let (first, lamp_room, letter) = (toc[0].2, toc[2].2, toc[3].2);
+    assert!(first < toc[1].2 && toc[1].2 < lamp_room && lamp_room <= letter, "{toc:?}");
+    assert_eq!(doc.page_images(0).len(), 1, "the cover, from a drawing that names a picture");
+    let links: Vec<_> = doc.page_links(first).iter().map(|(id, _)| *id).collect();
+    assert_eq!(links.len(), 4, "those inside the book");
+    let mut led = Vec::new();
+    for id in &links {
+        let link = doc.link(first, *id)?.expect("every link inside the book leads somewhere");
+        doc.go_to_position(&link.target)?;
+        led.push(doc.current_page());
+        doc.go_to_page(first);
+    }
+    assert_eq!(led, [lamp_room, letter, lamp_room, 0]);
+    assert_eq!(doc.page_images(lamp_room).len(), 2);
+    let image = doc.image(lamp_room, 0, crate::gfx::ColorMode::Gray8)?;
+    assert_eq!((image.width, image.height), (80, 40), "a picture read from the book itself");
+    for (text, times) in [
+        ("café opened — quietly", 100),
+        ("zephyrine", 1),
+        ("kindle:embed:0001 is plain text", 1),
+        ("ספינה קטנה", 1),
+        ("القارب الصغير", 1),
+        ("小さな船は夜明け前に", 1),
+        ("Маленький човен", 1),
+    ] {
+        assert_eq!(search_all(&mut doc, text, second).0.len(), times, "{text}");
+    }
+
+    doc.go_to_page(5);
+    let position = doc.position()?;
+    let count = doc.page_count();
+    drop(doc);
+    assert_eq!(std::fs::read_dir(dir.path())?.count(), 1, "nothing is written beside the book");
+    let mut names = std::fs::read_dir(cache_dir)?.map(|e| e.unwrap().file_name());
+    assert!(names.any(|n| n.to_string_lossy().starts_with("lamplight.azw3.")));
+    let mut doc = engine.open(&path, layout, None)?;
+    assert!(doc.stats.layout_cached);
+    doc.go_to_position(&position)?;
+    assert_eq!((doc.current_page(), doc.position()?, doc.page_count()), (5, position, count));
+    assert_eq!(doc.page_images(lamp_room).len(), 2, "pictures come back with the saved layout");
+    drop(doc);
+
+    let bigger = Layout { font_size: layout.font_size * 3 / 2, ..layout.clone() };
+    let mut doc = engine.open(&path, &bigger, None)?;
+    let other = dir.path().join("fresh.azw3");
+    std::fs::copy(&path, &other)?;
+    let mut fresh = engine.open(&other, &bigger, None)?;
+    assert!(!fresh.stats.layout_cached);
+    assert_eq!(doc.page_count(), fresh.page_count());
+    let stride = bigger.width as usize;
+    let (mut again, mut new) = (vec![0; stride * bigger.height as usize], vec![0; stride * bigger.height as usize]);
+    for page in 0..doc.page_count() {
+        doc.go_to_page(page);
+        fresh.go_to_page(page);
+        doc.draw(&mut again, stride, false)?;
+        fresh.draw(&mut new, stride, false)?;
+        assert!(again == new, "page {page} lost its styles in a new layout");
+    }
+    drop((doc, fresh));
+
+    // Of two editions in one file the older opens, as it always has; if
+    // crengine can't unpack that one, the KF8 does.
+    for (name, found) in [("lamplight-both.mobi", 0), ("lamplight-huff.mobi", 1)] {
+        let mut doc = engine.open(&fixtures.join(name), layout, None)?;
+        assert_eq!(doc.metadata().title, "Lamplight & Other Evenings");
+        assert_eq!(search_all(&mut doc, "zephyrine", second).0.len(), found, "{name}");
+        assert_eq!(doc.page_images(0).len(), found, "{name}: its pictures are in the older part");
+    }
+
+    let mut protected = std::fs::read(&path)?;
+    let head = u32::from_be_bytes(protected[78..82].try_into()?) as usize;
+    protected[head + 13] = 2;
+    std::fs::write(&path, protected)?;
+    let refused = engine.open(&path, layout, None).err().expect("DRM is refused");
+    assert_eq!(refused.to_string(), crate::library::epub::DRM_MESSAGE);
+    Ok(())
+}
+
 /// FB2 (plain and zipped) and TXT open through crengine: contents from
 /// FB2 sections, notes as footnotes, the text's encoding, hyphenation in
 /// the fallback language, positions and the `.cr3` cache.
@@ -662,5 +803,49 @@ pub(super) fn toc_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
         assert!(relaid.last().unwrap().2 > toc.last().unwrap().2, "pages of the new layout");
         check_pages(&mut doc, &relaid)?;
     }
+    Ok(())
+}
+
+/// Places of Amazon's reader found through crengine: each is a byte of the
+/// MOBI, or a character of an element of the KFX, and must come out as the
+/// same character on its page.
+pub(super) fn amazon_place_checks(engine: &CreEngine, layout: &Layout) -> Result<()> {
+    use crate::amazon_place::Place;
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let visible = |s: &str| s.chars().filter(|&c| crate::amazon_place::visible(c)).collect::<String>();
+    let mut checked = 0;
+    let mut found = |doc: &mut CreDocument, place: Place| -> Result<()> {
+        let Place::Text(place) = place else { return Ok(()) };
+        let Some(position) = doc.find_text(&place)? else { panic!("not found: {place:?}") };
+        // The words at that very place.
+        doc.go_to_position(&position)?;
+        let text = visible(&doc.opening_at(&position, 200)?.text);
+        // Past something Verso writes in the text (a reading, a missing
+        // picture's description), it's the next part.
+        let near = [0, 12, 24].iter().any(|&n| {
+            let part: String = place.text.chars().skip(n).take(12).collect();
+            part.chars().count() == 12 && text.starts_with(&part)
+        });
+        let same = text.starts_with(&place.text) || place.text.starts_with(&text);
+        assert!(same || near, "{place:?}: {text}");
+        checked += 1;
+        Ok(())
+    };
+    let books = [("harbour.mobi", false), ("old.prc", false), ("lamplight.azw3", true), ("lamplight-huff.mobi", true)];
+    for (name, is_kf8) in books {
+        let path = fixtures.join(name);
+        let mut doc = engine.open(&path, layout, None)?;
+        for at in (0..60_000).step_by(997) {
+            let place = crate::library::mobi::place(&path, &format!("{at}:{at}:1:AA=="), is_kf8, &|| false)?.unwrap();
+            found(&mut doc, place.place)?;
+        }
+    }
+    let path = fixtures.join("lantern.kfx");
+    let mut doc = engine.open(&path, layout, None)?;
+    for (element, offset) in (1001..1110).flat_map(|element| [(element, 0), (element, 9)]) {
+        let raw = crate::library::kfx::raw_place(element, offset, 0);
+        found(&mut doc, crate::library::kfx::place(&path, &raw, &|| false)?.unwrap().place)?;
+    }
+    assert!(checked > 100, "{checked}");
     Ok(())
 }

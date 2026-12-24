@@ -286,7 +286,7 @@ support are checked once per run).
   home-synopsis.json           The Continue reading card's synopsis excerpt (book id, file stamp, plain text, ≤8 KiB), written by its read thread; a mismatch means read again
   library-navigation.json      Saved Library view (Browse by), folder or group, and pages
   reading-speed.json           Global seed reading speed (chars/sec)
-  books/<id>.json              Authoritative BookState (XPointer or `pdf:<page>[.<part>]`, page, progress, finished, status_at, rereading, did_not_finish, language, reading_speed, reading_info, pdf_view, koreader_seen, sync_seen, wikipedia_language, stats)
+  books/<id>.json              Authoritative BookState (XPointer or `pdf:<page>[.<part>]`, page, progress, finished, status_at, rereading, did_not_finish, language, reading_speed, reading_info, pdf_view, koreader_seen, amazon_seen, sync_seen, wikipedia_language, stats)
                                hide_notes inherits Settings when unset. hidden_sections stores {position, level}. progress counts main text only. raw_progress records whole-book progress for reopening when it differs.
   sync-clippings.json          Highlights sent to the server (written by `verso-sync` only, scoped to the account without the password key): books `due`, per book the ids and digests `sent`, ids `removed` (never reused), `backfilled`, `unsupported`. Losing it resends every highlight, which the server takes twice harmlessly
   calibre.json                 Written by `verso-calibre` only: calibre's device info and, by calibre `lpath`, each book's file (with its size and modified time) and calibre metadata (no thumbnail); pruned of missing or replaced files, and seeded once per change from calibre's USB/MTP `metadata.calibre`
@@ -444,11 +444,17 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   `crengine-sys`. Every reply carries a monotonic `generation` (preserved across
   orientation rebuilds via `RelayoutState::book_generation`) and request ID so
   stale replies are always dropped.
-- **KFX is translated, not parsed by crengine:** `library/kfx` turns the book
-  into an EPUB that exists only in memory (`verso_cre_load_stream`), its `.cr3`
-  named by the KFX files' size and CRC. Raise `TRANSLATION` when the output
-  changes, or saved layouts and new ones disagree. `Book.sdr` can hold parts of
-  a `Book.kfx`, so whatever moves or deletes one handles both (`library/files.rs`).
+- **KFX and KF8 (AZW3) are translated, not parsed by crengine:** `library/kfx`
+  and `library/mobi/kf8.rs` turn the book into an EPUB that exists only in
+  memory (`library/package.rs`, `verso_cre_load_stream`). Raise that module's
+  `TRANSLATION` when the output changes, or saved layouts and new ones disagree.
+  `kf8.rs` says how a KF8 position maps to one in crengine. `Book.sdr` can hold
+  parts of a `Book.kfx`, so whatever moves or deletes one handles both
+  (`library/files.rs`).
+- **No open reads a whole big book:** a `.cr3` is named by the file's size and a
+  CRC, which over 4 MB covers only the file's ends (`versoFileCrc`,
+  `Kfx::fingerprint`) and in a KF8 leaves out the pictures. Formats without an
+  index there (FB2, TXT) are read whole.
 - **Screens vs crengine pages:** the `verso_cre` interface counts screens.
   With two pages in landscape a screen is two crengine pages (the shim's
   `screen_range` spans both), so every page number, range and search slice
@@ -465,6 +471,12 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   which rebuilds every screen, as for the interface font. Decimals reach
   Fluent as text from `format::decimal` (Fluent prints a dot).
 - **Sort keys are built once** per index or sort change (`library::sort::Keys`).
+- **Amazon's place files are changed only when safe** (`amazon_place.rs`): only
+  `lpr` and its time, in a file read whole and in a form Verso knows, after
+  pages were turned, and never over a newer place not yet offered. The engine
+  thread does it on a thread of its own as the book closes, and waits for it at
+  exit. `amazon_seen` is saved before the file, so Verso isn't offered its own
+  place.
 - **Amazon books are names, not files** (`library/amazon.rs`): protected, so
   Verso never opens one. Their paths are under a folder that can't exist, they
   have no `BookFormat`, and the real path (`metadata.amazon`) goes only to the

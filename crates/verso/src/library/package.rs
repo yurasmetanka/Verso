@@ -1,35 +1,66 @@
-//! A KFX book as crengine sees it: an EPUB that exists only in memory. The
-//! translated text is kept here, while pictures and fonts are read from the
-//! KFX file when crengine asks for them. Nothing is compressed, so every
-//! entry is a plain range of bytes.
-use super::container::{Kfx, Payload};
-use super::translate::{TocEntry, Translation};
-use super::{DAMAGED_MESSAGE, font_file, picture_file};
-use crate::library::{Metadata, PageProgression};
-use anyhow::{Context, Result};
+//! A translated book (KFX, KF8) as crengine sees it: an EPUB that exists only
+//! in memory. The translated text is kept here, while pictures are read from
+//! the book's own file when crengine asks for them. Nothing is compressed, so
+//! every entry is a plain range of bytes.
+use super::{Metadata, PageProgression};
+use anyhow::Result;
 use boko::export::escape_xml;
-use boko::kfx::symbols::KfxSymbol;
 use std::fmt::Write as _;
+use std::io;
+use std::path::Path;
 
 const LOCAL_HEADER: u32 = 0x0403_4B50;
 const CENTRAL_HEADER: u32 = 0x0201_4B50;
 const CENTRAL_END: u32 = 0x0605_4B50;
 
-enum Data {
+/// A format crengine can't read, opened to be translated for it.
+pub trait Translated: Sized {
+    fn new(path: &Path) -> Result<Self>;
+    fn identity(&self) -> Result<Identity>;
+    /// The book for a saved layout: no text, which the layout has.
+    fn saved(self) -> Result<Package>;
+    fn translate(self) -> Result<Package>;
+}
+/// How crengine names the saved layout: the size and checksum of the book's
+/// files, whichever [`Package`] it's given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Identity {
+    pub size: u64,
+    pub crc: u32,
+}
+
+/// A book's text as the files of an EPUB.
+#[derive(Default)]
+pub struct Translation {
+    /// XHTML, in reading order: `c0`, `c1` and so on.
+    pub chapters: Vec<String>,
+    pub toc: Vec<TocEntry>,
+}
+pub struct TocEntry {
+    pub label: String,
+    /// `c3#1234`, always a chapter there is.
+    pub target: String,
+    pub children: Vec<TocEntry>,
+}
+
+pub enum Data {
     Memory(Vec<u8>),
-    File(Payload),
+    /// Bytes the package's [`Source`] reads: their number there, and length.
+    Stored(usize, u64),
 }
 impl Data {
     fn length(&self) -> u64 {
         match self {
             Self::Memory(bytes) => bytes.len() as u64,
-            Self::File(payload) => payload.length,
+            Self::Stored(_, length) => *length,
         }
     }
 }
+/// Fills a buffer from inside stored piece `n`, from an offset on.
+pub type Source = Box<dyn Fn(usize, u64, &mut [u8]) -> io::Result<()>>;
 
 pub struct Package {
-    book: Kfx,
+    source: Source,
     /// The file's pieces with where each starts, in order.
     pieces: Vec<(u64, Data)>,
     size: u64,
@@ -37,8 +68,14 @@ pub struct Package {
 
 impl Package {
     /// The whole book, or with no `translation` only what crengine reads of a
-    /// book whose layout it saved: the pictures and fonts.
-    pub fn new(book: Kfx, metadata: &Metadata, translation: Option<Translation>) -> Result<Self> {
+    /// book whose layout it saved: `others`, the pictures, fonts and styles.
+    /// `None` when it doesn't fit in a ZIP.
+    pub fn new(
+        metadata: &Metadata,
+        translation: Option<Translation>,
+        others: Vec<(String, Data)>,
+        source: Source,
+    ) -> Option<Self> {
         let mut files: Vec<(String, Data)> = Vec::new();
         let mut add = |name: &str, text: String| files.push((name.to_owned(), Data::Memory(text.into_bytes())));
         add("mimetype", "application/epub+zip".to_owned());
@@ -55,15 +92,10 @@ impl Package {
         for (i, chapter) in translation.chapters.into_iter().enumerate() {
             add(&format!("c{i}"), chapter);
         }
-        for (i, entity) in book.of_kind(KfxSymbol::Bcrawmedia).iter().enumerate() {
-            files.push((picture_file(i), Data::File(book.payload(entity)?)));
-        }
-        for (i, entity) in book.of_kind(KfxSymbol::Bcrawfont).iter().enumerate() {
-            files.push((font_file(i), Data::File(book.payload(entity)?)));
-        }
-        let mut package = Self { book, pieces: Vec::new(), size: 0 };
-        package.write(files).context(DAMAGED_MESSAGE)?;
-        Ok(package)
+        files.extend(others);
+        let mut package = Self { source, pieces: Vec::new(), size: 0 };
+        package.write(files)?;
+        Some(package)
     }
 
     /// Lays the files out as a ZIP; `None` when they don't fit in one.
@@ -113,7 +145,7 @@ impl Package {
         self.size
     }
     /// Fills `out` with the bytes from `at` on; returns how many there were.
-    pub fn read(&self, at: u64, out: &mut [u8]) -> std::io::Result<usize> {
+    pub fn read(&self, at: u64, out: &mut [u8]) -> io::Result<usize> {
         let mut done = 0;
         let mut index = self.pieces.partition_point(|(start, _)| *start <= at).saturating_sub(1);
         while done < out.len()
@@ -128,7 +160,7 @@ impl Package {
             let target = &mut out[done..done + n];
             match data {
                 Data::Memory(bytes) => target.copy_from_slice(&bytes[inside as usize..inside as usize + n]),
-                Data::File(payload) => self.book.read(payload, inside, target)?,
+                Data::Stored(number, _) => (self.source)(*number, inside, target)?,
             }
             done += n;
             index += 1;

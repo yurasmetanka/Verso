@@ -90,13 +90,13 @@ def exth(entries):
 
 
 def record0(*, compression, text, records, encoding, title, locale, version, first_image=NONE, ncx=NONE, flags=0,
-            meta=b""):
-    head = bytearray(b"\0" * 248)
+            meta=b"", size=248):
+    head = bytearray(b"\0" * size)
     struct.pack_into(">HHIHHHH", head, 0, compression, 0, text, records, RECORD, 0, 0)
     head[16:20] = b"MOBI"
-    struct.pack_into(">IIIII", head, 20, 232, 2, encoding, 0x5645524F, version)
+    struct.pack_into(">IIIII", head, 20, size - 16, 2, encoding, 0x5645524F, version)
     head[40:80] = b"\xff" * 40
-    struct.pack_into(">IIII", head, 80, records + 1, 248 + len(meta), len(title), locale)
+    struct.pack_into(">IIII", head, 80, records + 1, size + len(meta), len(title), locale)
     struct.pack_into(">II", head, 104, version, first_image)
     struct.pack_into(">I", head, 128, 0x40 if meta else 0)
     struct.pack_into(">II", head, 164, NONE, 0)

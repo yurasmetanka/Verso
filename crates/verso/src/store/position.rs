@@ -61,6 +61,8 @@ enum Command {
     /// The KOReader position offered, taken or recorded on open, saved in
     /// order with positions for the same reason.
     Seen(crate::koreader::Seen),
+    /// The place from Amazon's reader offered on open, likewise.
+    AmazonSeen(crate::koreader::Seen),
     /// The server position offered or answered (progress sync), in order
     /// with positions for the same reason.
     SyncSeen(crate::sync::Seen),
@@ -94,6 +96,9 @@ trait Backend: Send + 'static {
         Ok(())
     }
     fn seen(&mut self, _seen: &crate::koreader::Seen) -> Result<()> {
+        Ok(())
+    }
+    fn amazon_seen(&mut self, _seen: &crate::koreader::Seen) -> Result<()> {
         Ok(())
     }
     fn sync_seen(&mut self, _seen: &crate::sync::Seen) -> Result<()> {
@@ -242,6 +247,9 @@ impl Backend for StoreBackend {
     }
     fn seen(&mut self, seen: &crate::koreader::Seen) -> Result<()> {
         self.edit_state(|state| state.koreader_seen = Some(seen.clone()))
+    }
+    fn amazon_seen(&mut self, seen: &crate::koreader::Seen) -> Result<()> {
+        self.edit_state(|state| state.amazon_seen = Some(seen.clone()))
     }
     fn sync_seen(&mut self, seen: &crate::sync::Seen) -> Result<()> {
         self.edit_state(|state| state.sync_seen = Some(seen.clone()))
@@ -464,6 +472,9 @@ impl Writer {
                         Command::Language(detected) => best_effort("book language", backend.language(&detected)),
                         // Best effort: without it the same position is offered again.
                         Command::Seen(seen) => best_effort("the KOReader position seen", backend.seen(&seen)),
+                        Command::AmazonSeen(seen) => {
+                            best_effort("the place seen in Amazon's reader", backend.amazon_seen(&seen))
+                        }
                         Command::SyncSeen(seen) => best_effort("the server position seen", backend.sync_seen(&seen)),
                         Command::Stats(sittings) => write_stats(&mut backend, &mut failed_stats, sittings),
                         Command::Title(title) => backend.title(title),
@@ -532,6 +543,10 @@ impl Writer {
     /// Queues the KOReader position dealt with on open; nothing waits for it.
     pub fn save_seen(&self, seen: crate::koreader::Seen) {
         let _ = self.tx.send(Command::Seen(seen));
+    }
+    /// Queues the place from Amazon's reader dealt with on open.
+    pub fn save_amazon_seen(&self, seen: crate::koreader::Seen) {
+        let _ = self.tx.send(Command::AmazonSeen(seen));
     }
     /// Queues the server position dealt with; nothing waits for it.
     pub fn save_sync_seen(&self, seen: crate::sync::Seen) {
@@ -900,6 +915,8 @@ mod tests {
         writer.save_language(DetectedLanguage { code: "fr".into(), reliable: true, version: 1 });
         let seen = crate::koreader::Seen { modified: 7, position: Position("/k".into()) };
         writer.save_seen(seen.clone());
+        let amazon_seen = crate::koreader::Seen { modified: 8, position: Position("4205".into()) };
+        writer.save_amazon_seen(amazon_seen.clone());
         let sync_seen =
             crate::sync::Seen { timestamp: 9, device_id: "PHONE".into(), position: None, ..Default::default() };
         writer.save_sync_seen(sync_seen.clone());
@@ -912,6 +929,7 @@ mod tests {
         assert_eq!(after_lang.dictionary_set.as_deref(), Some("english"));
         assert_eq!(after_lang.language.as_ref().map(|l| l.code.as_str()), Some("fr"));
         assert_eq!(after_lang.koreader_seen, Some(seen.clone()), "kept by the position saved after it");
+        assert_eq!(after_lang.amazon_seen, Some(amazon_seen), "Amazon's too");
         assert_eq!(after_lang.sync_seen, Some(sync_seen.clone()), "the server's too");
         assert_eq!(after_lang.pdf, Some(view.clone()), "the PDF view too");
         // External dictionary_set save (via Store::save_book) invalidates cached BookState.

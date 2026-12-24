@@ -4,28 +4,30 @@
 //!
 //! crengine can't read KFX, so a book is translated when it's opened: to
 //! XHTML and CSS, in memory, packed as an EPUB crengine reads through
-//! callbacks ([`Package`]). Nothing is written beside the book. crengine
+//! callbacks ([`super::package`]). Nothing is written beside the book. crengine
 //! saves its layout under the KFX file's name and checksum, so opening the
 //! book again needs no translation.
 //!
 //! - `container`: the files of a book, their index and their names.
 //! - `translate`: the text, styles, links and contents.
-//! - `package`: the EPUB in memory.
 //!
 //! Protected books are refused, like protected EPUBs; nothing here reads
 //! them. Fixed-layout books (comics, print replicas) are refused too: their
 //! pages are pictures or placed text, which don't reflow.
 mod container;
-mod package;
+mod place;
 mod translate;
 
+use super::package::{Data, Identity, Package, Translated, Translation};
 use super::{Creator, Metadata, PageProgression, epub, language, squash};
 use anyhow::{Context, Result, ensure};
 use boko::kfx::ion::{IonParser, IonValue};
 use boko::kfx::symbols::KfxSymbol;
 use container::Kfx;
 pub use container::{MAGIC_LENGTH, is_kfx, is_part};
-pub use package::Package;
+#[cfg(test)]
+pub use place::raw_place;
+pub use place::{is_known, place, raw};
 use std::path::Path;
 use translate::{field, list, string, text_of};
 
@@ -203,15 +205,8 @@ pub struct Opened {
     book: Kfx,
     metadata: Metadata,
 }
-/// How crengine names the saved layout: the size and checksum of the KFX's
-/// files, whichever [`Package`] it's given.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Identity {
-    pub size: u64,
-    pub crc: u32,
-}
-impl Opened {
-    pub fn new(path: &Path) -> Result<Self> {
+impl Translated for Opened {
+    fn new(path: &Path) -> Result<Self> {
         let mut book = Kfx::open(path)?;
         let facts = Facts::read(&mut book)?;
         check_kind(&mut book, &facts)?;
@@ -219,17 +214,36 @@ impl Opened {
         fill_title(&mut metadata, path);
         Ok(Self { book, metadata })
     }
-    pub fn identity(&self) -> Result<Identity> {
+    fn identity(&self) -> Result<Identity> {
         let (size, crc) = self.book.fingerprint(TRANSLATION)?;
         Ok(Identity { size, crc })
     }
-    /// The book for a saved layout: no text, which the layout has.
-    pub fn saved(self) -> Result<Package> {
-        Package::new(self.book, &self.metadata, None)
+    fn saved(self) -> Result<Package> {
+        self.package(None)
     }
-    pub fn translate(mut self) -> Result<Package> {
+    /// Each chapter has its styles in its head, which crengine saves with the
+    /// text. A linked stylesheet is read again for every new layout, and a
+    /// book opened from its saved layout has none to read.
+    fn translate(mut self) -> Result<Package> {
         let translation = translate::translate(&mut self.book, &self.metadata.title)?;
-        Package::new(self.book, &self.metadata, Some(translation))
+        self.package(Some(translation))
+    }
+}
+impl Opened {
+    fn package(self, translation: Option<Translation>) -> Result<Package> {
+        let Self { book, metadata } = self;
+        let (mut files, mut payloads) = (Vec::new(), Vec::new());
+        for (kind, name) in
+            [(KfxSymbol::Bcrawmedia, picture_file as fn(usize) -> String), (KfxSymbol::Bcrawfont, font_file)]
+        {
+            for (i, entity) in book.of_kind(kind).iter().enumerate() {
+                let payload = book.payload(entity)?;
+                files.push((name(i), Data::Stored(payloads.len(), payload.length)));
+                payloads.push(payload);
+            }
+        }
+        let source = move |number: usize, at: u64, out: &mut [u8]| book.read(&payloads[number], at, out);
+        Package::new(&metadata, translation, files, Box::new(source)).context(DAMAGED_MESSAGE)
     }
 }
 

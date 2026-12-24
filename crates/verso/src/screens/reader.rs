@@ -160,6 +160,8 @@ pub struct Reader {
     comic_progression: Option<crate::library::PageProgression>,
     /// The book file, for language detection and the next book in its folder.
     book_path: Option<std::path::PathBuf>,
+    /// `BookState::last_opened` as this open found it.
+    opened_before: u64,
     /// The book as progress sync may name it to the server.
     sync_details: crate::sync::Details,
     /// When to open the dictionaries' indexes in the background: a moment
@@ -523,6 +525,7 @@ impl Reader {
             page_progression: None,
             comic_progression: None,
             book_path: None,
+            opened_before: 0,
             sync_details: crate::sync::Details::default(),
             dictionary_prepare_at: None,
             search: Session::default(),
@@ -703,7 +706,7 @@ impl Reader {
         }
     }
     /// Starts the book's I/O thread: annotations and, when the setting is
-    /// on, the KOReader check against `saved`, the state this open loaded.
+    /// on, the KOReader and Amazon checks against `saved`, the state this open loaded.
     pub fn annotations(&mut self, mut book: crate::library::Book, saved: &crate::store::BookState) {
         self.language.tag = book.metadata.language.clone();
         self.page_progression = book.metadata.page_progression;
@@ -722,7 +725,12 @@ impl Reader {
             .then(|| crate::koreader::metadata_path(&book.path))
             .flatten()
             .map(|path| crate::annotations::worker::KoreaderCheck { path, state: saved.clone() });
-        self.offer = offer::Check::new(saved, check.is_some());
+        let amazon = (self.settings.amazon_progress && crate::amazon_place::applies(&book.path))
+            .then(|| (self.id.clone(), saved.clone()));
+        let checks = crate::annotations::worker::Checks { koreader: check, amazon };
+        self.offer = offer::Check::new(saved, checks.koreader.is_some());
+        self.offer.wait_for_amazon(checks.amazon.is_some());
+        self.opened_before = saved.last_opened;
         self.start_sync(&book.path, saved);
         self.finished = saved.finished;
         self.rereading = saved.finished && saved.rereading;
@@ -730,7 +738,7 @@ impl Reader {
         self.stats_saved = saved.stats.clone().unwrap_or_default();
         self.persistence.stats_title(crate::stats::Title::of(&book));
         self.annotations.service =
-            Some(crate::annotations::worker::Worker::new(self.store.clone(), book, self.worker.waker(), check));
+            Some(crate::annotations::worker::Worker::new(self.store.clone(), book, self.worker.waker(), checks));
     }
     /// The book after this one in its folder, for the end-of-book sheet.
     pub fn next_book(&mut self, next: Option<crate::library::Book>) {
