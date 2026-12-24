@@ -90,6 +90,27 @@ fn saving_a_password_stores_only_its_md5() {
     assert!(page.row_ids().contains(&"http_warning"));
 }
 
+/// Sync with Amazon's reader shows on a Kindle, whatever the server's is.
+#[test]
+fn amazon_s_reader_syncs_without_a_server() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::at(dir.path().join("data"));
+    assert_eq!(PageId::ProgressSync.summary(&store), "Off");
+    let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
+    let (t, screen, mut page) = page(&store);
+    assert_eq!(page.row_ids(), ["sync", "amazon"]);
+    assert_eq!(PageId::ProgressSync.summary(&store), "Amazon’s reader");
+    let off = page.control("amazon").columns(2, 0)[0];
+    tap(&mut page, &t, screen, off);
+    assert!(!store.settings().amazon_progress && !store.settings().progress_sync.on);
+    assert_eq!(PageId::ProgressSync.summary(&store), "Off");
+    draw(&mut page, &t, screen);
+    let on = page.control("sync").columns(2, 0)[1];
+    tap(&mut page, &t, screen, on);
+    assert!(store.settings().progress_sync.on && !store.settings().amazon_progress);
+    assert_eq!(page.page.sections().last().unwrap().rows[0].id, "amazon");
+}
+
 /// Each direction saves on its own, and turning sync Off hides every other
 /// row but keeps both directions for turning it On again (§2 of the plan).
 #[test]

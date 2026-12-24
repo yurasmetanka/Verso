@@ -1370,14 +1370,21 @@ imported, or bring back items you removed in Verso.
 
 A KFX, AZW3 or MOBI book in your library can also be read in the Kindle's own reader.
 When you open it in Verso after reading on there, Verso offers **Go there**
-or **Stay here** (on by default; **Settings → Reading → Share the place with
-Amazon's reader**).
-Go there turns to the page with the same words, or to the same page of a picture
+or **Stay here** (on by default; **Settings → Reading → Progress sync →
+Sync with Amazon's reader**). Go there turns to the page with the same words, or to the same page of a picture
 book. When Verso can't find the words, the page comes from the percentage and
 may be a few pages off.
 
 Amazon's reader saves its place when you leave the book or the Kindle sleeps, so
 leave the book first.
+
+To bring over your place in every such book at once, choose **From Amazon's
+reader** in the first-time setup or **Settings → Library → Amazon's reader
+import**. Verso looks for the places, shows how many it found, and changes
+nothing until you tap **Import**. The library then shows each book's progress,
+and the book opens on that page without asking. A place you reached later in
+Verso stays. Highlights and notes aren't imported, and no book is marked
+finished.
 
 It works the other way too. When you close a book in Verso after turning pages,
 Verso puts its place in the file where Amazon's reader keeps its own, and that
@@ -1397,7 +1404,10 @@ synced. With *CrossPoint*, *Readest* or *Other*, Verso can also send your
 highlights (see **Send highlights** below). Books, bookmarks and reading statistics never leave the
 Kindle.
 
-Turn it on in **Settings → Reading → Progress sync** by setting **Sync** to
+On a Kindle the same page has **Sync with Amazon's reader**, which needs no
+server (see *With Amazon's own reader* above).
+
+Turn sync with a server on in **Settings → Reading → Progress sync** by setting **Sync** to
 **On**. The page then shows the two directions of sync, each **Automatic** (the
 default) or **Manual**:
 
