@@ -161,6 +161,7 @@ fn opening_the_guide_leaves_the_book_under_settings() {
                 annotation_revision: 0,
                 contrast: 0,
                 hinting: Default::default(),
+                deep_blacks: true,
                 dark: false,
                 annotations: vec![],
                 painted: vec![],

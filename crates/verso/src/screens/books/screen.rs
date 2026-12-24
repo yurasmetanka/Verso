@@ -185,6 +185,9 @@ impl Screen for Books {
         }
         let t = cx.theme;
         self.thumbnails.home = self.is_home();
+        if self.thumbnails.set_deep_blacks(self.store.settings().deep_blacks) {
+            self.neighbours_due = true;
+        }
         let paste_enabled = self.paste_reason_with(cx.l10n).is_none();
         if let Some(selection) = &mut self.selection {
             selection.paste.enabled = paste_enabled;

@@ -87,6 +87,7 @@ pub(super) fn render(
         }
     };
     let contrast = d.doc().contrast();
+    let deep_blacks = d.doc().deep_blacks();
     let hinting = d.cre().map_or_else(FontHinting::default, |c| c.hinting());
     let (geometry, painted) = match d.cre().filter(|_| !annotations.records().is_empty()) {
         None => (Vec::new(), Vec::new()),
@@ -149,6 +150,7 @@ pub(super) fn render(
         annotation_revision: revision,
         contrast,
         hinting,
+        deep_blacks,
         dark,
         painted,
         annotations: geometry,

@@ -295,7 +295,7 @@ fn folder_previews_decode_one_page_per_mode_and_icon_decodes_nothing() -> anyhow
         books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints));
         hints.iter().filter(|h| h.mode == RefreshMode::Ui).count()
     };
-    // Pixel values tell the small file (51) from the full one (136).
+    // Pixel values tell the small file (170) from the full one (136).
     let decoded = |books: &Books, behind: bool| {
         books
             .thumbnails
@@ -308,7 +308,7 @@ fn folder_previews_decode_one_page_per_mode_and_icon_decodes_nothing() -> anyhow
     assert_eq!(draw(&mut books), 12, "each preview tile is a grayscale area");
     assert_eq!(books.thumbnails.images.len(), 48, "four previews for each of twelve tiles");
     assert!(books.thumbnails.bytes() <= Thumbnails::MAX_BYTES);
-    assert!(decoded(&books, false).iter().all(|&v| v == 51), "mosaic slots decode small files");
+    assert!(decoded(&books, false).iter().all(|&v| v == 170), "mosaic slots decode small files");
     // Drawing again decodes nothing new, even with the files gone.
     let covers = store.covers_dir();
     let moved = root.join("covers-away");
@@ -335,7 +335,7 @@ fn folder_previews_decode_one_page_per_mode_and_icon_decodes_nothing() -> anyhow
     assert_eq!(draw(&mut books), 12);
     assert_eq!(books.thumbnails.images.len(), 36);
     assert_eq!(decoded(&books, false), [136; 12], "front covers decode the full file");
-    assert_eq!(decoded(&books, true), [51; 24], "covers behind decode small files");
+    assert_eq!(decoded(&books, true), [170; 24], "covers behind decode small files");
     set_mode(&mut books, FolderPreview::Latest);
     assert_eq!(draw(&mut books), 12);
     assert_eq!(books.thumbnails.images.len(), 12);

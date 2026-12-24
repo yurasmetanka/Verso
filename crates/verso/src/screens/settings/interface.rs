@@ -1,5 +1,6 @@
 //! Settings → Display → Interface: links to the Interface font, Dark mode,
-//! Top Drawer and Keyboard layouts pages; plus the Keyboard layouts page.
+//! Top Drawer and Keyboard layouts pages, and the Deeper blacks switch (on
+//! monochrome screens); plus the Keyboard layouts page.
 //! Interface font is the font list (`FontList::page`)
 //! with "Inter (default)" first and no "Publisher font". A tap saves the
 //! font's name and file (Inter saves `None`) and returns `Action::UiFont`;
@@ -7,6 +8,7 @@
 
 use crate::document::FontFace;
 use crate::geom::Rect;
+use crate::gfx::ColorMode;
 use crate::i18n::L10n;
 use crate::platform::KeyAction;
 use crate::screens::downloads::DownloadsScreen;
@@ -75,7 +77,7 @@ impl Page for InterfacePage {
     fn sections(&self) -> Vec<Section> {
         let store = &self.env.store;
         let l10n = store.l10n();
-        vec![
+        let mut sections = vec![
             Section::new(vec![
                 link(store, "ui_font", PageId::InterfaceFont),
                 Row::link("dark_mode", PageId::DarkMode.title(l10n))
@@ -94,11 +96,23 @@ impl Page for InterfacePage {
                     .value(PageId::Language.summary(store))
                     .opens(PageId::Language),
             ]),
-        ]
+        ];
+        if store.color_mode() == ColorMode::Gray8 {
+            sections.push(Section::new(vec![
+                Row::switch("deep_blacks", l10n.t("interface-deep-blacks"), store.settings().deep_blacks)
+                    .note(l10n.t("interface-deep-blacks-note"))
+                    .keywords(l10n.keywords("interface-kw-deep-blacks")),
+            ]));
+        }
+        sections
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         let page = match (id, event) {
+            ("deep_blacks", RowEvent::Switch(on)) => {
+                save(&self.env.store, cx, "settings-what-deep-blacks", |s| s.deep_blacks = on);
+                return Action::None;
+            }
             ("ui_font", RowEvent::Tap) => PageId::InterfaceFont,
             ("dark_mode", RowEvent::Tap) => PageId::DarkMode,
             ("top_drawer", RowEvent::Tap) => PageId::TopDrawer,
@@ -351,6 +365,22 @@ mod tests {
         assert!(matches!(tap(&mut s, &t, PW, inter).0, Action::UiFont(None)));
         assert_eq!(store.settings().ui_font, None);
         assert!(matches!(tap(&mut s, &t, PW, back(&t)).0, Action::Pop));
+    }
+
+    #[test]
+    fn deeper_blacks_is_on_until_switched_off_and_only_on_gray_screens() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::at(dir.path().join("data"));
+        let t = Theme::for_dpi(300);
+        let mut page = SettingsPage::new(&t, PW, store.clone(), InterfacePage::new(env(&store)));
+        draw(&mut page, &t, PW);
+        assert!(store.settings().deep_blacks);
+        let switch = page.control("deep_blacks");
+        tap(&mut page, &t, PW, switch);
+        assert!(!store.settings().deep_blacks);
+        let colour = store.with_color(ColorMode::Color32);
+        let page = SettingsPage::new(&t, PW, colour.clone(), InterfacePage::new(env(&colour)));
+        assert!(!page.row_ids().contains(&"deep_blacks"));
     }
 
     /// The Interface row names what the page holds on its second line, the
