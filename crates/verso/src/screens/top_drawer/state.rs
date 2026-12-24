@@ -45,7 +45,7 @@ impl TopDrawer {
             auto_rotate: None,
             page_animation: None,
             swap_page_buttons: None,
-            fast_turns: false,
+            swipe_flashes: None,
             deep_blacks: None,
             sync: false,
             net,
@@ -122,15 +122,18 @@ impl TopDrawer {
         self
     }
 
-    /// Whether fast page turns are on.
-    pub fn with_fast_turns(mut self, on: bool) -> Self {
-        self.fast_turns = on;
+    /// Where the display can animate: whether full refreshes swipe too.
+    pub fn with_swipe_flashes(mut self, t: &Theme, swipe_flashes: Option<bool>) -> Self {
+        self.swipe_flashes = swipe_flashes;
+        self.place(t);
         self
     }
 
     /// Puts the tile back after a failed save.
-    pub fn set_fast_turns(&mut self, on: bool) {
-        self.fast_turns = on;
+    pub fn set_swipe_flashes(&mut self, on: bool) {
+        if self.swipe_flashes.is_some() {
+            self.swipe_flashes = Some(on);
+        }
     }
 
     /// On a black and white screen: whether deeper blacks are on.
@@ -287,6 +290,7 @@ impl TopDrawer {
         let support = TileSupport {
             bluetooth: self.net.bluetooth.is_some(),
             page_animation: self.page_animation.is_some(),
+            swipe_flashes: self.swipe_flashes.is_some(),
             page_buttons: self.swap_page_buttons.is_some(),
             deep_blacks: self.deep_blacks.is_some(),
             sync: self.sync,

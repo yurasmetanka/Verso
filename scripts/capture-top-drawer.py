@@ -24,8 +24,8 @@ OLD = {'drawer_tiles': OLD_TILES}
 ANIMATION = {'drawer_tiles': [*TILES[:5], 'page_animation', *TILES[5:]]}
 # With the Swap page buttons tile, on a Kindle with page buttons (4 + 4).
 SWAP = {'drawer_tiles': [*TILES[:5], 'swap_page_buttons', *TILES[5:]]}
-# With the Fast turns and Deep black tiles (4 + 4 + 1).
-PICTURES = {'drawer_tiles': [*TILES[:5], 'fast_turns', 'deep_blacks', *TILES[5:]]}
+# With the Swipe flash and Deep black tiles (4 + 4 + 1).
+PICTURES = {'drawer_tiles': [*TILES[:5], 'swipe_flashes', 'deep_blacks', *TILES[5:]]}
 # With the Sync tile, progress sync on (Manual) with a login. Nothing is
 # pending and no book is open, so the tap answers Synced without a request (4 + 4).
 SYNC = {'drawer_tiles': [*TILES[:5], 'sync', *TILES[5:]],
@@ -163,11 +163,11 @@ def main():
     # Swap page buttons, the same place on the Oasis 3.
     for name, steps in [('oasis3-swap', P['swipe']), ('oasis3-swap-on', [*P['swipe'], '--tap', '489,613'])]:
         states[name] = capture(name, SWAP, steps, books, {}, device='oasis3')
-    # Fast turns, the same place, and Deep black after it: as they start, then
+    # Swipe flash, the same place, and Deep black after it: as they start, then
     # each switched, with the covers below the drawer drawn again.
     for name, steps in [('portrait-home-pictures', P['swipe']),
                         ('portrait-home-pictures-switched', [*P['swipe'], '--tap', '489,613', '--tap', '783,613'])]:
-        states[name] = capture(name, PICTURES, steps, books, {})
+        states[name] = capture(name, PICTURES, steps, books, {}, device='pw6')
     # Sync, the same place: the tile, then its result.
     for name, steps in [('portrait-home-sync', P['swipe']), ('portrait-home-sync-tapped', [*P['swipe'], '--tap', '489,613'])]:
         states[name] = capture(name, SYNC, steps, books, {})

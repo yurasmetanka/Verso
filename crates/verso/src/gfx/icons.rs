@@ -87,7 +87,7 @@ pub enum Icon {
     Camera,
     /// The top bar's Catalogs button (Lucide `library`).
     Library,
-    /// The Top Drawer's Fast turns tile (Lucide `zap`).
+    /// The Top Drawer's Swipe flash tile (Lucide `zap`).
     Zap,
     /// The Top Drawer's Deep black tile (Lucide `contrast`, its half filled).
     Contrast,

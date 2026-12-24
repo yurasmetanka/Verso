@@ -140,7 +140,7 @@ impl App {
                 &self.theme,
                 services.store.has_page_buttons().then_some(settings.swap_page_buttons),
             )
-            .with_fast_turns(settings.fast_page_turns)
+            .with_swipe_flashes(&self.theme, services.store.has_page_animation().then_some(settings.swipe_flashes))
             .with_deep_blacks(
                 &self.theme,
                 (services.store.color_mode() == ColorMode::Gray8).then_some(settings.deep_blacks),
@@ -323,10 +323,10 @@ impl App {
                 |s| s.swap_page_buttons = on,
                 |d| d.set_swap_page_buttons(!on),
             ),
-            DrawerEvent::FastTurns(on) => self.save_drawer_switch(
-                self.l10n.t("toast-save-fast-turns-failed"),
-                |s| s.fast_page_turns = on,
-                |d| d.set_fast_turns(!on),
+            DrawerEvent::SwipeFlashes(on) => self.save_drawer_switch(
+                self.l10n.t("toast-save-swipe-flashes-failed"),
+                |s| s.swipe_flashes = on,
+                |d| d.set_swipe_flashes(!on),
             ),
             DrawerEvent::DeepBlacks(on) => self.save_drawer_switch(
                 self.l10n.t("toast-save-deep-blacks-failed"),
@@ -1280,8 +1280,13 @@ pub(super) mod tests {
         let store = d.store.clone().with_page_animation(true).with_page_buttons(true);
         store
             .update_settings(|s| {
-                s.drawer_tiles =
-                    vec![Tile::PageAnimation, Tile::SwapPageButtons, Tile::FastTurns, Tile::DeepBlacks, Tile::Settings]
+                s.drawer_tiles = vec![
+                    Tile::PageAnimation,
+                    Tile::SwapPageButtons,
+                    Tile::SwipeFlashes,
+                    Tile::DeepBlacks,
+                    Tile::Settings,
+                ]
             })
             .unwrap();
         d.app.set_services(Services {
@@ -1299,9 +1304,9 @@ pub(super) mod tests {
         let p = tile(&d.app, Tile::SwapPageButtons);
         tap(&mut d.app, p);
         assert!(d.app.drawer.is_some() && store.settings().swap_page_buttons);
-        let p = tile(&d.app, Tile::FastTurns);
+        let p = tile(&d.app, Tile::SwipeFlashes);
         tap(&mut d.app, p);
-        assert!(d.app.drawer.is_some() && store.settings().fast_page_turns);
+        assert!(d.app.drawer.is_some() && store.settings().swipe_flashes);
         let p = tile(&d.app, Tile::DeepBlacks);
         let before = d.backgrounds.get();
         tap(&mut d.app, p);

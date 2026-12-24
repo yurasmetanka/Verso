@@ -578,7 +578,12 @@ pub fn fix_drawer_tiles(tiles: impl IntoIterator<Item = Tile>) -> Vec<Tile> {
         }
         if !matches!(
             tile,
-            Tile::Bluetooth | Tile::PageAnimation | Tile::SwapPageButtons | Tile::DeepBlacks | Tile::Sync
+            Tile::Bluetooth
+                | Tile::PageAnimation
+                | Tile::SwipeFlashes
+                | Tile::SwapPageButtons
+                | Tile::DeepBlacks
+                | Tile::Sync
         ) {
             if counted == MAX_DRAWER_TILES {
                 continue;
@@ -1222,10 +1227,10 @@ mod tests {
         // Not a list: as if missing, and the rest of the file still reads.
         let s: Settings = serde_json::from_str(r#"{"drawer_tiles":"wifi","page_flash":3}"#)?;
         assert_eq!((s.drawer_tiles.as_slice(), s.page_flash), (LEGACY_DRAWER_TILES.as_slice(), 3));
-        // Every tile: the five only some devices show don't count toward
-        // the cap, and past it the last before Settings (Report, About) give way.
+        // Every tile: the six only some devices show don't count toward
+        // the cap, and past it the last before Settings (About) gives way.
         let all = serde_json::to_string(&serde_json::json!({ "drawer_tiles": Tile::ALL }))?;
-        let capped: Vec<Tile> = Tile::ALL.into_iter().filter(|k| ![Tile::Report, Tile::About].contains(k)).collect();
+        let capped: Vec<Tile> = Tile::ALL.into_iter().filter(|&k| k != Tile::About).collect();
         assert_eq!(read(&all)?, capped);
         Ok(())
     }

@@ -3,8 +3,8 @@
 //! drawer order with ▲/▼, Settings pinned last; tapping a number turns a
 //! tile off, and tapping a tile under More tiles adds it just before
 //! Settings, up to `MAX_DRAWER_TILES`. Bluetooth is listed only once a
-//! reading found it (`Store::has_bluetooth`), Page turn animation only
-//! where the display can, Swap page buttons only where there are page
+//! reading found it (`Store::has_bluetooth`), Page turn animation and
+//! Swipe full refreshes only where the display can, Swap page buttons only where there are page
 //! buttons, Deeper blacks only on black and white screens, and Progress sync
 //! only while it isn't Off; unlisted, a tile stays where it was saved. Every change saves at once. Like Library folders it's a list,
 //! not settings, so it is a screen of its own and pages where the rows
@@ -49,7 +49,7 @@ fn note(tile: Tile, l10n: L10n) -> String {
         Tile::Report => l10n.t("drawer-tile-report-note").into_owned(),
         Tile::PageAnimation => l10n.t("drawer-tile-page-animation-note").into_owned(),
         Tile::SwapPageButtons => l10n.t("drawer-tile-swap-buttons-note").into_owned(),
-        Tile::FastTurns => l10n.t("drawer-tile-fast-turns-note").into_owned(),
+        Tile::SwipeFlashes => l10n.t("drawer-tile-swipe-flashes-note").into_owned(),
         Tile::DeepBlacks => l10n.t("drawer-tile-deep-blacks-note").into_owned(),
         Tile::Sync => l10n.t("drawer-tile-sync-note").into_owned(),
         Tile::Screenshot => {
@@ -64,6 +64,7 @@ fn support(store: &Store) -> TileSupport {
     TileSupport {
         bluetooth: store.has_bluetooth(),
         page_animation: store.has_page_animation(),
+        swipe_flashes: store.has_page_animation(),
         page_buttons: store.has_page_buttons(),
         deep_blacks: store.color_mode() == ColorMode::Gray8,
         sync: store.settings().progress_sync.on,
@@ -525,8 +526,8 @@ mod tests {
         assert_eq!(s.shown_names(), shown);
         assert_eq!(s.tiles.more()[0], Tile::Bluetooth);
         assert_eq!(store.settings().drawer_tiles, s.tiles.saved);
-        // On: Fast page turns by its circle, Bluetooth by its row.
-        let r = lead(&s.more, more_row(&s, Tile::FastTurns), &t);
+        // On: Deeper blacks by its circle, Bluetooth by its row.
+        let r = lead(&s.more, more_row(&s, Tile::DeepBlacks), &t);
         tap(&mut s, r);
         let row = s.more.row_rect(more_row(&s, Tile::Bluetooth));
         tap(&mut s, row);
@@ -536,16 +537,16 @@ mod tests {
             "Orientation",
             "Refresh",
             "Wi-Fi transfer",
-            "Fast page turns",
+            "Deeper blacks in pictures",
             "Bluetooth",
             "Settings",
         ];
         assert_eq!(s.shown_names(), shown);
-        // ▲ moves Fast page turns up one; ▲ on the first and ▼ on the last before
+        // ▲ moves Deeper blacks up one; ▲ on the first and ▼ on the last before
         // Settings do nothing.
         let r = up(&s.shown, 5, &t);
         tap(&mut s, r);
-        assert_eq!(s.shown_names()[4..6], ["Fast page turns", "Wi-Fi transfer"]);
+        assert_eq!(s.shown_names()[4..6], ["Deeper blacks in pictures", "Wi-Fi transfer"]);
         let before = s.tiles.saved.clone();
         let r = up(&s.shown, 0, &t);
         tap(&mut s, r);
@@ -558,7 +559,7 @@ mod tests {
         }
         assert_eq!(s.tiles.saved, before);
         // The thirteenth: 12 others are on.
-        let off = [Tile::FastTurns, Tile::DeepBlacks, Tile::Sync, Tile::Screenshot, Tile::Calibre];
+        let off = [Tile::DeepBlacks, Tile::Sync, Tile::Screenshot, Tile::Calibre];
         store
             .update_settings(|st| {
                 st.drawer_tiles = fix_drawer_tiles(Tile::ALL.into_iter().filter(|k| !off.contains(k)));
@@ -604,11 +605,12 @@ mod tests {
         assert!(!s.shown_names().iter().any(|n| n == "Bluetooth") && !s.tiles.more().contains(&Tile::Bluetooth));
         assert!(!s.tiles.more().contains(&Tile::PageAnimation), "no animating display, no tile");
         assert!(!s.tiles.more().contains(&Tile::SwapPageButtons), "no page buttons, no tile");
-        assert!(s.tiles.more().contains(&Tile::DeepBlacks) && s.tiles.more().contains(&Tile::FastTurns));
+        assert!(s.tiles.more().contains(&Tile::DeepBlacks) && !s.tiles.more().contains(&Tile::SwipeFlashes));
         let color = DrawerScreen::new(&t, PW, store.clone().with_color(ColorMode::Color32));
         assert!(!color.tiles.more().contains(&Tile::DeepBlacks), "a color screen, no tile");
         assert!(!s.tiles.more().contains(&Tile::Sync), "sync Off, no tile");
         let s2 = DrawerScreen::new(&t, PW, store.clone().with_page_animation(true).with_page_buttons(true));
+        assert!(s2.tiles.more().contains(&Tile::SwipeFlashes));
         assert!(s2.tiles.more().contains(&Tile::PageAnimation) && s2.tiles.more().contains(&Tile::SwapPageButtons));
         store.update_settings(|s| s.progress_sync.on = true).unwrap();
         super::super::screen::tests::settle(&mut s, &t, PW);

@@ -82,7 +82,7 @@ impl TopDrawer {
             Tile::About => (TileState::Off, tile.icon(), l10n.t("tile-about"), l10n.t("drawer-ram-cpu")),
             Tile::PageAnimation => switch(self.page_animation == Some(true), l10n.t("drawer-tile-animation")),
             Tile::SwapPageButtons => switch(self.swap_page_buttons == Some(true), l10n.t("drawer-tile-swap-keys")),
-            Tile::FastTurns => switch(self.fast_turns, l10n.t("drawer-tile-fast-turns")),
+            Tile::SwipeFlashes => switch(self.swipe_flashes == Some(true), l10n.t("drawer-tile-swipe-flashes")),
             Tile::DeepBlacks => switch(self.deep_blacks == Some(true), l10n.t("drawer-tile-deep-blacks")),
             Tile::Sync => (TileState::Off, tile.icon(), l10n.t("drawer-tile-sync"), l10n.t("drawer-now")),
             // What a tap does, as every other tile's sub-label says what its

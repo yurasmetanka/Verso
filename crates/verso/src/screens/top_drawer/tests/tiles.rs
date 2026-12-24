@@ -30,9 +30,9 @@ fn saved_tiles_show_in_their_order_and_ask_for_their_actions() {
     let last = MAX_DRAWER_TILES - 1;
     assert_eq!(
         (kinds[0], kinds[1], kinds[last - 1], kinds[last]),
-        (Tile::Wifi, Tile::Bluetooth, Tile::Calibre, Tile::Settings)
+        (Tile::Wifi, Tile::Bluetooth, Tile::Sleep, Tile::Settings)
     );
-    assert!(!kinds.contains(&Tile::About), "the last before Settings give way");
+    assert!(!kinds.contains(&Tile::About), "About, the last before Settings, gives way");
     assert_eq!(d.layout().tiles.len(), MAX_DRAWER_TILES);
 }
 
@@ -95,15 +95,15 @@ fn device_only_tiles_appear_only_on_devices_with_them() {
     );
     assert_eq!(tap_tile(&mut d, Tile::SwapPageButtons), Some(DrawerEvent::SwapPageButtons(true)));
     assert_eq!(d.tile_view(Tile::SwapPageButtons, l10n).0, TileState::On);
-    // Deep black: not on a color screen. Fast turns: everywhere.
-    d.chosen = vec![Tile::FastTurns, Tile::DeepBlacks, Tile::Settings];
+    // Swipe flash: only where the display can. Deep black: not on a color screen.
+    d.chosen = vec![Tile::SwipeFlashes, Tile::DeepBlacks, Tile::Settings];
     d.place(&t);
-    assert_eq!(d.tile_kinds(), [Tile::FastTurns, Tile::Settings]);
-    let mut d = d.with_deep_blacks(&t, Some(true));
-    assert_eq!(d.tile_kinds(), [Tile::FastTurns, Tile::DeepBlacks, Tile::Settings]);
+    assert_eq!(d.tile_kinds(), [Tile::Settings]);
+    let mut d = d.with_swipe_flashes(&t, Some(false)).with_deep_blacks(&t, Some(true));
+    assert_eq!(d.tile_kinds(), [Tile::SwipeFlashes, Tile::DeepBlacks, Tile::Settings]);
     assert_eq!(tap_tile(&mut d, Tile::DeepBlacks), Some(DrawerEvent::DeepBlacks(false)));
-    assert_eq!(tap_tile(&mut d, Tile::FastTurns), Some(DrawerEvent::FastTurns(true)));
-    let states = [Tile::FastTurns, Tile::DeepBlacks].map(|k| d.tile_view(k, l10n).0);
+    assert_eq!(tap_tile(&mut d, Tile::SwipeFlashes), Some(DrawerEvent::SwipeFlashes(true)));
+    let states = [Tile::SwipeFlashes, Tile::DeepBlacks].map(|k| d.tile_view(k, l10n).0);
     assert_eq!(states, [TileState::On, TileState::Off]);
 }
 
@@ -257,6 +257,7 @@ fn a_long_press_opens_the_tiles_page_and_the_lift_does_nothing() {
     d.net.bluetooth = Some(false);
     d.page_animation = Some(false);
     d.swap_page_buttons = Some(false);
+    d.swipe_flashes = Some(false);
     d.deep_blacks = Some(false);
     d.sync = true;
     for tile in Tile::ALL {
@@ -268,8 +269,8 @@ fn a_long_press_opens_the_tiles_page_and_the_lift_does_nothing() {
         assert_eq!(d.on_gesture(&Gesture::LongPress(p)), opened, "{tile:?}");
         assert_eq!(d.on_gesture(&Gesture::End(p)), None, "{tile:?}: the lift does nothing");
         assert!(!d.rotation_open, "{tile:?}: no rotation panel");
-        let switches = (d.page_animation, d.swap_page_buttons, d.fast_turns, d.deep_blacks);
-        assert_eq!(switches, (Some(false), Some(false), false, Some(false)), "{tile:?}: not switched");
+        let switches = (d.page_animation, d.swap_page_buttons, d.swipe_flashes, d.deep_blacks);
+        assert_eq!(switches, (Some(false), Some(false), Some(false), Some(false)), "{tile:?}: not switched");
     }
     assert_eq!(Tile::DarkMode.settings_page(), Some(PageId::DarkMode));
     // A switch in flight ignores taps, not the way to its settings.

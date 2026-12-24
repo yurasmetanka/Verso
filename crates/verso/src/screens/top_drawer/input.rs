@@ -180,9 +180,10 @@ impl TopDrawer {
                 self.swap_page_buttons = Some(on);
                 Some(DrawerEvent::SwapPageButtons(on))
             }
-            Tile::FastTurns => {
-                self.fast_turns = !self.fast_turns;
-                Some(DrawerEvent::FastTurns(self.fast_turns))
+            Tile::SwipeFlashes => {
+                let on = !self.swipe_flashes?;
+                self.swipe_flashes = Some(on);
+                Some(DrawerEvent::SwipeFlashes(on))
             }
             Tile::DeepBlacks => {
                 let on = !self.deep_blacks?;

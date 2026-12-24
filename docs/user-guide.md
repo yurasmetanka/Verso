@@ -671,8 +671,9 @@ Reader Menu.
     **Settings → Display**. It switches that setting on or off.
   - **Swap keys**, on Kindles with page buttons. It switches **Settings →
     Reading → Swap page buttons** on or off.
-  - **Fast turns**, which switches **Settings → Display → Full refresh → Fast
-    page turns** on or off.
+  - **Swipe flash**, on Kindles that offer **Page turn animation**. It switches
+    **Settings → Display → Full refresh → Swipe full refreshes** (experimental)
+    on or off. It does nothing while the page turn animation is off.
   - **Deep black**, on devices with a black and white screen. It switches
     **Settings → Display → Interface → Deeper blacks in pictures** on or off,
     and the pictures below the Top Drawer change at once.
@@ -689,7 +690,7 @@ Reader Menu.
 
 Hold a tile for about half a second to open its settings instead of switching
 it. Dark mode opens **Dark mode**, and Wi-Fi, SSH and Transfer open **Wi-Fi &
-transfer**. Orientation and Animation open **Display**, Refresh and Fast turns open **Full
+transfer**. Orientation and Animation open **Display**, Refresh and Swipe flash open **Full
 refresh**, Deep black opens **Interface**, Sleep opens **Sleep screen**, Swap keys opens **Reading**, Sync
 opens **Progress sync** and Calibre opens **Calibre**. The settings open over
 the screen you are on, so Back returns you to it. You can lift your finger anywhere, and nothing on the

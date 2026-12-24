@@ -14,6 +14,7 @@ impl TileSupport {
         match tile {
             Tile::Bluetooth => self.bluetooth,
             Tile::PageAnimation => self.page_animation,
+            Tile::SwipeFlashes => self.swipe_flashes,
             Tile::SwapPageButtons => self.page_buttons,
             Tile::DeepBlacks => self.deep_blacks,
             Tile::Sync => self.sync,
@@ -45,7 +46,7 @@ impl Tile {
         Tile::Refresh,
         Tile::PageAnimation,
         Tile::SwapPageButtons,
-        Tile::FastTurns,
+        Tile::SwipeFlashes,
         Tile::DeepBlacks,
         Tile::Sync,
         Tile::Screenshot,
@@ -76,7 +77,7 @@ impl Tile {
             Tile::PageAnimation => l10n.t("tile-page-animation"),
             Tile::SwapPageButtons => l10n.t("tile-swap-page-buttons"),
             // As their switches in Settings.
-            Tile::FastTurns => l10n.t("refresh-fast-turns"),
+            Tile::SwipeFlashes => l10n.t("refresh-swipe-flashes"),
             Tile::DeepBlacks => l10n.t("interface-deep-blacks"),
             Tile::Sync => l10n.t("tile-sync"),
             Tile::Screenshot => l10n.t("tile-screenshot"),
@@ -93,7 +94,7 @@ impl Tile {
             Tile::DarkMode => Some(PageId::DarkMode),
             // Auto-rotate and Page turn animation rows.
             Tile::Orientation | Tile::PageAnimation => Some(PageId::Display),
-            Tile::Refresh | Tile::FastTurns => Some(PageId::Refresh),
+            Tile::Refresh | Tile::SwipeFlashes => Some(PageId::Refresh),
             Tile::DeepBlacks => Some(PageId::Interface),
             Tile::Sleep => Some(PageId::SleepScreen),
             Tile::SwapPageButtons => Some(PageId::Reading),
@@ -120,7 +121,7 @@ impl Tile {
             Tile::Report => Icon::Report,
             Tile::PageAnimation => Icon::BookOpen,
             Tile::SwapPageButtons => Icon::Sort,
-            Tile::FastTurns => Icon::Zap,
+            Tile::SwipeFlashes => Icon::Zap,
             Tile::DeepBlacks => Icon::Contrast,
             Tile::Sync => Icon::Sync,
             Tile::Screenshot => Icon::Camera,

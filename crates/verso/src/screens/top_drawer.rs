@@ -8,7 +8,7 @@
 //! a grid of up to 12 tiles the reader chooses in Settings → Display → Interface →
 //! Top Drawer (`Settings::drawer_tiles`, read each time the drawer opens),
 //! Settings always last. A Bluetooth tile shows
-//! once a reading finds the device has it, a Page turn animation tile
+//! once a reading finds the device has it, Page turn animation and Swipe flash tiles
 //! where the display can animate, and a Swap page buttons tile on Kindles
 //! with page buttons; a Deep black tile on black and white screens; a Sync
 //! tile while progress sync isn't Off
@@ -94,8 +94,8 @@ pub enum Tile {
     Report,
     PageAnimation,
     SwapPageButtons,
-    /// Fast page turns (`Settings::fast_page_turns`).
-    FastTurns,
+    /// Swipe full refreshes (`Settings::swipe_flashes`).
+    SwipeFlashes,
     /// Deeper blacks in pictures (`Settings::deep_blacks`).
     DeepBlacks,
     Sync,
@@ -107,7 +107,7 @@ pub enum Tile {
 }
 
 /// The tiles only some Kindles can show: Bluetooth once a reading finds
-/// it, Page turn animation where the display can (`Store::has_page_animation`),
+/// it, Page turn animation and Swipe flash where the display can (`Store::has_page_animation`),
 /// Swap page buttons where there are some (`Store::has_page_buttons`),
 /// Deep black on black and white screens (`Store::color_mode`),
 /// and Sync while progress sync isn't Off.
@@ -115,6 +115,7 @@ pub enum Tile {
 pub struct TileSupport {
     pub bluetooth: bool,
     pub page_animation: bool,
+    pub swipe_flashes: bool,
     pub page_buttons: bool,
     pub deep_blacks: bool,
     pub sync: bool,
@@ -160,8 +161,8 @@ pub enum DrawerEvent {
     PageAnimation(bool),
     /// Swap the page buttons or put them back.
     SwapPageButtons(bool),
-    /// Switch fast page turns on or off.
-    FastTurns(bool),
+    /// Switch swiped full refreshes on or off.
+    SwipeFlashes(bool),
     /// Switch deeper blacks in pictures on or off.
     DeepBlacks(bool),
     /// Progress sync's *Sync now*.
@@ -361,8 +362,8 @@ pub struct TopDrawer {
     page_animation: Option<bool>,
     /// Swap page buttons on or off; `None` without page buttons.
     swap_page_buttons: Option<bool>,
-    /// Fast page turns on or off.
-    fast_turns: bool,
+    /// Swipe full refreshes on or off; `None` where the display can't.
+    swipe_flashes: Option<bool>,
     /// Deeper blacks in pictures on or off; `None` on a color screen.
     deep_blacks: Option<bool>,
     /// Progress sync isn't Off: the Sync tile shows.
