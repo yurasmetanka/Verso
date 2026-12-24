@@ -1752,10 +1752,20 @@ listener_gone() {
     ! kill -0 "$(cat "${W}/listener")" 2>/dev/null
 }
 
-# Home drew over Verso's last page once, before the book was asked for.
-home_before_book() {
-    [ "$(grep -o 'appmgrd start[^ ]*' "${W}/calls" | tr '\n' ' ')" = "appmgrd start appmgrd startView " ] ||
-        fail "${1:-}: not Home once, then the book: $(grep 'appmgrd start' "${W}/calls" | tr '\n' ';')"
+# The Kindle UI was asked for these, in this order, and nothing else: "home"
+# (Home drawn) and "book".
+asked_for() {
+    got="$(sed -n 's/.*appmgrd startView.*/book/p; s/.*appmgrd start .*/home/p' "${W}/calls" | tr '\n' ' ' | sed 's/ $//')"
+    [ "${got}" = "$1" ] || fail "${2:-}: the Kindle UI was asked for '${got}', expected '$1'"
+}
+
+# The screen was held (hold) and let go (release) in this order, with the book
+# asked for (book) and the Kindle UI paused (pause) in between; repeats count
+# once.
+screen_was() {
+    got="$(sed -n 's/.*createTrigger 0:8:7:.*/hold/p; s/.*clearTrigger 2:.*/release/p
+        s/.*appmgrd startView.*/book/p; s/^killall -STOP awesome$/pause/p' "${W}/calls" | uniq | tr '\n' ' ' | sed 's/ $//')"
+    [ "${got}" = "$1" ] || fail "${2:-}: the screen went '${got}', expected '$1'"
 }
 
 came_back_with() {
@@ -1773,14 +1783,24 @@ visit_is_over
 absent "${W}/tmp/verso-amazon-visit.log"
 came_back_with reopen
 called "^lipc-set-prop com.lab126.appmgrd startView READER:1:${BOOK}\$"
-# The book is asked for only once everything is back, with Home drawn over
-# Verso's last page. On the way back Home isn't started, until the very end.
-[ "$(grep -c 'appmgrd start ' "${W}/calls")" = 2 ] || fail "Home was started on the way back"
+# The book is asked for once all it needs is back, straight from Verso's last
+# page: Home is started only when the second Verso ends.
+asked_for "book home" "after the trip"
+# Home is never seen on the way there: the screen is held before the first
+# thing that has awesome draw, and until the book is open.
+held="$(grep -n 'createTrigger' "${W}/calls" | head -n 1 | cut -d: -f1)"
+drawn="$(grep -n 'disableEnablePillow enable' "${W}/calls" | head -n 1 | cut -d: -f1)"
+[ "${held:-9999}" -lt "${drawn}" ] || fail "the screen wasn't held before the Kindle UI drew"
+screen_was "pause hold book release hold pause" "after the trip"
 open_line="$(grep -n 'startView' "${W}/calls" | cut -d: -f1)"
-for want in "killall -CONT awesome" "killall -CONT volumd" "start -n kfxreader" "start -n statusbar" \
-    "lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home"; do
+for want in "killall -CONT awesome" "killall -CONT volumd" "start -n kfxreader" "start -n statusbar"; do
     line="$(grep -n -- "^${want}" "${W}/calls" | head -n 1 | cut -d: -f1)"
     [ "${line:-9999}" -lt "${open_line}" ] || fail "'${want}' didn't come before the book"
+done
+# The other services don't hold the book up.
+for job in todo scanner; do
+    line="$(grep -n -- "^start -n ${job}\$" "${W}/calls" | head -n 1 | cut -d: -f1)"
+    [ "${line:-0}" -gt "${open_line}" ] || fail "'${job}' didn't start after the book"
 done
 logged "Verso ended: bye (code 90)"
 logged "Amazon book: closed; starting Verso again"
@@ -1831,7 +1851,9 @@ echo 1 >"${W}/activeDialogCount"
 launch
 runs_are "0.1.0"
 ui_is_back "under a message"
-home_before_book
+asked_for "book home" "under a message"
+[ "$(grep 'createTrigger\|clearTrigger' "${W}/calls" | tail -n 1 | cut -d' ' -f3)" = clearTrigger ] ||
+    fail "Amazon's message can't be seen"
 visit_is_over
 # Asleep or locked by then: the Kindle UI stays.
 book_ready ""
@@ -1839,7 +1861,7 @@ printf 'active\nactive\nscreenSaver\n' >"${W}/prop-state"
 launch
 runs_are "0.1.0"
 ui_is_back "over a book that didn't open"
-home_before_book
+asked_for "book home" "over a book that didn't open"
 visit_is_over
 
 begin "Amazon book: asleep before it's asked for"
@@ -1865,8 +1887,12 @@ echo com.mobileread.ixtab.kindlelauncher >"${W}/activeApp"
 : >"${W}/view-lags"
 open_in_background
 [ ! -f "${W}/too-early" ] || fail "the book was asked for over KUAL"
+asked_for "home book" "from KUAL"
 scene_now "short; short; short"
 runs_are "0.1.0"
+# Home's own start, told late, doesn't freeze the open book.
+[ "$(grep 'createTrigger\|clearTrigger' "${W}/calls" | tail -n 1 | cut -d' ' -f3)" = clearTrigger ] ||
+    fail "the open book's screen was held"
 scene_now "${CLOSED}"
 wait "${launch_pid}"
 runs_are "0.1.0 0.1.0"
@@ -1893,7 +1919,7 @@ echo com.lab126.booklet.reader >activeApp
 event appStateChange "${reader}"
 short'
 runs_are "0.1.0"
-home_before_book
+asked_for "book" "while the book is open"
 # From Settings on to the library, the book is closed for good.
 scene_now 'echo KPP_SETTINGS >activeView
 echo com.lab126.KPPMainApp >activeApp
@@ -1906,13 +1932,43 @@ runs_are "0.1.0 0.1.0"
 ui_is_back "after Settings"
 visit_is_over
 
+begin "Amazon book: Home stays hidden once it's closed, Settings doesn't"
+book_ready ":"
+open_in_background
+: >"${W}/calls"
+scene_now 'sleep 3
+echo KPP_SETTINGS >activeView
+event appActivating 0 "${main}"
+echo com.lab126.KPPMainApp >activeApp
+sleep 2'
+screen_was "hold release" "in Settings"
+: >"${W}/calls"
+scene_now "echo com.lab126.booklet.reader >activeApp
+${CLOSED}"
+wait "${launch_pid}"
+screen_was "hold pause" "after closing"
+visit_is_over
+# Nor does Home show when it takes longer to come than the launcher waits.
+book_ready ":"
+open_in_background
+: >"${W}/calls"
+scene_now 'sleep 3
+echo KPP_HOME >activeView
+event appActivating 0 "${main}"
+sleep 5
+echo com.lab126.KPPMainApp >activeApp
+event appActivating 1 "${main}"'
+wait "${launch_pid}"
+screen_was "hold pause" "after a slow close"
+visit_is_over
+
 begin "Amazon book: closed as the Kindle falls asleep"
 book_ready "echo screenSaver >prop-state
 ${CLOSED}"
 launch
 runs_are "0.1.0"
 ui_is_back "asleep"
-home_before_book
+asked_for "book" "asleep"
 visit_is_over
 # The next launch is a plain one, and takes in what the wait logged.
 rm -f "${W}/prop-state"
@@ -2022,8 +2078,8 @@ visit_is_over
 
 # The launcher killed at each of its commands from the moment Verso left for
 # the book. Once restore is through (volumd comes last), the Kindle UI must be
-# whole without help, with Home drawn; before that, the next launch puts it
-# right, as after any killed launcher. That launch is a plain one, with nothing
+# whole without help, but for services the marker still names; before that,
+# the next launch puts it right, as after any killed launcher. That launch is a plain one, with nothing
 # left of the trip.
 begin "Amazon book: launcher killed at every step"
 k=0
@@ -2036,8 +2092,12 @@ while :; do
     [ -f "${W}/killed" ] || break
     at="killed at ${k}, $(cut -c 1-60 "${W}/killed")"
     if grep -q 'killall -CONT volumd' "${W}/calls" && [ "$(grep -c 'disableEnablePillow disable' "${W}/calls")" = 1 ]; then
+        cp "${W}/jobs" "${W}/jobs.real"
+        if [ -f "${W}/tmp/verso-services-stopped" ]; then
+            while read -r job; do set_job "${job}" start/running; done <"${W}/tmp/verso-services-stopped"
+        fi
         ui_is_back "${at}, on the trip"
-        called 'appmgrd start app://com.lab126.booklet.home'
+        mv "${W}/jobs.real" "${W}/jobs"
     fi
     : >"${W}/runs"
     rm -f "${W}/came-back" "${W}/scene"

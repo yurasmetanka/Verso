@@ -113,6 +113,7 @@ VISIT_EVENTS="${TMP}/verso-amazon-events"
 OPEN_TIMEOUT="${VERSO_OPEN_TIMEOUT:-20}"
 READING_JOBS="webreader kfxreader kfxview"
 MAIN_APP=com.lab126.KPPMainApp
+HOME_APP=com.lab126.booklet.home
 READER_APP=com.lab126.booklet.reader
 
 # /mnt/us is a FUSE filesystem: run from a copy in /tmp.
@@ -367,9 +368,11 @@ restore_auto_light() {
 }
 
 # Gives everything back to the Kindle UI and brings up Home. With "book",
-# before visit_book, only the note of Verso's own screens stays, for the way
-# back. Home comes up then too, though it flashes before the book: it draws
-# over Verso's last page, which would stay if the book never opened.
+# before visit_book, the note of Verso's own screens stays, for the way back,
+# and only the services the book needs are started: twenty at once held it up
+# for seconds. Verso's last page stays on the screen (hold_screen) until the
+# book is there. Home is started only if Amazon's main app isn't the one in
+# front: the book opens from it. If the book doesn't open, show_home shows Home.
 restore() {
     # Nothing may interrupt this.
     trap '' INT TERM HUP USR1 USR2
@@ -378,7 +381,14 @@ restore() {
     # The stopper may have ended long ago and its PID gone to another process.
     launcher_alive "${STOPPER}" && kill "${STOPPER}" 2>/dev/null
     log "restoring the Kindle UI"
+    # Asked while awesome is paused, so it comes before anything awesome draws.
+    holder=""
+    if [ "${1:-}" = book ]; then
+        hold_screen &
+        holder=$!
+    fi
     resume_drawing
+    [ -z "${holder}" ] || wait "${holder}"
     restore_page_keys
     restore_auto_light
     # Put back what was on screen before, so there's no flash of our UI
@@ -388,7 +398,12 @@ restore() {
         rm -f "${FB_DUMP}"
     fi
     [ "${PILLOW_DISABLED}" = yes ] && lipc-set-prop com.lab126.pillow disableEnablePillow enable
-    lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
+    HOME_SKIPPED=no
+    if [ "${1:-}" = book ] && [ "$(appmgrd activeApp)" = "${MAIN_APP}" ]; then
+        HOME_SKIPPED=yes
+    else
+        lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
+    fi
     # After awesome is back, and not waiting, so Home doesn't wait for it.
     if [ -f "${STATUSBAR_MARKER}" ]; then
         start -n statusbar >/dev/null 2>>"${LOG}" || log "couldn't start Amazon's statusbar again"
@@ -429,7 +444,7 @@ restore() {
         log "closed UDP port 8134, left open by calibre"
     fi
     restore_wifi
-    restore_services
+    restore_services "${1:-}"
     log "done"
     # Last: a pending USB insertion may unmount /mnt/us immediately. Finish
     # all app storage access before handing it back to volumd.
@@ -508,10 +523,12 @@ stop_services() {
 }
 
 # Starts again, without waiting, each job of SERVICES or STORE_JOB that a
-# launcher stopped (this one, or one that was killed).
+# launcher stopped (this one, or one that was killed). With "book", only
+# READING_JOBS: the marker keeps the others for the next call, or for the next
+# launch if this launcher is killed before it.
 restore_services() {
     [ -f "${SERVICES_MARKER}" ] || return 0
-    started=""
+    started="" later=""
     for job in $(sort -u "${SERVICES_MARKER}"); do
         case " ${SERVICES} ${STORE_JOB} " in
             *" ${job} "*) ;;
@@ -520,13 +537,27 @@ restore_services() {
                 continue
                 ;;
         esac
+        if [ "${1:-}" = book ]; then
+            case " ${READING_JOBS} " in
+                *" ${job} "*) ;;
+                *)
+                    later="${later}${job}
+"
+                    continue
+                    ;;
+            esac
+        fi
         if start -n "${job}" >/dev/null 2>>"${LOG}"; then
             started="${started} ${job}"
         else
             log "couldn't start Amazon's ${job} again"
         fi
     done
-    rm -f "${SERVICES_MARKER}"
+    if [ -n "${later}" ]; then
+        printf '%s' "${later}" >"${SERVICES_MARKER}"
+    else
+        rm -f "${SERVICES_MARKER}"
+    fi
     [ -n "${started}" ] && log "started Amazon's services again:${started}"
 }
 
@@ -567,6 +598,22 @@ stop_drawing() {
                 ;;
         esac
     done
+}
+
+# Keeps what the screen shows: awesome refreshes the panel only once nothing it
+# waits for is left, and this has it wait for a rotation that doesn't come (its
+# trigger type 8), so Home is drawn without being seen. Apps still draw, and
+# release_screen shows the result. awesome gives up after HOLD_MS by itself, so
+# a killed launcher can't leave the screen stuck; asking again starts that
+# over. Where awesome has no createTrigger, nothing happens and Home shows.
+# Not liglPause: the next app to finish drawing ends that.
+HOLD_MS=12000
+hold_screen() {
+    lipc-set-prop com.lab126.winmgr createTrigger "0:8:7:${HOLD_MS}" >/dev/null 2>&1
+}
+
+release_screen() {
+    lipc-set-prop com.lab126.winmgr clearTrigger 2:waitForRotateStart >/dev/null 2>&1
 }
 
 # Undoes Verso's framebuffer changes and lets the Kindle UI draw again.
@@ -665,10 +712,28 @@ main_app_arrives() {
     usleep 200000 2>/dev/null || sleep 0.2 2>/dev/null || sleep 1
 }
 
-# Ends the visit and this launcher, leaving the Kindle UI as it is.
+# A shorter wait than sleep 1, where the Kindle can.
+short_wait() {
+    usleep 200000 2>/dev/null || sleep 0.2 2>/dev/null || sleep 1
+}
+
+# The book didn't open, so Verso's last page may still be on the screen.
+show_home() {
+    [ "${HOME_SKIPPED}" = yes ] && [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] && at_home &&
+        lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home
+    HOME_SKIPPED=no
+}
+
+# Ends the visit and this launcher, leaving the Kindle UI as it is. If another
+# launch took over, the screen and the services are that one's.
 end_visit() {
     log "Amazon book: $1; staying in the Kindle UI"
     [ -n "${LISTENER}" ] && kill "${LISTENER}" 2>/dev/null
+    if visiting; then
+        show_home
+        release_screen
+        restore_services
+    fi
     visiting && rm -f "${VISIT}" "${REOPEN}" "${AMAZON_FAILED}"
     exit 0
 }
@@ -683,6 +748,8 @@ return_to_verso() {
     # Not while a computer has the storage over USB.
     [ -f "${APP_DIR}/verso.sh" ] || end_visit "Verso's files can't be reached"
     visiting || end_visit "another launch took over"
+    # Until the next launch pauses awesome, which can take seconds.
+    hold_screen
     rm -f "${VISIT}"
     # Still ignored since restore, and the next launch couldn't trap it.
     trap - HUP
@@ -690,9 +757,10 @@ return_to_verso() {
 }
 
 # Opens REQUEST in Amazon's reader and, once the book is closed, starts Verso
-# again. Runs after the whole restore: the Kindle UI has everything back, with
-# Home on the screen, and this launcher holds no lock, so being killed at any
-# point costs only the way back to Verso. The wait can last for days: it sleeps in read until appmgrd
+# again. Runs after restore: the Kindle UI has everything back but the services
+# the book doesn't need, which start once it's open, and this launcher holds no
+# lock, so being killed costs only the way back to Verso and, before the book
+# is open, those services until the next launch. The wait can last for days: it sleeps in read until appmgrd
 # has news, and leaves the storage alone, since USB may take it away.
 visit_book() {
     LOG="${VISIT_LOG}"
@@ -704,7 +772,7 @@ visit_book() {
     state="$(lipc-get-prop com.lab126.powerd state 2>/dev/null)"
     [ "${state}" = active ] || end_visit "the Kindle isn't awake (${state})"
 
-    # restore has only asked for them, and for Home, to start. A service that
+    # restore has only asked for them, and maybe for Home, to start. A service that
     # stays down may be off for a reason of its own, so try the book anyway.
     again=""
     i=0
@@ -730,11 +798,12 @@ visit_book() {
             down="${down} ${job}"
         done
         [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] || down="${down} Home"
-        [ -n "${down}" ] && [ "${i}" -lt 10 ] || break
-        sleep 1
+        [ -n "${down}" ] && [ "${i}" -lt 50 ] || break
+        [ $((i % 10)) != 9 ] || hold_screen
+        short_wait
         i=$((i + 1))
     done
-    log "Amazon book: Kindle UI ready after ${i}s${down:+, except${down}}"
+    log "Amazon book: Kindle UI ready after $((i / 5))s${down:+, except${down}}"
 
     # Listening from before the book is asked for: it takes seconds to open.
     # Unlinked once open: when either side is gone, the other finds out. This
@@ -754,45 +823,80 @@ visit_book() {
 
     # The result says little: only the reader being in front counts, and Home
     # being out of view, or its events from just before would end the visit.
+    hold_screen
     lipc-set-prop com.lab126.appmgrd startView "READER:1:${REQUEST}" ||
         lipc-set-prop com.lab126.appmgrd start "${REQUEST}" || true
     REQUEST=""
+    held=yes
     i=0
     while app="$(appmgrd activeApp)"; [ "${app}" != "${READER_APP}" ] || at_home; do
-        if [ "${i}" -ge "${OPEN_TIMEOUT}" ]; then
+        waited=$((i / 5))
+        if [ "${waited}" -ge "${OPEN_TIMEOUT}" ]; then
             # A message of Amazon's (a loan that has ended) is for the reader.
             dialogs="$(lipc-get-prop com.lab126.winmgr activeDialogCount 2>/dev/null)"
             case "${dialogs}" in
                 '' | 0) ;;
-                *) end_visit "not open after ${i}s, and the Kindle shows a message" ;;
+                *) end_visit "not open after ${waited}s, and the Kindle shows a message" ;;
             esac
-            [ "${app}" != "${READER_APP}" ] || end_visit "open after ${i}s, but with Home still in view"
-            [ "${app}" = "${MAIN_APP}" ] || end_visit "not open after ${i}s, and another app is in front"
-            at_home || end_visit "not open after ${i}s, and Home isn't in view"
+            [ "${app}" != "${READER_APP}" ] || end_visit "open after ${waited}s, but with Home still in view"
+            [ "${app}" = "${MAIN_APP}" ] || end_visit "not open after ${waited}s, and another app is in front"
+            at_home || end_visit "not open after ${waited}s, and Home isn't in view"
             : >"${AMAZON_FAILED}"
-            return_to_verso "not open after ${i}s"
+            return_to_verso "not open after ${waited}s"
         fi
-        sleep 1
+        if [ "${held}" = yes ] && [ "$(appmgrd activeView)" = READER ]; then
+            # Said up to a second before the reader is in front. From here
+            # awesome itself waits for the reader to draw.
+            release_screen
+            held=no
+        elif [ "${held}" = yes ] && [ $((i % 10)) = 9 ]; then
+            # A message of Amazon's has to be seen.
+            case "$(lipc-get-prop com.lab126.winmgr activeDialogCount 2>/dev/null)" in
+                '' | 0) hold_screen ;;
+                *) release_screen ;;
+            esac
+        fi
+        short_wait
         i=$((i + 1))
     done
     visiting || end_visit "another launch took over"
     echo "$$ ${LISTENER}" >"${VISIT}"
-    log "Amazon book: open after ${i}s"
+    HOME_SKIPPED=no
+    release_screen
+    log "Amazon book: open after $((i / 5))s"
+    restore_services
 
     # Events are only a reason to look: what is in front now decides, so old
     # ones do no harm. The main app announces itself (appActivating) about a
     # second before it is in front. Settings, the store, menus, dialogs and
     # sleep are no reason to come back. Events can hold the book's path: never
     # logged.
-    while read -r event <&4; do
+    # Leaving for Home holds the screen, so the book's last page stays until
+    # Verso draws; if it isn't Home after all, it's let go. Not before the wait
+    # for news has once lasted: Home's own start from before the book may still
+    # be told, and would freeze the open book.
+    settled=no
+    while since="$(date +%s)"; read -r event <&4; do
+        [ $(($(date +%s) - since)) -lt 2 ] || settled=yes
         visiting || end_visit "another launch took over"
         case "${event}" in
-            *appActivating*"${MAIN_APP}"*) main_app_arrives || continue ;;
+            *appActivating*"${HOME_APP}"*)
+                # On the way to the main app, which tells next.
+                [ "${settled}" = no ] || hold_screen
+                continue
+                ;;
+            *appActivating*"${MAIN_APP}"*)
+                [ "${settled}" = no ] || hold_screen
+                # Late (5 s, measured, while the services start): it tells
+                # once more, so the screen stays held.
+                main_app_arrives || continue
+                ;;
             *) [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] || continue ;;
         esac
         # Home can be late, and might not announce itself again.
-        at_home || { sleep 1; [ "$(appmgrd activeApp)" = "${MAIN_APP}" ]; } || continue
+        at_home || { sleep 1; [ "$(appmgrd activeApp)" = "${MAIN_APP}" ]; } || { release_screen; continue; }
         at_home && return_to_verso "closed"
+        release_screen
     done
     end_visit "lost track of the Kindle UI"
 }

@@ -485,7 +485,9 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   Verso never opens one. Their paths are under a folder that can't exist, they
   have no `BookFormat`, and the real path (`metadata.amazon`) goes only to the
   launcher (`EXIT_AMAZON_BOOK`), which opens the book in Amazon's reader and
-  starts Verso again when it is closed. New code that handles "every book"
+  starts Verso again when it is closed. On the way there the launcher starts
+  only the services the book needs, and not Home. Both ways it holds the screen
+  (`hold_screen` in `verso.sh`), so Home is never seen. New code that handles "every book"
   must leave them out if it reads files or writes reading state. Never log a
   title, path or key of one.
 - **Immutable annotations:** editing a note or a highlight's style writes a
