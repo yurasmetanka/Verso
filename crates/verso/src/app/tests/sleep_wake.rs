@@ -53,11 +53,12 @@ fn sleep_pictures_show_their_background_through_see_through_pixels() {
         let mut app = App::new(&info, Theme::for_dpi(150), Box::new(Pictured(background)));
         app.canvas.fill(200);
         app.canvas.set_dark(dark);
+        app.canvas.set_deep_blacks(true);
         app.draw_sleep_screen();
         let flip = if dark { 0xff } else { 0 };
         let shown: Vec<u8> = app.canvas.gray_data()[..3].iter().map(|&p| p ^ flip).collect();
         let mut panel = panel;
-        crate::gfx::dither_row(&mut panel, 0, 0);
+        crate::gfx::dither_row(&mut panel, 0, 0, true);
         assert_eq!(shown, panel, "{background:?} dark {dark}");
     }
 }

@@ -66,6 +66,7 @@ fn test_page(generation: u64, number: usize) -> Arc<Page> {
         annotation_revision: 0,
         contrast: 0,
         hinting: Default::default(),
+        deep_blacks: true,
         dark: false,
         annotations: vec![],
         painted: vec![],

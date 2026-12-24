@@ -39,6 +39,7 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
             annotation_revision: 0,
             contrast: 0,
             hinting: Default::default(),
+            deep_blacks: true,
             dark: false,
             annotations: vec![],
             painted: vec![],

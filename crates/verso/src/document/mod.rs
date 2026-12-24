@@ -871,6 +871,10 @@ pub trait Document {
     fn set_contrast(&mut self, contrast: i32);
     /// The contrast pages are drawn with now.
     fn contrast(&self) -> i32;
+    /// Deepens the dark tones of pictures on gray pages (`gfx::dither`) in the
+    /// following draws.
+    fn set_deep_blacks(&mut self, on: bool);
+    fn deep_blacks(&self) -> bool;
 
     fn page_count(&mut self) -> usize;
     /// 0-based.

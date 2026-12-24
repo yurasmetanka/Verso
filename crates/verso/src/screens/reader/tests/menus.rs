@@ -361,6 +361,7 @@ fn hinting_saved_over_the_book_draws_the_page_again_without_a_layout() -> anyhow
     // Saved with a contrast change: both apply before the one page drawn.
     settings.font_hinting = crate::document::FontHinting::FontsOwn;
     settings.typography.contrast += 1;
+    settings.deep_blacks = false;
     r.store.save_settings(&settings)?;
     test_cx(&theme, |cx| r.on_background(cx));
     assert_eq!(r.settings.font_hinting, crate::document::FontHinting::FontsOwn);
@@ -370,6 +371,8 @@ fn hinting_saved_over_the_book_draws_the_page_again_without_a_layout() -> anyhow
     let pages: Vec<_> = sent.iter().enumerate().filter(|(_, c)| matches!(c, Command::Page { .. })).collect();
     assert_eq!(pages.len(), 1, "one page drawn, in the new hinting and contrast");
     assert!(hinting.is_some_and(|h| h < pages[0].0), "hinting is sent before the page");
+    let blacks = sent.iter().position(|c| matches!(c, Command::DeepBlacks(false)));
+    assert!(blacks.is_some_and(|b| b < pages[0].0), "so is Deeper blacks");
     // The page shown was drawn in the old hinting: the one drawn again
     // replaces it and the screen redraws, though nothing else about it differs.
     let own = crate::document::FontHinting::FontsOwn;
@@ -401,6 +404,7 @@ fn hinting_saved_over_the_book_draws_the_page_again_without_a_layout() -> anyhow
     let mut page = (*test_page(1, 3)).clone();
     page.hinting = own;
     page.contrast = r.contrast();
+    page.deep_blacks = false;
     receive(&mut r, Arc::new(page), &mut redraw);
     assert_eq!(r.shown.as_ref().unwrap().hinting, own);
     assert!(redraw, "the page on screen is drawn again");

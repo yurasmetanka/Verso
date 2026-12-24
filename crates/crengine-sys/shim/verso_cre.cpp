@@ -2241,8 +2241,10 @@ int verso_cre_go_to_page(VersoCreDoc *doc, int page) {
 // (setDitherImages, crengine's dither_o8x8): rounded instead, the faint noise
 // of scanned pages turns into blotches. Verso's own pictures use the same map
 // (gfx/dither.rs).
-int verso_cre_draw(VersoCreDoc *doc, uint8_t *buf, int width, int height, int stride, int dark) {
+int verso_cre_draw(VersoCreDoc *doc, uint8_t *buf, int width, int height, int stride, int dark,
+                   const uint8_t *tone) {
     GUARD(-1, {
+        verso_picture_tone = tone; // every draw sets it: none outlives its page
         doc->view->Resize(width, height);
         check_render(doc);
         if (stride == width) {

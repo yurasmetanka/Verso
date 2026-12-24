@@ -34,6 +34,8 @@ pub struct Page {
     pub contrast: i32,
     /// The hinting it was drawn in (Automatic for a PDF).
     pub hinting: FontHinting,
+    /// Whether its pictures were drawn with `Settings::deep_blacks`.
+    pub deep_blacks: bool,
     /// Whether this page was rendered pre-flipped for dark mode.
     pub dark: bool,
     /// Highlights on the page as (highlight number, rectangles). The number

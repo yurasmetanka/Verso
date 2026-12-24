@@ -253,6 +253,7 @@ unsafe extern "C" {
         height: c_int,
         stride: c_int,
         dark: c_int,
+        tone: *const u8,
     ) -> c_int;
     pub fn verso_cre_draw_rgba(
         doc: *mut VersoCreDoc,
@@ -504,7 +505,7 @@ mod tests {
             let mut rgba = vec![0u8; 200 * 300 * 4];
             for p in 0..pages {
                 assert_eq!(verso_cre_go_to_page(doc, p), 0);
-                assert_eq!(verso_cre_draw(doc, gray.as_mut_ptr(), 200, 300, 200, 0), 0);
+                assert_eq!(verso_cre_draw(doc, gray.as_mut_ptr(), 200, 300, 200, 0, std::ptr::null()), 0);
                 assert_eq!(verso_cre_draw_rgba(doc, rgba.as_mut_ptr(), 200, 300, 200 * 4, 0), 0);
             }
             verso_cre_free(doc);
@@ -609,8 +610,8 @@ mod tests {
                 let gstride = w + extra;
                 let mut g_light = vec![0u8; (gstride * h) as usize];
                 let mut g_dark = vec![0u8; (gstride * h) as usize];
-                assert_eq!(verso_cre_draw(doc, g_light.as_mut_ptr(), w, h, gstride, 0), 0);
-                assert_eq!(verso_cre_draw(doc, g_dark.as_mut_ptr(), w, h, gstride, 1), 0);
+                assert_eq!(verso_cre_draw(doc, g_light.as_mut_ptr(), w, h, gstride, 0, std::ptr::null()), 0);
+                assert_eq!(verso_cre_draw(doc, g_dark.as_mut_ptr(), w, h, gstride, 1, std::ptr::null()), 0);
 
                 let cstride = w * 4 + extra * 4;
                 let mut c_light = vec![0u8; (cstride * h) as usize];
@@ -641,6 +642,16 @@ mod tests {
                 let gpx_l = g_light[(iy * gstride + ix) as usize];
                 let gpx_d = g_dark[(iy * gstride + ix) as usize] ^ 0xff;
                 assert_eq!(gpx_d, gpx_l, "gray image differs after flip (extra={extra})");
+
+                // A tone table changes the image and nothing else, for that draw only.
+                let black = [0u8; 256];
+                let mut toned = vec![0u8; (gstride * h) as usize];
+                assert_eq!(verso_cre_draw(doc, toned.as_mut_ptr(), w, h, gstride, 0, black.as_ptr()), 0);
+                assert!(gpx_l != 0 && toned[(iy * gstride + ix) as usize] == 0, "the image is toned");
+                let changed = toned.iter().zip(&g_light).filter(|(a, b)| a != b).count();
+                assert_eq!(changed, 40 * 40, "only the image is toned");
+                assert_eq!(verso_cre_draw(doc, toned.as_mut_ptr(), w, h, gstride, 0, std::ptr::null()), 0);
+                assert!(toned == g_light, "the next draw has none");
 
                 // Rich black (#231f20): flips to light on both gray (plain flip) and color (patched).
                 let (rx, ry) = find_rgb([0x23, 0x1f, 0x20]);
@@ -1198,7 +1209,7 @@ mod tests {
         let draw = |doc| unsafe {
             let mut buf = vec![255u8; 758 * 1024];
             verso_cre_go_to_page(doc, 1);
-            assert_eq!(verso_cre_draw(doc, buf.as_mut_ptr(), 758, 1024, 758, 0), 0);
+            assert_eq!(verso_cre_draw(doc, buf.as_mut_ptr(), 758, 1024, 758, 0, std::ptr::null()), 0);
             buf
         };
         unsafe {

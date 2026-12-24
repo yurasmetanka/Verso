@@ -2,7 +2,7 @@
 //! the current one, a background decoder that prepares them, and the visible
 //! strips of Stack covers behind the front one.
 use crate::geom::Rect;
-use crate::gfx::{Canvas, ColorMode, dither_cover};
+use crate::gfx::{Canvas, ColorMode, dither_picture};
 use crate::library::{
     Book, Cover,
     covers::{self, CoverImage},
@@ -70,15 +70,15 @@ impl CachedCover {
     /// Dithers a gray cover to the panel's grays, keyed to its own top left
     /// corner: done per frame, the library's cover grid took about 7 ms more
     /// to draw on a PW6.
-    pub(super) fn dithered(mut self) -> Self {
+    pub(super) fn dithered(mut self, deep_blacks: bool) -> Self {
         match &mut self {
             Self::Full(CoverImage::Gray(i)) => {
                 let w = i.width() as usize;
-                dither_cover(i, w, 0, 0);
+                dither_picture(i, w, 0, 0, deep_blacks);
             }
             Self::Behind { top, right, w, d, rgb: false, .. } => {
-                dither_cover(top, *w as usize, 0, 0);
-                dither_cover(right, *d as usize, (*w - *d) as usize, *d as usize);
+                dither_picture(top, *w as usize, 0, 0, deep_blacks);
+                dither_picture(right, *d as usize, (*w - *d) as usize, *d as usize, deep_blacks);
             }
             _ => {}
         }
@@ -300,6 +300,8 @@ pub(super) struct Thumbnails {
     /// Home's covers aren't paged through, so their sizes get no tile
     /// thumbnails: each would cost every book a file for a few covers.
     pub(super) home: bool,
+    /// `Settings::deep_blacks` as the cached covers were dithered with.
+    deep_blacks: bool,
     new_sizes: Vec<(u32, u32)>,
     prefetcher: Option<Prefetcher>,
     /// What the prefetcher was last asked for.
@@ -317,13 +319,17 @@ impl Thumbnails {
     /// Unit tests decode on the calling thread only, so what is cached after
     /// a draw doesn't depend on timing; [`Self::prefetching`] opts in.
     pub(super) fn new(store: Store) -> Self {
-        let max_bytes = Self::budget(store.color_mode());
-        if cfg!(test) { Self { max_bytes, ..Self::default() } } else { Self::prefetching(store) }
+        if !cfg!(test) {
+            return Self::prefetching(store);
+        }
+        let deep_blacks = store.settings().deep_blacks;
+        Self { max_bytes: Self::budget(store.color_mode()), deep_blacks, ..Self::default() }
     }
 
     pub(super) fn prefetching(store: Store) -> Self {
         let max_bytes = Self::budget(store.color_mode());
-        Self { max_bytes, prefetcher: Some(Prefetcher::new(store)), ..Self::default() }
+        let deep_blacks = store.settings().deep_blacks;
+        Self { max_bytes, deep_blacks, prefetcher: Some(Prefetcher::new(store)), ..Self::default() }
     }
 
     fn budget(color: ColorMode) -> usize {
@@ -372,6 +378,17 @@ impl Thumbnails {
         self.images.clear();
         self.bytes = 0;
         self.prefetching.clear();
+    }
+
+    /// Drops covers dithered with the other Deeper blacks setting; true when
+    /// it did.
+    pub(super) fn set_deep_blacks(&mut self, on: bool) -> bool {
+        let changed = self.deep_blacks != on;
+        if changed {
+            self.clear();
+            self.deep_blacks = on;
+        }
+        changed
     }
 
     pub(super) fn repaired(&mut self, ids: &[String]) {
@@ -500,7 +517,8 @@ impl Thumbnails {
 /// Returns `(cover, exact)` where `exact` is false only when a `Fit::Hero`
 /// load fell back to the upscaled library thumbnail.
 pub(super) fn decode_cover(store: &Store, key: &str, w: i32, h: i32, fit: Fit) -> anyhow::Result<(CachedCover, bool)> {
-    fit_cover(store, key, w, h, fit).map(|(cover, exact)| (cover.dithered(), exact))
+    let deep_blacks = store.settings().deep_blacks;
+    fit_cover(store, key, w, h, fit).map(|(cover, exact)| (cover.dithered(deep_blacks), exact))
 }
 
 fn fit_cover(store: &Store, key: &str, w: i32, h: i32, fit: Fit) -> anyhow::Result<(CachedCover, bool)> {
@@ -659,7 +677,7 @@ mod tests {
         }
         // Dithered once, it lands on the panel's grays and blits as it is,
         // leaving the part the cover in front hides untouched.
-        let strip = strip.dithered();
+        let strip = strip.dithered(true);
         let CachedCover::Behind { top, right, .. } = &strip else { unreachable!() };
         assert!(top.iter().chain(right).all(|v| v % 17 == 0), "dithered to the panel's grays");
         let mut canvas = Canvas::new(300, 400);

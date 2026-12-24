@@ -415,6 +415,7 @@ impl CreEngine {
             two_pages: false,
             metadata: None,
             hinting: self.hinting.get(),
+            deep_blacks: false,
         };
         // FB2 needs its own sheet: epub.css imports html5.css, which hides
         // `title` and `style` (FB2 headings and inline text). fb2.css also
@@ -535,6 +536,8 @@ pub struct CreDocument {
     metadata: Option<Metadata>,
     /// The hinting it draws in.
     hinting: FontHinting,
+    /// `Document::set_deep_blacks`.
+    deep_blacks: bool,
 }
 
 impl CreDocument {
@@ -1042,6 +1045,14 @@ impl Document for CreDocument {
         self.contrast
     }
 
+    fn set_deep_blacks(&mut self, on: bool) {
+        self.deep_blacks = on;
+    }
+
+    fn deep_blacks(&self) -> bool {
+        self.deep_blacks
+    }
+
     fn page_count(&mut self) -> usize {
         unsafe { sys::verso_cre_page_count(self.raw) }.max(0) as usize
     }
@@ -1057,7 +1068,9 @@ impl Document for CreDocument {
     fn draw(&mut self, out: &mut [u8], stride: usize, dark: bool) -> Result<()> {
         anyhow::ensure!(stride > 0 && !out.is_empty() && out.len().is_multiple_of(stride), "invalid page buffer");
         let (w, h) = (c_int::try_from(stride)?, c_int::try_from(out.len() / stride)?);
-        if unsafe { sys::verso_cre_draw(self.raw, out.as_mut_ptr(), w, h, stride as c_int, c_int::from(dark)) } != 0 {
+        let tone = crate::gfx::tone(self.deep_blacks).map_or(std::ptr::null(), |t| t.as_ptr());
+        let (stride, dark) = (stride as c_int, c_int::from(dark));
+        if unsafe { sys::verso_cre_draw(self.raw, out.as_mut_ptr(), w, h, stride, dark, tone) } != 0 {
             bail!("crengine failed to draw the page");
         }
         Ok(())

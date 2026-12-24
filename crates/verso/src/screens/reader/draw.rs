@@ -94,7 +94,8 @@ impl Reader {
 
 /// Whether `next` draws exactly as `shown` does, highlights included.
 pub(super) fn same_pixels(shown: &Page, next: &Page) -> bool {
-    (shown.color, shown.dark, shown.contrast, shown.hinting) == (next.color, next.dark, next.contrast, next.hinting)
+    let style = |p: &Page| (p.color, p.dark, p.contrast, p.hinting, p.deep_blacks);
+    style(shown) == style(next)
         && shown
             .painted
             .iter()

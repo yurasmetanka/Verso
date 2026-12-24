@@ -305,6 +305,13 @@ impl App {
         self.canvas.set_dark(dark);
     }
 
+    /// Pictures are drawn with the saved `Settings::deep_blacks`.
+    fn sync_deep_blacks(&mut self) {
+        if let Some(services) = &self.services {
+            self.canvas.set_deep_blacks(services.store.settings().deep_blacks);
+        }
+    }
+
     fn dark_mode(&self) -> bool {
         self.dark_pending.map_or(self.canvas.is_dark(), |(dark, _)| dark)
     }
@@ -750,6 +757,7 @@ impl App {
         };
 
         let draw_started = Instant::now();
+        self.sync_deep_blacks();
         // A kept canvas an overlay or the sleep screen drew over can't show
         // the kept frame again: it goes blank until the screen draws.
         if !self.stack.last().is_some_and(|s| s.fills_canvas()) || keeps && !overlays {
@@ -1493,6 +1501,7 @@ impl App {
     /// screen to Amazon's sleep screen showed Amazon's UI for a moment,
     /// which looked like Verso had crashed.
     pub fn draw_sleep_screen(&mut self) {
+        self.sync_deep_blacks();
         // The cover stays portrait, like Amazon's sleep screen. On a portrait
         // canvas it stands up the way the device is held (upside down on the
         // panel in `PortraitFlipped`); on a landscape one it is turned back

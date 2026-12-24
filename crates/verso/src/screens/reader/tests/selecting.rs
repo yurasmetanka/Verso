@@ -1112,6 +1112,7 @@ fn selection_composes_on_canvas_and_dismissal_or_sleep_restores_cached_pixels() 
             annotation_revision: 0,
             contrast: 0,
             hinting: Default::default(),
+            deep_blacks: true,
             dark: false,
             annotations: vec![],
             painted: vec![],

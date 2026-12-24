@@ -987,12 +987,17 @@ const CRENGINE_FIXES: &[(&str, &str, &str)] = &[
     // Verso dithers pictures with v * 64 / 17 (gfx/dither.rs), which leaves
     // the panel's 16 grays exact. crengine's v * 961 / 255 lifts one pixel in
     // 64 of a flat panel gray a step, dotting e.g. the 0xEE background of an
-    // EPUB image with white. Near-black goes to black first, as in
-    // `black_point` there.
+    // EPUB image with white. The gray goes through `verso_cre_draw`'s tone
+    // table first.
     (
         "crengine/include/lvdrawbuf.h",
         "lUInt32 t = DIV255(v * ((15U << 6) + 1U));",
-        "if (v < 17)\n\t\tv = v <= 10 ? 0 : (lUInt8)((v - 10) * 17 / 7);\n\tlUInt32 t = (lUInt32)v * 64U / 17U;",
+        "if (verso_picture_tone)\n\t\tv = verso_picture_tone[v];\n\tlUInt32 t = (lUInt32)v * 64U / 17U;",
+    ),
+    (
+        "crengine/include/lvdrawbuf.h",
+        "static inline lUInt8 dither_o8x8(",
+        "extern const lUInt8 *verso_picture_tone;\nstatic inline lUInt8 dither_o8x8(",
     ),
     // Smooth scaling now keeps the image shrunk by the largest whole factor
     // that leaves it at least as large as the target, averaging each block of
@@ -1004,7 +1009,7 @@ const CRENGINE_FIXES: &[(&str, &str, &str)] = &[
     (
         "crengine/src/lvdrawbuf.cpp",
         "#include <stdlib.h>\n#include <stdio.h>\n#include <string.h>\n#include \"../include/lvdrawbuf.h\"",
-        "#include <stdlib.h>\n#include <stdio.h>\n#include <string.h>\n#include <stdint.h>\n#include \"../include/lvdrawbuf.h\"",
+        "#include <stdlib.h>\n#include <stdio.h>\n#include <string.h>\n#include <stdint.h>\n#include \"../include/lvdrawbuf.h\"\nconst lUInt8 *verso_picture_tone = nullptr;",
     ),
     (
         "crengine/src/lvdrawbuf.cpp",

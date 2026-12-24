@@ -88,6 +88,10 @@ pub struct Settings {
     pub text_shaping: TextShaping,
     /// Settings → Display. Redraws the open book; no new layout.
     pub font_hinting: FontHinting,
+    /// Covers, comic pages and other pictures get deeper dark tones
+    /// (`gfx::dither`). Settings → Display → Interface on monochrome
+    /// screens; ignored on colour ones.
+    pub deep_blacks: bool,
     /// Settings → Advanced. Applies from the next book open.
     pub hanging_punctuation: bool,
     /// Check for updates when Verso starts or the Kindle wakes (at most every
@@ -319,6 +323,7 @@ impl Default for Settings {
             hostname: verso_mdns::DEFAULT_LABEL.to_owned(),
             text_shaping: TextShaping::default(),
             font_hinting: FontHinting::default(),
+            deep_blacks: true,
             hanging_punctuation: true,
             check_updates: true,
             folder_preview: FolderPreview::default(),
@@ -1056,6 +1061,7 @@ mod tests {
                 "hostname",
                 "text_shaping",
                 "font_hinting",
+                "deep_blacks",
                 "hanging_punctuation",
                 "check_updates",
                 "folder_preview",

@@ -240,7 +240,7 @@ impl Books {
         self.library.pause(true);
         self.clear_thumbnails();
         let settings = self.store.settings();
-        let font_hinting = settings.font_hinting;
+        let (font_hinting, deep_blacks) = (settings.font_hinting, settings.deep_blacks);
         self.worker.set_dark(settings.dark_mode);
         let (mut layout, typography, page) = self.open_settings(&settings, t);
         let language = crate::library::language::resolve(&book.metadata.language, saved.language.as_ref());
@@ -271,6 +271,7 @@ impl Books {
         self.reader.as_mut().unwrap().hidden_sections(saved.hidden_sections.clone());
         self.reader.as_mut().unwrap().reading_mark(saved.reading_mark.clone());
         self.worker.send(Command::Hinting(font_hinting));
+        self.worker.send(Command::DeepBlacks(deep_blacks));
         self.worker.send(Command::Open {
             generation: self.generation,
             path,

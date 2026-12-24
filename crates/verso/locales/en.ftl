@@ -936,6 +936,7 @@ settings-what-text-files = text files
 settings-what-prelayout = background prelayout
 settings-what-text-shaping = text shaping
 settings-what-font-hinting = font hinting
+settings-what-deep-blacks = deeper blacks
 settings-what-update-checks = update checks
 
 ## Settings: About
@@ -1076,6 +1077,9 @@ display-kw-flash = ghosting, flash
 display-kw-animation = animation, swipe, page turn
 interface-font-not-found = { $font } not found, using Inter
 interface-page-sub = Font, Dark mode, Top Drawer, Keyboard layouts and Language
+interface-deep-blacks = Deeper blacks in pictures
+interface-deep-blacks-note = Makes the dark parts of covers, manga pages and other pictures darker.
+interface-kw-deep-blacks = contrast, dark, gray, grey, washed out, covers, comics, manga, images
 interface-kw-keyboard = language, typing, russian, danish
 keyboard-kw-layout = keyboard, layout, language
 keyboard-layouts-note = With more than one on, the globe key on the keyboard switches between them.

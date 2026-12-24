@@ -136,6 +136,9 @@ pub struct Canvas {
     /// When set, copying the canvas to the panel flips every channel (keeping
     /// RGBA alpha at `0xff`). Drawing, diffing and cached pages stay light.
     dark: bool,
+    /// `Settings::deep_blacks`: pictures drawn on a gray canvas get deeper
+    /// dark tones.
+    deep_blacks: bool,
     /// Gray canvases only: shape-sized RGBA bands for tiny-skia.
     shape_rgba: Vec<u8>,
 }
@@ -155,7 +158,7 @@ impl Canvas {
             ColorMode::Gray8 => Pixels::Gray(vec![255; len]),
             ColorMode::Color32 => Pixels::Rgba(vec![255; len.checked_mul(4).expect("canvas size overflow")]),
         };
-        Self { width, height, pixels, dark: false, shape_rgba: Vec::new() }
+        Self { width, height, pixels, dark: false, deep_blacks: false, shape_rgba: Vec::new() }
     }
 
     pub fn is_dark(&self) -> bool {
@@ -164,6 +167,10 @@ impl Canvas {
 
     pub fn set_dark(&mut self, dark: bool) {
         self.dark = dark;
+    }
+
+    pub fn set_deep_blacks(&mut self, on: bool) {
+        self.deep_blacks = on;
     }
 
     pub fn width(&self) -> u32 {
@@ -770,12 +777,12 @@ impl Canvas {
         }
         let flip = if self.dark { 0xff } else { 0 };
         let src = |i: usize| &src[source_at(rect, r, stride, i)..][..r.w as usize];
-        let (x, y) = (r.x as usize, r.y as usize);
-        self.rows_mut(r, |i, row| dither_row_from(row, src(i), x, y + i, flip), |_, _| {});
+        let (x, y, deep) = (r.x as usize, r.y as usize, self.deep_blacks);
+        self.rows_mut(r, |i, row| dither_row_from(row, src(i), x, y + i, flip, deep), |_, _| {});
     }
 
     /// `blit_gray_picture` for a picture already dithered to the panel's
-    /// grays (`dither_cover`), copied as it is.
+    /// grays (`dither_picture`), copied as it is.
     pub fn blit_dithered_gray_picture(&mut self, rect: Rect, src: &[u8], stride: usize) {
         self.blit_gray_inner(rect, src, stride, self.dark);
     }
@@ -804,14 +811,14 @@ impl Canvas {
         let Some(r) = rect.intersect(&self.bounds()) else { return };
         let flip = if self.dark { 0xff } else { 0 };
         let src = |i: usize| &src.as_chunks::<3>().0[source_at(rect, r, stride, i)..][..r.w as usize];
-        let (x, y) = (r.x as usize, r.y as usize);
+        let (x, y, deep) = (r.x as usize, r.y as usize, self.deep_blacks);
         self.rows_mut(
             r,
             |i, row| {
                 for (out, px) in row.iter_mut().zip(src(i)) {
                     *out = luma(px[0], px[1], px[2]);
                 }
-                dither_row(row, x, y + i);
+                dither_row(row, x, y + i, deep);
                 if flip != 0 {
                     row.iter_mut().for_each(|v| *v ^= flip);
                 }
@@ -842,7 +849,7 @@ impl Canvas {
             let s = source_at(rect, r, stride, i);
             (&src[s * channels..(s + n) * channels], &alpha[s..s + n])
         };
-        let (x, y) = (r.x as usize, r.y as usize);
+        let (x, y, deep) = (r.x as usize, r.y as usize, self.deep_blacks);
         self.rows_mut(
             r,
             |i, row| {
@@ -855,7 +862,7 @@ impl Canvas {
                     // In the panel's polarity, so the dither sees what it shows.
                     *out = over(gray, *out, alpha[j]) ^ flip;
                 }
-                dither_row(row, x, y + i);
+                dither_row(row, x, y + i, deep);
                 if flip != 0 {
                     row.iter_mut().for_each(|v| *v ^= flip);
                 }
