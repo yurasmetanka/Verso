@@ -1,6 +1,6 @@
 //! Settings → Library: links to the library folders, text files, the
 //! Kobo/Tolino Store books switch with its hidden protected count, Home,
-//! Covers, Progress bars, Catalogs, Calibre and the imports from KOReader and Amazon's reader; the Home, Covers and
+//! Covers, Progress bars, Catalogs, Calibre and Import; the Home, Covers and
 //! Progress bars pages; and the Library folders screen, the one settings page
 //! that pages, since it's a list rather than settings. Home also has Reset
 //! reading stats, which asks, then resets every book's on a thread.
@@ -9,13 +9,11 @@ use std::borrow::Cow;
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
-use crate::koreader::bulk::Origin;
 use crate::platform::Waker;
 use crate::screens::books::ConfirmDelete;
 use crate::screens::folder_choice::{FolderChoice, chosen_folders};
 use crate::screens::folders::FolderPicker;
 use crate::screens::format;
-use crate::screens::koreader_import::{ImportSheet, Outcome};
 use crate::screens::stats::{reset_ended, start_reset};
 use crate::screens::{Action, EventCx, RelayoutState, Screen};
 use crate::store::{FolderPreview, ProgressStyle, Settings, Store};
@@ -91,7 +89,6 @@ pub(super) fn summary(s: &Settings, store: &Store) -> String {
 
 pub(super) struct LibraryPage {
     env: Env,
-    import: Option<ImportSheet>,
     /// The hidden store-book count the page last drew; a new one redraws the
     /// note. The rows read the worker's current count.
     hidden_store_books: usize,
@@ -100,15 +97,7 @@ pub(super) struct LibraryPage {
 impl LibraryPage {
     pub(super) fn new(env: Env) -> Self {
         let hidden_store_books = hidden_store_books(&env.store);
-        Self { env, import: None, hidden_store_books }
-    }
-
-    fn import_closed(&mut self, outcome: Outcome, cx: &mut EventCx) {
-        self.import = None;
-        if let Outcome::Imported(message) = outcome {
-            cx.toast(message, None);
-        }
-        cx.redraw();
+        Self { env, hidden_store_books }
     }
 }
 
@@ -155,7 +144,7 @@ impl Page for LibraryPage {
                 .keywords(l10n.keywords("library-kw-home"))
                 .opens(PageId::Home),
         );
-        let mut rest = vec![
+        let rest = vec![
             Row::link("covers", PageId::Covers.title(l10n))
                 .value(PageId::Covers.summary(store))
                 .keywords(l10n.keywords("library-kw-covers"))
@@ -171,14 +160,8 @@ impl Page for LibraryPage {
                 .value(PageId::Calibre.summary(store))
                 .keywords(l10n.keywords("library-kw-calibre"))
                 .opens(PageId::Calibre),
-            Row::link("koreader", l10n.t("library-koreader-import")).keywords(l10n.keywords("library-kw-koreader")),
+            Row::link("import", PageId::Import.title(l10n)).value(PageId::Import.summary(store)).opens(PageId::Import),
         ];
-        if crate::library::amazon::is_store() {
-            rest.push(
-                Row::link("amazon", l10n.t("library-amazon-import"))
-                    .keywords(l10n.keywords("library-kw-amazon-import")),
-            );
-        }
         vec![Section::new(first), Section::new(rest)]
     }
 
@@ -194,6 +177,9 @@ impl Page for LibraryPage {
             ("calibre", RowEvent::Tap) => {
                 return Action::Push(PageId::Calibre.open(cx.theme, cx.screen, &self.env));
             }
+            ("import", RowEvent::Tap) => {
+                return Action::Push(PageId::Import.open(cx.theme, cx.screen, &self.env));
+            }
             ("covers", RowEvent::Tap) => {
                 return Action::Push(PageId::Covers.open(cx.theme, cx.screen, &self.env));
             }
@@ -205,11 +191,6 @@ impl Page for LibraryPage {
             }
             ("catalogs", RowEvent::Tap) => {
                 return Action::Push(PageId::Catalogs.open(cx.theme, cx.screen, &self.env));
-            }
-            ("koreader" | "amazon", RowEvent::Tap) => {
-                let origin = if id == "amazon" { Origin::Amazon } else { Origin::Koreader };
-                let (store, waker, open) = (store.clone(), self.env.waker.clone(), self.env.open_book.clone());
-                self.import = Some(ImportSheet::open(origin, cx.theme, cx.screen, store, waker, open, cx.l10n));
             }
             // Books picks the change up when Settings closes, as for the
             // text-file rule.
@@ -224,43 +205,12 @@ impl Page for LibraryPage {
         Action::None
     }
 
-    fn has_overlay(&self) -> bool {
-        self.import.is_some()
-    }
-
-    fn draw_overlay(&mut self, cx: &mut DrawCx) {
-        if let Some(sheet) = &self.import {
-            sheet.draw(cx);
-        }
-    }
-
-    fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        if let Some(sheet) = &mut self.import
-            && let Some(outcome) = sheet.on_gesture(g, cx.theme)
-        {
-            self.import_closed(outcome, cx);
-        }
-        Action::None
-    }
-
     fn on_background(&mut self, cx: &mut EventCx) {
-        if let Some(sheet) = &mut self.import {
-            let mut changed = false;
-            if let Some(outcome) = sheet.on_background(cx.theme, &mut changed) {
-                self.import_closed(outcome, cx);
-            } else if changed {
-                cx.redraw();
-            }
-        }
         let hidden = hidden_store_books(&self.env.store);
         if hidden != self.hidden_store_books {
             self.hidden_store_books = hidden;
             cx.redraw();
         }
-    }
-
-    fn busy(&self) -> bool {
-        self.import.as_ref().is_some_and(ImportSheet::busy)
     }
 }
 
@@ -770,54 +720,8 @@ mod tests {
         let mut page = SettingsPage::new(&t, screen, store.clone(), LibraryPage::new(env(&store)));
         draw(&mut page, &t, screen);
         assert!(!page.row_ids().contains(&"store_books") && store.settings().store_books_shown());
-        assert!(page.row_ids().contains(&"amazon"), "the import from Amazon's reader");
         let switch = page.control("amazon_books");
         tap(&mut page, &t, screen, switch);
         assert!(!store.settings().amazon_books && !store.settings().store_books_shown());
-    }
-
-    /// The import from KOReader: Cancel writes nothing, Import leaves out
-    /// the book open under Settings.
-    #[test]
-    fn koreader_import_leaves_out_the_open_book() -> anyhow::Result<()> {
-        let dir = tempfile::tempdir()?;
-        let store = Store::at(dir.path().join("data"));
-        let lib = dir.path().join("lib");
-        let books: Vec<_> = (0..2)
-            .map(|i| crate::library::Book {
-                path: lib.join(format!("{i}.epub")),
-                ..crate::library::selection_tests::book(i)
-            })
-            .collect();
-        for book in &books {
-            let path = crate::koreader::metadata_path(&book.path).unwrap();
-            std::fs::create_dir_all(path.parent().unwrap())?;
-            std::fs::write(&path, "return { last_xpointer = '/k', percent_finished = 0.25 }")?;
-        }
-        store.save_library(&crate::library::LibraryIndex { books, ..Default::default() })?;
-        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let env = Env { open_book: Some("1".into()), ..env(&store) };
-        let mut page = SettingsPage::new(&t, screen, store.clone(), LibraryPage::new(env));
-        draw(&mut page, &t, screen);
-        let row = page.control("koreader");
-        // Cancel: nothing written.
-        tap(&mut page, &t, screen, row);
-        assert!(page.page.import.is_some() && !page.can_auto_turn());
-        settle(&mut page, &t, screen);
-        draw(&mut page, &t, screen);
-        let cancel = page.page.import.as_ref().unwrap().button("Cancel").unwrap();
-        tap(&mut page, &t, screen, cancel);
-        assert!(page.page.import.is_none());
-        assert!(store.book("0").position.0.is_empty());
-        // Import: the open book is left out.
-        tap(&mut page, &t, screen, row);
-        settle(&mut page, &t, screen);
-        let import = page.page.import.as_ref().unwrap().button("Import").unwrap();
-        assert_eq!(tap(&mut page, &t, screen, import).1, None);
-        let toast = settle(&mut page, &t, screen);
-        assert_eq!(toast.as_deref(), Some("Imported KOReader progress for 1 book"));
-        assert!(page.page.import.is_none());
-        assert_eq!((store.book("0").position.0.as_str(), store.book("1").position.0.as_str()), ("/k", ""));
-        Ok(())
     }
 }

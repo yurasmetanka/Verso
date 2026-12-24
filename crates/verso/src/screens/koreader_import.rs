@@ -1,4 +1,4 @@
-//! Settings → Library → *KOReader import* (progress and highlights) and, on a
+//! Settings → Library → Import → *KOReader import* (progress and highlights) and, on a
 //! Kindle, *Import from Amazon's reader* (places): the
 //! sheet that reads that data for the whole library, shows what it
 //! found and imports it after the user confirms. The work runs on a
