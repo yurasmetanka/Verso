@@ -209,8 +209,13 @@ stops its background upstart jobs, but leaves `cvm` and `KPPMainApp` running:
   jobs must run. Closing it gives `appActivating` for `com.lab126.KPPMainApp`
   about 1 s before that app is in front; `activeView` tells `KPP_HOME` and
   `KPP_LIBRARY` from Settings. `historyChange` events can hold the book's path.
-- **Visiting Amazon's reader (exit `90`; launcher tests only, the whole trip is
-  to verify on a device):** the launcher restores the Kindle UI completely,
+- **Holding the panel (5.19.2, measured):** `awesome` refreshes the panel once
+  all its flash triggers are done. `winmgr`'s `createTrigger "0:8:7:<ms>"` adds
+  one only `clearTrigger 2:waitForRotateStart` or the timeout ends, so apps draw
+  unseen; `liglPause 1` ends with the next app's trigger. `hwtcon`'s line in
+  `/proc/interrupts` counts real panel updates. Never read `appmgrd`'s
+  `popAppHistory` (`lipc-probe -v` does): it reopens the last app.
+- **Visiting Amazon's reader (exit `90`; verified on a PW5, 5.19.2):** the launcher restores the Kindle UI completely,
   gives up its lock, opens the book and sleeps on `lipc-wait-event -m` events. Once
   the main app is in front with Home or the library in view, Verso starts again.
   `/tmp/verso-amazon-visit` names the waiting launcher: any other launch removes
