@@ -362,3 +362,21 @@ fn a_place_is_written_for_the_other_half_of_a_file() -> Result<()> {
     assert_eq!(last_place(&sidecar(&path)?)?, Some(page.to_string()));
     Ok(())
 }
+
+/// Amazon's place is the last page's start, so a finished book is never at
+/// 100%. The percentages are from finished books on a Kindle.
+#[test]
+fn a_book_left_on_its_last_page_is_imported_as_finished() {
+    let saved = |percent| Saved {
+        found: Found { place: Place::Page(180), percent },
+        raw: Position("92045".into()),
+        modified: 100,
+    };
+    for (percent, finished) in [(0.9935, true), (0.9983, true), (0.9995, true), (0.914, false)] {
+        let state = decide(&BookState::default(), &saved(percent)).expect("a new place");
+        assert_eq!((state.finished, state.status_at), (finished, if finished { 100 } else { 0 }), "{percent}");
+        // An earlier import took only the place: the next one marks the book.
+        let earlier = BookState { finished: false, status_at: 0, ..state };
+        assert_eq!(decide(&earlier, &saved(percent)).is_some_and(|s| s.finished), finished, "{percent}");
+    }
+}
