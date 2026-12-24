@@ -948,6 +948,13 @@ impl Document for CreDocument {
     }
 
     fn go_to_position(&mut self, p: &Position) -> Result<()> {
+        // A place imported from Amazon's reader, until the first page saves
+        // the book's own.
+        let found = match crate::amazon_place::text_of(p) {
+            Some(place) => Some(self.find_text(&place)?.context("the imported place isn't in this book")?),
+            None => None,
+        };
+        let p = found.as_ref().unwrap_or(p);
         let p = CString::new(p.0.as_str())?;
         anyhow::ensure!(
             unsafe { sys::verso_cre_restore(self.raw, p.as_ptr()) } == 0,

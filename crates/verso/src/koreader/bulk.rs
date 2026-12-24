@@ -1,4 +1,5 @@
-//! The bulk import from Settings → Library.
+//! The bulk imports from Settings → Library: from KOReader, and on a Kindle
+//! the places of Amazon's reader ([`scan_amazon`]).
 //! A scan reads every book's KOReader sidecar and decides each book without
 //! writing anything; the import then writes the changed states in one pass
 //! and rebuilds Home and the opened order once. Both run on a [`Job`]
@@ -11,6 +12,7 @@
 //! (`Annotation::awaits_opening`). Nothing else writes a book's annotations
 //! while no reader has it open, and the open book is left out.
 use super::{Found, Sidecar};
+use crate::amazon_place;
 use crate::annotations::{self, Collection, Kind};
 use crate::library::LibraryIndex;
 use crate::library::collections::{Collections, normalize};
@@ -29,6 +31,14 @@ use std::time::{Duration, Instant};
 pub const UNREADABLE_SHOWN: usize = 3;
 /// Scan and import progress reaches the screen at most this often.
 const PROGRESS_EVERY: Duration = Duration::from_millis(400);
+
+/// Where an import comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Koreader,
+    /// Amazon's own reader on this Kindle (`amazon_place`).
+    Amazon,
+}
 
 /// Which part of the import is writing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,11 +62,13 @@ pub fn history_path() -> Option<PathBuf> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Preview {
     pub not_started: usize,
+    /// Or in Amazon's reader, for an import from there.
     pub newer_in_koreader: usize,
     pub newer_in_verso: usize,
     pub up_to_date: usize,
-    /// Books the import marks finished: complete in KOReader, and KOReader's
-    /// status newer than Verso's (`koreader::marks_finished`).
+    /// Books the import marks finished: complete in KOReader or at the end in
+    /// Amazon's reader, and that newer than Verso's status
+    /// (`koreader::marks_finished`).
     pub finished: usize,
     /// Books with no KOReader position, only a `complete` status, that the
     /// import marks finished (also counted in `finished`).
@@ -102,13 +114,29 @@ impl Preview {
     }
 }
 
-/// A book with KOReader progress, kept from the scan for the import.
+/// A book with progress to import, kept from the scan for the import.
 #[derive(Clone, Debug)]
 struct Entry {
     id: String,
-    sidecar: Sidecar,
-    /// KOReader's last open of the file, from `history.lua`.
-    opened: Option<u64>,
+    from: From,
+}
+#[derive(Clone, Debug)]
+enum From {
+    Koreader {
+        sidecar: Sidecar,
+        /// KOReader's last open of the file, from `history.lua`.
+        opened: Option<u64>,
+    },
+    Amazon(amazon_place::Saved),
+}
+impl From {
+    /// The book's record with the progress; None to leave it as it is.
+    fn import(&self, state: &BookState) -> Option<BookState> {
+        match self {
+            From::Koreader { sidecar, opened } => super::import(state, sidecar, *opened).state,
+            From::Amazon(saved) => amazon_place::decide(state, saved),
+        }
+    }
 }
 
 /// The scan's result: the preview and what the import needs.
@@ -229,7 +257,7 @@ pub fn scan(
         }
         if decision.state.is_some() {
             preview.changes += 1;
-            scan.entries.push(Entry { id: book.id.clone(), sidecar: found, opened });
+            scan.entries.push(Entry { id: book.id.clone(), from: From::Koreader { sidecar: found, opened } });
         }
     }
     let records: usize = scan.annotations.iter().map(|(_, r)| r.records.len()).sum();
@@ -238,6 +266,80 @@ pub fn scan(
         scan.preview.found(),
         scan.preview.changes,
         scan.preview.highlight_books,
+        scan.preview.unreadable,
+        started.elapsed().as_millis()
+    );
+    Some(scan)
+}
+
+/// Like [`scan`], for the places Amazon's reader saved: every available book
+/// it keeps one for in a form Verso reads. The books Verso would take a place
+/// for are read whole, one at a time.
+pub fn scan_amazon(
+    store: &Store,
+    index: &LibraryIndex,
+    open: Option<&str>,
+    cancelled: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(usize, usize),
+) -> Option<Scan> {
+    use amazon_place::Import;
+    let started = Instant::now();
+    let mut scan = Scan { book_saves: store.book_saves(), ..Scan::default() };
+    let mut seen = HashSet::new();
+    let books: Vec<_> = index
+        .books
+        .iter()
+        .filter(|b| b.available && !b.drm_protected && amazon_place::applies(&b.path) && seen.insert(b.id.as_str()))
+        .collect();
+    let total = books.len();
+    progress(0, total);
+    for (done, book) in books.into_iter().enumerate() {
+        if cancelled() {
+            return None;
+        }
+        if open == Some(book.id.as_str()) {
+            scan.preview.open_skipped += usize::from(amazon_place::has_place(&book.path));
+            continue;
+        }
+        let found = store.book_checked(&book.id).and_then(|state| {
+            let found = amazon_place::find(&book.path, &state, cancelled)?;
+            Ok(found.map(|(import, saved)| (import, saved, state)))
+        });
+        if cancelled() {
+            return None;
+        }
+        progress(done + 1, total);
+        let preview = &mut scan.preview;
+        let (import, saved, state) = match found {
+            Ok(Some(found)) => found,
+            Ok(None) => continue,
+            Err(e) => {
+                log::warn!("the place from Amazon's reader for {}: {e:#}", book.path.display());
+                preview.unreadable += 1;
+                if preview.unreadable_books.len() < UNREADABLE_SHOWN {
+                    preview.unreadable_books.push(book.path.clone());
+                }
+                continue;
+            }
+        };
+        match import {
+            Import::NotStarted => preview.not_started += 1,
+            Import::Newer => preview.newer_in_koreader += 1,
+            Import::Known => preview.up_to_date += 1,
+            Import::Older => preview.newer_in_verso += 1,
+        }
+        if let Some(saved) = saved
+            && let Some(next) = amazon_place::decide(&state, &saved)
+        {
+            preview.changes += 1;
+            preview.finished += usize::from(next.done() && !state.done());
+            scan.entries.push(Entry { id: book.id.clone(), from: From::Amazon(saved) });
+        }
+    }
+    log::info!(
+        "scan of Amazon's places: books={total} found={} changes={} unreadable={} elapsed_ms={}",
+        scan.preview.found(),
+        scan.preview.changes,
         scan.preview.unreadable,
         started.elapsed().as_millis()
     );
@@ -314,11 +416,11 @@ pub fn import(
             let old = match store.book_checked(&e.id) {
                 Ok(old) => old,
                 Err(err) => {
-                    log::warn!("leaving book {} out of the KOReader import: {err:#}", e.id);
+                    log::warn!("leaving book {} out of the import: {err:#}", e.id);
                     return None;
                 }
             };
-            let state = super::import(&old, &e.sidecar, e.opened).state?;
+            let state = e.from.import(&old)?;
             finishes.extend(Finish::between(&e.id, &old, &state, crate::clock::utc_offset));
             Some((e.id.clone(), state))
         })
@@ -355,11 +457,11 @@ pub fn import(
             |s| (s.library_root_count, s.library_folders, s.library_books),
         );
         if let Err(e) = store.rebuild_home_summary_until(index, counts, &scope, &|| false) {
-            log::warn!("rebuilding Home after the KOReader import: {e:#}");
+            log::warn!("rebuilding Home after the import: {e:#}");
         }
     }
     log::info!(
-        "KOReader import: written={written} of {} highlight_books={highlights_written} of {} records={records_written} books_ms={books_ms} annotations_ms={annotations_ms} error={} elapsed_ms={}",
+        "bulk import: written={written} of {} highlight_books={highlights_written} of {} records={records_written} books_ms={books_ms} annotations_ms={annotations_ms} error={} elapsed_ms={}",
         states.len(),
         scan.annotations.len(),
         error.is_some(),
@@ -468,16 +570,20 @@ impl<K: Copy + PartialEq> Throttle<K> {
 /// shared library worker (if one is running) while it runs so background cover
 /// and fingerprint work does not contend with the scan or import. Dropping it
 /// cancels a scan and waits for the thread, so nothing runs on after the sheet
-/// closes (an import, which can't be cancelled, finishes first).
+/// closes (an import, which can't be cancelled, finishes first). A scan of
+/// Amazon's places ends by itself, after the book it is reading.
 pub struct Job {
     events: Receiver<Event>,
     cancel: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// Dropped without waiting: the thread only reads, and may be in the
+    /// middle of a large book.
+    detached: bool,
 }
 impl Job {
     /// Scans the library as `library.json` has it.
-    pub fn scan(store: Store, open: Option<String>, waker: Waker) -> Self {
-        Self::spawn(store, waker, move |store, tx, cancel| {
+    pub fn scan(origin: Origin, store: Store, open: Option<String>, waker: Waker) -> Self {
+        let mut job = Self::spawn(store, waker, move |store, tx, cancel| {
             let index = store.library();
             let mut throttle = Throttle::new(PROGRESS_EVERY);
             let mut report = |done: usize, total: usize| {
@@ -486,12 +592,19 @@ impl Job {
                 }
             };
             let cancelled = || cancel.load(Ordering::Relaxed);
-            if let Some(scan) =
-                scan(store, &index, &history_path().unwrap_or_default(), open.as_deref(), &cancelled, &mut report)
-            {
+            let open = open.as_deref();
+            let found = match origin {
+                Origin::Koreader => {
+                    scan(store, &index, &history_path().unwrap_or_default(), open, &cancelled, &mut report)
+                }
+                Origin::Amazon => scan_amazon(store, &index, open, &cancelled, &mut report),
+            };
+            if let Some(scan) = found {
                 tx.send(Event::Scanned(Box::new(scan)));
             }
-        })
+        });
+        job.detached = origin == Origin::Amazon;
+        job
     }
     pub fn import(store: Store, scan: Scan, waker: Waker) -> Self {
         Self::spawn(store, waker, move |store, tx, _| {
@@ -520,9 +633,9 @@ impl Job {
                 // The end of the thread: the screen notices it finished.
                 reporter.waker.wake();
             })
-            .map_err(|e| log::error!("starting the KOReader import: {e}"))
+            .map_err(|e| log::error!("starting the import: {e}"))
             .ok();
-        Self { events, cancel, thread }
+        Self { events, cancel, thread, detached: false }
     }
     /// Events so far, oldest first.
     pub fn events(&self) -> Vec<Event> {
@@ -540,7 +653,7 @@ impl Job {
     pub(crate) fn ended_with(event: Event) -> Self {
         let (tx, events) = mpsc::channel();
         tx.send(event).unwrap();
-        Self { events, cancel: Arc::default(), thread: None }
+        Self { events, cancel: Arc::default(), thread: None, detached: false }
     }
     /// True once the thread has ended, or couldn't start.
     pub fn finished(&self) -> bool {
@@ -550,7 +663,9 @@ impl Job {
 impl Drop for Job {
     fn drop(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
-        if let Some(thread) = self.thread.take() {
+        if let Some(thread) = self.thread.take()
+            && !self.detached
+        {
             let _ = thread.join();
         }
     }
@@ -624,6 +739,107 @@ mod tests {
     }
     fn run_import(store: &Store, found: &Scan, index: &LibraryIndex) -> Imported {
         import(store, found, index, &mut |_, _, _| {})
+    }
+
+    /// Places of Amazon's reader: a text, a picture book, and one already
+    /// read further in Verso.
+    #[test]
+    fn amazons_places_import_once_and_verso_s_newer_ones_stay() -> anyhow::Result<()> {
+        use crate::amazon_place::{tests::read_there, text_of};
+        let text = read_there("lamplight.azw3", ".azw3f", "5000", 1000)?;
+        let manga = read_there("manga-kf8.mobi", ".azw3f", "99999999", 1000)?;
+        let older = read_there("lamplight.azw3", ".azw3f", "5000", 1000)?;
+        let newer = read_there("lamplight.azw3", ".azw3f", "5000", 1000)?;
+        let waiting = read_there("lamplight.azw3", ".azw3f", "5000", 1000)?;
+        let open = read_there("lamplight.azw3", ".azw3f", "5000", 1000)?;
+        let broken = read_there("lamplight.azw3", ".azw3f", "5000", 1000)?;
+        std::fs::write(broken.1.with_extension("sdr").join("Book1234.azw3f"), "broken")?;
+        let dir = tempfile::tempdir()?;
+        let (store, mut index) = library(dir.path(), 10);
+        for (i, there) in [&text, &manga, &older, &newer, &open, &broken].into_iter().enumerate() {
+            index.books[i].path = there.1.clone();
+        }
+        // 6: a protected book, 8: an EPUB, 9: never opened in Amazon's reader.
+        index.books[6] = Book { path: text.1.clone(), drm_protected: true, ..index.books[6].clone() };
+        index.books[7].path = waiting.1.clone();
+        index.books[9].path = dir.path().join("lib/9.azw3");
+        // Read on in Verso, once with Amazon's place never answered.
+        store.save_book("2", &verso("/v", 2000))?;
+        let waits = crate::koreader::Seen { modified: 999, position: Position::default() };
+        store.save_book("7", &BookState { amazon_seen: Some(waits), ..verso("/v", 2000) })?;
+        store.save_book("3", &BookState { finished: true, hidden_from_continue: true, ..verso("/v", 500) })?;
+        let all = || [&text, &manga, &older, &newer, &open, &broken, &waiting].map(|there| snapshot(there.0.path()));
+        let before = all();
+
+        let scan = |store: &Store| scan_amazon(store, &index, Some("4"), &|| false, &mut |_, _| {}).unwrap();
+        let found = scan(&store);
+        let expected = Preview {
+            not_started: 2,
+            newer_in_koreader: 1,
+            newer_in_verso: 2,
+            open_skipped: 1,
+            unreadable: 1,
+            unreadable_books: vec![broken.1.clone()],
+            changes: 3,
+            // The picture book is on its last page.
+            finished: 1,
+            ..Preview::default()
+        };
+        assert_eq!(found.preview, expected);
+        assert!(store.book("0").position.0.is_empty(), "nothing written yet");
+
+        // Read on in Verso between the scan and the import: kept.
+        store.save_book("1", &verso("pdf:2", 3000))?;
+        let imported = run_import(&store, &found, &index);
+        assert!(imported.error.is_none());
+        assert_eq!((imported.written, imported.total), (2, 2));
+        let state = store.book("0");
+        assert!(!text_of(&state.position).expect("words to find").text.is_empty());
+        assert!((1..10_000).contains(&state.progress) && state.continues());
+        assert_eq!((state.last_opened, state.page), (1000, 0));
+        assert_eq!(store.book("1").position.0, "pdf:2");
+        assert_eq!(store.book("2").position.0, "/v");
+        assert_eq!(store.book("7").position.0, "/v");
+        let again = store.book("3");
+        assert!(again.finished && !again.hidden_from_continue && text_of(&again.position).is_some());
+        assert!(store.book("4").position.0.is_empty(), "the open book is left out");
+
+        // Again: nothing to do, and opening the book asks nothing.
+        let found = scan(&store);
+        assert_eq!((found.preview.changes, found.preview.up_to_date), (0, 2));
+        let asked = crate::amazon_place::check(&text.1, &state, &|_| panic!("nothing waits"), &|| false)?;
+        assert_eq!(asked, None);
+        assert_eq!(all(), before, "Amazon's files stay as they are");
+
+        // The picture book goes straight to its page.
+        store.save_book("1", &BookState::default())?;
+        run_import(&store, &scan(&store), &index);
+        let state = store.book("1");
+        assert!(crate::document::pdf::parse_position(&state.position).is_some_and(|(page, _)| page > 0));
+        assert_eq!(state.progress, 10_000);
+        assert_eq!((state.finished, state.status_at, state.continues()), (true, 1000, false), "read to the end there");
+
+        // Imported before the end counted as finished: marked now, and only that.
+        let unmarked = BookState { finished: false, status_at: 0, last_opened: 4000, ..state.clone() };
+        store.save_book("1", &unmarked)?;
+        let found = scan(&store);
+        assert_eq!((found.preview.changes, found.preview.finished, found.preview.up_to_date), (1, 1, 3));
+        run_import(&store, &found, &index);
+        let marked = store.book("1");
+        assert_eq!((marked.finished, marked.status_at, marked.last_opened), (true, 1000, 4000));
+        assert_eq!(marked.position, state.position);
+        assert_eq!(scan(&store).preview.changes, 0);
+        // Marked unfinished in Verso: left alone.
+        let mut resumed = state;
+        resumed.mark_finished(false, 5000);
+        store.save_book("1", &resumed)?;
+        assert_eq!(scan(&store).preview.changes, 0);
+        // Even when the place itself is new to Verso.
+        store.save_book("1", &BookState { amazon_seen: None, last_opened: 500, ..resumed })?;
+        let found = scan(&store);
+        assert_eq!((found.preview.changes, found.preview.finished), (1, 0));
+        assert!(scan_amazon(&store, &index, None, &|| true, &mut |_, _| {}).is_none(), "cancelled");
+        Ok(())
     }
 
     #[test]
@@ -962,7 +1178,7 @@ mod tests {
             events.extend(job.events());
             events
         };
-        let job = Job::scan(store.clone(), None, Waker::new(|| {}));
+        let job = Job::scan(Origin::Koreader, store.clone(), None, Waker::new(|| {}));
         let events = wait(&job);
         assert!(matches!(events.first(), Some(Event::Scanning(0, 2))), "{events:?}");
         let Some(Event::Scanned(scan)) = events.into_iter().last() else { panic!("no preview") };
@@ -1089,7 +1305,7 @@ mod tests {
 
         // Scan pauses covers while running and releases them as soon as it finishes.
         let (waker, states) = recording_waker(&worker);
-        let scan_job = Job::scan(store.clone(), None, waker);
+        let scan_job = Job::scan(Origin::Koreader, store.clone(), None, waker);
         let events = wait(&scan_job);
         assert!(!worker.covers_paused(), "released when scan completes, even before Job is dropped");
         {

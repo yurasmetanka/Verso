@@ -1178,7 +1178,12 @@ impl EngineLoop {
             && let Err(e) = book.doc().go_to_position(position)
         {
             log::warn!("{e}");
-            lost = true;
+            if crate::amazon_place::text_of(position).is_some() {
+                let last = book.doc().page_count().saturating_sub(1);
+                book.doc().go_to_page(pdf::page_at_progress(progress, last));
+            } else {
+                lost = true;
+            }
         }
         self.pool = Some(PixelPool::new(pixel_bytes(self.dimensions, self.color)));
         self.doc = Some(book);

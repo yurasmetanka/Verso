@@ -735,6 +735,30 @@ ko-import-unreadable-more =
     }
 ko-import-note-up-to-date = Nothing to import: Verso already has all of it.
 ko-import-note-one-way = Imported one way; KOReader's files aren't changed.
+am-import-title = Import from Amazon’s reader
+am-import-read-failed = Couldn't read Amazon’s reader data.
+am-import-failed = Couldn't import from Amazon’s reader.
+am-import-scanning = Reading Amazon’s reader data…
+am-import-scanning-progress = Reading Amazon’s reader data… { $done } of { $total }
+am-import-done-none = Nothing imported from Amazon’s reader
+am-import-done-progress =
+    { $count ->
+        [one] Imported Amazon’s reader progress for { $count } book
+       *[other] Imported Amazon’s reader progress for { $count } books
+    }
+am-import-empty = No Amazon’s reader progress found.
+am-import-empty-note = Amazon’s reader keeps your place in each KFX, AZW3 and MOBI book you open there. Protected books show their progress without an import.
+am-import-found-progress =
+    { $count ->
+        [one] Amazon’s reader progress found for { $count } book:
+       *[other] Amazon’s reader progress found for { $count } books:
+    }
+am-import-newer =
+    { $count ->
+        [one] { "    " }{ $count } newer in Amazon’s reader
+       *[other] { "    " }{ $count } newer in Amazon’s reader
+    }
+am-import-note = Only your place in each book. Highlights and notes stay in Amazon’s reader.
 
 ## Updates, Rollback & What's New
 
@@ -836,6 +860,8 @@ settings-page-text-files = Text files
 settings-page-interface = Interface
 settings-page-interface-font = Interface font
 settings-page-progress-sync = Progress sync
+settings-page-server-settings = Server settings
+settings-page-import = Import
 settings-page-sync-server = Server
 settings-page-sync-options = Sync options
 settings-page-refresh = Full refresh
@@ -876,7 +902,9 @@ settings-kw-highlights = underline, strikethrough, highlights
 settings-kw-text-files = txt, plain text, readme
 settings-kw-interface = appearance, language, interface
 settings-kw-interface-font = typeface, ui, menus, inter
-settings-kw-progress-sync = sync, bookorbit, koreader, crosspoint, server, kosync, position
+settings-kw-progress-sync = sync, position, koreader, amazon
+settings-kw-import = koreader, amazon, progress, positions, highlights
+settings-kw-server-settings = sync, bookorbit, koreader, crosspoint, server, kosync, position
 settings-kw-sync-server = sync, bookorbit, koreader, crosspoint, kosync, address, login, password, details, title, metadata
 settings-kw-sync-options = sync, open, wake, interval, wi-fi, battery, match
 settings-kw-refresh = ghosting, flash, refresh, e-ink
@@ -905,7 +933,7 @@ settings-what-interface-font = interface font
 settings-what-keyboard-layouts = keyboard layouts
 settings-what-kindle-store = the Kindle Store setting
 settings-what-koreader = KOReader progress
-settings-what-amazon = progress from Amazon’s reader
+settings-what-amazon = sync with Amazon’s reader
 settings-what-language = language
 settings-what-notes-progress = notes out of progress
 settings-what-orientation = orientation
@@ -1155,7 +1183,7 @@ library-folders-count =
        *[other] { $count } folders
     }
 library-amazon-books = Amazon books
-library-amazon-books-note = Books you downloaded from the Kindle store. They open in Amazon’s reader, and Verso comes back when you close them.
+library-amazon-books-note = From the Kindle store. They open in Amazon’s reader.
 library-amazon-opening = Opening in Amazon’s reader…
 library-amazon-failed = Amazon’s reader didn’t open the book.
 library-amazon-restart = Exit Verso and start it again to open Amazon books.
@@ -1178,6 +1206,7 @@ library-covers-stretched = stretched
 library-covers-series = series numbers
 library-covers-formats = formats
 library-koreader-import = KOReader import
+library-amazon-import = Amazon’s reader import
 library-kw-folders = books, location, add folder
 library-kw-text-files = txt, plain text
 library-kw-amazon-books = kindle store, purchased, kindle unlimited, borrowed, drm, protected
@@ -1185,6 +1214,7 @@ library-kw-store-books = kobo, kepub, drm, protected, hidden
 library-kw-home = recent, stats, reading stats
 library-kw-covers = thumbnails, badges, stretch, aspect ratio, margins
 library-kw-koreader = progress, positions, koreader
+library-kw-amazon-import = progress, positions, kindle, amazon
 library-kw-calibre = calibre, wireless device, send to device
 library-reset-stats = Reset reading stats
 library-reset-stats-note = Deletes the reading time, pages and sessions of every book. Finished dates stay.
@@ -1393,14 +1423,11 @@ reading-swap-buttons-note = Each button turns the other way.
 reading-double-tap = Double-tap to turn pages
 reading-double-tap-note = Double-tap the back or the side of the Kindle to go to the next page.
 reading-koreader = Check KOReader progress
-reading-koreader-note = When you open a book, offer KOReader’s newer position.
-reading-amazon = Share the place with Amazon’s reader
-reading-amazon-note = For KFX, AZW3 and MOBI books: offers the newer place from Amazon’s reader, and gives it yours when you close one (not in older MOBI).
+reading-koreader-note = One way: when you open a book, offer KOReader’s newer position.
 reading-kw-sync = bookorbit, server, position
 reading-kw-swap = reverse, keys
 reading-kw-double-tap = tap, back, frame, gesture, next page
 reading-kw-koreader = sync, position, koreader
-reading-kw-amazon = sync, position, progress, kindle, amazon
 highlights-style = Style
 highlights-colour = Colour
 highlights-note-colour = Highlight saves new highlights in this style and colour. Picking a style or colour in a highlight’s details, or by long-pressing Highlight, also changes them here.
@@ -1583,10 +1610,13 @@ sync-note-synced = Synced { $when }.
 sync-note-unreachable = Couldn't reach the server. Tried { $when }.
 sync-note-error = { $error }. Tried { $when }.
 sync-note-idle = Sends positions not sent yet and checks the open book.
+sync-note-off = Server sync is off. Turn it on in Progress sync.
 sync-now = Sync now
-sync-label = Sync
-sync-search = Progress sync
+sync-server-label = Server sync
 sync-off-note = Pick up where you left off on a phone, a web reader or another e-reader, through a BookOrbit or KOReader sync server.
+sync-amazon = Sync with Amazon’s reader
+sync-amazon-note = Both ways: pick up where you left off in either reader.
+sync-kw-amazon = sync, position, progress, kindle, amazon
 sync-check-server = Check the server
 sync-send-position = Send my position
 # The row on Progress sync that opens Sync options; a short form of its title.
@@ -1941,6 +1971,7 @@ setup-page-library = Library
 setup-page-turning = Turning pages
 setup-page-layout = Your page
 setup-page-koreader = From KOReader
+setup-page-amazon = From Amazon’s reader
 setup-page-ready = Ready
 setup-skip = Skip
 setup-back = Back
@@ -1965,6 +1996,7 @@ setup-gesture-bookmark = Tap the top-right corner to bookmark a page.
 setup-updates-every = Every { $hours } hours, only when Wi-Fi is already on.
 setup-ready-rerun = Run setup again: Settings → Help.
 setup-koreader-intro = Bring reading progress, highlights, notes and bookmarks over from KOReader, for every book in your library.
+setup-amazon-intro = Continue your KFX, AZW3 and MOBI books where you stopped in the Kindle’s own reader.
 setup-waiting-library = Waiting for the library scan…
 setup-page-count = { $current } of { $total }
 transfer-stop-title = Stop Wi-Fi transfer?
@@ -2548,8 +2580,8 @@ web-sync-enter-password = Enter the password first.
 web-sync-http-hint = This server isn’t encrypted: your login and positions can be read on the network.
 web-sync-koreader-hint = KOReader’s public server is chosen on the { $device }, so the address isn’t used.
 web-sync-crosspoint-hint = CrossPoint Sync’s hosted server is chosen on the { $device }, so the address isn’t used.
-web-sync-readest-hint = Readest signs in on the { $device }: Settings → Reading → Progress sync.
-web-sync-readest-signed-in-hint = Signed in to Readest. Readest signs in on the { $device }: Settings → Reading → Progress sync; sign out there too.
+web-sync-readest-hint = Readest signs in on the { $device }: Settings → Reading → Progress sync → Server settings.
+web-sync-readest-signed-in-hint = Signed in to Readest. Readest signs in on the { $device }: Settings → Reading → Progress sync → Server settings; sign out there too.
 web-sync-login = Progress sync login
 web-sync-mode-off = Progress sync is off. Turn it on and choose the server on the { $device }: Settings → Reading → Progress sync.
 web-sync-mode-on = Turn sync on or off and choose the server on the { $device }: Settings → Reading → Progress sync.

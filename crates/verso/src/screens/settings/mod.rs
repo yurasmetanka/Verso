@@ -23,6 +23,7 @@ mod display;
 mod drawer;
 mod help;
 mod home_card;
+mod import;
 mod input_panel;
 mod interface;
 mod layout;
@@ -93,6 +94,7 @@ pub enum PageId {
     Interface,
     InterfaceFont,
     ProgressSync,
+    ServerSettings,
     SyncServer,
     ProgressSyncOptions,
     About,
@@ -101,6 +103,7 @@ pub enum PageId {
     CatalogFolder,
     Calibre,
     CalibreFolder,
+    Import,
 }
 
 impl PageId {
@@ -121,7 +124,7 @@ impl PageId {
     /// `PageId` cannot carry (`SettingsScreen::Catalog` /
     /// `CatalogPreset`), so generic walks (search, the turn sweep) never
     /// meet them; the Catalogs list stays searchable instead.
-    pub const ALL: [PageId; 38] = [
+    pub const ALL: [PageId; 40] = [
         Self::Reading,
         Self::Display,
         Self::Library,
@@ -152,6 +155,7 @@ impl PageId {
         Self::Interface,
         Self::InterfaceFont,
         Self::ProgressSync,
+        Self::ServerSettings,
         Self::SyncServer,
         Self::ProgressSyncOptions,
         Self::About,
@@ -160,6 +164,7 @@ impl PageId {
         Self::CatalogFolder,
         Self::Calibre,
         Self::CalibreFolder,
+        Self::Import,
     ];
 
     /// Fixed English page name for logs, screen stacks, and diagnostics.
@@ -200,6 +205,7 @@ impl PageId {
             Self::Interface => "Interface",
             Self::InterfaceFont => "Interface font",
             Self::ProgressSync => "Progress sync",
+            Self::ServerSettings => "Server settings",
             Self::SyncServer => "Server",
             Self::ProgressSyncOptions => "Sync options",
             Self::Refresh => "Full refresh",
@@ -207,6 +213,7 @@ impl PageId {
             Self::CatalogFolder => "Save books to",
             Self::Calibre => "Calibre",
             Self::CalibreFolder => "Send books to",
+            Self::Import => "Import",
         }
     }
 
@@ -247,6 +254,7 @@ impl PageId {
             Self::Interface => "settings-page-interface",
             Self::InterfaceFont => "settings-page-interface-font",
             Self::ProgressSync => "settings-page-progress-sync",
+            Self::ServerSettings => "settings-page-server-settings",
             Self::SyncServer => "settings-page-sync-server",
             Self::ProgressSyncOptions => "settings-page-sync-options",
             Self::Refresh => "settings-page-refresh",
@@ -254,6 +262,7 @@ impl PageId {
             Self::CatalogFolder => "settings-page-catalog-folder",
             Self::Calibre => "settings-page-calibre",
             Self::CalibreFolder => "settings-page-calibre-folder",
+            Self::Import => "settings-page-import",
         };
         l10n.t(key)
     }
@@ -284,14 +293,15 @@ impl PageId {
             | Self::ProgressBars
             | Self::TextFiles
             | Self::CatalogFolder
-            | Self::CalibreFolder => Icon::Folder,
+            | Self::CalibreFolder
+            | Self::Import => Icon::Folder,
             Self::Calibre => Icon::Library,
             Self::Catalogs => Icon::Globe,
             Self::Home | Self::HomeCard => Icon::Home,
             Self::Lookup => Icon::TextSize,
             Self::Wifi => Icon::Wifi,
             Self::Updates => Icon::Refresh,
-            Self::ProgressSync | Self::SyncServer | Self::ProgressSyncOptions => Icon::Sync,
+            Self::ProgressSync | Self::ServerSettings | Self::SyncServer | Self::ProgressSyncOptions => Icon::Sync,
             Self::Help => Icon::Info,
             Self::Advanced => Icon::Settings,
             Self::DarkMode => Icon::Moon,
@@ -320,8 +330,10 @@ impl PageId {
             Self::HomeCard => Some(Self::Home),
             Self::Catalogs | Self::CatalogFolder => Some(Self::Library),
             Self::Calibre => Some(Self::Library),
+            Self::Import => Some(Self::Library),
             Self::CalibreFolder => Some(Self::Calibre),
-            Self::SyncServer | Self::ProgressSyncOptions => Some(Self::ProgressSync),
+            Self::ServerSettings => Some(Self::ProgressSync),
+            Self::SyncServer | Self::ProgressSyncOptions => Some(Self::ServerSettings),
             Self::Text | Self::PageLayout | Self::Pages | Self::TapZones | Self::Highlights | Self::ProgressSync => {
                 Some(Self::Reading)
             }
@@ -379,6 +391,7 @@ impl PageId {
             Self::Interface => "settings-kw-interface",
             Self::InterfaceFont => "settings-kw-interface-font",
             Self::ProgressSync => "settings-kw-progress-sync",
+            Self::ServerSettings => "settings-kw-server-settings",
             Self::SyncServer => "settings-kw-sync-server",
             Self::ProgressSyncOptions => "settings-kw-sync-options",
             Self::About => "settings-kw-about",
@@ -387,6 +400,7 @@ impl PageId {
             Self::CatalogFolder => "settings-kw-catalog-folder",
             Self::Calibre => "settings-kw-calibre",
             Self::CalibreFolder => "settings-kw-calibre-folder",
+            Self::Import => "settings-kw-import",
             Self::Reading | Self::Advanced => return Vec::new(),
         };
         l10n.keywords(key)
@@ -425,6 +439,7 @@ impl PageId {
             Self::Interface => "interface",
             Self::InterfaceFont => "interface-font",
             Self::ProgressSync => "progress-sync",
+            Self::ServerSettings => "server-settings",
             Self::SyncServer => "sync-server",
             Self::ProgressSyncOptions => "sync-options",
             Self::About => "about",
@@ -433,6 +448,7 @@ impl PageId {
             Self::CatalogFolder => "catalog-folder",
             Self::Calibre => "calibre",
             Self::CalibreFolder => "calibre-folder",
+            Self::Import => "import",
         }
     }
 
@@ -476,12 +492,14 @@ impl PageId {
             Self::Interface => interface::summary(&s, l10n),
             Self::InterfaceFont => interface::font_summary(&s),
             Self::ProgressSync => progress_sync::summary(&s, l10n),
+            Self::ServerSettings => progress_sync::server_settings_summary(&s, l10n),
             Self::SyncServer => progress_sync::server_summary(&s, l10n),
             Self::ProgressSyncOptions => progress_sync::options_summary(&s, l10n),
             Self::Refresh => refresh::summary(&s, l10n),
             Self::Catalogs => catalogs::catalogs_summary(store),
             Self::CatalogFolder => catalogs::catalog_folder_summary(store),
             Self::Calibre => calibre::summary(&s, l10n),
+            Self::Import => import::summary(store),
             Self::CalibreFolder => catalogs::calibre_folder_summary(store),
         }
     }
@@ -535,6 +553,7 @@ impl PageId {
             Self::Interface => page!(interface::InterfacePage::new(env.clone())),
             Self::InterfaceFont => Box::new(interface::InterfaceFontScreen::new(t, screen, env.clone())),
             Self::ProgressSync => page!(progress_sync::ProgressSyncPage::new(env.clone())),
+            Self::ServerSettings => page!(progress_sync::ServerSettingsPage::new(env.clone())),
             Self::SyncServer => page!(progress_sync::SyncServerPage::new(screen, env.clone())),
             Self::ProgressSyncOptions => page!(progress_sync::SyncOptionsPage::new(store)),
             Self::Refresh => page!(refresh::RefreshPage::new(store)),
@@ -543,6 +562,7 @@ impl PageId {
                 Box::new(catalogs::CatalogFolderScreen::new(self, t, screen, store, env.library.clone()))
             }
             Self::Calibre => page!(calibre::CalibrePage::new(screen, env.clone())),
+            Self::Import => page!(import::ImportPage::new(env.clone())),
         }
     }
 
@@ -576,11 +596,13 @@ impl PageId {
             Self::TextFiles => text_files::TextFilesPage::new(t, screen, store).sections(),
             Self::Interface => interface::InterfacePage::new(env.clone()).sections(),
             Self::ProgressSync => progress_sync::ProgressSyncPage::new(env.clone()).sections(),
+            Self::ServerSettings => progress_sync::ServerSettingsPage::new(env.clone()).sections(),
             Self::SyncServer => progress_sync::SyncServerPage::new(screen, env.clone()).sections(),
             Self::ProgressSyncOptions => progress_sync::SyncOptionsPage::new(store).sections(),
             Self::Refresh => refresh::RefreshPage::new(store).sections(),
             Self::Catalogs => catalogs::CatalogsPage::new(env.clone()).sections(),
             Self::Calibre => calibre::CalibrePage::new(screen, env.clone()).sections(),
+            Self::Import => import::ImportPage::new(env.clone()).sections(),
             Self::LibraryFolders
             | Self::CatalogFolder
             | Self::CalibreFolder
