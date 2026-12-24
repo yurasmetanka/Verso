@@ -4,6 +4,7 @@
 //! place in a text is saved as its words, and found as the book opens.
 use super::{Found, Place, Saved, TextPlace, look_up, newest, read_place};
 use crate::document::{Position, pdf};
+use crate::koreader::marks_finished;
 use crate::store::BookState;
 use anyhow::Result;
 use std::path::Path;
@@ -11,6 +12,8 @@ use std::path::Path;
 /// What starts a [`Position`] that is words to find: then how many visible
 /// characters come before, `:` and the words.
 const WORDS: &str = "amazon:";
+/// The progress of a place at the book's end, which the library shows as 100%.
+const END: u32 = 10_000;
 
 /// How a place of Amazon's compares with Verso's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,8 +47,15 @@ pub fn has_place(book: &Path) -> bool {
     newest(book).is_ok_and(|file| file.is_some())
 }
 
+/// Whether a known place at the end still has to mark its book finished:
+/// earlier imports only took the place. Not once the book's status
+/// was set in Verso.
+fn awaits_finish(state: &BookState) -> bool {
+    state.progress >= END && state.status_at == 0 && !state.finished && !state.did_not_finish
+}
+
 /// The place Amazon's reader has for a book and how it compares, looked up in
-/// the book only when Verso would take it. None without one.
+/// the book only when Verso may take something from it. None without one.
 pub fn find(book: &Path, state: &BookState, cancelled: &dyn Fn() -> bool) -> Result<Option<(Import, Option<Saved>)>> {
     let Some((path, modified)) = newest(book)? else { return Ok(None) };
     let Some(raw) = read_place(&path)? else { return Ok(None) };
@@ -53,20 +63,39 @@ pub fn find(book: &Path, state: &BookState, cancelled: &dyn Fn() -> bool) -> Res
         found @ (Import::NotStarted | Import::Newer) => {
             Ok(look_up(book, &path, raw, modified, cancelled)?.map(|saved| (found, Some(saved))))
         }
+        Import::Known if awaits_finish(state) => {
+            let saved = look_up(book, &path, raw, modified, cancelled)?;
+            Ok(Some((Import::Known, saved.filter(|saved| progress(saved) >= END))))
+        }
         found => Ok(Some((found, None))),
     }
 }
 
-/// The book's record with the place taken; None when Verso's is as new. The
-/// time is Amazon's, so Continue reading and Recent follow it. A finished
-/// book stays finished.
+fn progress(saved: &Saved) -> u32 {
+    (saved.found.percent.clamp(0.0, 1.0) * f64::from(END)).round() as u32
+}
+
+/// The book's record with the place taken; None when there is nothing to
+/// take. The time is Amazon's, so Continue reading and Recent follow it. A
+/// place at the end marks the book finished then, by KOReader's rule
+/// ([`marks_finished`]); a finished book stays finished.
 pub fn decide(state: &BookState, saved: &Saved) -> Option<BookState> {
-    if !matches!(compare(state, &saved.raw.0, saved.modified), Import::NotStarted | Import::Newer) {
-        return None;
+    let at_end = progress(saved) >= END;
+    let mut next = match compare(state, &saved.raw.0, saved.modified) {
+        Import::NotStarted | Import::Newer => with_place(state, saved),
+        Import::Known if at_end && awaits_finish(state) => state.clone(),
+        Import::Known | Import::Older => return None,
+    };
+    if at_end && marks_finished(state, saved.modified) {
+        next.mark_finished(true, saved.modified);
     }
-    Some(BookState {
+    Some(next)
+}
+
+fn with_place(state: &BookState, saved: &Saved) -> BookState {
+    BookState {
         position: opening(&saved.found),
-        progress: (saved.found.percent.clamp(0.0, 1.0) * 10_000.0).round() as u32,
+        progress: progress(saved),
         // Known once the book is laid out.
         raw_progress: None,
         reading_info: None,
@@ -75,7 +104,7 @@ pub fn decide(state: &BookState, saved: &Saved) -> Option<BookState> {
         hidden_from_continue: false,
         amazon_seen: Some(saved.seen()),
         ..state.clone()
-    })
+    }
 }
 
 /// The position to open at for a place found.
