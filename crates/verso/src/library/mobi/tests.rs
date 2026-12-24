@@ -53,6 +53,16 @@ fn text_length_and_language_sample() -> Result<()> {
     assert!(html.ends_with("<p>It ends here.</p></body></html>"));
     assert_eq!(html.matches("before the café opened — quietly").count(), 120);
 
+    // A record with nothing in it doesn't end the text.
+    let dir = tempfile::tempdir()?;
+    let holed = dir.path().join("book.mobi");
+    let mut book = std::fs::read(&path)?;
+    let third = PDB_HEADER + 2 * PDB_ENTRY;
+    book.copy_within(third + PDB_ENTRY..third + PDB_ENTRY + 4, third);
+    std::fs::write(&holed, book)?;
+    let (whole, holed) = (read(&path)?.length, read(&holed)?.length);
+    assert!(holed > whole / 2 && holed <= whole + 5000, "{holed} of {whole}");
+
     let mut counter = epub::TextCounter::default();
     html.bytes().for_each(|b| counter.feed(b));
     assert_eq!(u64::from(read(&path)?.length), counter.finish());
@@ -66,7 +76,7 @@ fn text_length_and_language_sample() -> Result<()> {
 #[test]
 fn books_crengine_cannot_open_are_refused_with_the_reason() -> Result<()> {
     for name in ["harbour.mobi", "old.prc"] {
-        check(&fixture(name))?;
+        assert!(matches!(open(&fixture(name))?, Opened::Old { .. }));
     }
     let whole = changed(&[]);
     let first_text = be32(&whole, PDB_HEADER + PDB_ENTRY).unwrap() as usize;
@@ -80,7 +90,6 @@ fn books_crengine_cannot_open_are_refused_with_the_reason() -> Result<()> {
     // (what, bytes, message, whether it still lists with its title)
     let cases = [
         ("Mobipocket DRM", changed(&[(12, &[0, 2])]), epub::DRM_MESSAGE, true),
-        ("KF8 only", changed(&[(36, &[0, 0, 0, 8])]), KF8_MESSAGE, true),
         ("KF8 with DRM", changed(&[(12, &[0, 2]), (36, &[0, 0, 0, 8])]), epub::DRM_MESSAGE, true),
         ("HUFF/CDIC", changed(&[(0, &HUFF_CDIC.to_be_bytes())]), HUFF_MESSAGE, true),
         ("a PICS file", changed(&[(24, &513u32.to_be_bytes())]), KIND_MESSAGE, true),
@@ -102,7 +111,7 @@ fn books_crengine_cannot_open_are_refused_with_the_reason() -> Result<()> {
     let path = dir.path().join("book.mobi");
     for (what, bytes, message, listed) in cases {
         std::fs::write(&path, bytes)?;
-        assert_eq!(check(&path).expect_err(what).to_string(), message, "{what}");
+        assert_eq!(open(&path).err().context(what)?.to_string(), message, "{what}");
         let metadata = read(&path);
         assert_eq!(metadata.is_ok(), listed, "{what}");
         if let Ok(m) = metadata {

@@ -559,3 +559,28 @@ fn amazons_reader_is_checked_only_when_the_setting_is_on() {
         remove_store(&name);
     }
 }
+
+#[test]
+fn amazons_reader_is_told_only_after_the_pages_were_turned() {
+    let (_dir, path) = crate::amazon_place::tests::read_there("lamplight.azw3", ".azw3f", "5000", 100).unwrap();
+    for (on, turned) in [(true, true), (true, false), (false, true)] {
+        let name = format!("amazon-told-{on}-{turned}");
+        let (mut r, commands) = test_reader(&name);
+        r.settings.amazon_progress = on;
+        let mut book = crate::library::selection_tests::book(1);
+        book.path = path.clone();
+        r.annotations(book, &BookState { last_opened: 70, ..Default::default() });
+        for number in 0..=usize::from(turned) {
+            r.offer.shown(1, number);
+            r.shown = Some(test_page(1, number));
+        }
+        r.close().unwrap();
+        let sent: Vec<_> = commands.try_iter().collect();
+        let told = sent.iter().position(|c| matches!(c, Command::Leaving(l) if l.page == 1 && l.last_opened == 70));
+        let closed = sent.iter().position(|c| matches!(c, Command::Close)).unwrap();
+        assert_eq!(told.is_some(), on && turned, "{name}");
+        assert!(told.is_none_or(|told| told < closed));
+        drop(r);
+        remove_store(&name);
+    }
+}

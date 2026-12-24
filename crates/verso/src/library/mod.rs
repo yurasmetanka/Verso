@@ -25,6 +25,7 @@ pub mod intake;
 pub mod kfx;
 pub mod language;
 pub mod mobi;
+pub mod package;
 pub mod pdf;
 pub mod previews;
 pub mod search;
@@ -106,7 +107,7 @@ pub struct Metadata {
 }
 impl Metadata {
     /// Bumped when `read_metadata` learns a field or changes parsing.
-    pub const VERSION: u32 = 7;
+    pub const VERSION: u32 = 8;
 }
 
 /// One author of a book.

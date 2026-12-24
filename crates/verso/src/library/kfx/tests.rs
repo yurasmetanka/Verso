@@ -1,6 +1,6 @@
 //! KFX metadata, translation and refusals, on the generated fixtures and
 //! files changed from them.
-use super::translate::{Translation, translate};
+use super::translate::translate;
 use super::*;
 use crate::library::language;
 

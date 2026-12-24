@@ -444,14 +444,17 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   `crengine-sys`. Every reply carries a monotonic `generation` (preserved across
   orientation rebuilds via `RelayoutState::book_generation`) and request ID so
   stale replies are always dropped.
-- **KFX is translated, not parsed by crengine:** `library/kfx` turns the book
-  into an EPUB that exists only in memory (`verso_cre_load_stream`). Raise
+- **KFX and KF8 (AZW3) are translated, not parsed by crengine:** `library/kfx`
+  and `library/mobi/kf8.rs` turn the book into an EPUB that exists only in
+  memory (`library/package.rs`, `verso_cre_load_stream`). Raise that module's
   `TRANSLATION` when the output changes, or saved layouts and new ones disagree.
-  `Book.sdr` can hold parts of a `Book.kfx`, so whatever moves or deletes one
-  handles both (`library/files.rs`).
+  `kf8.rs` says how a KF8 position maps to one in crengine. `Book.sdr` can hold
+  parts of a `Book.kfx`, so whatever moves or deletes one handles both
+  (`library/files.rs`).
 - **No open reads a whole big book:** a `.cr3` is named by the file's size and a
   CRC, which over 4 MB covers only the file's ends (`versoFileCrc`,
-  `Kfx::fingerprint`). Formats without an index there (FB2, TXT) are read whole.
+  `Kfx::fingerprint`) and in a KF8 leaves out the pictures. Formats without an
+  index there (FB2, TXT) are read whole.
 - **Screens vs crengine pages:** the `verso_cre` interface counts screens.
   With two pages in landscape a screen is two crengine pages (the shim's
   `screen_range` spans both), so every page number, range and search slice
@@ -468,11 +471,19 @@ and Verso exits with `EXIT_RESTART` (87) for the launcher to relaunch cleanly.
   which rebuilds every screen, as for the interface font. Decimals reach
   Fluent as text from `format::decimal` (Fluent prints a dot).
 - **Sort keys are built once** per index or sort change (`library::sort::Keys`).
+- **Amazon's place files are changed only when safe** (`amazon_place.rs`): only
+  `lpr` and its time, in a file read whole and in a form Verso knows, after
+  pages were turned, and never over a newer place not yet offered. The engine
+  thread does it on a thread of its own as the book closes, and waits for it at
+  exit. `amazon_seen` is saved before the file, so Verso isn't offered its own
+  place.
 - **Amazon books are names, not files** (`library/amazon.rs`): protected, so
   Verso never opens one. Their paths are under a folder that can't exist, they
   have no `BookFormat`, and the real path (`metadata.amazon`) goes only to the
   launcher (`EXIT_AMAZON_BOOK`), which opens the book in Amazon's reader and
-  starts Verso again when it is closed. New code that handles "every book"
+  starts Verso again when it is closed. On the way there the launcher starts
+  only the services the book needs, and not Home: Verso's last page covers the
+  wait. New code that handles "every book"
   must leave them out if it reads files or writes reading state. Never log a
   title, path or key of one.
 - **Immutable annotations:** editing a note or a highlight's style writes a

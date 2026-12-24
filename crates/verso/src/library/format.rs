@@ -25,8 +25,8 @@ pub enum BookFormat {
     Fb2,
     /// Plain text (`.txt`).
     Text,
-    /// The older Mobipocket format, `.mobi` or `.prc`. `.azw3` (KF8) is listed
-    /// with it: only its picture books open.
+    /// The older Mobipocket format, `.mobi` or `.prc`, and the KF8 that
+    /// followed it, `.azw3`: the same container, and files may hold both.
     Mobi,
     /// Amazon's current format, `.kfx` (not AZW3 or protected `.azw`).
     Kfx,
@@ -73,7 +73,8 @@ pub fn is_store_book_in(path: &Path, store_dir: &Path) -> bool {
             .is_some_and(|name| !name.is_empty() && !name.starts_with('.') && !name.contains('.'))
 }
 
-/// Whether `path` is named as an AZW3, of which only picture books open.
+/// Whether `path` is named as an AZW3, as Amazon names its own, mostly
+/// protected ones.
 pub fn is_azw3(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("azw3"))
 }

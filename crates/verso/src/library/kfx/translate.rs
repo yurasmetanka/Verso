@@ -9,6 +9,7 @@
 //! and any left over is added at the end of the book.
 use super::container::Kfx;
 use super::{DAMAGED_MESSAGE, INCOMPLETE_MESSAGE, sym};
+use crate::library::package::{TocEntry, Translation};
 use crate::library::squash;
 use anyhow::{Context, Result, ensure};
 use boko::export::{GlobalStylePool, escape_xml, generate_css, synthesize_xhtml_document_with_class_list};
@@ -37,22 +38,6 @@ const RIGHT: &str = "\u{1}right";
 const DEFAULT_LINE_HEIGHT: &str = "line-height: 1.2em; ";
 
 type Fields = Vec<(u64, IonValue)>;
-
-/// The book as the files of an EPUB.
-#[derive(Default)]
-pub struct Translation {
-    /// Each has its styles in its head, which crengine saves with the text. A
-    /// linked stylesheet is read again for every new layout, and a book opened
-    /// from its saved layout has none to read.
-    pub chapters: Vec<String>,
-    pub toc: Vec<TocEntry>,
-}
-pub struct TocEntry {
-    pub label: String,
-    /// `c3#1234`, always a chapter there is.
-    pub target: String,
-    pub children: Vec<TocEntry>,
-}
 
 /// The book's text: numbered lists of strings by name.
 #[derive(Default)]

@@ -6,6 +6,8 @@ use anyhow::{Context, Result, ensure};
 
 /// The most read of one record; real ones are under 64 KB.
 const RECORD_LIMIT: u64 = 1024 * 1024;
+/// The most read of a title: thousands of entries may name the same one.
+pub const TITLE_LIMIT: usize = 512;
 /// The most entries kept.
 const ENTRY_LIMIT: usize = 20_000;
 
@@ -26,7 +28,7 @@ impl Entry {
 pub struct Index {
     pub entries: Vec<Entry>,
     /// The title records, each addressed from 64 KB times its place.
-    titles: Vec<Vec<u8>>,
+    pub(super) titles: Vec<Vec<u8>>,
 }
 impl Index {
     pub fn read(mobi: &mut Mobi, record: usize) -> Result<Self> {
@@ -44,7 +46,7 @@ impl Index {
             for n in 0..count {
                 ensure!(entries.len() < ENTRY_LIMIT, DAMAGED_MESSAGE);
                 // After `IDXT`, where each entry starts; one ends where the next does.
-                let at = |n: usize| be16(&data, places.checked_add(4 + 2 * n)?).map(usize::from);
+                let at = |n: usize| be16(data.get(places..)?, 4 + 2 * n).map(usize::from);
                 let end = if n + 1 < count { at(n + 1) } else { Some(places) };
                 let entry = at(n).zip(end).and_then(|(start, end)| data.get(start..end)).context(DAMAGED_MESSAGE)?;
                 entries.push(packing.entry(entry).context(DAMAGED_MESSAGE)?);
@@ -55,11 +57,11 @@ impl Index {
         Ok(Self { entries, titles })
     }
 
-    /// The title at `offset`, with its length before it.
+    /// The title at `offset`, with its length before it; a very long one is cut.
     pub fn title(&self, offset: u32) -> Option<&[u8]> {
         let mut rest = self.titles.get(offset as usize >> 16)?.get(offset as usize & 0xFFFF..)?;
         let length = number(&mut rest)? as usize;
-        rest.get(..length)
+        rest.get(..length).map(|title| &title[..length.min(TITLE_LIMIT)])
     }
 }
 

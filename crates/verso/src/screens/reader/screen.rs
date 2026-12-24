@@ -558,6 +558,9 @@ impl Screen for Reader {
         // Saved first, as at close: the sync thread reads `sync_seen`.
         let saved = self.save_all_and_dictionary(true);
         self.sync_quit();
+        if saved.is_ok() {
+            self.tell_amazon();
+        }
         saved
     }
 }
