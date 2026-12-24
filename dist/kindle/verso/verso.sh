@@ -113,6 +113,7 @@ VISIT_EVENTS="${TMP}/verso-amazon-events"
 OPEN_TIMEOUT="${VERSO_OPEN_TIMEOUT:-20}"
 READING_JOBS="webreader kfxreader kfxview"
 MAIN_APP=com.lab126.KPPMainApp
+HOME_APP=com.lab126.booklet.home
 READER_APP=com.lab126.booklet.reader
 
 # /mnt/us is a FUSE filesystem: run from a copy in /tmp.
@@ -369,9 +370,9 @@ restore_auto_light() {
 # Gives everything back to the Kindle UI and brings up Home. With "book",
 # before visit_book, the note of Verso's own screens stays, for the way back,
 # and only the services the book needs are started: twenty at once held it up
-# for seconds. Verso's last page stays on the screen until the book draws over
-# it, unless Amazon's main app isn't the one in front: the book opens from it.
-# If the book doesn't open, show_home has Home draw over that page.
+# for seconds. Verso's last page stays on the screen (hold_screen) until the
+# book is there. Home is started only if Amazon's main app isn't the one in
+# front: the book opens from it. If the book doesn't open, show_home shows Home.
 restore() {
     # Nothing may interrupt this.
     trap '' INT TERM HUP USR1 USR2
@@ -380,7 +381,14 @@ restore() {
     # The stopper may have ended long ago and its PID gone to another process.
     launcher_alive "${STOPPER}" && kill "${STOPPER}" 2>/dev/null
     log "restoring the Kindle UI"
+    # Asked while awesome is paused, so it comes before anything awesome draws.
+    holder=""
+    if [ "${1:-}" = book ]; then
+        hold_screen &
+        holder=$!
+    fi
     resume_drawing
+    [ -z "${holder}" ] || wait "${holder}"
     restore_page_keys
     restore_auto_light
     # Put back what was on screen before, so there's no flash of our UI
@@ -592,6 +600,22 @@ stop_drawing() {
     done
 }
 
+# Keeps what the screen shows: awesome refreshes the panel only once nothing it
+# waits for is left, and this has it wait for a rotation that doesn't come (its
+# trigger type 8), so Home is drawn without being seen. Apps still draw, and
+# release_screen shows the result. awesome gives up after HOLD_MS by itself, so
+# a killed launcher can't leave the screen stuck; asking again starts that
+# over. Where awesome has no createTrigger, nothing happens and Home shows.
+# Not liglPause: the next app to finish drawing ends that.
+HOLD_MS=12000
+hold_screen() {
+    lipc-set-prop com.lab126.winmgr createTrigger "0:8:7:${HOLD_MS}" >/dev/null 2>&1
+}
+
+release_screen() {
+    lipc-set-prop com.lab126.winmgr clearTrigger 2:waitForRotateStart >/dev/null 2>&1
+}
+
 # Undoes Verso's framebuffer changes and lets the Kindle UI draw again.
 resume_drawing() {
     if [ -f "${SCREENSAVER_MARKER}" ]; then
@@ -707,6 +731,7 @@ end_visit() {
     [ -n "${LISTENER}" ] && kill "${LISTENER}" 2>/dev/null
     if visiting; then
         show_home
+        release_screen
         restore_services
     fi
     visiting && rm -f "${VISIT}" "${REOPEN}" "${AMAZON_FAILED}"
@@ -723,6 +748,8 @@ return_to_verso() {
     # Not while a computer has the storage over USB.
     [ -f "${APP_DIR}/verso.sh" ] || end_visit "Verso's files can't be reached"
     visiting || end_visit "another launch took over"
+    # Until the next launch pauses awesome, which can take seconds.
+    hold_screen
     rm -f "${VISIT}"
     # Still ignored since restore, and the next launch couldn't trap it.
     trap - HUP
@@ -772,6 +799,7 @@ visit_book() {
         done
         [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] || down="${down} Home"
         [ -n "${down}" ] && [ "${i}" -lt 50 ] || break
+        [ $((i % 10)) != 9 ] || hold_screen
         short_wait
         i=$((i + 1))
     done
@@ -795,31 +823,47 @@ visit_book() {
 
     # The result says little: only the reader being in front counts, and Home
     # being out of view, or its events from just before would end the visit.
+    hold_screen
     lipc-set-prop com.lab126.appmgrd startView "READER:1:${REQUEST}" ||
         lipc-set-prop com.lab126.appmgrd start "${REQUEST}" || true
     REQUEST=""
+    held=yes
     i=0
     while app="$(appmgrd activeApp)"; [ "${app}" != "${READER_APP}" ] || at_home; do
-        if [ "${i}" -ge "${OPEN_TIMEOUT}" ]; then
+        waited=$((i / 5))
+        if [ "${waited}" -ge "${OPEN_TIMEOUT}" ]; then
             # A message of Amazon's (a loan that has ended) is for the reader.
             dialogs="$(lipc-get-prop com.lab126.winmgr activeDialogCount 2>/dev/null)"
             case "${dialogs}" in
                 '' | 0) ;;
-                *) end_visit "not open after ${i}s, and the Kindle shows a message" ;;
+                *) end_visit "not open after ${waited}s, and the Kindle shows a message" ;;
             esac
-            [ "${app}" != "${READER_APP}" ] || end_visit "open after ${i}s, but with Home still in view"
-            [ "${app}" = "${MAIN_APP}" ] || end_visit "not open after ${i}s, and another app is in front"
-            at_home || end_visit "not open after ${i}s, and Home isn't in view"
+            [ "${app}" != "${READER_APP}" ] || end_visit "open after ${waited}s, but with Home still in view"
+            [ "${app}" = "${MAIN_APP}" ] || end_visit "not open after ${waited}s, and another app is in front"
+            at_home || end_visit "not open after ${waited}s, and Home isn't in view"
             : >"${AMAZON_FAILED}"
-            return_to_verso "not open after ${i}s"
+            return_to_verso "not open after ${waited}s"
         fi
-        sleep 1
+        if [ "${held}" = yes ] && [ "$(appmgrd activeView)" = READER ]; then
+            # Said up to a second before the reader is in front. From here
+            # awesome itself waits for the reader to draw.
+            release_screen
+            held=no
+        elif [ "${held}" = yes ] && [ $((i % 10)) = 9 ]; then
+            # A message of Amazon's has to be seen.
+            case "$(lipc-get-prop com.lab126.winmgr activeDialogCount 2>/dev/null)" in
+                '' | 0) hold_screen ;;
+                *) release_screen ;;
+            esac
+        fi
+        short_wait
         i=$((i + 1))
     done
     visiting || end_visit "another launch took over"
     echo "$$ ${LISTENER}" >"${VISIT}"
     HOME_SKIPPED=no
-    log "Amazon book: open after ${i}s"
+    release_screen
+    log "Amazon book: open after $((i / 5))s"
     restore_services
 
     # Events are only a reason to look: what is in front now decides, so old
@@ -827,15 +871,32 @@ visit_book() {
     # second before it is in front. Settings, the store, menus, dialogs and
     # sleep are no reason to come back. Events can hold the book's path: never
     # logged.
-    while read -r event <&4; do
+    # Leaving for Home holds the screen, so the book's last page stays until
+    # Verso draws; if it isn't Home after all, it's let go. Not before the wait
+    # for news has once lasted: Home's own start from before the book may still
+    # be told, and would freeze the open book.
+    settled=no
+    while since="$(date +%s)"; read -r event <&4; do
+        [ $(($(date +%s) - since)) -lt 2 ] || settled=yes
         visiting || end_visit "another launch took over"
         case "${event}" in
-            *appActivating*"${MAIN_APP}"*) main_app_arrives || continue ;;
+            *appActivating*"${HOME_APP}"*)
+                # On the way to the main app, which tells next.
+                [ "${settled}" = no ] || hold_screen
+                continue
+                ;;
+            *appActivating*"${MAIN_APP}"*)
+                [ "${settled}" = no ] || hold_screen
+                # Late (5 s, measured, while the services start): it tells
+                # once more, so the screen stays held.
+                main_app_arrives || continue
+                ;;
             *) [ "$(appmgrd activeApp)" = "${MAIN_APP}" ] || continue ;;
         esac
         # Home can be late, and might not announce itself again.
-        at_home || { sleep 1; [ "$(appmgrd activeApp)" = "${MAIN_APP}" ]; } || continue
+        at_home || { sleep 1; [ "$(appmgrd activeApp)" = "${MAIN_APP}" ]; } || { release_screen; continue; }
         at_home && return_to_verso "closed"
+        release_screen
     done
     end_visit "lost track of the Kindle UI"
 }
