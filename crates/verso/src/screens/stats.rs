@@ -1,98 +1,94 @@
-//! Reading Stats: the statistics files summed up for reading, in three tabs
-//! between a top bar and the bottom bar: Overview (a period's totals, the streaks, the daily
-//! goal and a bar chart), Calendar (a month of days shaded by time read — or
-//! by pages, under a page goal — and a day's sessions) and Books (every book
-//! read or finished, and one book's sessions).
+//! Reading Stats: a page for the week, the month, the year, all time and the
+//! books, under tabs that sit on the page right above the bottom bar. A tap
+//! on a day or a book, or a swipe up for the daily goal, opens a panel at the
+//! side of the hand (`panels`).
 //!
 //! Everything is read once, when the screen opens, the day changes under
 //! it, or a screen opened over it (Settings, Wi-Fi transfer) closes
-//! (`stats::aggregate::History`), with the ids that still have a reading
-//! state, on a short-lived thread that wakes the UI when it is done
-//! (`on_background` takes it in): opening shows the tabs over an empty body
-//! until it arrives, and a reload keeps showing the old figures until the
-//! new ones replace them. Switching tabs, periods, months or pages, or
-//! picking a goal, reads nothing from disk. Each change redraws the
-//! whole scene and `FrameDiff` refreshes only what changed, with `Ui`;
-//! nothing here forces a refresh. A goal picked is saved at once — each kind
-//! to its own field, switching kind to `daily_goal_kind` — or, while a
-//! stepper side is held, when it lifts. The Day and Book Stats
-//! sheets take the touches while they are open.
+//! (`stats::aggregate::History`), with how far each book is read, on a
+//! short-lived thread that wakes the UI when it is done (`on_background`
+//! takes it in): opening shows the tabs over an empty page until it arrives,
+//! and a reload keeps showing the old figures until the new ones replace
+//! them. Switching tabs, periods or pages, or picking a goal, reads no
+//! statistics from disk. Covers come later still, from a thread of their own
+//! (`covers`): a page shows at once and its covers fill in.
 //!
-//! A book's Reset button asks first, then resets its statistics on a
-//! short-lived thread (`start_reset`, which Settings uses to reset every
-//! book's) and reads the files again once it is done.
+//! Each change redraws the whole scene and `FrameDiff` refreshes only what
+//! changed; nothing here forces a refresh. A goal picked is saved at once, or,
+//! while − or + is held, when it lifts (`goal`, which Settings uses too).
+//!
+//! A book's Reset asks first, then resets its statistics on a short-lived
+//! thread (`start_reset`, which Settings uses to reset every book's) and
+//! reads the files again once it is done.
 
+mod all_time;
 mod books;
-mod calendar;
-mod overview;
+mod covers;
+mod goal;
+mod month;
+mod page;
+mod panels;
+mod sentence;
+mod shelf;
+mod tabs;
+mod week;
+mod words;
+mod year;
 
-use std::borrow::Cow;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Instant;
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon, TextStyle, Weight};
+use crate::gfx::{HAlign, Icon, StyledParagraph};
 use crate::i18n::L10n;
 use crate::platform::Waker;
 use crate::screens::books::ConfirmDelete;
 use crate::screens::nav::{self, Place};
-use crate::screens::{Action, EventCx, RelayoutState, Screen, format};
+use crate::screens::{Action, EventCx, RelayoutState, Screen};
 use crate::stats::Day;
-use crate::stats::aggregate::{Entry, Filter, History, Period, Span, mins};
+use crate::stats::aggregate::{Filter, History, Period, Span};
 use crate::stats::store::Books;
-use crate::store::{BookStateIds, GoalKind, Store};
-use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK2, INK3, LINE, Theme};
+use crate::store::Store;
+use crate::ui::gesture::{Direction, Gesture};
+use crate::ui::theme::{INK2, INK3, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{BottomBar, Segmented, TopBar};
-use books::BooksTab;
-use calendar::Calendar;
-use overview::{GoalPick, Overview};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Tab {
-    #[default]
-    Overview,
-    Calendar,
-    Books,
-}
-impl Tab {
-    const ALL: [Tab; 3] = [Tab::Overview, Tab::Calendar, Tab::Books];
-    fn labels(l10n: L10n) -> [Cow<'static, str>; 3] {
-        [l10n.t("stats-tab-overview"), l10n.t("stats-tab-calendar"), l10n.t("stats-tab-books")]
-    }
-}
+use crate::ui::widgets::page_header::{Dates, HeaderEvent, PageHeader};
+use crate::ui::widgets::side_panel::Side;
+use crate::ui::widgets::{BottomBar, StatusBar};
+use covers::Covers;
+pub(crate) use goal::{GoalControl, GoalPick};
+use page::{Hit, View};
+use panels::{Do, Kind, Panel};
+use shelf::{Marks, Shelf, read_marks};
+pub use tabs::Tab;
+use tabs::Tabs;
+pub use words::{grouped, long_date, short_mins};
 
 /// What an open Reading Stats screen shows, kept across a turn of the
 /// display.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Resume {
-    pub tab: Tab,
-    pub period: Period,
-    pub goal_picker: bool,
-    /// The Calendar's month, its day picked, and whether that day's sheet
-    /// is open (portrait).
-    pub month: Period,
-    pub day: Option<Day>,
-    pub day_sheet: bool,
-    pub filter: Filter,
-    /// The first book on the Books page shown.
-    pub first_book: usize,
-    /// The book whose Book Stats sheet is open.
-    pub book: Option<String>,
+    tab: Tab,
+    week: Period,
+    month: Period,
+    year: Period,
+    filter: Filter,
+    /// The first book on the page of Books shown.
+    first_book: usize,
+    /// The panel open, its side and its page.
+    panel: Option<(Kind, Side, usize)>,
 }
 
-/// What a read brings: the history, and the ids that have a reading state
-/// (a book deleted in Verso has none).
-type Loaded = (History, BookStateIds);
+/// What a read brings: the history, and how far its books are read.
+type Loaded = (History, Marks);
 
 /// The history being read on its own thread.
 struct Loading {
     rx: Receiver<Loaded>,
     /// The day it was asked for; None while the clock isn't set.
     today: Option<Day>,
-    /// The opening read: there is nothing to show before it, and the
-    /// widgets are built from it. Else a reload under the old figures.
+    /// The opening read: there is nothing to show before it. Else a reload
+    /// under the old figures.
     opening: bool,
     /// What the opening read puts back, after a turn of the display.
     restore: Option<Resume>,
@@ -104,18 +100,30 @@ pub struct StatsScreen {
     /// Called by the reading thread once its history is sent.
     waker: Waker,
     history: History,
+    shelf: Shelf,
+    covers: Covers,
     loading: Option<Loading>,
     /// The day the history was loaded on; None while the clock isn't set.
     today: Option<Day>,
-    top_bar: TopBar,
-    tabs: Segmented,
-    tab: Tab,
-    /// Everything between the tabs and the bottom bar.
-    body: Rect,
+    status: StatusBar,
+    /// When the time in the status bar is due to change.
+    clock_due: Option<Instant>,
+    header: PageHeader,
+    tabs: Tabs,
     nav: BottomBar,
-    overview: Overview,
-    calendar: Calendar,
-    books: BooksTab,
+    /// The page: everything between the title and the tabs.
+    body: Rect,
+    week: Period,
+    month: Period,
+    year: Period,
+    filter: Filter,
+    /// The page of Books, and how many books are on one.
+    page: usize,
+    per_page: usize,
+    goal: GoalControl,
+    panel: Option<Panel>,
+    /// The week's sentence, once it is laid out: it takes several tries.
+    said: Option<(Period, Option<StyledParagraph>)>,
     /// "Reset reading stats?" for a book, by id.
     confirm: Option<ConfirmDelete<String>>,
     /// A reset running on its thread.
@@ -162,6 +170,14 @@ pub(crate) fn reset_ended(resetting: &mut Option<Receiver<anyhow::Result<()>>>, 
     true
 }
 
+/// Saves what `goal` picked, with a toast when it can't.
+pub(crate) fn save_goal(goal: &mut GoalControl, pick: GoalPick, store: &Store, cx: &mut EventCx) {
+    if let Err(e) = goal.save(pick, store) {
+        log::error!("saving the daily reading goal: {e:#}");
+        cx.toast(cx.l10n.t("stats-save-goal-error"), None);
+    }
+}
+
 impl StatsScreen {
     pub fn new(t: &Theme, screen: Rect, store: Store, waker: Waker) -> Self {
         Self::open(t, screen, store, waker, None)
@@ -176,34 +192,116 @@ impl StatsScreen {
     fn open(t: &Theme, screen: Rect, store: Store, waker: Waker, restore: Option<Resume>) -> Self {
         let today = Day::today();
         let l10n = store.l10n();
-        let empty = (History::new(Vec::new(), Books::default(), today), BookStateIds::default());
-        let mut s = Self::with_history_l10n(t, screen, store, waker, empty, today, l10n);
+        let empty = (History::new(Vec::new(), Books::default(), today), Marks::default());
+        let mut s = Self::with_history(t, screen, store, waker, empty, today, l10n);
+        if let Some(resume) = &restore {
+            // Its title is right from the start.
+            s.tabs.open = resume.tab;
+            (s.week, s.month, s.year, s.filter) = (resume.week, resume.month, resume.year, resume.filter);
+        }
         s.start_loading(today, true, restore.clone());
         if s.loading.is_none() {
             // No thread to read in: read here, once.
-            s = Self::load(t, screen, s.store.clone(), s.waker.clone(), today);
-            if let Some(resume) = &restore {
-                s.restore(t, resume);
-            }
+            let loaded = read(&s.store, today);
+            s.opened(loaded, today, restore);
         }
         s
     }
 
-    /// Puts back what a screen showed once its history is here.
-    fn restore(&mut self, t: &Theme, resume: &Resume) {
-        self.set_tab(resume.tab);
-        self.overview.show(resume.period);
-        self.overview.picker = resume.goal_picker;
-        self.calendar.show(resume.month, resume.day);
-        if resume.day_sheet
-            && let Some(day) = resume.day
-        {
-            self.calendar.open_day(t, day, &self.history, self.l10n);
+    fn with_history(
+        t: &Theme,
+        screen: Rect,
+        store: Store,
+        waker: Waker,
+        (history, marks): Loaded,
+        today: Option<Day>,
+        l10n: L10n,
+    ) -> Self {
+        let mut shelf = Shelf::default();
+        shelf.set_marks(marks);
+        let mut s = Self {
+            nav: nav::bar(Place::Stats, &store),
+            goal: GoalControl::new(&store.settings()),
+            covers: Covers::new(&store, waker.clone()),
+            week: history.period(Span::Week),
+            month: history.period(Span::Month),
+            year: history.period(Span::Year),
+            store,
+            l10n,
+            waker,
+            history,
+            shelf,
+            loading: None,
+            today,
+            status: StatusBar::default(),
+            clock_due: None,
+            // Books are few enough to turn through: the count isn't a button.
+            header: PageHeader::new("").without_jump(),
+            tabs: Tabs::default(),
+            body: Rect::default(),
+            filter: Filter::All,
+            page: 0,
+            per_page: 1,
+            panel: None,
+            said: None,
+            confirm: None,
+            resetting: None,
+        };
+        s.sync_library();
+        s.place(t, screen);
+        s
+    }
+
+    fn place(&mut self, t: &Theme, screen: Rect) {
+        self.status.place(screen, t);
+        self.header.place(screen, t);
+        self.nav.place(screen, false, t);
+        self.tabs.place(self.nav.rect(), t);
+        let top = self.header.rect().bottom();
+        self.body = Rect::new(self.header.rect().x, top, self.header.rect().w, self.tabs.rect().y - top);
+        self.per_page = books::Layout::new(t, self.body).len();
+    }
+
+    /// The first history is here: shows it, as `restore` says.
+    fn opened(&mut self, (history, marks): Loaded, today: Option<Day>, restore: Option<Resume>) {
+        self.history = history;
+        self.shelf.set_marks(marks);
+        self.today = today;
+        (self.week, self.month) = (self.history.period(Span::Week), self.history.period(Span::Month));
+        self.year = self.history.period(Span::Year);
+        self.said = None;
+        if let Some(resume) = restore {
+            self.restore(resume);
         }
-        self.books.set_filter(resume.filter, &self.history);
-        self.books.show_first(resume.first_book, &self.history);
-        if let Some(id) = &resume.book {
-            self.books.open_book(t, id, &self.history, self.l10n);
+    }
+
+    /// Puts back what a screen showed once its history is here.
+    fn restore(&mut self, resume: Resume) {
+        self.tabs.open = resume.tab;
+        (self.week, self.month, self.year) = (resume.week, resume.month, resume.year);
+        self.filter = resume.filter;
+        self.page = resume.first_book / self.per_page;
+        self.panel = resume.panel.filter(|(kind, ..)| self.exists(kind)).map(|(kind, side, page)| {
+            let mut panel = Panel::new(kind, side);
+            panel.page = page;
+            panel
+        });
+    }
+
+    /// Whether there is anything for a panel to show.
+    fn exists(&self, kind: &Kind) -> bool {
+        match kind {
+            Kind::Day(day) => self.history.totals_on(*day).secs > 0,
+            Kind::Book(id) => self.history.book(id).is_some(),
+            Kind::Goal | Kind::Filter => true,
+        }
+    }
+
+    /// Takes in the library as it is now, when a page that opened this one,
+    /// or anything else, still runs its worker.
+    fn sync_library(&mut self) {
+        if let Some(library) = self.store.running_library_worker().and_then(|w| w.current_nowait()) {
+            self.shelf.set_library(Some(library));
         }
     }
 
@@ -229,7 +327,7 @@ impl StatsScreen {
 
     /// Takes the history in from its thread, waiting for it when `block`
     /// (tests). Whether the screen changed.
-    fn poll(&mut self, t: &Theme, screen: Rect, block: bool) -> bool {
+    fn poll(&mut self, block: bool) -> bool {
         let Some(loading) = &self.loading else { return false };
         let received = match block {
             true => loading.rx.recv().map_err(|_| TryRecvError::Disconnected),
@@ -238,13 +336,9 @@ impl StatsScreen {
         match received {
             Ok(loaded) => {
                 let Some(loading) = self.loading.take() else { return false };
+                self.sync_library();
                 if loading.opening {
-                    let (store, waker, l10n) = (self.store.clone(), self.waker.clone(), self.l10n);
-                    let fresh = Self::with_history_l10n(t, screen, store, waker, loaded, loading.today, l10n);
-                    *self = fresh;
-                    if let Some(resume) = &loading.restore {
-                        self.restore(t, resume);
-                    }
+                    self.opened(loaded, loading.today, loading.restore);
                 } else {
                     self.reloaded(loaded, loading.today);
                 }
@@ -260,95 +354,16 @@ impl StatsScreen {
         }
     }
 
-    fn with_history(t: &Theme, screen: Rect, store: Store, waker: Waker, loaded: Loaded, today: Option<Day>) -> Self {
-        let l10n = store.l10n();
-        Self::with_history_l10n(t, screen, store, waker, loaded, today, l10n)
-    }
-
-    fn with_history_l10n(
-        t: &Theme,
-        screen: Rect,
-        store: Store,
-        waker: Waker,
-        loaded: Loaded,
-        today: Option<Day>,
-        l10n: L10n,
-    ) -> Self {
-        let (history, kept) = loaded;
-        let settings = store.settings();
-        let group_by_book = settings.stats_group_by_book;
-        let tab_labels = Tab::labels(l10n);
-        let tab_refs = tab_labels.each_ref().map(Cow::as_ref);
-        let mut s = Self {
-            nav: nav::bar(Place::Stats, &store),
-            overview: Overview::new(t, history.period(Span::Week), &settings, l10n),
-            calendar: Calendar::new(history.period(Span::Month), group_by_book),
-            books: BooksTab::new(kept, l10n),
-            store,
-            l10n,
-            waker,
-            history,
-            loading: None,
-            today,
-            top_bar: TopBar::new(l10n.t("stats-title"), true),
-            tabs: Segmented::texts(&tab_refs, 0),
-            tab: Tab::Overview,
-            body: Rect::default(),
-            confirm: None,
-            resetting: None,
-        };
-        s.place(t, screen);
-        s.books.set_filter(Filter::All, &s.history);
-        s
-    }
-
-    /// Read in on the spot: the opening read without a thread, and tests.
-    fn load(t: &Theme, screen: Rect, store: Store, waker: Waker, today: Option<Day>) -> Self {
-        let loaded = read(&store, today);
-        Self::with_history(t, screen, store, waker, loaded, today)
-    }
-
+    /// Read in on the spot, for tests.
     #[cfg(test)]
     fn load_l10n(t: &Theme, screen: Rect, store: Store, waker: Waker, today: Option<Day>, l10n: L10n) -> Self {
         let loaded = read(&store, today);
-        Self::with_history_l10n(t, screen, store, waker, loaded, today, l10n)
+        Self::with_history(t, screen, store, waker, loaded, today, l10n)
     }
 
     /// Still waiting for the first read: nothing to show yet.
     fn opening(&self) -> bool {
         self.loading.as_ref().is_some_and(|l| l.opening)
-    }
-
-    fn place(&mut self, t: &Theme, screen: Rect) {
-        let compact = compact(t, screen);
-        let tabs_h = t.mm(if compact { 7.8 } else { 8.5 });
-        // A 6" or a turned screen has no room for a title above the bottom
-        // bar: the tabs go on its line, beside Back.
-        let titled = !compact && screen.w < screen.h;
-        self.top_bar.title = if titled { self.l10n.t("stats-title").into_owned() } else { String::new() };
-        self.top_bar.border = titled;
-        let tabs = if titled {
-            self.top_bar.place(screen, t);
-            Rect::new(screen.x + t.margin, t.top_bar + t.mm(2.6), screen.w - 2 * t.margin, tabs_h)
-        } else {
-            let (x, y) = (screen.x + t.margin + t.target, screen.y + t.mm(1.2));
-            // Back is in the middle of its bar, which starts above the screen.
-            self.top_bar.place(screen.moved(0, t.mm(1.2) + tabs_h / 2 - t.top_bar / 2), t);
-            Rect::new(x, y, screen.right() - t.margin - x, tabs_h)
-        };
-        self.tabs.place(tabs);
-        let body_y = tabs.bottom() + t.mm(if compact { 1.8 } else { 2.6 });
-        self.nav.place(screen, false, t);
-        let (x, w) = (screen.x + t.margin, screen.w - 2 * t.margin);
-        self.body = Rect::new(x, body_y, w, self.nav.rect().y - t.mm(2.0) - body_y);
-        self.overview.place(t, self.body, screen);
-        self.calendar.place(t, self.body, screen);
-        self.books.place(t, self.body, screen);
-    }
-
-    fn set_tab(&mut self, tab: Tab) {
-        self.tab = tab;
-        self.tabs.selected = Tab::ALL.iter().position(|&t| t == tab).unwrap_or(0);
     }
 
     /// Asks for the files again. Not while the opening read is still out:
@@ -361,41 +376,125 @@ impl StatsScreen {
 
     /// The files read again, keeping what each tab shows; after midnight,
     /// back to the current periods: "today" moved.
-    fn reloaded(&mut self, (history, kept): Loaded, today: Option<Day>) {
+    fn reloaded(&mut self, (history, marks): Loaded, today: Option<Day>) {
         self.history = history;
+        self.shelf.set_marks(marks);
+        self.said = None;
         nav::reload_stats(&mut self.nav, &self.store);
-        let settings = self.store.settings();
-        self.overview.set_goal(&settings, self.l10n);
-        self.calendar.sync_group_by_book(settings.stats_group_by_book);
+        self.goal.reload(&self.store.settings());
         if today != self.today {
             self.today = today;
-            self.overview.show(self.history.period(self.overview.period.span));
-            self.calendar.show(self.history.period(Span::Month), None);
-            self.books.set_filter(self.books.filter, &self.history);
+            self.week = self.history.period(Span::Week);
+            self.month = self.history.period(Span::Month);
+            self.year = self.history.period(Span::Year);
+            if self.panel.as_ref().is_some_and(|p| p.day().is_some()) {
+                self.panel = None;
+            }
         }
-        self.books.reload(&self.history, kept);
+        if self.panel.as_ref().is_some_and(|p| !self.exists(&p.kind)) {
+            self.panel = None;
+        }
     }
 
-    fn save_goal(&mut self, pick: GoalPick, cx: &mut EventCx) {
-        // Each kind saves only its own field; switching kind saves the kind.
-        let saved = match pick {
-            GoalPick::Kind(kind) => self.store.update_settings(|s| s.daily_goal_kind = kind),
-            GoalPick::Value(value) => match self.overview.kind() {
-                GoalKind::Time => self.store.update_settings(|s| s.daily_reading_goal_mins = value),
-                GoalKind::Pages => self.store.update_settings(|s| s.daily_reading_goal_pages = value),
-            },
-        };
-        if let Err(e) = saved {
-            log::error!("saving the daily reading goal: {e:#}");
-            cx.toast(cx.l10n.t("stats-save-goal-error"), None);
+    /// The side of the hand holding the device.
+    fn hand(&self) -> Side {
+        Side::of_hand(self.store.settings().tap_zones)
+    }
+
+    fn view(&self) -> View<'_> {
+        View {
+            history: &self.history,
+            shelf: &self.shelf,
+            goal: self.goal.goal(),
+            filter: self.filter,
+            body: self.body,
+            day: self.panel.as_ref().and_then(Panel::day),
+            book: self.panel.as_ref().and_then(Panel::book),
         }
-        nav::reload_stats(&mut self.nav, &self.store);
+    }
+
+    /// The period the open tab shows, if it shows one of several.
+    fn period(&self) -> Option<Period> {
+        match self.tabs.open {
+            Tab::Week => Some(self.week),
+            Tab::Month => Some(self.month),
+            Tab::Year => Some(self.year),
+            Tab::AllTime | Tab::Books => None,
+        }
+    }
+
+    fn show_period(&mut self, period: Period) {
+        match period.span {
+            Span::Week => self.week = period,
+            Span::Month => self.month = period,
+            Span::Year => self.year = period,
+            Span::AllTime => {}
+        }
+    }
+
+    /// To the period, or the page of Books, before or after.
+    fn step(&mut self, later: bool) {
+        if let Some(period) = self.period() {
+            if let Some(next) = self.history.step(period, later) {
+                self.show_period(next);
+            }
+        } else if self.tabs.open == Tab::Books {
+            let pages = self.book_pages();
+            self.page = if later { (self.page + 1).min(pages - 1) } else { self.page.saturating_sub(1) };
+        }
+    }
+
+    fn book_pages(&self) -> usize {
+        self.history.books(self.filter).len().div_ceil(self.per_page).max(1)
+    }
+
+    /// The title and what is beside it, for what shows now.
+    fn sync_header(&mut self) {
+        let (l10n, opening) = (self.l10n, self.opening());
+        let header = &mut self.header;
+        (header.menu, header.dates, header.page, header.pages) = (false, None, 0, 1);
+        if self.history.is_empty() && !opening {
+            header.title = l10n.t("stats-title").into_owned();
+            return;
+        }
+        let today = self.history.today();
+        if let Some(period) = self.period() {
+            let year = period.first.year().to_string();
+            let (title, label) = match period.span {
+                Span::Week => {
+                    let n = ((today.monday().0 - period.first.0) / 7) as i32;
+                    (
+                        page::ago(n, ["stats-week-this", "stats-week-last", "stats-weeks-ago"], l10n),
+                        words::week_dates(period, l10n),
+                    )
+                }
+                Span::Month => (words::month_name(period, l10n), year),
+                _ => {
+                    let n = today.year() - period.first.year();
+                    (page::ago(n, ["stats-year-this", "stats-year-last", "stats-years-ago"], l10n), year)
+                }
+            };
+            let goes = |later| self.history.step(period, later).is_some();
+            self.header.dates = Some(Dates { label, earlier: goes(false), later: goes(true) });
+            self.header.title = title;
+            return;
+        }
+        if self.tabs.open == Tab::AllTime {
+            self.header.title = Tab::AllTime.name(l10n).into_owned();
+            return;
+        }
+        let pages = self.book_pages();
+        self.page = self.page.min(pages - 1);
+        let title = if self.filter == Filter::All { "browse-all-books" } else { "stats-filter-finished" };
+        let header = &mut self.header;
+        (header.title, header.menu) = (l10n.t(title).into_owned(), true);
+        (header.page, header.pages) = (self.page, pages);
     }
 
     /// Asks before resetting the statistics of book `id`.
     fn ask_reset(&mut self, id: String, cx: &mut EventCx) {
         let Some(book) = self.history.book(&id) else { return };
-        let name = books::title(book, cx.l10n).into_owned();
+        let name = words::title(book, cx.l10n);
         let message = cx.l10n.fmt("stats-reset-book-message", &[("title", crate::gfx::isolate_bidi(&name).into())]);
         self.confirm = Some(ConfirmDelete::with_action(
             cx.theme,
@@ -409,17 +508,48 @@ impl StatsScreen {
         ));
     }
 
-    fn save_group_by_book(&mut self, grouped: bool, cx: &mut EventCx) {
-        if let Err(e) = self.store.update_settings(|s| s.stats_group_by_book = grouped) {
-            log::error!("saving stats_group_by_book: {e:#}");
-            cx.toast(cx.l10n.t("stats-save-setting-error"), None);
+    fn draw_page(&mut self, cx: &mut DrawCx) {
+        if self.tabs.open == Tab::Week && self.said.as_ref().is_none_or(|(week, _)| *week != self.week) {
+            let said = week::sentence(cx.text, cx.theme, &self.view(), self.week, cx.l10n);
+            self.said = Some((self.week, said));
         }
+        // Apart from `self`, which the covers and the panel change.
+        let (covers, goal) = (&mut self.covers, self.goal.goal());
+        let (day, book) = self.panel.as_ref().map_or((None, None), |p| (p.day(), p.book().map(str::to_owned)));
+        let view = View {
+            history: &self.history,
+            shelf: &self.shelf,
+            goal,
+            filter: self.filter,
+            body: self.body,
+            day,
+            book: book.as_deref(),
+        };
+        covers.begin();
+        match self.tabs.open {
+            Tab::Week => {
+                let said = self.said.as_ref().and_then(|(_, said)| said.as_ref());
+                week::draw(cx, &view, covers, self.week, said);
+            }
+            Tab::Month => month::draw(cx, &view, covers, self.month),
+            Tab::Year => year::draw(cx, &view, covers, self.year),
+            Tab::AllTime => all_time::draw(cx, &view),
+            Tab::Books => books::draw(cx, &view, covers, self.page),
+        }
+        self.tabs.draw(cx);
+        if let Some(panel) = &mut self.panel {
+            let top = self.status.rect().bottom();
+            let nav = self.nav.rect();
+            let page = Rect::new(nav.x, top, nav.w, nav.y - top);
+            panel.draw(cx, &view, covers, &mut self.goal, page);
+        }
+        covers.finish();
     }
 }
 
 impl Screen for StatsScreen {
     fn allows_top_drawer(&self) -> bool {
-        true
+        self.panel.is_none() && self.confirm.is_none()
     }
 
     fn can_auto_turn(&self) -> bool {
@@ -427,35 +557,38 @@ impl Screen for StatsScreen {
     }
 
     fn relayout_state(&self, state: &mut RelayoutState) {
+        // Turned again before the history came: what it was to put back.
+        if let Some(Loading { opening: true, restore: Some(resume), .. }) = &self.loading {
+            state.in_stats = Some(resume.clone());
+            return;
+        }
         state.in_stats = Some(Resume {
-            tab: self.tab,
-            period: self.overview.period,
-            goal_picker: self.overview.picker,
-            month: self.calendar.month,
-            day: self.calendar.selected,
-            day_sheet: self.calendar.sheet.is_some(),
-            filter: self.books.filter,
-            first_book: self.books.first_shown(),
-            book: self.books.sheet.as_ref().map(|s| s.id.clone()),
+            tab: self.tabs.open,
+            week: self.week,
+            month: self.month,
+            year: self.year,
+            filter: self.filter,
+            first_book: self.first_book(),
+            panel: self.panel.as_ref().map(|p| (p.kind.clone(), p.side, p.page)),
         });
     }
 
     fn draw(&mut self, cx: &mut DrawCx) {
-        self.top_bar.draw(cx);
-        self.tabs.draw(cx);
+        self.sync_header();
+        self.status.time = nav::clock(&self.store);
+        self.clock_due = Some(nav::next_minute(Instant::now()));
+        self.status.draw(cx);
+        self.header.draw(cx);
         self.nav.draw(cx);
         if self.opening() {
+            self.tabs.draw(cx);
             return;
         }
         if self.history.is_empty() {
-            draw_empty(cx, self.body);
+            draw_empty(cx, Rect { h: self.nav.rect().y - self.body.y, ..self.body });
             return;
         }
-        match self.tab {
-            Tab::Overview => self.overview.draw(cx, &self.history),
-            Tab::Calendar => self.calendar.draw(cx, &self.history, self.overview.goal()),
-            Tab::Books => self.books.draw(cx, &self.history),
-        }
+        self.draw_page(cx);
         if let Some(confirm) = &self.confirm {
             confirm.draw(cx);
         }
@@ -474,44 +607,53 @@ impl Screen for StatsScreen {
         if self.history.is_empty() || self.opening() || self.confirm.is_some() {
             return Action::None;
         }
-        let moved = match self.tab {
-            Tab::Overview => false,
-            Tab::Calendar => self.calendar.on_key(key, &self.history),
-            Tab::Books => self.books.on_key(key),
-        };
-        if moved {
-            cx.redraw();
+        let later = key.step() > 0;
+        match &mut self.panel {
+            Some(panel) => {
+                panel.turn(key.step());
+            }
+            None => self.step(later),
         }
+        cx.redraw();
         Action::None
     }
 
     fn deadline(&self) -> Option<Instant> {
-        self.overview.deadline()
+        self.goal.deadline().into_iter().chain(self.clock_due).min()
     }
 
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
-        if self.overview.on_tick(cx.now, cx.l10n) {
+        if self.goal.on_tick(cx.now) {
+            cx.redraw();
+        }
+        if self.clock_due.is_some_and(|at| cx.now >= at) {
+            self.clock_due = None;
             cx.redraw();
         }
         Action::None
     }
 
-    /// The reading thread woke the UI: its history may be here.
+    /// The reading thread woke the UI, or the one that decodes covers.
     fn on_background(&mut self, cx: &mut EventCx) {
         if reset_ended(&mut self.resetting, cx) {
             self.reload();
         }
-        if self.poll(cx.theme, cx.screen, false) {
+        if !self.shelf.has_library() {
+            self.sync_library();
+        }
+        let covers = self.covers.arrived();
+        if self.poll(false) || covers {
             cx.redraw();
         }
     }
 
     fn busy(&self) -> bool {
-        self.loading.is_some() || self.resetting.is_some()
+        self.loading.is_some() || self.resetting.is_some() || self.covers.busy()
     }
 
-    fn on_wake(&mut self, _now: std::time::Instant) {
+    fn on_wake(&mut self, _now: Instant) {
         nav::reload_stats(&mut self.nav, &self.store);
+        self.clock_due = Some(Instant::now());
         if Day::today() != self.today {
             self.reload();
         }
@@ -521,51 +663,35 @@ impl Screen for StatsScreen {
     /// deleted) may have changed what it shows.
     fn on_return(&mut self, cx: &mut EventCx) {
         // A read that finished under the screen on top woke only that one.
-        self.poll(cx.theme, cx.screen, false);
+        self.poll(false);
+        self.sync_library();
         self.reload();
         cx.redraw();
     }
 }
 
 impl StatsScreen {
-    /// What shows pressed or open: the back arrow, the bottom bar, the tabs, the reset
-    /// confirmation and each tab's controls.
-    #[allow(clippy::type_complexity)]
-    fn visual_state(
-        &self,
-    ) -> (
-        bool,
-        Option<usize>,
-        usize,
-        Option<([bool; 3], bool)>,
-        (usize, bool, bool, bool, usize, Option<crate::ui::widgets::Step>, bool, bool),
-        (bool, bool, bool, (usize, usize, bool, bool, bool), Option<(bool, bool, (usize, usize, bool, bool, bool))>),
+    fn first_book(&self) -> usize {
+        self.page * self.per_page
+    }
+
+    /// What shows pressed or open.
+    fn visual_state(&self) -> impl PartialEq + use<> {
         (
-            usize,
-            (usize, usize, bool, bool, bool),
-            Option<usize>,
-            bool,
-            Option<(bool, (usize, usize, bool, bool, bool), bool)>,
-        ),
-    ) {
-        (
-            self.top_bar.is_pressed(),
-            self.nav.pressed(),
-            self.tabs.visual_state(),
+            (self.header.pressed(), self.nav.pressed(), self.tabs.pressed(), self.tabs.open),
+            (self.week, self.month, self.year, self.filter, self.page),
+            (self.goal.kind, self.goal.value(), self.goal.steps.pressed()),
+            self.panel.as_ref().map(|p| (p.kind.clone(), p.page, p.pressed())),
             self.confirm.as_ref().map(|c| c.visual_state()),
-            self.overview.visual_state(),
-            self.calendar.visual_state(),
-            self.books.visual_state(),
         )
     }
 
     fn gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
-        let empty = self.history.is_empty() || self.opening();
         if let Some(confirm) = &mut self.confirm {
             match confirm.on_gesture(&g) {
                 Some(true) => {
                     let id = self.confirm.take().map(|c| c.target);
-                    self.books.sheet = None;
+                    self.panel = None;
                     self.resetting = start_reset(&self.store, id, &self.waker);
                 }
                 Some(false) => self.confirm = None,
@@ -573,64 +699,141 @@ impl StatsScreen {
             }
             return Action::None;
         }
-        // An open sheet takes every touch.
-        match self.tab {
-            Tab::Calendar if self.calendar.sheet.is_some() => {
-                if let Some(grouped) = self.calendar.on_gesture(&g, cx.theme, &self.history, cx.l10n) {
-                    self.save_group_by_book(grouped, cx);
-                }
-                return Action::None;
-            }
-            Tab::Books if self.books.sheet.is_some() => {
-                if let Some(id) = self.books.on_gesture(&g, cx.theme, &self.history, cx.l10n) {
-                    self.ask_reset(id, cx);
-                }
-                return Action::None;
-            }
-            _ => {}
-        }
-        if self.top_bar.on_gesture(&g) {
-            return Action::Pop;
-        }
+        // The bars stay in use beside a panel.
         if let Some(i) = self.nav.on_gesture(&g) {
             return match Place::ALL[i] {
-                Place::Stats => Action::None,
+                Place::Stats => {
+                    self.panel = None;
+                    Action::None
+                }
                 place => Action::OpenPlace(place),
             };
         }
-        // The tap that picks a tab is only that.
-        if let Some(i) = self.tabs.on_gesture(&g) {
-            self.tab = Tab::ALL[i];
+        if self.status.on_gesture(&g) {
+            return Action::OpenTopDrawer;
+        }
+        if let Some(panel) = &mut self.panel {
+            return match panel.on_gesture(&g, &mut self.goal, cx.now) {
+                Some(what) => self.panel_asked(what, cx),
+                None => Action::None,
+            };
+        }
+        let opening = self.opening();
+        if self.history.is_empty() && !opening {
             return Action::None;
         }
-        match self.tab {
-            _ if empty => {}
-            Tab::Overview => {
-                if let Some(pick) = self.overview.on_gesture(&g, &self.history, cx.l10n) {
-                    self.save_goal(pick, cx);
+        // The tap that picks a tab is only that.
+        if let Some(tab) = self.tabs.on_gesture(&g) {
+            self.tabs.open = tab;
+            return Action::None;
+        }
+        if opening {
+            return Action::None;
+        }
+        match self.header.on_gesture(&g, cx.theme) {
+            Some(HeaderEvent::Title) => {
+                self.panel = Some(Panel::new(Kind::Filter, self.hand()));
+                return Action::None;
+            }
+            Some(HeaderEvent::Changed(page)) => {
+                self.page = page;
+                return Action::None;
+            }
+            Some(HeaderEvent::Step { later }) => {
+                self.step(later);
+                return Action::None;
+            }
+            Some(HeaderEvent::Jump) | None => {}
+        }
+        match g {
+            Gesture::Swipe { dir: Direction::Up, from, .. } => {
+                let side = self.hand().for_swipe(from, cx.screen);
+                self.panel = Some(Panel::new(Kind::Goal, side).opened_by_swipe(cx.now));
+            }
+            Gesture::Swipe { dir: Direction::Left, .. } => self.step(true),
+            Gesture::Swipe { dir: Direction::Right, .. } => self.step(false),
+            Gesture::Tap(p) => {
+                let view = self.view();
+                let targets = match self.tabs.open {
+                    Tab::Week => week::targets(cx.theme, &view, self.week),
+                    Tab::Month => month::targets(cx.theme, &view, self.month),
+                    Tab::Year => year::targets(cx.theme, &view, self.year),
+                    Tab::AllTime => all_time::targets(cx.theme, &view),
+                    Tab::Books => books::targets(cx.theme, &view, self.page),
+                };
+                if let Some(hit) = page::hit(targets, p) {
+                    self.hit(hit);
                 }
             }
-            Tab::Calendar => {
-                if let Some(grouped) = self.calendar.on_gesture(&g, cx.theme, &self.history, cx.l10n) {
-                    self.save_group_by_book(grouped, cx);
+            _ => {}
+        }
+        Action::None
+    }
+
+    /// Opens what was tapped on a page.
+    fn hit(&mut self, hit: Hit) {
+        match hit {
+            Hit::Day(day) => self.panel = Some(Panel::new(Kind::Day(day), self.hand())),
+            Hit::Book(id) => self.panel = Some(Panel::new(Kind::Book(id), self.hand())),
+            Hit::Month(day) => {
+                self.month = self.history.around(Span::Month, day);
+                self.tabs.open = Tab::Month;
+            }
+            Hit::Year(day) => {
+                self.year = self.history.around(Span::Year, day);
+                self.tabs.open = Tab::Year;
+            }
+            Hit::Finished => {
+                (self.filter, self.page) = (Filter::Finished, 0);
+                self.tabs.open = Tab::Books;
+            }
+        }
+    }
+
+    fn panel_asked(&mut self, what: Do, cx: &mut EventCx) -> Action {
+        match what {
+            Do::Close => self.panel = None,
+            Do::Show(id) => {
+                let side = self.panel.as_ref().map_or_else(|| self.hand(), |p| p.side);
+                self.panel = Some(Panel::new(Kind::Book(id), side));
+            }
+            Do::List(filter) => {
+                if self.filter != filter {
+                    (self.filter, self.page) = (filter, 0);
+                }
+                self.panel = None;
+            }
+            Do::Save(pick) => {
+                let pick = match pick {
+                    GoalPick::Kind(kind) => self.goal.choose(kind),
+                    GoalPick::Value => Some(pick),
+                };
+                if let Some(pick) = pick {
+                    save_goal(&mut self.goal, pick, &self.store, cx);
+                    nav::reload_stats(&mut self.nav, &self.store);
                 }
             }
-            Tab::Books => {
-                self.books.on_gesture(&g, cx.theme, &self.history, cx.l10n);
+            Do::Open => {
+                let book = self.panel.as_ref().and_then(Panel::book).and_then(|id| self.shelf.openable(id));
+                if let Some(book) = book {
+                    return Action::OpenBook(Box::new(book.clone()));
+                }
+            }
+            Do::Reset => {
+                if let Some(id) = self.panel.as_ref().and_then(Panel::book).map(str::to_owned) {
+                    self.ask_reset(id, cx);
+                }
             }
         }
         Action::None
     }
 }
 
-/// The history and the ids with a reading state, from disk.
+/// The history and how far its books are read, from disk.
 fn read(store: &Store, today: Option<Day>) -> Loaded {
-    (History::load(&store.root(), today), store.saved_book_ids())
-}
-
-/// A 6" screen in either orientation: tighter spacing and type.
-fn compact(t: &Theme, screen: Rect) -> bool {
-    screen.w < t.mm(100.0) || screen.h < t.mm(100.0)
+    let history = History::load(&store.root(), today);
+    let marks = read_marks(store, &history);
+    (history, marks)
 }
 
 /// Before anything was read or finished.
@@ -650,170 +853,7 @@ fn draw_empty(cx: &mut DrawCx, body: Rect) {
     cx.paragraph(&note, t.body.gray(INK2), Rect::new(body.center().x - text_w / 2, y, text_w, note_h), HAlign::Center);
 }
 
-/// `6 h 12 min`, `45 min`, `< 1 min`, `0 min`.
-fn duration(secs: u64, l10n: L10n) -> String {
-    if secs == 0 {
-        return l10n.t("stats-zero-mins").into_owned();
-    }
-    let m = mins(secs);
-    match (m / 60, m % 60) {
-        (0, 0) => l10n.t("duration-under-min").into_owned(),
-        (0, m) => l10n.fmt("duration-min", &[("minutes", m.into())]),
-        (h, 0) => l10n.fmt("duration-hours", &[("hours", h.into())]),
-        (h, m) => l10n.fmt("duration-hours-min", &[("hours", h.into()), ("minutes", m.into())]),
-    }
-}
-
-/// Home's card: `< 1 min`, `38 min`, `4h 10m`, `2h`.
-pub fn short_duration(secs: u64, l10n: L10n) -> String {
-    let m = mins(secs);
-    match (m / 60, m % 60) {
-        (0, 0) if secs > 0 => l10n.t("duration-under-min").into_owned(),
-        (0, m) => l10n.fmt("duration-min", &[("minutes", m.into())]),
-        (h, 0) => l10n.fmt("stats-short-hours", &[("hours", h.into())]),
-        (h, m) => l10n.fmt("stats-short-hours-min", &[("hours", h.into()), ("minutes", m.into())]),
-    }
-}
-
-/// A page count where room is short: grouped below ten thousand (`980`,
-/// `1,250`), then thousands (`3.4k` from 10,000 up; an exact thousand is
-/// `10k`, not `10.0k`).
-pub fn short_pages(pages: u64, l10n: L10n) -> String {
-    if pages >= 10_000 {
-        let thousands = format::decimal(pages as f64 / 1_000.0, 1, l10n);
-        let thousands = match thousands.strip_suffix(&format!("{}0", l10n.t("decimal-separator"))) {
-            Some(whole) => whole.to_owned(),
-            None => thousands,
-        };
-        l10n.fmt("stats-short-kpages", &[("thousands", thousands.into())])
-    } else {
-        grouped(pages, l10n)
-    }
-}
-
-/// `45m`, `1h`, `1h 15m`: where room is short.
-pub fn short_mins(mins: u64, l10n: L10n) -> String {
-    match (mins / 60, mins % 60) {
-        (0, m) => l10n.fmt("stats-compact-min", &[("minutes", m.into())]),
-        (h, 0) => l10n.fmt("stats-short-hours", &[("hours", h.into())]),
-        (h, m) => l10n.fmt("stats-short-hours-min", &[("hours", h.into()), ("minutes", m.into())]),
-    }
-}
-
-/// `11,020`.
-pub fn grouped(n: u64, l10n: L10n) -> String {
-    let sep = l10n.t("stats-thousands-sep");
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push_str(&sep);
-        }
-        out.push(c);
-    }
-    out
-}
-
-fn days(n: u32, l10n: L10n) -> String {
-    l10n.count("stats-days", n as usize)
-}
-
-fn pages(n: u64, l10n: L10n) -> String {
-    l10n.fmt("stats-pages", &[("count", n.into()), ("formatted", grouped(n, l10n).into())])
-}
-
-/// `29 Nov 2026`.
-pub fn long_date(day: Day, l10n: L10n) -> String {
-    let (y, m, d) = crate::clock::civil_from_days(day.0);
-    format::date_ymd(y, m, d, l10n)
-}
-
-/// `29 Nov`, with the year when it isn't this one: `3 Mar 2025`.
-fn short_date(day: Day, today: Day, l10n: L10n) -> String {
-    let (y, m, d) = crate::clock::civil_from_days(day.0);
-    format::date_short_or_year(y, m, d, today.year(), l10n)
-}
-
-/// One line of text in a single line's height.
-fn line_h(style: TextStyle) -> i32 {
-    (style.size * 1.2).round() as i32
-}
-
-/// Pieces of one line in different styles, left to right.
-fn runs(cx: &mut DrawCx, r: Rect, parts: &[(&str, TextStyle)]) {
-    let mut x = r.x;
-    for &(text, style) in parts {
-        let w = cx.text.width(text, style).ceil() as i32;
-        cx.line(text, style, Rect::new(x, r.y, (r.right() - x).max(0), r.h), HAlign::Left);
-        x += w;
-    }
-}
-
-/// How tall one session's row is.
-fn session_h(t: &Theme) -> i32 {
-    2 * t.mm(1.45) + line_h(t.body) + t.mm(0.45) + line_h(t.small)
-}
-
-/// One session or grouped-book row: `title` over `sub` on the left, time
-/// over pages on the right, optional hairline divider at the top.
-fn draw_session_row(cx: &mut DrawCx, row: Rect, divider: bool, title: &str, sub: &str, secs: u64, pages_n: u64) {
-    let t = cx.theme;
-    let bold = t.body.weight(Weight::SemiBold);
-    if divider {
-        cx.fill(Rect { h: t.hairline, ..row }, LINE);
-    }
-    let inner = row.inset_xy(0, t.mm(1.45));
-    let (top, rest) = inner.split_top(line_h(t.body));
-    let bottom = Rect { y: rest.y + t.mm(0.45), h: line_h(t.small), ..rest };
-    let time = duration(secs, cx.l10n);
-    let read = pages(pages_n, cx.l10n);
-    let right_w = (cx.text.width(&time, bold).max(cx.text.width(&read, t.caption)).ceil() as i32).min(row.w / 2);
-    let left_w = row.w - right_w - t.mm(2.2);
-    cx.line(title, bold, Rect { w: left_w, ..top }, HAlign::Left);
-    cx.line(sub, t.small.gray(INK2), Rect { w: left_w, ..bottom }, HAlign::Left);
-    cx.line(&time, bold, top, HAlign::Right);
-    cx.line(
-        &read,
-        t.caption.gray(INK2),
-        Rect { y: top.bottom() + t.mm(0.35), h: line_h(t.caption), ..top },
-        HAlign::Right,
-    );
-}
-
-/// A page of sessions in rows of `session_h`: `title` names each one
-/// (the book, or the day), over its start and end; its time over its
-/// pages on the right. Dividers between rows.
-fn draw_sessions(cx: &mut DrawCx, r: Rect, sessions: &[Entry], title: impl Fn(&Entry) -> String) {
-    let row_h = session_h(cx.theme);
-    for (i, entry) in sessions.iter().enumerate() {
-        let row = Rect::new(r.x, r.y + i as i32 * row_h, r.w, row_h);
-        let (start, end) = entry.times();
-        let sub = format!("{} – {}", start.h24(), end.h24());
-        draw_session_row(cx, row, i > 0, &title(entry), &sub, entry.session.secs, entry.session.pages);
-    }
-}
-
-/// What the tabs' pages share: between the title, where there is one, and the
-/// bottom bar.
-#[cfg(test)]
-fn fit_panel(s: &StatsScreen, t: &Theme) -> Rect {
-    let nav = s.nav.rect();
-    let top = if s.top_bar.title.is_empty() { 0 } else { t.top_bar };
-    Rect::new(nav.x + t.margin, top, nav.w - 2 * t.margin, nav.y - top)
-}
-
-#[cfg(test)]
-pub(super) fn fit_samples(
-    t: &Theme,
-    screen: Rect,
-    _text: &mut crate::gfx::TextRenderer,
-    l10n: L10n,
-) -> Vec<crate::ui::fit::Parts> {
-    let mut parts = overview::fit_samples(t, screen, l10n);
-    parts.extend(calendar::fit_samples(t, screen, l10n));
-    parts.extend(books::fit_samples(t, screen, l10n));
-    parts
-}
-
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::fit_samples;

@@ -133,7 +133,6 @@ impl TextStyle {
         Self { weight, ..self }
     }
 
-    #[allow(dead_code)] // for screens still to come
     pub const fn size(self, size: f32) -> Self {
         Self { size, ..self }
     }

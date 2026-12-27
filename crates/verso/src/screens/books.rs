@@ -78,10 +78,11 @@ mod thumbnails;
 use browse::GroupTile;
 pub(crate) use cover_draw::cover_title_style;
 use cover_draw::{
-    FINISHED_TITLE, LIBRARY_HEADER_GAP_MM, LIBRARY_HEADER_H_MM, LIBRARY_HEADER_TOP_MM, cover_outline, draw_cover,
-    draw_finished_badge, draw_number_badge, draw_pinned_badge, folder_title_style, format_tag, grid_cover_rect,
-    grid_folder_rect, library_grid_bottom, top_title_style,
+    FINISHED_TITLE, LIBRARY_HEADER_GAP_MM, LIBRARY_HEADER_H_MM, LIBRARY_HEADER_TOP_MM, draw_cover, draw_finished_badge,
+    draw_number_badge, draw_pinned_badge, folder_title_style, format_tag, grid_cover_rect, grid_folder_rect,
+    library_grid_bottom, top_title_style,
 };
+pub(in crate::screens) use cover_draw::{cover_outline, draw_title_card};
 use home::{CrashSheet, HomeView, Way};
 use moving::{Carry, ClashSheet, PasteEnd};
 pub use navigation::relayout_stack;

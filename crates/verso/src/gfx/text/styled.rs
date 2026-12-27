@@ -475,6 +475,29 @@ impl TextRenderer {
         ParagraphLayout { buffer, lines }
     }
 
+    /// Draws a short laid-out paragraph from the top of `rect`, clipped to it,
+    /// its lines `line` px apart with the capitals `drop` below their middle,
+    /// as `DrawCx::label` places a single line.
+    pub fn draw_styled_lines(
+        &mut self,
+        canvas: &mut Canvas,
+        layout: &ParagraphLayout,
+        base: TextStyle,
+        rect: Rect,
+        line: i32,
+        drop: i32,
+    ) {
+        let cap = base.family.cap_height() * base.size;
+        for (i, run) in layout.buffer.layout_runs().enumerate() {
+            let middle = rect.y + i as i32 * line + drop;
+            let baseline = (middle as f32 + (line as f32 + cap) / 2.0).round();
+            for glyph in run.glyphs {
+                let phys = glyph.physical((rect.x as f32, baseline), 1.0);
+                draw_glyph(&mut self.glyphs, &mut self.fonts, canvas, phys, (glyph.metadata >> 8) as u8, rect);
+            }
+        }
+    }
+
     /// Paginate everything at once. Screens showing long entries should use
     /// `StyledPagination::new` with `paginate_styled_until` instead.
     #[cfg(test)]

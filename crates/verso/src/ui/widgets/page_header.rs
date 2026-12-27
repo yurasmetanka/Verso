@@ -3,13 +3,17 @@
 //!
 //! At the first or last page the arrow goes gray and stays in place; unlike
 //! `Pager`'s, the arrows don't wrap around. With one page there are none.
+//!
+//! A page about a stretch of time has `dates` in place of the count: the same
+//! arrows go to the one before and after, and the text between isn't a button.
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon};
+use crate::gfx::{HAlign, Icon, TextRenderer};
 use crate::platform::{KeyAction, RefreshMode};
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widgets::button::shrink_to;
 use crate::ui::widgets::tile::first_fitting;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +24,16 @@ pub enum HeaderEvent {
     Changed(usize),
     /// "1 of 2" was tapped: offer Go to page.
     Jump,
+    /// An arrow beside the dates: later, or earlier.
+    Step { later: bool },
+}
+
+/// The dates a page shows, between the arrows.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Dates {
+    pub label: String,
+    pub earlier: bool,
+    pub later: bool,
 }
 
 pub struct PageHeader {
@@ -30,6 +44,10 @@ pub struct PageHeader {
     pub note: String,
     pub page: usize,
     pub pages: usize,
+    /// Whether a tap on the page count asks for Go to page.
+    jumps: bool,
+    /// Shown instead of the page count, whatever `pages` says.
+    pub dates: Option<Dates>,
     rect: Rect,
     /// The title's touch area, as wide as the last drawing made it.
     title_hit: Rect,
@@ -54,6 +72,8 @@ impl PageHeader {
             note: String::new(),
             page: 0,
             pages: 1,
+            jumps: true,
+            dates: None,
             rect: Rect::default(),
             title_hit: Rect::default(),
             title_press: Press::default(),
@@ -61,6 +81,12 @@ impl PageHeader {
             next: Press::default(),
             count: Press::default(),
         }
+    }
+
+    /// The page count is only text: there are few pages to go through.
+    pub fn without_jump(mut self) -> Self {
+        self.jumps = false;
+        self
     }
 
     pub fn place(&mut self, screen: Rect, t: &Theme) {
@@ -80,11 +106,11 @@ impl PageHeader {
     }
 
     fn buttons(&self, t: &Theme) -> Option<Buttons> {
-        if self.pages < 2 {
+        if self.pages < 2 && self.dates.is_none() {
             return None;
         }
         let (next, rest) = self.rect.split_right(t.target);
-        let (count, rest) = rest.split_right(t.sizes.nav_h);
+        let (count, rest) = rest.split_right(if self.dates.is_some() { dates_w(t) } else { t.sizes.nav_h });
         Some(Buttons { prev: rest.split_right(t.target).0, count, next })
     }
 
@@ -105,18 +131,22 @@ impl PageHeader {
             (self.prev, self.next, self.count) = Default::default();
             return None;
         };
-        let (back, on) = (self.page > 0, self.page + 1 < self.pages);
+        let (back, on) = self.ends();
+        let dated = self.dates.is_some();
         if tapped(&mut self.prev, b.prev, back) {
-            return self.go(-1).map(HeaderEvent::Changed);
+            return if dated {
+                Some(HeaderEvent::Step { later: false })
+            } else {
+                self.go(-1).map(HeaderEvent::Changed)
+            };
         }
         if tapped(&mut self.next, b.next, on) {
-            return self.go(1).map(HeaderEvent::Changed);
+            return if dated { Some(HeaderEvent::Step { later: true }) } else { self.go(1).map(HeaderEvent::Changed) };
         }
-        tapped(&mut self.count, b.count, true).then_some(HeaderEvent::Jump)
+        tapped(&mut self.count, b.count, self.jumps && !dated).then_some(HeaderEvent::Jump)
     }
 
     /// A sideways swipe does the same as the buttons.
-    #[allow(dead_code)] // for the pages still to be redesigned
     pub fn on_swipe(&mut self, dir: Direction) -> Option<usize> {
         match dir {
             Direction::Left => self.go(1),
@@ -125,9 +155,16 @@ impl PageHeader {
         }
     }
 
-    #[allow(dead_code)] // for the pages still to be redesigned
     pub fn on_key(&mut self, key: KeyAction) -> Option<usize> {
         self.go(key.step())
+    }
+
+    /// Whether there is anything before and after what shows.
+    fn ends(&self) -> (bool, bool) {
+        match &self.dates {
+            Some(dates) => (dates.earlier, dates.later),
+            None => (self.page > 0, self.page + 1 < self.pages),
+        }
     }
 
     /// Back to the last page when a filter has left fewer of them.
@@ -187,10 +224,8 @@ impl PageHeader {
     fn draw_buttons(&self, cx: &mut DrawCx, b: &Buttons) {
         let t = cx.theme;
         let radius = t.sizes.radius_tile as f32;
-        let ends = [
-            (b.prev, Icon::ChevronLeft, self.prev, self.page > 0),
-            (b.next, Icon::ChevronRight, self.next, self.page + 1 < self.pages),
-        ];
+        let (back, on) = self.ends();
+        let ends = [(b.prev, Icon::ChevronLeft, self.prev, back), (b.next, Icon::ChevronRight, self.next, on)];
         for (area, icon, press, on) in ends {
             // The fill is lower than the area a finger can hit.
             let fill = area.inset_xy(0, t.mm(1.0));
@@ -204,6 +239,11 @@ impl PageHeader {
                 cx.hint(fill, RefreshMode::Fast);
             }
             cx.icon(icon, fill, t.sizes.icon_small, ink);
+        }
+        if let Some(dates) = &self.dates {
+            let style = dates_style(cx.text, &dates.label, t);
+            cx.label(&dates.label, style, INK, b.count, HAlign::Center);
+            return;
         }
         let (page, pages) = (self.page + 1, self.pages);
         let full =
@@ -221,6 +261,19 @@ impl PageHeader {
         };
         cx.label(label, style, ink, b.count, HAlign::Center);
     }
+}
+
+/// Dates across two months, "28 Dec – 3 Jan", are a little too long for the
+/// room between the arrows, and then smaller.
+pub fn dates_style(text: &mut TextRenderer, label: &str, t: &Theme) -> LineStyle {
+    let style = t.text.detail;
+    LineStyle { style: shrink_to(text, label, style.style, dates_w(t), 0.8), ..style }
+}
+
+/// Room for the dates between the arrows: 196 px at 300 dpi. The arrows stay
+/// where they are from one week to the next.
+pub fn dates_w(t: &Theme) -> i32 {
+    t.mm(16.6)
 }
 
 #[cfg(test)]
@@ -258,5 +311,14 @@ mod tests {
             h.on_gesture(&Gesture::Down(Point::new(x, 103)), &t);
             assert_eq!(h.on_gesture(&Gesture::Tap(Point::new(x, 103)), &t), None, "nothing to tap at {x}");
         }
+        // Dates have the arrows of their own ends, and aren't a button.
+        h.dates = Some(Dates { label: "21 – 27 Dec".into(), earlier: true, later: false });
+        let mut tap = |x: i32| {
+            let p = Point::new(x, 103);
+            h.on_gesture(&Gesture::Down(p), &t);
+            h.on_gesture(&Gesture::Tap(p), &t)
+        };
+        assert_eq!(tap(833), Some(HeaderEvent::Step { later: false }));
+        assert_eq!((tap(985), tap(next)), (None, None));
     }
 }

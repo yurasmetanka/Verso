@@ -2,24 +2,25 @@
 //! Kobo/Tolino Store books switch with its hidden protected count, Home,
 //! Covers, Progress bars, Catalogs, Calibre and Import; the Home, Covers and
 //! Progress bars pages; and the Library folders screen, the one settings page
-//! that pages, since it's a list rather than settings. Home also has Reset
-//! reading stats, which asks, then resets every book's on a thread.
+//! that pages, since it's a list rather than settings. Home also has the
+//! daily goal, as Reading Stats' own panel sets it, and Reset reading stats,
+//! which asks, then resets every book's on a thread.
 use std::borrow::Cow;
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon};
+use crate::gfx::{HAlign, Icon, TextRenderer};
 use crate::i18n::L10n;
 use crate::platform::Waker;
 use crate::screens::books::ConfirmDelete;
 use crate::screens::folder_choice::{FolderChoice, chosen_folders};
 use crate::screens::folders::FolderPicker;
-use crate::screens::stats::{reset_ended, start_reset};
+use crate::screens::stats::{GoalControl, GoalPick, reset_ended, save_goal, start_reset};
 use crate::screens::{Action, EventCx, RelayoutState, Screen};
-use crate::store::{FolderPreview, ProgressStyle, Settings, Store};
+use crate::store::{FolderPreview, GoalKind, ProgressStyle, Settings, Store};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind, TopBar};
+use crate::ui::widgets::{Button, ButtonKind, Step, TopBar};
 
 use super::layout::CONTROL_MM;
 use super::model::{Page, Row, RowEvent, RowId, Section};
@@ -227,6 +228,7 @@ pub(super) fn home_summary(s: &Settings, l10n: L10n) -> String {
 /// and the Stats button's label. `Books` picks changes up when Settings closes.
 pub(super) struct HomePage {
     env: Env,
+    goal: GoalControl,
     /// "Reset all reading stats?"
     confirm_reset: Option<ConfirmDelete<()>>,
     /// The reset running on its thread.
@@ -235,7 +237,13 @@ pub(super) struct HomePage {
 
 impl HomePage {
     pub(super) fn new(env: Env) -> Self {
-        Self { env, confirm_reset: None, resetting: None }
+        let goal = GoalControl::new(&env.store.settings());
+        Self { env, goal, confirm_reset: None, resetting: None }
+    }
+
+    fn save_goal(&mut self, pick: GoalPick, cx: &mut EventCx) {
+        save_goal(&mut self.goal, pick, &self.env.store, cx);
+        cx.redraw();
     }
 }
 
@@ -257,6 +265,17 @@ impl Page for HomePage {
                     .keywords(l10n.keywords("home-kw-stats")),
             ]),
             Section::new(vec![
+                Row::choice(
+                    "daily_goal_kind",
+                    l10n.t("stats-daily-goal-label"),
+                    GoalControl::KINDS.map(|kind| match kind {
+                        GoalKind::Time => l10n.t("stats-goal-kind-time"),
+                        GoalKind::Pages => l10n.t("stats-goal-kind-pages"),
+                    }),
+                    GoalControl::KINDS.iter().position(|&kind| kind == self.goal.kind),
+                )
+                .keywords(l10n.keywords("home-kw-goal")),
+                Row::custom("daily_goal", "").note(l10n.t("home-goal-note")),
                 Row::button("reset_stats", l10n.t("library-reset-stats"), ButtonKind::Secondary)
                     .note(l10n.t("library-reset-stats-note"))
                     .enabled(self.resetting.is_none())
@@ -274,6 +293,11 @@ impl Page for HomePage {
             ("home_reading_stats", RowEvent::Switch(on)) => {
                 save(store, cx, "settings-what-home", |s| s.home_reading_stats = on);
             }
+            ("daily_goal_kind", RowEvent::Choose(i)) => {
+                if let Some(pick) = self.goal.choose(GoalControl::KINDS[i]) {
+                    self.save_goal(pick, cx);
+                }
+            }
             ("reset_stats", RowEvent::Tap) if self.resetting.is_none() => {
                 self.confirm_reset = Some(ConfirmDelete::with_action(
                     cx.theme,
@@ -289,6 +313,61 @@ impl Page for HomePage {
             _ => {}
         }
         Action::None
+    }
+
+    fn custom_height(&self, _id: RowId, _w: i32, t: &Theme, _text: &mut TextRenderer) -> i32 {
+        t.button_h.max(t.mm(10.0))
+    }
+
+    fn draw_custom(&mut self, _id: RowId, rect: Rect, cx: &mut DrawCx) {
+        self.goal.draw(cx, rect);
+    }
+
+    fn custom_pressed(&self) -> u32 {
+        match self.goal.steps.pressed() {
+            Some(Step::Less) => 1,
+            Some(Step::More) => 2,
+            None => 0,
+        }
+    }
+
+    fn custom_gesture(&mut self, _id: RowId, _rect: Rect, g: &Gesture, cx: &mut EventCx) -> Action {
+        if let Some(pick) = self.goal.on_gesture(g) {
+            self.save_goal(pick, cx);
+        }
+        Action::None
+    }
+
+    fn deadline(&self) -> Option<std::time::Instant> {
+        self.goal.deadline()
+    }
+
+    fn on_tick(&mut self, cx: &mut EventCx) -> Action {
+        if self.goal.on_tick(cx.now) {
+            cx.redraw();
+        }
+        Action::None
+    }
+
+    fn on_sleep(&mut self) {
+        if let Err(e) = self.goal.save_held(&self.env.store) {
+            log::error!("saving the daily reading goal: {e:#}");
+        }
+    }
+
+    fn flush(&mut self, cx: Option<&mut EventCx>) -> anyhow::Result<()> {
+        match cx {
+            Some(cx) if self.goal.is_unsaved() => {
+                self.save_goal(GoalPick::Value, cx);
+                Ok(())
+            }
+            Some(_) => Ok(()),
+            None => self.goal.save_held(&self.env.store),
+        }
+    }
+
+    fn can_auto_turn(&self) -> bool {
+        !self.goal.is_unsaved()
     }
 
     fn has_overlay(&self) -> bool {
@@ -642,6 +721,26 @@ mod tests {
             let pager = s.choice.pager();
             assert!(pager.pages > 1 && s.add.rect().bottom() < pager.rect().y, "{w}x{h}");
         }
+    }
+
+    /// Home's daily goal: what counts, and its `+`, are saved as they are
+    /// tapped, each kind with its own amount.
+    #[test]
+    fn home_sets_the_daily_goal() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::at(dir.path().join("data"));
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
+        let mut page = SettingsPage::new(&t, screen, store.clone(), HomePage::new(env(&store)));
+        draw(&mut page, &t, screen);
+        let [_, pages] = page.control("daily_goal_kind").columns(2, 0)[..] else { panic!("two kinds") };
+        tap(&mut page, &t, screen, pages);
+        draw(&mut page, &t, screen);
+        let row = page.control("daily_goal");
+        tap(&mut page, &t, screen, Rect { x: row.right() - t.target, w: t.target, ..row });
+        let s = store.settings();
+        assert_eq!(s.daily_goal_kind, GoalKind::Pages);
+        assert!(s.daily_reading_goal_pages > 0);
+        assert_eq!(s.daily_reading_goal_mins, Settings::default().daily_reading_goal_mins);
     }
 
     /// The Store books switch: shown only where a store folder is configured,

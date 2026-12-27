@@ -72,8 +72,8 @@ impl Stepper {
         self.pressed.filter(|_| self.enabled)
     }
 
-    /// The smaller side, the value and the larger side.
-    #[cfg(test)]
+    /// The smaller side, the value and the larger side: for a screen that
+    /// draws them itself.
     pub fn parts(&self) -> (Rect, Rect, Rect) {
         self.sides()
     }
