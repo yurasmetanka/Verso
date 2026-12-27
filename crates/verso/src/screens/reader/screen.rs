@@ -62,7 +62,9 @@ impl Screen for Reader {
         match &self.overlay {
             Overlay::Menu(_) | Overlay::Contents(_) => true,
             Overlay::Highlights(view) => view.on_list(),
-            _ => self.plain_reading(),
+            // A slide down from the top of the edge ends as the swipe that
+            // opens the drawer.
+            _ => self.plain_reading() && !self.edge_light.sliding(),
         }
     }
 

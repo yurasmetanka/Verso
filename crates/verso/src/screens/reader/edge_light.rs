@@ -52,6 +52,10 @@ impl EdgeLight {
         self.popup.is_some()
     }
 
+    pub fn sliding(&self) -> bool {
+        matches!(self.touch, Some(Touch::Slide { .. }))
+    }
+
     pub fn draw(&self, cx: &mut DrawCx) {
         if let Some(popup) = &self.popup {
             popup.draw(cx);
@@ -98,6 +102,11 @@ impl Reader {
 
     /// Sees a touch before the page does; None when it is the page's.
     pub(super) fn light_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Option<Action> {
+        // A late lift can be reported as the long-press alone: the touch before
+        // this one is over all the same.
+        if matches!(g, Gesture::Down(_)) && self.edge_light.touch.take().is_some() && self.edge_light.shown() {
+            self.edge_light.until = Some(cx.now + LINGER);
+        }
         match self.edge_light.touch {
             Some(Touch::Slide { from, moved }) => return Some(self.slide_light(g, from, moved, cx)),
             // It comes up where a thumb turns pages, so a turn that starts on
@@ -160,7 +169,8 @@ impl Reader {
             return Action::None;
         };
         let up = match g {
-            Gesture::LongPress(_) => moved,
+            // The app cancels a touch at no real place, as the cover closes.
+            Gesture::LongPress(_) | Gesture::Cancel(_) => moved,
             _ => levels_up((from - g.pos().y) as f32 / popup.level_height(light.range), moved),
         };
         let (by, lifted) = (up - moved, g.ends_touch());

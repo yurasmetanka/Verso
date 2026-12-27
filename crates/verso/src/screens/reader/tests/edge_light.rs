@@ -144,21 +144,54 @@ fn a_hold_on_either_edge_slides_the_light_and_saves_it_as_the_finger_lifts() {
 }
 
 /// A fast slide right after the hold ends as a swipe, and a hold let go before
-/// a long-press as a tap: both are still the slide's.
+/// a long-press as a tap: both are still the slide's. The app cancels a touch
+/// at (0, 0) as the device sleeps, which is no slide to the top.
 #[test]
 fn a_slide_is_one_however_the_touch_ends() {
     for (end, by) in [
         (swipe(Direction::Up, RIGHT, Point::new(590, 100)), true),
-        (Gesture::Cancel(Point::new(590, 100)), true),
+        (Gesture::Cancel(Point::default()), false),
         (Gesture::Tap(RIGHT), false),
     ] {
         let mut s = Script::new("light-ends");
         s.hold(0, RIGHT);
+        assert!(!s.r.allows_top_drawer(), "a slide down from the top isn't the drawer's");
         let slid = s.touch(400, end).expect("the light is saved");
         assert_eq!((slid.1 > 0, slid.2), (by, true), "{end:?}");
         assert!(matches!(s.r.overlay, Overlay::None) && s.r.target == 5, "{end:?}");
+        assert!(s.r.allows_top_drawer());
     }
+    // A lift the app was late for is reported as the long-press alone; the next
+    // touch is a new one.
+    let mut s = Script::new("light-ends");
+    s.hold(0, RIGHT);
+    s.touch(510, Gesture::LongPress(RIGHT));
+    let left = Point::new(300, 700);
+    assert_eq!(s.touch(900, Gesture::Down(left)), None);
+    assert_eq!(s.touch(950, swipe(Direction::Left, left, Point::new(100, 700))), None);
+    assert_eq!((s.r.target, s.r.edge_light.shown()), (6, false));
     remove_store("light-ends");
+}
+
+/// A footnote asked for just before the hold can arrive during it.
+#[test]
+fn a_late_reply_opens_nothing_over_the_pop_up() {
+    use crate::document::{Link, Note};
+    let mut s = Script::new("light-late");
+    let mut page = (*test_page(1, 5)).clone();
+    page.links = vec![(4, Rect::new(200, 300, 10, 12))];
+    s.r.shown = Some(Arc::new(page));
+    let marker = Point::new(205, 306);
+    s.touch(0, Gesture::Down(marker));
+    s.touch(50, Gesture::Tap(marker));
+    let request = s.commands.try_iter().find_map(|c| if let Command::Link(r) = c { Some(r) } else { None });
+    s.hold(100, RIGHT);
+    let note = Note { label: "12".into(), html: "<div>The note.</div>".into() };
+    let link = Link { target: Position("note-12".into()), note: Some(note) };
+    let reply = Reply::Link { request: request.expect("the marker is followed"), result: Ok(Some(link)) };
+    s.at(500, |r, cx| r.receive(reply, cx));
+    assert!(matches!(s.r.overlay, Overlay::None) && s.r.edge_light.shown());
+    remove_store("light-late");
 }
 
 #[test]
