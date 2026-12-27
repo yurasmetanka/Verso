@@ -557,15 +557,15 @@ def books(folder, *fixtures):
 
 def epub(path, title, author='Verso', series=None, index=None, subjects=(), chars=0, language='en', body=None,
          toc=None, cover=None):
-    """A small original EPUB, text-only unless `cover` numbers one of
-    `cover_png`'s, with the given metadata (Calibre's
+    """A small original EPUB with the given metadata (Calibre's
     series fields when `series` is set, a dc:subject for each of `subjects`),
     padded to about `chars` characters of text for its length. `toc` is a
     list of (level, title, id) for a nested NCX pointing at ids in `body`.
     A list `body` makes one spine section per entry (text.xhtml, text1.xhtml,
     …; a toc id may name its file as 'text1.xhtml#id'), each padded to
     `chars` and stored uncompressed: crengine caches, and so lays out in
-    part, only multi-section files of 30 KB or more."""
+    part, only multi-section files of 30 KB or more. `cover` is a JPEG or PNG
+    file, or the number of one of `cover_png`'s."""
     from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
     from xml.sax.saxutils import escape
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -578,9 +578,11 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
             meta += f'<meta name="calibre:series_index" content="{index}"/>'
     if cover is not None:
         meta += '<meta name="cover" content="cover"/>'
+        art, ext = (cover_png(cover), '.png') if isinstance(cover, int) else (Path(cover).read_bytes(), Path(cover).suffix)
     content = body if body is not None else f'<h1>{escape(title)}</h1><p>An original little book for captures.</p>'
     sections = content if isinstance(content, list) else [content]
     files = ['text.xhtml', *(f'text{i}.xhtml' for i in range(1, len(sections)))]
+    spine_toc = ' toc="ncx"' if toc else ''
     entries = {
         'mimetype': b'application/epub+zip',
         'META-INF/container.xml': b'<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
@@ -592,9 +594,10 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
                          f'<manifest>'
                          + ''.join(f'<item id="s{i}" href="{f}" media-type="application/xhtml+xml"/>'
                                    for i, f in enumerate(files))
-                         + ('<item id="cover" href="cover.png" media-type="image/png"/>' if cover is not None else '')
+                         + (f'<item id="cover" href="cover{ext}" media-type="image/{"png" if ext == ".png" else "jpeg"}"/>'
+                            if cover is not None else '')
                          + ('<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>' if toc else '')
-                         + f'</manifest><spine{" toc=\"ncx\"" if toc else ""}>'
+                         + f'</manifest><spine{spine_toc}>'
                          + ''.join(f'<itemref idref="s{i}"/>' for i in range(len(files)))
                          + '</spine></package>')
         .encode(),
@@ -602,6 +605,8 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
     for f, section in zip(files, sections):
         entries[f'OPS/{f}'] = (f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{escape(title)}</title></head>'
                                f'<body>{section}{_padding(chars)}</body></html>').encode()
+    if cover is not None:
+        entries[f'OPS/cover{ext}'] = art
     if toc:
         points, depth = '', 0
         for n, (level, label, anchor) in enumerate(toc):
@@ -612,8 +617,6 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
         points += '</navPoint>' * depth
         entries['OPS/toc.ncx'] = ('<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head/>'
                                   f'<docTitle><text>{escape(title)}</text></docTitle><navMap>{points}</navMap></ncx>').encode()
-    if cover is not None:
-        entries['OPS/cover.png'] = cover_png(cover)
     with ZipFile(path, 'w') as archive:
         for name, data in entries.items():
             info = ZipInfo(name, (2026, 1, 1, 0, 0, 0))

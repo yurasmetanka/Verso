@@ -1941,109 +1941,42 @@ weekday-short-4 = чет
 weekday-short-5 = пет
 weekday-short-6 = съб
 weekday-short-7 = нед
-weekday-initial-1 = П
-weekday-initial-2 = В
-weekday-initial-3 = С
-weekday-initial-4 = Ч
-weekday-initial-5 = П
-weekday-initial-6 = С
-weekday-initial-7 = Н
 stats-books-count =
     { $count ->
         [one] { $count } книга
        *[other] { $count } книги
     }
-stats-books-empty-all = Още не са прочетени книги.
 stats-books-empty-finished = Още няма прочетени книги.
-stats-books-finished-count =
-    { $count ->
-        [one] { $count } прочетена
-       *[other] { $count } прочетени
-    }
-stats-calendar-landscape-note = { $duration } · { $days } д
-stats-calendar-tap-hint = Докоснете ден за сесиите
-stats-cell-hours-min = { $hours }ч{ $minutes }
-stats-chart-daily = Четене по дни
-stats-chart-days-read = { $days } с четене
-stats-chart-days-read-goal = { $days } с четене · цел { $goal }
-stats-chart-monthly = Четене по месеци
-stats-chart-weekly = Четене по седмици
-stats-chart-yearly = Четене по години
-stats-chart-pages-goal = { $days } с четене · цел { $goal } страници
 stats-compact-min = { $minutes }м
 stats-compact-pages = { $pages }с
-stats-daily-goal-heading = Дневна цел за четене
 stats-daily-goal-label = Дневна цел
-stats-day-empty = За този ден няма записано четене.
-stats-day-summary = { $duration } · { $pages } · { $sessions }
-stats-day-title = { $weekday }, { $date }
 stats-days =
     { $count ->
         [one] { $count } ден
        *[other] { $count } дни
     }
-stats-days-compact = { $days } д
 stats-empty-note = Отворете книга и прочетете няколко страници. Времето за четене, поредиците и историята ви ще се появят тук.
 stats-empty-title = Още няма статистика за четене
 stats-filter-all = Всички
 stats-filter-finished = Прочетени
-stats-finished-date = Прочетена: { $date }
 stats-finished-on = Прочетена на { $date }
-stats-first-read = Първо четене: { $date }
 stats-goal-kind-pages = Страници
 stats-goal-kind-time = Време
-stats-goal-left = остават { $duration }
 stats-goal-met = Целта е изпълнена
 stats-goal-pages-label =
     { $count ->
         [one] { $formatted } страница
        *[other] { $formatted } страници
     }
-stats-goal-pages-left =
-    { $count ->
-        [one] остава { $formatted } страница
-       *[other] остават { $formatted } страници
-    }
-stats-goal-pages-pill =
-    { $count ->
-        [one] Цел: { $goal } стр.
-       *[other] Цел: { $goal } стр.
-    }
-stats-goal-pages-today-progress =
-    { $count ->
-        [one] Днес: { $done } / { $goal } стр.
-       *[other] Днес: { $done } / { $goal } стр.
-    }
-stats-goal-pill = Цел: { $goal }
-stats-goal-today-progress = Днес: { $done } / { $goal }
-stats-group-by-book = Групиране по книга
-stats-kpi-avg-day = На ден с четене
-stats-kpi-books-finished = Прочетени книги
-stats-kpi-days-read = Дни с четене
-stats-kpi-pages-read = Прочетени стр.
-stats-kpi-reading-pace = Темп на четене
-stats-kpi-time-read = Време за четене
 stats-legend-less = По-малко
 stats-legend-more = Повече
-stats-longest-label = Най-дълга
-stats-month-finished =
-    { $count ->
-        [one] { $count } прочетена
-       *[other] { $count } прочетени
-    }
-stats-no-sessions = Няма сесии
 stats-no-time-logged = Няма записано време
-stats-pace-wpm = { $wpm } думи/мин
 stats-pages =
     { $count ->
         [one] { $formatted } страница
        *[other] { $formatted } страници
     }
 stats-period-month = { $month } { $year }
-stats-period-range = { $y1 } – { $y2 }
-stats-period-week = { $d1 } { $m1 } – { $d2 } { $m2 } { $year }
-stats-reading-sessions = Сесии на четене ({ $count })
-stats-removed-from-library = Премахната от библиотеката
 stats-removed-tag = Премахната
 stats-reset = Нулиране
 stats-reset-book = Нулиране
@@ -2052,31 +1985,17 @@ stats-reset-book-message = Времето за четене, прочетени�
 stats-reset-done = Статистиката за четене е нулирана
 stats-reset-error = Статистиката за четене не може да се нулира
 stats-save-goal-error = Целта не може да се запази
-stats-save-setting-error = Настройката не може да се запази
-stats-sessions-count =
-    { $count ->
-        [one] { $count } сесия
-       *[other] { $count } сесии
-    }
-stats-set-goal = Задаване на цел
 stats-short-hours = { $hours }ч
 stats-short-hours-min = { $hours }ч { $minutes }м
-stats-short-kpages = { $thousands }к
 stats-span-all-time = За всичко
 stats-span-month = Месец
 stats-span-week = Седмица
 stats-span-year = Година
 stats-status-finished = Прочетена
-stats-status-rereading = Препрочита се
-stats-streak-label = Поредица
 stats-tab-books = Книги
-stats-tab-calendar = Календар
-stats-tab-overview = Преглед
 stats-thousands-sep = { "\u00A0" }
 stats-title = Статистика за четене
 stats-under-min-short = <1м
-stats-untimed-finished = Отбелязана като прочетена. Във Verso няма записано време за четене (импортирана или прочетена по-рано).
-stats-untimed-finished-on = Прочетена на { $date }. Във Verso няма записано време за четене (импортирана или прочетена по-рано).
 stats-untitled = Без заглавие
 stats-zero-mins = 0 мин
 

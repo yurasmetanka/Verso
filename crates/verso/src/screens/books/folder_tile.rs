@@ -184,7 +184,8 @@ pub(super) fn draw(
             // Latest frames its cover square below, so no rounded outline.
             cx.fill(rect, PAPER);
             let above = (rect == layout.front).then_some(badge_top);
-            draw_title_card(cx, books[i], rect, above, layout.tab.is_none());
+            let crate::library::Metadata { title, authors, .. } = &books[i].metadata;
+            draw_title_card(cx, title, authors, rect, above, layout.tab.is_none());
         }
     }
     if let Some(tab) = layout.tab {

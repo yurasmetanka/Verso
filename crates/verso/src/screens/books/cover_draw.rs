@@ -115,7 +115,7 @@ fn draw_format_badge(cx: &mut DrawCx, cover: Rect, tag: &str) {
 }
 
 /// Crisp 2 px cover outline at 300 dpi (1 px at 167 dpi).
-pub(super) fn cover_outline(t: &Theme) -> i32 {
+pub(in crate::screens) fn cover_outline(t: &Theme) -> i32 {
     t.mm(0.17).max(1)
 }
 
@@ -195,7 +195,7 @@ fn draw_any_cover(
         return;
     }
     let above = tagged.then(|| tag_top(rect, cx.theme));
-    draw_title_card(cx, book, rect, above, true);
+    draw_title_card(cx, &book.metadata.title, &book.metadata.authors, rect, above, true);
 }
 
 /// A book without a cover image: its title, a short rule and the author,
@@ -204,7 +204,14 @@ fn draw_any_cover(
 /// format tag or a count badge. Folder and series tiles draw it too, on
 /// paper, for a book they can't show the cover of. A small one has only the
 /// title.
-pub(super) fn draw_title_card(cx: &mut DrawCx, book: &Book, rect: Rect, above: Option<i32>, outline: bool) {
+pub(in crate::screens) fn draw_title_card(
+    cx: &mut DrawCx,
+    title: &str,
+    authors: &str,
+    rect: Rect,
+    above: Option<i32>,
+    outline: bool,
+) {
     let t = cx.theme;
     if outline {
         cx.canvas.stroke_rounded_rect(rect, t.radius, t.border as f32, INK);
@@ -212,12 +219,12 @@ pub(super) fn draw_title_card(cx: &mut DrawCx, book: &Book, rect: Rect, above: O
     let inset = t.mm(2.0).min(rect.w / 12);
     if rect.w < t.mm(12.0) {
         // Home's rows and small previews: room for the title alone.
-        let mut title = rect.inset_xy(inset, rect.h / 12);
+        let mut area = rect.inset_xy(inset, rect.h / 12);
         if let Some(above) = above {
-            title.h = (above - title.y).clamp(0, title.h);
+            area.h = (above - area.y).clamp(0, area.h);
         }
-        let style = cover_title_style(cx.text, &book.metadata.title, title.w, t);
-        cx.paragraph(&book.metadata.title, style, title, HAlign::Center);
+        let style = cover_title_style(cx.text, title, area.w, t);
+        cx.paragraph(title, style, area, HAlign::Center);
         return;
     }
     let title_y = rect.y + rect.h / 8;
@@ -229,12 +236,12 @@ pub(super) fn draw_title_card(cx: &mut DrawCx, book: &Book, rect: Rect, above: O
     } else {
         (rect.h * 3 / 5, rect.y + rect.h * 3 / 4, rect.bottom() - rect.h / 6)
     };
-    let title = Rect::new(rect.x + inset, title_y, rect.w - 2 * inset, title_h.max(0));
-    let style = cover_title_style(cx.text, &book.metadata.title, title.w, t);
-    cx.paragraph(&book.metadata.title, style, title, HAlign::Center);
+    let area = Rect::new(rect.x + inset, title_y, rect.w - 2 * inset, title_h.max(0));
+    let style = cover_title_style(cx.text, title, area.w, t);
+    cx.paragraph(title, style, area, HAlign::Center);
     cx.hline(rule_y, rect.x + rect.w * 2 / 5, rect.x + rect.w * 3 / 5, t.hairline, INK);
     cx.line(
-        &book.metadata.authors,
+        authors,
         t.caption.gray(INK2),
         Rect::new(rect.x + inset, author_y, rect.w - 2 * inset, author_h),
         HAlign::Center,

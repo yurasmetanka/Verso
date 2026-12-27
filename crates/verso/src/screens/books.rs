@@ -81,9 +81,10 @@ mod thumbnails;
 use browse::GroupTile;
 pub(crate) use cover_draw::cover_title_style;
 use cover_draw::{
-    cover_labels, cover_outline, draw_cover, draw_finished_badge, draw_number_badge, draw_pinned_badge, format_tag,
-    grid_cover_rect, grid_folder_rect, top_title_style,
+    cover_labels, draw_cover, draw_finished_badge, draw_number_badge, draw_pinned_badge, format_tag, grid_cover_rect,
+    grid_folder_rect, top_title_style,
 };
+pub(in crate::screens) use cover_draw::{cover_outline, draw_title_card};
 use frame::Frame;
 use home::{CrashSheet, HomeView, Way, WayRow};
 use moving::{Carry, ClashSheet, PasteEnd};

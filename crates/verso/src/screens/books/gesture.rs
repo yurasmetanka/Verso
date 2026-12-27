@@ -263,7 +263,8 @@ impl Books {
                 self.open_jump(cx);
                 return Some(Action::None);
             }
-            None => {}
+            // Library has a page count, not dates.
+            Some(HeaderEvent::Step { .. }) | None => {}
         }
         if let Some(back) = &mut self.frame.back
             && matches!(back.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd))
@@ -273,7 +274,10 @@ impl Books {
             return Some(Action::None);
         }
         if self.frame.book.is_some()
-            && self.frame.press.on_gesture(g, self.frame.strip) == Some(PressEvent::Tap)
+            && matches!(
+                self.frame.press.on_gesture(g, self.frame.strip),
+                Some(PressEvent::Tap | PressEvent::LongPressEnd)
+            )
             && let Some(id) = self.frame.book.clone()
         {
             self.open(id, cx);

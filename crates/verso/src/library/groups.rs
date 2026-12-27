@@ -118,7 +118,6 @@ pub enum ReadingStatus {
 }
 impl ReadingStatus {
     /// In the view's order.
-    /// As Library's browse panel lists them.
     pub const ALL: [ReadingStatus; 4] =
         [ReadingStatus::Reading, ReadingStatus::Unread, ReadingStatus::Finished, ReadingStatus::DidNotFinish];
     /// Reading: opened and not finished or did-not-finish, or re-read; Unread: never opened.

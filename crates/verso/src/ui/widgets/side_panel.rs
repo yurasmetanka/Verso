@@ -10,6 +10,7 @@
 
 use crate::geom::{Point, Rect};
 use crate::gfx::Corner;
+use crate::store::TapZones;
 use crate::ui::theme::{BAR, Theme};
 use crate::ui::widget::DrawCx;
 
@@ -18,6 +19,24 @@ use crate::ui::widget::DrawCx;
 pub enum Side {
     Left,
     Right,
+}
+
+impl Side {
+    /// The side of the hand holding the device, where a panel opens.
+    pub fn of_hand(zones: TapZones) -> Self {
+        if zones == TapZones::Mirrored { Side::Left } else { Side::Right }
+    }
+
+    /// Where a swipe from `from` opens a panel for a hand on this side: here,
+    /// or on the other side from that side's outer third.
+    pub fn for_swipe(self, from: Point, screen: Rect) -> Self {
+        let third = screen.w / 3;
+        match self {
+            Side::Left if from.x >= screen.right() - third => Side::Right,
+            Side::Right if from.x < screen.x + third => Side::Left,
+            hand => hand,
+        }
+    }
 }
 
 /// The bar a panel grows out of.
@@ -160,6 +179,15 @@ mod tests {
         assert_eq!(at, [(362, 506), (521, 893), (908, 1052), (1067, 1211), (1226, 1350)]);
         let quick = SidePanel::new(Side::Left, From::Top, 544, 1029, PAGE, &t);
         assert_eq!(quick.rect(), Rect::new(0, 47, 544, 1029));
+    }
+
+    #[test]
+    fn the_hand_picks_the_side_and_the_other_third_overrules_it() {
+        let screen = Rect::new(0, 0, 1236, 1648);
+        let at = |hand: Side| [100, 411, 412, 823, 824, 1200].map(|x| hand.for_swipe(Point::new(x, 900), screen));
+        use Side::{Left, Right};
+        assert_eq!(at(Side::of_hand(TapZones::Standard)), [Left, Left, Right, Right, Right, Right]);
+        assert_eq!(at(Side::of_hand(TapZones::Mirrored)), [Left, Left, Left, Left, Right, Right]);
     }
 
     #[test]

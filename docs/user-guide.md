@@ -165,23 +165,57 @@ turns and pages with pictures. These are screen pages, not the book's printed
 pages, so a bigger font needs fewer pages for the same text and landscape
 holds more text per page than portrait.
 
-The stats have three tabs:
+Stats opens on this week. A row of tabs above the bottom bar has five pages:
 
-- **Overview:** totals from this week up to all time, a chart, your streaks and
-  an optional daily **goal**. The goal is in time (up to 8 hours, in steps of
-  15 minutes) or in pages (up to 1,000 pages: steps of 5 up to 50, of 10 up to
-  200, then of 50). Tap **Goal** to open the picker, choose **Time** or
-  **Pages**, and step the value; each kind keeps its own value, and holding a
-  stepper side repeats on screen and saves when you lift your finger. With a
-  goal set, the Overview shows today's progress against it (*Goal met* once
-  you've reached it). A page goal also changes what the streaks, the chart
-  (bars, values and the week's goal line) and the Calendar count in: pages
-  instead of time. The totals box, the Calendar's month summary and the day and
-  book sheets still show time. With the goal **Off**, everything is in time.
-- **Calendar:** swipe between months, and tap a day to see its reading
-  sessions. Under a page goal, each day shows its page count and is shaded by
-  pages; otherwise days show time.
-- **Books:** **All** or **Finished** books, including books you've deleted.
+- **Week:** a sentence says how long you read, at what time of day you read
+  most, and which book took most of the time. Under it, each day has a bar made
+  of the covers of the books you read that day. The taller a cover is, the
+  longer you read that book.
+- **Month:** a calendar where each day shows the cover of the book you read.
+  A day with several books shows the two you read most. The day's number is
+  white on black when you met your goal that day. Without a goal, 30 minutes
+  count.
+- **Year:** the hours, days and pages of the year, and a small square for each
+  day. A darker square means you read more that day. Below are the books you
+  finished that year. When there are more than five, tap the last tile to see
+  them all.
+- **All time:** your totals since you started, a bar for each year, and the
+  days and times of day when you read most. A bigger dot means more time.
+- **Books:** every book you've read or finished, with the most time first. It
+  includes books you've deleted, which say *Removed*. Tap the title at the top
+  to see only the **Finished** books.
+
+On Week, Month and Year, tap the arrows at the top right to go to an earlier or
+later one. You can also swipe sideways, or use the page buttons. On Books the
+same arrows turn the pages of the list.
+
+Tap something to see more of it:
+
+- Tap a day in Week or Month to see its books, with how long and when you read
+  each one.
+- Tap a month in Year, or a year in All time, to open it.
+- Tap a book to see its time, days, pages, reading speed and sessions. **Open**
+  opens the book, and **Reset** clears its stats.
+
+These details open in a panel on the side of the hand you hold the device with.
+That is the left side when your tap zones are set to **Left-handed**, and the
+right side otherwise. Tap anywhere outside the panel to close it.
+
+#### Daily goal
+
+Swipe up on any page of Stats to set a goal for each day. Choose **Time** or
+**Pages**, then tap **−** or **+**. Hold a button to change the goal faster. A
+time goal goes up to 8 hours, and a page goal up to 1,000 pages. Below the
+smallest goal is **Off**. Verso remembers the time and the page goal separately,
+so you can switch between them. You can set the same goal in **Settings →
+Library → Home → Daily goal**.
+
+If you start the swipe near the other side of the screen, the panel opens on
+that side.
+
+With a goal, days in a row are the days you met it. Without one, every day you
+read counts. With a page goal, the bars, the calendar and the days in a row
+count pages instead of time. Totals always show time.
 
 With a goal set, the **Stats** button shows today's reading against it, such as
 *24 of 30 min* or *32 of 50 pages*. Once you've reached the goal it says *Goal
@@ -191,12 +225,13 @@ the button just says *Stats*. Your reading time is still recorded.
 A book's *Details* also show its stats, and the **Finished** sheet shows how
 long you spent reading the book.
 
-To start a book's stats over, for example before rereading it, tap **Reset**
-in its *Details*, or open it in the **Books** tab and tap **Reset** there. To start every book's over, use **Settings →
-Library → Home → Reset reading stats**. Both ask first. A reset deletes the
-reading time, pages and sessions, which also changes your totals, streaks and
-calendar. The dates you finished books stay, and so does your daily goal. A
-reset can't be undone. Reading starts counting again the next time you read.
+To start a book's stats over, for example before rereading it, tap **Reset** in
+its *Details*, or tap the book in Stats and then **Reset** in its panel. To
+start every book's over, use **Settings → Library → Home → Reset reading
+stats**. Both ask first. A reset deletes the reading time, pages and sessions,
+which also changes your totals, days in a row and calendar. The dates you
+finished books stay, and so does your daily goal. A reset can't be undone.
+Reading starts counting again the next time you read.
 
 ### Folder browser
 

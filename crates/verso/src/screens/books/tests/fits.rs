@@ -471,8 +471,11 @@ fn back_and_the_strip_share_the_bars_upper_row() -> anyhow::Result<()> {
         let (strip, back) = (books.frame.strip, books.frame.back.as_ref().unwrap().rect());
         assert_eq!((strip.right() + t.sizes.gap, back.right(), back.h), (back.x, 1210, strip.h));
         assert_eq!(books.grid.rect(), grid);
+        // A slow press opens it too, as it does Back.
         let at = strip.center();
-        tap(&mut books, at, cx);
+        for g in [Gesture::Down(at), Gesture::LongPress(at), Gesture::End(at)] {
+            books.on_gesture(g, cx);
+        }
         assert!(books.reader.is_some(), "the strip opens the book");
     });
     drop(books);
