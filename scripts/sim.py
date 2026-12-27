@@ -94,23 +94,46 @@ class Screen:
         """The bottom bar's Library, then the first book in the grid."""
         return [*tap(library_button_center(self.size, self.dpi)), *self.tap(self.mm(5) + self.mm(9), self.mm(42))]
 
-    def menu_button(self, index):
-        """Reader Menu's 2+2 joined bottom row: 0=Contents, 1=Notes, 2=Aa, 3=Layout."""
-        m = self.mm(5.0)
-        wide = self.w > self.h
-        narrow = self.w < self.mm(100.0)
-        gap = self.mm(2.0 if narrow else 2.6)
-        aa_w = self.mm(14.0 if narrow else 17.5)
-        layout_w = self.mm(12.0 if narrow else 21.5)
-        left_w = self.w - 2 * m - gap - (aa_w + layout_w)
-        y = self.h - self.mm(3.7 if wide else 4.5) - self.mm(10.0) / 2
-        xs = [
-            m + left_w / 4,
-            m + 3 * left_w / 4,
-            m + left_w + gap + aa_w / 2,
-            m + left_w + gap + aa_w + layout_w / 2,
-        ]
-        return self.tap(xs[index], y)
+    def menu_tile(self, name, kind='text', side='right'):
+        """A tile of the Reader Menu's panel: 'text' (View in a PDF or a
+        comic), 'layout', 'contents', 'notes', 'search', 'bookmark' or
+        'library', for a book of `kind` 'text', 'pdf' or 'comic'. The panel
+        has the light under its first row, as on every simulated device."""
+        names = ['text', 'layout', 'contents', 'notes', 'search', 'bookmark', 'library']
+        if kind == 'comic':
+            names = [n for n in names if n not in ('contents', 'search')]
+        gap, pad, below = self.mm(1.0), self.mm(2.2), self.mm(1.85)
+        room = self.h - self.mm(4.0) - self.mm(23.4)
+        grids = []
+        for columns in range(3 if self.w > self.h and len(names) > 5 else 2, 5):
+            counts = [min(columns, len(names) - 1 - i) for i in range(0, len(names) - 1, columns)]
+            if columns == 4 and counts[-1] < columns:
+                counts[-1] += 1
+            else:
+                counts.append(1)
+            heights = [self.mm(10.5 if n == 1 else 12.2) for n in counts]
+            heights.insert(1, 3 * self.mm(10.5))
+            height = pad + sum(heights) + (len(heights) - 1) * self.mm(1.3) + below
+            grids.append((height, columns, counts, heights))
+        height, columns, counts, heights = next((g for g in grids if g[0] <= room), min(grids))
+        height = min(height, room)
+        gaps = len(heights) - 1
+        inner = height - pad - below
+        scale = min(1.0, (inner - gaps * gap) / sum(heights))
+        heights = [h * scale for h in heights]
+        between = (inner - sum(heights)) / gaps
+        index, row = names.index(name), 0
+        while index >= counts[row]:
+            index, row = index - counts[row], row + 1
+        line = row + (row > 0)  # past the light
+        y = self.h - self.mm(23.4) - height + pad + sum(heights[:line]) + line * between + heights[line] / 2
+        width = columns * self.mm(13.2) + (columns - 1) * gap
+        left = pad if side == 'left' else self.w - pad - width
+        return self.tap(left + (index + 0.5) * width / counts[row], y)
+
+    def menu_battery(self):
+        """The battery in the Reader Menu's status bar."""
+        return self.tap(self.w - self.mm(8.0), self.mm(4.0) / 2)
 
     def passage_highlight(self, top, bottom, hold=False):
         """The passage bar's Highlight cell for a selection spanning `top` to

@@ -28,15 +28,15 @@ STEPS = {
         'screen': _PW6_PORTRAIT,
         'open': ['--tap', '482,1614', '--tap', '165,500'],
         'menu': ['--tap', '636,848'],
-        'text': _PW6_PORTRAIT.menu_button(2),
-        'layout': _PW6_PORTRAIT.menu_button(3),
+        'text': _PW6_PORTRAIT.menu_tile('text'),
+        'layout': _PW6_PORTRAIT.menu_tile('layout'),
     },
     'landscape': {
         'screen': _PW6_LANDSCAPE,
         'open': ['--tap', '641,1190', '--tap', '165,500'],
         'menu': ['--tap', '848,636'],
-        'text': _PW6_LANDSCAPE.menu_button(2),
-        'layout': _PW6_LANDSCAPE.menu_button(3),
+        'text': _PW6_LANDSCAPE.menu_tile('text'),
+        'layout': _PW6_LANDSCAPE.menu_tile('layout'),
     },
 }
 
@@ -108,8 +108,8 @@ def main():
     basic = _BASIC_PORTRAIT
     basic_opened = [*basic.open_book(), *basic.swipe(basic.w * 0.8, basic.h / 2, basic.w * 0.2, basic.h / 2)]
     basic_menu = [*basic_opened, *basic.tap(basic.w / 2, basic.h / 2)]
-    basic_text = [*basic_menu, *basic.menu_button(2)]
-    basic_layout = [*basic_menu, *basic.menu_button(3)]
+    basic_text = [*basic_menu, *basic.menu_tile('text')]
+    basic_layout = [*basic_menu, *basic.menu_tile('layout')]
     for name, steps in {
         'basic-portrait-sheet': basic_text,
         'basic-portrait-format': [*basic_text, *basic.text_sheet_tab(1)],

@@ -12,6 +12,16 @@ use crate::platform::{RefreshMode, Update};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{LineStyle, Theme};
 
+/// The light as the app knows it, for what shows it (`DrawCx::light`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LightState {
+    pub light: crate::platform::Frontlight,
+    /// The top step of each level.
+    pub range: crate::platform::LightRange,
+    /// Whether auto brightness is on; None without a light sensor.
+    pub auto: Option<bool>,
+}
+
 /// Everything needed to draw a frame.
 pub struct DrawCx<'a> {
     pub canvas: &'a mut Canvas,
@@ -20,6 +30,8 @@ pub struct DrawCx<'a> {
     pub theme: &'a Theme,
     pub l10n: crate::i18n::L10n,
     pub battery: Option<crate::platform::Battery>,
+    /// None: no frontlight, or not read yet.
+    pub light: Option<LightState>,
     hints: &'a mut Vec<Update>,
 }
 
@@ -32,7 +44,7 @@ impl<'a> DrawCx<'a> {
         l10n: crate::i18n::L10n,
         hints: &'a mut Vec<Update>,
     ) -> Self {
-        Self { canvas, text, icons, theme, l10n, hints, battery: None }
+        Self { canvas, text, icons, theme, l10n, hints, battery: None, light: None }
     }
 
     /// `new` in English, for tests that draw a widget or screen alone.

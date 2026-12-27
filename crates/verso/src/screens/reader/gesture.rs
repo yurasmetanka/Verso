@@ -440,15 +440,7 @@ impl Reader {
                     cx.redraw();
                 }
                 match event {
-                    Some(MenuEvent::Books) => {
-                        return match self.close() {
-                            Ok(()) => Action::Pop,
-                            Err(e) => {
-                                cx.toast(e.to_string(), None);
-                                Action::None
-                            }
-                        };
-                    }
+                    Some(MenuEvent::Library) => return self.leave_book(Leave::Library, cx),
                     Some(MenuEvent::Close) => self.overlay = Overlay::None,
                     Some(MenuEvent::Contents) => self.open_contents(cx.theme),
                     Some(MenuEvent::Search) => self.open_search(None, cx),
@@ -463,7 +455,7 @@ impl Reader {
                     }
                     Some(MenuEvent::Page(index)) => {
                         let origin = self.back.take().or_else(|| self.here());
-                        // The slider runs over main pages; at the page on
+                        // The knob runs over main pages; at the page on
                         // screen's place it stands for that page (as drawn).
                         let hidden = &self.bars.hidden;
                         let here = (self.shown.as_ref()).filter(|p| hidden.main_index(p.number, self.pages) == index);
@@ -482,6 +474,9 @@ impl Reader {
                             self.jump_away(Some(page), position, cx);
                         }
                     }
+                    // The app changes the light; the next draw shows it.
+                    Some(MenuEvent::Light(step)) => return Action::StepLight(step),
+                    Some(MenuEvent::AutoBrightness(on)) => return Action::AutoBrightness(on),
                     None => {}
                 }
             }
@@ -615,7 +610,7 @@ impl Reader {
                 if let Some(remove) = remove {
                     let from_menu = confirm.target;
                     if from_menu {
-                        self.menu(cx);
+                        self.menu(self.menu_side, cx);
                     } else {
                         self.overlay = Overlay::None;
                     }
@@ -670,7 +665,7 @@ impl Reader {
                     cx.redraw();
                 }
                 match event {
-                    Some(ContentsEvent::Close) => self.menu(cx),
+                    Some(ContentsEvent::Close) => self.menu(self.menu_side, cx),
                     Some(ContentsEvent::Position(position)) => {
                         self.overlay = Overlay::None;
                         self.jump_away(None, position, cx);
@@ -704,7 +699,7 @@ impl Reader {
                                 if self.pending_turn {
                                     self.commit_turn(cx);
                                 }
-                                self.menu(cx);
+                                self.menu(self.hand(), cx);
                                 cx.redraw();
                                 return Action::None;
                             }
@@ -726,23 +721,21 @@ impl Reader {
                             -1
                         }
                     }
-                    // The top edge belongs to the Top Drawer (`App`).
-                    Gesture::Swipe { dir: Direction::Up, from, .. }
-                        if self.screen.contains(from) && from.y >= self.screen.bottom() - self.screen.h / 10 =>
-                    {
+                    Gesture::Swipe { dir: Direction::Up, from, .. } => {
                         if self.pending_turn {
                             self.commit_turn(cx);
                         }
-                        // A folded search bar takes the whole edge, so
+                        // A folded search bar takes the whole bottom edge, so
                         // missing its tap areas doesn't open the menu.
-                        if let Some(bar) = &mut self.search_bar
+                        if from.y >= self.screen.bottom() - self.screen.h / 10
+                            && let Some(bar) = &mut self.search_bar
                             && bar.folded()
                         {
                             bar.set_folded(false);
                             cx.redraw();
                             return Action::None;
                         }
-                        self.menu(cx);
+                        self.menu(self.swipe_side(from), cx);
                         if let Overlay::Menu(menu) = &mut self.overlay {
                             menu.opened_by_swipe(cx.now);
                         }

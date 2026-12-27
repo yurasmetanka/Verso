@@ -12,10 +12,10 @@ import sim
 OUT = sim.out_dir('pdf')
 S = sim.Screen(*sim.DEVICES['pw6'])
 
-# The reader menu (a tap in the middle of the page), then its third button,
-# Page view (as Text in capture-page-layout.py).
+# The reader menu (a tap in the middle of the page), then its first tile, View.
 MENU = S.tap(S.w / 2, S.h / 2)
-PAGE_VIEW = S.tap(782, 1584)
+PAGE_VIEW = S.menu_tile('text', 'pdf')
+COMIC_VIEW = S.menu_tile('text', 'comic')
 
 
 def sheet_point(row, segment=None, segments=3, comic=False):
@@ -36,16 +36,16 @@ def sheet_point(row, segment=None, segments=3, comic=False):
 
 def view(segment, segments=3, comic=False):
     """Open the sheet, pick a view and close the sheet with a tap above it."""
-    return [*MENU, *PAGE_VIEW, *sheet_point(0, segment, segments, comic), *S.tap(S.w / 2, S.mm(30.0))]
+    return [*MENU, *(COMIC_VIEW if comic else PAGE_VIEW), *sheet_point(0, segment, segments, comic), *S.tap(S.w / 2, S.mm(30.0))]
 
 
 NEXT = ['--key', 'next']
 # The menu's Search, a query and its first result (as in capture-top-drawer.py).
-SEARCH = [*S.tap(895, 77), '--text', '7', '--edit', 'submit']
+SEARCH = [*S.menu_tile('search', 'pdf'), '--text', '7', '--edit', 'submit']
 FIRST_RESULT = S.tap(S.w / 2, 520)
 # The bookmark corner (top right), then the menu's Notes.
 BOOKMARK = S.tap(S.w - S.mm(4.0), S.mm(4.0))
-NOTES = [*MENU, *S.tap(487, 1584)]
+NOTES = [*MENU, *S.menu_tile('notes', 'pdf')]
 
 SCENES = {
     # name: (fixture, settings, steps)
@@ -83,11 +83,11 @@ SCENES = {
     # of the 3x3 grid) and the sheet with Panels selected.
     'comic-panels': ('panels.cbz', {}, view(4, 5, comic=True)),
     'comic-panel-zoom': ('panels.cbz', {}, [*view(4, 5, comic=True), *NEXT]),
-    'comic-panels-sheet': ('panels.cbz', {}, [*view(4, 5, comic=True), *MENU, *PAGE_VIEW]),
+    'comic-panels-sheet': ('panels.cbz', {}, [*view(4, 5, comic=True), *MENU, *COMIC_VIEW]),
     # Grid: page 2's first quarter, the next one across, and the sheet.
     'comic-grid': ('comic.cbz', {}, [*NEXT, *view(3, 5, comic=True)]),
     'comic-grid-step': ('comic.cbz', {}, [*NEXT, *view(3, 5, comic=True), *NEXT]),
-    'comic-grid-sheet': ('comic.cbz', {}, [*NEXT, *view(3, 5, comic=True), *MENU, *PAGE_VIEW]),
+    'comic-grid-sheet': ('comic.cbz', {}, [*NEXT, *view(3, 5, comic=True), *MENU, *COMIC_VIEW]),
     # A long-press on the splash page (no panels) zooms into the pressed
     # quarter, bottom right, and a second one goes back to Page.
     'comic-grid-long-press': ('panels.cbz', {}, [*NEXT, *NEXT, *NEXT, *S.long_press(S.w * 0.8, S.h * 0.8)]),
@@ -97,7 +97,7 @@ SCENES = {
         [*NEXT, *NEXT, *NEXT, *S.long_press(S.w * 0.8, S.h * 0.8), *S.long_press(S.w / 2, S.h / 2)],
     ),
     # The comic sheet's Right to left switch turned on.
-    'comic-rtl-sheet': ('panels.cbz', {}, [*MENU, *PAGE_VIEW, *sheet_point(3, comic=True)]),
+    'comic-rtl-sheet': ('panels.cbz', {}, [*MENU, *COMIC_VIEW, *sheet_point(3, comic=True)]),
 }
 
 

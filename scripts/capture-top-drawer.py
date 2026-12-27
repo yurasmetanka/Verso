@@ -48,6 +48,9 @@ TWELVE = {'drawer_tiles': [*OLD_TILES[:-1], 'sleep', 'exit', 'report', 'system_i
 # A trimmed set: 3 + 2 in portrait, a shorter drawer.
 FIVE = {'drawer_tiles': ['wifi', 'dark_mode', 'ssh', 'exit', 'settings']}
 
+PW6 = sim.Screen(1272, 1696, 300)
+PW6_WIDE = sim.Screen(1696, 1272, 300)
+
 # Per screen: the top-edge swipe, the status bar's battery, Home → Library → book,
 # the menu's buttons and the drawer's tiles ('ssh' with OLD).
 P = {
@@ -57,13 +60,12 @@ P = {
     'open': ['--tap', '482,1614', '--tap', '165,500'],
     'next_page': ['--swipe', '1000,700,300,700'],
     'menu': ['--tap', '636,848'],
-    'sun': ['--tap', '1001,77'],
-    'quick': ['--tap', '1133,77'],
-    'search': ['--tap', '895,77'],
+    'quick': PW6.menu_battery(),
+    'search': PW6.menu_tile('search'),
     'drawer_back': ['--tap', '88,70'],
     'drawer_search': ['--tap', '874,70'],
-    'text': ['--tap', '782,1584'],
-    'layout': ['--tap', '1077,1584'],
+    'text': PW6.menu_tile('text'),
+    'layout': PW6.menu_tile('layout'),
     'text_next': ['--tap', '1166,1615'],
     'back': ['--tap', '80,77'],
     # The rotation panel's left arrow (to Landscape), on Home/Library and in a book.
@@ -79,8 +81,8 @@ L = {
     'open': ['--tap', '641,1190', '--tap', '165,500'],
     'next_page': ['--swipe', '1300,600,400,600'],
     'menu': ['--tap', '848,636'],
-    'text': ['--tap', '1047,1169'],
-    'layout': ['--tap', '1448,1169'],
+    'text': PW6_WIDE.menu_tile('text'),
+    'layout': PW6_WIDE.menu_tile('layout'),
     # The rotation panel's right arrow in a book (to Portrait).
     'book_to_portrait': ['--tap', '954,387'],
     'tiles': {'wifi': '164,317', 'bluetooth': '392,317', 'dark': '620,317', 'orientation': '848,317',
@@ -122,7 +124,6 @@ def main():
         'portrait-reader-search': ({}, [*in_drawer, *P['drawer_search']]),
         'portrait-reader-closed': ({}, [*in_drawer, '--tap', '636,1300']),
         'portrait-menu': ({}, menu),
-        'portrait-menu-sun': ({}, [*menu, *P['sun']]),
         'portrait-menu-battery': ({}, [*menu, *P['quick']]),
         'portrait-menu-search': ({}, [*menu, *P['search']]),
         'portrait-text': ({}, [*menu, *P['text']]),

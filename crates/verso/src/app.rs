@@ -23,13 +23,13 @@ use crate::screens::prompts::{ExitChoice, ExitPrompt};
 use crate::screens::top_drawer::{DrawerWorker, TopDrawer};
 use crate::screens::untested::UntestedSheet;
 use crate::screens::update::{RollbackSheet, WhatsNewSheet};
-use crate::screens::{Action, EventCx, RelayoutState, Screen, SleepArt};
+use crate::screens::{Action, EventCx, LightStep, RelayoutState, Screen, SleepArt};
 use crate::store::{AutoRotate, SleepBackground};
 use crate::ui::damage::{self, FrameDiff};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, PAPER, Theme};
-use crate::ui::widget::DrawCx;
-use crate::ui::widgets::Toast;
+use crate::ui::widget::{DrawCx, LightState};
+use crate::ui::widgets::{Step, Toast};
 
 mod drawer;
 mod screenshot;
@@ -123,8 +123,9 @@ pub struct App {
     stop_ssh_on_exit: bool,
     pub frontlight: Option<Frontlight>,
     light_request: Option<Frontlight>,
-    /// The drawer changed the light since it opened: closing it saves the
-    /// level where the store keeps it (`Store::keeps_light`).
+    /// The drawer or a screen that shows the light changed it: once neither
+    /// shows, the level is saved where the store keeps it
+    /// (`Store::keeps_light`).
     light_changed: bool,
     /// The light sliders' top step on this model.
     light_range: LightRange,
@@ -711,6 +712,9 @@ impl App {
             return Vec::new();
         }
         self.needs_redraw = false;
+        if !self.light_shown() {
+            self.keep_light();
+        }
         let screenshot = std::mem::take(&mut self.screenshot_pending);
 
         let mut forced = std::mem::take(&mut self.forced);
@@ -765,12 +769,14 @@ impl App {
         }
         self.kept_dirty = keeps && overlays;
         let mut hints = Vec::new();
+        let light = self.light_state();
         self.text.trim_glyphs();
         let shot;
         {
             let mut cx =
                 DrawCx::new(&mut self.canvas, &mut self.text, &mut self.icons, &self.theme, self.l10n, &mut hints);
             cx.battery = self.battery;
+            cx.light = light;
             if let Some(screen) = self.stack.last_mut() {
                 screen.draw(&mut cx);
             }
@@ -1181,6 +1187,7 @@ impl App {
     /// Refuse a normal exit if durable saves failed, so the error remains
     /// visible and the reader can retry rather than silently losing its place.
     pub fn on_quit(&mut self) -> bool {
+        self.keep_light();
         if let Some(e) = self.stack.iter_mut().find_map(|s| s.on_quit().err()) {
             log::error!("exit: {e:#}");
             self.refuse_exit(e.to_string());
@@ -1261,10 +1268,57 @@ impl App {
         self.auto_level_request.take()
     }
 
-    /// Whether the Light slider is on screen with auto brightness moving it:
+    /// Whether the light's level is on screen with auto brightness moving it:
     /// the platform then follows the level more closely.
     pub fn auto_light_shown(&self) -> bool {
-        self.auto_brightness && self.drawer.is_some()
+        self.auto_brightness && self.light_shown()
+    }
+
+    /// Whether the drawer or the top screen shows the light's levels.
+    fn light_shown(&self) -> bool {
+        self.drawer.is_some() || self.stack.last().is_some_and(|s| s.shows_light())
+    }
+
+    /// The light for `DrawCx::light`.
+    fn light_state(&self) -> Option<LightState> {
+        let sensor = self.services.as_ref().is_some_and(|s| s.store.has_light_sensor());
+        Some(LightState {
+            light: self.frontlight?,
+            range: self.light_range,
+            auto: sensor.then_some(self.auto_brightness),
+        })
+    }
+
+    /// A level the user picked, for the platform. With auto brightness on, a
+    /// new brightness gives the Kindle a level to work from and leaves it on.
+    pub(super) fn change_light(&mut self, light: Frontlight) {
+        if self.frontlight == Some(light) {
+            return;
+        }
+        let from = self.frontlight.map_or(light.brightness, |now| now.brightness);
+        self.frontlight = Some(light);
+        self.light_request = Some(light);
+        self.light_changed = true;
+        self.needs_redraw = true;
+        if from != light.brightness {
+            self.brightness_dragged(from, light.brightness);
+        }
+    }
+
+    /// A screen's `+` or `−`, from the level the light has now.
+    fn step_light(&mut self, step: LightStep) {
+        let Some(mut light) = self.frontlight else { return };
+        let stepped = |level: u8, step: Step, max: u8| match step {
+            Step::More => level.saturating_add(1).min(max),
+            Step::Less => level.saturating_sub(1),
+        };
+        match step {
+            LightStep::Brightness(step) => {
+                light.brightness = stepped(light.brightness, step, self.light_range.brightness);
+            }
+            LightStep::Warmth(step) => light.warmth = light.warmth.map(|w| stepped(w, step, self.light_range.warmth)),
+        }
+        self.change_light(light);
     }
 
     /// Auto brightness at startup (the platform was told already, before the
@@ -1274,11 +1328,12 @@ impl App {
         self.auto_brightness = on;
     }
 
-    /// The drawer's Auto button: save the choice and tell the platform. A
-    /// failed save puts the button back, like the drawer's other two-state
-    /// tiles.
-    pub(super) fn set_auto_brightness_from_drawer(&mut self, on: bool) {
+    /// The Auto button of the drawer or the Reader Menu: save the choice and
+    /// tell the platform. A failed save puts the button back, like the
+    /// drawer's other two-state tiles.
+    pub(super) fn choose_auto_brightness(&mut self, on: bool) {
         log::info!("auto brightness {} (Auto button)", if on { "on" } else { "off" });
+        self.needs_redraw = true;
         self.end_ambient_window();
         self.auto_brightness = on;
         self.auto_brightness_request = Some(on);
@@ -1333,6 +1388,7 @@ impl App {
         self.end_ambient_window();
         self.auto_brightness = false;
         self.auto_brightness_request = Some(false);
+        self.needs_redraw |= self.stack.last().is_some_and(|s| s.shows_light());
         if let Some(drawer) = &mut self.drawer
             && drawer.set_auto_brightness(false)
         {
@@ -1397,9 +1453,10 @@ impl App {
         }
     }
 
-    /// Takes in a brightness the Kindle chose: `app.frontlight` (warmth kept)
-    /// and an open drawer's Light slider. Never asks for it back: a write
-    /// would compete with the Kindle's auto brightness. Says what changed.
+    /// Takes in a brightness the Kindle chose: `app.frontlight` (warmth kept),
+    /// an open drawer's Light slider and a screen that shows it. Never asks
+    /// for it back: a write would compete with the Kindle's auto brightness.
+    /// Says what changed.
     fn follow_light(&mut self, level: u8) -> Option<(u8, u8)> {
         let light = self.frontlight.as_mut()?;
         let level = level.min(self.light_range.brightness);
@@ -1407,6 +1464,7 @@ impl App {
         if from == level {
             return None;
         }
+        self.needs_redraw |= self.stack.last().is_some_and(|s| s.shows_light());
         if self.drawer.as_mut().is_some_and(|drawer| drawer.set_light_level(level)) {
             self.needs_redraw = true;
         }
@@ -1611,6 +1669,7 @@ impl App {
     /// a value already set by the user. The reading also says whether the
     /// device has an ambient light sensor, recorded in the store either way.
     pub fn set_initial_frontlight(&mut self, reading: StartupLight) {
+        self.needs_redraw |= self.stack.last().is_some_and(|s| s.shows_light());
         if reading.sensor
             && let Some(services) = &self.services
         {
@@ -1854,6 +1913,8 @@ impl App {
             }
             Action::OpenTopDrawer => self.open_drawer(),
             Action::OpenSettings(page) => self.open_settings(page),
+            Action::StepLight(step) => self.step_light(step),
+            Action::AutoBrightness(on) => self.choose_auto_brightness(on),
             Action::OpenUserGuide => self.open_user_guide(),
             Action::OpenPlace(place) => self.open_place(place),
             Action::OpenBook(book) => self.open_downloaded(*book),

@@ -2,6 +2,8 @@
 //! contrast and the page turn animation.
 
 use super::*;
+use crate::store::TapZones;
+use crate::ui::widgets::side_panel::SidePanel;
 
 #[test]
 fn bars_take_the_clock_and_battery_only_on_reader_redraws() {
@@ -41,10 +43,10 @@ fn bars_take_the_clock_and_battery_only_on_reader_redraws() {
     draw(&mut r, 75);
     assert_eq!(r.bars.battery.map(|b| b.percent), Some(75));
     // The Reader Menu and the Layout overlay show it live.
-    test_cx(&theme, |cx| r.menu(cx));
+    test_cx(&theme, |cx| r.menu(Side::Right, cx));
     assert!(r.shows_live_battery(), "the Reader Menu");
     let Overlay::Menu(menu) = &r.overlay else { unreachable!() };
-    let layout = menu.button_rects()[3].center();
+    let layout = menu.tile(MenuEvent::Layout).unwrap().rect().center();
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Down(layout), cx);
         r.on_gesture(Gesture::Tap(layout), cx);
@@ -163,10 +165,16 @@ fn grayscale_pages_restore_after_menus_usb_and_wake_with_or_without_bars() {
         app.refresh_all(RefreshMode::Page);
         assert_eq!(app.frame(), vec![Update { rect: screen, mode: RefreshMode::Page }]);
         let first = app.canvas().gray_data().to_vec();
+        // The page beside the menu, a little off its edges.
+        let t = Theme::for_dpi(150);
+        let width = SidePanel::width(2, &t) + t.sizes.radius_join + 16;
+        let beside = Rect::new(0, 48, 600 - width, 800 - t.sizes.reading_bar_h - 64);
         for _ in 0..2 {
             app.on_gesture(Gesture::Down(Point::new(300, 400)));
             app.on_gesture(Gesture::Tap(Point::new(300, 400)));
-            assert!(!app.frame().is_empty());
+            let updates = app.frame();
+            assert!(!updates.is_empty());
+            assert!(updates.iter().all(|u| u.rect.intersect(&beside).is_none()), "only the menu: {updates:?}");
         }
         assert_eq!(app.canvas().gray_data(), first);
         // The next cached turn must bypass comparison even after an overlay.
@@ -276,20 +284,20 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
         assert!(cx.forced.is_empty());
     }
     assert!(r.cache.get(1, 0).is_some());
-    // Only inward swipes up from the bottom edge open the controls (the
-    // top edge belongs to the Top Drawer, in `App`). Opening them
-    // preserves the displayed page and requests a redraw.
+    // Swipes up open the menu from anywhere. Swipes down don't (the top edge
+    // belongs to the Top Drawer, in `App`). Opening it preserves the
+    // displayed page and requests a redraw.
     for (dir, from_y, to_y, opens) in [
         (Direction::Down, 0, 400, false),
         (Direction::Down, 168, 500, false),
         (Direction::Down, 169, 500, false),
         (Direction::Up, 1695, 1300, true),
         (Direction::Up, 1527, 1200, true),
-        (Direction::Up, 1526, 1200, false),
-        (Direction::Up, 100, 0, false),
+        (Direction::Up, 1526, 1200, true),
+        (Direction::Up, 100, 0, true),
         (Direction::Down, 1600, 1695, false),
         (Direction::Down, 700, 1100, false),
-        (Direction::Up, 1100, 700, false),
+        (Direction::Up, 1100, 700, true),
     ] {
         let from = Point::new(636, from_y);
         let to = Point::new(636, to_y);
@@ -304,13 +312,36 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
         r.overlay = Overlay::None;
         *cx.needs_redraw = false;
     }
+    // It opens on the side of the hand, or on the other one from its outer
+    // third. Coming back to it from Contents keeps the side.
+    for (zones, x, side) in [
+        (TapZones::Standard, 423, Side::Left),
+        (TapZones::Standard, 424, Side::Right),
+        (TapZones::Standard, 1200, Side::Right),
+        (TapZones::Halves, 636, Side::Right),
+        (TapZones::Mirrored, 100, Side::Left),
+        (TapZones::Mirrored, 847, Side::Left),
+        (TapZones::Mirrored, 848, Side::Right),
+    ] {
+        r.settings.tap_zones = zones;
+        let from = Point::new(x, 900);
+        r.on_gesture(Gesture::Swipe { dir: Direction::Up, from, to: Point::new(x, 500) }, &mut cx);
+        r.open_contents(&theme);
+        let back = Point::new(theme.margin + theme.target / 2, theme.top_bar / 2);
+        r.on_gesture(Gesture::Down(back), &mut cx);
+        r.on_gesture(Gesture::Tap(back), &mut cx);
+        let Overlay::Menu(menu) = &r.overlay else { panic!("menu did not open") };
+        assert_eq!(menu.side(), side, "{zones:?} from {x}");
+        r.overlay = Overlay::None;
+    }
+    r.settings.tap_zones = TapZones::Standard;
     // A touch that starts right after the opening swipe, like the rest of
     // a swipe the panel lost halfway, moves nothing. A later one does.
     let from = Point::new(636, 1600);
     r.on_gesture(Gesture::Down(from), &mut cx);
     r.on_gesture(Gesture::Swipe { dir: Direction::Up, from, to: Point::new(636, 1480) }, &mut cx);
     let Overlay::Menu(menu) = &r.overlay else { panic!("menu did not open") };
-    let on_slider = menu.progress.rect().center();
+    let on_slider = menu.bar.progress.rect().center();
     let opened = cx.now;
     for (start, end, jumps) in [(249, 600, false), (700, 750, true)] {
         cx.now = opened + Duration::from_millis(start);
@@ -348,7 +379,7 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
     r.on_gesture(Gesture::Tap(Point::new(636, 848)), &mut cx);
     assert!(*cx.needs_redraw);
     let slider = match &r.overlay {
-        Overlay::Menu(menu) => menu.progress.rect(),
+        Overlay::Menu(menu) => menu.bar.progress.rect(),
         _ => panic!("menu did not open"),
     };
     for g in [Gesture::Down(slider.center()), Gesture::Move(Point::new(slider.right(), slider.center().y))] {

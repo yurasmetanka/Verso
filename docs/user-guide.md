@@ -547,12 +547,12 @@ Library doesn't list a protected AZW3 at all.
   - **Left-handed**: the right 30% goes back, and the rest goes forward.
   - **Halves**: the left half goes back, and the right half goes forward.
 - **Swipes:** swipe left for the next page and right for the previous one.
-  Swipe up from the bottom edge for the **Reader Menu**, and down from the top
+  Swipe up anywhere on the page for the **Reader Menu**, and down from the top
   edge for the **Top Drawer**.
 - **Right-to-left books:** books in Arabic, Hebrew, Persian, Urdu and other
   right-to-left languages turn pages the other way. The tap zones swap sides,
   so the left side of the screen goes forward. Swiping right goes to the next
-  page. The progress bar and the slider in the **Reader Menu** fill from the
+  page. The progress bar on the page and in the **Reader Menu** fills from the
   right. Verso uses the direction the book declares, and otherwise the book's
   language. To keep left-to-right page turns for every book, turn off **Settings
   → Reading → Tap zones → Flip page turns for RTL books**. Page-turn buttons
@@ -640,8 +640,7 @@ Library doesn't list a protected AZW3 at all.
 ### Top Drawer
 
 To open the **Top Drawer**, pull down from the top edge on any screen. You can
-also tap the battery icon on Home or Library, or `☀` or the battery in the
-Reader Menu.
+also tap the battery icon on Home, in Library or in the Reader Menu.
 
 - **Light** and **Warmth** sliders, from 0 to 24. Kindles without warm LEDs have
   no Warmth slider. Tap the word **Light** or **Warmth**, or the icon beside it,
@@ -760,12 +759,28 @@ a remote may disconnect for a moment when Wi-Fi turns off.
 
 ### Reader Menu, Contents, Search and Footnotes
 
-- **Reader Menu:** the top bar has back, the book's title, the **Bookmark
-  ribbon**, **Search**, the light and the battery. The bottom panel shows your
-  progress (using your **Page numbers** setting) and a slider to jump through
-  the book, with chapter buttons (`‹` and `›`). Below them are two pairs of
-  buttons: **Contents** and **Notes**, and **Aa** and **Layout**. **Aa** opens
-  **Text**, or **Page view** for PDFs and comics.
+- **Reader Menu:** tap the middle of the page or swipe up anywhere on it. The
+  menu is a panel at the side of the page, above a bar with your place in the
+  book. Tap the page beside it to close it.
+  - **Side:** the panel opens on the right. If **Tap zones** is
+    **Left-handed**, it opens on the left. To open it on the other side once,
+    swipe up along that edge of the page.
+  - **Text**, **Layout**, **Contents**, **Notes** and **Search** open those
+    screens. PDFs and comics have **View** in place of **Text**. Comics have no
+    **Contents** or **Search**.
+  - **Bookmark** adds a bookmark to the page or removes it. The button is black
+    while the page has one.
+  - **Library** closes the book and shows the Library.
+  - **Light and warmth:** `+` and `−` change the light, and the warmth on
+    Kindles that have it. Hold one to keep going. The word **Auto** switches
+    automatic brightness, on Kindles with a light sensor.
+  - **The bar at the bottom** shows the chapter, how much of the book you have
+    read, and the pages and time left. `‹` and `›` go to the chapter before and
+    after. Drag the knob to go anywhere in the book. The back pill then takes
+    you back to where you were. The bar is divided into chapters, or into parts
+    when the book has too many chapters to show. A book without chapters has a
+    plain bar, and no `‹` and `›`.
+  - Tap the battery in the top corner for the **Top Drawer**.
 - **Contents:** the table of contents is indented by level and spread over
   pages. It opens at the entry you're reading, which is marked with a bar, and
   shows your current page. Entry numbers and your current page follow
@@ -848,7 +863,7 @@ read. Verso can leave them out.
 Typography and layout settings are **global**: they apply to every book, so
 books reopen instantly.
 
-- **Text:** open it with **Aa** in the Reader Menu, or from **Settings →
+- **Text:** open it with **Text** in the Reader Menu, or from **Settings →
   Reading → Text**. A live preview sits above the sheet, which has two tabs,
   **Text** and **Format**; tap or swipe to switch between them. On a book with
   several sections the preview takes a fraction of a second. Page numbers and
@@ -894,7 +909,7 @@ books reopen instantly.
     off to ignore the book's line spacing, so that your setting looks the same
     in every book with the same font. In some books, a large first
     letter at the start of a chapter may then sit too low.
-- **Page view**, for PDFs and comics: open it from the Reader Menu. Verso
+- **Page view**, for PDFs and comics: open it with **View** in the Reader Menu. Verso
   remembers it for each book.
   - **View:** *Page* fits the whole page on the screen. *Width* fills the
     screen's width and steps down the page in screen-high parts that overlap a
@@ -1091,7 +1106,7 @@ books reopen instantly.
   or tap a colour to highlight in that colour with your current style. Your new
   choice is remembered for the next **Highlight**. To keep the selection
   without highlighting, tap anywhere outside the styles.
-- **Bookmarks:** tap the top-right corner of the page, or the ribbon in the
+- **Bookmarks:** tap the top-right corner of the page, or **Bookmark** in the
   Reader Menu, to add or remove a bookmark.
 - **Notes screen** (Reader Menu → **Notes**): your highlights and bookmarks in
   reading order. Filter them with **All**, **Highlights** or **Bookmarks**. The

@@ -181,9 +181,9 @@ impl App {
         self.keep_light();
     }
 
-    /// Saves a light the drawer changed, once it closes (not on every
-    /// slider step), where the hardware can't report it.
-    fn keep_light(&mut self) {
+    /// Saves a light the drawer or the Reader Menu changed, once it closes (not
+    /// on every step), where the hardware can't report it.
+    pub(super) fn keep_light(&mut self) {
         if !std::mem::take(&mut self.light_changed) {
             return;
         }
@@ -254,21 +254,11 @@ impl App {
             // The drawer's Auto button: save it and tell the platform. The
             // drawer stays open.
             DrawerEvent::AutoBrightness(on) => {
-                self.set_auto_brightness_from_drawer(on);
+                self.choose_auto_brightness(on);
             }
             // The slider reports its value again on release: only a change
-            // reaches powerd. With auto brightness on, a brightness drag
-            // gives the Kindle a new level to work from and leaves it on.
-            DrawerEvent::Light(light) if self.frontlight != Some(light) => {
-                let from = self.frontlight.map(|now| now.brightness);
-                self.frontlight = Some(light);
-                self.light_request = Some(light);
-                self.light_changed = true;
-                if from != Some(light.brightness) {
-                    self.brightness_dragged(from.unwrap_or(light.brightness), light.brightness);
-                }
-            }
-            DrawerEvent::Light(_) => {}
+            // reaches powerd.
+            DrawerEvent::Light(light) => self.change_light(light),
             // Switching the light off or on by its label isn't a level for
             // auto brightness to work from: it goes off.
             DrawerEvent::LightSwitch(light) => {

@@ -81,7 +81,6 @@ impl ChapterBar {
     }
 
     /// A bar in one piece.
-    #[allow(dead_code)] // for books whose contents aren't read yet
     pub fn plain(width: i32) -> Self {
         Self::new(&[], width, 0, 0)
     }
@@ -177,6 +176,9 @@ pub struct BarLook {
     pub knob: bool,
     /// Read from right to left.
     pub rtl: bool,
+    /// A finger is on the knob. The bar then goes out in `Fast`, which has
+    /// only black and white: the empty part is a thin black line.
+    pub dragged: bool,
 }
 
 impl BarLook {
@@ -212,7 +214,11 @@ pub fn draw_chapter_bar(cx: &mut DrawCx, rect: Rect, bar: &ChapterBar, at: f32, 
     let (thin, thick) = (t.sizes.bar_line, t.mm(1.2));
     for (i, piece) in bar.pieces.iter().enumerate() {
         let split = read.clamp(piece.start, piece.end);
-        cx.fill(part(split, piece.end, thin), if look.on_bar { TRACK_ON_BAR } else { TRACK });
+        if look.dragged {
+            cx.fill(part(split, piece.end, t.hairline.max(1)), INK);
+        } else {
+            cx.fill(part(split, piece.end, thin), if look.on_bar { TRACK_ON_BAR } else { TRACK });
+        }
         let whole = bar.pieces.len() == 1;
         let h = if look.knob && i == current && !whole { thick } else { thin };
         cx.fill(part(piece.start, split, h), INK);

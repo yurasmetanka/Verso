@@ -306,7 +306,7 @@ fn rtl_direction_precedence_and_live_updates() {
     r.book_path = Some(epub_path);
     assert!(!r.is_rtl());
     // An open menu flips with it.
-    test_cx(&theme, |cx| r.menu(cx));
+    test_cx(&theme, |cx| r.menu(Side::Right, cx));
     r.start_language_detection();
     let deadline = Instant::now() + Duration::from_secs(5);
     while r.language.running() {
@@ -316,7 +316,7 @@ fn rtl_direction_precedence_and_live_updates() {
     }
     assert!(r.is_rtl());
     let Overlay::Menu(menu) = &r.overlay else { panic!("no menu") };
-    assert!(menu.progress.rtl);
+    assert!(menu.bar.progress.rtl);
 
     remove_store("rtl-precedence");
 }

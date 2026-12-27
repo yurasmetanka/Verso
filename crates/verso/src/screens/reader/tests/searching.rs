@@ -168,6 +168,10 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
     assert!(!folded(&r));
     swipe(&mut r, &mut cx, Direction::Down, bar.center(), 799);
     assert!(folded(&r));
+    // From the page above that edge, it opens the menu.
+    swipe(&mut r, &mut cx, Direction::Up, Point::new(300, 600), 300);
+    assert!(matches!(r.overlay, Overlay::Menu(_)) && folded(&r));
+    r.overlay = Overlay::None;
     swipe(&mut r, &mut cx, Direction::Up, beside, 500);
     assert!(!folded(&r));
     assert!(matches!(r.overlay, Overlay::None));

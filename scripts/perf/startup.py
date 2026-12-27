@@ -91,7 +91,7 @@ def lifecycle(probe, state, pid):
     remote(f'{probe} 1100 1000 turn; sleep 2')
     turned = json.loads(remote(f'cat {record}'))
     checks['turn_saved'] = turned['page'] == before['page'] + 1
-    remote(f'{probe} 636 848 menu; sleep 1; {probe} 65 70 close; sleep 2')
+    remote(f'{probe} 636 848 menu; sleep 1; {probe} 1178 24 drawer; sleep 1; {probe} 88 70 close; sleep 2')
     checks['closed_to_home'] = fb_hash(300) == header
     resume = json.loads(remote(f'cat {state}/home.json'))['books'][0]
     checks['home_updated'] = resume['book']['id'] == book and resume['status']['progress'] == turned['progress']

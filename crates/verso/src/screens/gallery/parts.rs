@@ -305,7 +305,7 @@ fn book_menu(t: &Theme, screen: Rect, side: Side) -> Page {
     place_rows(&mut tiles, 2, &[rows[0], rows[2], rows[3], rows[4]], t);
     let bar = screen.split_bottom(s.reading_bar_h).0;
     let seek = bar.inset_xy(s.pad_reading_bar, 0).split_bottom(t.target + t.mm(1.2)).0.split_top(t.target).0;
-    let look = BarLook { on_bar: true, knob: true, rtl: false };
+    let look = BarLook { on_bar: true, knob: true, ..BarLook::default() };
     Page {
         text: true,
         reading_bar: Some(bar),

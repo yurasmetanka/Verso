@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::clock::LocalTime;
 use crate::gfx::Icon;
 use crate::i18n::L10n;
-use crate::page_layout::BarItem;
+use crate::page_layout::{BarItem, PageLayout};
 use crate::screens::stats::{grouped, short_mins};
 use crate::stats::aggregate::{Goal, Measure};
 use crate::stats::store::StatsSummary;
@@ -61,13 +61,20 @@ pub fn reload_stats(bar: &mut BottomBar, store: &Store) -> bool {
     changed
 }
 
-/// The time for the status bar: in 12 hours for a reader whose bars in a book
-/// show it so, else in 24, as the Top Drawer does.
+/// The time for the status bar (`clock_in`), by the store's settings.
 pub fn clock(store: &Store) -> Option<String> {
-    let layout = &store.settings().page_layout;
+    clock_in(twelve_hours(&store.settings().page_layout), store.l10n())
+}
+
+/// Whether the status bar's time is in 12 hours: for a reader whose bars in a
+/// book show it so, else it is in 24, as in the Top Drawer.
+pub fn twelve_hours(layout: &PageLayout) -> bool {
+    layout.shows(BarItem::Clock12) && !layout.shows(BarItem::Clock24)
+}
+
+pub fn clock_in(twelve: bool, l10n: L10n) -> Option<String> {
     let now = LocalTime::now()?;
-    let twelve = layout.shows(BarItem::Clock12) && !layout.shows(BarItem::Clock24);
-    Some(if twelve { now.h12(store.l10n()) } else { now.h24() })
+    Some(if twelve { now.h12(l10n) } else { now.h24() })
 }
 
 /// When the time next changes.

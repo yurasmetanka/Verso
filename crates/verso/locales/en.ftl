@@ -2644,6 +2644,23 @@ font-loading = Loading fonts…
 font-more = More fonts…
 font-more-faces = { $faces } · { $size } download
 font-more-size = { $size } download
+# The reading bar, at the bottom while the Reader Menu is open. Two short
+# texts share each of its lines: keep them short.
+reading-bar-chapter-pages-left =
+    { $count ->
+        [one] { $count } page left in chapter
+       *[other] { $count } pages left in chapter
+    }
+reading-bar-chapter-last-page = Last page of the chapter
+# A book with too many chapters to show each: "1,204 of 2,400, 2 pages left".
+# $left is reader-bar-pages-left.
+reading-bar-chapter-count-left = { $number } of { $total }, { $left }
+reading-bar-chapter-count = { $number } of { $total }
+# A book without chapters: "Page 107", and "of 565" under it.
+reading-bar-page = Page { $page }
+reading-bar-of-pages = of { $total }
+# The time left in the book.
+reading-bar-time-left = { $time } left
 reader-menu-contents = Contents
 reader-menu-notes = Notes
 reader-menu-view = View

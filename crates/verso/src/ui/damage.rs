@@ -2,7 +2,8 @@
 //!
 //! Screens redraw everything into the canvas; this module compares the new
 //! frame with the previous one in small tiles, groups the changed tiles into
-//! rectangles, and gives each rectangle a refresh mode:
+//! rectangles (an L-shaped menu into strips, `split_corners`), and gives each
+//! rectangle a refresh mode:
 //! - widgets *hint* modes for areas they know about (a pressed button says
 //!   "this rect, `Fast`"); a changed tile takes the strongest hint it overlaps,
 //!   or the screen's default if nobody hinted it.
@@ -398,8 +399,72 @@ impl Planner {
             !forced.iter().any(|f| f.mode >= u.mode && f.rect.contains_rect(&u.rect))
         });
         add_forced(&mut updates, bounds, forced);
+        self.split_corners(&mut updates, tiles, bounds, forced);
         updates
     }
+
+    /// Splits a `Ui` update into strips one above the other where its box is
+    /// mostly unchanged: the book menu's panel and the bar it grows out of
+    /// make an L, and the page beside the panel must not be refreshed. Two
+    /// strips, or three where the panel reaches the status bar too; they have
+    /// to save a quarter of the screen to be worth another refresh.
+    fn split_corners(&self, updates: &mut Vec<Update>, tiles: &Tiles, bounds: Rect, forced: &[Update]) {
+        let area = |r: Rect| r.w * r.h;
+        let least = area(bounds) / 4;
+        for i in 0..updates.len() {
+            let Update { rect: whole, mode } = updates[i];
+            // The tiles don't know what is forced.
+            let forced = forced.iter().any(|f| f.rect.intersect(&whole).is_some());
+            if mode != RefreshMode::Ui || forced || area(whole) <= least {
+                continue;
+            }
+            let columns = whole.x / TILE..(whole.right() + TILE - 1) / TILE;
+            // The box of a row's changed tiles.
+            let row_box = |row: i32| {
+                let changed = |col: &i32| self.modes[(row * tiles.cols + col) as usize] == Some(mode);
+                let (first, last) = (columns.clone().find(changed)?, columns.clone().rfind(changed)?);
+                tiles.tile_rect(first, row).union(&tiles.tile_rect(last, row)).intersect(&whole)
+            };
+            let rows: Vec<_> = (whole.y / TILE..(whole.bottom() + TILE - 1) / TILE).map(row_box).collect();
+            if let Some(strips) = strips(&rows, area(whole) - least) {
+                updates.splice(i..=i, strips.into_iter().map(|rect| Update { rect, mode }));
+                return;
+            }
+        }
+    }
+}
+
+/// The two boxes, or else the three, that cover `rows` one above the other in
+/// the least area, when it is at most `most`.
+fn strips(rows: &[Option<Rect>], most: i32) -> Option<Vec<Rect>> {
+    let join = |a: Option<Rect>, b: Option<Rect>| match (a, b) {
+        (Some(a), Some(b)) => Some(a.union(&b)),
+        (a, b) => a.or(b),
+    };
+    // Of the rows from each one down.
+    let mut below = vec![None; rows.len() + 1];
+    for i in (0..rows.len()).rev() {
+        below[i] = join(rows[i], below[i + 1]);
+    }
+    let mut above = None;
+    let mut best: Option<(i32, [Option<Rect>; 3])> = None;
+    for i in 0..rows.len() {
+        let mut middle = None;
+        for j in i + 1..rows.len() {
+            middle = join(middle, rows[j - 1]);
+            let boxes = [above, middle, below[j]];
+            let area = boxes.iter().flatten().map(|r| r.w * r.h).sum();
+            if area <= most && best.is_none_or(|(least, _)| area < least) {
+                best = Some((area, boxes));
+            }
+        }
+        // Two do.
+        if i == 0 && best.is_some() {
+            break;
+        }
+        above = join(above, rows[i]);
+    }
+    best.map(|(_, boxes)| boxes.into_iter().flatten().collect())
 }
 
 /// The updates of a frame where nothing changed (a kept canvas): only
@@ -762,6 +827,25 @@ mod tests {
         canvas.fill_rect(Rect::new(0, 16, 16, 32), 0);
         let updates = plan(&diff.changed(&canvas), bounds(), &[], Ui, &[]);
         assert_eq!(updates, vec![Update { rect: Rect::new(0, 0, 64, 48), mode: Ui }]);
+    }
+
+    #[test]
+    fn a_panel_and_its_bar_are_refreshed_without_the_page_beside_them() {
+        let (mut canvas, mut diff) = setup();
+        let (panel, bar) = (Rect::new(112, 16, 48, 64), Rect::new(0, 80, W as i32, 16));
+        canvas.fill_rect(panel, 0);
+        canvas.fill_rect(bar, 0);
+        let tiles = diff.changed(&canvas);
+        let ui = |rect| Update { rect, mode: Ui };
+        assert_eq!(plan(&tiles, bounds(), &[], Ui, &[]), vec![ui(panel), ui(bar)]);
+        // The panel reaches the status bar.
+        canvas.fill_rect(Rect::new(0, 0, W as i32, 16), 0);
+        let three = plan(&diff.changed(&canvas), bounds(), &[], Ui, &[]);
+        assert_eq!(three, vec![ui(Rect::new(0, 0, W as i32, 16)), ui(panel), ui(bar)]);
+        // One area again where a forced refresh is part of it, or for a page.
+        let whole = Rect::new(0, 16, W as i32, 80);
+        assert_eq!(plan(&tiles, bounds(), &[], Ui, &[ui(Rect::new(0, 60, 30, 30))]), vec![ui(whole)]);
+        assert_eq!(plan(&tiles, bounds(), &[], Page, &[]), vec![Update { rect: whole, mode: Page }]);
     }
 
     #[test]

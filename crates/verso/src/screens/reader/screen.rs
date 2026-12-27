@@ -48,6 +48,10 @@ impl Screen for Reader {
         matches!(self.overlay, Overlay::Menu(_) | Overlay::Layout(_))
     }
 
+    fn shows_light(&self) -> bool {
+        matches!(self.overlay, Overlay::Menu(_))
+    }
+
     /// Plain reading (no selection, highlight extension or search bar) and
     /// the Reader Menu, which the drawer replaces.
     fn allows_top_drawer(&self) -> bool {
@@ -147,47 +151,51 @@ impl Screen for Reader {
         match &mut self.overlay {
             Overlay::None => {}
             Overlay::Menu(menu) => {
-                // The slider runs over main pages; at the page on screen's
+                // The knob runs over main pages; at the page on screen's
                 // place (a hidden page sits at the main page after it), it
                 // stands for that page.
                 let hidden = &self.bars.hidden;
-                let index = menu.progress.value as usize;
+                let index = menu.bar.progress.value as usize;
                 let here = (self.shown.as_ref()).filter(|p| hidden.main_index(p.number, self.pages) == index);
                 let page = here.map_or_else(|| hidden.main_page(index, self.pages), |p| p.number);
-                let book_fallback = cx.l10n.t("reader-book-fallback");
-                let title = reader::chapter_title(&self.toc, page).unwrap_or(book_fallback);
-                // The same percentage as the bars and Home, for the page on screen.
-                let last_main = hidden.last_main_page(self.pages);
-                let percent = here.map(|p| reader::bars::book_percent(p.number, last_main, self.bars.progress(p)));
+                let text = self.bars.text.as_deref();
+                let offset =
+                    crate::screens::reader_menu::slider_offset(&self.toc, text, shown_num, shown_off, page, self.pages);
+                let stable = stable_pages(&self.bars, self.settings.page_chars(), self.pdf.is_some());
+                let mut data = bar_data(
+                    &self.toc,
+                    &self.metadata,
+                    &self.page_map,
+                    self.shown.as_deref(),
+                    self.target,
+                    self.pages,
+                    &self.bars,
+                    stable,
+                    cx.l10n,
+                );
+                if here.is_none() {
+                    // Dragged off the page on screen: an estimate.
+                    data.page = page;
+                    data.offset = offset;
+                    data.label_anchor = None;
+                    data.progress = match (offset, text) {
+                        (Some(offset), Some(text)) => hidden.main_progress(offset, text.length),
+                        _ => (index * 10_000 / hidden.main_total(self.pages).max(1)) as u32,
+                    };
+                }
                 let laid_out = !self.layout.busy();
                 let on = self.shown.as_ref().is_some_and(|p| self.annotations.bookmarked(p.number));
                 menu.set_bookmark(on, laid_out && !self.annotations.checking());
+                menu.set_marks(data.knob_marks(), t);
                 let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                let offset = if numbering.uses_generated() {
-                    crate::screens::reader_menu::slider_offset(
-                        &self.toc,
-                        self.bars.text.as_deref(),
-                        shown_num,
-                        shown_off,
-                        page,
-                        self.pages,
-                    )
-                } else {
-                    None
-                };
-                menu.draw(
-                    cx,
-                    &MenuBook {
-                        chapter: &title,
-                        page,
-                        pages: self.pages,
-                        percent,
-                        pages_ready: laid_out,
-                        pages_stale: self.bars.pages_stale,
-                        numbering,
-                        offset,
-                    },
+                let label = (!self.bars.pages_stale || numbering.uses_generated())
+                    .then(|| numbering.position_label(page, offset, self.pages))
+                    .flatten();
+                let ways = (
+                    self.toc.first().is_some_and(|c| c.page < self.target),
+                    self.toc.last().is_some_and(|c| c.page > self.target),
                 );
+                menu.draw(cx, &MenuBook { lines: data.lines(menu.pieces(), label), pages_ready: laid_out, ways });
             }
             Overlay::Text(sheet) => sheet.draw(cx, &self.settings.typography),
             Overlay::PageView(sheet) => sheet.draw(cx),
@@ -308,6 +316,7 @@ impl Screen for Reader {
     }
     fn deadline(&self) -> Option<Instant> {
         let step = match &self.overlay {
+            Overlay::Menu(menu) => Some(menu.deadline()),
             Overlay::Text(s) => s.deadline(),
             Overlay::PageView(s) => s.deadline(),
             Overlay::Layout(view) => view.deadline(),
@@ -340,6 +349,16 @@ impl Screen for Reader {
         if let Overlay::Lookup(lookup) = &mut self.overlay { lookup.on_idle(text) } else { false }
     }
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
+        let mut action = Action::None;
+        if let Overlay::Menu(menu) = &mut self.overlay {
+            let (clock, held) = menu.on_tick(cx.now);
+            if clock {
+                cx.redraw();
+            }
+            if let Some(MenuEvent::Light(step)) = held {
+                action = Action::StepLight(step);
+            }
+        }
         if let Overlay::Text(s) = &mut self.overlay {
             let typography = self.settings.typography.clone();
             if s.on_tick(cx.now, &mut self.settings.typography) {
@@ -406,7 +425,7 @@ impl Screen for Reader {
             *notice = Notice::Shown;
             cx.redraw();
         }
-        Action::None
+        action
     }
     fn on_return(&mut self, cx: &mut EventCx) {
         if self.store.settings_saves() != self.settings_seen {

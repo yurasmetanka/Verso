@@ -61,6 +61,7 @@ use crate::store::{
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::theme::{INK, Theme};
 use crate::ui::widget::DrawCx;
+use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{BusyDots, Toast};
 use book_language::BookLanguage;
 use end::{EndEvent, EndSheet};
@@ -121,6 +122,8 @@ pub struct Reader {
     shown: Option<Arc<Page>>,
     refresh: Refresh,
     overlay: Overlay,
+    /// The side the menu last opened on, for coming back to it.
+    menu_side: Side,
     layout: LayoutState,
     /// Where layouts keep the reader's place: the page shown last, except
     /// that it stays put while text settings are tried, so steps back and
@@ -256,6 +259,8 @@ pub enum Leave {
     Back,
     /// Home, from the end-of-book sheet.
     Home,
+    /// The Library, from the Reader Menu: the folder and page it last showed.
+    Library,
     /// The next book in the folder, from the end-of-book sheet.
     Next(Box<crate::library::Book>),
 }
@@ -506,6 +511,7 @@ impl Reader {
             shown: None,
             refresh,
             overlay: Overlay::None,
+            menu_side: Side::Right,
             layout: LayoutState::Running { trying: false, notice: Notice::Hidden },
             anchor,
             turn_pending: false,
@@ -635,7 +641,7 @@ impl Reader {
     /// Recomputes `bars.hidden` from the active switch, text map, page flows
     /// and left-out Contents entries, dropping entries that no longer
     /// resolve. When it changes: clears cached chapter ticks, renumbers an
-    /// open Contents, updates the menu slider bounds, and asks for the pages
+    /// open Contents, updates the menu's knob, and asks for the pages
     /// turns now land on. Returns whether `bars.hidden` changed.
     pub(super) fn rebuild_hidden(&mut self) -> bool {
         use reader::hidden::{manual_sections, marked_pages};
@@ -689,10 +695,10 @@ impl Reader {
                     self.bars.pages_stale,
                 );
             } else if let Overlay::Menu(menu) = &mut self.overlay
-                && !menu.progress.is_dragging()
+                && !menu.bar.progress.is_dragging()
             {
-                menu.progress.value = self.bars.hidden.main_index(self.target, self.pages) as f32;
-                menu.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
+                menu.bar.progress.value = self.bars.hidden.main_index(self.target, self.pages) as f32;
+                menu.bar.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
             }
         }
         changed
