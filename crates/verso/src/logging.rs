@@ -121,7 +121,7 @@ mod crash {
             let mut n = 0usize;
             while n < max_len {
                 // SAFETY: caller passes a valid NUL-terminated C string from `dladdr`.
-                let b = unsafe { *p.add(n) as u8 };
+                let b = unsafe { *p.add(n).cast::<u8>() };
                 if b == 0 {
                     break;
                 }
