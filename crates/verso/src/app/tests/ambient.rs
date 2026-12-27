@@ -7,6 +7,7 @@ use super::*;
 use crate::app::drawer::tests::light_buttons;
 use crate::platform::ambient::Sample;
 use crate::platform::{Frontlight, StartupLight};
+use crate::ui::widgets::LightPart;
 
 fn at(level: u8) -> Sample {
     Sample { level, lux: Some(50), auto: Some(true) }
@@ -199,6 +200,8 @@ impl Screen for Levels {
     fn on_gesture(&mut self, g: Gesture, _: &mut EventCx) -> Action {
         match g {
             Gesture::Tap(p) if p.y < 400 => Action::StepLight(LightStep::Brightness(Step::More)),
+            Gesture::Move(p) => Action::SlideLight { part: LightPart::Warmth, by: p.y, lifted: false },
+            Gesture::End(p) => Action::SlideLight { part: LightPart::Warmth, by: p.y, lifted: true },
             Gesture::Tap(_) => Action::AutoBrightness(!self.drawn.get().unwrap().auto.unwrap()),
             _ => Action::None,
         }
@@ -245,4 +248,23 @@ fn a_screen_with_the_levels_steps_them_follows_the_kindle_and_saves_once_closed(
     tap(&mut d.app, Point::new(300, 700));
     d.app.frame();
     assert_eq!(d.store.settings().light.map(|l| l.brightness), Some(24));
+}
+
+#[test]
+fn a_slide_moves_a_level_as_far_as_it_goes_and_saves_as_the_finger_lifts() {
+    let mut d = ambient_app();
+    let services = d.app.services.as_mut().unwrap();
+    services.store = services.store.clone().with_keeps_light(true);
+    d.app.push_screen(Box::new(Levels { shown: Rc::new(Cell::new(true)), drawn: Rc::default() }));
+    let mut slide = |g| {
+        d.app.on_gesture(g);
+        d.app.frame();
+        (d.app.light_request().and_then(|l| l.warmth), d.store.settings().light.and_then(|l| l.warmth))
+    };
+    slide(Gesture::Down(Point::new(5, 5)));
+    let by = |y| Point::new(5, y);
+    assert_eq!(slide(Gesture::Move(by(3))), (Some(7), None));
+    assert_eq!(slide(Gesture::Move(by(90))), (Some(24), None), "no further than the top");
+    assert_eq!(slide(Gesture::Move(by(-1))), (Some(23), None), "and back from there at once");
+    assert_eq!(slide(Gesture::End(by(0))), (None, Some(23)));
 }

@@ -47,7 +47,7 @@ use crate::platform::{Battery, DarkRefresh, KeyAction, Orientation, RefreshMode,
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Step, Toast};
+use crate::ui::widgets::{LightPart, Step, Toast};
 
 /// After the last key typed in a search, the wait before results update,
 /// so each key redraws only the field.
@@ -108,6 +108,13 @@ pub enum Action {
     /// them (`Screen::shows_light`). The app holds the levels and hands them
     /// back in `DrawCx::light`.
     StepLight(LightStep),
+    /// The brightness or the warmth moved `by` levels under a finger, from
+    /// such a screen. The light is saved once, when the finger is `lifted`.
+    SlideLight {
+        part: LightPart,
+        by: i32,
+        lifted: bool,
+    },
     /// Auto brightness switched on or off, from such a screen.
     AutoBrightness(bool),
 }

@@ -632,6 +632,20 @@ Library doesn't list a protected AZW3 at all.
 - **Swipes:** swipe left for the next page and right for the previous one.
   Swipe up anywhere on the page for the **Reader Menu**, and down for the
   **Top Drawer**.
+- **Light from the edge of the page:** hold a finger on the left or right edge
+  of the page for about a third of a second. A small pop-up with the light's
+  level appears beside your finger. Without lifting it, slide up for more light
+  or down for less. The pop-up goes away 2.5 seconds after you lift your finger,
+  or when you touch the page.
+  - **Warmth:** the button at the bottom of the pop-up switches it to warmth,
+    on Kindles that have it. Hold the same edge again to slide it. Tap the button
+    once more to go back to the light.
+  - **What stays the same:** a quick tap or swipe that starts at the edge still
+    turns the page or opens a menu. The bookmark corner and the status bar at the
+    bottom keep their own touches.
+  - **Words at the very edge:** the strip is 8 mm wide. To look up or highlight
+    a word that is inside it, hold the part of the word nearer the middle of the
+    page, or start the highlight from a word further in.
 - **Right-to-left books:** books in Arabic, Hebrew, Persian, Urdu and other
   right-to-left languages turn pages the other way. The tap zones swap sides,
   so the left side of the screen goes forward. Swiping right goes to the next

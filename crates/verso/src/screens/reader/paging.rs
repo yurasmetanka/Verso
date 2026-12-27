@@ -264,7 +264,7 @@ impl Reader {
     ) {
         let Some((_, marker)) = self.link_pending.take_if(|(pending, _)| *pending == request) else { return };
         let shown = self.shown.as_ref().is_some_and(|p| p.generation == request.generation && p.number == request.page);
-        if !shown || !matches!(self.overlay, Overlay::None) || self.selection.active() {
+        if !shown || self.covered() {
             return;
         }
         match result {
@@ -364,6 +364,11 @@ impl Reader {
         self.worker.send(Command::Panel(request));
         true
     }
+    /// Something is over the page, or a finger on it selects text or changes
+    /// the light: a late reply to an earlier touch does nothing then.
+    fn covered(&self) -> bool {
+        !matches!(self.overlay, Overlay::None) || self.selection.active() || self.edge_light.shown()
+    }
     /// The long-press's reply, while the page and part asked about are
     /// still shown with nothing over them: a panel switches Panels on at
     /// it; a quarter (a page without panels) switches to Grid at it,
@@ -377,7 +382,7 @@ impl Reader {
             .shown
             .as_ref()
             .is_some_and(|p| p.generation == request.generation && p.number == request.page && p.part == request.part);
-        if !shown || !matches!(self.overlay, Overlay::None) || self.selection.active() {
+        if !shown || self.covered() {
             return;
         }
         let view = self.pdf.clone().unwrap_or_default();
@@ -415,7 +420,7 @@ impl Reader {
             return;
         }
         let shown = self.shown.as_ref().is_some_and(|p| p.generation == request.generation && p.number == request.page);
-        if !shown || !matches!(self.overlay, Overlay::None) || self.selection.active() {
+        if !shown || self.covered() {
             return;
         }
         match result {
