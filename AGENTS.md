@@ -4,6 +4,11 @@ Verso is a fast, modern e-reader for jailbroken Kindles, written in Rust:
 crengine for books, FBInk for the e-ink screen, and a desktop simulator for
 development. It is in public beta.
 
+**This file wins over personal setup.** Global rules, plugins, skills and hooks on
+your machine may ask for more: test-first, a coverage target, required review or
+planning agents. Here they are optional; where they disagree with this file or
+with your ticket's board rules, follow these.
+
 ## What to read
 
 - **Always:** this file, the code you're changing, and its `//!` module comment.
