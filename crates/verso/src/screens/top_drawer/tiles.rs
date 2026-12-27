@@ -37,13 +37,14 @@ pub fn shown_tiles(saved: &[Tile], support: TileSupport) -> Vec<Tile> {
 
 impl Tile {
     /// Every tile, in the order the Top Drawer editor lists those not shown.
-    pub const ALL: [Tile; 19] = [
+    pub const ALL: [Tile; 20] = [
         Tile::Wifi,
         Tile::Bluetooth,
         Tile::Ssh,
         Tile::DarkMode,
         Tile::Orientation,
         Tile::Refresh,
+        Tile::TapTurns,
         Tile::PageAnimation,
         Tile::SwapPageButtons,
         Tile::SwipeFlashes,
@@ -77,6 +78,7 @@ impl Tile {
             Tile::PageAnimation => l10n.t("tile-page-animation"),
             Tile::SwapPageButtons => l10n.t("tile-swap-page-buttons"),
             // As their switches in Settings.
+            Tile::TapTurns => l10n.t("zones-tap-turns"),
             Tile::SwipeFlashes => l10n.t("refresh-swipe-flashes"),
             Tile::DeepBlacks => l10n.t("interface-deep-blacks"),
             Tile::Sync => l10n.t("tile-sync"),
@@ -98,6 +100,7 @@ impl Tile {
             Tile::DeepBlacks => Some(PageId::Interface),
             Tile::Sleep => Some(PageId::SleepScreen),
             Tile::SwapPageButtons => Some(PageId::Reading),
+            Tile::TapTurns => Some(PageId::TapZones),
             Tile::Sync => Some(PageId::ProgressSync),
             // Bluetooth pairs in Amazon's Settings, which Verso doesn't open.
             Tile::Bluetooth | Tile::Screenshot | Tile::Report | Tile::About | Tile::Exit | Tile::Settings => None,
@@ -121,6 +124,7 @@ impl Tile {
             Tile::Report => Icon::Report,
             Tile::PageAnimation => Icon::BookOpen,
             Tile::SwapPageButtons => Icon::Sort,
+            Tile::TapTurns => Icon::Pointer,
             Tile::SwipeFlashes => Icon::Zap,
             Tile::DeepBlacks => Icon::Contrast,
             Tile::Sync => Icon::Sync,
