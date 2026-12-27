@@ -54,6 +54,18 @@ impl Books {
         self.apply_pending(cx);
         Action::None
     }
+    /// The Library button while Library is open: to the top of the view shown,
+    /// and there to its first page. Not out of a selection.
+    pub(super) fn go_to_top(&mut self, cx: &mut EventCx) {
+        if self.selection.is_some() && !self.carrying() {
+            return;
+        }
+        if !self.is_top_level() {
+            if self.in_groups() { self.open_group(None, cx) } else { self.navigate(None, cx) }
+        } else if self.pager.page > 0 {
+            self.go_to_page(0, cx);
+        }
+    }
     pub(super) fn navigate(&mut self, folder: Option<PathBuf>, cx: &mut EventCx) {
         if !self.carrying() {
             self.end_selection(cx);
@@ -424,6 +436,11 @@ impl Books {
         Scope::Collection { folder, store_books }
     }
     pub(super) fn toggle_search(&mut self, cx: &mut EventCx) {
+        self.toggle_search_in(None, cx);
+    }
+    /// Closes Search, or opens it in `place` (a scope and its button's
+    /// label): the folder or group shown where that is None.
+    pub(super) fn toggle_search_in(&mut self, place: Option<(Scope, &'static str)>, cx: &mut EventCx) {
         self.end_selection(cx);
         if let Some(search) = self.search.take() {
             self.search_cache = search.cache;
@@ -438,21 +455,24 @@ impl Books {
             cache.sync(&self.index);
             log::info!("search cache: {} books in {:?}", self.index.books.len(), started.elapsed());
             // At the top of a view, "here" is the whole library.
-            let here = if self.home_active || self.is_top_level() {
+            let (place, place_key) = place.unzip();
+            let here = if place.is_some() {
+                place
+            } else if self.home_active || self.is_top_level() {
                 None
             } else if self.in_groups() {
                 self.group_scope()
             } else {
                 self.navigation.folder.clone().map(|folder| self.collection_scope(folder))
             };
-            let key = match self.navigation.browse {
+            let key = place_key.unwrap_or(match self.navigation.browse {
                 _ if here.is_none() => "library-scope-folder",
                 Browse::Folders => "library-scope-folder",
                 _ if self.in_series() => "library-scope-series",
                 Browse::Authors => "library-scope-author",
                 Browse::Genres => "library-scope-genre",
                 _ => "library-scope-group",
-            };
+            });
             let mut current = Button::new(cx.l10n.t(key), ButtonKind::Secondary);
             current.enabled = here.is_some();
             let mut keyboard = Keyboard::new(&self.store.settings().keyboard_layouts);

@@ -51,7 +51,6 @@ def capture(name, folder=None, page=0, steps=(), size=(1272, 1696), dpi=300, set
 
 size, dpi = (1272, 1696), 300
 first_tile = grid_cell_center(size, dpi, 0, 0)
-details = sim.held_tile(size, dpi, 'Details', sim.FOLDER_ACTIONS)
 
 capture("roots")
 capture("root-and-loose", root)
@@ -59,7 +58,6 @@ capture("nested", root / "Fiction/Same")
 capture("page2", root / "Fiction/Same", 1)
 capture("book-menu", root / "Fiction/Same", 1, ["--long-press", f"{first_tile[0]},{first_tile[1]}"])
 capture("folder-menu", None, steps=sim.hold(first_tile))
-capture("folder-details", None, steps=[*sim.hold(first_tile), *sim.tap(details)])
 capture("landscape", root / "Fiction/Same", size=(1696, 1272), dpi=300)
 capture("small", root, size=(600, 800), dpi=167)
 capture("missing-folder", root / "Removed")

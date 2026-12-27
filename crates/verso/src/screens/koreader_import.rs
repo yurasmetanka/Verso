@@ -459,8 +459,8 @@ fn preview_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static
     match (p.finished, p.did_not_finish) {
         (0, 0) => {}
         (f, 0) => lines.push(l10n.count("ko-import-finished-only", f)),
-        (0, d) => lines.push(l10n.count("ko-import-dnf-only", d)),
-        (f, d) => lines.push(l10n.fmt("ko-import-finished-and-dnf", &[("finished", f.into()), ("dnf", d.into())])),
+        (0, d) => lines.push(l10n.count("ko-import-gave-up-only", d)),
+        (f, d) => lines.push(l10n.fmt("ko-import-finished-and-gave-up", &[("finished", f.into()), ("dnf", d.into())])),
     }
     if p.highlight_books > 0 {
         let kinds: Vec<_> = [

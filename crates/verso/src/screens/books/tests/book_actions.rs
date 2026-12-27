@@ -212,10 +212,6 @@ fn folder_name_errors_root_menu_and_stale_publications() -> anyhow::Result<()> {
         // root: nothing there could be created and ever shown.
         let parent = root.clone();
         assert!(!books.folder_creatable(&parent) && books.folder_creatable(&library));
-        books.open_folder_menu(parent.clone(), Point::new(200, 600), &t);
-        books.tap_menu("New folder", cx);
-        assert!(books.menu().is_some() && books.name_sheet().is_none(), "New folder is disabled above a root");
-        books.overlay = None;
         books.start_name(NameOperation::Create(parent.clone()), &t);
         books.on_text_input(&TextInput::Insert("Lost".into()), cx);
         books.on_text_input(&TextInput::Submit, cx);
@@ -419,9 +415,7 @@ fn delete_messages_and_folder_subtitles_name_what_is_inside() {
         assert_eq!(message, expected);
     }
     let mut folder = collections::Folder::default();
-    assert_eq!(folder_subtitle(&folder, l10n), "No books", "a library folder may hold other files");
-    folder.parent = Some("/books".into());
-    assert_eq!(folder_subtitle(&folder, l10n), "Empty");
+    assert_eq!(folder_subtitle(&folder, l10n), "No books", "it may hold other files");
     folder.children.insert("/books/Tolkien/nested".into());
     assert_eq!(folder_subtitle(&folder, l10n), "1 folder");
     folder.count = 2;
@@ -572,17 +566,17 @@ fn status_waits_for_states_then_follows_marking_finished() -> anyhow::Result<()>
     assert!(books.status_waiting() && books.tiles.is_empty());
     assert_eq!(books.empty_library(L10n::default()).unwrap().title, "Loading reading states…");
     wait_while(&mut books, &t, screen, |b| b.status_waiting());
-    assert_eq!(shown(&books), [("Reading".into(), 1), ("Unread".into(), 34), ("Finished".into(), 1)]);
+    assert_eq!(shown(&books), [("Reading".into(), 1), ("Not started".into(), 34), ("Finished".into(), 1)]);
 
     with_cx(&t, screen, |cx| {
-        books.open_group(Some("reading".into()), None, cx);
+        books.open_group(Some("reading".into()), cx);
         assert_eq!(books.shown_books().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["0"]);
         // Marked finished off-thread, the book moves and its emptied group goes.
         books.mark_books("Reading", &["0".into()], true);
         wait_marking(&mut books, cx);
     });
     assert!(books.is_top_level());
-    assert_eq!(shown(&books), [("Unread".into(), 34), ("Finished".into(), 2)]);
+    assert_eq!(shown(&books), [("Not started".into(), 34), ("Finished".into(), 2)]);
     // Returning to Home clears group tiles so Recent books aren't displaced by them.
     with_cx(&t, screen, |cx| books.open_home(cx));
     assert!(books.is_home() && books.tiles.is_empty() && books.tile(0).is_none());
@@ -762,24 +756,32 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         assert!(!all_finished(&books));
         books.overlay = None;
         // Marking the folder finishes every book in it and its subfolders, and nothing else.
-        books.ask_mark_folder("/books/Fiction".into(), true, cx);
-        let confirm = books.confirm().expect("the confirmation is open");
-        let accept = confirm.delete.rect().center();
-        let cancel = confirm.cancel.rect().center();
+        books.open_folder_menu("/books/Fiction".into(), Point::new(200, 600), &t);
+        books.tap_menu("Finished", cx);
+        let question = books.ask().expect("it asks first");
+        assert_eq!(question.title(L10n::default()), "Finish “Fiction”?");
+        let text = "The 19 books not finished yet will be marked as finished. Your place in each stays.";
+        assert_eq!(question.text(), text);
+        assert_eq!((question.rect().w, question.rect().bottom()), (500, books.nav.rect().y), "the design's panel");
+        let [accept, leave] = question.answers().each_ref().map(|tile| tile.rect().center());
+        tap(&mut books, leave, cx);
+        assert!(books.overlay.is_none() && !books.has_pending_work(), "Leave as is changes nothing");
+        books.open_folder_menu("/books/Fiction".into(), Point::new(200, 600), &t);
+        books.tap_menu("Finished", cx);
         tap(&mut books, accept, cx);
-        assert!(books.has_pending_work() && books.confirm().unwrap().working);
+        assert!(books.has_pending_work() && books.ask().unwrap().working);
         cx.toast.take();
         let reads = crate::store::book_edit_reads();
         books.run_pending_work(cx);
         assert!(!books.has_pending_work());
         assert!(!books.pending_marks.is_empty(), "the confirmed batch is pending its worker reply");
-        assert!(books.confirm().is_some_and(|c| c.working), "progress sheet stays open while marking");
-        tap(&mut books, cancel, cx);
-        assert!(books.confirm().is_some(), "the sheet ignores touches while marking");
+        assert!(books.ask().is_some_and(|q| q.working), "the panel stays open while marking");
+        tap(&mut books, leave, cx);
+        assert!(books.ask().is_some(), "and takes no touches");
         assert!(cx.toast.is_none(), "dispatch does not report completion early");
         assert_eq!(crate::store::book_edit_reads(), reads, "dispatch performs no record reads on the UI thread");
         wait_marking(&mut books, cx);
-        assert!(books.confirm().is_none(), "the progress sheet closes once the reply lands");
+        assert!(books.ask().is_none(), "the panel closes once the reply lands");
         assert_eq!(cx.toast.as_ref().map(|t| t.text.as_str()), Some("Marked 19 books in “Fiction” finished"));
         assert!(books.folder_book_ids("/books/Fiction".as_ref()).iter().all(|id| store.book(id).finished));
         assert!(!store.book("20").finished, "a book outside the folder is untouched");
@@ -791,6 +793,10 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         );
         books.open_folder_menu(nested.clone(), Point::new(200, 600), &t);
         assert!(all_finished(&books));
+        books.tap_menu("Finished", cx);
+        let question = books.ask().expect("the other way round it asks too");
+        assert_eq!(question.title(L10n::default()), "Not finished any more?");
+        assert_eq!(question.answers()[0].label(), "Not finished");
         books.overlay = None;
         // Unmarking one book turns the folder's tile white again; positions stay.
         let before = store.book(&ids[3]).position.clone();
@@ -898,8 +904,7 @@ fn an_amazon_book_only_opens_and_shows_its_details() -> anyhow::Result<()> {
 fn the_store_folder_shows_its_name_and_blocks_folder_actions() -> anyhow::Result<()> {
     let (store, root) = store_books_fixture("store-folder")?;
     let _kobo = crate::platform::storage::override_store_books("/store");
-    // Fiction's books hide, so the store folder leads the grid: `page_start`
-    // names a page's first item only.
+    // Fiction's books hide, so the store folder leads the grid.
     let mut index = store.library();
     index.books.retain(|b| !b.path.starts_with("/books/Fiction"));
     store.save_library(&index)?;
@@ -910,24 +915,18 @@ fn the_store_folder_shows_its_name_and_blocks_folder_actions() -> anyhow::Result
     with_cx(&t, screen, |cx| {
         books.navigate(Some("/books".into()), cx);
         assert_eq!(books.folders.first(), Some(&store_folder));
-        // Every render site takes its name from one helper: the tile, the
-        // top bar, the jump sheet, the details sheet and the mark prompt.
         assert_eq!(folder_name(&store_folder, cx.l10n), "Store books");
-        assert_eq!(books.page_start(0), "Store books");
-        books.folder_details(&store_folder, &t);
-        let details = books.details().unwrap().content.clone();
-        assert!(details.starts_with("Store books"), "{details}");
-        assert!(!details.contains("kepub") && !details.contains(".kobo"), "the real path stays hidden: {details}");
-        books.overlay = None;
-        books.ask_mark_folder(store_folder.clone(), true, cx);
-        assert!(books.confirm().unwrap().message.contains("Store books"));
-        books.overlay = None;
 
-        // The folder panel's Select, Move, New folder, Rename and Delete are
-        // off, exactly like a library root's.
+        // The folder panel's Select, Move, Rename and Delete are off, exactly
+        // like a library root's, and its real path stays hidden.
         assert!(books.folder_protected(&store_folder) && !books.folder_creatable(&store_folder));
         books.open_folder_menu(store_folder.clone(), Point::new(200, 600), &t);
-        for label in ["Select", "Move", "New folder", "Rename", "Delete"] {
+        let within = |books: &Books| match books.menu().map(HeldPanel::text) {
+            Some(HeldText::Place { within, .. }) => within.clone(),
+            text => panic!("{text:?}"),
+        };
+        assert_eq!(within(&books), ["books"], "it hangs from the library folder");
+        for label in ["Select", "Move", "Rename", "Delete"] {
             books.tap_menu(label, cx);
             assert!(books.menu().is_some(), "tapping {label} keeps the panel open");
         }

@@ -5,10 +5,11 @@
 //! old covers away, and with `Ui` where there are none.
 //!
 //! Children: `refreshing` (what Library and Search show), `frame` (Library
-//! around its grid), `panels` (its two side panels), `navigation`, `opening`
-//! (books and the reader's replies), `actions` (what held items offer,
-//! naming, deleting), `gesture`, `screen` (`impl Screen`, `draw`), `sheets`,
-//! `text` and `cover_draw`; `rg -n '^//!'` lists the rest.
+//! around its grid), `panels` (its two side panels), `held_place` (what held
+//! folders and groups offer), `question` and `jump` (two more panels),
+//! `navigation`, `opening` (books and the reader's replies), `actions` (what
+//! held books offer, naming, deleting), `gesture`, `screen` (`impl Screen`,
+//! `draw`), `sheets`, `text` and `cover_draw`; `rg -n '^//!'` lists the rest.
 use crate::document::{
     FontFace, Layout, Typography,
     thread::{Command, Reply, Worker},
@@ -48,7 +49,7 @@ use crate::ui::theme::{INK, INK_FILL, INK2, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::{
     BottomBar, BusyDots, Button, ButtonKind, Grid, GridEvent, IconButton, Keyboard, KeyboardLayout, MenuEvent, Pager,
-    PagerEvent, PopupMenu, Segmented, Sheet, Slider, SliderEvent, StatusBar, TextField,
+    PagerEvent, PopupMenu, Segmented, Sheet, StatusBar, TextField,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -63,12 +64,15 @@ mod cover_draw;
 mod folder_tile;
 mod frame;
 mod gesture;
+mod held_place;
 mod home;
+mod jump;
 mod moving;
 mod navigation;
 mod opening;
 mod panels;
 mod progress;
+mod question;
 mod refreshing;
 pub mod resume;
 mod rows;
@@ -78,7 +82,7 @@ mod sheets;
 mod synopsis;
 mod text;
 mod thumbnails;
-use browse::GroupTile;
+use browse::{GroupTile, Part};
 pub(crate) use cover_draw::cover_title_style;
 use cover_draw::{
     cover_labels, draw_cover, draw_finished_badge, draw_number_badge, draw_pinned_badge, format_tag, grid_cover_rect,
@@ -87,16 +91,18 @@ use cover_draw::{
 pub(in crate::screens) use cover_draw::{cover_outline, draw_title_card};
 use frame::Frame;
 use home::{CrashSheet, HomeView, Way, WayRow};
+use jump::{JumpEvent, JumpPanel};
 use moving::{Carry, ClashSheet, PasteEnd};
 pub use navigation::relayout_stack;
 pub use opening::KeptReader;
 use panels::{BrowseChoice, BrowsePanel, HeldPanel, HeldTile, PanelEvent};
-use rows::{library_area, library_grid};
+use question::Question;
+use rows::{Items, library_area, library_grid};
 use selection::Selection;
 #[cfg(test)]
 pub(super) use sheets::fit_samples;
 pub(crate) use sheets::{ConfirmDelete, Details, synopsis_html};
-use sheets::{ConfirmRequest, JumpEvent, NameEvent, NameOperation, NameSheet, PageJump, refresh_sheet_page};
+use sheets::{ConfirmRequest, NameEvent, NameOperation, NameSheet, refresh_sheet_page};
 use text::{
     CountNoun, counted, folder_delete_message, folder_name, folder_subtitle, missing_message, path_tail, smart_counts,
     status,
@@ -182,26 +188,25 @@ enum BookAction {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FolderAction {
-    Details,
     Search,
-    MarkAll(bool),
     Select,
-    Move,
-    NewFolder,
+    MarkAll(bool),
     Rename,
+    Move,
     Delete,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum GroupAction {
-    MarkAll(bool),
     Search,
+    MarkAll(bool),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum MenuTarget {
     Book(String, Vec<BookAction>),
     Folder(PathBuf, Vec<FolderAction>),
+    /// A group's key, and that of a series whose heading was held in it.
     Group(String, Option<String>, Vec<GroupAction>),
 }
 
@@ -218,11 +223,14 @@ enum Overlay {
     Browse(BrowsePanel),
     /// Which catalogue to open, when several exist.
     Catalogs(Vec<crate::store::Catalog>, PopupMenu),
-    Jump(PageJump),
+    /// Go to a letter or a page.
+    Jump(JumpPanel),
     Details(Details),
     /// A book's synopsis, opened from its menu.
     Synopsis(StyledSheet),
     Confirm(ConfirmDelete<ConfirmRequest>),
+    /// Something asked in a side panel.
+    Ask(Question),
     Clash(ClashSheet),
     Name(NameSheet),
     Offer(OfferSheet),
@@ -333,9 +341,11 @@ pub struct Books {
     /// The warm-up that asks the worker for every reading state (for Status
     /// or a large list), by its `warm_seq`; None when none is under way.
     states_seq: Option<u64>,
-    /// Groups or series sub-folders shown in a view of groups, where
-    /// `folders` go in Folders.
+    /// Groups shown at the top of a view of them, where `folders` go in
+    /// Folders.
     tiles: Vec<GroupTile>,
+    /// The headings `books` are under; empty for none.
+    parts: Vec<Part>,
     navigation: Navigation,
     /// Navigation changed since it was last sent to the writer; see `persist_navigation`.
     navigation_unsaved: bool,
@@ -623,6 +633,7 @@ impl Books {
             status_groups: None,
             states_seq: None,
             tiles: Vec::new(),
+            parts: Vec::new(),
             navigation,
             navigation_unsaved: false,
             page_changed: false,

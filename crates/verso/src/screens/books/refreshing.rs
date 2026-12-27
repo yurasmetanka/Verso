@@ -1,9 +1,9 @@
 //! Building what Library and Search show: refresh, folder previews,
 //! collections, grid geometry, paging, sort and view, and saving navigation.
 //!
-//! `jump_markers` gives the Go to page letters: only when the listing's first
+//! `letters` gives Go to a letter's buttons: only when the listing's first
 //! characters never go backwards as the sort compares them (every digit
-//! counts alike), the first new shown letter on each page.
+//! counts alike).
 use super::*;
 use crate::ui::widgets::side_panel::Side;
 
@@ -83,13 +83,13 @@ impl Books {
         let ranks = self.sort_ranks();
         let folder = self.navigation.folder.as_ref().and_then(|p| self.collections.folders.get(p));
         let books = &self.index.books;
-        let mut in_series = false;
+        // The first of them keep the order of their series.
+        let mut in_series = 0;
+        (self.tiles, self.parts) = Default::default();
         let mut shown: Vec<usize> = if let Some(view) = group_view {
-            self.tiles = view.tiles;
-            in_series = view.in_series;
-            view.books.into_iter().filter(|&i| books.get(i).is_some_and(|b| b.available)).collect()
+            (self.tiles, self.parts, in_series) = (view.tiles, view.parts, view.in_series);
+            view.books
         } else {
-            self.tiles = Vec::new();
             if let Some(search) = &self.search {
                 (0..books.len())
                     .filter(|&i| books[i].available && search.cache.matches(&books[i], &search.folded, &search.scope))
@@ -99,8 +99,8 @@ impl Books {
                 folder.map_or_else(Vec::new, |f| f.indices.clone())
             }
         };
-        if !in_series {
-            sort::order_by_keys(books, self.sort_keys.get(books, self.sort, &ranks), &mut shown);
+        if in_series < shown.len() {
+            sort::order_by_keys(books, self.sort_keys.get(books, self.sort, &ranks), &mut shown[in_series..]);
         }
         self.books = ShownBooks::Indexed(shown);
         // The large book lives on Home only; Library and Search are plain grids.
@@ -137,8 +137,8 @@ impl Books {
             let header_h = t.mm(7.0);
             let grid_top = header_y + header_h + t.mm(1.8);
             let area = Rect::new(t.margin, grid_top, width, (grid_bottom - grid_top).max(t.target));
-            self.grid = library_grid(self.screen, area, self.books.len(), self.view, t);
-            self.pager.set(self.pager.page, self.grid.paging().pages());
+            self.grid = library_grid(self.screen, area, Items::Count(self.books.len()), self.view, t);
+            self.pager.set(self.pager.page, self.grid.pages());
             self.grid.page = self.pager.page;
             search.page = self.pager.page;
             let header_cy = header_y + header_h / 2;
@@ -155,8 +155,18 @@ impl Books {
             self.home_view.ways.clear();
             self.place_controls(t);
         } else {
-            self.grid = self.browsing_grid(self.lead() + self.books.len(), t);
-            self.pager.set(self.pager.page, self.grid.paging().pages());
+            let parts: Vec<usize> = self.parts.iter().map(|part| part.books).collect();
+            let items =
+                if parts.is_empty() { Items::Count(self.lead() + self.books.len()) } else { Items::Parts(&parts) };
+            self.grid = self.browsing_grid(items, t);
+            if self.navigation.series.is_some() && !self.shows_nothing() {
+                let start = self.old_series_start().unwrap_or(0);
+                self.navigation.series = None;
+                self.pager.page = self.grid.page_of(start);
+                self.navigation_unsaved = true;
+                self.navigation.set_page(self.pager.page);
+            }
+            self.pager.set(self.pager.page, self.grid.pages());
             self.grid.page = self.pager.page;
             self.header = Rect::default();
             self.place_controls(t);
@@ -174,18 +184,11 @@ impl Books {
         self.neighbours_due = true;
     }
     /// Covers of visible books come first, then those of visible previews.
-    /// List has folder icons in place of previews.
     pub(super) fn prioritize(&mut self) {
         self.neighbours_due = true;
-        if !self.list() {
-            self.pick_previews();
-        }
+        self.pick_previews();
         let mut ids: Vec<_> = self.home_view.lead_id.iter().cloned().collect();
         ids.extend(self.grid.cells().iter().filter_map(|(i, _)| self.grid_book(*i)).map(|b| b.id.clone()));
-        if self.list() {
-            self.library.prioritize(ids);
-            return;
-        }
         for folder in self.visible_folders() {
             ids.extend(self.preview_books(folder).map(|b| b.id.clone()));
         }
@@ -291,17 +294,17 @@ impl Books {
     }
     /// Library's grid for `count` items. Shared by `refresh` and Home's
     /// off-thread warm-up so prefetched cover sizes match pixel for pixel.
-    pub(super) fn browsing_grid(&self, count: usize, t: &Theme) -> Grid {
-        library_grid(self.screen, library_area(self.screen, t), count, self.view, t)
+    pub(super) fn browsing_grid(&self, items: Items, t: &Theme) -> Grid {
+        library_grid(self.screen, library_area(self.screen, t), items, self.shown_view(), t)
     }
     /// A book's cover in grid cell `cell`; one size on a page.
     pub(super) fn cover_rect(&self, cell: Rect, t: &Theme) -> Rect {
         if self.list() { rows::row_cover(cell, t) } else { grid_cover_rect(&self.grid, cell, t) }
     }
-    /// A folder tile's preview or icon area in `cell`, above its labels; the
-    /// same size in every cell, like covers.
+    /// A folder's or group's picture or icon area in `cell`, above its labels
+    /// or in its row; the same size in every cell, like covers.
     pub(super) fn folder_rect(&self, cell: Rect, parent_line: bool, t: &Theme) -> Rect {
-        grid_folder_rect(&self.grid, cell, parent_line, t)
+        if self.list() { rows::row_stack(cell, t) } else { grid_folder_rect(&self.grid, cell, parent_line, t) }
     }
     /// The covers on the pages either side of the current one, next page
     /// first, for the prefetcher to decode while this one is on screen.
@@ -315,9 +318,6 @@ impl Books {
         let mut add = |book: &Book, rect: Rect, fit: Fit| specs.extend(CoverSpec::of(&book.id, &book.cover, rect, fit));
         for p in pages {
             for (i, cell) in self.grid.cells_for_page(p) {
-                if self.list() && i < self.lead() {
-                    continue;
-                }
                 if let Some(path) = self.folders.get(i) {
                     let parent_line = self.shared_names.contains(&collections::name(path));
                     let picks: Vec<&Book> = self.preview_books(path).collect();
@@ -408,13 +408,14 @@ impl Books {
     pub(super) fn navigation_failed(&mut self, e: anyhow::Error) {
         self.navigation_error = Some((std::time::Instant::now(), format!("{e:#}")));
     }
-    /// The grid shows pictures, which leave traces when they change.
+    /// The grid shows pictures, which leave traces when they change: all but
+    /// rows of folder icons.
     pub(super) fn has_pictures(&self) -> bool {
-        !self.list() || !self.books.is_empty()
+        !self.list() || !self.books.is_empty() || self.folder_preview != FolderPreview::Icon
     }
     /// Flashes only the browsing grid (covering its previous and current bounds)
-    /// so the bars and the title row stay steady, and the open browse panel
-    /// with what is under it. Folder rows in List have no pictures to clean
+    /// so the bars and the title row stay steady, and the panel open over it
+    /// with what is under it. Rows of folder icons have no pictures to clean
     /// and take `Ui`, unless they replace some.
     pub(super) fn refresh_grid(&self, cx: &mut EventCx, previous: Rect) {
         let current = self.grid.rect();
@@ -427,20 +428,35 @@ impl Books {
                 return;
             }
         };
-        let rect = match &self.overlay {
-            Some(Overlay::Browse(panel)) => {
-                let (left, right) = match panel.side {
-                    Side::Left => (rect.x.max(panel.rect().right()), rect.right()),
-                    Side::Right => (rect.x, rect.right().min(panel.rect().x)),
-                };
-                Rect { x: left, w: (right - left).max(0), ..rect }
-            }
-            _ => rect,
-        };
         let pictures = self.pictures_drawn || self.has_pictures();
-        cx.refresh(rect, if pictures { RefreshMode::Clean } else { RefreshMode::Ui });
+        let mode = if pictures { RefreshMode::Clean } else { RefreshMode::Ui };
+        let panel = match &self.overlay {
+            Some(Overlay::Browse(panel)) => Some((panel.side, panel.rect())),
+            Some(Overlay::Jump(panel)) => Some((panel.side, panel.rect())),
+            _ => None,
+        };
+        let Some((side, panel)) = panel else {
+            cx.refresh(rect, mode);
+            return;
+        };
+        let (left, right) = match side {
+            Side::Left => (rect.x.max(panel.right()), rect.right()),
+            Side::Right => (rect.x, rect.right().min(panel.x)),
+        };
+        let beside = Rect { x: left, w: (right - left).max(0), ..rect };
+        cx.refresh(beside, mode);
+        // Over a low panel too. A pixel apart: areas that touch are merged
+        // into the box around both, panel and all.
+        let (x, w) = match side {
+            Side::Left => (rect.x, beside.x - 1 - rect.x),
+            Side::Right => (beside.right() + 1, rect.right() - beside.right() - 1),
+        };
+        let above = Rect { x, w, h: panel.y - rect.y, ..rect };
+        if above.w > 0 && above.h > 0 {
+            cx.refresh(above, mode);
+        }
     }
-    /// Shows another page of the browsing grid: arrows, swipes and the page jump.
+    /// Shows another page of the browsing grid: arrows, swipes and Go to page.
     pub(super) fn go_to_page(&mut self, page: usize, cx: &mut EventCx) {
         self.pager.set(page, self.pager.pages);
         self.grid.page = self.pager.page;
@@ -451,18 +467,14 @@ impl Books {
         self.page_changed |= !self.has_pictures();
         self.refresh_grid(cx, self.grid.rect());
     }
-    /// The jump sheet's letter markers for a listing: on each page, the first
-    /// letter not seen on an earlier page (a page with nothing new gets
-    /// none), and none at all when the listing isn't alphabetical. `texts`
-    /// is each item's sort text in display order (`page_start`'s),
-    /// `per_page` the paging. One pass, with no allocation per ASCII item.
-    pub(super) fn jump_markers<'a>(texts: impl IntoIterator<Item = &'a str>, per_page: usize) -> Vec<(char, usize)> {
-        if per_page == 0 {
-            return Vec::new();
-        }
+    /// The first letters of a listing, each with the first item that starts
+    /// with it; none at all when the listing isn't alphabetical. `texts` is
+    /// each item's sort text in display order. One pass, with no allocation
+    /// per ASCII item.
+    pub(super) fn letters<'a>(texts: impl IntoIterator<Item = &'a str>) -> Vec<(char, usize)> {
         let mut prev: Option<char> = None;
-        let mut seen: Vec<char> = Vec::new();
-        let mut markers: Vec<(char, usize)> = Vec::new();
+        let mut seen: HashSet<char> = HashSet::new();
+        let mut letters: Vec<(char, usize)> = Vec::new();
         for (i, text) in texts.into_iter().enumerate() {
             let Some(first) = text.chars().next() else { continue };
             // The order check: first characters as the sort compares them
@@ -472,48 +484,29 @@ impl Books {
                 return Vec::new();
             }
             prev = Some(key);
-            let Some(letter) = shown_letter(first) else { continue };
-            if seen.contains(&letter) {
-                continue;
-            }
-            seen.push(letter);
-            let page = i / per_page;
-            if markers.last().is_none_or(|&(_, p)| p != page) {
-                markers.push((letter, page));
+            if let Some(letter) = shown_letter(first).filter(|&letter| seen.insert(letter)) {
+                letters.push((letter, i));
             }
         }
-        markers
+        letters
     }
-    pub(super) fn jump_markers_for_listing(&self) -> Vec<(char, usize)> {
+    /// The letters of the listing shown, each with the page it starts on.
+    /// Where folders come before books, those of the longer part: the two
+    /// together are hardly ever alphabetical.
+    pub(super) fn listing_letters(&self) -> Vec<(char, usize)> {
         let started = std::time::Instant::now();
-        let markers = if self.navigation.browse == Browse::Status && self.search.is_none() {
-            Vec::new()
+        let (lead, books) = (self.lead(), self.books.len());
+        let letters = if books >= lead {
+            Self::letters(self.shown_books().map(|b| self.sort.page_label(b)))
         } else {
-            let per_page = self.grid.paging().per_page.max(1);
             let folders: Vec<String> = self.folders.iter().map(|p| folder_name(p, self.l10n)).collect();
-            let texts = folders
-                .iter()
-                .map(String::as_str)
-                .chain(self.tiles.iter().map(|t| t.sort.as_str()))
-                .chain(self.shown_books().map(|b| self.sort.page_label(b)));
-            Self::jump_markers(texts, per_page)
+            Self::letters(folders.iter().map(String::as_str).chain(self.tiles.iter().map(|t| t.sort.as_str())))
         };
-        if self.books.len() + self.folders.len() + self.tiles.len() > 200 {
-            log::debug!("jump markers for {} items took {:?}", self.lead() + self.books.len(), started.elapsed());
+        let before = if books >= lead { lead } else { 0 };
+        if lead + books > 200 {
+            log::debug!("letters of {} items took {:?}", lead + books, started.elapsed());
         }
-        markers
-    }
-    /// What the jump sheet shows for `page`: the first folder's name, or the
-    /// first book's text in the current sort.
-    pub(super) fn page_start(&self, page: usize) -> String {
-        let i = page * self.grid.paging().per_page;
-        if let Some(path) = self.folders.get(i) {
-            return folder_name(path, self.l10n);
-        }
-        if let Some(tile) = self.tile(i) {
-            return tile.name.clone();
-        }
-        self.grid_book(i).map_or_else(String::new, |b| self.sort.page_label(b).to_owned())
+        letters.into_iter().map(|(letter, i)| (letter, self.grid.page_of(before + i))).collect()
     }
     pub(super) fn open_sort_menu(&mut self, t: &Theme) {
         let items =
@@ -574,7 +567,7 @@ impl Books {
     /// Shows `view` from the page holding the first item on screen now.
     pub(super) fn switch_view(&mut self, view: LibraryView, t: &Theme) {
         log::info!("library view: {view:?}");
-        let first = self.grid.page * self.grid.paging().per_page;
+        let first = self.grid.first_item(self.grid.page);
         self.view = view;
         self.warm_seq = self.warm_seq.wrapping_add(1);
         if self.is_home() {
@@ -582,7 +575,7 @@ impl Books {
             return;
         }
         self.refresh(t);
-        self.pager.set(first / self.grid.paging().per_page.max(1), self.pager.pages);
+        self.pager.set(self.grid.page_of(first), self.pager.pages);
         self.grid.page = self.pager.page;
         self.sync_pages();
         self.load_page_states();
@@ -622,7 +615,7 @@ fn sort_first(c: char) -> char {
     c.to_lowercase().next().unwrap_or(c)
 }
 
-/// The letter a jump marker shows for a text starting with `c`: `c`
+/// The letter Go to a letter shows for a text starting with `c`: `c`
 /// uppercased and folded as search folds it (`É` shows as `E`); every
 /// digit is `#`. None when it is neither a letter nor a digit: a leading
 /// quote or bracket sorts ahead of the letters, so the letter after it

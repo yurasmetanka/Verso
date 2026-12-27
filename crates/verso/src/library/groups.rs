@@ -20,12 +20,12 @@
 //!   sort names) is used only for the name it spells.
 //! - **Series** meet on the folded series name and show its most common
 //!   spelling; their books are in series order. Books without a series name
-//!   go in **Standalones**, last, in the reader’s chosen sort order.
+//!   go in **Not in a series**, last, in the reader’s chosen sort order.
 //! - **Genres** come from `genres::subject`, folded once per distinct
 //!   subject; a genre with one book is left out.
 //!
 //! Inside an author or a genre, a series with two or more of the group's books
-//! becomes a sub-folder in [`Group::series`]; the other books stay loose.
+//! is a part of its own in [`Group::series`]; the other books stay loose.
 
 use std::collections::HashMap;
 
@@ -74,25 +74,29 @@ impl Browse {
 /// One virtual folder.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Group {
-    /// What books meet on; empty for Unknown author and Standalones.
+    /// What books meet on; empty for Unknown author and Not in a series.
     pub key: String,
     /// The name shown, from the books; empty where the screen words it
-    /// (`format::group_display_name`): Unknown author, Standalones and Status.
+    /// (`format::group_display_name`): Unknown author, Not in a series and
+    /// Status.
     pub name: String,
-    /// The text the group sorts by, for the Go to page slider's letters:
+    /// The author of a series all of whose books are by the same one; empty
+    /// for other groups.
+    pub author: String,
+    /// The text the group sorts by, for Go to a letter:
     /// an author's surname first, a series or genre's name, empty for
-    /// Unknown author, Standalones and Status.
+    /// Unknown author, Not in a series and Status.
     pub sort: String,
     /// Where the group goes among its view's groups.
     pub order: Natural,
-    /// Positions in the index of the books not in a sub-folder: in index
-    /// order for authors, genres and Standalones, in series order for series.
+    /// Positions in the index of the books not in `series`: in index order
+    /// for authors, genres and Not in a series, in series order for series.
     pub books: Vec<usize>,
-    /// Series sub-folders, by name; only in authors and genres.
+    /// The series inside, by name; only in authors and genres.
     pub series: Vec<Group>,
 }
 impl Group {
-    /// Every book in the group: the loose ones, then each sub-folder's.
+    /// Every book in the group: the loose ones, then each series'.
     pub fn all_books(&self) -> impl Iterator<Item = usize> + '_ {
         self.books.iter().chain(self.series.iter().flat_map(|s| &s.books)).copied()
     }
@@ -215,7 +219,7 @@ impl Groups {
             Browse::Status => &self.status,
         }
     }
-    /// The group `key` of `browse`, or its series sub-folder `series`.
+    /// The group `key` of `browse`, or the series `series` in it.
     pub fn find(&self, browse: Browse, key: &str, series: Option<&str>) -> Option<&Group> {
         let group = self.view(browse).iter().find(|g| g.key == key)?;
         match series {
@@ -234,14 +238,7 @@ impl Groups {
             .into_iter()
             .zip(books)
             .filter(|(_, books)| !books.is_empty())
-            .map(|(status, books)| Group {
-                key: status.key().to_owned(),
-                name: String::new(),
-                sort: String::new(),
-                order: Natural::default(),
-                books,
-                series: Vec::new(),
-            })
+            .map(|(status, books)| Group { key: status.key().to_owned(), books, ..Group::default() })
             .collect()
     }
     pub fn build(index: &LibraryIndex, collections: &Collections) -> Self {
@@ -277,7 +274,7 @@ impl Groups {
             .iter()
             .map(|(key, b)| (key.clone(), b.names.best().unwrap_or_default().to_owned()))
             .collect();
-        let sub_folders = |list: Vec<usize>| -> (Vec<usize>, Vec<Group>) {
+        let split = |list: Vec<usize>| -> (Vec<usize>, Vec<Group>) {
             let mut buckets: HashMap<&str, Vec<usize>> = HashMap::new();
             for &i in &list {
                 if let Some(s) = series.get(&i) {
@@ -296,7 +293,7 @@ impl Groups {
                         sort: name.clone(),
                         name,
                         books,
-                        series: Vec::new(),
+                        ..Group::default()
                     }
                 })
                 .collect();
@@ -307,6 +304,8 @@ impl Groups {
             (loose, folders)
         };
 
+        // Author names repeat too.
+        let mut author_keys: HashMap<&str, String> = HashMap::new();
         let mut series_groups: Vec<Group> = by_series
             .list
             .into_iter()
@@ -317,9 +316,10 @@ impl Groups {
                     order: Natural::new(&name),
                     sort: name.clone(),
                     name,
+                    author: only_author(books, &bucket.books, &mut author_keys),
                     key,
                     books: bucket.books,
-                    series: Vec::new(),
+                    ..Group::default()
                 }
             })
             .collect();
@@ -329,7 +329,6 @@ impl Groups {
         }
 
         let mut by_author = Buckets::default();
-        let mut author_keys: HashMap<&str, String> = HashMap::new();
         for &i in &members {
             let mut seen: Vec<String> = Vec::new();
             let creators = creators(&books[i]);
@@ -368,8 +367,8 @@ impl Groups {
                     let order = Natural::new(&sort);
                     (name, sort, order)
                 };
-                let (books, series) = sub_folders(bucket.books);
-                Group { key, name, sort, order, books, series }
+                let (books, series) = split(bucket.books);
+                Group { key, name, sort, order, books, series, ..Group::default() }
             })
             .collect();
         sort_groups(&mut authors);
@@ -399,14 +398,31 @@ impl Groups {
             .filter(|(_, bucket)| bucket.books.len() >= 2)
             .map(|(key, bucket)| {
                 let name = bucket.names.best().unwrap_or_default().to_owned();
-                let (books, series) = sub_folders(bucket.books);
-                Group { key, order: Natural::new(&name), sort: name.clone(), name, books, series }
+                let (books, series) = split(bucket.books);
+                Group { key, order: Natural::new(&name), sort: name.clone(), name, books, series, ..Group::default() }
             })
             .collect();
         sort_groups(&mut genre_groups);
 
         Self { authors, series: series_groups, genres: genre_groups, status: Vec::new() }
     }
+}
+
+/// The author of every one of `list`, positions in `books`, in the most common
+/// spelling; empty when a book has none, or they have several.
+fn only_author<'a>(books: &'a [Book], list: &[usize], keys: &mut HashMap<&'a str, String>) -> String {
+    let mut names = Spellings::default();
+    let mut only: Option<String> = None;
+    for &i in list {
+        let creators = creators(&books[i]);
+        let [(name, _)] = creators[..] else { return String::new() };
+        let key = keys.entry(name).or_insert_with(|| author_key(name));
+        if only.get_or_insert_with(|| key.clone()) != key {
+            return String::new();
+        }
+        names.add(name);
+    }
+    names.best().unwrap_or_default().to_owned()
 }
 
 fn sort_groups(groups: &mut [Group]) {
@@ -653,7 +669,7 @@ mod tests {
     }
 
     #[test]
-    fn series_become_sub_folders_from_two_books_in_series_order() {
+    fn series_become_parts_from_two_books_in_series_order() {
         let (_, groups) = library(&[
             (&[("Robin Hobb", "")], "Farseer", "2", &["Fantasy"]),
             (&[("Robin Hobb", "")], "Liveship", "1", &["Fantasy"]),

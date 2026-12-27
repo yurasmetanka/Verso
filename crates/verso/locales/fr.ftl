@@ -122,22 +122,9 @@ browse-count-genres =
         [one] { $count } genre
        *[other] { $count } genres
     }
-browse-count-groups =
-    { $count ->
-        [one] { $count } groupe
-       *[other] { $count } groupes
-    }
 status-reading = En cours
-status-unread = Non lu
 status-finished = Terminé
-status-did-not-finish = Abandonné
 library-unknown-author = Auteur inconnu
-library-standalones = Livres hors série
-library-count-standalones =
-    { $count ->
-        [one] { $count } livre hors série
-       *[other] { $count } livres hors série
-    }
 library-language-unknown = Inconnue
 library-language-detected = { $language } (détectée)
 library-language-detected-tagged = { $language } (détectée ; langue déclarée : { $tagged })
@@ -683,12 +670,6 @@ ko-import-finished-only =
         [one] { "    " }{ $count } livre marqué comme terminé
        *[other] { "    " }{ $count } livres marqués comme terminés
     }
-ko-import-dnf-only =
-    { $count ->
-        [one] { "    " }{ $count } livre marqué comme abandonné
-       *[other] { "    " }{ $count } livres marqués comme abandonnés
-    }
-ko-import-finished-and-dnf = { "    " }Terminés : { $finished } ; abandonnés : { $dnf }
 ko-import-hl-count =
     { $count ->
         [one] { $count } surlignage
@@ -2030,8 +2011,6 @@ stats-zero-mins = 0 min
 
 web-book-added = « { $title } » ajouté.
 web-book-added-as = « { $title } » ajouté (enregistré sous { $filename }).
-web-book-dnf = abandonné
-web-book-dnf-progress = abandonné · { $percent } %
 web-book-done = terminé
 web-book-done-rereading = terminé · relecture : { $percent } %
 web-book-download-title = Télécharger { $name }
@@ -2625,49 +2604,15 @@ library-deleted-sidecars-stayed = Livres supprimés dont les données KOReader s
 library-deleting = Suppression…
 library-deleting-items = Suppression : { $items }…
 library-deletion-incomplete-title = Suppression incomplète
-library-empty = Vide
 library-empty-folder = Ce dossier est vide
 library-empty-genres = Aucun genre. Les genres proviennent des étiquettes des livres : sujets EPUB, étiquettes calibre et Markdown.
 library-empty-group = Ce groupe est vide
 library-empty-series = Aucune série. Les séries proviennent des métadonnées EPUB, FB2 et calibre.
 library-finding-books = Recherche de livres
-library-folder-books-including-subfolders = { $books }, sous-dossiers compris
 library-folder-created = Dossier créé
-library-folder-details-title = Détails du dossier
 library-folder-name-placeholder = Nom du dossier
 library-folder-renamed = Dossier renommé
-library-go-to-page = Aller à la page
 library-loading-states = Chargement des statuts de lecture…
-library-mark-confirm-finished = Marquer comme terminé
-library-mark-confirm-unfinished = Marquer comme non terminé
-library-mark-folder-finished-body =
-    { $count ->
-        [one] Marquer comme terminé le livre dans « { $name } » et ses sous-dossiers ? Sa position de lecture sera conservée.
-       *[other] Marquer comme terminés les { $count } livres dans « { $name } » et ses sous-dossiers ? Leurs positions de lecture seront conservées.
-    }
-library-mark-folder-finished-title = Marquer les livres du dossier comme terminés ?
-library-mark-folder-finished-unknown-body = Marquer comme terminés les livres dans « { $name } » et ses sous-dossiers ? Leurs positions de lecture seront conservées.
-library-mark-folder-unfinished-body =
-    { $count ->
-        [one] Marquer comme non terminé le livre dans « { $name } » et ses sous-dossiers ? Vous pourrez le reprendre là où vous vous êtes arrêté.
-       *[other] Marquer comme non terminés les { $count } livres dans « { $name } » et ses sous-dossiers ? Vous pourrez les reprendre là où vous vous êtes arrêté.
-    }
-library-mark-folder-unfinished-title = Marquer les livres du dossier comme non terminés ?
-library-mark-folder-unfinished-unknown-body = Marquer comme non terminés les livres dans « { $name } » et ses sous-dossiers ? Vous pourrez les reprendre là où vous vous êtes arrêté.
-library-mark-group-finished-body =
-    { $count ->
-        [one] Marquer comme terminé le livre dans « { $name } » ? Sa position de lecture sera conservée.
-       *[other] Marquer comme terminés les { $count } livres dans « { $name } » ? Leurs positions de lecture seront conservées.
-    }
-library-mark-group-finished-title = Tout marquer comme terminé ?
-library-mark-group-finished-unknown-body = Marquer comme terminés les livres dans « { $name } » ? Leurs positions de lecture seront conservées.
-library-mark-group-unfinished-body =
-    { $count ->
-        [one] Marquer comme non terminé le livre dans « { $name } » ? Vous pourrez le reprendre là où vous vous êtes arrêté.
-       *[other] Marquer comme non terminés les { $count } livres dans « { $name } » ? Vous pourrez les reprendre là où vous vous êtes arrêté.
-    }
-library-mark-group-unfinished-title = Tout marquer comme non terminé ?
-library-mark-group-unfinished-unknown-body = Marquer comme non terminés les livres dans « { $name } » ? Vous pourrez les reprendre là où vous vous êtes arrêté.
 library-marked-finished = Marqué comme terminé
 library-marked-group-finished = { $books } dans « { $name } » avec le statut Terminé
 library-marked-group-partial = Impossible d’enregistrer le statut du livre : { $error }. Statut modifié pour { $books }.
@@ -2703,7 +2648,6 @@ library-new-folder-title = Créer dossier
 library-no-books-short = Aucun livre
 library-open-book-removed = Le livre a été retiré
 library-open-state-unreadable = Impossible de lire la position enregistrée pour ce livre. Réessayez dans un instant.
-library-page-of = Page { $page } sur { $pages }
 library-paste-choose-dest = Choisissez un dossier de destination
 library-paste-choose-other = Choisissez un autre dossier
 library-paste-inside-moving = Impossible de coller dans un dossier en cours de déplacement
@@ -2735,7 +2679,6 @@ library-selection-count =
     }
 library-selection-moving = Déplacement : { $items }
 library-selection-word = sélectionné(s)
-library-starts-with = Commence par { $start }
 library-synopsis-empty = Ce livre n’a pas de résumé
 library-synopsis-empty-sheet = Ce livre n’a pas de résumé.
 library-synopsis-error = Impossible de lire le résumé : { $error }

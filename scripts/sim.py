@@ -327,7 +327,7 @@ def grid_cell_center(size, dpi, col, row, search=False):
 
 def list_row_center(size, dpi, row):
     """A row of List in Library, upright."""
-    top, row_h = mm(13.9, dpi) - mm(0.34, dpi), mm(12.7, dpi)
+    top, row_h = mm(13.9, dpi), mm(12.7, dpi)
     return size[0] // 2, top + row * row_h + row_h // 2
 
 
@@ -335,6 +335,12 @@ def library_page_buttons(size, dpi):
     """‹ and › in Library's title row."""
     y, right = library_title_center(size, dpi)[1], size[0] - mm(4.1, dpi) - mm(9.0, dpi) / 2
     return (right - mm(9.0, dpi) - mm(10.5, dpi), y), (right, y)
+
+
+def library_page_number(size, dpi):
+    """"1 of 2" between ‹ and ›, which opens Go to a letter."""
+    (x1, y), (x2, _) = library_page_buttons(size, dpi)
+    return (x1 + x2) / 2, y
 
 
 def library_title_center(size, dpi):
@@ -370,13 +376,23 @@ def settings_row_center(size, dpi, index):
 # with a synopsis has Synopsis after Details, one opened before Gave up after
 # Finished.
 BOOK_ACTIONS = ('Details', 'Finished', 'Pin', 'Select', 'Move', 'Delete')
-FOLDER_ACTIONS = ('Details', 'Search', 'Finished', 'Select', 'Move', 'New folder', 'Rename', 'Delete')
+FOLDER_ACTIONS = ('Search', 'Select', 'Finished', 'Rename', 'Move', 'Delete')
+GROUP_ACTIONS = ('Search', 'Finished')
 
 
-def held_tile(size, dpi, name, names, search=False):
-    """Tile `name` of the panel of a held book, folder or group with `names`."""
+def held_tile(size, dpi, name, names, search=False, strip=True):
+    """Tile `name` of the panel of a held book, folder or group with `names`.
+    `strip` is False at the top of a view when no book is being read, where
+    the bottom bar has no strip."""
     w, h = size
     pad, gap, inner = mm(2.2, dpi), mm(1.2, dpi), mm(1.0, dpi)
+    if names in (FOLDER_ACTIONS, GROUP_ACTIONS):
+        # These stand on the bottom bar.
+        row, column = divmod(names.index(name), 2)
+        x = w - pad - mm(13.2, dpi) / 2 - (1 - column) * (mm(13.2, dpi) + inner)
+        up = (len(names) + 1) // 2 - row
+        bar = mm(23.4 if strip else 13.9, dpi)
+        return round(x), round(h - bar - mm(1.85, dpi) - up * (mm(11.5, dpi) + inner) + inner + mm(11.5, dpi) / 2)
     top, bottom = (mm(13.0, dpi), h) if search else (mm(4.0, dpi), h - mm(23.4, dpi))
     rows = (len(names) + 1) // 2
     fixed = 2 * pad + 2 * round(10.1 * dpi / 72) + rows * gap
@@ -385,6 +401,14 @@ def held_tile(size, dpi, name, names, search=False):
     row, column = divmod(names.index(name), 2)
     x = w - pad - mm(13.2, dpi) / 2 - (1 - column) * (mm(13.2, dpi) + inner)
     return round(x), round(y + row * (tile_h + gap) + gap + tile_h / 2)
+
+
+def question_answer(size, dpi, index):
+    """What a question in a side panel is answered with: 0 to do it, 1 to
+    leave things as they are."""
+    w, h = size
+    pad, tile = mm(1.85, dpi), mm(10.5, dpi)
+    return w - mm(42.3, dpi) // 2, h - mm(23.4, dpi) - pad - (1 - index) * (tile + mm(1.0, dpi)) - tile // 2
 
 
 def browse_tile(size, dpi, name, catalogs=False):

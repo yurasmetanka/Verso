@@ -57,7 +57,7 @@ if __name__ == '__main__':
     for orientation, eff in [('portrait', SIZE), ('landscape', (SIZE[1], SIZE[0]))]:
         # Novels is the fourth folder (col 3, row 0).
         tile = grid_cell_center(eff, DPI, 3, 0)
-        sel = sim.held_tile(eff, DPI, 'Select', sim.FOLDER_ACTIONS)
+        sel = sim.held_tile(eff, DPI, 'Select', sim.FOLDER_ACTIONS, strip=False)
         for mode in ['stack', 'latest', 'icon']:
             capture(f'{orientation}-{mode}', mode, orientation)
         capture(f'{orientation}-stack-pressed', 'stack', orientation, ['--press', f'{tile[0]},{tile[1]}'])

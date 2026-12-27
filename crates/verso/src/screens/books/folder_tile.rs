@@ -1,12 +1,17 @@
-//! Folder tiles in Collections show covers of the folder's books.
-//! Each mode draws inside the tile rectangle the
-//! folder icon uses, so names, the pressed outline and the selection tick
-//! keep their places. A book without a cover shows the title card it has
-//! alone in the library (`cover_draw::draw_title_card`).
+//! The picture of a folder or a group: covers of its books. Each mode draws
+//! inside the tile rectangle the folder icon uses, so names, the pressed
+//! outline and the selection tick keep their places; a list row (`rows`) has
+//! the same picture in a small box. A stack says it is a folder by itself.
+//! The other pictures have the number of books on them where nothing beside
+//! them says it. A book without a cover shows the title card it has alone in
+//! the library (`cover_draw::draw_title_card`).
 use super::cover_draw::draw_title_card;
 use super::*;
 use crate::store::FolderPreview;
 use crate::ui::theme::{LineStyle, PAPER};
+
+/// A stack's cover, in percent of a book's place.
+const STACK_COVER: i32 = 81;
 
 /// Where a tile draws its previews.
 #[derive(Debug, PartialEq, Eq)]
@@ -61,18 +66,21 @@ pub(super) fn layout(mode: FolderPreview, books: usize, r: Rect, t: &Theme) -> O
             Layout { covers, front: area, tab: None, bounds: area }
         }
         FolderPreview::Stack => {
-            // Same-size covers, each shifted up and right behind the one in front.
-            // 1- and 2-book stacks pin their front cover to the bottom-left baseline
-            // so every front cover and badge aligns across the row.
-            let d = t.mm(2.0);
-            let w = (r.w - 2 * d).min((r.h - 2 * d) * 2 / 3).max(1);
-            let h = w * 3 / 2;
-            let x = r.x;
-            let front_y = r.bottom() - h;
-            let bounds = Rect::new(x, front_y - 2 * d, w + 2 * d, h + 2 * d);
-            let at = |k: usize| Rect::new(x + k as i32 * d, front_y - k as i32 * d, w, h);
-            let covers = (0..n).rev().map(|k| (k, at(k), if k == 0 { Fit::Cover } else { Fit::Behind(d) })).collect();
-            Layout { covers, front: at(0), tab: None, bounds }
+            // Same-size covers, the front one at the bottom left and each
+            // behind it further right and up: together they fill a book's
+            // place, and every front cover on a line stands on it.
+            let part = |whole: i32| ((whole * STACK_COVER + 50) / 100).max(1);
+            let (w, h) = (part(r.w), part(r.h));
+            let at = |k: usize| {
+                let (right, up) = ((k as i32 * (r.w - w) + 1) / 2, k as i32 * (r.h - h) / 2);
+                Rect::new(r.x + right, r.bottom() - h - up, w, h)
+            };
+            let fit = |k: usize| match k {
+                0 => Fit::Cover,
+                _ => Fit::Behind { dx: at(k).x - at(k - 1).x, dy: at(k - 1).y - at(k).y },
+            };
+            let covers = (0..n).rev().map(|k| (k, at(k), fit(k))).collect();
+            Layout { covers, front: at(0), tab: None, bounds: at(0).union(&at(mode.slots() - 1)) }
         }
         FolderPreview::Latest => {
             let tab_h = t.mm(2.0);
@@ -118,7 +126,8 @@ pub(super) struct Tile<'a> {
 pub(super) fn draw_tile(cx: &mut DrawCx, tile: Tile, store: &Store, cache: &mut Thumbnails) -> Rect {
     let t = cx.theme;
     let r = tile.r;
-    let front = match draw(cx, tile.mode, tile.books, tile.count, r, store, cache) {
+    let count = (tile.mode != FolderPreview::Stack).then_some(tile.count);
+    let front = match draw(cx, tile.mode, tile.books, count, r, store, cache) {
         Some(drawn) => {
             if tile.ui_hint {
                 cx.hint(drawn.bounds, RefreshMode::Ui);
@@ -154,14 +163,14 @@ pub(super) struct Drawn {
     pub front: Rect,
 }
 
-/// Draws a folder's preview of `books` in tile `r`, with a badge counting
-/// the folder's books. Returns the drawn bounds and front cover, or None when
+/// Draws a folder's preview of `books` in tile `r`, with a badge saying it
+/// has `count`, if given. Returns the drawn bounds and front cover, or None when
 /// the tile should show the folder icon instead.
 pub(super) fn draw(
     cx: &mut DrawCx,
     mode: FolderPreview,
     books: &[&Book],
-    count: usize,
+    count: Option<usize>,
     r: Rect,
     store: &Store,
     cache: &mut Thumbnails,
@@ -170,7 +179,7 @@ pub(super) fn draw(
     let layout = layout(mode, books.len(), r, t)?;
     let outline = cover_outline(t) as f32;
     // The front card's author ends above the count badge.
-    let badge_top = count_badge_rect(layout.front, 0, t).y;
+    let badge_top = count.map(|_| count_badge_rect(layout.front, 0, t).y);
     for &(i, rect, fit) in &layout.covers {
         if let Some(cover) = cache.load(store, books[i], rect.w, rect.h, fit) {
             cover.blit(cx.canvas, rect);
@@ -183,7 +192,7 @@ pub(super) fn draw(
             // On paper: a stack's front card hides the ones behind it.
             // Latest frames its cover square below, so no rounded outline.
             cx.fill(rect, PAPER);
-            let above = (rect == layout.front).then_some(badge_top);
+            let above = badge_top.filter(|_| rect == layout.front);
             let crate::library::Metadata { title, authors, .. } = &books[i].metadata;
             draw_title_card(cx, title, authors, rect, above, layout.tab.is_none());
         }
@@ -197,7 +206,9 @@ pub(super) fn draw(
         let right = tab.right() as f32;
         cx.canvas.fill_polygon(&[(x, bottom), (x, y), (right, y), (right + slope, bottom)], INK);
     }
-    draw_badge(cx, count, layout.front);
+    if let Some(count) = count {
+        draw_badge(cx, count, layout.front);
+    }
     Some(Drawn { bounds: layout.bounds, front: layout.front })
 }
 
@@ -304,34 +315,32 @@ mod tests {
     }
 
     #[test]
-    fn stack_draws_same_size_covers_back_to_front_pinned_bottom_left() {
-        let (t, r) = tile();
-        let l = layout(FolderPreview::Stack, 4, r, &t).unwrap();
-        assert!(r.contains_rect(&l.bounds));
-        assert_eq!(l.covers.iter().map(|c| c.0).collect::<Vec<_>>(), [2, 1, 0], "the first book is drawn last");
-        let [back, middle, front] = [l.covers[0].1, l.covers[1].1, l.covers[2].1];
-        assert!([back, middle].iter().all(|c| (c.w, c.h) == (front.w, front.h)));
-        let d = t.mm(2.0);
-        assert_eq!((middle.x - front.x, front.y - middle.y), (d, d));
-        assert_eq!((back.x - middle.x, middle.y - back.y), (d, d));
-        assert_eq!(l.front, front);
-        assert_eq!((front.x, front.bottom()), (r.x, r.bottom()), "front cover pins to bottom-left baseline");
-        assert!(l.covers.iter().all(|c| l.bounds.contains_rect(&c.1)));
-        // The front cover is larger than a small thumbnail and decodes the
-        // full one; the hidden ones decode small files.
-        assert!(front.w as u32 > covers::SMALL_WIDTH);
-        assert_eq!(l.covers.iter().map(|c| c.2).collect::<Vec<_>>(), [Fit::Behind(d), Fit::Behind(d), Fit::Cover]);
-        // 1- and 2-book stacks keep their front cover pinned to the exact same bottom-left baseline.
-        let two = layout(FolderPreview::Stack, 2, r, &t).unwrap();
-        assert_eq!(two.covers.len(), 2);
-        assert_eq!(two.bounds, l.bounds);
-        assert_eq!(two.front, front);
-        assert_eq!(two.covers[0].1, middle);
-        let one = layout(FolderPreview::Stack, 1, r, &t).unwrap();
-        assert_eq!(one.covers.len(), 1);
-        assert_eq!(one.bounds, l.bounds);
-        assert_eq!(one.front, front);
-        assert_eq!(one.covers[0].1, front);
+    fn a_stack_fills_a_books_place_from_the_bottom_left() {
+        let t = Theme::for_dpi(300);
+        // A book's cover in Covers, and a list row's box.
+        let places = [
+            (Rect::new(48, 164, 222, 333), [(0, 63), (21, 32), (42, 0)], (180, 270)),
+            (Rect::new(48, 324, 100, 126), [(0, 24), (10, 12), (19, 0)], (81, 102)),
+        ];
+        for (r, covers, size) in places {
+            let l = layout(FolderPreview::Stack, 4, r, &t).unwrap();
+            assert_eq!(l.covers.iter().map(|c| c.0).collect::<Vec<_>>(), [2, 1, 0], "the first book is drawn last");
+            for &(i, c, _) in &l.covers {
+                assert_eq!(((c.x - r.x, c.y - r.y), (c.w, c.h)), (covers[i], size));
+            }
+            assert_eq!((l.bounds, l.front), (r, l.covers[2].1));
+            // What shows of a cover behind is what is prepared of it.
+            for pair in l.covers.windows(2) {
+                let (behind, front) = (pair[0].1, pair[1].1);
+                assert_eq!(pair[0].2, Fit::Behind { dx: front.x.abs_diff(behind.x) as i32, dy: front.y - behind.y });
+            }
+            // Fewer books keep their covers' places.
+            for books in [1, 2] {
+                let fewer = layout(FolderPreview::Stack, books, r, &t).unwrap();
+                assert_eq!((fewer.bounds, fewer.front), (l.bounds, l.front));
+                assert_eq!(fewer.covers, l.covers[3 - books..]);
+            }
+        }
     }
 
     #[test]
@@ -355,7 +364,7 @@ mod tests {
             &mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()),
             FolderPreview::Stack,
             &[&b],
-            1,
+            None,
             r,
             &store,
             &mut cache,

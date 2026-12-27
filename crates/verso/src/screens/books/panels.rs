@@ -1,14 +1,14 @@
-//! The two side panels of Library: `BrowsePanel` (what to show, in what
-//! order and how, new folders, rescan) and `HeldPanel`, a held book's,
-//! folder's or group's actions, which Home and Search open too.
+//! The two side panels of Library: `BrowsePanel` (where Library is, what to
+//! show, in what order and how, new folders, rescan) and `HeldPanel`, a held
+//! book's, folder's or group's actions, which Home and Search open too.
 //!
-//! Both only lay out tiles and say which was tapped; `actions` and `browse`
-//! decide what they hold and what a tap does. A tap outside closes a panel
+//! Both only lay out tiles and say which was tapped; `actions` and
+//! `held_place` decide what they hold and what a tap does. A tap outside closes a panel
 //! and does nothing else.
 use super::home::draw_lines;
 use super::*;
 use crate::store::TapZones;
-use crate::ui::theme::{INK_SOFT, PAPER};
+use crate::ui::theme::{INK_SOFT, LineStyle, PAPER};
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::Tile;
 
@@ -21,8 +21,20 @@ const BROWSE_BELOW_MM: f32 = 1.02;
 const TEXT_INSET_MM: f32 = 0.5;
 /// Between the held panel's title and its rows of tiles.
 const HELD_GAP_MM: f32 = 1.2;
+/// Around a held place's name and lines, and its tiles' height.
+const PLACE_SIDE_MM: f32 = 0.68;
+const PLACE_ABOVE_MM: f32 = 0.34;
+const PLACE_BELOW_MM: f32 = 1.02;
+const PLACE_TILE_H_MM: f32 = 11.5;
 /// Between a held cover and the outside of its ring.
 const RING_MM: f32 = 1.0;
+/// How far a ring around a whole row goes outside the margins, and how far
+/// inside the row it is at its top and bottom, clear of the lines there.
+const RING_OUT_MM: f32 = 2.03;
+const ROW_RING_OVER_MM: f32 = 0.34;
+const ROW_RING_UNDER_MM: f32 = 0.34;
+/// Between a held heading and the outside of its ring.
+const HEADING_RING_MM: f32 = 0.85;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum BrowseChoice {
@@ -50,6 +62,8 @@ pub(super) struct Section {
 pub(super) struct BrowsePanel {
     pub side: Side,
     panel: SidePanel,
+    /// Where Library is, over the first heading: only inside a folder.
+    path: Option<(String, Rect)>,
     headings: Vec<(String, Rect)>,
     tiles: Vec<(BrowseChoice, Tile)>,
     /// The touch started outside.
@@ -58,14 +72,14 @@ pub(super) struct BrowsePanel {
 
 impl BrowsePanel {
     /// `page` is the screen between its bars.
-    pub(super) fn new(side: Side, page: Rect, sections: Vec<Section>, t: &Theme) -> Self {
+    pub(super) fn new(side: Side, page: Rect, path: Option<String>, sections: Vec<Section>, t: &Theme) -> Self {
         let s = &t.sizes;
         let heading_h = t.text.status.line;
         let below = t.mm(BROWSE_BELOW_MM);
         // How high tiles can be in `columns` columns, and the whole panel then.
         let fit = |columns: usize| {
             let rows: usize = sections.iter().map(|sec| sec.tiles.len().div_ceil(columns)).sum();
-            let (rows, headings) = (rows.max(1) as i32, sections.len() as i32);
+            let (rows, headings) = (rows.max(1) as i32, (sections.len() + usize::from(path.is_some())) as i32);
             let gaps = rows + headings - 1;
             let fixed = s.pad_panel + below + headings * heading_h;
             let tile_h = ((page.h - fixed - gaps * s.gap) / rows).clamp(1, t.target);
@@ -79,12 +93,13 @@ impl BrowsePanel {
         let w = two + (columns as i32 - 2) * (tile_w + s.gap);
         let panel = SidePanel::new(side, From::Bottom, w, h, page, t).with_pad_below(below);
 
-        let mut heights = Vec::new();
+        let mut heights: Vec<i32> = path.iter().map(|_| heading_h).collect();
         for section in &sections {
             heights.push(heading_h);
             heights.extend(std::iter::repeat_n(tile_h, section.tiles.len().div_ceil(columns)));
         }
         let mut rows = panel.rows(&heights, t).into_iter();
+        let path = path.map(|path| (path, rows.next().unwrap_or_default().inset_xy(t.mm(TEXT_INSET_MM), 0)));
         let (mut headings, mut tiles) = (Vec::new(), Vec::new());
         for section in sections {
             headings.push((section.heading, rows.next().unwrap_or_default().inset_xy(t.mm(TEXT_INSET_MM), 0)));
@@ -99,7 +114,7 @@ impl BrowsePanel {
                 }));
             }
         }
-        Self { side, panel, headings, tiles, outside: false }
+        Self { side, panel, path, headings, tiles, outside: false }
     }
 
     pub(super) fn rect(&self) -> Rect {
@@ -124,6 +139,12 @@ impl BrowsePanel {
 
     pub(super) fn draw(&self, cx: &mut DrawCx) {
         self.panel.draw(cx);
+        if let Some((path, rect)) = &self.path {
+            let style = cx.theme.text.status;
+            // The folder open now is at its end.
+            let path = path_tail(cx.text, path, style.style, rect.w);
+            cx.label(&path, style, INK, *rect, HAlign::Left);
+        }
         for (heading, rect) in &self.headings {
             cx.label(heading, cx.theme.text.status, INK_SOFT, *rect, HAlign::Left);
         }
@@ -141,35 +162,72 @@ pub(super) struct HeldTile {
     pub off: bool,
 }
 
+/// What a held item's panel says over its tiles.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum HeldText {
+    /// A book's title, on up to two lines.
+    Title(String),
+    /// A folder's or group's name, and lines about it.
+    Place {
+        name: String,
+        lines: Vec<String>,
+        /// The folders around it, from the outermost: "In documents › Fiction",
+        /// on up to two lines. Empty for none.
+        within: Vec<String>,
+    },
+}
+impl HeldText {
+    /// The height it is given, in a panel with `w` for it.
+    fn height(&self, w: i32, t: &Theme) -> i32 {
+        let detail = t.text.detail;
+        let Self::Place { lines, within, .. } = self else { return 2 * t.text.strip_title.line };
+        // Nothing measures text here: a letter is about half as wide as it
+        // is high, and a line that turns out longer is cut from the left.
+        let chars: usize = within.iter().map(|name| name.chars().count() + 3).sum();
+        let within = match chars as f32 * detail.style.size / 2.0 {
+            0.0 => 0,
+            long if long > w as f32 => 2,
+            _ => 1,
+        };
+        let lines = lines.len() as i32 + within;
+        t.mm(PLACE_ABOVE_MM) + t.text.row_title.line + lines * detail.line + t.mm(PLACE_BELOW_MM)
+    }
+}
+
 pub(super) struct HeldPanel {
     panel: SidePanel,
-    title: String,
-    title_rect: Rect,
+    text: HeldText,
+    text_rect: Rect,
     pub tiles: Vec<Tile>,
-    /// Around the held cover, behind the panel.
+    /// Around the held item, behind the panel.
     ring: Option<Rect>,
     outside: bool,
 }
 
 impl HeldPanel {
-    /// `cover` is the held item's on the page, and `page` the screen between
-    /// its bars.
+    /// `ring` goes around the held item on the page, and `page` is the screen
+    /// between its bars. A book's panel is by the edge of the screen; that of
+    /// a place grows out of the bottom bar.
     pub(super) fn new(
         side: Side,
         page: Rect,
-        title: String,
+        text: HeldText,
         tiles: Vec<HeldTile>,
-        cover: Option<Rect>,
+        ring: Option<Rect>,
         t: &Theme,
     ) -> Self {
         let s = &t.sizes;
-        let gap = t.mm(HELD_GAP_MM);
-        // Two lines of title: the most a panel shows, and every panel has.
-        let title_h = 2 * t.text.strip_title.line;
+        let w = SidePanel::width(2, t);
+        let (from, gap, tile_h, inset) = match &text {
+            HeldText::Title(_) => (From::Edge, t.mm(HELD_GAP_MM), s.tile_h, t.mm(TEXT_INSET_MM)),
+            HeldText::Place { .. } => (From::Bottom, s.gap, t.mm(PLACE_TILE_H_MM), t.mm(PLACE_SIDE_MM)),
+        };
+        // A title has room for two lines, the most a panel shows.
+        let title_h = text.height(w - 2 * s.pad_panel - 2 * inset, t);
         let rows = tiles.len().div_ceil(2) as i32;
-        let fixed = 2 * s.pad_panel + title_h + rows * gap;
-        let tile_h = ((page.h - fixed) / rows.max(1)).clamp(1, s.tile_h);
-        let panel = SidePanel::new(side, From::Edge, SidePanel::width(2, t), fixed + rows * tile_h, page, t);
+        let fixed = s.pad_panel + SidePanel::pad_below(from, t) + title_h + rows * gap;
+        let tile_h = ((page.h - fixed) / rows.max(1)).clamp(1, tile_h);
+        let panel = SidePanel::new(side, from, w, fixed + rows * tile_h, page, t);
         let content = panel.content();
         let count = tiles.len();
         let tiles = tiles.into_iter().enumerate().map(|(i, tile)| {
@@ -186,10 +244,10 @@ impl HeldPanel {
             placed
         });
         Self {
-            title,
-            title_rect: Rect { h: title_h, ..content }.inset_xy(t.mm(TEXT_INSET_MM), 0),
+            text,
+            text_rect: Rect { h: title_h, ..content }.inset_xy(inset, 0),
             tiles: tiles.collect(),
-            ring: cover.map(|c| c.inset(-t.mm(RING_MM))),
+            ring,
             panel,
             outside: false,
         }
@@ -211,13 +269,77 @@ impl HeldPanel {
             cx.canvas.stroke_rounded_rect(ring, 0.0, cx.theme.sizes.ring as f32, INK);
         }
         self.panel.draw(cx);
-        // One line of title sits in the middle of the room for two.
-        let style = cx.theme.text.strip_title;
-        let one_line = cx.text.line_starts(&self.title, style.style, self.title_rect.w).len() < 2;
-        let room = self.title_rect.inset_xy(0, if one_line { style.line / 2 } else { 0 });
-        draw_lines(cx, &self.title, style, INK, room);
+        match &self.text {
+            HeldText::Title(title) => {
+                // One line of title sits in the middle of the room for two.
+                let style = cx.theme.text.strip_title;
+                let one_line = cx.text.line_starts(title, style.style, self.text_rect.w).len() < 2;
+                let room = self.text_rect.inset_xy(0, if one_line { style.line / 2 } else { 0 });
+                draw_lines(cx, title, style, INK, room);
+            }
+            HeldText::Place { name, lines, within } => self.draw_place(cx, name, lines, within),
+        }
         self.tiles.iter().for_each(|tile| tile.draw(cx));
     }
+
+    fn draw_place(&self, cx: &mut DrawCx, name: &str, lines: &[String], within: &[String]) {
+        let t = cx.theme;
+        let (title, detail) = (t.text.row_title, t.text.detail);
+        let mut line = Rect { y: self.text_rect.y + t.mm(PLACE_ABOVE_MM), h: title.line, ..self.text_rect };
+        cx.label(name, title, INK, line, HAlign::Left);
+        line = Rect { y: line.bottom(), h: detail.line, ..line };
+        for text in lines {
+            cx.label(text, detail, INK_SOFT, line, HAlign::Left);
+            line.y += line.h;
+        }
+        if !within.is_empty() {
+            let room = Rect { h: self.text_rect.bottom() - line.y, ..line };
+            let text = fitted_place(cx, within, detail, room);
+            draw_lines(cx, &text, detail, INK_SOFT, room);
+        }
+    }
+
+    /// Says `text` in the same room; true when that changed something.
+    pub(super) fn set_text(&mut self, text: HeldText) -> bool {
+        std::mem::replace(&mut self.text, text.clone()) != text
+    }
+
+    #[cfg(test)]
+    pub(super) fn text(&self) -> &HeldText {
+        &self.text
+    }
+
+    #[cfg(test)]
+    pub(super) fn rect(&self) -> Rect {
+        self.panel.rect()
+    }
+
+    #[cfg(test)]
+    pub(super) fn ring(&self) -> Option<Rect> {
+        self.ring
+    }
+}
+
+/// "In documents › Fiction", without its first folders where the whole is
+/// longer than the lines of `room`, and without the start of the last one's
+/// name where even that is.
+fn fitted_place(cx: &mut DrawCx, within: &[String], style: LineStyle, room: Rect) -> String {
+    use crate::gfx::isolate_bidi;
+    let l10n = cx.l10n;
+    let lines = (room.h / style.line.max(1)) as usize;
+    let said = |place: String| l10n.fmt("library-held-in", &[("place", place.into())]);
+    let from = |first: usize| {
+        let cut = if first > 0 { "… › " } else { "" };
+        let names: Vec<_> = within[first..].iter().map(|name| isolate_bidi(name)).collect();
+        said(format!("{cut}{}", names.join(" › ")))
+    };
+    let mut fits = |text: &String| cx.text.line_starts(text, style.style, room.w).len() <= lines;
+    if let Some(whole) = (0..within.len()).map(from).find(&mut fits) {
+        return whole;
+    }
+    let name = within.last().map_or("", String::as_str);
+    let ends = name.char_indices().skip(1).map(|(i, _)| said(format!("…{}", isolate_bidi(name[i..].trim_start()))));
+    ends.into_iter().find(fits).unwrap_or_default()
 }
 
 /// Every label of both panels in its tile, for `ui::fit`.
@@ -243,7 +365,7 @@ pub(super) fn fit_samples(
     // Which choice a tile makes doesn't change its place.
     let tile = |name: &String| (BrowseChoice::Rescan, Tile::choice(name.clone()));
     let section = |names: &Vec<String>| Section { heading: String::new(), tiles: names.iter().map(tile).collect() };
-    let browse = BrowsePanel::new(Side::Right, page, names.iter().map(section).collect(), t);
+    let browse = BrowsePanel::new(Side::Right, page, Some(String::new()), names.iter().map(section).collect(), t);
     let held_names = [
         "library-action-details",
         "library-action-synopsis",
@@ -260,7 +382,7 @@ pub(super) fn fit_samples(
     ]
     .map(label);
     let tiles = held_names.iter().map(|name| super::actions::held(Icon::Check, name)).collect();
-    let held = HeldPanel::new(Side::Right, page, String::new(), tiles, None, t);
+    let held = HeldPanel::new(Side::Right, page, HeldText::Title(String::new()), tiles, None, t);
     let mut samples = Vec::new();
     let mut add = |what, panel: Rect, tile: &Tile, name: &str, style: crate::gfx::TextStyle| {
         let style = stacked_style(text, name, style, tile.rect().w, s.gap);
@@ -277,7 +399,7 @@ pub(super) fn fit_samples(
 
 /// Follows a touch outside `panel`: true when it ends as a tap there, None
 /// while it goes on or ends as anything else. False for a touch inside.
-fn tapped_outside(outside: &mut bool, panel: &SidePanel, g: &Gesture) -> Option<bool> {
+pub(super) fn tapped_outside(outside: &mut bool, panel: &SidePanel, g: &Gesture) -> Option<bool> {
     if let Gesture::Down(p) = g {
         *outside = !panel.contains(*p);
     }
@@ -288,7 +410,7 @@ fn tapped_outside(outside: &mut bool, panel: &SidePanel, g: &Gesture) -> Option<
 }
 
 /// The tile tapped. One that is off takes no touch.
-fn tapped<'a, T>(tiles: impl Iterator<Item = (T, &'a mut Tile)>, g: &Gesture) -> Option<T> {
+pub(super) fn tapped<'a, T>(tiles: impl Iterator<Item = (T, &'a mut Tile)>, g: &Gesture) -> Option<T> {
     let mut chosen = None;
     for (what, tile) in tiles.filter(|(_, tile)| !tile.dimmed) {
         if matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
@@ -314,7 +436,7 @@ impl Books {
         }
     }
     /// The screen between its bars, where panels open.
-    fn page_area(&self, t: &Theme) -> Rect {
+    pub(super) fn page_area(&self, t: &Theme) -> Rect {
         let (top, bottom) = if self.search.is_some() {
             (self.screen.y + t.top_bar, self.screen.bottom())
         } else {
@@ -362,25 +484,49 @@ impl Books {
             }
         }
         sections.push(Section { heading: text("library-browse-files"), tiles });
-        self.overlay = Some(Overlay::Browse(BrowsePanel::new(side, self.page_area(t), sections, t)));
+        let folder = self.navigation.folder.as_deref().filter(|_| !self.in_groups() && !self.is_top_level());
+        let path = folder.map(|folder| self.folder_trail(folder).join(" › "));
+        self.overlay = Some(Overlay::Browse(BrowsePanel::new(side, self.page_area(t), path, sections, t)));
         self.grid.on_gesture(&Gesture::Cancel(Point::default()));
     }
     /// Opens the panel of a held book, folder or group.
     pub(super) fn open_held(
         &mut self,
         target: MenuTarget,
-        title: String,
+        text: HeldText,
         tiles: Vec<HeldTile>,
         anchor: Point,
         t: &Theme,
     ) {
-        let cover = self.held_cover(&target, t);
-        let panel = HeldPanel::new(self.hand(), self.page_area(t), title, tiles, cover, t);
+        let ring = self.held_ring(&target, t);
+        let panel = HeldPanel::new(self.hand(), self.page_area(t), text, tiles, ring, t);
         self.overlay = Some(Overlay::Menu(target, panel));
         self.home_view.lead_press = Press::default();
         self.grid.on_gesture(&Gesture::Cancel(anchor));
     }
-    /// The picture of `target` on the page.
+    /// The outside of the ring around `target` on the page: around a book's or
+    /// folder's picture, and a group's whole row or a series' heading.
+    fn held_ring(&self, target: &MenuTarget, t: &Theme) -> Option<Rect> {
+        let around = |r: Rect, over: f32, under: f32| {
+            let out = t.mm(RING_OUT_MM);
+            Rect { x: r.x - out, w: r.w + 2 * out, y: r.y + t.mm(over), h: r.h - t.mm(over) - t.mm(under) }
+        };
+        match target {
+            MenuTarget::Group(_, Some(series), _) => {
+                let is_held = |part: &Part| part.series.as_ref().is_some_and(|(key, _)| key == series);
+                let mut headings = self.grid.headings().iter();
+                let &(_, room) = headings.find(|&&(part, _)| self.parts.get(part).is_some_and(is_held))?;
+                Some(around(rows::heading_line(room, t), -HEADING_RING_MM, -HEADING_RING_MM))
+            }
+            MenuTarget::Group(group, None, _) => {
+                let is_held = |i: usize| self.tile(i).is_some_and(|tile| &tile.group == group);
+                let (_, cell) = self.grid.cells().into_iter().find(|&(i, _)| is_held(i))?;
+                Some(around(cell, ROW_RING_OVER_MM, ROW_RING_UNDER_MM))
+            }
+            _ => self.held_cover(target, t).map(|cover| cover.inset(-t.mm(RING_MM))),
+        }
+    }
+    /// The picture of a held book or folder on the page.
     fn held_cover(&self, target: &MenuTarget, t: &Theme) -> Option<Rect> {
         if let MenuTarget::Book(id, _) = target
             && self.is_home()
@@ -391,30 +537,17 @@ impl Books {
         let held = |i: usize| match target {
             MenuTarget::Book(id, _) => self.grid_book(i).is_some_and(|b| &b.id == id),
             MenuTarget::Folder(path, _) => self.folders.get(i) == Some(path),
-            MenuTarget::Group(group, series, _) => {
-                self.tile(i).is_some_and(|tile| &tile.group == group && &tile.series == series)
-            }
+            MenuTarget::Group(..) => false,
         };
         let (i, cell) = self.grid.cells().into_iter().find(|&(i, _)| held(i))?;
         if self.is_home() {
             return Some(home::home_row_cover(cell, t));
         }
-        if self.list() {
-            return Some(match target {
-                MenuTarget::Book(..) => rows::row_cover(cell, t),
-                _ => rows::row_icon(cell, t),
-            });
-        }
-        let picks = if let Some(path) = self.folders.get(i) {
-            self.preview_books(path).count()
-        } else if let Some(tile) = self.tile(i) {
-            self.tile_previews(tile).len()
-        } else {
-            return Some(self.cover_rect(cell, t));
-        };
-        let parent_line = self.folders.get(i).is_some_and(|p| self.shared_names.contains(&collections::name(p)));
-        let r = self.folder_rect(cell, parent_line, t);
-        Some(folder_tile::layout(self.folder_preview, picks, r, t).map_or(r, |l| l.bounds))
+        let Some(path) = self.folders.get(i) else { return Some(self.cover_rect(cell, t)) };
+        let r = self.folder_rect(cell, self.shared_names.contains(&collections::name(path)), t);
+        let icon = if self.list() { rows::row_icon(cell, t) } else { r };
+        let picture = folder_tile::layout(self.folder_preview, self.preview_books(path).count(), r, t);
+        Some(picture.map_or(icon, |l| l.bounds))
     }
 }
 

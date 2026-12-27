@@ -23,10 +23,10 @@ pub(super) enum Fit {
     /// when present, otherwise scales the library thumbnail while the worker
     /// extracts the hero in the background.
     Hero,
-    /// A Stack's cover behind the one in front, shifted up and right by this
-    /// many pixels: only the strips along its top and right show, sampled
-    /// from the small thumbnail.
-    Behind(i32),
+    /// A Stack's cover behind the one in front, shifted right and up by
+    /// this many pixels: only the strips along its right and top show,
+    /// sampled from the small thumbnail.
+    Behind { dx: i32, dy: i32 },
 }
 
 /// Cover key, slot size and fit.
@@ -54,14 +54,15 @@ impl CoverSpec {
 /// library redraws them as plain copies.
 pub(super) enum CachedCover {
     Full(CoverImage),
-    /// Only the visible top (`w × d`) and right (`d × (h - d)`) strips of a
+    /// Only the visible top (`w × dy`) and right (`dx × (h - dy)`) strips of a
     /// behind cover in Stack mode.
     Behind {
         top: Vec<u8>,
         right: Vec<u8>,
         w: u32,
         h: u32,
-        d: u32,
+        dx: u32,
+        dy: u32,
         rgb: bool,
     },
 }
@@ -76,9 +77,9 @@ impl CachedCover {
                 let w = i.width() as usize;
                 dither_picture(i, w, 0, 0, deep_blacks);
             }
-            Self::Behind { top, right, w, d, rgb: false, .. } => {
+            Self::Behind { top, right, w, dx, dy, rgb: false, .. } => {
                 dither_picture(top, *w as usize, 0, 0, deep_blacks);
-                dither_picture(right, *d as usize, (*w - *d) as usize, *d as usize, deep_blacks);
+                dither_picture(right, *dx as usize, (*w - *dx) as usize, *dy as usize, deep_blacks);
             }
             _ => {}
         }
@@ -96,17 +97,17 @@ impl CachedCover {
         match self {
             Self::Full(CoverImage::Gray(i)) => canvas.blit_dithered_gray_picture(rect, i.as_raw(), i.width() as usize),
             Self::Full(image) => image.blit(canvas, rect),
-            Self::Behind { top, right, w, h, d, rgb } => {
+            Self::Behind { top, right, w, h, dx, dy, rgb } => {
                 // Cached per slot size, so the strips match `rect`.
-                let (w, h, d) = (*w as i32, *h as i32, *d as i32);
-                let top_rect = Rect::new(rect.x, rect.y, w, d);
-                let right_rect = Rect::new(rect.x + w - d, rect.y + d, d, h - d);
+                let (w, h, dx, dy) = (*w as i32, *h as i32, *dx as i32, *dy as i32);
+                let top_rect = Rect::new(rect.x, rect.y, w, dy);
+                let right_rect = Rect::new(rect.x + w - dx, rect.y + dy, dx, h - dy);
                 if *rgb {
                     canvas.blit_rgb_picture(top_rect, top, w as usize);
-                    canvas.blit_rgb_picture(right_rect, right, d as usize);
+                    canvas.blit_rgb_picture(right_rect, right, dx as usize);
                 } else {
                     canvas.blit_dithered_gray_picture(top_rect, top, w as usize);
-                    canvas.blit_dithered_gray_picture(right_rect, right, d as usize);
+                    canvas.blit_dithered_gray_picture(right_rect, right, dx as usize);
                 }
             }
         }
@@ -120,14 +121,14 @@ impl CachedCover {
                 let p = image.get_pixel(x, y).0;
                 crate::gfx::luma(p[0], p[1], p[2])
             }
-            Self::Behind { top, right, w, d, rgb, .. } => {
+            Self::Behind { top, right, w, dx, dy, rgb, .. } => {
                 let bpp = if *rgb { 3 } else { 1 };
-                let slice = if y < *d {
+                let slice = if y < *dy {
                     let i = (y * *w + x) as usize * bpp;
                     &top[i..i + bpp]
                 } else {
-                    let rx = x.saturating_sub(*w - *d);
-                    let i = ((y - *d) * *d + rx) as usize * bpp;
+                    let rx = x.saturating_sub(*w - *dx);
+                    let i = ((y - *dy) * *dx + rx) as usize * bpp;
                     &right[i..i + bpp]
                 };
                 if *rgb { crate::gfx::luma(slice[0], slice[1], slice[2]) } else { slice[0] }
@@ -526,8 +527,11 @@ pub(super) fn decode_cover(store: &Store, key: &str, w: i32, h: i32, fit: Fit) -
 
 fn fit_cover(store: &Store, key: &str, w: i32, h: i32, fit: Fit) -> anyhow::Result<(CachedCover, bool)> {
     let (w, h) = (w.max(1) as u32, h.max(1) as u32);
-    if let Fit::Behind(d) = fit {
-        return Ok((sample_behind_strip(&covers::load_small(store, key)?, w, h, d.max(1) as u32), true));
+    if let Fit::Behind { dx, dy } = fit {
+        return Ok((
+            sample_behind_strip(&covers::load_small(store, key)?, (w, h), (dx.max(1) as u32, dy.max(1) as u32)),
+            true,
+        ));
     }
     if fit == Fit::Hero {
         match covers::load_hero(store, key, w, h) {
@@ -572,11 +576,11 @@ pub(super) fn fill(image: &CoverImage, w: u32, h: u32) -> CoverImage {
     covers::crop(scaled, w, h)
 }
 
-/// Bilinearly samples only the visible top (`w × d`) and right (`d × (h - d)`)
-/// strips of a Stack behind cover directly from its small thumbnail, skipping
-/// the ~82% hidden behind the cover in front.
-pub(super) fn sample_behind_strip(src: &CoverImage, w: u32, h: u32, d: u32) -> CachedCover {
-    let d = d.clamp(1, w.min(h));
+/// Bilinearly samples only the visible top (`w × dy`) and right
+/// (`dx × (h - dy)`) strips of a Stack behind cover directly from its small thumbnail, skipping
+/// what is hidden behind the cover in front.
+pub(super) fn sample_behind_strip(src: &CoverImage, (w, h): (u32, u32), (dx, dy): (u32, u32)) -> CachedCover {
+    let (dx, dy) = (dx.clamp(1, w), dy.clamp(1, h));
     let (iw, ih) = (src.width().max(1) as u64, src.height().max(1) as u64);
     let (w64, h64) = (w as u64, h as u64);
     let (sw, sh) = if w64 * ih >= h64 * iw { (w64, (ih * w64).div_ceil(iw)) } else { ((iw * h64).div_ceil(ih), h64) };
@@ -615,19 +619,18 @@ pub(super) fn sample_behind_strip(src: &CoverImage, w: u32, h: u32, d: u32) -> C
         }
     };
 
-    let mut top = Vec::with_capacity((w * d) as usize * bpp);
-    for dy in 0..d as u64 {
-        sample_row(&mut top, dy, 0..w as usize);
+    let mut top = Vec::with_capacity((w * dy) as usize * bpp);
+    for y in 0..dy as u64 {
+        sample_row(&mut top, y, 0..w as usize);
     }
 
-    let rem_h = h - d;
-    let mut right = Vec::with_capacity((d * rem_h) as usize * bpp);
-    let rx0 = (w - d) as usize;
-    for dy in d as u64..h as u64 {
-        sample_row(&mut right, dy, rx0..w as usize);
+    let mut right = Vec::with_capacity((dx * (h - dy)) as usize * bpp);
+    let rx0 = (w - dx) as usize;
+    for y in dy as u64..h as u64 {
+        sample_row(&mut right, y, rx0..w as usize);
     }
 
-    CachedCover::Behind { top, right, w, h, d, rgb }
+    CachedCover::Behind { top, right, w, h, dx, dy, rgb }
 }
 
 #[cfg(test)]
@@ -669,12 +672,12 @@ mod tests {
         let small = CoverImage::Gray(image::GrayImage::from_fn(covers::SMALL_WIDTH, covers::SMALL_HEIGHT, |x, y| {
             image::Luma([(x + y / 4) as u8])
         }));
-        let (w, h, d) = (209, 313, 24);
-        let strip = sample_behind_strip(&small, w, h, d);
-        assert_eq!(strip.bytes() as u32, w * d + d * (h - d), "about a fifth of the cover");
+        let (w, h, dx, dy) = (180, 270, 21, 31);
+        let strip = sample_behind_strip(&small, (w, h), (dx, dy));
+        assert_eq!(strip.bytes() as u32, w * dy + dx * (h - dy), "about a fifth of the cover");
         // Close to the whole cover scaled the old way, where it shows.
         let CoverImage::Gray(whole) = fill(&small, w, h) else { panic!("expected gray") };
-        for (x, y) in [(0, 0), (w / 2, d - 1), (w - 1, 0), (w - d, d), (w - 1, h - 1), (w - d / 2, h / 2)] {
+        for (x, y) in [(0, 0), (w / 2, dy - 1), (w - 1, 0), (w - dx, dy), (w - 1, h - 1), (w - dx / 2, h / 2)] {
             let (a, b) = (strip.sample_pixel(x, y), whole.get_pixel(x, y)[0]);
             assert!(a.abs_diff(b) <= 2, "({x}, {y}): {a} vs {b}");
         }
@@ -690,8 +693,8 @@ mod tests {
         let at = |canvas: &Canvas, x: i32, y: i32| canvas.gray_data()[(y * 300 + x) as usize];
         assert_eq!(at(&canvas, 10, 20), strip.sample_pixel(0, 0));
         assert_eq!(at(&canvas, rect.right() - 1, rect.bottom() - 1), strip.sample_pixel(w - 1, h - 1));
-        assert_eq!(at(&canvas, 10, 20 + d as i32), 0xee, "below the top strip, left of the right one");
-        assert_eq!(at(&canvas, rect.right() - d as i32 - 1, rect.bottom() - 1), 0xee);
+        assert_eq!(at(&canvas, 10, 20 + dy as i32), 0xee, "below the top strip, left of the right one");
+        assert_eq!(at(&canvas, rect.right() - dx as i32 - 1, rect.bottom() - 1), 0xee);
 
         // Color behind strip blits true RGB channels onto a Color32 canvas.
         let color_small = CoverImage::Rgb(image::RgbImage::from_pixel(
@@ -699,8 +702,8 @@ mod tests {
             covers::SMALL_HEIGHT,
             image::Rgb([220, 40, 30]),
         ));
-        let color_strip = sample_behind_strip(&color_small, w, h, d);
-        assert_eq!(color_strip.bytes() as u32, (w * d + d * (h - d)) * 3);
+        let color_strip = sample_behind_strip(&color_small, (w, h), (dx, dy));
+        assert_eq!(color_strip.bytes() as u32, (w * dy + dx * (h - dy)) * 3);
         let mut color_canvas = Canvas::with_mode(300, 400, ColorMode::Color32);
         color_canvas.fill(0xee);
         color_strip.blit(&mut color_canvas, rect);
@@ -708,7 +711,7 @@ mod tests {
         let top_px = &raw[((20 * 300 + 10) * 4) as usize..((20 * 300 + 10) * 4 + 4) as usize];
         assert_eq!(top_px, &[220, 40, 30, 255]);
         let hidden_px =
-            &raw[(((20 + d as i32) * 300 + 10) * 4) as usize..(((20 + d as i32) * 300 + 10) * 4 + 4) as usize];
+            &raw[(((20 + dy as i32) * 300 + 10) * 4) as usize..(((20 + dy as i32) * 300 + 10) * 4 + 4) as usize];
         assert_eq!(hidden_px, &[0xee, 0xee, 0xee, 255]);
 
         // Dark mode pre-flips both Gray8 and Color32 behind strips so the panel copy restores them identically.
@@ -719,8 +722,8 @@ mod tests {
         let mut out_gray = vec![0u8; 300 * 400];
         dark_gray.copy_gray(dark_gray.bounds(), &mut out_gray, 300, true);
         assert_eq!(out_gray[20 * 300 + 10], strip.sample_pixel(0, 0));
-        assert_eq!(out_gray[(20 + d as usize) * 300 + rect.right() as usize - 1], strip.sample_pixel(w - 1, d));
-        assert_eq!(out_gray[(20 + d as usize) * 300 + 10], 0x00, "hidden strip area stays dark paper");
+        assert_eq!(out_gray[(20 + dy as usize) * 300 + rect.right() as usize - 1], strip.sample_pixel(w - 1, dy));
+        assert_eq!(out_gray[(20 + dy as usize) * 300 + 10], 0x00, "hidden strip area stays dark paper");
 
         let mut dark_color = Canvas::with_mode(300, 400, ColorMode::Color32);
         dark_color.set_dark(true);
@@ -798,14 +801,21 @@ mod tests {
         let spec = |id: &str, fit| CoverSpec { book_id: id.into(), key: id.into(), w, h, fit };
         let mut cache = Thumbnails::prefetching(store.clone());
         // A missing file is skipped quietly; drawing it later reports it.
-        cache.prefetch(vec![spec("a", Fit::Cover), spec("b", Fit::Behind(24)), spec("missing", Fit::Cover)]);
+        cache.prefetch(vec![
+            spec("a", Fit::Cover),
+            spec("b", Fit::Behind { dx: 24, dy: 24 }),
+            spec("missing", Fit::Cover),
+        ]);
         cache.wait_prefetch();
         assert_eq!(cache.images.len(), 2);
         assert!(cache.failed.is_empty() && cache.requests.is_empty());
         // Drawing them reads nothing.
         std::fs::remove_dir_all(store.cover_path("a").parent().unwrap()).unwrap();
         assert_eq!(cache.load(&store, &book("a"), w, h, Fit::Cover).map(|c| c.sample_pixel(5, 5)), Some(136));
-        assert_eq!(cache.load(&store, &book("b"), w, h, Fit::Behind(24)).map(|c| c.sample_pixel(5, 5)), Some(170));
+        assert_eq!(
+            cache.load(&store, &book("b"), w, h, Fit::Behind { dx: 24, dy: 24 }).map(|c| c.sample_pixel(5, 5)),
+            Some(170)
+        );
         assert!(cache.failed.is_empty());
         assert!(cache.load(&store, &book("missing"), w, h, Fit::Cover).is_none());
         assert_eq!(cache.requests, ["missing"]);

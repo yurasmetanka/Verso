@@ -122,22 +122,11 @@ browse-count-genres =
         [one] { $count } genre
        *[other] { $count } genres
     }
-browse-count-groups =
-    { $count ->
-        [one] { $count } group
-       *[other] { $count } groups
-    }
 status-reading = Reading
-status-unread = Unread
+status-not-started = Not started
 status-finished = Finished
-status-did-not-finish = Did not finish
 library-unknown-author = Unknown author
-library-standalones = Standalones
-library-count-standalones =
-    { $count ->
-        [one] { $count } standalone
-       *[other] { $count } standalones
-    }
+library-not-in-a-series = Not in a series
 library-language-unknown = Unknown
 library-language-detected = { $language } (detected)
 library-language-detected-tagged = { $language } (detected; tagged { $tagged })
@@ -711,12 +700,12 @@ ko-import-finished-only =
         [one] { "    " }{ $count } marked finished
        *[other] { "    " }{ $count } marked finished
     }
-ko-import-dnf-only =
+ko-import-gave-up-only =
     { $count ->
-        [one] { "    " }{ $count } marked did not finish
-       *[other] { "    " }{ $count } marked did not finish
+        [one] { "    " }{ $count } marked as given up
+       *[other] { "    " }{ $count } marked as given up
     }
-ko-import-finished-and-dnf = { "    " }{ $finished } marked finished, { $dnf } did not finish
+ko-import-finished-and-gave-up = { "    " }{ $finished } marked finished, { $dnf } given up
 ko-import-hl-count =
     { $count ->
         [one] { $count } highlight
@@ -2385,12 +2374,12 @@ stats-goal-note = What counts, and how much
 
 web-book-added = Added “{ $title }”.
 web-book-added-as = Added “{ $title }” (saved as { $filename }).
-web-book-dnf = did not finish
-web-book-dnf-progress = did not finish · { $percent }%
 web-book-done = done
 web-book-done-rereading = done · re-reading { $percent }%
 web-book-download-title = Download { $name }
 web-book-finished-title = Finished { $date }
+web-book-gave-up = gave up
+web-book-gave-up-progress = gave up · { $percent }%
 web-book-invalid-header = { $name }: This file isn't a valid { $format }. Use the Files tab for other files.
 web-book-new = new
 web-book-not-supported = { $name }: only EPUB, PDF, FB2, MOBI, KFX, comic (CBZ, CBT), Markdown and text (TXT) books can be added here. Use the Files tab for other files.
@@ -3039,6 +3028,11 @@ library-clash-folder = A folder named “{ $name }” already exists here.
 library-clash-keep-both = Keep both
 library-clash-skip = Skip
 library-clash-title = Name already taken
+library-count-finished =
+    { $count ->
+        [one] { $count } finished
+       *[other] { $count } finished
+    }
 library-count-items =
     { $count ->
         [one] 1 item
@@ -3086,52 +3080,30 @@ library-deleted-sidecars-stayed = Deleted, but their KOReader data stayed behind
 library-deleting = Deleting…
 library-deleting-items = Deleting { $items }…
 library-deletion-incomplete-title = Deletion incomplete
-library-empty = Empty
 library-empty-folder = This folder is empty
 library-empty-folder-line = To move a book here, hold it in the library and choose Move.
 library-empty-genres = No genres. They come from the books' own tags: EPUB subjects, calibre tags, Markdown tags.
 library-empty-group = This group is empty
 library-empty-series = No series. They come from EPUB, FB2 and calibre metadata.
 library-finding-books = Finding books
-library-folder-books-including-subfolders = { $books }, including subfolders
+library-finish-body =
+    { $count ->
+        [one] The book not finished yet will be marked as finished. Your place in it stays.
+       *[other] The { $count } books not finished yet will be marked as finished. Your place in each stays.
+    }
+library-finish-body-uncounted = The books not finished yet will be marked as finished. Your place in each stays.
+library-finish-title = Finish “{ $name }”?
+library-finished-of = { $finished } of { $books } finished
 library-folder-created = Folder created
-library-folder-details-title = Folder details
 library-folder-name-placeholder = Folder name
 library-folder-renamed = Folder renamed
 # On a held book: stopped reading without finishing it.
 library-gave-up = Gave up
-library-go-to-page = Go to page
+library-go-to-a-letter = Go to a letter
+library-go-to-a-page = Go to a page
+library-held-in = In { $place }
+library-leave-as-is = Leave as is
 library-loading-states = Loading reading states…
-library-mark-confirm-finished = Mark finished
-library-mark-confirm-unfinished = Mark unfinished
-library-mark-folder-finished-body =
-    { $count ->
-        [one] Mark 1 book in “{ $name }” and its subfolders as finished? Reading positions are kept.
-       *[other] Mark { $count } books in “{ $name }” and its subfolders as finished? Reading positions are kept.
-    }
-library-mark-folder-finished-title = Mark folder finished?
-library-mark-folder-finished-unknown-body = Mark the books in “{ $name }” and its subfolders as finished? Reading positions are kept.
-library-mark-folder-unfinished-body =
-    { $count ->
-        [one] Mark 1 book in “{ $name }” and its subfolders as unfinished? They return to where you stopped reading.
-       *[other] Mark { $count } books in “{ $name }” and its subfolders as unfinished? They return to where you stopped reading.
-    }
-library-mark-folder-unfinished-title = Mark folder unfinished?
-library-mark-folder-unfinished-unknown-body = Mark the books in “{ $name }” and its subfolders as unfinished? They return to where you stopped reading.
-library-mark-group-finished-body =
-    { $count ->
-        [one] Mark 1 book in “{ $name }” as finished? Reading positions are kept.
-       *[other] Mark { $count } books in “{ $name }” as finished? Reading positions are kept.
-    }
-library-mark-group-finished-title = Mark all finished?
-library-mark-group-finished-unknown-body = Mark the books in “{ $name }” as finished? Reading positions are kept.
-library-mark-group-unfinished-body =
-    { $count ->
-        [one] Mark 1 book in “{ $name }” as unfinished? They return to where you stopped reading.
-       *[other] Mark { $count } books in “{ $name }” as unfinished? They return to where you stopped reading.
-    }
-library-mark-group-unfinished-title = Mark all unfinished?
-library-mark-group-unfinished-unknown-body = Mark the books in “{ $name }” as unfinished? They return to where you stopped reading.
 library-marked-gave-up = Marked as given up
 library-marked-finished = Marked finished
 library-marked-group-finished = Marked { $books } in “{ $name }” finished
@@ -3168,11 +3140,12 @@ library-moved-items =
     }
 library-new-folder-title = New folder
 library-no-books-short = No books
+library-not-finished = Not finished
 # A button on a held book: take it off Home. Two short words at most.
 library-off-home = Off Home
 library-open-book-removed = Book was removed
 library-open-state-unreadable = Couldn't read this book's saved place. Try again in a moment.
-library-page-of = Page { $page } of { $pages }
+library-other-books = Other books
 library-paste-choose-dest = Choose a destination folder
 library-paste-choose-other = Choose a different folder
 library-paste-inside-moving = Cannot paste inside a moving folder
@@ -3208,12 +3181,19 @@ library-selection-count =
     }
 library-selection-moving = Moving { $items }
 library-selection-word = selected
-library-starts-with = Starts with { $start }
+library-series-line = { $author }, { $books }
 library-synopsis-empty = This book has no synopsis
 library-synopsis-empty-sheet = This book has no synopsis.
 library-synopsis-error = Couldn't read the synopsis: { $error }
 library-synopsis-title = Synopsis
 library-title = Library
+library-unfinish-body =
+    { $count ->
+        [one] The book will be marked as not finished. It opens where you stopped reading.
+       *[other] The { $count } books will be marked as not finished. Each opens where you stopped reading.
+    }
+library-unfinish-body-uncounted = The books will be marked as not finished. Each opens where you stopped reading.
+library-unfinish-title = Not finished any more?
 library-unpinned = Unpinned from Home
 library-updated = Library updated
 library-view-covers = Covers

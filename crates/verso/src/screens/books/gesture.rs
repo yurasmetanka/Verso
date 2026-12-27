@@ -142,7 +142,8 @@ impl Books {
             let (i, long) = match self.grid.on_gesture(g) {
                 Some(GridEvent::Tapped(i)) => (i, false),
                 Some(GridEvent::LongPressed(i)) => (i, true),
-                None => return Action::None,
+                // Home has no parts.
+                Some(GridEvent::HeadingHeld(_)) | None => return Action::None,
             };
             self.grid_book(i).map(|b| (b.id.clone(), long))
         };
@@ -166,15 +167,11 @@ impl Books {
     }
 
     fn open_jump(&mut self, cx: &EventCx) {
-        let markers = self.jump_markers_for_listing();
-        self.overlay = Some(Overlay::Jump(PageJump::new(
-            cx.theme,
-            self.screen,
-            self.pager.page,
-            self.pager.pages,
-            cx.l10n,
-            markers,
-        )));
+        let place = (self.pager.page, self.pager.pages);
+        // Search has no bottom bar for the panel to stand on.
+        let area = if self.search.is_some() { self.screen } else { self.page_area(cx.theme) };
+        let panel = JumpPanel::new(self.hand(), area, self.listing_letters(), place, cx.theme);
+        self.overlay = Some(Overlay::Jump(panel));
     }
 
     /// Search's top bar, field, scope, sort button and pager.
@@ -303,7 +300,7 @@ impl Books {
     /// Back: from a folder to the one around it, from a group to its view.
     fn up(&mut self, cx: &mut EventCx) {
         if self.in_groups() {
-            self.group_back(cx);
+            self.open_group(None, cx);
             return;
         }
         let folder = self.navigation.folder.as_ref().and_then(|p| self.collections.folders.get(p));
@@ -353,7 +350,13 @@ impl Books {
         if self.search.is_none()
             && let Some(i) = self.nav.on_gesture(g)
         {
-            return self.go_to(crate::screens::nav::Place::ALL[i], cx);
+            let place = crate::screens::nav::Place::ALL[i];
+            if place == crate::screens::nav::Place::Library && self.nav.open == Some(i) {
+                self.go_to_top(cx);
+                self.apply_pending(cx);
+                return Action::None;
+            }
+            return self.go_to(place, cx);
         }
         if self.is_home() {
             return self.home_gesture(g, cx);
@@ -373,6 +376,13 @@ impl Books {
             let (i, long) = match event {
                 GridEvent::Tapped(i) => (i, false),
                 GridEvent::LongPressed(i) => (i, true),
+                GridEvent::HeadingHeld(part) => {
+                    if self.selection.is_none() {
+                        self.open_series_menu(part, g.pos(), cx.theme);
+                    }
+                    self.apply_pending(cx);
+                    return Action::None;
+                }
             };
             if self.carrying() {
                 if !long {
@@ -405,8 +415,8 @@ impl Books {
                 if long {
                     self.open_group_menu(i, g.pos(), cx.theme);
                 } else {
-                    let (group, series) = (tile.group.clone(), tile.series.clone());
-                    self.open_group(Some(group), series, cx);
+                    let group = tile.group.clone();
+                    self.open_group(Some(group), cx);
                 }
                 self.apply_pending(cx);
                 return Action::None;
@@ -526,8 +536,7 @@ impl Books {
                 cx.redraw();
             }
             match answer {
-                // A selection, a folder tree or a folder's books can be large:
-                // show progress first, then act in `run_pending_work` once
+                // A selection or a folder tree can be large: show progress first, then act in `run_pending_work` once
                 // that frame is on screen.
                 Some(true)
                     if !matches!(
@@ -641,15 +650,33 @@ impl Books {
                 cx.redraw();
             }
         } else if let Some(Overlay::Jump(jump)) = &mut self.overlay {
-            let before = (jump.sheet.is_pressed(), jump.slider.value.to_bits());
-            let event = jump.on_gesture(&g);
-            let changed = event.is_some() || (jump.sheet.is_pressed(), jump.slider.value.to_bits()) != before;
+            let before = jump.visual_state();
+            let event = jump.on_gesture(&g, cx.now);
+            let changed = event.is_some() || jump.visual_state() != before;
             match event {
-                Some(JumpEvent::Close) => self.overlay = None,
-                Some(JumpEvent::Go(page)) => {
+                Some(PanelEvent::Close) => self.overlay = None,
+                Some(PanelEvent::Chosen(JumpEvent::Go(page))) => {
                     self.overlay = None;
                     self.go_to_page(page, cx);
                 }
+                Some(PanelEvent::Chosen(JumpEvent::Turn(page))) => {
+                    self.go_to_page(page, cx);
+                    if let Some(Overlay::Jump(jump)) = &mut self.overlay {
+                        jump.show(self.pager.page, self.pager.pages);
+                    }
+                }
+                None => {}
+            }
+            if changed {
+                cx.redraw();
+            }
+        } else if let Some(Overlay::Ask(question)) = &mut self.overlay {
+            let before = question.pressed();
+            let event = question.on_gesture(&g);
+            let changed = event.is_some() || question.pressed() != before;
+            match event {
+                Some(PanelEvent::Close) => self.overlay = None,
+                Some(PanelEvent::Chosen(())) => self.accept_question(),
                 None => {}
             }
             if changed {

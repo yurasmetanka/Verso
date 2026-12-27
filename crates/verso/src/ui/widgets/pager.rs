@@ -251,7 +251,7 @@ mod tests {
         let prev = p.prev.rect().center();
         p.on_gesture(&Gesture::Down(prev));
         assert_eq!(p.on_gesture(&Gesture::Tap(prev)), Some(PagerEvent::Changed(0)));
-        // Counter tap opens PageJump
+        // A tap on the counter asks for a page.
         let mid = p.counter.center();
         p.on_gesture(&Gesture::Down(mid));
         assert_eq!(p.on_gesture(&Gesture::Tap(mid)), Some(PagerEvent::Jump));

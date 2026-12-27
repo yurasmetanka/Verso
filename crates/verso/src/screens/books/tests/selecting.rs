@@ -392,7 +392,7 @@ fn store_books_hide_actions_and_stay_out_of_bulk_selection() -> anyhow::Result<(
 
         // Groups: the Unknown author group holds every fixture book.
         books.set_browse(Browse::Authors, cx);
-        books.open_group(Some(String::new()), None, cx);
+        books.open_group(Some(String::new()), cx);
         assert!(books.shown_books().any(|b| b.id == "20"));
         assert_store_book_protected(&mut books, "20", &t, cx);
 

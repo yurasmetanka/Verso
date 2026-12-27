@@ -2,6 +2,8 @@
 //! accessors, `with_cx`, `tap`, `wait_warm` and the `*_fixture` libraries.
 //! The tests are in `tests/`.
 use super::home::HomeMessage;
+use super::jump::JumpEvent;
+use super::panels::HeldText;
 use super::*;
 use crate::library::selection_tests::book;
 use crate::platform::KeyAction;
@@ -14,6 +16,7 @@ mod fits;
 mod home;
 mod lifecycle;
 mod navigating;
+mod places;
 mod searching;
 mod selecting;
 
@@ -111,7 +114,14 @@ impl Books {
             _ => None,
         }
     }
-    pub(super) fn jump(&self) -> Option<&PageJump> {
+    /// The question open in a side panel.
+    pub(super) fn ask(&self) -> Option<&Question> {
+        match &self.overlay {
+            Some(Overlay::Ask(it)) => Some(it),
+            _ => None,
+        }
+    }
+    pub(super) fn jump(&self) -> Option<&JumpPanel> {
         match &self.overlay {
             Some(Overlay::Jump(it)) => Some(it),
             _ => None,

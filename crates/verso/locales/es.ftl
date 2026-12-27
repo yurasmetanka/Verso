@@ -122,22 +122,9 @@ browse-count-genres =
         [one] { $count } género
        *[other] { $count } géneros
     }
-browse-count-groups =
-    { $count ->
-        [one] { $count } grupo
-       *[other] { $count } grupos
-    }
 status-reading = Leyendo
-status-unread = Sin leer
 status-finished = Terminado
-status-did-not-finish = Abandonado
 library-unknown-author = Autor desconocido
-library-standalones = Independientes
-library-count-standalones =
-    { $count ->
-        [one] { $count } independiente
-       *[other] { $count } independientes
-    }
 library-language-unknown = Desconocido
 library-language-detected = { $language } (detectado)
 library-language-detected-tagged = { $language } (detectado; etiquetado { $tagged })
@@ -686,19 +673,6 @@ ko-import-finished-only =
     { $count ->
         [one] { "    " }{ $count } marcado como terminado
        *[other] { "    " }{ $count } marcados como terminados
-    }
-ko-import-dnf-only =
-    { $count ->
-        [one] { "    " }{ $count } marcado como abandonado
-       *[other] { "    " }{ $count } marcados como abandonados
-    }
-ko-import-finished-and-dnf =
-    { "    " }{ $finished ->
-        [one] { $finished } terminado
-       *[other] { $finished } terminados
-    }, { $dnf ->
-        [one] { $dnf } abandonado
-       *[other] { $dnf } abandonados
     }
 ko-import-hl-count =
     { $count ->
@@ -2152,8 +2126,6 @@ stats-zero-mins = 0 min
 
 web-book-added = Añadido «{ $title }».
 web-book-added-as = Añadido «{ $title }» (guardado como { $filename }).
-web-book-dnf = abandonado
-web-book-dnf-progress = abandonado · { $percent }%
 web-book-done = terminado
 web-book-done-rereading = terminado · releyendo { $percent }%
 web-book-download-title = Descargar { $name }
@@ -2749,49 +2721,15 @@ library-deleted-sidecars-stayed = Eliminados, pero quedaron sus datos KOReader:
 library-deleting = Eliminando…
 library-deleting-items = Eliminando { $items }…
 library-deletion-incomplete-title = Eliminación incompleta
-library-empty = Vacío
 library-empty-folder = Esta carpeta está vacía
 library-empty-genres = Sin géneros. Vienen de las etiquetas del libro: temas EPUB, calibre o Markdown.
 library-empty-group = Este grupo está vacío
 library-empty-series = Sin series. Vienen de los metadatos EPUB, FB2 y calibre.
 library-finding-books = Buscando libros
-library-folder-books-including-subfolders = { $books }, incluidas subcarpetas
 library-folder-created = Carpeta creada
-library-folder-details-title = Detalles de carpeta
 library-folder-name-placeholder = Nombre de carpeta
 library-folder-renamed = Carpeta renombrada
-library-go-to-page = Ir a página
 library-loading-states = Cargando estados de lectura…
-library-mark-confirm-finished = Marcar terminado
-library-mark-confirm-unfinished = Marcar sin terminar
-library-mark-folder-finished-body =
-    { $count ->
-        [one] ¿Marcar 1 libro en «{ $name }» y subcarpetas como terminado? Se conservan las posiciones.
-       *[other] ¿Marcar { $count } libros en «{ $name }» y subcarpetas como terminados? Se conservan las posiciones.
-    }
-library-mark-folder-finished-title = ¿Marcar carpeta terminada?
-library-mark-folder-finished-unknown-body = ¿Marcar los libros en «{ $name }» y subcarpetas como terminados? Se conservan las posiciones.
-library-mark-folder-unfinished-body =
-    { $count ->
-        [one] ¿Marcar 1 libro en «{ $name }» y subcarpetas como sin terminar? Volverá adonde lo dejaste.
-       *[other] ¿Marcar { $count } libros en «{ $name }» y subcarpetas como sin terminar? Volverán adonde los dejaste.
-    }
-library-mark-folder-unfinished-title = ¿Marcar carpeta sin terminar?
-library-mark-folder-unfinished-unknown-body = ¿Marcar los libros en «{ $name }» y subcarpetas como sin terminar? Volverán adonde los dejaste.
-library-mark-group-finished-body =
-    { $count ->
-        [one] ¿Marcar 1 libro en «{ $name }» como terminado? Se conservan las posiciones.
-       *[other] ¿Marcar { $count } libros en «{ $name }» como terminados? Se conservan las posiciones.
-    }
-library-mark-group-finished-title = ¿Marcar todo terminado?
-library-mark-group-finished-unknown-body = ¿Marcar los libros en «{ $name }» como terminados? Se conservan las posiciones.
-library-mark-group-unfinished-body =
-    { $count ->
-        [one] ¿Marcar 1 libro en «{ $name }» como sin terminar? Volverá adonde lo dejaste.
-       *[other] ¿Marcar { $count } libros en «{ $name }» como sin terminar? Volverán adonde los dejaste.
-    }
-library-mark-group-unfinished-title = ¿Marcar todo sin terminar?
-library-mark-group-unfinished-unknown-body = ¿Marcar los libros en «{ $name }» como sin terminar? Volverán adonde los dejaste.
 library-marked-finished = Marcado terminado
 library-marked-group-finished = Marcados como terminados en «{ $name }»: { $books }
 library-marked-group-partial = Error al guardar estado: { $error }. Marcados: { $books }.
@@ -2824,7 +2762,6 @@ library-new-folder-title = Crear carpeta
 library-no-books-short = Sin libros
 library-open-book-removed = El libro fue eliminado
 library-open-state-unreadable = No se pudo leer la posición guardada. Reintenta luego.
-library-page-of = Página { $page } de { $pages }
 library-paste-choose-dest = Elige una carpeta de destino
 library-paste-choose-other = Elige una carpeta distinta
 library-paste-inside-moving = No se puede pegar dentro de una carpeta en movimiento
@@ -2856,7 +2793,6 @@ library-selection-count =
     }
 library-selection-moving = Moviendo { $items }
 library-selection-word = seleccionados
-library-starts-with = Empieza por { $start }
 library-synopsis-empty = Este libro no tiene sinopsis
 library-synopsis-empty-sheet = Este libro no tiene sinopsis.
 library-synopsis-error = No se pudo leer la sinopsis: { $error }

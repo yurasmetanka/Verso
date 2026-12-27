@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Browse by captures, portrait: the Authors top level in Tiles and List, one
-author with a series sub-folder, the Series top level in each folder preview
-(the books have no covers, so their title cards), Search opened inside that author, the Genres
-and Status top levels and the browse panel; on a 6" screen, where the header is
-narrowest, the All books view and the panel opened from it.
+"""Browse by captures, portrait, of books without covers: the Authors top level
+in Tiles and List, which are both rows, one author with a series and other
+books in both, the Series top level in each folder preview, Search opened
+inside that author, the Genres and Status top levels and the browse panel; on
+a 6" screen, where the header is narrowest, the All books view and the panel
+opened from it.
 
 Builds original text-only EPUBs with messy genre tags; no third-party
 content. Run `cargo build` first. Output and disposable state stay under
@@ -64,10 +65,11 @@ if __name__ == '__main__':
     capture('authors', {'browse': 'authors'})
     capture('authors-list', {'browse': 'authors'}, view='list')
     capture('author-series', {'browse': 'authors', 'group': 'mara ellison'})
+    capture('author-series-list', {'browse': 'authors', 'group': 'mara ellison'}, view='list')
     capture('author-search', {'browse': 'authors', 'group': 'mara ellison'},
             sim.tap(sim.search_button_center(SIZE, DPI)))
     capture('genres', {'browse': 'genres'})
-    # The books have no covers: series tiles show their title cards.
+    # The books have no covers: the stacks show their title cards.
     for mode in ('stack', 'latest'):
         capture(f'series-{mode}', {'browse': 'series'}, settings={'folder_preview': mode})
     capture('status', {'browse': 'status'})

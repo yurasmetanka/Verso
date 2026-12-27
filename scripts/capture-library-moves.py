@@ -55,7 +55,7 @@ def main():
     book_b = grid_cell_center(size, dpi, 3, 0)
     book_c = grid_cell_center(size, dpi, 0, 1)
     book_menu = lambda name: tap(held_tile(size, dpi, name, sim.BOOK_ACTIONS))
-    folder_menu = lambda name: tap(held_tile(size, dpi, name, sim.FOLDER_ACTIONS))
+    folder_menu = lambda name: tap(held_tile(size, dpi, name, sim.FOLDER_ACTIONS, strip=False))
 
     book_move = [*hold(book_a), *book_menu('Move')]
     selected = [*hold(tree_tile), *folder_menu('Select')]
@@ -94,8 +94,8 @@ def main():
                         ('landscape', (1696, 1272), 300)]:
         anchor = grid_cell_center(sz, d, 1, 0)
         capture(name + '-folder-menu', hold(anchor), sz, d)
-        capture(name + '-selection', [*hold(anchor), *tap(held_tile(sz, d, 'Select', sim.FOLDER_ACTIONS))], sz, d)
-        capture(name + '-carrying', [*hold(anchor), *tap(held_tile(sz, d, 'Move', sim.FOLDER_ACTIONS))], sz, d)
+        capture(name + '-selection', [*hold(anchor), *tap(held_tile(sz, d, 'Select', sim.FOLDER_ACTIONS, strip=False))], sz, d)
+        capture(name + '-carrying', [*hold(anchor), *tap(held_tile(sz, d, 'Move', sim.FOLDER_ACTIONS, strip=False))], sz, d)
 
     print(OUT)
 
