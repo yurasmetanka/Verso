@@ -2087,109 +2087,42 @@ weekday-short-4 = dj.
 weekday-short-5 = dv.
 weekday-short-6 = ds.
 weekday-short-7 = dg.
-weekday-initial-1 = Dl
-weekday-initial-2 = Dt
-weekday-initial-3 = Dc
-weekday-initial-4 = Dj
-weekday-initial-5 = Dv
-weekday-initial-6 = Ds
-weekday-initial-7 = Dg
 stats-books-count =
     { $count ->
         [one] { $count } llibre
        *[other] { $count } llibres
     }
-stats-books-empty-all = Encara no hi ha cap llibre llegit.
 stats-books-empty-finished = Encara no hi ha cap llibre acabat.
-stats-books-finished-count =
-    { $count ->
-        [one] { $count } acabat
-       *[other] { $count } acabats
-    }
-stats-calendar-landscape-note = { $duration } · { $days } d
-stats-calendar-tap-hint = Toca un dia per veure’n les sessions
-stats-cell-hours-min = { $hours } h { $minutes }
-stats-chart-daily = Lectura diària
-stats-chart-days-read = { $days } de lectura
-stats-chart-days-read-goal = { $days } de lectura · { $goal }/dia
-stats-chart-monthly = Lectura mensual
-stats-chart-weekly = Lectura setmanal
-stats-chart-yearly = Lectura anual
-stats-chart-pages-goal = { $days } de lectura · { $goal } p./dia
 stats-compact-min = { $minutes } min
 stats-compact-pages = { $pages } p
-stats-daily-goal-heading = Objectiu diari de lectura
 stats-daily-goal-label = Objectiu diari
-stats-day-empty = No hi ha cap lectura registrada aquest dia.
-stats-day-summary = { $duration }, { $pages }, { $sessions }
-stats-day-title = { $weekday }, { $date }
 stats-days =
     { $count ->
         [one] { $count } dia
        *[other] { $count } dies
     }
-stats-days-compact = { $days } d
 stats-empty-note = Obre un llibre i llegeix unes quantes pàgines. Aquí apareixeran el temps de lectura, les ratxes i l’historial.
 stats-empty-title = Encara no hi ha estadístiques de lectura
 stats-filter-all = Tots
 stats-filter-finished = Acabats
-stats-finished-date = Acabat: { $date }
 stats-finished-on = Acabat { $date }
-stats-first-read = Primera lectura: { $date }
 stats-goal-kind-pages = Pàgines
 stats-goal-kind-time = Temps
-stats-goal-left = Temps restant: { $duration }
 stats-goal-met = Objectiu assolit
 stats-goal-pages-label =
     { $count ->
         [one] { $formatted } pàgina
        *[other] { $formatted } pàgines
     }
-stats-goal-pages-left =
-    { $count ->
-        [one] Queda { $formatted } pàgina
-       *[other] Queden { $formatted } pàgines
-    }
-stats-goal-pages-pill =
-    { $count ->
-        [one] Objectiu: { $goal } p.
-       *[other] Objectiu: { $goal } p.
-    }
-stats-goal-pages-today-progress =
-    { $count ->
-        [one] Avui: { $done } / { $goal } p.
-       *[other] Avui: { $done } / { $goal } p.
-    }
-stats-goal-pill = Objectiu: { $goal }
-stats-goal-today-progress = Avui: { $done } / { $goal }
-stats-group-by-book = Agrupa per llibre
-stats-kpi-avg-day = Mitjana per dia
-stats-kpi-books-finished = Llibres acabats
-stats-kpi-days-read = Dies amb lectura
-stats-kpi-pages-read = Pàgines llegides
-stats-kpi-reading-pace = Ritme de lectura
-stats-kpi-time-read = Temps de lectura
 stats-legend-less = Menys
 stats-legend-more = Més
-stats-longest-label = Més llarga
-stats-month-finished =
-    { $count ->
-        [one] { $count } acabat
-       *[other] { $count } acabats
-    }
-stats-no-sessions = Cap sessió
 stats-no-time-logged = Cap temps registrat
-stats-pace-wpm = { $wpm } ppm
 stats-pages =
     { $count ->
         [one] { $formatted } pàgina
        *[other] { $formatted } pàgines
     }
 stats-period-month = { $month } de { $year }
-stats-period-range = { $y1 } – { $y2 }
-stats-period-week = { $d1 } { $m1 } – { $d2 } { $m2 } { $year }
-stats-reading-sessions = Sessions de lectura ({ $count })
-stats-removed-from-library = Tret de la biblioteca
 stats-removed-tag = Tret
 stats-reset = Restableix
 stats-reset-book = Restableix
@@ -2198,31 +2131,17 @@ stats-reset-book-message = Se suprimiran el temps de lectura, les pàgines i les
 stats-reset-done = S’han restablert les estadístiques de lectura
 stats-reset-error = No s’han pogut restablir les estadístiques de lectura
 stats-save-goal-error = No s’ha pogut desar l’objectiu
-stats-save-setting-error = No s’ha pogut desar l’opció
-stats-sessions-count =
-    { $count ->
-        [one] { $count } sessió
-       *[other] { $count } sessions
-    }
-stats-set-goal = Fixa l’objectiu
 stats-short-hours = { $hours } h
 stats-short-hours-min = { $hours } h { $minutes }
-stats-short-kpages = { $thousands }k
 stats-span-all-time = Tot el període
 stats-span-month = Mes
 stats-span-week = Setmana
 stats-span-year = Any
 stats-status-finished = Acabat
-stats-status-rereading = En relectura
-stats-streak-label = Ratxa
 stats-tab-books = Llibres
-stats-tab-calendar = Calendari
-stats-tab-overview = Resum
 stats-thousands-sep = .
 stats-title = Estadístiques de lectura
 stats-under-min-short = < 1 min
-stats-untimed-finished = Marcat com a acabat. Verso no té temps de lectura registrat (importat o acabat abans).
-stats-untimed-finished-on = Marcat com a acabat el { $date }. Verso no té temps de lectura registrat (importat o acabat abans).
 stats-untitled = Sense títol
 stats-zero-mins = 0 min
 

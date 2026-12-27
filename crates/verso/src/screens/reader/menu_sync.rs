@@ -5,7 +5,6 @@
 //! `contrast_changed`, `apply_contrast`, `send_contrast`, `draw_pages_again`,
 //! `contrast`, `hinting`, `relayout`, `flush_text_settings`, `sync_settings`.
 use super::*;
-use crate::store::TapZones;
 
 impl Reader {
     /// Generated pages for this book: its text length at the configured
@@ -77,17 +76,12 @@ impl Reader {
     }
     /// The side of the hand holding the device, where the menu opens.
     pub(super) fn hand(&self) -> Side {
-        if self.settings.tap_zones == TapZones::Mirrored { Side::Left } else { Side::Right }
+        Side::of_hand(self.settings.tap_zones)
     }
     /// Where a swipe from `from` opens the menu: the hand's side, or the other
     /// one from its outer third.
     pub(super) fn swipe_side(&self, from: crate::geom::Point) -> Side {
-        let third = self.screen.w / 3;
-        match self.hand() {
-            Side::Left if from.x >= self.screen.right() - third => Side::Right,
-            Side::Right if from.x < self.screen.x + third => Side::Left,
-            hand => hand,
-        }
+        self.hand().for_swipe(from, self.screen)
     }
     pub(super) fn menu(&mut self, side: Side, cx: &EventCx) {
         self.menu_side = side;

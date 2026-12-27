@@ -1315,9 +1315,11 @@ home-current-only = Current book only
 home-recent-books = Recent books
 home-recent-books-note = Shows recently opened books, or unopened books when nothing is in progress.
 home-reading-stats = Reading stats
+home-goal-note = A swipe up on a page of Reading Stats sets it too.
 home-stats-button-note = Shows today's reading against your daily goal on the Stats button. Reading time is still recorded when this is off.
 home-kw-recent = start reading, shelf, covers
 home-kw-stats = statistics, time, streak, card
+home-kw-goal = goal, target, minutes, pages, days in a row
 covers-folder-previews = Folder previews
 covers-stretch = Stretch covers to fill
 covers-stretch-note = Fills the cover frame without margins.
@@ -2159,108 +2161,49 @@ weekday-short-4 = Thu
 weekday-short-5 = Fri
 weekday-short-6 = Sat
 weekday-short-7 = Sun
-weekday-initial-1 = M
-weekday-initial-2 = T
-weekday-initial-3 = W
-weekday-initial-4 = T
-weekday-initial-5 = F
-weekday-initial-6 = S
-weekday-initial-7 = S
+weekday-long-1 = Monday
+weekday-long-2 = Tuesday
+weekday-long-3 = Wednesday
+weekday-long-4 = Thursday
+weekday-long-5 = Friday
+weekday-long-6 = Saturday
+weekday-long-7 = Sunday
 stats-books-count =
     { $count ->
         [one] { $count } book
        *[other] { $count } books
     }
-stats-books-empty-all = No books read yet.
 stats-books-empty-finished = No books finished yet.
-stats-books-finished-count =
-    { $count ->
-        [one] { $count } finished
-       *[other] { $count } finished
-    }
-stats-calendar-landscape-note = { $duration } · { $days }d
-stats-calendar-tap-hint = Tap a day for sessions
-stats-cell-hours-min = { $hours }h{ $minutes }
-stats-chart-daily = Daily reading
-stats-chart-days-read = { $days } read
-stats-chart-days-read-goal = { $days } read · { $goal } goal
-stats-chart-monthly = Monthly reading
-stats-chart-weekly = Weekly reading
-stats-chart-yearly = Yearly reading
-stats-chart-pages-goal = { $days } read · { $goal } pages goal
 stats-compact-min = { $minutes }m
 stats-compact-pages = { $pages }p
-stats-daily-goal-heading = Daily reading goal
 stats-daily-goal-label = Daily goal
-stats-day-empty = No reading recorded on this day.
-stats-day-summary = { $duration } · { $pages } · { $sessions }
-stats-day-title = { $weekday }, { $date }
 stats-days =
     { $count ->
         [one] { $count } day
        *[other] { $count } days
     }
-stats-days-compact = { $days }d
 stats-empty-note = Open a book and read a few pages. Your reading time, streaks and history will appear here.
 stats-empty-title = No reading stats yet
 stats-filter-all = All
 stats-filter-finished = Finished
-stats-finished-date = Finished: { $date }
 stats-finished-on = Finished { $date }
-stats-first-read = First read: { $date }
 stats-goal-kind-pages = Pages
 stats-goal-kind-time = Time
-stats-goal-left = { $duration } left
 stats-goal-met = Goal met
 stats-goal-pages-label =
     { $count ->
         [one] { $formatted } page
        *[other] { $formatted } pages
     }
-stats-goal-pages-left =
-    { $count ->
-        [one] { $formatted } page left
-       *[other] { $formatted } pages left
-    }
-stats-goal-pages-pill =
-    { $count ->
-        [one] Goal: { $goal } page
-       *[other] Goal: { $goal } pages
-    }
-stats-goal-pages-today-progress =
-    { $count ->
-        [one] Today: { $done } / { $goal } page
-       *[other] Today: { $done } / { $goal } pages
-    }
-stats-goal-pill = Goal: { $goal }
-stats-goal-today-progress = Today: { $done } / { $goal }
-stats-group-by-book = Group by book
-stats-kpi-avg-day = Avg / reading day
-stats-kpi-books-finished = Books finished
-stats-kpi-days-read = Days read
-stats-kpi-pages-read = Pages read
-stats-kpi-reading-pace = Reading pace
-stats-kpi-time-read = Time read
 stats-legend-less = Less
 stats-legend-more = More
-stats-longest-label = Longest
-stats-month-finished =
-    { $count ->
-       *[other] { $count } finished
-    }
-stats-no-sessions = No sessions
 stats-no-time-logged = No time logged
-stats-pace-wpm = { $wpm } wpm
 stats-pages =
     { $count ->
         [one] { $formatted } page
        *[other] { $formatted } pages
     }
 stats-period-month = { $month } { $year }
-stats-period-range = { $y1 } – { $y2 }
-stats-period-week = { $d1 } { $m1 } – { $d2 } { $m2 } { $year }
-stats-reading-sessions = Reading sessions ({ $count })
-stats-removed-from-library = Removed from library
 stats-removed-tag = Removed
 stats-reset = Reset
 stats-reset-book = Reset
@@ -2269,33 +2212,154 @@ stats-reset-book-message = The reading time, pages and sessions of { $title } wi
 stats-reset-done = Reading stats reset
 stats-reset-error = Couldn't reset the reading stats
 stats-save-goal-error = Couldn't save the goal
-stats-save-setting-error = Couldn't save the setting
-stats-sessions-count =
-    { $count ->
-        [one] { $count } session
-       *[other] { $count } sessions
-    }
-stats-set-goal = Set goal
 stats-short-hours = { $hours }h
 stats-short-hours-min = { $hours }h { $minutes }m
-stats-short-kpages = { $thousands }k
-stats-span-all-time = All-time
+stats-span-all-time = All time
 stats-span-month = Month
 stats-span-week = Week
 stats-span-year = Year
 stats-status-finished = Finished
-stats-status-rereading = Reading again
-stats-streak-label = Streak
 stats-tab-books = Books
-stats-tab-calendar = Calendar
-stats-tab-overview = Overview
 stats-thousands-sep = ,
 stats-title = Reading stats
 stats-under-min-short = <1m
-stats-untimed-finished = Marked finished. No reading time was recorded in Verso (imported or finished earlier).
-stats-untimed-finished-on = Marked finished on { $date }. No reading time was recorded in Verso (imported or finished earlier).
 stats-untitled = Untitled
 stats-zero-mins = 0 min
+# The titles of a week and a year; a month's is its name.
+stats-week-this = This week
+stats-week-last = Last week
+stats-weeks-ago =
+    { $count ->
+        [one] { $count } week ago
+       *[other] { $count } weeks ago
+    }
+stats-year-this = This year
+stats-year-last = Last year
+stats-years-ago =
+    { $count ->
+        [one] { $count } year ago
+       *[other] { $count } years ago
+    }
+# Beside the title: "21 – 27 Dec", and "28 Dec – 3 Jan" across two months.
+stats-week-dates = { $d1 } – { $d2 } { $month }
+stats-week-dates-months = { $d1 } { $m1 } – { $d2 } { $m2 }
+# The sentence that opens a week. $time is "2 h 54 min" and $book is a book's
+# title, both in bold. It has two lines: a long title is shortened.
+stats-week-now = { $time } this week.
+stats-week-now-part =
+    { $time } this week, mostly { $part ->
+        [morning] in the morning
+        [afternoon] in the afternoon
+        [evening] in the evening
+       *[night] at night
+    }.
+stats-week-now-book = { $time } this week, mostly with { $book }.
+stats-week-now-part-book =
+    { $time } this week, mostly { $part ->
+        [morning] in the morning
+        [afternoon] in the afternoon
+        [evening] in the evening
+       *[night] at night
+    } with { $book }.
+# The same about an earlier week, whose title already says which.
+stats-week-past = { $time }.
+stats-week-past-part =
+    { $time }, mostly { $part ->
+        [morning] in the morning
+        [afternoon] in the afternoon
+        [evening] in the evening
+       *[night] at night
+    }.
+stats-week-past-book = { $time }, mostly with { $book }.
+stats-week-past-part-book =
+    { $time }, mostly { $part ->
+        [morning] in the morning
+        [afternoon] in the afternoon
+        [evening] in the evening
+       *[night] at night
+    } with { $book }.
+stats-week-nothing = Nothing read this week.
+stats-week-nothing-past = Nothing read that week.
+# Under the sentence. $streak is stats-days-in-a-row, $pages is stats-pages.
+stats-week-line = { $streak }, { $pages }
+stats-days-in-a-row =
+    { $count ->
+        [one] { $count } day in a row
+       *[other] { $count } days in a row
+    }
+# Under a day's bar.
+stats-today = Today
+# Over a month: "22 days, 8 in a row". $days is stats-days.
+stats-month-line = { $days }, { $streak } in a row
+# After a large number.
+stats-total-hours =
+    { $count ->
+        [one] hour
+       *[other] hours
+    }
+stats-total-minutes =
+    { $count ->
+        [one] minute
+       *[other] minutes
+    }
+stats-year-finished =
+    { $count ->
+        [one] { $count } book finished
+       *[other] { $count } books finished
+    }
+# $month is "March 2025".
+stats-since = since { $month }
+# The years before the ones listed.
+stats-before-year = Before { $year }
+stats-when-title = When you read
+stats-part-morning = Morning
+stats-part-afternoon = Afternoon
+stats-part-evening = Evening
+stats-part-night = Night
+# $weekday is the full name of a day of the week.
+stats-habit-morning = Mostly on { $weekday } mornings
+stats-habit-afternoon = Mostly on { $weekday } afternoons
+stats-habit-evening = Mostly on { $weekday } evenings
+stats-habit-night = Mostly on { $weekday } nights
+# Under four large numbers: the average for a day read, the longest day, the
+# most days in a row, and the books finished.
+stats-per-day = a day
+stats-longest-day = longest day
+stats-most-in-a-row =
+    { $count ->
+        [one] day in a row
+       *[other] days in a row
+    }
+stats-books-finished =
+    { $count ->
+       *[other] finished
+    }
+# "3 h 12", among large numbers. $minutes has two digits.
+stats-hours-and = { $hours } h { $minutes }
+# A day's panel: "Wednesday 23", "1 h 10 min, 45 pages", and for each book
+# "52 min, 21:18 – 22:10".
+stats-day-heading = { $weekday } { $day }
+stats-time-pages = { $time }, { $pages }
+stats-time-range = { $time }, { $from } – { $to }
+# A book's panel: "Arthur Conan Doyle, 64%", what its numbers are, and when a
+# session started: "23 Dec, 12:36".
+stats-author-status = { $author }, { $status }
+stats-book-read = read
+stats-book-days =
+    { $count ->
+        [one] day
+       *[other] days
+    }
+stats-book-pages =
+    { $count ->
+        [one] page
+       *[other] pages
+    }
+stats-book-pace = words a min
+stats-session-start = { $date }, { $time }
+# The daily goal's panel.
+stats-goal-title = Goal for a day
+stats-goal-note = What counts, and how much
 
 ## Wi-Fi Transfer Web App (#27)
 

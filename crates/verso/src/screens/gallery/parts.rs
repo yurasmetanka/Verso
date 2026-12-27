@@ -139,7 +139,7 @@ impl Parts {
         match p.header.as_mut().and_then(|h| h.on_gesture(g, cx.theme)) {
             Some(HeaderEvent::Title) => cx.toast("The title", None),
             Some(HeaderEvent::Jump) => cx.toast("Go to page", None),
-            Some(HeaderEvent::Changed(_)) | None => {}
+            Some(HeaderEvent::Changed(_) | HeaderEvent::Step { .. }) | None => {}
         }
         if let Some(bar) = &mut p.bottom
             && let Some(i) = bar.on_gesture(g)

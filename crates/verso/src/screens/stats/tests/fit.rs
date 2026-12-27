@@ -1,0 +1,158 @@
+//! What must show whole in every language, for `screens/fit_tests.rs`: names,
+//! titles and labels beside something they can't push away. Book titles,
+//! authors and the week's sentence may be cut, and have their own rules.
+
+use super::*;
+use crate::gfx::Weight;
+use crate::stats::aggregate::DayPart;
+use crate::store::GoalKind;
+use crate::ui::fit::Parts;
+use crate::ui::theme::LineStyle;
+
+/// Lines of text and the room each has.
+struct Lines<'a> {
+    text: &'a mut TextRenderer,
+    screen: Rect,
+    parts: Vec<Parts>,
+}
+
+impl Lines<'_> {
+    fn add(&mut self, name: &'static str, text: &str, style: LineStyle, room: i32) {
+        let needed = self.text.width(text, style.style).ceil() as i32;
+        let line = Rect::new(self.screen.x, self.screen.y, room, style.line);
+        self.parts.push(Parts::new(name, self.screen, []).title(line, needed));
+    }
+}
+
+fn bold(style: LineStyle) -> LineStyle {
+    LineStyle { style: style.style.weight(Weight::SemiBold), ..style }
+}
+
+pub(in crate::screens) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: L10n) -> Vec<Parts> {
+    let s = sample(t, screen, l10n);
+    let mut lines = Lines { text, screen, parts: Vec::new() };
+    header(&mut lines, &s, t, l10n);
+    pages(&mut lines, &s, t, l10n);
+    all_time(&mut lines, &s, t, l10n);
+    panels(&mut lines, t, l10n);
+    lines.parts
+}
+
+fn header(lines: &mut Lines, s: &StatsScreen, t: &Theme, l10n: L10n) {
+    let w = s.tabs.tab_rect(Tab::Week).w;
+    let style = super::super::tabs::name_style(lines.text, w, t, l10n);
+    for tab in Tab::ALL {
+        lines.add("Stats tab", &tab.name(l10n), style, w);
+    }
+    let dates = crate::ui::widgets::page_header::dates_w(t);
+    let room = s.header.rect().w - 2 * t.target - dates - t.mm(2.7);
+    let week = ["stats-week-this", "stats-week-last", "stats-weeks-ago"];
+    let year = ["stats-year-this", "stats-year-last", "stats-years-ago"];
+    let ago = [0, 1, 2, 5, 48].map(|n| page::ago(n, week, l10n)).into_iter();
+    for title in ago.chain([0, 1, 2, 5].map(|n| page::ago(n, year, l10n))) {
+        lines.add("Stats title", &title, t.text.page_title, room);
+    }
+    for month in 1..=12 {
+        let first = Day(crate::clock::days_from_civil(2026, month, 1));
+        // The last week of the month before and this one.
+        let week = Period { span: Span::Week, first: Day(first.0 - 2), last: Day(first.0 + 4) };
+        lines.add("Stats month", &words::month_name(week_month(first), l10n), t.text.page_title, room);
+        let label = words::week_dates(week, l10n);
+        let style = crate::ui::widgets::page_header::dates_style(lines.text, &label, t);
+        lines.add("Stats week dates", &label, style, dates);
+    }
+}
+
+fn week_month(first: Day) -> Period {
+    Period { span: Span::Month, first, last: first }
+}
+
+fn pages(lines: &mut Lines, s: &StatsScreen, t: &Theme, l10n: L10n) {
+    let body = s.body.w;
+    let day = body / 7;
+    lines.add("Stats today", &l10n.t("stats-today"), bold(t.text.author), day);
+    for i in 0..7 {
+        lines.add("Stats weekday", &words::short_weekday(i, l10n), t.text.author, day);
+    }
+    for key in ["stats-week-nothing", "stats-week-nothing-past"] {
+        lines.add("Stats empty week", &l10n.t(key), t.text.sentence, body);
+    }
+    let small = [("streak", words::days_in_a_row(365, l10n).into()), ("pages", words::pages(99_999, l10n).into())];
+    lines.add("Stats week line", &l10n.fmt("stats-week-line", &small), t.text.author, body);
+
+    let finished = l10n.count("stats-year-finished", 188);
+    let less_more = l10n.t("stats-legend-less").into_owned() + &l10n.t("stats-legend-more");
+    let legend =
+        lines.text.width(&less_more, t.text.status.style).ceil() as i32 + 4 * page::px(t, 40) + page::px(t, 24);
+    if !page::is_wide(s.body) {
+        lines.add("Stats books finished", &finished, t.text.row_title, body - legend);
+    }
+    for month in 1..=12 {
+        let name = crate::screens::format::short_month(month, l10n);
+        lines.add("Stats short month", &name, bold(t.text.status), page::px(t, 80));
+    }
+}
+
+fn all_time(lines: &mut Lines, s: &StatsScreen, t: &Theme, l10n: L10n) {
+    let l = super::super::all_time::Layout::new(t, s.body, 3);
+    // The hours beside what is at the right of them.
+    let unit = l10n.count("stats-total-hours", 9_999);
+    let number = lines.text.width(&words::grouped(9_999, l10n), t.text.total.style.tracking(-0.015)).ceil() as i32;
+    let unit = lines.text.width(&unit, t.text.total_unit.style).ceil() as i32;
+    let wide = page::is_wide(s.body);
+    lines.add("Stats hours", "", t.text.row_title, l.total.w - number - unit - page::px(t, 8));
+    let room = if wide { l.total.w } else { l.total.w - number - unit - page::px(t, 8) - t.mm(2.0) };
+    lines.add("Stats days read", &words::days(366, l10n), t.text.row_title, room);
+    lines.add("Stats pages read", &words::pages(999_999, l10n), t.text.row_title, room);
+    for month in 1..=12 {
+        let month = words::month_and_year(Day(crate::clock::days_from_civil(2025, month, 1)), l10n);
+        lines.add("Stats since", &l10n.fmt("stats-since", &[("month", month.into())]), t.text.detail, room);
+    }
+    let title = l10n.t("stats-when-title");
+    lines.add("Stats habit title", &title, t.text.row_title, l.title.w);
+    let beside = l.title.w - lines.text.width(&title, t.text.row_title.style).ceil() as i32 - page::px(t, 24);
+    let room = if wide { l.habit.w } else { beside };
+    for part in DayPart::ALL {
+        lines.add("Stats part of the day", &words::part_name(part, l10n), t.text.author, page::px(t, 182));
+        for weekday in 0..7 {
+            lines.add("Stats habit", &words::habit(weekday, part, l10n), t.text.detail, room);
+        }
+    }
+    let keys = [l10n.t("stats-per-day").into_owned(), l10n.t("stats-longest-day").into_owned()];
+    let counts = ["stats-most-in-a-row", "stats-books-finished"].map(|key| l10n.count(key, 365));
+    let room = l.numbers[0].w;
+    for what in keys.into_iter().chain(counts) {
+        lines.add("Stats number", &what, t.text.detail, room);
+    }
+    lines.add("Stats longest day", &words::clock_duration(11 * 3600 + 55 * 60, l10n), t.text.page_title, room);
+}
+
+fn panels(lines: &mut Lines, t: &Theme, l10n: L10n) {
+    let inside = page::px(t, 580) - 2 * t.sizes.pad_panel;
+    lines.add("Stats goal note", &l10n.t("stats-goal-note"), t.text.detail, inside - page::px(t, 16));
+    lines.add("Stats no time", &l10n.t("stats-no-time-logged"), t.text.detail, inside - page::px(t, 52));
+    let half = (inside - t.sizes.gap) / 2;
+    for key in ["stats-goal-kind-time", "stats-goal-kind-pages", "stats-filter-all", "stats-filter-finished"] {
+        lines.add("Stats choice", &l10n.t(key), t.text.option, half);
+    }
+    for key in ["library-action-open", "stats-reset"] {
+        lines.add("Stats button", &l10n.t(key), t.text.tile_label, half);
+    }
+    let value = inside - 2 * page::px(t, 130);
+    for (kind, goal) in [(GoalKind::Time, 7 * 60 + 45), (GoalKind::Pages, 1000)] {
+        let label = super::super::goal::goal_label(kind, goal, l10n);
+        let style = super::super::panels::goal_style(lines.text, &label, value, t);
+        lines.add("Stats goal", &label, style, value);
+    }
+    let cell = (inside - page::px(t, 52)) / 2;
+    let words = [
+        l10n.t("stats-book-read").into_owned(),
+        l10n.count("stats-book-days", 365),
+        l10n.count("stats-book-pages", 9_999),
+        l10n.t("stats-book-pace").into_owned(),
+    ];
+    for what in words {
+        lines.add("Stats of a book", &what, t.text.detail, cell);
+    }
+    lines.add("Stats time of a book", &words::clock_duration(999 * 3600 + 55 * 60, l10n), t.text.row_title, cell);
+}

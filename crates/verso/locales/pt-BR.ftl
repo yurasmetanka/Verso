@@ -1967,109 +1967,42 @@ weekday-short-4 = Qui
 weekday-short-5 = Sex
 weekday-short-6 = Sáb
 weekday-short-7 = Dom
-weekday-initial-1 = S
-weekday-initial-2 = T
-weekday-initial-3 = Q
-weekday-initial-4 = Q
-weekday-initial-5 = S
-weekday-initial-6 = S
-weekday-initial-7 = D
 stats-books-count =
     { $count ->
         [one] { $count } livro
        *[other] { $count } livros
     }
-stats-books-empty-all = Ainda não leu nenhum livro.
 stats-books-empty-finished = Ainda não terminou nenhum livro.
-stats-books-finished-count =
-    { $count ->
-        [one] { $count } terminado
-       *[other] { $count } terminados
-    }
-stats-calendar-landscape-note = { $duration } · { $days } d
-stats-calendar-tap-hint = Toque em um dia para ver as sessões
-stats-cell-hours-min = { $hours } h { $minutes }
-stats-chart-daily = Leitura diária
-stats-chart-days-read = { $days } de leitura
-stats-chart-days-read-goal = { $days } de leitura · meta de { $goal }
-stats-chart-monthly = Leitura mensal
-stats-chart-weekly = Leitura semanal
-stats-chart-yearly = Leitura anual
-stats-chart-pages-goal = { $days } de leitura · meta de { $goal } págs.
 stats-compact-min = { $minutes } min
 stats-compact-pages = { $pages }p.
-stats-daily-goal-heading = Meta diária de leitura
 stats-daily-goal-label = Meta diária
-stats-day-empty = Não há registros de leitura neste dia.
-stats-day-summary = { $duration } · { $pages } · { $sessions }
-stats-day-title = { $weekday }, { $date }
 stats-days =
     { $count ->
         [one] { $count } dia
        *[other] { $count } dias
     }
-stats-days-compact = { $days } d
 stats-empty-note = Abra um livro e leia algumas páginas. O tempo de leitura, os dias consecutivos e o histórico aparecem aqui.
 stats-empty-title = Ainda não há estatísticas de leitura
 stats-filter-all = Todos
 stats-filter-finished = Terminados
-stats-finished-date = Terminado em: { $date }
 stats-finished-on = Terminado em { $date }
-stats-first-read = Primeira leitura: { $date }
 stats-goal-kind-pages = Páginas
 stats-goal-kind-time = Tempo
-stats-goal-left = Faltam { $duration }
 stats-goal-met = Meta atingida
 stats-goal-pages-label =
     { $count ->
         [one] { $formatted } página
        *[other] { $formatted } páginas
     }
-stats-goal-pages-left =
-    { $count ->
-        [one] Falta { $formatted } página
-       *[other] Faltam { $formatted } páginas
-    }
-stats-goal-pages-pill =
-    { $count ->
-        [one] Meta: { $goal } pág.
-       *[other] Meta: { $goal } págs.
-    }
-stats-goal-pages-today-progress =
-    { $count ->
-        [one] Hoje: { $done } / { $goal } pág.
-       *[other] Hoje: { $done } / { $goal } págs.
-    }
-stats-goal-pill = Meta: { $goal }
-stats-goal-today-progress = Hoje: { $done } / { $goal }
-stats-group-by-book = Agrupar por livro
-stats-kpi-avg-day = Média por dia
-stats-kpi-books-finished = Livros lidos
-stats-kpi-days-read = Dias com leitura
-stats-kpi-pages-read = Páginas lidas
-stats-kpi-reading-pace = Ritmo de leitura
-stats-kpi-time-read = Tempo lido
 stats-legend-less = Menos
 stats-legend-more = Mais
-stats-longest-label = Mais longa
-stats-month-finished =
-    { $count ->
-        [one] { $count } terminado
-       *[other] { $count } terminados
-    }
-stats-no-sessions = Sem sessões
 stats-no-time-logged = Sem tempo registrado
-stats-pace-wpm = { $wpm } palavras/min
 stats-pages =
     { $count ->
         [one] { $formatted } pág.
        *[other] { $formatted } págs.
     }
 stats-period-month = { $month } de { $year }
-stats-period-range = { $y1 } – { $y2 }
-stats-period-week = { $d1 } { $m1 } – { $d2 } { $m2 } { $year }
-stats-reading-sessions = Sessões de leitura ({ $count })
-stats-removed-from-library = Removido da biblioteca
 stats-removed-tag = Removido
 stats-reset = Redefinir
 stats-reset-book = Redefinir
@@ -2078,31 +2011,17 @@ stats-reset-book-message = O tempo de leitura, as páginas e as sessões de { $t
 stats-reset-done = Estatísticas de leitura redefinidas
 stats-reset-error = Não foi possível redefinir as estatísticas de leitura
 stats-save-goal-error = Não foi possível salvar a meta
-stats-save-setting-error = Não foi possível salvar a configuração
-stats-sessions-count =
-    { $count ->
-        [one] { $count } sessão
-       *[other] { $count } sessões
-    }
-stats-set-goal = Definir meta
 stats-short-hours = { $hours }h
 stats-short-hours-min = { $hours }h { $minutes }min
-stats-short-kpages = { $thousands } mil
 stats-span-all-time = Desde sempre
 stats-span-month = Mês
 stats-span-week = Semana
 stats-span-year = Ano
 stats-status-finished = Terminado
-stats-status-rereading = Em releitura
-stats-streak-label = Dias consecutivos
 stats-tab-books = Livros
-stats-tab-calendar = Calendário
-stats-tab-overview = Visão geral
 stats-thousands-sep = .
 stats-title = Estatísticas de leitura
 stats-under-min-short = < 1 min
-stats-untimed-finished = Marcado como terminado. Não há tempo de leitura registrado no Verso (o livro foi importado ou terminado anteriormente).
-stats-untimed-finished-on = Marcado como terminado em { $date }. Sem tempo de leitura no Verso (importado ou terminado antes).
 stats-untitled = Sem título
 stats-zero-mins = 0 min
 
