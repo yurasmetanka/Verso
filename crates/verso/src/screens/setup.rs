@@ -116,7 +116,7 @@ impl Page {
 fn gestures(l10n: L10n) -> [(Icon, Cow<'static, str>); 4] {
     [
         (Icon::Menu, l10n.t("setup-gesture-menu")),
-        (Icon::Sun, l10n.t("setup-gesture-drawer")),
+        (Icon::Sun, l10n.t("setup-gesture-drawer-anywhere")),
         (Icon::BookOpen, l10n.t("setup-gesture-lookup")),
         (Icon::BookmarkFilled, l10n.t("setup-gesture-bookmark")),
     ]

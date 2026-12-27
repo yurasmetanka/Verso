@@ -259,10 +259,8 @@ fn has_overlay(png: &image::DynamicImage) -> bool {
 fn screenshot_tile(f: &mut Fixture) -> crate::geom::Point {
     let kind = crate::screens::top_drawer::Tile::Screenshot;
     f.store.update_settings(|s| s.drawer_tiles.insert(s.drawer_tiles.len() - 1, kind)).unwrap();
-    f.app.open_drawer();
-    let drawer = f.app.drawer.as_ref().expect("the drawer opens");
-    let i = drawer.tile_kinds().iter().position(|&k| k == crate::screens::top_drawer::Tile::Screenshot).unwrap();
-    drawer.layout().tiles[i].center()
+    f.app.open_drawer(None);
+    f.app.drawer.as_ref().expect("the drawer opens").tile(kind).rect().center()
 }
 
 fn tap_at(f: &mut Fixture, p: crate::geom::Point) {
@@ -304,7 +302,7 @@ fn an_overlay_that_refuses_the_drawer_is_in_a_delayed_shot() {
 fn reopening_the_drawer_during_the_countdown_saves_it() {
     let mut f = fixture(ColorMode::Gray8);
     let png = tapped_then(&mut f, |f| {
-        f.app.open_drawer();
+        f.app.open_drawer(None);
         assert!(f.app.drawer.is_some());
     });
     assert!(has_overlay(&png), "the drawer is in the PNG");

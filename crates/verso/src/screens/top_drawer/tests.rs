@@ -1,21 +1,18 @@
 //! Shared helpers for the top drawer tests: drawers, taps, network states
 //! and `FakeNet`, which `app/drawer.rs` also uses. The tests are in `tests/`.
 
-use super::layout::{MIN_ROW_TILE_MM, row_parts};
 use super::*;
-use crate::geom::Point;
 use crate::gfx::Canvas;
 use crate::gfx::{IconRenderer, TextRenderer};
+use crate::platform::Frontlight;
+use crate::platform::LightRange;
 use crate::store::{LEGACY_DRAWER_TILES, Store};
+use crate::ui::widgets::level_column::LevelColumn;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 mod networking;
 mod placing;
 mod tiles;
-
-fn mm(t: &Theme, px: i32) -> f32 {
-    px as f32 * 25.4 / t.dpi
-}
 
 pub(crate) fn status(running: bool, wifi: bool) -> ssh::Status {
     ssh::Status {
@@ -41,29 +38,33 @@ fn net(wifi: Option<bool>, running: bool) -> NetState {
     }
 }
 
-const LIGHT: Frontlight = Frontlight { brightness: 12, warmth: Some(6) };
+const LIGHT: LightState = LightState {
+    light: Frontlight { brightness: 12, warmth: Some(6) },
+    range: LightRange { brightness: 24, warmth: 24 },
+    auto: None,
+};
+
+/// A drawer without a light.
+fn drawer_on(t: &Theme, screen: Rect, side: Side, tiles: Vec<Tile>, net: NetState) -> TopDrawer {
+    let orientation = if screen.w > screen.h { Orientation::Landscape } else { Orientation::Portrait };
+    TopDrawer::new(t, screen, side, orientation, false, net, tiles, false, Instant::now(), L10n::english())
+}
 
 fn drawer(net: NetState) -> (Theme, TopDrawer) {
     let t = Theme::for_dpi(300);
-    let d = TopDrawer::new(
-        &t,
-        Rect::new(0, 0, 1272, 1696),
-        Orientation::Portrait,
-        false,
-        Some(LIGHT),
-        LightRange::default(),
-        net,
-        LEGACY_DRAWER_TILES.to_vec(),
-        None,
-        Instant::now(),
-        crate::i18n::L10n::english(),
-    );
+    let mut d = drawer_on(&t, Rect::new(0, 0, 1272, 1696), Side::Right, LEGACY_DRAWER_TILES.to_vec(), net);
+    d.set_light(Some(LIGHT), &t);
     (t, d)
 }
 
+/// A touch at 300 dpi.
+fn touch(d: &mut TopDrawer, g: Gesture) -> Option<DrawerEvent> {
+    d.on_gesture(&g, &Theme::for_dpi(300), Instant::now())
+}
+
 fn tap(d: &mut TopDrawer, p: Point) -> Option<DrawerEvent> {
-    assert_eq!(d.on_gesture(&Gesture::Down(p)), None);
-    d.on_gesture(&Gesture::Tap(p))
+    assert_eq!(touch(d, Gesture::Down(p)), None);
+    touch(d, Gesture::Tap(p))
 }
 
 fn tap_tile(d: &mut TopDrawer, tile: Tile) -> Option<DrawerEvent> {
@@ -72,8 +73,7 @@ fn tap_tile(d: &mut TopDrawer, tile: Tile) -> Option<DrawerEvent> {
 }
 
 fn tile_at(d: &TopDrawer, tile: Tile) -> Point {
-    let i = d.tile_kinds().iter().position(|&k| k == tile).expect("tile shown");
-    d.layout().tiles[i].center()
+    d.tile(tile).rect().center()
 }
 
 /// Wi-Fi and SSH in memory. With a gate, each switch waits for a permit.

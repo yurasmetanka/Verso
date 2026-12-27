@@ -55,7 +55,7 @@ use crate::screens::footnote::{Footnote, FootnoteEvent};
 use crate::screens::reader_menu::{BarSetup, BookBars, BookKind, MenuBook, MenuEvent, ReaderMenu};
 use crate::screens::text_sheet::MoreFonts;
 use crate::screens::update::UpdateScreen;
-use crate::screens::{Action, EventCx, Screen, TopDrawerBook, TopDrawerBookAction};
+use crate::screens::{Action, EventCx, Screen};
 use crate::stats::tracker::{Moment, ReadingTracker};
 use crate::store::{
     HiddenSection, Settings, Store,

@@ -9,9 +9,12 @@
 //! The panel only draws its shape and says where its rows go; the screen
 //! draws the bar and the tiles. A tap outside (`contains`) closes it.
 
+use std::time::{Duration, Instant};
+
 use crate::geom::{Point, Rect};
 use crate::gfx::Corner;
 use crate::store::TapZones;
+use crate::ui::gesture::Gesture;
 use crate::ui::theme::{BAR, Theme};
 use crate::ui::widget::DrawCx;
 
@@ -50,6 +53,35 @@ pub enum From {
     /// Neither: only the screen's edge, a little above the page's middle or
     /// where `SidePanel::beside` puts it.
     Edge,
+}
+
+/// How long after a swipe opens a panel new touches on it don't count.
+const SWIPE_SETTLE: Duration = Duration::from_millis(250);
+
+/// Whose touch it is right after a swipe opened a panel. The touch panel can
+/// lose a finger in the middle of the swipe, and a second swipe can land
+/// before the panel shows. Either would reach the controls under it, so
+/// touches count only after a moment.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Settle {
+    until: Option<Instant>,
+    ignoring: bool,
+}
+
+impl Settle {
+    /// For a panel that a swipe opened at `now`.
+    pub fn from(now: Instant) -> Self {
+        Self { until: Some(now + SWIPE_SETTLE), ignoring: false }
+    }
+
+    /// True while `g` belongs to a touch that started too soon after the
+    /// swipe. Ask for every gesture.
+    pub fn ignores(&mut self, g: &Gesture, now: Instant) -> bool {
+        if matches!(g, Gesture::Down(_)) {
+            self.ignoring = self.until.is_some_and(|t| now < t);
+        }
+        self.ignoring
+    }
 }
 
 pub struct SidePanel {
@@ -159,6 +191,13 @@ impl SidePanel {
 
     pub fn rect(&self) -> Rect {
         self.rect
+    }
+
+    /// All it draws on: the panel and the curves beside it.
+    pub fn covers(&self) -> Rect {
+        let r = self.rect;
+        let x = if self.side == Side::Left { r.x } else { r.x - self.join };
+        Rect { x, w: r.w + self.join, ..r }
     }
 
     pub fn content(&self) -> Rect {
