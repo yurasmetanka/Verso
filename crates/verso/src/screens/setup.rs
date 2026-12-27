@@ -535,7 +535,7 @@ impl SetupScreen {
         let l10n = cx.l10n;
         self.zones.draw(cx);
         let zones = TapZones::ALL[self.zones.selected];
-        draw_zones(cx, self.sketch, zones, self.corner_px(t), self.tried);
+        draw_zones(cx, self.sketch, zones, true, self.corner_px(t), self.tried);
         let key = match self.tried {
             None if self.screen.w > self.screen.h => "setup-turning-hint-landscape",
             None => "setup-turning-hint-portrait",
