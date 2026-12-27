@@ -211,12 +211,13 @@ the button just says *Stats*. Your reading time is still recorded.
 A book's *Details* also show its stats, and the **Finished** sheet shows how
 long you spent reading the book.
 
-To start a book's stats over, for example before rereading it, tap **Reset**
-in its *Details*, or tap the book in Stats and then **Reset** in its panel. To
+To start a book's stats over, for example before rereading it, tap **Reset** in
+its *Details*, or tap the book in Stats and then **Reset** in its panel. To
 start every book's over, use **Settings → Library → Home → Reset reading
 stats**. Both ask first. A reset deletes the reading time, pages and sessions,
-which also changes your totals, days in a row and calendar. The dates you finished books stay, and so does your daily goal. A
-reset can't be undone. Reading starts counting again the next time you read.
+which also changes your totals, days in a row and calendar. The dates you
+finished books stay, and so does your daily goal. A reset can't be undone.
+Reading starts counting again the next time you read.
 
 ### Folder browser
 

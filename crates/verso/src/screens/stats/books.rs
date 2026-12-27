@@ -1,7 +1,7 @@
-//! Reading Stats' Books: every book read or finished, most time first, or
-//! only those finished, latest first, with a bar against the first of them. A
-//! book finished without time recorded here (before statistics, or imported
-//! from KOReader) shows its finish date in place of the time.
+//! Reading Stats' Books: every book read or finished, or only those finished,
+//! most time first, with a bar against the first of them. A book finished
+//! without time recorded here (before statistics, or imported from KOReader)
+//! shows its finish date in place of the time.
 
 use super::all_time::draw_bar;
 use super::covers::Covers;
