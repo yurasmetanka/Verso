@@ -80,7 +80,7 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     let mut books = browsing_books(&t, portrait, worker.clone(), store.clone());
     with_cx(&t, portrait, |cx| {
         books.navigate(Some(nested.clone()), cx);
-        let next = books.pager.rect().split_right(t.target).0.center();
+        let next = books.next_button(&t);
         tap(&mut books, next, cx);
         assert_eq!(books.pager.page, 1);
     });
@@ -881,12 +881,11 @@ fn manual_refresh_triggers_rescan_and_toasts_on_completion() -> anyhow::Result<(
     // Let the initial startup scan settle without toasting.
     let toasts = wait_while(&mut books, &t, screen, |b| b.scanning || b.working);
     assert!(toasts.is_empty(), "startup scan never toasts: {toasts:?}");
-    // Tapping Refresh triggers a rescan and toasts once it finishes.
+    // Rescan in the browse panel triggers a rescan and toasts once it finishes.
     // An earlier pass ending meanwhile (held here) doesn't count.
     with_cx(&t, screen, |cx| books.open_library(cx));
     books.library.pause(true);
-    let btn = books.rescan_action.rect().center();
-    with_cx(&t, screen, |cx| tap(&mut books, btn, cx));
+    with_cx(&t, screen, |cx| _ = books.choose(BrowseChoice::Rescan, cx));
     let asked = books.manual_rescan.expect("a rescan was asked");
     assert!(books.scanning);
     std::thread::sleep(std::time::Duration::from_millis(50));
@@ -921,8 +920,49 @@ fn manual_refresh_triggers_rescan_and_toasts_on_completion() -> anyhow::Result<(
     Ok(())
 }
 
-/// A library folder that's gone: Home and Library say so and offer Choose
-/// folders, New folder is off, and waking looks for the folder again.
+/// With no book in any library folder, Library has Home's rows; an empty
+/// folder or group says so in two lines, and never offers them.
+#[test]
+fn an_empty_library_offers_ways_and_an_empty_folder_only_says_so() -> anyhow::Result<()> {
+    let root = temp_root("empty-library");
+    let library = root.join("books");
+    std::fs::create_dir_all(library.join("Poetry"))?;
+    let store = Store::at(root.join("data"));
+    store.save_library_folders(vec![library.clone()])?;
+    let mut index = LibraryIndex { empty_folders: vec![library.join("Poetry")], ..Default::default() };
+    store.save_library(&index)?;
+    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+    let shown = |books: &mut Books| {
+        books.scanning = false;
+        books.refresh(&t);
+        let empty = books.empty_library(L10n::default()).expect("nothing to show");
+        let ways: Vec<_> = books.home_view.ways.iter().map(|row| row.way).collect();
+        (empty.title, empty.line, ways)
+    };
+    let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+    books.navigation.browse = Browse::Books;
+    let formats = L10n::default().t("home-empty-formats").into_owned();
+    assert_eq!(shown(&mut books), ("No books yet".into(), formats, vec![Way::Transfer, Way::Folders]));
+    drop(books);
+
+    let mut one = book(0);
+    one.path = library.join("0.epub");
+    index.books.push(one);
+    store.save_library(&index)?;
+    let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store);
+    with_cx(&t, screen, |cx| books.navigate(Some(library.join("Poetry")), cx));
+    let line = L10n::default().t("library-empty-folder-line").into_owned();
+    assert_eq!(shown(&mut books), ("This folder is empty".into(), line, vec![]));
+    with_cx(&t, screen, |cx| books.set_browse(Browse::Genres, cx));
+    let (title, _, ways) = shown(&mut books);
+    assert!(!title.ends_with('.') && ways.is_empty(), "{title}");
+    drop(books);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+/// A library folder that's gone: Home and Library say so and offer the
+/// library folders, New folder is off, and waking looks for the folder again.
 #[test]
 fn a_missing_library_folder_offers_choose_folders_until_it_returns() -> anyhow::Result<()> {
     let root = temp_root("missing-folder");
@@ -937,11 +977,11 @@ fn a_missing_library_folder_offers_choose_folders_until_it_returns() -> anyhow::
     assert_eq!(toasts, [format!("Can't find the library folder {}", library.display())]);
     assert_eq!(books.missing_roots, std::slice::from_ref(&library));
     with_cx(&t, screen, |cx| books.open_library(cx));
-    assert!(books.missing_shown() && !books.new_folder.enabled);
+    assert!(books.missing_shown() && books.new_folder_parent().is_none());
     let (mut canvas, mut text, mut icons) = renderers(screen.w, screen.h);
     books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
-    let choose = books.choose_folders.rect();
-    assert!(choose.y > books.grid.rect().y, "Choose folders sits under the message");
+    let ways: Vec<_> = books.home_view.ways.iter().map(|row| (row.way, row.rect)).collect();
+    let [(Way::Folders, choose)] = ways[..] else { panic!("only the folders can help: {ways:?}") };
     with_cx(&t, screen, |cx| {
         books.on_gesture(Gesture::Down(choose.center()), cx);
         assert!(
@@ -949,7 +989,7 @@ fn a_missing_library_folder_offers_choose_folders_until_it_returns() -> anyhow::
                 books.on_gesture(Gesture::Tap(choose.center()), cx),
                 Action::OpenSettings(Some(crate::screens::settings::PageId::Library))
             ),
-            "Choose folders opens Settings"
+            "Library folders opens Settings"
         );
     });
     // A wake's pass, posted here so the UI sees both ends: its start clears
@@ -983,7 +1023,7 @@ fn a_missing_library_folder_offers_choose_folders_until_it_returns() -> anyhow::
     std::fs::create_dir_all(&library)?;
     books.on_wake(std::time::Instant::now());
     wait_while(&mut books, &t, screen, |b| !b.missing_roots.is_empty());
-    assert!(!books.missing_shown() && books.new_folder.enabled);
+    assert!(!books.missing_shown() && books.new_folder_parent().is_some());
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())
@@ -1069,7 +1109,7 @@ fn librarys_finding_notice_animates_dots_after_five_seconds_and_stops_when_done(
 
     // Home's "Looking for books" stands still: only the clock wakes it.
     assert!(books.is_home() && !books.showing_finding_notice());
-    assert_eq!(books.deadline(), books.home_view.clock_due);
+    assert_eq!(books.deadline(), books.clock_due);
     // Empty Library while scanning: the notice schedules a 5s wakeup.
     with_cx(&t, screen, |cx| books.open_library(cx));
     assert!(books.showing_finding_notice());
@@ -1094,7 +1134,7 @@ fn librarys_finding_notice_animates_dots_after_five_seconds_and_stops_when_done(
     books.scanned = Some(vec![library]);
     with_cx(&t, screen, |cx| books.sync_scanning_dots(cx.now));
     assert!(!books.showing_finding_notice());
-    assert_eq!(books.deadline(), None);
+    assert_eq!(books.deadline(), books.clock_due, "only the clock is left");
 
     drop(books);
     std::fs::remove_dir_all(root)?;

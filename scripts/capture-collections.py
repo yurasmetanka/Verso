@@ -7,7 +7,7 @@ import shutil
 import zipfile
 
 import sim
-from sim import grid_cell_center, library_button_center, mm
+from sim import grid_cell_center, library_button_center
 
 out = sim.out_dir("collections", clean=True)
 fixtures = sim.FIXTURES
@@ -51,22 +51,21 @@ def capture(name, folder=None, page=0, steps=(), size=(1272, 1696), dpi=300, set
 
 size, dpi = (1272, 1696), 300
 first_tile = grid_cell_center(size, dpi, 0, 0)
-path_tap = (mm(5.0, dpi) + mm(5.0, dpi) + mm(15.0, dpi), mm(13.0, dpi) + mm(2.2, dpi) + mm(5.5, dpi))
+details = sim.held_tile(size, dpi, 'Details', sim.FOLDER_ACTIONS)
 
 capture("roots")
 capture("root-and-loose", root)
 capture("nested", root / "Fiction/Same")
 capture("page2", root / "Fiction/Same", 1)
 capture("book-menu", root / "Fiction/Same", 1, ["--long-press", f"{first_tile[0]},{first_tile[1]}"])
-capture("folder-details", None, steps=["--long-press", f"{first_tile[0]},{first_tile[1]}"])
-capture("full-path", root / "Fiction/Same", steps=["--tap", f"{path_tap[0]},{path_tap[1]}"])
+capture("folder-menu", None, steps=sim.hold(first_tile))
+capture("folder-details", None, steps=[*sim.hold(first_tile), *sim.tap(details)])
 capture("landscape", root / "Fiction/Same", size=(1696, 1272), dpi=300)
 capture("small", root, size=(600, 800), dpi=167)
 capture("missing-folder", root / "Removed")
-# Badges for metadata numbers only, in every sort (Title here), and the sort
-# menu (one page, so Sort sits a target left of New folder at the right margin).
+# Badges for metadata numbers only, in every sort (Title here), and the browse
+# panel with a sort chosen.
 series = {"library_sort": "series"}
 capture("series-badges", root / "Series")
-sort_button = (size[0] - mm(5.0, dpi) - mm(5.0, dpi) // 2 - mm(9.0, dpi), mm(13.0, dpi) + mm(2.2, dpi) + mm(5.7, dpi))
-capture("sort-menu", root / "Series", steps=sim.tap(sort_button), settings=series)
+capture("browse-panel", root / "Series", steps=sim.tap(sim.library_title_center(size, dpi)), settings=series)
 print("captured", sorted(p.name for p in out.glob("*.png")))

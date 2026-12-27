@@ -19,7 +19,7 @@ pub(super) enum CountNoun {
 pub(super) fn missing_message(missing: &[PathBuf], l10n: L10n) -> String {
     let paths = missing.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(" • ");
     let line1 = l10n.fmt("library-missing-folders-line1", &[("count", missing.len().into()), ("paths", paths.into())]);
-    let line2 = l10n.count("library-missing-folders-line2", missing.len());
+    let line2 = l10n.count("library-missing-folders-hint", missing.len());
     format!("{line1}\n{line2}")
 }
 
@@ -39,7 +39,7 @@ pub(super) fn smart_counts(folders: usize, books: usize, l10n: L10n) -> String {
 pub(super) fn status(state: &BookState, l10n: L10n) -> String {
     let percent = state.progress.min(10000) / 100;
     if state.did_not_finish {
-        let mut text = l10n.t("book-status-did-not-finish").into_owned();
+        let mut text = l10n.t("library-gave-up").into_owned();
         if let Some(at) = crate::clock::LocalDateTime::at(state.status_at).filter(|_| state.status_at > 0) {
             text += &format!(" · {}", format::date(at, l10n));
         }

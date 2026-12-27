@@ -3,32 +3,46 @@
 
 use super::super::home::{LeadText, home_row_cover, notice_titles};
 use super::*;
-use crate::screens::books::cover_draw::{cover_title_style, library_grid_bottom, library_grid_dims, library_grid_gaps};
+use crate::screens::books::cover_draw::{cover_labels, cover_title_style};
+use crate::screens::books::rows::{library_area, library_grid};
+use crate::store::ProgressStyle;
 use crate::ui::widgets::first_fitting;
 
 #[test]
 fn library_grid_columns_follow_the_screen_size() {
     let cases = [
-        ((600, 800, 167), (3, 3)),
+        ((600, 800, 167), (4, 3)),
         ((800, 600, 167), (6, 2)),
-        ((1072, 1448, 300), (3, 3)),
+        ((1072, 1448, 300), (4, 3)),
         ((1448, 1072, 300), (6, 2)),
         ((1236, 1648, 300), (4, 3)),
         ((1272, 1696, 300), (4, 3)),
         ((1696, 1272, 300), (6, 2)),
-        ((1860, 2480, 300), (6, 4)),
-        ((2480, 1860, 300), (8, 3)),
+        ((1860, 2480, 300), (6, 5)),
+        ((2480, 1860, 300), (9, 3)),
     ];
     for ((w, h, dpi), want) in cases {
         let t = Theme::for_dpi(dpi);
         let screen = Rect::new(0, 0, w, h);
-        assert_eq!(library_grid_dims(screen, library_grid_bottom(screen, &t), &t), want, "{w}x{h} @ {dpi}");
-        // Covers stay about the Paperwhite's size: never tiny (a 6" screen's
-        // are about as large as those in Home's rows), never huge.
-        let grid = Books::browsing_grid_for(screen, 12, LibraryView::Tiles, false, &t);
-        let cover = grid_cover_rect(&grid, grid.cells()[0].1, &t);
+        let area = library_area(screen, &t);
+        let grid = library_grid(screen, area, 100, LibraryView::Tiles, &t);
+        let cells = grid.cells();
+        let cols = cells.iter().filter(|(_, c)| c.y == cells[0].1.y).count();
+        assert_eq!((cols, cells.len() / cols), want, "{w}x{h} @ {dpi}");
+        // Covers stay about the Paperwhite's size, never tiny, and with their
+        // titles never leave the area.
+        let cover = grid_cover_rect(&grid, cells[0].1, &t);
         let cover_mm = cover.w as f32 * 25.4 / t.dpi;
-        assert!((9.0..=26.0).contains(&cover_mm), "{w}x{h}: cover {cover_mm} mm wide");
+        assert!((14.0..=19.0).contains(&cover_mm), "{w}x{h}: cover {cover_mm} mm wide");
+        let last = grid_cover_rect(&grid, cells[cells.len() - 1].1, &t);
+        assert!(area.contains_rect(&last.union(&cover_labels(last, &t).1)), "{w}x{h}: {last:?} in {area:?}");
+        if (w, h) == (1236, 1648) {
+            // The design's covers.
+            let covers: Vec<Rect> = cells.iter().map(|(_, c)| grid_cover_rect(&grid, *c, &t)).collect();
+            assert_eq!(covers[..4].iter().map(|c| c.x).collect::<Vec<_>>(), [48, 354, 660, 966]);
+            assert_eq!([0, 4, 8].map(|i| covers[i].y), [164, 565, 966]);
+            assert!(covers.iter().all(|c| (c.w, c.h) == (222, 333)));
+        }
     }
 }
 
@@ -151,11 +165,10 @@ fn number_badges_follow_the_setting_and_multiselect_and_search_header_expands() 
 }
 
 #[test]
-fn list_view_keeps_the_first_item_sizes_rows_by_content_and_loads_no_covers() -> anyhow::Result<()> {
+fn list_view_keeps_the_first_item_and_loads_only_books_covers() -> anyhow::Result<()> {
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let shows = |books: &Books, item: usize| books.grid.cells().iter().any(|(i, _)| *i == item);
-    let row_h = |books: &Books| books.grid.base_cell_size().1;
     let (store, root) = collection_fixture("list-view")?;
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store);
     with_cx(&t, screen, |cx| {
@@ -168,17 +181,17 @@ fn list_view_keeps_the_first_item_sizes_rows_by_content_and_loads_no_covers() ->
             assert!(shows(&books, first), "{view:?} shows item {first}");
             assert_eq!(books.navigation.page(), books.grid.page);
         }
-        // Books get two-line rows; a view of only folders one-line rows.
-        assert_eq!(row_h(&books), t.mm(11.0));
+        // Eight rows, as in the design, for folders too.
+        assert_eq!(books.grid.cells().len(), 8);
+        let row = books.grid.base_cell_size();
         books.navigate(None, cx);
-        assert!(books.folders_only());
-        assert_eq!(row_h(&books), t.mm(7.0));
+        assert_eq!(books.grid.base_cell_size(), row);
     });
     drop(books);
     std::fs::remove_dir_all(root)?;
 
-    // Folders with art and books with covers: List picks no previews and
-    // decodes, prefetches or warms no cover.
+    // Folders with art and books with covers: List picks no previews, and
+    // decodes, prefetches and warms covers of books at a row's size.
     let (store, root) = preview_fixture("list-view")?;
     store.update_settings(|s| s.library_view = LibraryView::List)?;
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store);
@@ -187,8 +200,8 @@ fn list_view_keeps_the_first_item_sizes_rows_by_content_and_loads_no_covers() ->
         with_cx(&t, screen, |cx| books.navigate(folder.map(PathBuf::from), cx));
         books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
         assert!(books.previews.get(std::path::Path::new("/books/F00")).is_none(), "{folder:?}");
-        assert!(books.thumbnails.images.is_empty() && books.thumbnails.requests.is_empty(), "{folder:?}");
-        assert!(books.neighbour_covers(&t).is_empty(), "{folder:?}");
+        let loads = !books.thumbnails.images.is_empty() || !books.thumbnails.requests.is_empty();
+        assert_eq!(loads, folder.is_some(), "{folder:?}");
     }
     let book = books.shown_book(0).unwrap();
     let warm = WarmResult {
@@ -203,7 +216,8 @@ fn list_view_keeps_the_first_item_sizes_rows_by_content_and_loads_no_covers() ->
         listed: false,
         elapsed: std::time::Duration::ZERO,
     };
-    assert!(books.warm_covers(&warm, &t).is_empty());
+    let row = books.cover_rect(books.grid.cells()[0].1, &t);
+    assert_eq!(books.warm_covers(&warm, &t), CoverSpec::of(&book.id, &book.cover, row, Fit::Cover).as_slice());
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())
@@ -309,7 +323,7 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
             let view = &books.home_view;
             let (lead, cover, notice) = (view.lead, view.lead_cover, view.notice.unwrap());
             assert!(view.lead_id.is_some() && !books.books.is_empty(), "{w}x{h}");
-            assert!(lead.y >= view.status.rect().bottom() && lead.contains_rect(&cover), "{w}x{h}");
+            assert!(lead.y >= books.status.rect().bottom() && lead.contains_rect(&cover), "{w}x{h}");
             assert!(lead.bottom() <= books.nav.rect().y && notice.bottom() <= books.nav.rect().y, "{w}x{h}");
             let first = books.grid.cells()[0].1;
             if landscape {
@@ -375,12 +389,7 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
 
         // Library tiles: folder previews inside their tile, selection badges inside
         // their cover and clear of the count badge.
-        let top = t.top_bar + t.mm(LIBRARY_HEADER_TOP_MM) + t.mm(LIBRARY_HEADER_H_MM) + t.mm(LIBRARY_HEADER_GAP_MM);
-        let bottom = library_grid_bottom(screen, &t);
-        let (cols, rows) = library_grid_dims(screen, bottom, &t);
-        let (gap_x, gap_y) = library_grid_gaps(cols, &t);
-        let mut grid = Grid::new(12, cols, rows);
-        grid.place(Rect::new(t.margin, top, screen.w - 2 * t.margin, (bottom - top).max(t.target)), gap_x, gap_y);
+        let grid = library_grid(screen, library_area(screen, &t), 12, LibraryView::Tiles, &t);
         let cell = grid.cells()[0].1;
         let r = grid_folder_rect(&grid, cell, false, &t);
         let count_w = text.width("999", t.caption.weight(Weight::SemiBold).gray(INK)).ceil() as i32;
@@ -406,18 +415,25 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
         let cover = grid_cover_rect(&grid, cell, &t);
         assert!(cover.contains_rect(&selection::badge_rect(cover, &t)), "{w}x{h} Book");
 
-        // The selection bar's buttons fit their full labels.
+        // The selection controls' buttons fit their full labels in the strip's place.
+        let strip = screen.inset_xy(t.sizes.pad_panel, 0).split_top(t.sizes.strip_h).0;
         for &l10n in crate::i18n::locales() {
-            let sel = Selection::new_for_test(&t, screen, l10n);
-            for btn in [&sel.all, &sel.move_items, &sel.delete, &sel.paste, &sel.cancel] {
-                let label_w = text.width(&btn.label, t.button).ceil() as i32;
-                assert!(
-                    label_w <= btn.rect().w - 2 * t.mm(2.0),
-                    "{w}x{h} ({}): {:?} ({label_w} px) clips (avail {} px)",
-                    l10n.code(),
-                    btn.label,
-                    btn.rect().w - 2 * t.mm(2.0)
-                );
+            for carrying in [false, true] {
+                let area = strip.inset_xy(t.mm(1.2), 0);
+                let mut sel = Selection::new_for_test(&t, area, l10n);
+                sel.carrying = carrying;
+                sel.place(area, &t);
+                let picking = [&sel.all, &sel.move_items, &sel.delete, &sel.cancel];
+                for btn in if carrying { vec![&sel.paste, &sel.cancel] } else { picking.into() } {
+                    let label_w = text.width(&btn.label, t.button).ceil() as i32;
+                    assert!(
+                        label_w <= btn.rect().w - 2 * t.mm(2.0),
+                        "{w}x{h} ({}): {:?} ({label_w} px) clips (avail {} px)",
+                        l10n.code(),
+                        btn.label,
+                        btn.rect().w - 2 * t.mm(2.0)
+                    );
+                }
             }
         }
     }
@@ -425,45 +441,42 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The bar's upper row holds the current book's strip, Back at its right end
+/// inside a folder, or Back alone; the grid never moves for it.
 #[test]
-fn library_header_row_controls_spacing_and_folder_path_sheet() -> anyhow::Result<()> {
-    let (store, root) = collection_fixture("library-header-row")?;
+fn back_and_the_strip_share_the_bars_upper_row() -> anyhow::Result<()> {
+    let (store, root) = collection_fixture("library-frame")?;
     let t = Theme::for_dpi(300);
-    let screen = Rect::new(0, 0, 1272, 1696);
+    let screen = Rect::new(0, 0, 1236, 1648);
+    let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+    let nested = || Some(PathBuf::from("/books/Fiction/Nested"));
+    let grid = with_cx_ret(&t, screen, |cx| {
+        assert!(books.frame.back.is_none() && books.frame.book.is_none(), "nothing read, at the top");
+        assert_eq!(books.nav.rect().h, t.sizes.nav_bar_h);
+        books.navigate(nested(), cx);
+        let back = books.frame.back.as_ref().unwrap().rect();
+        assert_eq!((back.x, back.w, back.h), (26, 1236 - 2 * 26, 112), "alone it is as wide as the strip");
+        assert_eq!(books.library_heading(cx.l10n), "Nested");
+        assert_eq!((books.frame.head.page, books.frame.head.pages), (0, 2));
+        books.grid.rect()
+    });
+    drop(books);
+    let state = BookState { position: crate::document::Position("p".into()), last_opened: 5, ..Default::default() };
+    store.save_book("3", &state)?;
+    store.rebuild_home_summary(&store.library())?;
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store);
-    books.scanning = false;
     with_cx(&t, screen, |cx| {
-        // Multi-root top level: no Back, no New folder, single page -> full title width.
-        assert!(books.is_top_level());
-        assert!(!books.pager.visible());
-        assert_eq!(books.path_rect.x, t.margin);
-        assert_eq!(books.browse_rect.right(), screen.right() - t.margin, "Browse by at the top level too");
-        assert!(books.path_rect.right() < books.browse_rect.x);
-        assert!(books.path_rect.y >= t.top_bar && books.path_rect.bottom() < books.grid.rect().y);
-        // Subfolder with 20 books (2 pages): Back arrow, New folder, 6 mm gap, compact pager.
-        books.navigate(Some("/books/Fiction/Nested".into()), cx);
-        assert!(!books.is_top_level());
-        assert!(books.back.enabled && books.new_folder.enabled && books.pager.visible());
-        assert!(books.back.rect().y >= t.top_bar && books.back.rect().bottom() < books.grid.rect().y);
-        assert!(books.back.rect().right() <= books.path_rect.x);
-        assert!(books.path_rect.right() < books.browse_rect.x, "Browse by right of the path");
-        assert!(books.browse_rect.right() < books.sort_button.rect().x, "and left of Sort");
-        assert_eq!(books.sort_button.rect().right(), books.new_folder.rect().x, "Sort sits left of New folder");
-        assert!(books.new_folder.rect().right() < books.pager.rect().x);
-        let visual_gap = books.pager.rect().x - (books.new_folder.rect().center().x + t.icon / 2);
-        assert!((visual_gap - t.mm(6.0)).abs() <= 2, "6 mm gap between New folder and pager: {visual_gap}");
-        assert_eq!(books.pager.rect().right(), screen.right() - t.margin);
-        let multipage_title_w = books.path_rect.w;
-        // Tapping the folder title/subtitle area opens the "Folder path" sheet.
-        let p = books.path_rect.center();
-        tap(&mut books, p, cx);
-        assert_eq!(books.details().unwrap().content, "/books/Fiction/Nested");
-        books.overlay = None;
-        // Single-page folder hides the pager and expands the title's max width.
-        books.navigate(Some("/books/Fiction".into()), cx);
-        assert!(!books.pager.visible());
-        assert!(books.path_rect.w > multipage_title_w, "hiding pager expands title width");
-        assert_eq!(books.new_folder.rect().center().x, screen.right() - t.margin - t.icon / 2);
+        assert_eq!(books.frame.strip, Rect::new(26, 1386, 1184, 112), "the design's strip");
+        books.navigate(nested(), cx);
+        let (strip, back) = (books.frame.strip, books.frame.back.as_ref().unwrap().rect());
+        assert_eq!((strip.right() + t.sizes.gap, back.right(), back.h), (back.x, 1210, strip.h));
+        assert_eq!(books.grid.rect(), grid);
+        // A slow press opens it too, as it does Back.
+        let at = strip.center();
+        for g in [Gesture::Down(at), Gesture::LongPress(at), Gesture::End(at)] {
+            books.on_gesture(g, cx);
+        }
+        assert!(books.reader.is_some(), "the strip opens the book");
     });
     drop(books);
     std::fs::remove_dir_all(root)?;
@@ -520,57 +533,47 @@ fn library_book_tiles_dimensions_outlines_and_progress_bars() -> anyhow::Result<
     for (_, cell) in &cells {
         let cover = books.cover_rect(*cell, &t);
         assert_eq!(cover.x, cell.x, "book covers are left-aligned in the cell");
-        assert_eq!((cover.w, cover.h), (185, 278), "Paperwhite 4 × 3 book cover dimensions");
+        assert_eq!((cover.w, cover.h), (222, 333), "Paperwhite 4 × 3 book cover dimensions");
     }
     let (mut canvas, mut text, mut icons) = renderers(1272, 1696);
     canvas.fill(PAPER);
     books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
     let px = |x: i32, y: i32| canvas.gray_data()[y as usize * 1272 + x as usize];
-    // Book 0 (in progress, 50%): 2 px INK outline + 6 px bar (left INK, right LINE).
+    // Book 0 (in progress, 50%): the outline, then the bar 8 px under it.
     let c0 = books.cover_rect(cells[0].1, &t);
     assert_eq!(px(c0.x, c0.y), INK);
     assert_eq!(px(c0.x + 1, c0.y + 1), INK);
     assert_eq!(px(c0.x + 5, c0.y + 5), 0xcc);
-    assert_eq!(px(c0.x + 10, c0.bottom() + 2), INK, "in-progress filled portion");
-    assert_eq!(px(c0.right() - 10, c0.bottom() + 2), crate::ui::theme::INK3, "in-progress remaining track");
+    let bar = |c: Rect| cover_labels(c, &t).0;
+    let track = crate::ui::theme::TRACK;
+    assert_eq!((bar(c0).y - c0.bottom(), bar(c0).h), (8, 8));
+    assert_eq!(px(c0.x + 10, c0.bottom() + 4), PAPER, "a gap above the bar");
+    let halves = |c: Rect| (px(c.x + 10, bar(c).center().y), px(c.right() - 10, bar(c).center().y));
+    assert_eq!(halves(c0), (INK, track));
     assert!(books.states.get(&books.shown_book(0).unwrap().id).is_some_and(|s| !s.finished));
+    // Left of the badge's tick.
     let badge = |c: Rect| {
-        let size = t.mm(4.0);
-        let (cx, cy) = (c.right() - t.mm(1.0) - size / 2, c.bottom() - t.mm(1.0) - size / 2);
-        (cx - size / 2 + 2, cy)
+        let (size, inset) = (t.mm(4.4), t.mm(4.4) / 5);
+        px(c.right() - inset - size + 6, c.bottom() - inset - size / 2)
     };
-    let (bx, by) = badge(c0);
-    assert_eq!(px(bx, by), 0xcc, "an unfinished cover has no badge");
-    // Book 1 (finished): 2 px white gap below cover outline, then 100% solid INK bar.
+    assert_eq!(badge(c0), 0xcc, "an unfinished cover has no badge");
+    // Book 1 (finished): a tick, no bar. Book 2 (unread): neither.
     let c1 = books.cover_rect(cells[1].1, &t);
-    assert_eq!(px(c1.x + 10, c1.bottom()), PAPER, "2 px white gap above finished bar");
-    assert_eq!(px(c1.x + 10, c1.bottom() + 1), PAPER);
-    assert_eq!(px(c1.x + 10, c1.bottom() + 4), INK, "finished 100% solid bar");
-    assert_eq!(px(c1.right() - 10, c1.bottom() + 4), INK);
-    let (bx, by) = badge(c1);
-    assert_eq!(px(bx, by), INK_FILL, "finished cover has a check badge");
-    // Book 2 (unread): no bar below the cover.
+    assert_eq!(halves(c1), (PAPER, PAPER));
+    assert_eq!(badge(c1), PAPER, "a finished cover has a white badge");
     let c2 = books.cover_rect(cells[2].1, &t);
-    for dy in 0..8 {
-        assert_eq!(px(c2.x + 10, c2.bottom() + dy), PAPER, "unread book has no progress bar");
-    }
+    assert_eq!((halves(c2), badge(c2)), ((PAPER, PAPER), 0xcc));
     // Book 3 (finished, re-reading at 50%): its real bar, and the badge stays.
     let c3 = books.cover_rect(cells[3].1, &t);
-    assert_eq!(px(c3.x + 10, c3.bottom() + 2), INK, "re-reading filled portion");
-    assert_eq!(px(c3.right() - 10, c3.bottom() + 2), crate::ui::theme::INK3, "re-reading remaining track");
-    let (bx, by) = badge(c3);
-    assert_eq!(px(bx, by), INK_FILL, "a re-reading cover keeps its check badge");
-    // Dotted by length: dots start below the outline's gap, and the
-    // unread book (length unknown) shows its full-width track.
+    assert_eq!((halves(c3), badge(c3)), ((INK, track), PAPER));
+    // By length, the unread book (length unknown) shows its full-width track.
     books.progress = progress::Look { style: ProgressStyle::Dotted, by_length: true };
     canvas.fill(PAPER);
     books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
     let px = |x: i32, y: i32| canvas.gray_data()[y as usize * 1272 + x as usize];
-    let outline = cover_outline(&t);
-    assert_eq!(px(c0.x + 1, c0.bottom() + outline - 1), PAPER, "a gap below the cover outline");
-    assert_eq!(px(c0.x + 1, c0.bottom() + outline), INK, "the first read dot");
-    let small = (c2.x + 4, c2.bottom() + outline + 4);
-    assert_eq!(px(small.0, small.1), INK, "an unread book's track, by length");
+    assert_eq!(px(c0.x + 1, bar(c0).y - 1), PAPER);
+    let marked = |c: Rect| (c.x..c.right()).any(|x| px(x, bar(c).center().y) != PAPER);
+    assert!(marked(c0) && marked(c2));
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())

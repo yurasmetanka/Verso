@@ -2519,7 +2519,6 @@ book-stats-heading = Estatísticas de leitura
 book-stats-pace = Ritmo de leitura: { $pace } palavras/min
 book-stats-pages-read = Páginas lidas: { $pages }
 book-stats-time-read = Tempo de leitura: { $duration }
-book-status-did-not-finish = Abandonado
 book-status-finished = Concluído
 book-status-new = Novo
 book-status-rereading = Em releitura: { $percent }%
@@ -2541,28 +2540,13 @@ home-title = Início
 home-update-action = Atualizar
 home-update-available = Verso { $version } disponível
 library-action-delete = Apagar
-library-action-delete-dots = Apagar…
 library-action-details = Detalhes
-library-action-folder-details = Detalhes
-library-action-mark-all-finished = Marcar todos como concluídos
-library-action-mark-all-unfinished = Marcar todos como não concluídos
-library-action-mark-dnf = Marcar como abandonado
-library-action-mark-finished = Marcar como concluído
-library-action-mark-unfinished = Marcar como não concluído
 library-action-move = Mover
-library-action-new-folder = Nova pasta…
 library-action-open = Abrir
 library-action-paste = Colar
-library-action-pin = Afixar no Início
-library-action-remove-home = Remover do Início
-library-action-rename = Mudar o nome…
-library-action-search-folder = Pesquisar nesta pasta
-library-action-search-group = Pesquisar neste grupo
 library-action-select = Selecionar
 library-action-select-all = Tudo
 library-action-synopsis = Sinopse
-library-action-unpin = Desafixar do Início
-library-add-books-hint = Adicione livros e depois toque em Atualizar.
 library-clash-apply-all = Aplicar aos restantes
 library-clash-book = «{ $name }» ou os respetivos dados do KOReader já existem aqui.
 library-clash-file = «{ $name }» já existe aqui.
@@ -2619,18 +2603,15 @@ library-deleting = A apagar…
 library-deleting-items = A apagar { $items }…
 library-deletion-incomplete-title = Eliminação incompleta
 library-empty = Vazio
-library-empty-books = Ainda não há livros
 library-empty-folder = Esta pasta está vazia
 library-empty-genres = Não há géneros. Os géneros são extraídos das etiquetas dos livros: temas EPUB, etiquetas do calibre e etiquetas Markdown.
 library-empty-group = Este grupo está vazio
 library-empty-series = Não há séries. As séries são extraídas dos metadados EPUB, FB2 e do calibre.
 library-finding-books = A procurar livros
-library-finding-books-ellipsis = A procurar livros…
 library-folder-books-including-subfolders = { $books }, incluindo as subpastas
 library-folder-created = Pasta criada
 library-folder-details-title = Detalhes da pasta
 library-folder-name-placeholder = Nome da pasta
-library-folder-path = Caminho da pasta
 library-folder-renamed = Nome da pasta alterado
 library-go-to-page = Ir para a página
 library-loading-states = A carregar os estados de leitura…
@@ -2665,7 +2646,6 @@ library-mark-group-unfinished-body =
     }
 library-mark-group-unfinished-title = Marcar todos como não concluídos?
 library-mark-group-unfinished-unknown-body = Marcar os livros em «{ $name }» como não concluídos? A leitura é retomada onde ficou em cada livro.
-library-marked-dnf = Marcado como abandonado
 library-marked-finished = Marcado como concluído
 library-marked-group-finished = Estado alterado para concluído: { $books } em «{ $name }»
 library-marked-group-partial = Não foi possível guardar o estado de leitura: { $error }. Estado alterado: { $books }.
@@ -2676,11 +2656,6 @@ library-missing-folders-line1 =
     { $count ->
         [1] O Verso não encontra a pasta da biblioteca { $paths }. A pasta pode ter sido movida, apagada ou ter mudado de nome.
        *[other] O Verso não encontra as pastas da biblioteca { $paths }. As pastas podem ter sido movidas, apagadas ou ter mudado de nome.
-    }
-library-missing-folders-line2 =
-    { $count ->
-        [1] Volte a escolher as pastas ou toque em Atualizar se a pasta já estiver disponível.
-       *[other] Volte a escolher as pastas ou toque em Atualizar se já estiverem disponíveis.
     }
 library-move-cancelled =
     { $skipped ->
@@ -2701,7 +2676,6 @@ library-moved-items =
        *[other] Movidos: { $items } · ignorados: { $skipped }
     }
 library-new-folder-title = Nova pasta
-library-no-books-found-in = Não foram encontrados livros em { $paths }.
 library-no-books-short = Sem livros
 library-open-book-removed = O livro foi removido
 library-open-state-unreadable = Não foi possível ler a posição de leitura guardada deste livro. Tente novamente dentro de instantes.
@@ -2713,9 +2687,9 @@ library-paste-or-cancel-first = Cole ou cancele primeiro
 library-pin-limit = Pode afixar até { $max } livros. Desafixe um primeiro.
 library-pinned = Afixado no Início
 library-removed-from-home = Removido do Início
+library-rename = Renomear
 library-rename-button = Guardar
 library-rename-folder-title = Mudar o nome da pasta
-library-row-dnf = Abandonado
 library-save-choices-error = Não foi possível guardar a ordenação e a vista: { $error }
 library-save-nav-error = Não foi possível guardar a navegação na biblioteca: { $error }
 library-save-status-error = Não foi possível guardar o estado de leitura: { $error }

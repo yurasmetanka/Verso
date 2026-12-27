@@ -219,6 +219,8 @@ impl Books {
         }
         if !changes.is_empty() {
             self.apply_changes(changes, cx);
+        } else {
+            self.place_controls(cx.theme);
         }
         self.library.pause(false);
         cx.refresh(self.screen, RefreshMode::Clean);
@@ -337,17 +339,12 @@ mod tests {
         b.scanning = false;
         with_cx(&t, screen, |cx| {
             b.start_selection(Target::Book("0".into()), cx);
-            assert!(!b.show_new_folder(), "New folder hides during multi-select");
+            assert!(!b.frame.head.menu, "no browse panel during multi-select");
             let p = b.selection.as_ref().unwrap().move_items.rect().center();
             tap(&mut b, p, cx);
             assert!(b.carrying());
-            assert!(b.show_new_folder(), "New folder stays visible while carrying");
+            assert!(b.new_folder_parent().is_some(), "New folder stays while carrying");
             assert_eq!(b.paste_reason().as_deref(), Some("Choose a different folder"));
-            assert_eq!(b.library_subtitle(), "Choose a different folder");
-            // Even while scanning, paste_reason() takes precedence in the folder subtitle slot.
-            b.scanning = true;
-            assert_eq!(b.library_subtitle(), "Choose a different folder");
-            b.scanning = false;
             // The bottom bar cannot leave Library while carrying: it says why.
             let home_pt = b.nav.rect().columns(4, 0)[0].center();
             tap(&mut b, home_pt, cx);
@@ -357,26 +354,25 @@ mod tests {
             tap(&mut b, book_cell, cx);
             assert!(b.reader.is_none());
             assert_eq!(b.selection.as_ref().unwrap().items, frozen);
-            let back = b.back.rect().center();
+            let back = b.back_button();
             tap(&mut b, back, cx);
             assert_eq!(b.navigation.folder, Some(library.clone()));
             assert_eq!(b.selection.as_ref().unwrap().items, frozen);
-            assert!(b.show_new_folder());
-            let create = b.new_folder.rect().center();
-            tap(&mut b, create, cx);
+            // The browse panel offers no other view, and a new folder.
+            b.choose(BrowseChoice::Sort(Sort::Title), cx);
+            assert!(b.browse_panel().unwrap().tile(BrowseChoice::By(Browse::Books)).is_none());
+            b.choose(BrowseChoice::NewFolder, cx);
             b.on_text_input(&TextInput::Insert("New destination".into()), cx);
             b.on_text_input(&TextInput::Submit, cx);
             assert!(library.join("New destination").is_dir());
             assert!(b.carrying());
-            // Multi-root top level (`folder == None`) hides New folder and requires choosing a destination folder.
+            // Multi-root top level (`folder == None`) has no New folder and requires choosing a destination folder.
             b.navigation.folder = None;
-            assert!(!b.show_new_folder());
+            assert!(b.new_folder_parent().is_none());
             assert_eq!(b.paste_reason().as_deref(), Some("Choose a destination folder"));
-            assert_eq!(b.library_subtitle(), "Choose a destination folder");
             b.navigate(Some(library.join("New destination")), cx);
             assert!(b.paste_reason().is_none());
-            assert_eq!(b.library_subtitle(), "Empty", "valid destination restores folder counts");
-            assert!(b.show_new_folder());
+            assert!(b.new_folder_parent().is_some());
             let cancel = b.selection.as_ref().unwrap().cancel.rect().center();
             tap(&mut b, cancel, cx);
             assert!(!b.carrying() && b.selection.is_none());
@@ -385,7 +381,6 @@ mod tests {
             b.start_move(vec![Target::Folder(library.join("Source/Tree"))], cx);
             b.navigate(Some(library.join("Source/Tree/Child")), cx);
             assert_eq!(b.paste_reason().as_deref(), Some("Cannot paste inside a moving folder"));
-            assert_eq!(b.library_subtitle(), "Cannot paste inside a moving folder");
             b.start_paste(cx);
             assert!(library.join("Source/Tree").is_dir());
             b.end_selection(cx);
@@ -553,6 +548,24 @@ mod tests {
             assert_eq!(b.clash().expect("Tree clashes").message, "“Tree” already exists here.");
             tap(&mut b, Point::new(screen.x + 4, screen.y + 4), cx);
             assert_eq!(cx.toast.as_ref().unwrap().text, "Moved 1 of 4 · 1 skipped · rest left in place");
+        });
+        drop(b);
+        std::fs::remove_dir_all(root)?;
+        Ok(())
+    }
+    #[test]
+    fn a_paste_that_moves_nothing_gives_the_strip_its_place_back() -> anyhow::Result<()> {
+        let (mut b, _store, root, t, screen) = fixture("skip-only")?;
+        let dest = root.join("Library/Destination");
+        std::fs::write(dest.join("B.epub"), b"existing")?;
+        with_cx(&t, screen, |cx| {
+            b.start_move(vec![Target::Book("1".into())], cx);
+            b.navigate(Some(dest.clone()), cx);
+            assert!(b.frame.book.is_none(), "the buttons take the strip's place");
+            b.start_paste(cx);
+            b.continue_paste(Some((ClashChoice::Skip, false)), cx);
+            assert!(b.selection.is_none());
+            assert_eq!(b.frame.book.as_deref(), Some("0"));
         });
         drop(b);
         std::fs::remove_dir_all(root)?;

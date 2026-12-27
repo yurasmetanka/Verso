@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """List view captures: a folder with subfolders and books in List, portrait
-and landscape (two columns of rows), and a root holding only folders
-(one-line rows), Select ticks, a pressed row and the sort menu with its View row.
+and landscape (two columns of rows), and a root holding only folders, Select
+ticks, a pressed row and the browse panel, where List is chosen.
 Then progress bars: books of clearly different lengths, unread, being read and
 finished, in Tiles and List, Solid and Dotted, same width and by length, on a
 Paperwhite and a 167 dpi Kindle, with Settings → Library and its Progress bars page.
@@ -13,7 +13,7 @@ import json
 import shutil
 
 import sim
-from sim import library_button_center, library_sort_center, menu_point
+from sim import library_button_center
 
 OUT = sim.out_dir('list-view')
 SIZE = (1272, 1696)
@@ -115,7 +115,7 @@ def progress_captures():
                     progress_capture(base, device, view, style, by_length)
         # A pressed row (Long Thaw, the fourth): paper dots, Solid's read part alone.
         w, h, dpi = sim.DEVICES[device]
-        row = (w // 2, sim.mm(13.0, dpi) + sim.mm(16.1, dpi) + sim.mm(11.0, dpi) * 3 + sim.mm(11.0, dpi) // 2)
+        row = sim.list_row_center((w, h), dpi, 3)
         for style in ('solid', 'dotted'):
             progress_capture(base, device, 'list', style, True, row)
         for page in ('library', 'progress-bars'):
@@ -130,14 +130,13 @@ if __name__ == '__main__':
     capture('portrait-folder', 'portrait', novels)
     capture('landscape-folder', 'landscape', novels)
     capture('portrait-root', 'portrait', OUT / 'Library')
-    # Select from the first row's (Novellas') menu, and a pressed row.
-    row = (SIZE[0] // 2, sim.mm(13.0, DPI) + sim.mm(16.1, DPI) + sim.mm(11.0, DPI) // 2)
-    select = menu_point(SIZE, DPI, row, 9, 4)
+    # Select from the first row's (Novellas') panel, and a pressed row.
+    row, third = (sim.list_row_center(SIZE, DPI, i) for i in (0, 2))
+    select = sim.held_tile(SIZE, DPI, 'Select', sim.FOLDER_ACTIONS)
     capture('portrait-selected', 'portrait', novels, [*sim.hold(row), *sim.tap(select)])
-    capture('portrait-pressed', 'portrait', novels, ['--press', f'{row[0]},{row[1] + sim.mm(22.0, DPI)}'])
-    # The sort menu, with View at the bottom.
-    capture('portrait-sort-menu', 'portrait', OUT / 'Library', sim.tap(library_sort_center(SIZE, DPI)))
-    capture('small-sort-menu', 'portrait', OUT / 'Library', sim.tap(library_sort_center((600, 800), 167)),
+    capture('portrait-pressed', 'portrait', novels, ['--press', f'{third[0]},{third[1]}'])
+    capture('portrait-browse-panel', 'portrait', OUT / 'Library', sim.tap(sim.library_title_center(SIZE, DPI)))
+    capture('small-browse-panel', 'portrait', OUT / 'Library', sim.tap(sim.library_title_center((600, 800), 167)),
             size=(600, 800), dpi=167)
     progress_captures()
     print('captured', sorted(p.name for p in OUT.glob('*.png')))

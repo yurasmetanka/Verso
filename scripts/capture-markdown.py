@@ -28,8 +28,8 @@ def main():
     open_library = sim.tap(sim.library_button_center(s.size, s.dpi))
     # Library defaults to Title sort, so cell (0, 0) is rich.md ("Field Notes on E-Ink Typography").
     cell0 = sim.grid_cell_center(s.size, s.dpi, 0, 0)
-    details = sim.menu_point(s.size, s.dpi, cell0, 7, 1)
-    synopsis = sim.menu_point(s.size, s.dpi, cell0, 7, 2)
+    actions = ('Details', 'Synopsis', *sim.BOOK_ACTIONS[1:])
+    details, synopsis = (sim.held_tile(s.size, s.dpi, name, actions) for name in actions[:2])
 
     state = sim.state(OUT / 'state-library', books)
     sim.run(OUT / 'library.png', open_library, state, books, device='pw6', quiet=False)

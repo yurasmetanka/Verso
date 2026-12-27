@@ -1,4 +1,6 @@
-//! Selection belongs to one browsing list; only the page may change.
+//! Selection belongs to one browsing list; only the page may change. Its
+//! controls take the strip's place in Library's bottom bar, and the top bar's
+//! in Search.
 use super::*;
 use crate::i18n::L10n;
 use crate::ui::theme::{INK_FILL, PAPER};
@@ -13,6 +15,8 @@ pub(super) fn badge_rect(front: Rect, t: &Theme) -> Rect {
 
 pub(super) struct Selection {
     pub(super) items: HashSet<Target>,
+    /// Where the controls are, buttons and count.
+    area: Rect,
     count: Rect,
     pub(super) all: Button,
     pub(super) delete: Button,
@@ -30,78 +34,90 @@ impl Selection {
         (self.carrying, self.items.len(), buttons.map(Button::is_pressed))
     }
     #[cfg(test)]
-    pub(super) fn new_for_test(t: &Theme, screen: Rect, l10n: L10n) -> Self {
-        Self::new(t, screen, Target::Book("0".into()), l10n)
+    pub(super) fn new_for_test(t: &Theme, area: Rect, l10n: L10n) -> Self {
+        let mut selection = Self::new(Target::Book("0".into()), l10n);
+        selection.place(area, t);
+        selection
     }
-    fn new(t: &Theme, screen: Rect, target: Target, l10n: L10n) -> Self {
-        let narrow = screen.w < t.mm(100.0);
-        let gap = t.mm(if narrow { 1.4 } else { 1.7 });
-        let width = screen.w - 2 * t.margin;
-        // Proportional button widths matching the Paperwhite mockup while keeping
-        // every label untruncated on 6" panels alongside the selection count.
-        let (all_w, move_w, del_w, cancel_w) = (t.mm(17.5), t.mm(13.5), t.mm(17.5), t.mm(18.0));
-        let buttons_total = all_w + move_w + del_w + cancel_w + 3 * gap;
-        let max_buttons = (width - t.mm(10.5)).max(1);
-        let scale = |w: i32| if buttons_total > max_buttons { w * max_buttons / buttons_total } else { w };
-        let (all_w, move_w, del_w, cancel_w) = (scale(all_w), scale(move_w), scale(del_w), scale(cancel_w));
-        let button_h = t.mm(8.5).min(t.button_h);
-        let y = (t.top_bar - button_h) / 2;
-        let mut cancel = Button::new(l10n.t("common-cancel"), ButtonKind::Secondary);
-        cancel.place(Rect::new(screen.right() - t.margin - cancel_w, y, cancel_w, button_h), t);
-        let mut delete = Button::new(l10n.t("library-action-delete"), ButtonKind::Secondary);
-        delete.place(Rect::new(cancel.rect().x - gap - del_w, y, del_w, button_h), t);
-        let mut move_items = Button::new(l10n.t("library-action-move"), ButtonKind::Secondary);
-        move_items.place(Rect::new(delete.rect().x - gap - move_w, y, move_w, button_h), t);
-        let mut paste = Button::new(l10n.t("library-action-paste"), ButtonKind::Primary);
-        paste.place(Rect::new(cancel.rect().x - gap - cancel_w, y, cancel_w, button_h), t);
-        let mut all = Button::new(l10n.t("library-action-select-all"), ButtonKind::Secondary);
-        all.place(Rect::new(move_items.rect().x - gap - all_w, y, all_w, button_h), t);
+    fn new(target: Target, l10n: L10n) -> Self {
+        let button = |key: &str, kind| Button::new(l10n.t(key), kind);
         Self {
             items: HashSet::from([target]),
-            count: Rect::new(t.margin, 0, all.rect().x - t.margin - gap, t.top_bar),
-            all,
-            delete,
-            move_items,
-            paste,
+            area: Rect::default(),
+            count: Rect::default(),
+            all: button("library-action-select-all", ButtonKind::Secondary),
+            delete: button("library-action-delete", ButtonKind::Secondary),
+            move_items: button("library-action-move", ButtonKind::Secondary),
+            paste: button("library-action-paste", ButtonKind::Primary),
             carrying: false,
-            cancel,
+            cancel: button("common-cancel", ButtonKind::Secondary),
             can_move: true,
         }
     }
-    /// Drops Move; Select all takes its place.
-    fn without_move(&mut self, t: &Theme) {
-        self.can_move = false;
-        let all = self.all.rect();
-        let shift = self.move_items.rect().right() - all.right();
-        self.all.place(Rect { x: all.x + shift, ..all }, t);
-        self.count.w += shift;
+    /// Lays the controls out in `area`, the count at its left. The buttons
+    /// shrink alike where they leave the count no room.
+    pub(super) fn place(&mut self, area: Rect, t: &Theme) {
+        let gap = t.mm(if area.w < t.mm(90.0) { 1.4 } else { 1.7 });
+        let mut widths = vec![t.mm(18.0)];
+        if self.carrying {
+            widths.push(t.mm(18.0));
+        } else {
+            widths.push(t.mm(17.5));
+            if self.can_move {
+                widths.push(t.mm(13.5));
+            }
+            widths.push(t.mm(17.5));
+        }
+        let total = widths.iter().sum::<i32>() + (widths.len() as i32 - 1) * gap;
+        let most = (area.w - t.mm(10.5)).max(1);
+        let h = t.mm(8.5).min(area.h);
+        let y = area.y + (area.h - h) / 2;
+        let mut right = area.right();
+        let mut places = widths.into_iter().map(|w| {
+            let w = if total > most { w * most / total } else { w };
+            right -= w + gap;
+            Rect::new(right + gap, y, w, h)
+        });
+        let mut put = |button: &mut Button| button.place(places.next().unwrap_or_default(), t);
+        put(&mut self.cancel);
+        if self.carrying {
+            put(&mut self.paste);
+        } else {
+            put(&mut self.delete);
+            if self.can_move {
+                put(&mut self.move_items);
+            }
+            put(&mut self.all);
+        }
+        self.count = Rect { w: (right - area.x).max(0), ..area };
+        self.area = area;
     }
-    pub(super) fn draw(&mut self, cx: &mut DrawCx) {
+    /// `reason` says why nothing can be pasted here, under the count.
+    pub(super) fn draw(&mut self, cx: &mut DrawCx, reason: Option<&str>) {
         self.delete.enabled = !self.items.is_empty();
         self.move_items.enabled = !self.items.is_empty();
+        let t = cx.theme;
         let label = if self.carrying {
             let items = counted(self.items.len(), CountNoun::Item, cx.l10n);
             cx.l10n.fmt("library-selection-moving", &[("items", items.into())])
         } else {
             cx.l10n.count("library-selection-count", self.items.len())
         };
-        let count = if self.carrying {
-            Rect { w: self.paste.rect().x - self.count.x - cx.theme.mm(2.0), ..self.count }
-        } else {
-            self.count
-        };
-        let style = if cx.text.width(&label, cx.theme.heading) <= count.w as f32 {
-            cx.theme.heading
-        } else if cx.text.width(&label, cx.theme.button) <= count.w as f32 {
-            cx.theme.button
-        } else {
-            cx.theme.caption
-        };
-        if !self.carrying && cx.text.width(&label, style) > count.w as f32 {
-            let stacked = format!("{}\n{}", self.items.len(), cx.l10n.t("library-selection-word"));
-            cx.paragraph(&stacked, style, count.inset_xy(0, cx.theme.mm(2.0)), HAlign::Left);
-        } else {
+        let count = self.count;
+        let fits = |cx: &mut DrawCx, style| cx.text.width(&label, style) <= count.w as f32;
+        let style = [t.heading, t.button, t.caption].into_iter().find(|&s| fits(cx, s));
+        if let Some(reason) = reason {
+            // Two lines, centred together.
+            let (top, bottom) = count.split_top(count.h / 2);
+            let small = if cx.text.width(reason, t.small) <= count.w as f32 { t.small } else { t.caption };
+            let (up, line) = (t.mm(0.4), t.mm(3.8));
+            cx.line(&label, style.unwrap_or(t.caption), top.split_bottom(t.mm(4.6)).0.moved(0, up), HAlign::Left);
+            cx.line(reason, small.gray(INK2), bottom.split_top(line).0.moved(0, up), HAlign::Left);
+        } else if let Some(style) = style.or(self.carrying.then_some(t.caption)) {
             cx.line(&label, style, count, HAlign::Left);
+        } else {
+            let stacked = format!("{}\n{}", self.items.len(), cx.l10n.t("library-selection-word"));
+            cx.paragraph(&stacked, t.caption, count.center_box(count.w, t.mm(7.0)), HAlign::Left);
         }
         if self.carrying {
             self.paste.draw(cx);
@@ -157,13 +173,23 @@ impl Books {
             search.field.focused = false;
             search.keyboard.visible = false;
         }
-        let mut selection = Selection::new(cx.theme, self.screen, target, cx.l10n);
-        if self.search.is_none() && self.in_groups() {
-            selection.without_move(cx.theme);
-        }
+        let mut selection = Selection::new(target, cx.l10n);
+        selection.can_move = self.can_move();
         self.selection = Some(selection);
-        self.update_header_rect(cx.theme);
+        self.place_controls(cx.theme);
         cx.refresh(self.screen, RefreshMode::Ui);
+    }
+    /// The controls' place: in Library the bar's upper row, which
+    /// `place_frame` set, clear of its round corners.
+    pub(super) fn place_selection(&mut self, t: &Theme) {
+        let area = if self.search.is_some() {
+            self.screen.split_top(t.top_bar).0.inset_xy(t.margin, 0)
+        } else {
+            self.frame.strip.inset_xy(t.mm(1.2), 0)
+        };
+        if let Some(selection) = &mut self.selection {
+            selection.place(area, t);
+        }
     }
     pub(super) fn end_selection(&mut self, cx: &mut EventCx) {
         // Never drop a paste midway: its finished moves must reach the index
@@ -174,7 +200,7 @@ impl Books {
         }
         self.carry = None;
         if self.selection.take().is_some() {
-            self.update_header_rect(cx.theme);
+            self.place_controls(cx.theme);
             cx.refresh(self.screen, RefreshMode::Ui);
         }
     }
@@ -229,8 +255,9 @@ impl Books {
             selection.paste.enabled = paste_enabled;
             if selection.paste.on_gesture(g) {
                 self.start_paste(cx);
+                return true;
             }
-            return g.pos().y < cx.theme.top_bar;
+            return selection.area.contains(g.pos());
         }
         selection.move_items.enabled = !selection.items.is_empty();
         if selection.can_move && selection.move_items.on_gesture(g) {
@@ -248,8 +275,8 @@ impl Books {
             self.ask_delete_selection(cx);
             return true;
         }
-        // Hidden ordinary header buttons must never receive this touch.
-        g.pos().y < cx.theme.top_bar
+        // What the controls hide must never receive this touch.
+        self.selection.as_ref().is_some_and(|s| s.area.contains(g.pos()))
     }
     fn selected_targets(&self) -> Vec<Target> {
         // Use list order, not hash order, for reproducible deletion and reports.
@@ -315,7 +342,7 @@ impl Books {
             let changes = self.library.change_paths(result.changes);
             self.apply_changes(changes, cx);
         } else {
-            self.update_header_rect(cx.theme);
+            self.place_controls(cx.theme);
             cx.refresh(self.screen, RefreshMode::Clean);
         }
         let sidecars = result.sidecar_errors.len();

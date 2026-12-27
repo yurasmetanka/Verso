@@ -2586,7 +2586,6 @@ book-stats-heading = Okuma istatistikleri
 book-stats-pace = Okuma hızı: dakikada { $pace } kelime
 book-stats-pages-read = Okunan sayfa: { $pages }
 book-stats-time-read = Okuma süresi: { $duration }
-book-status-did-not-finish = Yarım bırakıldı
 book-status-finished = Bitti
 book-status-new = Yeni
 book-status-rereading = yeniden okunuyor %{ $percent }
@@ -2608,28 +2607,13 @@ home-update-action = Güncelle
 home-update-available = Verso { $version } kullanılabilir
 home-update-from-file = Dosyadan Verso { $version }
 library-action-delete = Sil
-library-action-delete-dots = Sil…
 library-action-details = Ayrıntılar
-library-action-folder-details = Ayrıntılar
-library-action-mark-all-finished = Tümünü bitti olarak işaretle
-library-action-mark-all-unfinished = Tümünü bitmemiş olarak işaretle
-library-action-mark-dnf = Yarım bırakıldı olarak işaretle
-library-action-mark-finished = Bitti olarak işaretle
-library-action-mark-unfinished = Bitmemiş olarak işaretle
 library-action-move = Taşı
-library-action-new-folder = Yeni klasör…
 library-action-open = Aç
 library-action-paste = Yapıştır
-library-action-pin = Ana sayfaya sabitle
-library-action-remove-home = Ana sayfadan kaldır
-library-action-rename = Yeniden adlandır…
-library-action-search-folder = Bu klasörde ara
-library-action-search-group = Bu grupta ara
 library-action-select = Seç
 library-action-select-all = Tümü
 library-action-synopsis = Özet
-library-action-unpin = Ana sayfadan sabitlemeyi kaldır
-library-add-books-hint = Kitap ekleyin, sonra Yenile’ye dokunun.
 library-clash-apply-all = Kalanlara uygula
 library-clash-book = “{ $name }” ya da onun KOReader verisi burada zaten var.
 library-clash-file = “{ $name }” burada zaten var.
@@ -2681,18 +2665,15 @@ library-deleting = Siliniyor…
 library-deleting-items = { $items } siliniyor…
 library-deletion-incomplete-title = Silme tamamlanmadı
 library-empty = Boş
-library-empty-books = Henüz kitap yok
 library-empty-folder = Bu klasör boş
 library-empty-genres = Tür yok. Türler kitapların kendi etiketlerinden gelir: EPUB konuları, calibre etiketleri, Markdown etiketleri.
 library-empty-group = Bu grup boş
 library-empty-series = Seri yok. Seriler EPUB, FB2 ve calibre meta verilerinden gelir.
 library-finding-books = Kitaplar bulunuyor
-library-finding-books-ellipsis = Kitaplar bulunuyor…
 library-folder-books-including-subfolders = { $books }, alt klasörler dahil
 library-folder-created = Klasör oluşturuldu
 library-folder-details-title = Klasör ayrıntıları
 library-folder-name-placeholder = Klasör adı
-library-folder-path = Klasör yolu
 library-folder-renamed = Klasörün adı değiştirildi
 library-go-to-page = Sayfaya git
 library-loading-states = Okuma durumları yükleniyor…
@@ -2722,7 +2703,6 @@ library-mark-group-unfinished-body =
     }
 library-mark-group-unfinished-title = Tümü bitmemiş olarak işaretlensin mi?
 library-mark-group-unfinished-unknown-body = “{ $name }” içindeki kitaplar bitmemiş olarak işaretlensin mi? Kaldıkları yere döner.
-library-marked-dnf = Yarım bırakıldı olarak işaretlendi
 library-marked-finished = Bitti olarak işaretlendi
 library-marked-group-finished = “{ $name }” içindeki { $books } bitti olarak işaretlendi
 library-marked-group-partial = Kitap durumu kaydedilemedi: { $error }. { $books } işaretlendi.
@@ -2733,11 +2713,6 @@ library-missing-folders-line1 =
     { $count ->
         [1] Verso “{ $paths }” kitaplık klasörünü bulamıyor. Adı değiştirilmiş, taşınmış ya da silinmiş olabilir.
        *[other] Verso “{ $paths }” kitaplık klasörlerini bulamıyor. Adları değiştirilmiş, taşınmış ya da silinmiş olabilir.
-    }
-library-missing-folders-line2 =
-    { $count ->
-        [1] Klasörü yeniden seçin, ya da geri geldiyse Yenile’ye dokunun.
-       *[other] Klasörleri yeniden seçin, ya da geri geldilerse Yenile’ye dokunun.
     }
 library-move-cancelled =
     { $skipped ->
@@ -2757,7 +2732,6 @@ library-moved-items =
        *[other] { $items } taşındı · { $skipped } atlandı
     }
 library-new-folder-title = Yeni klasör
-library-no-books-found-in = { $paths } içinde kitap bulunamadı.
 library-no-books-short = Kitap yok
 library-open-book-removed = Kitap kaldırıldı
 library-open-state-unreadable = Bu kitabın kayıtlı konumu okunamadı. Birazdan yeniden deneyin.
@@ -2769,9 +2743,9 @@ library-paste-or-cancel-first = Önce yapıştırın ya da iptal edin
 library-pin-limit = En fazla { $max } kitap sabitlenebilir. Önce birinin sabitlemesini kaldırın.
 library-pinned = Ana sayfaya sabitlendi
 library-removed-from-home = Ana sayfadan kaldırıldı
+library-rename = Adlandır
 library-rename-button = Yeniden adlandır
 library-rename-folder-title = Klasörü yeniden adlandır
-library-row-dnf = Yarım
 library-save-choices-error = Sıralama ve görünüm kaydedilemedi: { $error }
 library-save-nav-error = Kitaplık gezinmesi kaydedilemedi: { $error }
 library-save-status-error = Kitap durumu kaydedilemedi: { $error }

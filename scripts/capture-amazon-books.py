@@ -84,6 +84,6 @@ if __name__ == '__main__':
     capture('folder', open_library, folder)
     capture('folder-list', open_library, folder, {'library_view': 'list'})
     capture('menu', [*open_library, *sim.hold(first)], folder)
-    capture('details', [*open_library, *sim.hold(first), *sim.tap(sim.menu_point(SIZE, DPI, first, 2, 1))], folder)
+    capture('details', [*open_library, *sim.hold(first), *sim.tap(sim.held_tile(SIZE, DPI, 'Details', ['Details']))], folder)
     capture('tap-old-launcher', [*open_library, *sim.tap(first)], folder)
     capture('series', open_library, {'library-navigation.json': {'browse': 'series'}})

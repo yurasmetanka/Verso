@@ -13,10 +13,7 @@ fn selection_across_pages_and_ending_rules() -> anyhow::Result<()> {
         books.navigate(Some("/books/Fiction/Nested".into()), cx);
         let first = Target::Book(books.shown_book(0).unwrap().id.clone());
         books.open_menu(books.shown_book(0).unwrap().id.clone(), Point::new(190, 650), &t);
-        let menu = &books.menu().unwrap();
-        let row = menu.items.iter().position(|(_, label)| label == "Select").unwrap();
-        let p = Point::new(menu.rect().center().x, menu.rect().y + t.mm(1.0) + row as i32 * t.row + t.row / 2);
-        tap(&mut books, p, cx);
+        books.tap_menu("Select", cx);
         assert!(books.selection.as_ref().unwrap().items.contains(&first));
         let all = books.selection.as_ref().unwrap().all.rect().center();
         tap(&mut books, all, cx);
@@ -36,11 +33,6 @@ fn selection_across_pages_and_ending_rules() -> anyhow::Result<()> {
         books.start_selection(Target::Folder("/books".into()), cx);
         assert!(books.selection.is_none(), "library roots cannot be selected");
         books.navigate(Some("/books".into()), cx);
-        books.start_selection(Target::Book("20".into()), cx);
-        let p = books.back.rect().center();
-        tap(&mut books, p, cx);
-        assert!(books.selection.is_none());
-        assert_eq!(books.navigation.folder, Some("/books".into()), "Back cancels before navigating");
         books.start_selection(Target::Book("20".into()), cx);
         books.navigate(Some("/books/Fiction/Nested".into()), cx);
         assert!(books.selection.is_none());
@@ -76,10 +68,7 @@ fn selection_across_pages_and_ending_rules() -> anyhow::Result<()> {
         assert!(books.folders.contains(&nested));
         books.roots.push(nested.join("Deep"));
         books.open_folder_menu(nested.clone(), Point::new(190, 650), &t);
-        let menu = &books.menu().unwrap();
-        let row = menu.items.iter().position(|(_, label)| label == "Select").unwrap();
-        let p = Point::new(menu.rect().center().x, menu.rect().y + t.mm(1.0) + row as i32 * t.row + t.row / 2);
-        tap(&mut books, p, cx);
+        books.tap_menu("Select", cx);
         assert!(books.menu().is_some() && books.selection.is_none(), "Select is disabled");
         books.overlay = None;
         books.start_selection(Target::Folder(nested.clone()), cx);
@@ -167,7 +156,7 @@ fn selection_ticks_refresh_in_grayscale_without_covering_the_cover() -> anyhow::
 }
 
 #[test]
-fn multi_select_hides_new_folder_and_keeps_header_and_pager() -> anyhow::Result<()> {
+fn selection_controls_take_the_strips_place_and_nothing_else_moves() -> anyhow::Result<()> {
     let (store, root) = collection_fixture("multi-select-header")?;
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
@@ -175,38 +164,34 @@ fn multi_select_hides_new_folder_and_keeps_header_and_pager() -> anyhow::Result<
     books.scanning = false;
     with_cx(&t, screen, |cx| {
         books.navigate(Some("/books/Fiction/Nested".into()), cx);
-        assert!(books.show_new_folder() && books.pager.visible());
-        let normal_path = books.path_rect;
-        let new_folder_pt = books.new_folder.rect().center();
+        let normal = (books.grid.rect(), books.frame.strip, books.back_button());
 
-        // Entering multi-select hides New folder and expands the folder title slot.
+        // The controls take the strip's place and Back's; the title opens nothing.
         books.start_selection(Target::Book(books.shown_book(0).unwrap().id.clone()), cx);
-        assert!(!books.show_new_folder());
-        assert!(books.path_rect.w > normal_path.w, "hiding New folder expands title width");
-        assert!(books.path_rect.right() <= books.pager.rect().x);
-        assert_eq!(books.library_subtitle(), "20 books");
+        assert_eq!(books.grid.rect(), normal.0, "covers stay in place");
+        assert!(books.frame.back.is_none());
+        let selection = books.selection.as_ref().unwrap();
+        for button in [&selection.all, &selection.move_items, &selection.delete, &selection.cancel] {
+            assert!(books.frame.strip.contains_rect(&button.rect()));
+        }
+        let head = books.frame.head.rect();
+        tap(&mut books, Point::new(head.x + 5, head.center().y), cx);
+        assert!(books.overlay.is_none() && books.selection.is_some());
 
-        // Tapping where New folder used to be does not open NameSheet.
-        // The wider title has taken the place: its path opens.
-        tap(&mut books, new_folder_pt, cx);
-        assert!(matches!(books.overlay, Some(Overlay::Details(_))));
-        books.overlay = None;
-
-        // Compact pager stays active for cross-page selection.
-        let next = books.pager.rect().split_right(t.target).0.center();
+        // The page buttons stay for selecting across pages.
+        let next = books.next_button(&t);
         tap(&mut books, next, cx);
         assert_eq!(books.pager.page, 1);
         let p = books.grid.cells()[0].1.center();
         tap(&mut books, p, cx);
         assert_eq!(books.selection.as_ref().unwrap().items.len(), 2);
 
-        // Back arrow cancels multi-select first without leaving the folder, restoring New folder.
-        let back = books.back.rect().center();
-        tap(&mut books, back, cx);
+        // Cancel brings them back without leaving the folder.
+        let cancel = books.selection.as_ref().unwrap().cancel.rect().center();
+        tap(&mut books, cancel, cx);
         assert!(books.selection.is_none());
         assert_eq!(books.navigation.folder, Some("/books/Fiction/Nested".into()));
-        assert!(books.show_new_folder());
-        assert_eq!(books.path_rect, normal_path);
+        assert_eq!((books.grid.rect(), books.frame.strip, books.back_button()), normal);
     });
     drop(books);
     std::fs::remove_dir_all(root)?;
@@ -361,12 +346,11 @@ fn mixed_selection_delete_confirms_once_and_batches_updates() -> anyhow::Result<
 /// takes it.
 fn assert_store_book_protected(books: &mut Books, id: &str, t: &Theme, cx: &mut EventCx) {
     books.open_menu(id.into(), Point::new(600, 600), t);
-    let labels: Vec<String> = books.menu().unwrap().items.iter().map(|(_, l)| l.clone()).collect();
-    books.overlay = None;
-    assert!(labels.contains(&"Open".into()), "a store book still opens: {labels:?}");
+    let labels = books.menu_labels();
     for hidden in ["Select", "Move", "Delete"] {
-        assert!(!labels.contains(&hidden.to_owned()), "{labels:?}");
+        assert!(!labels.contains(&hidden), "{labels:?}");
     }
+    books.overlay = None;
     let store = Target::Book(id.into());
     books.start_selection(store.clone(), cx);
     assert!(books.selection.is_none(), "the menu cannot select a store book");

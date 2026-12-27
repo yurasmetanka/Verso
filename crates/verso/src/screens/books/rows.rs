@@ -1,64 +1,101 @@
-//! List view: Library and Search items as rows of text in the same `Grid`,
-//! one column (two in landscape) of one row height per view. Views with
-//! books use two-line rows (title, then author · series · format tag, status at the
-//! right; book rows add their progress bar below, from `progress`); views
-//! of only folders use one-line rows that touch, like the sort menu's. No covers or previews are drawn or requested, so pages refresh
-//! with `Ui` instead of `Clean`.
-use super::cover_draw::{format_tag, library_grid_dims, library_grid_gaps};
+//! The grid Library and Search share (`library_grid`): covers with their
+//! titles, or in List rows of one height, one column of them (two in
+//! landscape). A row has a small cover, title over author · series · format
+//! tag, and at the right how far the book is read; a folder's or group's has
+//! its icon, name and count.
+use super::cover_draw::{draw_cover, format_tag, labels_h};
+use super::home::{draw_divider, draw_press};
 use super::progress::{self, Fill};
 use super::text::{CountNoun, counted, folder_name, folder_subtitle, path_tail};
 use super::{Books, Target};
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon, Weight};
+use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
 use crate::library::{self, Book, collections};
 use crate::platform::RefreshMode;
 use crate::store::LibraryView;
-use crate::ui::theme::{INK, INK_FILL, INK2, LINE, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_FILL, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Grid;
 
-/// A row with a second line: a title over author and series, or a folder's
-/// name over its count.
-const TWO_LINE_MM: f32 = 11.0;
-/// A one-line row, in views of only folders.
-const ONE_LINE_MM: f32 = 7.0;
-/// Between the two columns of rows in landscape.
-const COLUMN_GAP_MM: f32 = 6.0;
-/// Text inset from the row's sides, clear of the pressed row's edge.
-const PAD_MM: f32 = 1.5;
-/// Room at the row's left for the selection tick.
-const TICK_MM: f32 = 7.0;
+/// A cover's width where there is room for it: 222 px at 300 dpi.
+const COVER_W_MM: f32 = 18.8;
+/// Between covers, at least, and between their rows.
+const COLUMN_GAP_MM: f32 = 3.05;
+const ROW_GAP_MM: f32 = 1.02;
+/// A list row's cover.
+const ROW_COVER_MM: f32 = 10.67;
+/// Between a row's cover and its text.
+const ROW_GAP_X_MM: f32 = 2.71;
+/// The right end of a book's row: the percentage and its bar.
+const STATUS_W_MM: f32 = 16.93;
+/// Between the percentage and its bar.
+const STATUS_GAP_MM: f32 = 0.6;
 
-/// Library and Search's grid of `count` items in `area`: cover tiles, or
-/// rows of one height for the view in List. Shared by `refresh` and Home's
-/// off-thread warm-up, so a warmed page is the page `refresh` shows.
-pub(super) fn library_grid(
-    screen: Rect,
-    area: Rect,
-    count: usize,
-    view: LibraryView,
-    one_line: bool,
-    t: &Theme,
-) -> Grid {
+/// Where Library's grid goes. The bottom bar's upper row keeps its room even
+/// when it is hidden, so a page holds the same books either way.
+pub(super) fn library_area(screen: Rect, t: &Theme) -> Rect {
+    let s = &t.sizes;
+    let top = screen.y + s.content_y;
+    Rect::new(screen.x + s.margin_page, top, screen.w - 2 * s.margin_page, screen.bottom() - s.reading_bar_h - top)
+}
+
+/// The rows of covers that fit `h`, and a cover's width in them: smaller than
+/// `COVER_W_MM` where three rows (two in landscape) wouldn't fit otherwise.
+fn cover_rows(screen: Rect, h: i32, t: &Theme) -> (i32, i32) {
+    let (labels, gap) = (labels_h(t), t.mm(ROW_GAP_MM));
+    let w = t.mm(COVER_W_MM);
+    let least = if screen.w > screen.h { 2 } else { 3 };
+    let rows = ((h + gap) / (w * 3 / 2 + labels + gap)).max(least);
+    let cover_h = (h - (rows - 1) * gap) / rows - labels;
+    (rows, w.min(cover_h * 2 / 3).max(1))
+}
+
+/// Library and Search's grid of `count` items in `area`: covers, or rows in
+/// List. Shared by `refresh` and Home's off-thread warm-up, so a warmed page
+/// is the page `refresh` shows.
+pub(super) fn library_grid(screen: Rect, area: Rect, count: usize, view: LibraryView, t: &Theme) -> Grid {
     match view {
         LibraryView::Tiles => {
-            let (cols, rows) = library_grid_dims(screen, area.bottom(), t);
-            let (gap_x, gap_y) = library_grid_gaps(cols, t);
-            let mut grid = Grid::new(count, cols, rows);
-            grid.place(area, gap_x, gap_y);
+            // As many columns as Library has, in Search's lower area too.
+            let library = library_area(screen, t);
+            let least = t.mm(COLUMN_GAP_MM);
+            let cols = ((library.w + least) / (cover_rows(screen, library.h, t).1 + least)).max(2);
+            let (rows, w) = cover_rows(screen, area.h, t);
+            let w = w.min((area.w - (cols - 1) * least) / cols);
+            // Cells are exactly as wide as covers, so all covers on a page
+            // have one size.
+            let gap_x = (area.w - cols * w) / (cols - 1);
+            let (cell_h, gap_y) = (w * 3 / 2 + labels_h(t), t.mm(ROW_GAP_MM));
+            let mut grid = Grid::new(count, cols as usize, rows as usize);
+            let (w, h) = (cols * w + (cols - 1) * gap_x, rows * cell_h + (rows - 1) * gap_y);
+            grid.place(Rect { w, h, ..area }, gap_x, gap_y);
             grid
         }
         LibraryView::List => {
             // One column of 120+ mm rows would waste a landscape screen.
             let cols = if screen.w > screen.h { 2 } else { 1 };
-            let row_h = t.mm(if one_line { ONE_LINE_MM } else { TWO_LINE_MM });
-            let rows = (area.h / row_h).max(1);
+            // The first divider is a little above where covers start.
+            let up = t.mm(0.34);
+            let row_h = t.sizes.list_row_h;
+            let rows = ((area.h + up) / row_h).max(1);
             let mut grid = Grid::new(count, cols, rows as usize);
-            grid.place(Rect { h: rows * row_h, ..area }, t.mm(COLUMN_GAP_MM), 0);
+            grid.place(Rect { y: area.y - up, h: rows * row_h, ..area }, t.sizes.margin_page, 0);
             grid
         }
     }
+}
+
+/// The cover in a list row.
+pub(super) fn row_cover(cell: Rect, t: &Theme) -> Rect {
+    let h = t.mm(ROW_COVER_MM);
+    Rect::new(cell.x, cell.y + (cell.h - h) / 2, h * 2 / 3, h)
+}
+
+/// The square behind a folder's icon in a list row, as wide as covers are.
+pub(super) fn row_icon(cell: Rect, t: &Theme) -> Rect {
+    let cover = row_cover(cell, t);
+    cover.center_box(cover.w, cover.w)
 }
 
 /// A book row's second line: author, series and number, then the format
@@ -91,175 +128,111 @@ fn author_series(book: &Book, l10n: L10n) -> String {
     if authors.is_empty() { series_part } else { format!("{} · {series_part}", crate::gfx::isolate_bidi(authors)) }
 }
 
-/// The strip a book row keeps clear at its right for the widest status, so
-/// bars by length compare across rows whatever their percent says.
-pub(super) fn status_width(cx: &mut DrawCx) -> i32 {
-    let t = cx.theme;
-    (cx.text.width("100%", t.small).ceil() as i32 + 1).max(t.icon_small)
-}
-
 impl Books {
     /// Library and Search show rows (Home always shows covers).
     pub(super) fn list(&self) -> bool {
         self.view == LibraryView::List && !self.is_home()
     }
 
-    /// The view holds only folders: one-line rows.
-    pub(super) fn folders_only(&self) -> bool {
-        self.books.is_empty() && (!self.folders.is_empty() || !self.tiles.is_empty())
-    }
-
-    /// Item `i` as a row in `cell`: a hairline below, inverted while pressed,
-    /// the selection tick at the left. `status` is `status_width`, measured
-    /// once per draw.
-    pub(super) fn draw_row(&self, cx: &mut DrawCx, i: usize, cell: Rect, status: i32) {
+    /// Item `i` as a row in `cell`, with a line above it. A pressed book's
+    /// cover gets an outline, as in the grid; a folder's icon turns black.
+    pub(super) fn draw_row(&mut self, cx: &mut DrawCx, i: usize, cell: Rect) {
         let t = cx.theme;
+        draw_divider(cx, cell);
         let pressed = self.grid.pressed() == Some(i);
-        let (fg, sub) = if pressed {
-            cx.fill(cell, INK_FILL);
-            cx.hint(cell, RefreshMode::Fast);
-            (PAPER, PAPER)
-        } else {
-            cx.hline(cell.bottom() - t.hairline, cell.x, cell.right(), t.hairline, LINE);
-            (INK, INK2)
-        };
-        let ticked = self.selection.as_ref().is_some_and(|s| !s.carrying);
-        let left = cell.x + t.mm(if ticked { TICK_MM } else { PAD_MM });
-        let inner = Rect::new(left, cell.y, (cell.right() - t.mm(PAD_MM) - left).max(0), cell.h);
-        let one_line = self.folders_only();
-        // Targets are built only while selecting, the only time ticks draw.
-        let selecting = self.selection.is_some();
+        let cover = row_cover(cell, t);
+        let x = cover.right() + t.mm(ROW_GAP_X_MM);
+        let text = Rect { x, w: cell.right() - x, ..cell };
         let target = if let Some(path) = self.folders.get(i) {
-            let parent_line = self.shared_names.contains(&collections::name(path));
-            self.draw_folder_row(cx, path, inner, one_line, parent_line, fg, sub);
-            selecting.then(|| Target::Folder(path.clone()))
+            let Some(folder) = self.collections.folders.get(path) else { return };
+            let mut line = folder_subtitle(folder, cx.l10n);
+            if self.shared_names.contains(&collections::name(path)) {
+                // Two roots with one name: the parent tells them apart.
+                let parent = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
+                let used = cx.text.width(&format!("{line} · "), t.text.detail.style).ceil() as i32;
+                let parent = path_tail(cx.text, &parent, t.text.detail.style, (text.w - used).max(0));
+                line = format!("{line} · {parent}");
+            }
+            draw_named_row(cx, &folder_name(path, cx.l10n), &line, cell, text, pressed);
+            Target::Folder(path.clone())
         } else if let Some(tile) = self.tile(i) {
             // Groups aren't selected: no tick.
             let count = counted(tile.books.len(), CountNoun::Book, cx.l10n);
-            self.draw_named_row(cx, &tile.name, &count, inner, one_line, fg, sub);
+            draw_named_row(cx, &tile.name, &count, cell, text, pressed);
             return;
-        } else if let Some(book) = self.grid_book(i) {
-            self.draw_book_row(cx, book, inner, pressed, status, fg, sub);
+        } else if let Some(book) = i.checked_sub(self.lead()).and_then(|i| self.books.get(&self.index.books, i)) {
+            draw_cover(cx, book, cover, &self.store, &mut self.thumbnails, None);
+            if self.selection.is_none() || pressed {
+                draw_press(cx, cover, pressed);
+            }
+            self.draw_book_row(cx, book, text);
             // Store books take no tick (see `draw_tick`).
-            (selecting && !crate::library::format::is_store_book(&book.path)).then(|| Target::Book(book.id.clone()))
+            if library::format::is_store_book(&book.path) {
+                return;
+            }
+            Target::Book(book.id.clone())
         } else {
             return;
         };
-        let Some(target) = target else { return };
-        // The tick's badge sits in the row's left, centred on it.
-        let size = t.mm(4.4);
-        let front = Rect::new(cell.x + t.mm(PAD_MM) - t.mm(1.0), cell.center().y - size / 2 - t.mm(1.0), size, size);
-        self.draw_tick(cx, target, cell, front);
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn draw_folder_row(
-        &self,
-        cx: &mut DrawCx,
-        path: &std::path::Path,
-        r: Rect,
-        one_line: bool,
-        parent_line: bool,
-        fg: u8,
-        sub: u8,
-    ) {
-        let Some(folder) = self.collections.folders.get(path) else { return };
-        let name = folder_name(path, cx.l10n);
-        let (end, rest) = self.draw_named_row(cx, &name, &folder_subtitle(folder, cx.l10n), r, one_line, fg, sub);
-        // Two roots with one name: the parent tells them apart.
-        let t = cx.theme;
-        if one_line && parent_line && rest > t.mm(8.0) {
-            let context = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
-            let context = path_tail(cx.text, &context, t.caption, rest);
-            cx.line(&context, t.caption.gray(sub), Rect::new(end, r.y, rest, r.h), HAlign::Left);
+        if self.selection.is_some() {
+            self.draw_tick(cx, target, cell, cover);
         }
     }
 
-    /// A folder or group row: the folder icon, its name and count. One-line
-    /// rows return where free room after the name starts, and its width.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn draw_named_row(
-        &self,
-        cx: &mut DrawCx,
-        name: &str,
-        count: &str,
-        r: Rect,
-        one_line: bool,
-        fg: u8,
-        sub: u8,
-    ) -> (i32, i32) {
-        let t = cx.theme;
-        let icon = t.icon;
-        cx.icon(Icon::Folder, Rect::new(r.x, r.y, icon, r.h), icon, fg);
-        let x = r.x + icon + t.mm(2.5);
-        let w = (r.right() - x).max(0);
-        let name_style = t.body.weight(Weight::SemiBold).gray(fg);
-        let count_style = t.small.gray(sub);
-        if one_line {
-            let count_w = cx.text.width(count, count_style).ceil() as i32 + 1;
-            cx.line(count, count_style, Rect::new(r.right() - count_w, r.y, count_w, r.h), HAlign::Right);
-            let room = (r.right() - count_w - t.mm(3.0) - x).max(0);
-            let name_w = (cx.text.width(name, name_style).ceil() as i32 + 1).min(room);
-            cx.line(name, name_style, Rect::new(x, r.y, name_w, r.h), HAlign::Left);
-            let gap = t.mm(2.0);
-            return (x + name_w + gap, room - name_w - gap);
-        }
-        let (top, bottom) = two_lines(r, t);
-        cx.line(name, name_style, Rect { x, w, ..top }, HAlign::Left);
-        cx.line(count, count_style, Rect { x, w, ..bottom }, HAlign::Left);
-        (r.right(), 0)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn draw_book_row(&self, cx: &mut DrawCx, book: &Book, r: Rect, pressed: bool, status: i32, fg: u8, sub: u8) {
+    fn draw_book_row(&self, cx: &mut DrawCx, book: &Book, r: Rect) {
         let t = cx.theme;
         let state = self.shown_state(book);
         let state = state.as_deref();
-        // A check when finished, DNF when did not finish, the percent while reading, nothing unopened.
-        let mut right = r.right();
-        if state.is_some_and(|s| s.done()) {
-            let size = t.icon_small;
-            cx.icon(Icon::Check, Rect::new(r.right() - size, r.y, size, r.h), size, fg);
-            right -= size + t.mm(3.0);
-        } else if state.is_some_and(|s| s.did_not_finish) {
-            let dnf = cx.l10n.t("library-row-dnf");
-            let style = t.small.gray(sub);
-            let w = cx.text.width(&dnf, style).ceil() as i32 + 1;
-            cx.line(&dnf, style, Rect::new(r.right() - w, r.y, w, r.h), HAlign::Right);
-            right -= w + t.mm(3.0);
-        } else if let Some(state) = state.filter(|s| !s.position.0.is_empty()) {
-            let percent = format!("{}%", state.progress.min(10000) / 100);
-            let style = t.small.gray(sub);
-            let w = cx.text.width(&percent, style).ceil() as i32 + 1;
-            cx.line(&percent, style, Rect::new(r.right() - w, r.y, w, r.h), HAlign::Right);
-            right -= w + t.mm(3.0);
+        // How far it is read, or how it ended; nothing while unopened.
+        let status = match state {
+            Some(s) if s.done() => Some(cx.l10n.t("status-finished").into_owned()),
+            Some(s) if s.did_not_finish => Some(cx.l10n.t("library-gave-up").into_owned()),
+            Some(s) if !s.position.0.is_empty() => Some(format!("{}%", s.progress.min(10000) / 100)),
+            _ => None,
+        };
+        let fill = Fill::of(state, self.progress).filter(|_| !state.is_some_and(|s| s.did_not_finish));
+        let mut w = r.w;
+        if status.is_some() || fill.is_some() {
+            let status = status.unwrap_or_default();
+            let style = t.text.detail;
+            let (gap, bar_h) = (t.mm(STATUS_GAP_MM), progress::height(t));
+            let y = r.y + (r.h - style.line - gap - bar_h) / 2;
+            let status_w = (cx.text.width(&status, style.style).ceil() as i32 + 1).max(t.mm(STATUS_W_MM));
+            let end = Rect::new(r.right() - status_w, y, status_w, style.line);
+            cx.label(&status, style, INK, end, HAlign::Right);
+            if let Some(fill) = fill {
+                let bar_w = t.mm(STATUS_W_MM);
+                let bar = Rect::new(r.right() - bar_w, end.bottom() + gap, bar_w, bar_h);
+                progress::draw(cx, bar, book.metadata.length, fill, self.progress);
+            }
+            w = end.x - t.mm(ROW_GAP_X_MM) - r.x;
         }
-        let w = (right - r.x).max(0);
-        let (top, bottom, bar) = book_lines(r, t);
-        cx.line(&book.metadata.title, t.body.weight(Weight::SemiBold).gray(fg), Rect { w, ..top }, HAlign::Left);
         let tag = format_tag(book).filter(|_| self.format_tags);
-        cx.line(&byline(book, cx.l10n, tag), t.small.gray(sub), Rect { w, ..bottom }, HAlign::Left);
-        if let Some(fill) = Fill::of(state, self.progress) {
-            let bar = Rect { w: (r.w - status - t.mm(3.0)).max(0), ..bar };
-            progress::draw(cx, bar, book.metadata.length, fill, self.progress, pressed);
-        }
+        draw_two_lines(cx, &book.metadata.title, &byline(book, cx.l10n, tag), Rect { w, ..r });
     }
 }
 
-/// A book row's title, byline and progress bar, centred together in `r`.
-/// Every book row keeps this layout, bar or not, so rows line up.
-fn book_lines(r: Rect, t: &Theme) -> (Rect, Rect, Rect) {
-    let (title_h, sub_h, gap, bar_h) = (t.mm(4.6), t.mm(3.8), t.mm(0.6), progress::height(t));
-    let y = r.y + (r.h - title_h - sub_h - gap - bar_h) / 2;
-    let bar_y = y + title_h + sub_h + gap;
-    (Rect::new(r.x, y, r.w, title_h), Rect::new(r.x, y + title_h, r.w, sub_h), Rect::new(r.x, bar_y, r.w, bar_h))
+/// A folder's or group's row: its icon, its name and `line`.
+fn draw_named_row(cx: &mut DrawCx, name: &str, line: &str, cell: Rect, text: Rect, pressed: bool) {
+    let t = cx.theme;
+    let square = row_icon(cell, t);
+    let (fill, ink) = if pressed { (INK_FILL, PAPER) } else { (BAR, INK) };
+    cx.canvas.fill_rounded_rect(square, t.sizes.radius_tile as f32, fill);
+    if pressed {
+        cx.hint(square, RefreshMode::Fast);
+    }
+    cx.icon(Icon::FolderTile, square, t.sizes.icon_small, ink);
+    draw_two_lines(cx, name, line, text);
 }
 
-/// A two-line row's title and second line, centred together in `r`.
-fn two_lines(r: Rect, t: &Theme) -> (Rect, Rect) {
-    let (title_h, sub_h) = (t.mm(4.6), t.mm(3.8));
-    let y = r.y + (r.h - title_h - sub_h) / 2;
-    (Rect::new(r.x, y, r.w, title_h), Rect::new(r.x, y + title_h, r.w, sub_h))
+/// A row's title over its second line, centred together in `r`.
+fn draw_two_lines(cx: &mut DrawCx, title: &str, line: &str, r: Rect) {
+    let t = cx.theme;
+    // A little closer than their line heights.
+    let (title_h, line_h, up) = (t.text.row_title.line, t.text.detail.line, t.mm(0.25));
+    let first = Rect { y: r.y + (r.h - title_h - line_h + up) / 2, h: title_h, ..r };
+    cx.label(title, t.text.row_title, INK, first, HAlign::Left);
+    cx.label(line, t.text.detail, INK_SOFT, Rect { y: first.bottom() - up, h: line_h, ..r }, HAlign::Left);
 }
 
 #[cfg(test)]

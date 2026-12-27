@@ -418,7 +418,7 @@ def main():
         # Prime axes: evdev can omit unchanged ABS values between sessions.
         # Verso launches on Home; tap Library in the bottom bar before opening the first book.
         home = tap(641 if landscape else 482, 1190 if landscape else 1614, 'library') + '; sleep 2; '
-        remote(f'{tap(1, 1, "prime")}; sleep 2; {home}{tap(200, 550, "open")}; sleep 5')
+        remote(f'{tap(1, 1, "prime")}; sleep 2; {home}{tap(200, 350, "open")}; sleep 5')
         wait_for(f'grep -q "page .* rendered in" {APP}/verso.log', 120)
         remote(f'{tap(*center, "seek_menu")}; sleep 1; '
                f'{tap(seek_x, 1205 if landscape else 1629, "seek")}; sleep 2; '

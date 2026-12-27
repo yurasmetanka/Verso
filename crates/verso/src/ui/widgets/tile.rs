@@ -92,6 +92,11 @@ impl Tile {
         self.rect
     }
 
+    #[cfg(test)]
+    pub fn label(&self) -> &str {
+        &self.labels[0]
+    }
+
     pub fn is_pressed(&self) -> bool {
         self.press.is_down() && !self.waiting
     }
@@ -126,8 +131,10 @@ impl Tile {
             Shape::Wide(icon) => self.draw_wide(cx, icon, ink),
             Shape::Bare(icon) => cx.icon(icon, self.rect, t.sizes.icon, ink),
             Shape::Choice => {
-                let label = first_fitting(cx.text, &self.labels, t.text.option.style, self.rect.w);
-                cx.label(label, t.text.option, ink, self.rect, HAlign::Center);
+                let (option, room) = (t.text.option, self.rect.w);
+                let label = first_fitting(cx.text, &self.labels, option.style, room);
+                let style = stacked_style(cx.text, label, option.style, room, t.sizes.gap);
+                cx.label(label, LineStyle { style, ..option }, ink, self.rect, HAlign::Center);
             }
         }
     }
@@ -167,7 +174,7 @@ pub(super) fn draw_stacked(
     cx.label(label, style, ink, line, HAlign::Center);
 }
 
-/// `style` for a stacked label: smaller, down to 80%, where a translation has
+/// `style` for a label alone on its line: smaller, down to 80%, where a translation has
 /// no form that fits (French "Marque-page").
 pub fn stacked_style(text: &mut TextRenderer, label: &str, style: TextStyle, room: i32, gap: i32) -> TextStyle {
     if text.width(label, style) <= room as f32 { style } else { shrink_to(text, label, style, room - gap, 0.8) }
