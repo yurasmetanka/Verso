@@ -30,7 +30,7 @@ use crate::ui::widget::DrawCx;
 pub struct Mark {
     /// Where it starts, as a fraction of the book.
     pub at: f32,
-    /// Its contents level: a part's is lower than its chapters'.
+    /// Its contents level, from 1: a part's is lower than its chapters'.
     pub level: usize,
 }
 

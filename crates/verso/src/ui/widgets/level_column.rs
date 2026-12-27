@@ -144,13 +144,16 @@ impl LevelColumn {
         let line_x = self.rect.x + t.mm(1.35);
         self.draw_line(cx, line_x);
         for part in PARTS {
-            // Centred in the room beside the line; a press fills only that,
-            // from the next refresh tile on, so the gray line stays out of its
-            // black and white refresh.
+            // Centred in the room beside the line; a press fills only that.
             let cell = self.cell(part).split_right(self.rect.w - s.gap).0;
             let pressed = self.held == Some(part);
             if pressed {
-                let left = (line_x + 2 * s.bar_line).max((line_x + s.bar_line + TILE - 1) / TILE * TILE);
+                let mut left = line_x + 2 * s.bar_line;
+                if part != LevelEvent::Auto {
+                    // The line moves meanwhile: start past its last refresh
+                    // tile, or its gray turns black or white with the button.
+                    left = left.max((line_x + s.bar_line + TILE - 1) / TILE * TILE);
+                }
                 let fill = cell.split_right(self.rect.right() - left).0;
                 cx.canvas.fill_rounded_rect(fill, s.radius_tile as f32, INK_FILL);
                 cx.hint(fill, RefreshMode::Fast);
