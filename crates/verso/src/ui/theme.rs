@@ -106,6 +106,12 @@ pub struct TextStyles {
     pub book_title: LineStyle,
     /// 11.5 pt Literata: page titles.
     pub page_title: LineStyle,
+    /// 13 pt Literata, in Regular: the sentence that opens a page of Stats,
+    /// with what matters in SemiBold.
+    pub sentence: LineStyle,
+    /// 31.7 and 13.2 pt Literata: a page's one large number, and its unit.
+    pub total: LineStyle,
+    pub total_unit: LineStyle,
     /// Light and warmth numbers, in Literata: 15.4, 11 and 9.6 pt.
     pub level_large: LineStyle,
     pub level: LineStyle,
@@ -220,6 +226,9 @@ impl Theme {
             text: TextStyles {
                 book_title: serif(14.4, 17.3),
                 page_title: serif(11.5, 15.4),
+                sentence: text(13.0, 17.3, Weight::Regular, Family::Serif),
+                total: serif(31.7, 31.7),
+                total_unit: serif(13.2, 13.2),
                 level_large: serif(15.4, 16.3),
                 level: serif(11.0, 13.4),
                 level_small: serif(9.6, 11.5),

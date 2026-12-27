@@ -1973,109 +1973,42 @@ weekday-short-4 = jeu.
 weekday-short-5 = ven.
 weekday-short-6 = sam.
 weekday-short-7 = dim.
-weekday-initial-1 = L
-weekday-initial-2 = M
-weekday-initial-3 = M
-weekday-initial-4 = J
-weekday-initial-5 = V
-weekday-initial-6 = S
-weekday-initial-7 = D
 stats-books-count =
     { $count ->
         [one] { $count } livre
        *[other] { $count } livres
     }
-stats-books-empty-all = Aucun livre lu pour l’instant.
 stats-books-empty-finished = Aucun livre terminé pour l’instant.
-stats-books-finished-count =
-    { $count ->
-        [one] { $count } terminé
-       *[other] { $count } terminés
-    }
-stats-calendar-landscape-note = { $duration } · { $days } j
-stats-calendar-tap-hint = Touchez un jour pour afficher les sessions
-stats-cell-hours-min = { $hours } h { $minutes }
-stats-chart-daily = Lecture par jour
-stats-chart-days-read = { $days } de lecture
-stats-chart-days-read-goal = { $days } de lecture · objectif : { $goal }
-stats-chart-monthly = Lecture par mois
-stats-chart-weekly = Lecture par semaine
-stats-chart-yearly = Lecture par an
-stats-chart-pages-goal = { $days } de lecture · objectif : { $goal } p.
 stats-compact-min = { $minutes } min
 stats-compact-pages = { $pages } p.
-stats-daily-goal-heading = Objectif de lecture quotidien
 stats-daily-goal-label = Objectif quotidien
-stats-day-empty = Aucune lecture enregistrée ce jour-là.
-stats-day-summary = { $duration } · { $pages } · { $sessions }
-stats-day-title = { $weekday } { $date }
 stats-days =
     { $count ->
         [one] { $count } jour
        *[other] { $count } jours
     }
-stats-days-compact = { $days } j
 stats-empty-note = Ouvrez un livre et lisez quelques pages. Votre temps de lecture, vos séries de jours consécutifs et votre historique s’afficheront ici.
 stats-empty-title = Aucune statistique de lecture pour l’instant
 stats-filter-all = Tous
 stats-filter-finished = Terminés
-stats-finished-date = Terminé : { $date }
 stats-finished-on = Terminé le { $date }
-stats-first-read = Première lecture : { $date }
 stats-goal-kind-pages = Pages
 stats-goal-kind-time = Temps
-stats-goal-left = Il reste { $duration }
 stats-goal-met = Objectif atteint
 stats-goal-pages-label =
     { $count ->
         [one] { $formatted } page
        *[other] { $formatted } pages
     }
-stats-goal-pages-left =
-    { $count ->
-        [one] Il reste { $formatted } page
-       *[other] Il reste { $formatted } pages
-    }
-stats-goal-pages-pill =
-    { $count ->
-        [one] Objectif { $goal } p.
-       *[other] Objectif { $goal } p.
-    }
-stats-goal-pages-today-progress =
-    { $count ->
-        [one] { $done }/{ $goal } page du jour
-       *[other] { $done }/{ $goal } pages du jour
-    }
-stats-goal-pill = Objectif : { $goal }
-stats-goal-today-progress = { $done }/{ $goal } du jour
-stats-group-by-book = Regrouper par livre
-stats-kpi-avg-day = Moyenne par jour
-stats-kpi-books-finished = Livres terminés
-stats-kpi-days-read = Jours de lecture
-stats-kpi-pages-read = Pages lues
-stats-kpi-reading-pace = Vitesse de lecture
-stats-kpi-time-read = Temps de lecture
 stats-legend-less = Moins
 stats-legend-more = Plus
-stats-longest-label = Record
-stats-month-finished =
-    { $count ->
-        [one] { $count } terminé
-       *[other] { $count } terminés
-    }
-stats-no-sessions = Aucune session
 stats-no-time-logged = Aucun temps enregistré
-stats-pace-wpm = { $wpm } mots/min
 stats-pages =
     { $count ->
         [one] { $formatted } page
        *[other] { $formatted } pages
     }
 stats-period-month = { $month } { $year }
-stats-period-range = { $y1 } – { $y2 }
-stats-period-week = { $d1 } { $m1 } – { $d2 } { $m2 } { $year }
-stats-reading-sessions = Sessions de lecture ({ $count })
-stats-removed-from-library = Retiré de la bibliothèque
 stats-removed-tag = Retiré
 stats-reset = Réinitialiser
 stats-reset-book = Réinitialiser
@@ -2084,31 +2017,17 @@ stats-reset-book-message = Le temps de lecture, les pages lues et les sessions d
 stats-reset-done = Statistiques de lecture réinitialisées
 stats-reset-error = Impossible de réinitialiser les statistiques de lecture
 stats-save-goal-error = Impossible d’enregistrer l’objectif
-stats-save-setting-error = Impossible d’enregistrer le paramètre
-stats-sessions-count =
-    { $count ->
-        [one] { $count } session
-       *[other] { $count } sessions
-    }
-stats-set-goal = Fixer un objectif
 stats-short-hours = { $hours }h
 stats-short-hours-min = { $hours }h{ $minutes }
-stats-short-kpages = { $thousands } k
 stats-span-all-time = Depuis le début
 stats-span-month = Mois
 stats-span-week = Semaine
 stats-span-year = Année
 stats-status-finished = Terminé
-stats-status-rereading = En relecture
-stats-streak-label = Jours consécutifs
 stats-tab-books = Livres
-stats-tab-calendar = Calendrier
-stats-tab-overview = Vue d’ensemble
 stats-thousands-sep = { " " }
 stats-title = Statistiques de lecture
 stats-under-min-short = < 1 min
-stats-untimed-finished = Marqué comme terminé. Aucun temps de lecture n’a été enregistré dans Verso : le statut a été importé ou le livre a été terminé auparavant.
-stats-untimed-finished-on = Terminé le { $date }, sans temps de lecture enregistré dans Verso (importé ou terminé auparavant).
 stats-untitled = Sans titre
 stats-zero-mins = 0 min
 

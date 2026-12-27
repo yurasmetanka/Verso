@@ -2023,100 +2023,38 @@ weekday-short-4 = Per
 weekday-short-5 = Cum
 weekday-short-6 = Cmt
 weekday-short-7 = Paz
-weekday-initial-1 = P
-weekday-initial-2 = S
-weekday-initial-3 = Ç
-weekday-initial-4 = P
-weekday-initial-5 = C
-weekday-initial-6 = C
-weekday-initial-7 = P
 stats-books-count =
     { $count ->
        *[other] { $count } kitap
     }
-stats-books-empty-all = Henüz kitap okunmadı.
 stats-books-empty-finished = Henüz kitap bitirilmedi.
-stats-books-finished-count =
-    { $count ->
-       *[other] { $count } bitti
-    }
-stats-calendar-landscape-note = { $duration } · { $days } g
-stats-calendar-tap-hint = Oturumları görmek için bir güne dokunun
-stats-cell-hours-min = { $hours }sa{ $minutes }
-stats-chart-daily = Günlük okuma
-stats-chart-days-read = { $days } okundu
-stats-chart-days-read-goal = { $days } okundu · { $goal } hedef
-stats-chart-monthly = Aylık okuma
-stats-chart-weekly = Haftalık okuma
-stats-chart-yearly = Yıllık okuma
-stats-chart-pages-goal = { $days } okundu · { $goal } sayfa hedefi
 stats-compact-min = { $minutes } dk
 stats-compact-pages = { $pages }s
-stats-daily-goal-heading = Günlük okuma hedefi
 stats-daily-goal-label = Günlük hedef
-stats-day-empty = Bu günde okuma kaydedilmedi.
-stats-day-summary = { $duration } · { $pages } · { $sessions }
-stats-day-title = { $weekday }, { $date }
 stats-days =
     { $count ->
        *[other] { $count } gün
     }
-stats-days-compact = { $days } g
 stats-empty-note = Bir kitap açın ve birkaç sayfa okuyun. Okuma süreniz, serileriniz ve geçmişiniz burada görünür.
 stats-empty-title = Henüz okuma istatistiği yok
 stats-filter-all = Tümü
 stats-filter-finished = Bitenler
-stats-finished-date = Bitti: { $date }
 stats-finished-on = { $date } tarihinde bitti
-stats-first-read = İlk okunma: { $date }
 stats-goal-kind-pages = Sayfa
 stats-goal-kind-time = Süre
-stats-goal-left = { $duration } kaldı
 stats-goal-met = Hedef tamamlandı
 stats-goal-pages-label =
     { $count ->
        *[other] { $formatted } sayfa
     }
-stats-goal-pages-left =
-    { $count ->
-       *[other] { $formatted } sayfa kaldı
-    }
-stats-goal-pages-pill =
-    { $count ->
-       *[other] Hedef { $goal } sayfa
-    }
-stats-goal-pages-today-progress =
-    { $count ->
-       *[other] Bugün { $done }/{ $goal } sayfa
-    }
-stats-goal-pill = Hedef: { $goal }
-stats-goal-today-progress = Bugün { $done }/{ $goal }
-stats-group-by-book = Kitaba göre grupla
-stats-kpi-avg-day = Günlük ort.
-stats-kpi-books-finished = Bitirilen kitap
-stats-kpi-days-read = Okunan gün
-stats-kpi-pages-read = Okunan sayfa
-stats-kpi-reading-pace = Okuma hızı
-stats-kpi-time-read = Okunan süre
 stats-legend-less = Az
 stats-legend-more = Çok
-stats-longest-label = En uzun
-stats-month-finished =
-    { $count ->
-       *[other] { $count } bitti
-    }
-stats-no-sessions = Oturum yok
 stats-no-time-logged = Süre kaydedilmedi
-stats-pace-wpm = { $wpm } kelime/dk
 stats-pages =
     { $count ->
        *[other] { $formatted } sayfa
     }
 stats-period-month = { $month } { $year }
-stats-period-range = { $y1 } – { $y2 }
-stats-period-week = { $d1 } { $m1 } – { $d2 } { $m2 } { $year }
-stats-reading-sessions = Okuma oturumları ({ $count })
-stats-removed-from-library = Kitaplıktan kaldırıldı
 stats-removed-tag = Kaldırıldı
 stats-reset = Sıfırla
 stats-reset-book = Sıfırla
@@ -2125,30 +2063,17 @@ stats-reset-book-message = { $title } kitabının okuma süresi, sayfaları ve o
 stats-reset-done = Okuma istatistikleri sıfırlandı
 stats-reset-error = Okuma istatistikleri sıfırlanamadı
 stats-save-goal-error = Hedef kaydedilemedi
-stats-save-setting-error = Ayar kaydedilemedi
-stats-sessions-count =
-    { $count ->
-       *[other] { $count } oturum
-    }
-stats-set-goal = Hedef belirle
 stats-short-hours = { $hours }sa
 stats-short-hours-min = { $hours }sa { $minutes }dk
-stats-short-kpages = { $thousands }B
 stats-span-all-time = Tüm zamanlar
 stats-span-month = Ay
 stats-span-week = Hafta
 stats-span-year = Yıl
 stats-status-finished = Bitti
-stats-status-rereading = Yeniden okunuyor
-stats-streak-label = Seri
 stats-tab-books = Kitaplar
-stats-tab-calendar = Takvim
-stats-tab-overview = Genel bakış
 stats-thousands-sep = .
 stats-title = Okuma istatistikleri
 stats-under-min-short = <1dk
-stats-untimed-finished = Bitti olarak işaretlendi. Verso’da okuma süresi kaydedilmedi (içe aktarıldı ya da daha önce bitirildi).
-stats-untimed-finished-on = { $date } tarihinde bitti olarak işaretlendi. Okuma süresi kaydedilmedi (içe aktarıldı ya da önceden bitirildi).
 stats-untitled = Adsız
 stats-zero-mins = 0 dk
 

@@ -484,7 +484,7 @@ def books(folder, *fixtures):
 
 
 def epub(path, title, author='Verso', series=None, index=None, subjects=(), chars=0, language='en', body=None,
-         toc=None):
+         toc=None, cover=None):
     """A small original text-only EPUB with the given metadata (Calibre's
     series fields when `series` is set, a dc:subject for each of `subjects`),
     padded to about `chars` characters of text for its length. `toc` is a
@@ -492,7 +492,8 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
     A list `body` makes one spine section per entry (text.xhtml, text1.xhtml,
     …; a toc id may name its file as 'text1.xhtml#id'), each padded to
     `chars` and stored uncompressed: crengine caches, and so lays out in
-    part, only multi-section files of 30 KB or more."""
+    part, only multi-section files of 30 KB or more. `cover` is a JPEG or PNG
+    file."""
     from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
     from xml.sax.saxutils import escape
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -503,9 +504,13 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
         meta += f'<meta name="calibre:series" content="{escape(series)}"/>'
         if index is not None:
             meta += f'<meta name="calibre:series_index" content="{index}"/>'
+    if cover:
+        meta += '<meta name="cover" content="cover"/>'
+        cover_type = 'image/png' if Path(cover).suffix == '.png' else 'image/jpeg'
     content = body if body is not None else f'<h1>{escape(title)}</h1><p>An original little book for captures.</p>'
     sections = content if isinstance(content, list) else [content]
     files = ['text.xhtml', *(f'text{i}.xhtml' for i in range(1, len(sections)))]
+    spine_toc = ' toc="ncx"' if toc else ''
     entries = {
         'mimetype': b'application/epub+zip',
         'META-INF/container.xml': b'<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
@@ -517,8 +522,10 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
                          f'<manifest>'
                          + ''.join(f'<item id="s{i}" href="{f}" media-type="application/xhtml+xml"/>'
                                    for i, f in enumerate(files))
+                         + (f'<item id="cover" href="cover{Path(cover).suffix}" media-type="{cover_type}"/>'
+                            if cover else '')
                          + ('<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>' if toc else '')
-                         + f'</manifest><spine{" toc=\"ncx\"" if toc else ""}>'
+                         + f'</manifest><spine{spine_toc}>'
                          + ''.join(f'<itemref idref="s{i}"/>' for i in range(len(files)))
                          + '</spine></package>')
         .encode(),
@@ -526,6 +533,8 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
     for f, section in zip(files, sections):
         entries[f'OPS/{f}'] = (f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{escape(title)}</title></head>'
                                f'<body>{section}{_padding(chars)}</body></html>').encode()
+    if cover:
+        entries[f'OPS/cover{Path(cover).suffix}'] = Path(cover).read_bytes()
     if toc:
         points, depth = '', 0
         for n, (level, label, anchor) in enumerate(toc):

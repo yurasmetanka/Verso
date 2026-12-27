@@ -254,11 +254,6 @@ pub fn date_month(month: u8, l10n: L10n) -> Cow<'static, str> {
     l10n.t(GENITIVE_MONTH_KEYS[index])
 }
 
-/// First uppercase character of the month's short name (UTF-8 safe).
-pub fn month_initial(month: u8, l10n: L10n) -> String {
-    short_month(month, l10n).chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()
-}
-
 /// Calendar date (`23 Nov 2026`).
 pub fn date_ymd(year: i32, month: u8, day: u8, l10n: L10n) -> String {
     l10n.fmt("clock-date", &[("day", day.into()), ("month", short_month(month, l10n).into()), ("year", year.into())])

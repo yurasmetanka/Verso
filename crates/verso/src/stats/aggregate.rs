@@ -6,25 +6,27 @@
 //! A session belongs to the local day it was recorded on (its `date`) and
 //! shows its times in the offset it was read in (`tz_offset_mins`), so
 //! travelling never moves past reading to another day or hour. Weeks run
-//! Monday to Sunday; a month's weekly bars are its calendar rows, weeks
-//! clipped to the month (4 to 6). A book counts as finished in each period
+//! Monday to Sunday. A book counts as finished in each period
 //! one of its finished dates falls in, once per period; a book finished on a
 //! day nobody knows (before statistics, or imported) counts only in
 //! All-time. Pace comes only from timed forward turns: `chars / timed_secs`.
 //!
 //! Every view counts minutes the same way, with [`mins`]: rounded to the
-//! nearest, so 29 min 50 s is 30 min in the totals, the goal line, the bars,
-//! the calendar and its shades, and meets a 30 min goal.
+//! nearest, so 29 min 50 s is 30 min in the totals, the bars and the shades,
+//! and meets a 30 min goal.
 //!
 //! The daily goal is one [`Goal`]: a measure (time or screen pages) and a
 //! target, from settings (`Goal::from_settings`). Under a page goal the
-//! streaks, chart bars and calendar cells count pages (`Measure::amount`);
-//! with no goal (target 0) everything is time. "Read" checks stay on time
-//! (`secs > 0`), so a day with time but no pages is shade 1 and shows "0 p"
-//! under a page goal.
+//! streaks, the week's bars and the days' shades count pages
+//! (`Measure::amount`); with no goal (target 0) everything is time. "Read"
+//! checks stay on time (`secs > 0`), so a day with time but no pages is
+//! shade 1 and shows "0p" under a page goal.
+//!
+//! `views` has the sums of single pages: a week's sentence, a day's books,
+//! when most is read, the years.
 //!
 //! The loaded history is fixed while the screen is open, so what a view
-//! asks for on every touch is cheap: the Books lists are built once, and a
+//! asks for on every touch is cheap: the lists of books are built once, and a
 //! day's sessions are found by binary search.
 use super::store::{self, Books, ReadingSession};
 use super::{Day, Totals};
@@ -32,6 +34,9 @@ use crate::clock::{LocalTime, civil_from_days, days_from_civil};
 use crate::store::{GoalKind, Settings};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+
+mod views;
+pub use views::{DayBook, DayPart, Habit, YearLine, busiest, pieces};
 
 /// Minutes a day needs to keep a streak going when no goal is set.
 pub const STREAK_MIN_MINS: u64 = 1;
@@ -103,14 +108,9 @@ impl Goal {
         };
         Self::from_kind(measure, u64::from(settings_target))
     }
-
-    /// Whether `totals` reached this goal's target in its measure.
-    pub fn met(self, totals: &Totals) -> bool {
-        self.target > 0 && self.measure.amount(totals) >= self.target
-    }
 }
 
-/// How long an Overview period runs.
+/// How long a period runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Span {
     Week,
@@ -155,14 +155,6 @@ impl Totals {
         let wpm = (self.timed_secs >= MIN_PACE_SECS).then(|| (self.chars * 12 / self.timed_secs) as u32);
         wpm.filter(|&w| w > 0)
     }
-}
-
-/// One bar of a period's chart.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Bar {
-    pub first: Day,
-    pub last: Day,
-    pub totals: Totals,
 }
 
 /// A month (or any period) as a Monday-first calendar grid.
@@ -225,53 +217,11 @@ impl Entry<'_> {
     }
 }
 
-/// One book's reading on a single day, summed across its sessions.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DayBook<'a> {
-    pub book_id: &'a str,
-    /// Empty when no record names the book.
-    pub title: &'a str,
-    pub totals: Totals,
-    pub sessions: u32,
-    /// Start and end of the single session when `sessions == 1`.
-    pub times: Option<(LocalTime, LocalTime)>,
-}
-
-/// What one day read, its sessions newest first.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DayDetail<'a> {
-    pub totals: Totals,
-    pub sessions: Vec<Entry<'a>>,
-}
-impl<'a> DayDetail<'a> {
-    /// Sessions summed by book, most time first (then title, then id).
-    pub fn by_book(&self) -> Vec<DayBook<'a>> {
-        let mut by_id: HashMap<&'a str, DayBook<'a>> = HashMap::new();
-        for entry in &self.sessions {
-            let book = by_id.entry(&entry.session.book_id).or_insert_with(|| DayBook {
-                book_id: &entry.session.book_id,
-                title: entry.title,
-                totals: Totals::default(),
-                sessions: 0,
-                times: Some(entry.times()),
-            });
-            book.totals = book.totals.plus(entry.session.totals());
-            book.sessions += 1;
-            if book.sessions > 1 {
-                book.times = None;
-            }
-        }
-        let mut books: Vec<_> = by_id.into_values().collect();
-        books.sort_by(|a, b| b.totals.secs.cmp(&a.totals.secs).then((a.title, a.book_id).cmp(&(b.title, b.book_id))));
-        books
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Filter {
     /// Books read or finished, most time first.
     All,
-    /// Books finished, latest finish first.
+    /// Those of them finished.
     Finished,
 }
 
@@ -317,8 +267,6 @@ pub struct History {
     latest: Day,
     /// Books read or finished, most time first.
     lines: Vec<BookLine>,
-    /// Those finished, latest finish first, as indexes into `lines`.
-    finished: Vec<usize>,
 }
 
 impl History {
@@ -364,12 +312,7 @@ impl History {
         let today = today.or(latest).unwrap_or(Day(0));
         let (earliest, latest) = (earliest.unwrap_or(today).min(today), latest.unwrap_or(today));
         let lines = book_lines(&sessions, &books);
-        let mut finished: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].ever_finished()).collect();
-        finished.sort_by(|&a, &b| {
-            let (a, b) = (&lines[a], &lines[b]);
-            b.finished_dates.last().cmp(&a.finished_dates.last()).then((&a.title, &a.id).cmp(&(&b.title, &b.id)))
-        });
-        Self { today, sessions, days, books, earliest, latest, lines, finished }
+        Self { today, sessions, days, books, earliest, latest, lines }
     }
 
     pub fn today(&self) -> Day {
@@ -423,7 +366,12 @@ impl History {
             true => self.around(period.span, period.last.next()),
             false => self.around(period.span, Day(period.first.0 - 1)),
         };
-        (next.last >= self.earliest && next.first <= self.today).then_some(next)
+        self.reaches(next).then_some(next)
+    }
+
+    /// Whether `period` is one the arrows go to.
+    pub fn reaches(&self, period: Period) -> bool {
+        period.last >= self.earliest && period.first <= self.today
     }
 
     fn totals(&self, first: Day, last: Day) -> Totals {
@@ -444,48 +392,10 @@ impl History {
         summary
     }
 
-    /// Days for a week, calendar rows for a month, months for a year, years
-    /// for All-time.
-    pub fn bars(&self, period: Period) -> Vec<Bar> {
-        let mut ranges = Vec::new();
-        match period.span {
-            Span::Week => ranges.extend((period.first.0..=period.last.0).map(|d| (Day(d), Day(d)))),
-            Span::Month => {
-                let mut first = period.first;
-                while first <= period.last {
-                    let last = Day(first.monday().0 + 6).min(period.last);
-                    ranges.push((first, last));
-                    first = last.next();
-                }
-            }
-            Span::Year => {
-                let y = period.first.year();
-                for m in 1..=12 {
-                    let month = self.around(Span::Month, Day(days_from_civil(y, m, 1)));
-                    ranges.push((month.first, month.last));
-                }
-            }
-            Span::AllTime => {
-                for y in period.first.year()..=period.last.year() {
-                    let year = self.around(Span::Year, Day(days_from_civil(y, 1, 1)));
-                    ranges.push((year.first, year.last));
-                }
-            }
-        }
-        ranges.into_iter().map(|(first, last)| Bar { first, last, totals: self.totals(first, last) }).collect()
-    }
-
     /// The period's days as a Monday-first grid.
     pub fn calendar(&self, period: Period) -> Calendar {
         let days = (period.first.0..=period.last.0).map(|d| (Day(d), self.totals(Day(d), Day(d)))).collect();
         Calendar { lead: (period.first.0 - period.first.monday().0) as usize, days }
-    }
-
-    pub fn day(&self, day: Day) -> DayDetail<'_> {
-        let first = self.sessions.partition_point(|(d, _)| *d < day);
-        let last = self.sessions.partition_point(|(d, _)| *d <= day);
-        let sessions = self.entries(&self.sessions[first..last]).collect();
-        DayDetail { totals: self.days.get(&day).copied().unwrap_or_default(), sessions }
     }
 
     /// Consecutive days with at least the goal read in its measure, or
@@ -519,20 +429,7 @@ impl History {
         Entry { day, session, title: self.books.get(&session.book_id).map_or("", |r| r.title.as_str()) }
     }
 
-    /// `sessions`, newest first.
-    fn entries<'a>(&'a self, sessions: &'a [(Day, ReadingSession)]) -> impl Iterator<Item = Entry<'a>> {
-        sessions.iter().rev().map(|(day, session)| self.entry(*day, session))
-    }
-
-    /// A book's sessions, newest first. The test oracle for
-    /// `session_indices` + `sessions_at`, which `BookSheet` caches instead.
-    #[cfg(test)]
-    pub fn sessions_of(&self, book_id: &str) -> Vec<Entry<'_>> {
-        self.entries(&self.sessions).filter(|e| e.session.book_id == book_id).collect()
-    }
-
-    /// The indexes into `sessions` of a book's sessions, newest first:
-    /// the order `sessions_of` gives them in.
+    /// The indexes into `sessions` of a book's sessions, newest first.
     pub fn session_indices(&self, book_id: &str) -> Vec<usize> {
         (0..self.sessions.len()).rev().filter(|&i| self.sessions[i].1.book_id == book_id).collect()
     }
@@ -542,12 +439,9 @@ impl History {
         indices.iter().filter_map(|&i| self.sessions.get(i)).map(|(day, session)| self.entry(*day, session)).collect()
     }
 
-    /// The books `filter` lists, in its order.
+    /// The books `filter` lists, most time first.
     pub fn books(&self, filter: Filter) -> Vec<&BookLine> {
-        match filter {
-            Filter::All => self.lines.iter().collect(),
-            Filter::Finished => self.finished.iter().map(|&i| &self.lines[i]).collect(),
-        }
+        self.lines.iter().filter(|b| filter == Filter::All || b.ever_finished()).collect()
     }
 
     /// A book read or finished.
@@ -598,11 +492,11 @@ mod tests {
     use super::*;
     use crate::stats::store::BookRecord;
 
-    fn day(text: &str) -> Day {
+    pub(super) fn day(text: &str) -> Day {
         Day::parse(text).unwrap()
     }
     /// `mins` of reading in `book` from `hour` UTC on `date`, a page a minute.
-    fn session(book: &str, date: &str, hour: u64, mins: u64) -> ReadingSession {
+    pub(super) fn session(book: &str, date: &str, hour: u64, mins: u64) -> ReadingSession {
         let start = day(date).start(0) + hour * 3600;
         ReadingSession {
             book_id: book.into(),
@@ -616,7 +510,7 @@ mod tests {
             ..Default::default()
         }
     }
-    fn record(title: &str, finished: bool, dates: &[&str]) -> BookRecord {
+    pub(super) fn record(title: &str, finished: bool, dates: &[&str]) -> BookRecord {
         BookRecord {
             title: title.into(),
             finished,
@@ -624,13 +518,10 @@ mod tests {
             ..Default::default()
         }
     }
-    fn history(sessions: Vec<ReadingSession>, books: &[(&str, BookRecord)], today: &str) -> History {
+    pub(super) fn history(sessions: Vec<ReadingSession>, books: &[(&str, BookRecord)], today: &str) -> History {
         let books =
             Books { books: books.iter().map(|(id, r)| (id.to_string(), r.clone())).collect(), ..Default::default() };
         History::new(sessions, books, Some(day(today)))
-    }
-    fn mins(bars: &[Bar]) -> Vec<u64> {
-        bars.iter().map(|b| b.totals.secs / 60).collect()
     }
     fn goal(measure: Measure, target: u64) -> Goal {
         Goal { measure, target }
@@ -641,15 +532,19 @@ mod tests {
     fn pages_goal(target: u64) -> Goal {
         goal(Measure::Pages, target)
     }
-    fn totals(secs: u64, pages: u64) -> Totals {
+    pub(super) fn totals(secs: u64, pages: u64) -> Totals {
         Totals { secs, pages, ..Default::default() }
+    }
+    /// The minutes read in each period of `span` holding one of `days`.
+    fn mins(h: &History, span: Span, days: &[&str]) -> Vec<u64> {
+        days.iter().map(|d| h.summary(h.around(span, day(d))).totals.secs / 60).collect()
     }
     fn bounds(p: Period) -> (String, String) {
         (p.first.to_string(), p.last.to_string())
     }
 
     #[test]
-    fn periods_sum_their_days_into_bars_and_step_within_the_history() {
+    fn periods_sum_their_days_and_step_within_the_history() {
         // Tuesday 1 December 2026; November started on a Sunday.
         let h = history(
             vec![
@@ -668,19 +563,14 @@ mod tests {
         let summary = h.summary(week);
         assert_eq!((summary.totals.secs / 60, summary.totals.pages, summary.days_read), (50, 50, 2));
         assert_eq!(summary.secs_per_reading_day(), 25 * 60);
-        assert_eq!(mins(&h.bars(week)), [30, 20, 0, 0, 0, 0, 0]);
+        assert_eq!([0, 1, 2].map(|i| h.totals_on(Day(week.first.0 + i)).secs / 60), [30, 20, 0]);
         assert_eq!(h.step(week, true), None, "never past the current week");
         let before = h.step(week, false).unwrap();
         assert_eq!((bounds(before).0.as_str(), h.summary(before).totals.secs / 60), ("2026-11-23", 60));
-        // A month's bars are its calendar rows: Monday to Sunday, clipped.
         let november = h.step(h.period(Span::Month), false).unwrap();
         assert_eq!(bounds(november), ("2026-11-01".into(), "2026-11-30".into()));
-        let bars = h.bars(november);
-        assert_eq!(mins(&bars), [20, 0, 0, 0, 60, 30]);
-        assert_eq!((bars[0].last.to_string(), bars[5].first.to_string()), ("2026-11-01".into(), "2026-11-30".into()));
-        assert_eq!(h.bars(h.period(Span::Month)).len(), 5);
         let year = h.period(Span::Year);
-        assert_eq!(mins(&h.bars(year)), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 20]);
+        assert_eq!(mins(&h, Span::Month, &["2026-10-31", "2026-11-15", "2026-12-31"]), [0, 110, 20]);
         // Back to the period of the first day read, and no further.
         let last_year = h.step(year, false).unwrap();
         assert_eq!((h.summary(last_year).totals.secs / 60, h.step(last_year, false)), (45, None));
@@ -689,18 +579,19 @@ mod tests {
         assert!(h.step(h.around(Span::Week, day("2025-06-15")), false).is_none());
         let all = h.period(Span::AllTime);
         assert_eq!(bounds(all), ("2025-01-01".into(), "2026-12-31".into()));
-        assert_eq!((mins(&h.bars(all)), h.summary(all).days_read, h.step(all, false)), (vec![45, 130], 5, None));
+        assert_eq!((h.summary(all).days_read, h.step(all, false)), (5, None));
+        assert_eq!(mins(&h, Span::Year, &["2025-01-01", "2026-12-31"]), [45, 130]);
         // A year a clock once jumped to stays in All-time; with the clock
         // unset, the last day read stands for today.
         let ahead = vec![session("a", "2026-11-30", 9, 10), session("a", "2027-02-01", 9, 10)];
         let h2 = History::new(ahead.clone(), Books::default(), Some(day("2026-12-01")));
         let all = h2.period(Span::AllTime);
-        assert_eq!((bounds(all).1.as_str(), mins(&h2.bars(all))), ("2027-12-31", vec![10, 10]));
+        assert_eq!((bounds(all).1.as_str(), h2.summary(all).totals.secs), ("2027-12-31", 1_200));
         // A clock decades ahead is not charted.
         let far = vec![session("a", "2026-11-30", 9, 10), session("a", "2090-02-01", 9, 10)];
         let h3 = History::new(far, Books::default(), Some(day("2026-12-01")));
         let all = h3.period(Span::AllTime);
-        assert_eq!((bounds(all).1.as_str(), h3.bars(all).len()), ("2027-12-31", 2));
+        assert_eq!((bounds(all).1.as_str(), h3.summary(all).totals.secs), ("2027-12-31", 600));
         let h2 = History::new(ahead, Books::default(), None);
         assert_eq!(h2.today(), day("2027-02-01"));
         assert_eq!(h2.summary(h2.period(Span::Month)).totals.secs, 600);
@@ -711,10 +602,6 @@ mod tests {
             calendar.days[28],
             (day("2026-11-29"), Totals { secs: 3600, pages: 60, chars: 72_000, timed_secs: 3600 })
         );
-        let today = h.day(day("2026-12-01"));
-        let books: Vec<_> = today.sessions.iter().map(|e| e.session.book_id.as_str()).collect();
-        assert_eq!((today.totals.secs / 60, books), (20, vec!["b", "a"]), "newest first");
-        assert_eq!(h.day(day("2026-12-02")), DayDetail::default());
         // Shades: with no goal, half an hour and 55 min; with one, the goal.
         let no_goal = Goal::default();
         let shades: Vec<_> = [0, 29, 30, 55].map(|m| shade(&totals(m * 60, m), no_goal)).into();
@@ -804,11 +691,6 @@ mod tests {
         assert_eq!(from(GoalKind::Pages, 30, 50), pages_goal(50));
         assert_eq!(from(GoalKind::Time, 0, 50), Goal::default(), "a kind worth 0 is no goal, in time");
         assert_eq!(from(GoalKind::Pages, 30, 0), Goal::default());
-        // "Met" is the target in the measure, minutes rounded as shown.
-        assert!(pages_goal(50).met(&totals(0, 50)));
-        assert!(!pages_goal(50).met(&totals(9_999, 49)));
-        assert!(time_goal(30).met(&totals(29 * 60 + 30, 0)));
-        assert!(!Goal::default().met(&totals(9_999, 9_999)), "no goal is never met");
     }
 
     #[test]
@@ -858,14 +740,17 @@ mod tests {
             [("Ulysses", 90, 1, 1), ("Emma", 70, 3, 2), ("Dune", 50, 1, 1), ("Earthsea", 0, 0, 0), ("Kim", 0, 0, 0)]
         );
         let list: Vec<_> = h.books(Filter::Finished).iter().map(|b| b.title.as_str()).collect();
-        assert_eq!(list, ["Emma", "Dune", "Earthsea", "Kim"], "latest finish first, undated last");
+        assert_eq!(list, ["Emma", "Dune", "Earthsea", "Kim"], "most time first, too");
         let emma = &h.books(Filter::Finished)[0];
         assert_eq!((emma.first_read, emma.last_read), (Day::parse("2025-03-01"), Day::parse("2026-11-24")));
         // A book's sessions, newest first, named by its record.
-        let sessions: Vec<_> =
-            h.sessions_of("reread").iter().map(|e| (e.day.to_string(), e.session.start % 86_400 / 3600)).collect();
+        let sessions: Vec<_> = h
+            .sessions_at(&h.session_indices("reread"))
+            .iter()
+            .map(|e| (e.day.to_string(), e.session.start % 86_400 / 3600))
+            .collect();
         assert_eq!(sessions, [("2026-11-24".into(), 20), ("2026-11-24".into(), 9), ("2025-03-01".into(), 9)]);
-        assert_eq!(h.sessions_of("gone")[0].title, "Dune");
+        assert_eq!(h.sessions_at(&h.session_indices("gone"))[0].title, "Dune");
         // The earliest finish opens All-time even before any reading.
         let h = history(vec![], &[("before", record("Earthsea", true, &["2024-07-03"]))], "2026-12-01");
         assert_eq!(bounds(h.period(Span::AllTime)).0, "2024-01-01");
@@ -890,8 +775,12 @@ mod tests {
         late.start = day("2026-11-27").start(0) - 600;
         late.end = day("2026-11-27").start(0);
         let h = history(vec![yerevan, new_york, late], &[], "2026-12-01");
-        let times: Vec<_> =
-            h.sessions_of("a").iter().map(|e| e.times()).map(|(s, e)| format!("{}–{}", s.h24(), e.h24())).collect();
+        let times: Vec<_> = h
+            .sessions_at(&h.session_indices("a"))
+            .iter()
+            .map(|e| e.times())
+            .map(|(s, e)| format!("{}–{}", s.h24(), e.h24()))
+            .collect();
         assert_eq!(times, ["23:50–00:00", "08:30–08:45", "21:05–22:02"]);
     }
 
@@ -903,10 +792,8 @@ mod tests {
         for span in [Span::Week, Span::Month, Span::Year, Span::AllTime] {
             let period = h.period(span);
             assert_eq!(h.summary(period), Summary::default());
-            assert!(h.bars(period).iter().all(|b| b.totals == Totals::default()));
             assert_eq!((h.step(period, false), h.step(period, true)), (None, None));
         }
-        assert_eq!(h.bars(h.period(Span::AllTime)).len(), 1);
         assert_eq!(h.streaks(Goal::default()), Streaks::default());
         assert_eq!(h.summary(h.period(Span::Week)).secs_per_reading_day(), 0);
         assert!(h.books(Filter::All).is_empty());
@@ -926,34 +813,7 @@ mod tests {
             Books { books: [("a".to_string(), record("Emma", true, &["2026-11-24"]))].into(), ..Default::default() };
         crate::store::atomic(&stats.join("books.json"), &books).unwrap();
         let h = History::load(root, Some(day("2026-12-01")));
-        assert_eq!(mins(&h.bars(h.period(Span::AllTime))), [10, 10]);
+        assert_eq!(mins(&h, Span::Year, &["2025-01-01", "2026-12-31"]), [10, 10]);
         assert_eq!(h.books(Filter::Finished)[0].title, "Emma");
-    }
-
-    #[test]
-    fn day_by_book_sums_sessions_and_keeps_single_session_times() {
-        let sessions = vec![
-            session("a", "2026-12-01", 8, 5),
-            session("b", "2026-12-01", 9, 10),
-            session("a", "2026-12-01", 12, 15),
-        ];
-        let h = history(
-            sessions,
-            &[("a", record("Golden Son", false, &[])), ("b", record("The Hobbit", false, &[]))],
-            "2026-12-01",
-        );
-        let books = h.day(day("2026-12-01")).by_book();
-        assert_eq!(books.len(), 2);
-        assert_eq!(
-            (books[0].title, books[0].sessions, books[0].totals.secs, books[0].totals.pages),
-            ("Golden Son", 2, 1200, 20)
-        );
-        assert_eq!(books[0].times, None);
-        assert_eq!(
-            (books[1].title, books[1].sessions, books[1].totals.secs, books[1].totals.pages),
-            ("The Hobbit", 1, 600, 10)
-        );
-        let (start, end) = books[1].times.unwrap();
-        assert_eq!((start.h24(), end.h24()), ("09:00".to_string(), "09:10".to_string()));
     }
 }

@@ -251,8 +251,6 @@ pub struct Settings {
     /// Pages a day the reader means to read when the goal counts pages;
     /// 0 is off, at most `MAX_DAILY_GOAL_PAGES`.
     pub daily_reading_goal_pages: u32,
-    /// Group a day's sessions by book in Reading Stats' Calendar tab.
-    pub stats_group_by_book: bool,
     pub prelayout: PrelayoutMode,
     /// Ask before exiting (about a running SSH server when there is one);
     /// off, exits never ask and SSH keeps running. Settings → Advanced.
@@ -387,7 +385,6 @@ impl Default for Settings {
             daily_reading_goal_mins: 0,
             daily_goal_kind: GoalKind::default(),
             daily_reading_goal_pages: 0,
-            stats_group_by_book: false,
             prelayout: PrelayoutMode::default(),
             confirm_exit: false,
             stop_kindle_store: true,
@@ -1148,7 +1145,6 @@ mod tests {
                 "daily_reading_goal_mins",
                 "daily_goal_kind",
                 "daily_reading_goal_pages",
-                "stats_group_by_book",
                 "prelayout",
                 "confirm_exit",
                 "stop_kindle_store",

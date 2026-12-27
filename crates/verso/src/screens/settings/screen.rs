@@ -717,7 +717,11 @@ pub(super) mod tests {
                 Point::new(screen.w / 2, screen.bottom() - t.mm(24.0) + t.button_h / 2),
             ),
             ("Gallery", Box::new(Gallery::new(&t, screen, Rc::new(crate::document::thread::Worker::stub()))), back_p),
-            ("Stats", Box::new(StatsScreen::new(&t, screen, store.clone(), waker())), back_p),
+            (
+                "Stats",
+                Box::new(StatsScreen::new(&t, screen, store.clone(), waker())),
+                Point::new(screen.w / 8, screen.bottom() - t.sizes.nav_bar_h / 2),
+            ),
             (
                 "Setup",
                 Box::new(SetupScreen::new(&t, screen, store.clone(), waker(), false)),
