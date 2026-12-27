@@ -290,8 +290,8 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
         assert!(cx.forced.is_empty());
     }
     assert!(r.cache.get(1, 0).is_some());
-    // Swipes up open the menu from anywhere. Swipes down don't (the top edge
-    // belongs to the Top Drawer, in `App`). Opening it preserves the
+    // Swipes up open the menu from anywhere. Swipes down don't (they
+    // belong to the Top Drawer, in `App`). Opening it preserves the
     // displayed page and requests a redraw.
     for (dir, from_y, to_y, opens) in [
         (Direction::Down, 0, 400, false),

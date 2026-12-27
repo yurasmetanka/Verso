@@ -557,8 +557,8 @@ pub const LEGACY_DRAWER_TILES: [Tile; 8] = [
     Tile::Transfer,
     Tile::Settings,
 ];
-/// Four rows of three (`top_drawer::layout`). The tiles only some devices show don't count (`fix_drawer_tiles`), so a saved list
-/// can hold more.
+/// Four rows of three (`top_drawer::layout`). The tiles only some devices show
+/// don't count (`fix_drawer_tiles`), so a saved list can hold more.
 pub const MAX_DRAWER_TILES: usize = 12;
 fn legacy_drawer_tiles() -> Vec<Tile> {
     LEGACY_DRAWER_TILES.to_vec()

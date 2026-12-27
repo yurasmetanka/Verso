@@ -658,7 +658,7 @@ impl App {
         self.needs_redraw = true;
     }
 
-    /// The model's light range, for the Top Drawer's sliders.
+    /// The model's light range, for the light's columns.
     pub fn set_light_range(&mut self, range: LightRange) {
         self.light_range = range;
     }
@@ -1430,7 +1430,8 @@ impl App {
     }
 
     /// Takes in a brightness the Kindle chose (warmth kept), for the drawer or
-    /// a screen that shows it. Never asks for it back: a write would compete with the Kindle's auto brightness.
+    /// a screen that shows it. Never asks for it back: a write would compete
+    /// with the Kindle's auto brightness.
     /// Says what changed.
     fn follow_light(&mut self, level: u8) -> Option<(u8, u8)> {
         let light = self.frontlight.as_mut()?;

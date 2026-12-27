@@ -612,7 +612,7 @@ pub trait Platform {
     /// A brightness the user chose while auto brightness is on, for the
     /// Kindle to work from.
     fn set_auto_level(&mut self, _level: u8) {}
-    /// Whether the slider that shows auto brightness's level is on screen:
+    /// Whether the column that shows auto brightness's level is on screen:
     /// the samples come more often then. Told every turn of the main loop.
     fn set_auto_light_shown(&mut self, _shown: bool) {}
     /// Logs the light for problem reports, `known` being the level the app
