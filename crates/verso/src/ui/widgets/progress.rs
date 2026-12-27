@@ -6,6 +6,8 @@
 //! - One piece per contents entry, as wide as its part of the book, with a gap
 //!   between pieces. The first piece starts at the beginning of the book, even
 //!   when the first entry comes later.
+//! - Text that only leads up to a chapter (a cover, a part's title page) is no
+//!   chapter: under 2 mm it joins the entry after it.
 //! - No piece is narrower than 2 mm. When at most a quarter of them are, those
 //!   join a neighbour.
 //! - When more are, entries of the deepest contents level go, and the same
@@ -64,13 +66,13 @@ impl ChapterBar {
         let whole = |kind| Self { kind, width, pieces: iter::once(0..width).collect() };
         let mut chapters = 0;
         for (tried, &deepest) in levels.iter().rev().enumerate() {
-            let cuts = cuts(marks.iter().filter(|m| m.level <= deepest), width);
-            chapters = chapters.max(cuts.len());
-            // One part is no parts: the bar would say nothing.
-            if tried > 0 && cuts.is_empty() {
-                break;
-            }
-            if let Some(pieces) = joined(&cuts, width, gap, least) {
+            let starts = starts(marks.iter().filter(|m| m.level <= deepest));
+            chapters = chapters.max(starts.len() - 1);
+            if let Some(pieces) = joined(&starts, width, gap, least) {
+                // One part is no parts: the bar would say nothing.
+                if tried > 0 && pieces.len() == 1 {
+                    break;
+                }
                 let kind = if tried == 0 { Pieces::Chapters } else { Pieces::Parts };
                 return Self { kind, width, pieces };
             }
@@ -107,22 +109,29 @@ impl ChapterBar {
     }
 }
 
-/// Where entries cut the bar, in pixels: in order, each once, never at an end.
-fn cuts<'a>(marks: impl Iterator<Item = &'a Mark>, width: i32) -> Vec<f32> {
-    let mut cuts: Vec<f32> = marks.map(|m| m.at).filter(|&at| at > 0.0 && at < 1.0).collect();
-    cuts.sort_unstable_by(f32::total_cmp);
+/// Where each piece starts and its level: in order, each place once, the first
+/// at the start of the book.
+fn starts<'a>(marks: impl Iterator<Item = &'a Mark>) -> Vec<Mark> {
+    // Level 0 is the book itself, for the text before the first entry.
+    let mut starts = vec![Mark { at: 0.0, level: 0 }];
+    starts.extend(marks.filter(|m| m.at < 1.0).map(|m| Mark { at: m.at.max(0.0), ..*m }));
+    starts.sort_unstable_by(|a, b| a.at.total_cmp(&b.at).then(a.level.cmp(&b.level)));
     // Entries that start at the same place (a part and its first chapter) are
-    // one piece.
-    cuts.dedup();
-    cuts.iter_mut().for_each(|at| *at *= width as f32);
-    cuts
+    // one piece, the deepest one's.
+    starts.dedup_by(|next, kept| {
+        let same = next.at == kept.at;
+        if same {
+            kept.level = next.level;
+        }
+        same
+    });
+    starts
 }
 
-/// The pieces between `cuts`, the narrow ones joined to a neighbour; None when
+/// The pieces from `starts`, the narrow ones joined to a neighbour; None when
 /// more than a quarter are narrow.
-fn joined(cuts: &[f32], width: i32, gap: i32, least: i32) -> Option<Vec<Range<i32>>> {
-    let mut edges = vec![0];
-    edges.extend(cuts.iter().map(|x| x.round() as i32));
+fn joined(starts: &[Mark], width: i32, gap: i32, least: i32) -> Option<Vec<Range<i32>>> {
+    let mut edges: Vec<i32> = starts.iter().map(|m| (m.at * width as f32).round() as i32).collect();
     edges.push(width);
     // Each piece gives up its half of the gap on a side it shares.
     let piece = |edges: &[i32], i: usize| {
@@ -133,6 +142,13 @@ fn joined(cuts: &[f32], width: i32, gap: i32, least: i32) -> Option<Vec<Range<i3
     };
     let pieces = |edges: &[i32]| (0..edges.len() - 1).map(|i| piece(edges, i)).collect::<Vec<_>>();
     let narrow = |p: &Range<i32>| p.end - p.start < least;
+    // Text before a deeper entry only leads up to it. From the end, so the
+    // pieces still to look at keep their numbers.
+    for i in (0..starts.len() - 1).rev() {
+        if starts[i].level < starts[i + 1].level && narrow(&piece(&edges, i)) {
+            edges.remove(i + 1);
+        }
+    }
     let count = pieces(&edges).iter().filter(|p| narrow(p)).count();
     if edges.len() > 2 && count * 4 > edges.len() - 1 {
         return None;
@@ -281,6 +297,30 @@ mod tests {
     fn a_part_and_its_first_chapter_are_one_piece() {
         let both = [Mark { at: 0.5, level: 1 }, Mark { at: 0.5, level: 2 }];
         assert_eq!(bar(&both, 400).pieces(), [0..196, 204..400]);
+    }
+
+    /// A cover or a part's title page is no short chapter, so it doesn't count
+    /// towards the quarter.
+    #[test]
+    fn a_short_lead_up_joins_the_entry_after_it() {
+        let entries = |list: &[(f32, usize)]| list.iter().map(|&(at, level)| Mark { at, level }).collect::<Vec<_>>();
+        let b = bar(&entries(&[(0.01, 1), (0.5, 1)]), 1116);
+        assert_eq!((b.kind, b.pieces()), (Pieces::Chapters, &[0..554, 562..1116][..]));
+        assert_eq!(bar(&entries(&[(0.01, 1)]), 1116).kind, Pieces::Chapters);
+        // Five parts of two chapters, each part with its title page.
+        let parts: Vec<(f32, usize)> =
+            (0..5).map(|p| p as f32 / 5.0).flat_map(|at| [(at, 1), (at + 0.003, 2), (at + 0.1, 2)]).collect();
+        let b = bar(&entries(&parts), 1116);
+        assert_eq!((b.kind, b.pieces().len()), (Pieces::Chapters, 10));
+        assert_eq!(b.pieces()[2].start, 223 + GAP / 2, "at the part, not at its first chapter");
+        // Two parts of hundreds of chapters, after a cover.
+        let mut long = marks(&[1; 600], 2);
+        long.retain(|m| m.at > 0.01);
+        long.extend(entries(&[(0.01, 1), (0.5, 1)]));
+        assert_eq!((bar(&long, 1116).kind, bar(&long, 1116).pieces().len()), (Pieces::Parts, 2));
+        // One part after a cover is still no parts.
+        long.pop();
+        assert_eq!((bar(&long, 1116).kind, bar(&long, 1116).pieces().len()), (Pieces::Count, 1));
     }
 
     /// Exactly a quarter still joins; one more doesn't.

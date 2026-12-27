@@ -100,7 +100,11 @@ impl PageHeader {
         if tapped(&mut self.title_press, self.title_hit, self.menu) {
             return Some(HeaderEvent::Title);
         }
-        let b = self.buttons(t)?;
+        self.clamp();
+        let Some(b) = self.buttons(t) else {
+            (self.prev, self.next, self.count) = Default::default();
+            return None;
+        };
         let (back, on) = (self.page > 0, self.page + 1 < self.pages);
         if tapped(&mut self.prev, b.prev, back) {
             return self.go(-1).map(HeaderEvent::Changed);
@@ -126,12 +130,19 @@ impl PageHeader {
         self.go(key.step())
     }
 
+    /// Back to the last page when a filter has left fewer of them.
+    fn clamp(&mut self) {
+        self.page = self.page.min(self.pages.saturating_sub(1));
+    }
+
     fn go(&mut self, delta: isize) -> Option<usize> {
+        self.clamp();
         self.page = self.page.checked_add_signed(delta).filter(|&p| p < self.pages)?;
         Some(self.page)
     }
 
     pub fn draw(&mut self, cx: &mut DrawCx) {
+        self.clamp();
         let t = cx.theme;
         let mut right = self.rect.right();
         if let Some(b) = self.buttons(t) {
@@ -235,7 +246,14 @@ mod tests {
         assert_eq!(tap(prev), Some(HeaderEvent::Changed(0)));
         assert_eq!(tap(count), Some(HeaderEvent::Jump));
         assert_eq!(tap(100), Some(HeaderEvent::Title));
+        // A filter leaves two of six pages while the last one shows.
+        (h.page, h.pages) = (5, 2);
+        assert_eq!(h.on_swipe(Direction::Right), Some(0), "from the last page there is");
+        // And then one, with a finger on an arrow.
+        h.on_gesture(&Gesture::Down(Point::new(next, 103)), &t);
         (h.menu, h.pages) = (false, 1);
+        h.on_gesture(&Gesture::Move(Point::new(next, 103)), &t);
+        assert_eq!(h.pressed(), [false; 4]);
         for x in [100, prev, count, next] {
             h.on_gesture(&Gesture::Down(Point::new(x, 103)), &t);
             assert_eq!(h.on_gesture(&Gesture::Tap(Point::new(x, 103)), &t), None, "nothing to tap at {x}");

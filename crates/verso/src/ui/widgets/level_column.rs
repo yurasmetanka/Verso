@@ -11,6 +11,7 @@ use std::time::Instant;
 use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon};
 use crate::platform::RefreshMode;
+use crate::ui::damage::TILE;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_FILL, INK_OFF, PAPER, TRACK, Theme};
 use crate::ui::widget::DrawCx;
@@ -101,8 +102,9 @@ impl LevelColumn {
                 (self.held, self.repeat_at) = (self.part_at(p), None);
                 None
             }
-            Gesture::Tap(_) => self.held.take(),
-            Gesture::LongPress(_) => match self.held? {
+            // The level can change under a finger (Auto light), so ask again.
+            Gesture::Tap(_) => self.held.take().filter(|&part| self.can(part)),
+            Gesture::LongPress(_) => match self.held.filter(|&part| self.can(part))? {
                 LevelEvent::Auto => None,
                 step => {
                     // Step now, then keep stepping until the finger lifts.
@@ -112,7 +114,7 @@ impl LevelColumn {
             },
             Gesture::End(_) => {
                 self.repeat_at = None;
-                self.held.take().filter(|&part| part == LevelEvent::Auto)
+                self.held.take().filter(|&part| part == LevelEvent::Auto && self.can(part))
             }
             Gesture::Move(_) | Gesture::Swipe { .. } | Gesture::Cancel(_) => {
                 (self.held, self.repeat_at) = (None, None);
@@ -143,11 +145,13 @@ impl LevelColumn {
         self.draw_line(cx, line_x);
         for part in PARTS {
             // Centred in the room beside the line; a press fills only that,
-            // so the gray line stays out of its black and white refresh.
+            // from the next refresh tile on, so the gray line stays out of its
+            // black and white refresh.
             let cell = self.cell(part).split_right(self.rect.w - s.gap).0;
             let pressed = self.held == Some(part);
             if pressed {
-                let fill = cell.split_right(self.rect.right() - line_x - 2 * s.bar_line).0;
+                let left = (line_x + 2 * s.bar_line).max((line_x + s.bar_line + TILE - 1) / TILE * TILE);
+                let fill = cell.split_right(self.rect.right() - left).0;
                 cx.canvas.fill_rounded_rect(fill, s.radius_tile as f32, INK_FILL);
                 cx.hint(fill, RefreshMode::Fast);
             }
@@ -231,6 +235,17 @@ mod tests {
         assert_eq!(tap(&mut c, MIDDLE), Some(LevelEvent::Auto));
         assert_eq!(tap(&mut column(24), MORE), None, "nowhere to go");
         assert_eq!(tap(&mut column(0), LESS), None);
+    }
+
+    #[test]
+    fn a_level_that_reaches_its_end_under_the_finger_goes_no_further() {
+        for lift in [Gesture::Tap(MORE), Gesture::LongPress(MORE)] {
+            let mut c = column(23);
+            c.on_gesture(&Gesture::Down(MORE));
+            c.value = 24;
+            assert_eq!(c.on_gesture(&lift), None, "{lift:?}");
+            assert_eq!(c.deadline(), None);
+        }
     }
 
     #[test]
