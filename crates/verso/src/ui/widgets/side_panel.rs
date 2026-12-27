@@ -1,0 +1,187 @@
+//! A gray panel at one side of the screen, for actions and choices. It grows
+//! out of a bar: up from the bottom one (the book menu) or down from the
+//! status bar (quick settings), and the corner where they meet curves inward,
+//! so the two read as one shape. Its one free corner is rounded; the sides on
+//! the screen edge and the bar stay square. No shadow, no outline.
+//!
+//! The panel only draws its shape and says where its rows go; the screen
+//! draws the bar and the tiles. A tap outside (`contains`) closes it.
+
+use crate::geom::{Point, Rect};
+use crate::gfx::Corner;
+use crate::ui::theme::{BAR, Theme};
+use crate::ui::widget::DrawCx;
+
+/// The side of the screen a panel is on: the one that was swiped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+/// The bar a panel grows out of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum From {
+    /// The status bar.
+    Top,
+    /// The bottom bar or the reading bar.
+    Bottom,
+}
+
+pub struct SidePanel {
+    side: Side,
+    from: From,
+    rect: Rect,
+    join: i32,
+    content: Rect,
+}
+
+impl SidePanel {
+    /// The width of a panel with `columns` columns of tiles: 376 px with
+    /// two, 544 with three, at 300 dpi.
+    pub fn width(columns: i32, t: &Theme) -> i32 {
+        let s = &t.sizes;
+        2 * s.pad_panel + columns * s.tile_w + (columns - 1) * s.gap
+    }
+
+    /// A panel of `w` × `h` between the bars: `page` is the screen without
+    /// them. It never leaves `page`.
+    pub fn new(side: Side, from: From, w: i32, h: i32, page: Rect, t: &Theme) -> Self {
+        let (w, h) = (w.min(page.w), h.min(page.h));
+        let x = if side == Side::Left { page.x } else { page.right() - w };
+        let y = if from == From::Top { page.y } else { page.bottom() - h };
+        let rect = Rect::new(x, y, w, h);
+        let pad = t.sizes.pad_panel;
+        // The last row sits a little nearer the bottom bar than the pad: the
+        // bar has room of its own above its buttons.
+        let below = if from == From::Bottom { t.mm(1.85) } else { pad };
+        let content = Rect::new(x + pad, y + pad, w - 2 * pad, h - pad - below);
+        Self { side, from, rect, join: t.sizes.radius_join, content }
+    }
+
+    pub fn rect(&self) -> Rect {
+        self.rect
+    }
+
+    pub fn content(&self) -> Rect {
+        self.content
+    }
+
+    pub fn contains(&self, p: Point) -> bool {
+        self.rect.contains(p)
+    }
+
+    /// Rows of the given heights from the top of the panel to its bottom, with
+    /// equal gaps. On a screen too low for them they shrink alike, and the
+    /// gaps stay.
+    pub fn rows(&self, heights: &[i32], t: &Theme) -> Vec<Rect> {
+        let c = self.content;
+        let gaps = (heights.len() as i32 - 1).max(0);
+        let total: i32 = heights.iter().sum();
+        let room = (c.h - gaps * t.sizes.gap).max(0);
+        let scaled = |h: i32| if total > room { h * room / total.max(1) } else { h };
+        let free = c.h - heights.iter().map(|&h| scaled(h)).sum::<i32>();
+        let mut y = 0;
+        (0..)
+            .zip(heights)
+            .map(|(i, &h)| {
+                let h = scaled(h);
+                let row = Rect::new(c.x, c.y + y + free * i / gaps.max(1), c.w, h);
+                y += h;
+                row
+            })
+            .collect()
+    }
+
+    /// The inward curve beside the panel, in the angle between it and its bar.
+    fn join(&self) -> (Rect, Corner) {
+        let (r, j) = (self.rect, self.join);
+        let x = if self.side == Side::Left { r.right() } else { r.x - j };
+        let y = if self.from == From::Top { r.y } else { r.bottom() - j };
+        let corner = match (self.side, self.from) {
+            (Side::Left, From::Top) => Corner::TopLeft,
+            (Side::Right, From::Top) => Corner::TopRight,
+            (Side::Right, From::Bottom) => Corner::BottomRight,
+            (Side::Left, From::Bottom) => Corner::BottomLeft,
+        };
+        (Rect::new(x, y, j, j), corner)
+    }
+
+    pub fn draw(&self, cx: &mut DrawCx) {
+        let free = match (self.side, self.from) {
+            (Side::Left, From::Top) => Corner::BottomRight,
+            (Side::Right, From::Top) => Corner::BottomLeft,
+            (Side::Right, From::Bottom) => Corner::TopLeft,
+            (Side::Left, From::Bottom) => Corner::TopRight,
+        };
+        cx.canvas.fill_rect_round_corner(self.rect, free, cx.theme.sizes.radius_panel, BAR);
+        let (square, corner) = self.join();
+        cx.canvas.fill_inward_corner(square, corner, BAR);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gfx::{Canvas, IconRenderer, TextRenderer};
+    use crate::ui::theme::PAPER;
+
+    const PAGE: Rect = Rect::new(0, 47, 1236, 1325);
+
+    #[test]
+    fn it_grows_from_its_bar_on_its_side() {
+        let t = Theme::for_dpi(300);
+        assert_eq!((SidePanel::width(2, &t), SidePanel::width(3, &t)), (376, 544));
+        let menu = SidePanel::new(Side::Right, From::Bottom, 376, 1036, PAGE, &t);
+        assert_eq!(menu.rect(), Rect::new(860, 336, 376, 1036));
+        let rows = menu.rows(&[144, 372, 144, 144, 124], &t);
+        let at: Vec<(i32, i32)> = rows.iter().map(|r| (r.y, r.bottom())).collect();
+        assert_eq!(at, [(362, 506), (521, 893), (908, 1052), (1067, 1211), (1226, 1350)]);
+        let quick = SidePanel::new(Side::Left, From::Top, 544, 1029, PAGE, &t);
+        assert_eq!(quick.rect(), Rect::new(0, 47, 544, 1029));
+    }
+
+    #[test]
+    fn rows_shrink_to_a_low_screen() {
+        let t = Theme::for_dpi(300);
+        let page = Rect::new(0, 47, 1648, 800);
+        let panel = SidePanel::new(Side::Right, From::Bottom, 376, 1036, page, &t);
+        assert_eq!(panel.rect().h, page.h);
+        let rows = panel.rows(&[144, 372, 144, 144, 124], &t);
+        for pair in rows.windows(2) {
+            assert!(pair[1].y - pair[0].bottom() >= t.sizes.gap);
+        }
+        assert!(rows.iter().all(|r| r.h > 0 && panel.content().contains_rect(r)));
+    }
+
+    /// The rounded corner and the curve into the bar, on each side and from
+    /// each bar.
+    #[test]
+    fn its_corners_curve_on_every_side() {
+        let t = Theme::for_dpi(300);
+        for side in [Side::Left, Side::Right] {
+            for from in [From::Top, From::Bottom] {
+                let panel = SidePanel::new(side, from, 376, 600, PAGE, &t);
+                let mut canvas = Canvas::new(1236, 1648);
+                canvas.fill(PAPER);
+                let (mut text, mut icons, mut hints) = (TextRenderer::new(), IconRenderer::default(), vec![]);
+                panel.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints));
+                let at = |x: i32, y: i32| canvas.gray_data()[(y * 1236 + x) as usize];
+                let r = panel.rect();
+                // The column just inside, then just outside, the inner side.
+                let (inside, outside) = if side == Side::Left { (r.right() - 1, r.right()) } else { (r.x, r.x - 1) };
+                let edge = if side == Side::Left { r.x } else { r.right() - 1 };
+                let (bar, free) = if from == From::Top { (r.y, r.bottom() - 1) } else { (r.bottom() - 1, r.y) };
+                let what = format!("{side:?} {from:?}");
+                assert_eq!(at(inside, free), PAPER, "{what}: the free corner is round");
+                assert_eq!(at(edge, free), BAR, "{what}: square on the screen edge");
+                assert_eq!(at(edge, bar), BAR, "{what}: square on the bar");
+                assert_eq!(at(inside, bar), BAR, "{what}");
+                assert_eq!(at(outside, bar), BAR, "{what}: the join fills the angle");
+                let away = if from == From::Top { bar + 27 } else { bar - 27 };
+                assert_eq!(at(outside, r.center().y), PAPER, "{what}: and nothing past it");
+                assert!(at(outside + (outside - inside) * 14, away) == PAPER, "{what}: it curves inward");
+            }
+        }
+    }
+}

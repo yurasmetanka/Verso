@@ -22,6 +22,9 @@ use crate::platform::Orientation;
 // Curved caps stay intact to preserve the rasterizer's edge coverage.
 const SHAPE_ROWS: usize = 64;
 
+/// Circle approximation constant for cubic Béziers.
+const CIRCLE: f32 = 0.552_284_8;
+
 /// How a canvas stores its pixels, chosen once at startup from the device.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ColorMode {
@@ -123,6 +126,33 @@ pub const GREEN: Tint = Tint {
     fill_dark: Color::rgb(70, 120, 55),
     line_dark: Color::rgb(120, 210, 110),
 };
+
+/// A corner of a rectangle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Corner {
+    TopLeft,
+    TopRight,
+    BottomRight,
+    BottomLeft,
+}
+
+impl Corner {
+    fn is_left(self) -> bool {
+        matches!(self, Self::TopLeft | Self::BottomLeft)
+    }
+
+    fn is_top(self) -> bool {
+        matches!(self, Self::TopLeft | Self::TopRight)
+    }
+
+    /// This corner of `r`, and the opposite one, as points.
+    fn points(self, r: Rect) -> ((f32, f32), (f32, f32)) {
+        let ends = |a: i32, b: i32, first: bool| if first { (a as f32, b as f32) } else { (b as f32, a as f32) };
+        let (x, far_x) = ends(r.x, r.right(), self.is_left());
+        let (y, far_y) = ends(r.y, r.bottom(), self.is_top());
+        ((x, y), (far_x, far_y))
+    }
+}
 
 enum Pixels {
     Gray(Vec<u8>),
@@ -456,6 +486,43 @@ impl Canvas {
             return;
         };
         self.draw_corners(cells, &[rect], &path, None, gray);
+    }
+
+    /// Fills `rect` with only `corner` rounded, for a shape that grows out of
+    /// the others' edges (a side panel).
+    pub fn fill_rect_round_corner(&mut self, rect: Rect, corner: Corner, radius: i32, gray: u8) {
+        let r = radius.min(rect.w).min(rect.h).max(0);
+        let x = if corner.is_left() { rect.x } else { rect.right() - r };
+        let y = if corner.is_top() { rect.y } else { rect.bottom() - r };
+        // Beside the corner's square, then the rows above or below it.
+        self.fill_rect(Rect::new(if corner.is_left() { x + r } else { rect.x }, y, rect.w - r, r), gray);
+        self.fill_rect(Rect::new(rect.x, if corner.is_top() { y + r } else { rect.y }, rect.w, rect.h - r), gray);
+        let square = Rect::new(x, y, r, r);
+        self.fill_quarter(square, corner, corner.points(square).1, gray);
+    }
+
+    /// Fills `corner` of `square` up to a quarter circle around the opposite
+    /// corner: the inward curve between two edges that meet at `corner`.
+    pub fn fill_inward_corner(&mut self, square: Rect, corner: Corner, gray: u8) {
+        self.fill_quarter(square, corner, corner.points(square).0, gray);
+    }
+
+    /// The area between `tip` and the quarter circle that bulges towards
+    /// `corner` of `square`.
+    fn fill_quarter(&mut self, square: Rect, corner: Corner, tip: (f32, f32), gray: u8) {
+        if square.is_empty() {
+            return;
+        }
+        let ((x, y), (far_x, far_y)) = corner.points(square);
+        let (kx, ky) = ((x - far_x) * CIRCLE, (y - far_y) * CIRCLE);
+        let mut pb = PathBuilder::new();
+        pb.move_to(tip.0, tip.1);
+        pb.line_to(x, far_y);
+        pb.cubic_to(x, far_y + ky, far_x + kx, y, far_x, y);
+        pb.close();
+        if let Some(path) = pb.finish() {
+            self.draw_path(&path, None, gray);
+        }
     }
 
     /// Strokes the outline *inside* `rect`, so it never spills outside it.
@@ -1501,8 +1568,7 @@ fn rounded_path(r: tiny_skia::Rect, radius: f32) -> Option<tiny_skia::Path> {
     if rad == 0.0 {
         return Some(PathBuilder::from_rect(r));
     }
-    // Circle approximation constant for cubic Béziers.
-    let k = rad * 0.552_284_8;
+    let k = rad * CIRCLE;
     let (l, t, rt, b) = (r.left(), r.top(), r.right(), r.bottom());
     let mut pb = PathBuilder::new();
     pb.move_to(l + rad, t);

@@ -1,0 +1,199 @@
+//! The buttons of the redesign's panels: white on `BAR`, black when on.
+//!
+//! - an action or quick setting: the icon above its label;
+//! - one alone in its row: full width, the icon beside its label;
+//! - a choice: only its label.
+//!
+//! A press inverts the tile, as it does every button. A tile that waits (Wi-Fi
+//! turning on) has a dashed outline and takes no touches. Switching a tile
+//! changes its colour, never its size, its place or the weight of its label.
+
+use crate::geom::Rect;
+use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle};
+use crate::platform::RefreshMode;
+use crate::ui::gesture::Gesture;
+use crate::ui::theme::{INK, INK_FILL, INK_SOFT, LineStyle, PAPER};
+use crate::ui::widget::{DrawCx, Press, PressEvent};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
+    Stacked(Icon),
+    Wide(Icon),
+    Choice,
+}
+
+pub struct Tile {
+    shape: Shape,
+    /// The label, longest form first: the first that fits shows.
+    labels: Vec<String>,
+    /// Switched on, or chosen.
+    pub on: bool,
+    /// Switching: touches do nothing.
+    pub waiting: bool,
+    rect: Rect,
+    press: Press,
+}
+
+impl Tile {
+    fn with_shape(shape: Shape, label: impl Into<String>) -> Self {
+        Self {
+            shape,
+            labels: vec![label.into()],
+            on: false,
+            waiting: false,
+            rect: Rect::default(),
+            press: Press::default(),
+        }
+    }
+
+    pub fn new(icon: Icon, label: impl Into<String>) -> Self {
+        Self::with_shape(Shape::Stacked(icon), label)
+    }
+
+    /// A tile alone in its row.
+    pub fn wide(icon: Icon, label: impl Into<String>) -> Self {
+        Self::with_shape(Shape::Wide(icon), label)
+    }
+
+    /// A choice in a list of them: no icon.
+    pub fn choice(label: impl Into<String>) -> Self {
+        Self::with_shape(Shape::Choice, label)
+    }
+
+    /// A shorter label for where the ones before it don't fit.
+    #[allow(dead_code)] // for quick settings' translated tiles
+    pub fn or_short(mut self, label: impl Into<String>) -> Self {
+        self.labels.push(label.into());
+        self
+    }
+
+    pub fn switched(mut self, on: bool) -> Self {
+        self.on = on;
+        self
+    }
+
+    pub fn place(&mut self, rect: Rect) {
+        self.rect = rect;
+    }
+
+    pub fn rect(&self) -> Rect {
+        self.rect
+    }
+
+    pub fn is_pressed(&self) -> bool {
+        self.press.is_down() && !self.waiting
+    }
+
+    /// A tap, or a hold for tiles that open something on one.
+    pub fn on_gesture(&mut self, g: &Gesture) -> Option<PressEvent> {
+        if self.waiting {
+            // A press under way must not act once the wait is over.
+            self.press = Press::default();
+            return None;
+        }
+        self.press.on_gesture(g, self.rect)
+    }
+
+    pub fn draw(&self, cx: &mut DrawCx) {
+        let t = cx.theme;
+        let radius = t.sizes.radius_tile as f32;
+        let pressed = self.is_pressed();
+        let dark = !self.waiting && self.on != pressed;
+        let (fill, ink) = if dark { (INK_FILL, PAPER) } else { (PAPER, INK) };
+        cx.canvas.fill_rounded_rect(self.rect, radius, fill);
+        if self.waiting {
+            cx.canvas.stroke_dashed_rounded_rect(self.rect, radius, t.border as f32, t.mm(1.2) as f32, INK_SOFT);
+        }
+        if pressed {
+            cx.hint(self.rect, RefreshMode::Fast);
+        }
+        match self.shape {
+            Shape::Stacked(icon) => {
+                draw_stacked(cx, self.rect, icon, &self.labels, t.text.tile_label, t.sizes.gap, self.rect.w, ink)
+            }
+            Shape::Wide(icon) => self.draw_wide(cx, icon, ink),
+            Shape::Choice => {
+                let label = first_fitting(cx.text, &self.labels, t.text.option.style, self.rect.w);
+                cx.label(label, t.text.option, ink, self.rect, HAlign::Center);
+            }
+        }
+    }
+
+    /// The icon and its label side by side, centred together.
+    fn draw_wide(&self, cx: &mut DrawCx, icon: Icon, ink: u8) {
+        let t = cx.theme;
+        let (size, gap, style) = (t.sizes.icon, t.mm(1.7), t.text.tile_wide);
+        let room = (self.rect.w - 2 * t.sizes.gap - size - gap).max(0);
+        let label = first_fitting(cx.text, &self.labels, style.style, room);
+        let w = (cx.text.width(label, style.style).ceil() as i32).min(room);
+        let x = self.rect.x + (self.rect.w - size - gap - w) / 2;
+        cx.icon(icon, Rect::new(x, self.rect.y, size, self.rect.h), size, ink);
+        cx.label(label, style, ink, Rect::new(x + size + gap, self.rect.y, w, self.rect.h), HAlign::Left);
+    }
+}
+
+/// An icon with a one-line label under it, centred together in `rect`: a
+/// tile, or a button of the bottom bar. `room` is the label's width.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_stacked(
+    cx: &mut DrawCx,
+    rect: Rect,
+    icon: Icon,
+    labels: &[String],
+    style: LineStyle,
+    gap: i32,
+    room: i32,
+    ink: u8,
+) {
+    let size = cx.theme.sizes.icon;
+    let y = rect.y + (rect.h - size - gap - style.line) / 2;
+    cx.icon(icon, Rect::new(rect.x, y, rect.w, size), size, ink);
+    let label = first_fitting(cx.text, labels, style.style, room);
+    let line = Rect::new(rect.x + (rect.w - room) / 2, y + size + gap, room, style.line);
+    cx.label(label, style, ink, line, HAlign::Center);
+}
+
+/// The first of `forms` (longest first) that fits `width` on one line; the
+/// last when none does. This replaces shrinking and cutting text wherever the
+/// redesign has a shorter way to say it.
+pub fn first_fitting<'a>(text: &mut TextRenderer, forms: &'a [String], style: TextStyle, width: i32) -> &'a str {
+    let fits = forms.iter().find(|f| text.width(f, style) <= width as f32);
+    fits.or(forms.last()).map_or("", String::as_str)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geom::Point;
+    use crate::ui::theme::Theme;
+
+    #[test]
+    fn a_waiting_tile_takes_no_touches_and_drops_a_held_one() {
+        let mut tile = Tile::new(Icon::Wifi, "Wi-Fi");
+        tile.place(Rect::new(0, 0, 156, 136));
+        let p = Point::new(80, 60);
+        tile.on_gesture(&Gesture::Down(p));
+        assert!(tile.is_pressed());
+        tile.waiting = true;
+        assert!(!tile.is_pressed());
+        assert_eq!(tile.on_gesture(&Gesture::Move(p)), None);
+        // The switch finished while the finger was still down.
+        tile.waiting = false;
+        assert_eq!(tile.on_gesture(&Gesture::Tap(p)), None);
+        tile.on_gesture(&Gesture::Down(p));
+        assert_eq!(tile.on_gesture(&Gesture::Tap(p)), Some(PressEvent::Tap));
+    }
+
+    #[test]
+    fn the_longest_label_that_fits_shows() {
+        let mut text = TextRenderer::new();
+        let style = Theme::for_dpi(300).text.nav_label.style;
+        let forms = ["4h 40m of 4h 45m", "4h 40m/4h 45m", "98%"].map(String::from);
+        let mut shown = |width| first_fitting(&mut text, &forms, style, width).to_owned();
+        assert_eq!(shown(263), "4h 40m of 4h 45m", "the English form fits its button");
+        assert_eq!(shown(220), "4h 40m/4h 45m");
+        assert_eq!(shown(100), "98%");
+        assert_eq!(shown(10), "98%", "the last form has to do");
+        assert_eq!(first_fitting(&mut text, &[], style, 100), "");
+    }
+}

@@ -11,7 +11,7 @@ use crate::ui::theme::{INK, INK_FILL, INK3, LINE, PAPER};
 use crate::ui::widget::DrawCx;
 
 /// Time between repeats while a side is held.
-const REPEAT: Duration = Duration::from_millis(350);
+pub(super) const REPEAT: Duration = Duration::from_millis(350);
 /// Inset of the pressed side pill inside its half.
 const PILL_INSET_MM: f32 = 0.7;
 
