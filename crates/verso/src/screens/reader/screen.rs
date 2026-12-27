@@ -53,7 +53,7 @@ impl Screen for Reader {
     }
 
     fn shows_light(&self) -> bool {
-        matches!(self.overlay, Overlay::Menu(_))
+        matches!(self.overlay, Overlay::Menu(_)) || self.edge_light.shown()
     }
 
     /// Plain reading (no selection, highlight extension or search bar) and
@@ -88,6 +88,7 @@ impl Screen for Reader {
 
     fn top_drawer_opened(&mut self) {
         self.reading_mark.drop_waiting();
+        self.edge_light.close();
         self.offer_answer(offer::Answer::Stay, None);
         // Settings opens from the drawer: a pending text or layout save would
         // otherwise be written over what it changes. A failure shows in the pill.
@@ -101,6 +102,7 @@ impl Screen for Reader {
     }
 
     fn draw(&mut self, cx: &mut DrawCx) {
+        self.edge_light.light = cx.light;
         if self.waiting_for_open() {
             return;
         }
@@ -165,7 +167,7 @@ impl Screen for Reader {
         let way_back =
             if matches!(self.overlay, Overlay::Contents(_) | Overlay::Highlights(_)) { self.way_back() } else { None };
         match &mut self.overlay {
-            Overlay::None => {}
+            Overlay::None => self.edge_light.draw(cx),
             Overlay::Menu(menu) => {
                 // The knob runs over main pages; at the page on screen's
                 // place (a hidden page sits at the main page after it), it
@@ -271,6 +273,7 @@ impl Screen for Reader {
     /// selection or other overlays they do nothing.
     fn on_key(&mut self, key: KeyAction, cx: &mut EventCx) -> Action {
         self.waiting_tap_acts(cx);
+        self.close_light(cx);
         if self.card_visible() {
             self.offer_answer(offer::Answer::Stay, Some(cx));
         }
@@ -371,6 +374,7 @@ impl Screen for Reader {
             self.language.detect_at,
             self.settings_save_at,
             self.reading_mark.deadline(),
+            self.edge_light.deadline(),
         ]
         .into_iter()
         .flatten()
@@ -387,6 +391,7 @@ impl Screen for Reader {
         if self.reading_mark.deadline().is_some_and(|t| cx.now >= t) {
             self.waiting_tap_acts(cx);
         }
+        self.light_tick(cx);
         if let Overlay::Menu(menu) = &mut self.overlay {
             let (clock, held) = menu.on_tick(cx.now);
             if clock {
