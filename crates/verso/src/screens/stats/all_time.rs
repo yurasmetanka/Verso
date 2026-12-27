@@ -132,11 +132,14 @@ fn number_columns(t: &Theme, row: Rect, n: i32) -> Vec<Rect> {
     (0..n).map(cell).collect()
 }
 
+/// A year ahead of today, read in while the clock was wrong, has its bar but
+/// doesn't open: no page goes past today.
 pub fn targets(t: &Theme, v: &View) -> Vec<(Rect, Hit)> {
+    let this = v.history.today().year();
     let years = v.history.year_lines();
     let l = Layout::new(t, v.body, years.len());
     let first = |y: &YearLine| Hit::Year(Day(days_from_civil(y.year, 1, 1)));
-    l.years.iter().zip(&years).map(|(&rect, y)| (rect, first(y))).collect()
+    l.years.iter().zip(&years).filter(|(_, y)| y.year <= this).map(|(&rect, y)| (rect, first(y))).collect()
 }
 
 pub fn draw(cx: &mut DrawCx, v: &View) {

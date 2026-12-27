@@ -259,7 +259,10 @@ fn days_months_and_years_open_from_the_pages() {
     x.open(Tab::AllTime);
     x.tap_hit(&Hit::Year(day("2025-01-01")));
     assert_eq!(x.title(), "Last year");
-    x.tap_hit(&Hit::Month(day("2025-06-01")));
+    // A finger is taller than the row: just above it is still June.
+    let row = x.targets()[0].0;
+    assert_eq!(x.targets()[0].1, Hit::Month(day("2025-06-01")));
+    x.tap(Point::new(row.center().x, row.y - 2));
     assert_eq!(x.title(), "June");
     let days: Vec<_> = x.targets().into_iter().map(|(_, hit)| hit).collect();
     assert_eq!(days, [Hit::Day(day("2025-06-15"))], "days without reading open nothing");
@@ -368,8 +371,17 @@ fn the_goal_panel_saves_each_kind_and_a_held_button_once() {
     let at = x.s.goal.deadline().expect("the held button repeats");
     x.with_cx(at, |s, cx| s.on_tick(cx));
     assert_eq!((x.s.goal.value(), x.saved_goal().1), (75, 45));
+    assert!(!x.s.can_auto_turn(), "a turn would lose it");
     x.gesture(Gesture::End(p));
     assert_eq!((x.saved_goal(), x.s.goal.deadline()), ((GoalKind::Time, 75, 60), None));
+    assert!(x.s.can_auto_turn());
+    // Quitting saves it before it lifts.
+    x.gesture(Gesture::Down(p));
+    x.gesture(Gesture::LongPress(p));
+    let at = x.s.goal.deadline().expect("the held button repeats");
+    x.with_cx(at, |s, cx| s.on_tick(cx));
+    x.s.on_quit().unwrap();
+    assert_eq!(x.saved_goal().1, 105);
 }
 
 #[test]
@@ -551,6 +563,20 @@ fn a_reload_takes_a_held_row_and_an_empty_panel_away() {
     let loaded = read(&x.s.store, monday);
     x.s.reloaded(loaded, monday);
     assert_eq!((x.kind(), x.s.week.first), (None, day("2026-12-07")));
+    // Everything reset in Settings: there is no page for the goal's panel.
+    x.s.panel = Some(Panel::new(Kind::Goal, Side::Right));
+    x.s.reloaded((History::new(vec![], Default::default(), monday), Default::default()), monday);
+    assert_eq!(x.kind(), None);
+}
+
+#[test]
+fn a_year_ahead_of_today_has_a_bar_but_doesnt_open() {
+    let mut x = Test::new(&[("a", "2026-12-01", 20), ("a", "2027-01-02", 30)], &[]);
+    x.open(Tab::AllTime);
+    let years: Vec<_> = x.s.history.year_lines().iter().map(|y| y.year).collect();
+    assert_eq!(years, [2027, 2026]);
+    let hits: Vec<_> = x.targets().into_iter().map(|(_, hit)| hit).collect();
+    assert_eq!(hits, [Hit::Year(day("2026-01-01"))]);
 }
 
 #[test]

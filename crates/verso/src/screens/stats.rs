@@ -293,7 +293,7 @@ impl StatsScreen {
         match kind {
             Kind::Day(day) => self.history.totals_on(*day).secs > 0,
             Kind::Book(id) => self.history.book(id).is_some(),
-            Kind::Goal | Kind::Filter => true,
+            Kind::Goal | Kind::Filter => !self.history.is_empty(),
         }
     }
 
@@ -553,7 +553,17 @@ impl Screen for StatsScreen {
     }
 
     fn can_auto_turn(&self) -> bool {
-        true
+        !self.goal.is_unsaved()
+    }
+
+    fn on_sleep(&mut self) {
+        if let Err(e) = self.goal.save_held(&self.store) {
+            log::error!("saving the daily reading goal: {e:#}");
+        }
+    }
+
+    fn on_quit(&mut self) -> anyhow::Result<()> {
+        self.goal.save_held(&self.store)
     }
 
     fn relayout_state(&self, state: &mut RelayoutState) {

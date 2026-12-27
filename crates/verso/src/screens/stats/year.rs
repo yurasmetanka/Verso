@@ -87,17 +87,22 @@ fn months(year: Period) -> impl Iterator<Item = Day> {
 }
 
 /// The months up to this one, back to the first one with anything to open,
-/// and the books finished. A row is lower than a finger: the whole block
-/// counts, and the row nearest is the one meant.
+/// and the books finished. A row is lower than a finger, so a tap just above
+/// the first of them or just below the last still opens it.
 pub fn targets(t: &Theme, v: &View, year: Period) -> Vec<(Rect, Hit)> {
     let l = Layout::new(t, v.body);
     let open = |m: &(usize, Day)| v.history.reaches(v.history.around(Span::Month, m.1));
-    let mut hits: Vec<_> = months(year).enumerate().filter(open).map(|(i, m)| (l.month(i), Hit::Month(m))).collect();
+    let rows: Vec<_> = months(year).enumerate().filter(open).map(|(i, m)| (l.month(i), Hit::Month(m))).collect();
+    let mut hits = rows.clone();
     let books = v.history.finished_in(year);
     let shown = if books.len() > SHOWN { SHOWN - 1 } else { books.len() };
     hits.extend(books.iter().take(shown).enumerate().map(|(i, b)| (l.cover(i, t), Hit::Book(b.id.clone()))));
     if books.len() > SHOWN {
         hits.push((l.cover(SHOWN - 1, t), Hit::Finished));
+    }
+    // After the rows and covers, which come first where they overlap.
+    for (row, hit) in rows.first().into_iter().chain(rows.last()) {
+        hits.push((row.inset_xy(0, -(t.target - row.h).max(0) / 2), hit.clone()));
     }
     hits
 }
