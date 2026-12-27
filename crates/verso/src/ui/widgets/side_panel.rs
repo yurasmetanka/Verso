@@ -117,6 +117,46 @@ impl SidePanel {
         t.sizes.pad_panel + heights.iter().sum::<i32>() + gaps + Self::pad_below(from, t)
     }
 
+    /// A panel around rows of `heights`, `w` wide, standing at the bottom of `page`,
+    /// and the rows' places. It is at least `least` high. Where `page` is too
+    /// low for them, the rows from `split` on go in a second column beside
+    /// the first, and the panel is as wide as both.
+    #[allow(clippy::too_many_arguments)]
+    pub fn of_rows(
+        side: Side,
+        from: From,
+        w: i32,
+        least: i32,
+        heights: &[i32],
+        split: usize,
+        page: Rect,
+        t: &Theme,
+    ) -> (Self, Vec<Rect>) {
+        let standing = |w: i32, h: i32| match from {
+            From::Edge => Self::beside(side, page.bottom(), w, h, page, t),
+            _ => Self::new(side, from, w, h, page, t),
+        };
+        let one = Self::height(from, heights, t);
+        if one <= page.h || split == 0 || split >= heights.len() {
+            let panel = standing(w, one.max(least));
+            let rows = panel.rows(heights, t);
+            return (panel, rows);
+        }
+        let (first, second) = heights.split_at(split);
+        let h = Self::height(from, first, t).max(Self::height(from, second, t));
+        let panel = standing(2 * w - 2 * t.sizes.pad_panel + t.sizes.gap, h);
+        let columns = panel.content.columns(2, t.sizes.gap);
+        // The shorter column keeps to the top, with the same gaps.
+        let place = |heights: &[i32], column: Rect| {
+            let gaps = (heights.len() as i32 - 1) * t.sizes.gap;
+            let h = (heights.iter().sum::<i32>() + gaps).min(column.h);
+            Self { content: Rect { h, ..column }, ..Self::at(side, from, panel.rect, t) }.rows(heights, t)
+        };
+        let mut rows = place(first, columns[0]);
+        rows.extend(place(second, columns[1]));
+        (panel, rows)
+    }
+
     pub fn rect(&self) -> Rect {
         self.rect
     }
@@ -247,6 +287,19 @@ mod tests {
                 assert_eq!((at(r.x, y), at(r.x - 1, y)), (inside, outside), "{:?} at {y}", panel.from);
             }
         }
+    }
+
+    #[test]
+    fn a_low_screen_puts_the_last_rows_beside_the_first() {
+        let t = Theme::for_dpi(300);
+        let heights = [106, 106, 352, 106];
+        let of = |h: i32| SidePanel::of_rows(Side::Right, From::Bottom, 376, 0, &heights, 2, Rect { h, ..PAGE }, &t);
+        let (tall, rows) = of(1325);
+        assert_eq!((tall.rect().w, tall.rect().h, rows.len()), (376, 26 + 670 + 36 + 22, 4));
+        let (low, rows) = of(600);
+        assert_eq!((low.rect().w, low.rect().h), (2 * 324 + 12 + 52, 26 + 470 + 22));
+        assert_eq!((rows[2].x, rows[2].y), (rows[0].right() + 12, rows[0].y));
+        assert!(rows.iter().zip(heights).all(|(r, h)| r.h == h && low.content().contains_rect(r)));
     }
 
     /// The rounded corner and the curve into the bar, on each side and from

@@ -17,22 +17,23 @@ impl MoreFonts {
     }
 }
 
-impl FontList {
-    /// Over the book in `language`, which picks the Kindle script fonts listed.
-    pub fn new(
-        t: &Theme,
-        screen: Rect,
-        fonts: &[FontFace],
-        first: FirstFont,
-        current: &str,
-        language: &str,
-        more: Option<MoreFonts>,
-    ) -> Self {
-        Self::build(t, screen, fonts, first, current, language, more, Mode::Sheet)
+/// The fonts a list offers, after its first row: those for a book in
+/// `language`, and `current` always.
+pub(crate) fn listed_fonts(fonts: &[FontFace], first: FirstFont, language: &str, current: &str) -> Vec<FontFace> {
+    let mut fonts = menu_fonts(fonts, &listing_folders(), language, current);
+    // An installed Inter is the default row already.
+    fonts.retain(|f| !(first == FirstFont::Inter && f.name.eq_ignore_ascii_case(INTER)));
+    match first {
+        FirstFont::None => {}
+        FirstFont::Publisher => fonts.insert(0, FontFace { name: crate::document::PUBLISHER_FONT.into(), file: None }),
+        FirstFont::Inter => fonts.insert(0, FontFace { name: INTER.into(), file: None }),
     }
+    fonts
+}
 
-    /// Embedded in Settings → Reading → Text: no `×` button, and tapping above
-    /// the sheet returns to the Text controls (`FontEvent::Back`).
+impl FontList {
+    /// Over Settings → Reading → Text: tapping above the sheet returns to the
+    /// Text controls (`FontEvent::Back`).
     pub fn embedded(
         t: &Theme,
         screen: Rect,
@@ -41,7 +42,7 @@ impl FontList {
         current: &str,
         more: Option<MoreFonts>,
     ) -> Self {
-        Self::build(t, screen, fonts, first, current, "", more, Mode::Embedded)
+        Self::build(t, screen, fonts, first, current, more, Mode::Sheet)
     }
 
     /// The list alone, from `top` to the bottom of the screen, for a page
@@ -55,7 +56,7 @@ impl FontList {
         current: &str,
         more: Option<MoreFonts>,
     ) -> Self {
-        Self::build(t, screen, fonts, first, current, "", more, Mode::Page { top })
+        Self::build(t, screen, fonts, first, current, more, Mode::Page { top })
     }
 
     /// The panel it draws over the screen, opaque throughout; None for
@@ -77,14 +78,12 @@ impl FontList {
         self.loading && self.fonts.len() <= usize::from(self.fonts.first().is_some_and(|f| f.file.is_none()))
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn build(
         t: &Theme,
         screen: Rect,
         fonts: &[FontFace],
         first: FirstFont,
         current: &str,
-        language: &str,
         more: Option<MoreFonts>,
         mode: Mode,
     ) -> Self {
@@ -96,28 +95,15 @@ impl FontList {
         let head_h = t.button_h;
         let head_gap = t.mm(1.0);
         let head_y = panel.y + top_pad;
-        let close_rect = Rect::new(screen.right() - m - t.target, head_y + (head_h - t.target) / 2, t.target, t.target);
-        let mut close = IconButton::new(Icon::Close);
-        close.round = true;
-        close.place(close_rect);
-        let back_w = t.mm(28.0).min(close_rect.x - m - t.mm(2.0));
+        let back_w = t.mm(28.0);
         let back_rect = Rect::new(m, head_y, back_w, head_h);
 
-        let mut fonts = menu_fonts(fonts, &listing_folders(), language, current);
-        // An installed Inter is the default row already.
-        fonts.retain(|f| !(first == FirstFont::Inter && f.name.eq_ignore_ascii_case(INTER)));
-        match first {
-            FirstFont::None => {}
-            FirstFont::Publisher => {
-                fonts.insert(0, FontFace { name: crate::document::PUBLISHER_FONT.into(), file: None })
-            }
-            FirstFont::Inter => fonts.insert(0, FontFace { name: INTER.into(), file: None }),
-        }
+        let fonts = listed_fonts(fonts, first, "", current);
         let mut pager = Pager::new(1);
         pager.place(Rect::new(m, screen.bottom() - t.mm(11.0), screen.w - 2 * m, t.mm(11.0)), t);
         let area_y = match mode {
             Mode::Page { top } => top,
-            Mode::Sheet | Mode::Embedded => head_y + head_h + head_gap,
+            Mode::Sheet => head_y + head_h + head_gap,
         };
         let area = Rect::new(0, area_y, screen.w, pager.rect().y - area_y);
         let mut rows: Vec<_> = fonts.iter().map(|_| Row::new("")).collect();
@@ -138,7 +124,6 @@ impl FontList {
             loading: false,
             back_rect,
             back_press: Press::default(),
-            close,
             list,
             pager,
             fonts,
@@ -211,8 +196,7 @@ impl FontList {
         }
         self.pager.draw(cx);
     }
-    /// The sheet with `← Font` on the left and a circular-press `×` on the
-    /// right.
+    /// The sheet with `← Font` on the left.
     fn draw_header(&self, cx: &mut DrawCx) {
         self.sheet.draw(cx);
         let t = cx.theme;
@@ -229,9 +213,6 @@ impl FontList {
         let title_x = icon_rect.right() + t.mm(2.0);
         let title_rect = Rect::new(title_x, r.y, (r.right() - title_x).max(0), r.h);
         cx.line(&cx.l10n.t("text-sheet-font"), t.heading.gray(back_fg), title_rect, HAlign::Left);
-        if self.mode == Mode::Sheet {
-            self.close.draw(cx);
-        }
     }
     /// The text of the `k`th row on a page, clear of the check or chevron.
     pub(super) fn text_rect(&self, t: &Theme, k: usize) -> Rect {
@@ -256,8 +237,8 @@ impl FontList {
         cx.line(&line, t.small.gray(gray), sub, HAlign::Left);
     }
     #[allow(clippy::type_complexity)]
-    pub fn visual_state(&self) -> (bool, bool, (usize, usize, bool, bool, bool), (usize, Option<usize>, bool)) {
-        (self.back_press.is_down(), self.close.is_pressed(), self.pager.visual_state(), self.list.visual_state())
+    pub fn visual_state(&self) -> (bool, (usize, usize, bool, bool, bool), (usize, Option<usize>, bool)) {
+        (self.back_press.is_down(), self.pager.visual_state(), self.list.visual_state())
     }
 
     pub fn on_key(&mut self, key: crate::platform::KeyAction) -> bool {
@@ -269,12 +250,9 @@ impl FontList {
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<FontEvent> {
         match self.mode {
             Mode::Page { .. } => {}
-            Mode::Sheet | Mode::Embedded => {
+            Mode::Sheet => {
                 if self.sheet.on_gesture(g) {
-                    return Some(if self.mode == Mode::Embedded { FontEvent::Back } else { FontEvent::Close });
-                }
-                if self.mode == Mode::Sheet && self.close.on_gesture(g) {
-                    return Some(FontEvent::Close);
+                    return Some(FontEvent::Back);
                 }
                 if matches!(
                     self.back_press.on_gesture(g, self.back_rect),
@@ -301,11 +279,6 @@ impl FontList {
     #[cfg(test)]
     pub(crate) fn back_rect(&self) -> Rect {
         self.back_rect
-    }
-
-    #[cfg(test)]
-    pub(crate) fn close_rect(&self) -> Rect {
-        self.close.rect()
     }
 
     #[cfg(test)]

@@ -69,8 +69,10 @@ P = {
     'drawer_search': ['--tap', '874,70'],
     'text': PW6.menu_tile('text'),
     'layout': PW6.menu_tile('layout'),
-    'text_next': ['--tap', '1166,1615'],
+    'fonts': PW6.text_panel('font'),
     'back': ['--tap', '80,77'],
+    # Beside a panel on the right.
+    'page': ['--tap', '300,848'],
     # The rotation panel's left arrow (to Landscape), on Home/Library and in a book.
     'to_landscape': ['--tap', '530,521'],
     'book_to_landscape': ['--tap', '530,555'],
@@ -130,9 +132,9 @@ def main():
         'portrait-menu-battery': ({}, [*menu, *P['quick']]),
         'portrait-menu-search': ({}, [*menu, *P['search']]),
         'portrait-text': ({}, [*menu, *P['text']]),
-        'portrait-text-page-2': ({}, [*menu, *P['text'], *P['text_next']]),
+        'portrait-text-fonts': ({}, [*menu, *P['text'], *P['fonts']]),
         'portrait-layout': ({}, [*menu, *P['layout']]),
-        'portrait-layout-closed': ({}, [*menu, *P['layout'], *P['back']]),
+        'portrait-layout-closed': ({}, [*menu, *P['layout'], *P['page']]),
         'portrait-reader-settings': ({}, [*in_drawer, *tap(P, 'settings', True)]),
         'portrait-reader-settings-back': ({}, [*in_drawer, *tap(P, 'settings', True), *P['back']]),
         'portrait-reader-transfer': ({}, [*in_drawer, *tap(P, 'transfer', True)]),

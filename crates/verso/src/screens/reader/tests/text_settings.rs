@@ -1,8 +1,10 @@
-//! Text settings: the Page layout screen, the font picker and the Text
-//! sheet.
+//! Text settings from the Text and Layout panels: previews, saving and the
+//! full layout once they close.
 
 use super::*;
 use crate::screens::reader::draw::bar_data;
+use crate::screens::reader::panels::{layout, text};
+use crate::screens::text_sheet::Setting;
 
 #[test]
 fn text_settings_errors_survive_rendering_and_retry_without_overwriting_other_settings() -> anyhow::Result<()> {
@@ -11,11 +13,12 @@ fn text_settings_errors_survive_rendering_and_retry_without_overwriting_other_se
     let path = root.join("settings.json");
     std::fs::create_dir_all(&path)?; // Atomic file replacement must fail.
     r.layout = LayoutState::Idle { trying: false };
+    let before = r.settings.typography.clone();
     r.settings.typography.size_pt += 2.0;
-    r.changed();
+    r.text_changed(&before);
     assert!(r.settings_save_pending);
     test_cx(&Theme::for_dpi(150), |cx| {
-        cx.now += Duration::from_secs(1);
+        cx.now += Duration::from_secs(2);
         r.on_tick(cx);
         r.receive(
             Reply::Opened {
@@ -55,7 +58,7 @@ fn text_settings_errors_survive_rendering_and_retry_without_overwriting_other_se
     Ok(())
 }
 
-/// Opens the Page layout screen from the Reader Menu's Layout button.
+/// Opens the Layout panel from the Reader Menu.
 fn open_layout(r: &mut Reader, theme: &Theme) {
     test_cx(theme, |cx| {
         r.menu(Side::Right, cx);
@@ -68,77 +71,82 @@ fn open_layout(r: &mut Reader, theme: &Theme) {
 }
 
 fn edit_layout(r: &mut Reader, f: impl FnOnce(&mut PageLayout)) {
-    let Overlay::Layout(view) = &mut r.overlay else { panic!("layout screen is not open") };
-    f(&mut view.layout);
+    let before = r.settings.page_layout.clone();
+    f(&mut r.settings.page_layout);
+    r.layout_changed(&before);
 }
-
-/// Taps the back arrow, then lets any debounced layout start.
-fn leave_layout_screen(r: &mut Reader, theme: &Theme) {
-    let back = crate::geom::Point::new(theme.margin + theme.target / 2 - theme.mm(2.0), theme.top_bar / 2);
-    test_cx(theme, |cx| {
-        r.on_gesture(Gesture::Down(back), cx);
-        r.on_gesture(Gesture::Tap(back), cx);
-        assert!(matches!(r.overlay, Overlay::None), "back returns to reading");
-        cx.now += Duration::from_secs(1);
+fn tap_layout(r: &mut Reader, theme: &Theme, pick: impl FnOnce(&LayoutPanel) -> Rect) {
+    let Overlay::Layout(panel) = &r.overlay else { panic!("the Layout panel is open") };
+    let at = pick(panel).center();
+    tap_at(r, theme, at);
+}
+/// Taps the page beside the panel, and lets its save go out.
+fn leave_layout(r: &mut Reader, theme: &Theme) {
+    tap_at(r, theme, crate::geom::Point::new(40, 200));
+    assert!(matches!(r.overlay, Overlay::None), "a tap on the page closes it");
+    later(r, theme);
+}
+fn later(r: &mut Reader, theme: &Theme) {
+    at(Instant::now() + Duration::from_secs(2), theme, |cx| {
         r.on_tick(cx);
     });
 }
 
-fn layouts(commands: &std::sync::mpsc::Receiver<Command>) -> Vec<PageLayout> {
+/// The layouts sent since, each with whether it is a preview.
+fn layouts(commands: &std::sync::mpsc::Receiver<Command>) -> Vec<(PageLayout, bool)> {
     commands
         .try_iter()
         .filter_map(|c| match c {
-            Command::Layout { page, .. } => Some(page),
+            Command::Layout { page, preview, .. } => Some((page, preview)),
             _ => None,
         })
         .collect()
 }
 
 #[test]
-fn leaving_page_layout_relays_out_once_only_when_the_text_moves() {
-    let (mut r, commands) = test_reader("page-layout-leave");
+fn the_layout_panel_lays_out_only_what_moves_the_text() {
+    use crate::page_layout::BarItem;
+    use layout::{Control, Edge, Margin};
+    let (mut r, commands) = test_reader("page-layout-panel");
     let _ = std::fs::remove_file(settings_path(&r));
     let theme = Theme::for_dpi(150);
+    r.settings = with_bars(false, true);
     r.layout = LayoutState::Idle { trying: false };
     r.pages = 20;
-    r.shown = Some(test_page(1, 3));
+    place(&mut r, 3);
     // No changes: nothing to lay out or save.
     open_layout(&mut r, &theme);
-    leave_layout_screen(&mut r, &theme);
+    leave_layout(&mut r, &theme);
     assert!(layouts(&commands).is_empty());
     assert_eq!(r.cache.generation, 1);
     assert!(!settings_path(&r).exists(), "an unchanged layout is not saved");
-    // Slots and chapter marks only redraw, but are saved.
+    // A part of a bar only redraws, but is saved.
     open_layout(&mut r, &theme);
-    edit_layout(&mut r, |l| {
-        l.bottom.slots[1] = Some(crate::page_layout::BarItem::Battery);
-        l.chapter_marks = false;
-    });
-    leave_layout_screen(&mut r, &theme);
-    assert!(layouts(&commands).is_empty(), "slot picks keep the layout");
-    assert_eq!(r.cache.generation, 1);
-    assert!(r.layout.due().is_none() && !r.settings_save_pending);
-    let saved = r.store.settings().page_layout;
-    assert_eq!(saved.bottom.slots[1], Some(crate::page_layout::BarItem::Battery));
-    assert_eq!(saved, r.settings.page_layout);
-    // Several margin and bar changes in one visit: one layout, on leaving.
+    tap_layout(&mut r, &theme, |p| p.part(Edge::Bottom, 1));
+    tap_layout(&mut r, &theme, |p| p.tile(Control::Item(Some(BarItem::Battery))).rect());
+    assert_eq!(r.settings.page_layout.bottom.slots[1], Some(BarItem::Battery));
+    assert!(!r.layout.busy() && r.cache.generation == 1, "it keeps the layout");
+    later(&mut r, &theme);
+    assert!(matches!(r.overlay, Overlay::Layout(_)) && !r.settings_save_pending);
+    assert_eq!(r.store.settings().page_layout, r.settings.page_layout);
+    leave_layout(&mut r, &theme);
+    assert!(layouts(&commands).is_empty());
+    // Margins show on the page at once, as a preview, and the panel stays.
     open_layout(&mut r, &theme);
-    edit_layout(&mut r, |l| {
-        l.margins.sides += 2;
-        l.margins.top = 9;
-        l.top.on = true;
-    });
-    test_cx(&theme, |cx| {
-        cx.now += Duration::from_secs(1);
-        r.on_tick(cx);
-    });
-    assert!(layouts(&commands).is_empty(), "nothing is laid out while the screen is open");
-    leave_layout_screen(&mut r, &theme);
+    tap_layout(&mut r, &theme, |p| p.steps(Margin::Side)[0]);
+    tap_layout(&mut r, &theme, |p| p.steps(Margin::Side)[0]);
+    later(&mut r, &theme);
     let sent = layouts(&commands);
-    assert_eq!(sent.len(), 1);
-    assert_eq!((sent[0].margins.sides, sent[0].margins.top, sent[0].top.on), (5, 9, true));
-    assert_eq!(r.cache.generation, 2);
-    assert_eq!(r.store.settings().page_layout, sent[0]);
+    assert_eq!(sent.iter().map(|(page, preview)| (page.margins.sides, *preview)).collect::<Vec<_>>(), [(5, true)]);
+    let generation = r.cache.generation;
+    test_cx(&theme, |cx| r.receive(Reply::Preview(test_page(generation, 3)), cx));
+    assert!(r.bars.pages_stale && matches!(r.overlay, Overlay::Layout(_)));
+    // Closing lays the book out in full, quietly.
+    leave_layout(&mut r, &theme);
+    let sent = layouts(&commands);
+    assert_eq!(sent.iter().map(|(page, preview)| (page.margins.sides, *preview)).collect::<Vec<_>>(), [(5, false)]);
+    assert!(!r.layout_notice());
+    assert_eq!(r.store.settings().page_layout, r.settings.page_layout);
     let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());
 }
 
@@ -154,7 +162,7 @@ fn flipping_two_pages_relays_out_only_where_the_decision_flips() {
     // the switch but lays out nothing, because the decision stays off.
     open_layout(&mut r, &theme);
     edit_layout(&mut r, |l| l.two_pages = true);
-    leave_layout_screen(&mut r, &theme);
+    leave_layout(&mut r, &theme);
     assert!(layouts(&commands).is_empty(), "no relayout in portrait");
     assert_eq!(r.cache.generation, 1);
     assert!(r.store.settings().page_layout.two_pages, "the switch is saved");
@@ -162,18 +170,17 @@ fn flipping_two_pages_relays_out_only_where_the_decision_flips() {
     r.screen = Rect::new(0, 0, 1200, 800);
     open_layout(&mut r, &theme);
     edit_layout(&mut r, |l| l.two_pages = false);
-    leave_layout_screen(&mut r, &theme);
+    leave_layout(&mut r, &theme);
     let sent = layouts(&commands);
     assert_eq!(sent.len(), 1, "turning it off in landscape relayouts");
-    assert!(!sent[0].two_pages);
-    assert_eq!(r.cache.generation, 2);
+    assert!(!sent[0].0.two_pages);
+    r.layout = LayoutState::Idle { trying: false };
     open_layout(&mut r, &theme);
     edit_layout(&mut r, |l| l.two_pages = true);
-    leave_layout_screen(&mut r, &theme);
+    leave_layout(&mut r, &theme);
     let sent = layouts(&commands);
     assert_eq!(sent.len(), 1, "turning it on in landscape relayouts");
-    assert!(sent[0].two_pages);
-    assert_eq!(r.cache.generation, 3);
+    assert!(sent[0].0.two_pages);
     let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());
 }
 
@@ -189,13 +196,13 @@ fn page_layout_save_failures_stay_pending_and_retry() -> anyhow::Result<()> {
     r.after_present();
     open_layout(&mut r, &theme);
     edit_layout(&mut r, |l| l.top.slots = [None, Some(crate::page_layout::BarItem::Author), None]);
-    leave_layout_screen(&mut r, &theme);
+    leave_layout(&mut r, &theme);
     assert!(r.settings_save_pending, "a failed save stays pending");
     assert!(layouts(&commands).is_empty());
     assert!(r.on_quit().is_err(), "exit retries and reports a continuing failure");
     assert_eq!(r.store.book(&r.id).page, 3, "the place is saved all the same");
     std::fs::remove_dir(&path)?;
-    // Sleep with the screen open keeps its edits and retries the save.
+    // Sleep with the panel open keeps its edits and retries the save.
     open_layout(&mut r, &theme);
     edit_layout(&mut r, |l| l.margins.bottom = 12);
     r.on_sleep();
@@ -204,7 +211,7 @@ fn page_layout_save_failures_stay_pending_and_retry() -> anyhow::Result<()> {
     let saved = r.store.settings().page_layout;
     assert_eq!(saved.top.slots[1], Some(crate::page_layout::BarItem::Author));
     assert_eq!(saved.margins.bottom, 12);
-    assert!(r.layout.due().is_some(), "the margin change lays out once, after wake");
+    assert!(matches!(r.layout, LayoutState::Finalizing { .. }), "the margin change is laid out in full");
     // So does closing the book.
     open_layout(&mut r, &theme);
     edit_layout(&mut r, |l| l.margins.bottom = 14);
@@ -214,61 +221,35 @@ fn page_layout_save_failures_stay_pending_and_retry() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Text, the font list and More are one panel: going between them neither
+/// ends a preview nor lays the book out in full.
 #[test]
-fn font_picker_back_returns_to_text_sheet_and_close_returns_to_book() {
-    let (mut r, _) = test_reader("font-picker-routing");
-    let theme = Theme::for_dpi(300);
-    r.screen = Rect::new(0, 0, 1272, 1696);
-    r.fonts = vec![
-        crate::document::FontFace { name: "Bookerly".into(), file: None },
-        crate::document::FontFace { name: "Literata".into(), file: None },
-    ];
-    let tap = |r: &mut Reader, p: crate::geom::Point| {
-        test_cx(&theme, |cx| {
-            r.on_gesture(Gesture::Down(p), cx);
-            r.on_gesture(Gesture::Tap(p), cx);
-        });
-    };
-
-    // Open TextSheet → FontList, then tap `← Font` → returns to TextSheet.
-    r.text(&theme);
-    let font_p = match &r.overlay {
-        Overlay::Text(sheet) => sheet.font_rect().center(),
-        _ => panic!("expected TextSheet"),
-    };
-    tap(&mut r, font_p);
-    let back_p = match &r.overlay {
-        Overlay::Fonts(list) => list.back_rect().center(),
-        _ => panic!("expected FontList"),
-    };
-    tap(&mut r, back_p);
-    assert!(matches!(r.overlay, Overlay::Text(_)), "`← Font` returns to TextSheet");
-
-    // Re-open FontList and tap `×` → closes straight to the book.
-    tap(&mut r, font_p);
-    let close_p = match &r.overlay {
-        Overlay::Fonts(list) => list.close_rect().center(),
-        _ => panic!("expected FontList"),
-    };
-    tap(&mut r, close_p);
-    assert!(matches!(r.overlay, Overlay::None), "`×` closes straight to the book");
-
-    // Re-open FontList and pick a font → updates typography and returns to TextSheet.
-    r.text(&theme);
-    tap(&mut r, font_p);
-    let pick_p = match &r.overlay {
-        Overlay::Fonts(list) => list.row_rect(0).center(),
-        _ => panic!("expected FontList"),
-    };
-    tap(&mut r, pick_p);
-    assert_eq!(r.settings.typography.font, "Bookerly");
-    assert!(matches!(r.overlay, Overlay::Text(_)), "picking a font returns to TextSheet");
-
-    let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());
+fn the_font_list_stays_open_and_leads_back_to_text() {
+    use text::{Control, Part};
+    let theme = Theme::for_dpi(150);
+    let (mut r, commands) = text_reader("font-list-routing", &theme);
+    let fonts = ["Bookerly", "Literata"].map(|name| FontFace { name: name.into(), file: None });
+    assert_eq!(part(&r), Part::Main);
+    test_cx(&theme, |cx| r.fonts_arrived(fonts.to_vec(), cx));
+    tap_panel(&mut r, &theme, |p| p.tile(Control::Open(Part::Fonts)).rect());
+    for (i, name) in ["Bookerly", "Literata"].into_iter().enumerate() {
+        tap_panel(&mut r, &theme, |p| p.tile(Control::Font(i)).rect());
+        assert_eq!((r.settings.typography.font.as_str(), part(&r)), (name, Part::Fonts), "it stays open");
+        later(&mut r, &theme);
+        let generation = r.cache.generation;
+        test_cx(&theme, |cx| r.receive(Reply::Preview(test_page(generation, 5)), cx));
+    }
+    for to in [Part::Main, Part::More, Part::Main] {
+        tap_panel(&mut r, &theme, |p| p.tile(Control::Open(to)).rect());
+        assert_eq!(part(&r), to);
+        assert!(r.layout.trying() && r.bars.pages_stale, "the preview stands");
+    }
+    assert!(layouts(&commands).iter().all(|(_, preview)| *preview));
+    remove_store("font-list-routing");
 }
 
-/// A reader on page 5 of 20 with the Text sheet open.
-fn text_sheet_reader(name: &str, theme: &Theme) -> (Reader, std::sync::mpsc::Receiver<Command>) {
+/// A reader on page 5 of 20 with the Text panel open.
+fn text_reader(name: &str, theme: &Theme) -> (Reader, std::sync::mpsc::Receiver<Command>) {
     remove_store(name);
     let (mut r, commands) = test_reader(name);
     r.pages = 20;
@@ -276,22 +257,28 @@ fn text_sheet_reader(name: &str, theme: &Theme) -> (Reader, std::sync::mpsc::Rec
     r.opening_notice_at = None;
     place(&mut r, 5);
     r.anchor = Position("page-5".into());
-    r.text(theme);
+    r.text(theme, Instant::now());
     (r, commands)
 }
 
-/// Taps a Text sheet control (or, closed, the page) at `pick`'s point.
-fn tap_sheet(r: &mut Reader, theme: &Theme, pick: impl FnOnce(&TextSheet) -> Rect) {
-    let p = match &r.overlay {
-        Overlay::Text(sheet) => pick(sheet).center(),
-        _ => panic!("expected the Text sheet"),
-    };
-    tap_at(r, theme, p);
+/// Taps a control of the Text panel.
+fn tap_panel(r: &mut Reader, theme: &Theme, pick: impl FnOnce(&TextPanel) -> Rect) {
+    let Overlay::Text(panel) = &r.overlay else { panic!("the Text panel is open") };
+    let at = pick(panel).center();
+    tap_at(r, theme, at);
+}
+fn part(r: &Reader) -> text::Part {
+    let Overlay::Text(panel) = &r.overlay else { panic!("the Text panel is open") };
+    panel.part()
+}
+/// Taps the page beside the panel, which closes it.
+fn close_panel(r: &mut Reader, theme: &Theme) {
+    tap_at(r, theme, crate::geom::Point::new(40, 200));
 }
 
 /// Steps the size up and lets the debounce pass: the layout it sent.
 fn step_size(r: &mut Reader, theme: &Theme, commands: &std::sync::mpsc::Receiver<Command>) -> Command {
-    tap_sheet(r, theme, |s| s.stepper_parts("Size").2);
+    tap_panel(r, theme, |p| p.steps(Setting::SIZE)[0]);
     at(Instant::now() + Duration::from_secs(1), theme, |cx| {
         r.on_tick(cx);
     });
@@ -299,11 +286,11 @@ fn step_size(r: &mut Reader, theme: &Theme, commands: &std::sync::mpsc::Receiver
 }
 
 #[test]
-fn text_sheet_previews_keep_the_anchor_refresh_calmly_and_save_nothing() {
+fn text_previews_keep_the_anchor_refresh_calmly_and_save_nothing() {
     use crate::sync::service::tests::setup_with;
     use crate::sync::{Config, Direction};
     let theme = Theme::for_dpi(150);
-    let (mut r, commands) = text_sheet_reader("text-previews", &theme);
+    let (mut r, commands) = text_reader("text-previews", &theme);
     let t = setup_with(Some(Direction::Automatic), Box::new(|_, _, _| Ok(None)));
     Arc::make_mut(r.shown.as_mut().unwrap()).offset = Some(7_250);
     test_cx(&theme, |cx| {
@@ -381,7 +368,8 @@ fn text_sheet_previews_keep_the_anchor_refresh_calmly_and_save_nothing() {
     // A preview of an older layout is dropped.
     refreshes(&theme, |cx| r.receive(Reply::Preview(test_page(2, 9)), cx));
     assert_eq!(r.shown.as_ref().unwrap().number, 3);
-    // "Laying out…" waits 400 ms over the sheet.
+    assert!(r.target != 3 && !r.turning(), "a preview's number is no page to wait for");
+    // "Laying out…" waits 400 ms over the panel.
     let sent = Instant::now();
     step_size(&mut r, &theme, &commands);
     let at_tick = |r: &mut Reader, ms: u64| {
@@ -443,7 +431,7 @@ fn text_sheet_previews_keep_the_anchor_refresh_calmly_and_save_nothing() {
         r.settings.progress_sync.on = false;
     }
     // That layout is final: closing sends nothing.
-    tap_sheet(&mut r, &theme, |s| s.close_rect());
+    close_panel(&mut r, &theme);
     assert!(matches!(r.overlay, Overlay::None));
     assert!(commands.try_iter().all(|c| !matches!(c, Command::Layout { .. })));
     assert_eq!(r.shown_offset(), Some(7_250), "the full layout keeps the label");
@@ -456,11 +444,11 @@ fn text_sheet_previews_keep_the_anchor_refresh_calmly_and_save_nothing() {
 }
 
 #[test]
-fn closing_the_text_sheet_lays_out_in_full_at_once_and_quietly() {
+fn closing_text_lays_out_in_full_at_once_and_quietly() {
     let theme = Theme::for_dpi(150);
     // Without changes, closing sends nothing.
-    let (mut r, commands) = text_sheet_reader("text-close", &theme);
-    tap_sheet(&mut r, &theme, |s| s.close_rect());
+    let (mut r, commands) = text_reader("text-close", &theme);
+    close_panel(&mut r, &theme);
     assert!(matches!(r.overlay, Overlay::None) && !matches!(r.layout, LayoutState::Finalizing { .. }));
     assert!(commands.try_recv().is_err());
     let images = |mut page: Page| {
@@ -477,11 +465,11 @@ fn closing_the_text_sheet_lays_out_in_full_at_once_and_quietly() {
         [(|p| p, None), (darker, Some(RefreshMode::Ui)), (images, Some(RefreshMode::Clean))];
     for (k, (finish, mode)) in cases.into_iter().enumerate() {
         let generation = 2 * k as u64;
-        r.text(&theme);
+        r.text(&theme, Instant::now());
         step_size(&mut r, &theme, &commands);
         refreshes(&theme, |cx| r.receive(Reply::Preview(test_page(generation + 2, 5)), cx));
-        // Closing dismisses the sheet now and asks for the full layout.
-        tap_sheet(&mut r, &theme, |s| s.close_rect());
+        // Closing dismisses the panel now and asks for the full layout.
+        close_panel(&mut r, &theme);
         assert!(matches!(r.overlay, Overlay::None));
         assert!(matches!(commands.try_recv(), Ok(Command::Layout { generation: g, preview: false, position, .. })
             if g == generation + 3 && position.0 == "page-5"));
@@ -529,11 +517,11 @@ fn closing_the_text_sheet_lays_out_in_full_at_once_and_quietly() {
 }
 
 #[test]
-fn sleep_over_the_text_sheet_lays_out_tried_settings_without_waiting() {
+fn sleep_over_text_lays_out_tried_settings_without_waiting() {
     let theme = Theme::for_dpi(150);
-    let (mut r, commands) = text_sheet_reader("text-sleep", &theme);
+    let (mut r, commands) = text_reader("text-sleep", &theme);
     // A step still in its debounce.
-    tap_sheet(&mut r, &theme, |s| s.stepper_parts("Size").2);
+    tap_panel(&mut r, &theme, |p| p.steps(Setting::SIZE)[0]);
     assert!(r.layout.due().is_some());
     r.on_sleep();
     assert!(matches!(r.overlay, Overlay::None));

@@ -1,5 +1,8 @@
-//! A light or warmth column: `+` on top, the number in the middle, `−` below,
-//! and a line at the left showing the level.
+//! A number stepped by `+` and `−`, on a white tile. A column has `+` on top,
+//! the number in the middle and `−` below, with a line at the left showing the
+//! level between its limits: the light, the warmth, and the text's numbers
+//! (`number`), which have their name below the number. In a row on its own
+//! (`lying`) `−` is at the left and `+` at the right, without the line.
 //!
 //! The light column can have the word Auto under its number, bold when on and
 //! gray when off. It has a place of its own, so nothing else moves with it.
@@ -9,13 +12,14 @@
 use std::time::Instant;
 
 use crate::geom::{Point, Rect};
-use crate::gfx::{HAlign, Icon};
+use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle};
 use crate::platform::RefreshMode;
 use crate::ui::damage::TILE;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK_OFF, PAPER, TRACK, Theme};
+use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, TRACK, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::stepper::{REPEAT, Step};
+use crate::ui::widgets::tile::{choice_lines, stacked_style};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LevelEvent {
@@ -25,10 +29,22 @@ pub enum LevelEvent {
     Auto,
 }
 
+/// What the middle cell shows.
+enum Face {
+    /// The icon beside the value.
+    Icon(Icon),
+    /// The value as it is worded, over the number's name.
+    Number { text: String, name: String },
+}
+
 pub struct LevelColumn {
-    pub icon: Icon,
+    face: Face,
     pub value: i32,
+    min: i32,
     pub max: i32,
+    /// Off: gray, and touches do nothing.
+    pub enabled: bool,
+    lying: bool,
     /// Whether Auto light is on; None shows no word (warmth, or no sensor).
     pub auto: Option<bool>,
     /// The word itself.
@@ -40,10 +56,37 @@ pub struct LevelColumn {
 
 impl LevelColumn {
     pub fn new(icon: Icon, value: i32, max: i32) -> Self {
+        Self::with_face(Face::Icon(icon), value, 0, max)
+    }
+
+    /// A column for a number from `min` to `max`, called `name`. `set` gives
+    /// it its value.
+    pub fn number(name: impl Into<String>, min: i32, max: i32) -> Self {
+        Self::with_face(Face::Number { text: String::new(), name: name.into() }, min, min, max)
+    }
+
+    /// The same number in one row: `−`, the value over its name, `+`.
+    pub fn lying(mut self) -> Self {
+        self.lying = true;
+        self
+    }
+
+    /// The number's value, and how it reads ("120%").
+    pub fn set(&mut self, value: i32, shown: String) {
+        self.value = value;
+        if let Face::Number { text, .. } = &mut self.face {
+            *text = shown;
+        }
+    }
+
+    fn with_face(face: Face, value: i32, min: i32, max: i32) -> Self {
         Self {
-            icon,
+            face,
             value,
-            max: max.max(1),
+            min,
+            max: max.max(min + 1),
+            enabled: true,
+            lying: false,
             auto: None,
             auto_label: String::new(),
             rect: Rect::default(),
@@ -70,12 +113,37 @@ impl LevelColumn {
         self.rect
     }
 
+    /// The width the name needs and the one it has, for `screens/fit_tests.rs`.
+    #[cfg(test)]
+    pub fn name_fit(&self, t: &Theme, text: &mut TextRenderer) -> (i32, i32) {
+        let Face::Number { name, .. } = &self.face else { return (0, self.rect.w) };
+        let (style, lines) = self.name_lines(text, name, t);
+        let needed = lines.into_iter().map(|line| text.width(line, style).ceil() as i32).max();
+        (needed.unwrap_or(0), self.name_room(t))
+    }
+
+    /// `+` and `−`, for tests that tap them.
+    #[cfg(test)]
+    pub fn steps(&self) -> [Rect; 2] {
+        [Step::More, Step::Less].map(|step| self.cell(LevelEvent::Step(step)))
+    }
+
     /// What is held down.
     pub fn pressed(&self) -> Option<LevelEvent> {
         self.held
     }
 
     fn cell(&self, part: LevelEvent) -> Rect {
+        if self.lying {
+            let side = self.rect.h.min(self.rect.w / 3);
+            let (less, rest) = self.rect.split_left(side);
+            let (more, middle) = rest.split_right(side);
+            return match part {
+                LevelEvent::Step(Step::Less) => less,
+                LevelEvent::Auto => middle,
+                LevelEvent::Step(Step::More) => more,
+            };
+        }
         let i = match part {
             LevelEvent::Step(Step::More) => 0,
             LevelEvent::Auto => 1,
@@ -85,11 +153,12 @@ impl LevelColumn {
     }
 
     fn can(&self, part: LevelEvent) -> bool {
-        match part {
+        let can = match part {
             LevelEvent::Step(Step::More) => self.value < self.max,
-            LevelEvent::Step(Step::Less) => self.value > 0,
+            LevelEvent::Step(Step::Less) => self.value > self.min,
             LevelEvent::Auto => self.auto.is_some(),
-        }
+        };
+        can && self.enabled
     }
 
     fn part_at(&self, p: Point) -> Option<LevelEvent> {
@@ -142,12 +211,22 @@ impl LevelColumn {
         let s = &t.sizes;
         cx.canvas.fill_rounded_rect(self.rect, s.radius_tile as f32, PAPER);
         let line_x = self.rect.x + t.mm(1.35);
-        self.draw_line(cx, line_x);
+        if !self.lying {
+            self.draw_line(cx, line_x);
+        }
         for part in PARTS {
             // Centred in the room beside the line; a press fills only that.
-            let cell = self.cell(part).split_right(self.rect.w - s.gap).0;
-            let pressed = self.held == Some(part);
-            if pressed {
+            let cell = self.cell(part);
+            let cell = if self.lying { cell } else { cell.split_right(self.rect.w - s.gap).0 };
+            let pressed = self.held == Some(part) && self.enabled;
+            if pressed && self.lying {
+                // Not under the end of a long name.
+                let w = cell.w - t.mm(OVER_MM);
+                let less = part == LevelEvent::Step(Step::Less);
+                let fill = if less { cell.split_left(w).0 } else { cell.split_right(w).0 };
+                cx.canvas.fill_rounded_rect(fill, s.radius_tile as f32, INK_FILL);
+                cx.hint(fill, RefreshMode::Fast);
+            } else if pressed {
                 let mut left = line_x + 2 * s.bar_line;
                 if part != LevelEvent::Auto {
                     // The line moves meanwhile: start past its last refresh
@@ -175,26 +254,66 @@ impl LevelColumn {
         let track = Rect::new(x, self.rect.y + inset, w, self.rect.h - 2 * inset);
         let radius = w as f32 / 2.0;
         cx.canvas.fill_rounded_rect(track, radius, TRACK);
-        let level = self.value.clamp(0, self.max);
-        let filled = track.split_bottom((track.h * level + self.max / 2) / self.max).0;
+        let range = self.max - self.min;
+        let level = self.value.clamp(self.min, self.max) - self.min;
+        let filled = track.split_bottom((track.h * level + range / 2) / range).0;
         if filled.is_empty() {
             return;
         }
         cx.canvas.fill_rounded_rect(filled, radius, INK);
-        if level < self.max {
+        if level < range {
             // Only the line's own ends are round.
             cx.fill(filled.split_top(w / 2).0, INK);
         }
     }
 
+    fn name_room(&self, t: &Theme) -> i32 {
+        self.cell(LevelEvent::Auto).w + if self.lying { 2 * t.mm(OVER_MM) } else { -t.sizes.gap }
+    }
+
+    /// The name, smaller where it has to be. In a row, which has less room
+    /// for it, it can take two lines.
+    fn name_lines<'a>(&self, text: &mut TextRenderer, name: &'a str, t: &Theme) -> (TextStyle, Vec<&'a str>) {
+        let (style, room) = (t.text.auto_off.style, self.name_room(t));
+        if self.lying {
+            return choice_lines(text, name, style, room, t);
+        }
+        (stacked_style(text, name, style, room, 0), vec![name])
+    }
+
+    /// The value over the number's name, centred together.
+    fn draw_number(&self, cx: &mut DrawCx, cell: Rect, text: &str, name: &str) {
+        let t = cx.theme;
+        let value = match text.chars().count() {
+            _ if self.lying => t.text.row_title,
+            0..4 => t.text.level,
+            _ => t.text.level_small,
+        };
+        let label = t.text.auto_off;
+        let line = if self.lying { t.mm(3.4) } else { t.mm(4.4) };
+        let (style, names) = self.name_lines(cx.text, name, t);
+        let under = if names.len() > 1 { label.line * 9 / 10 } else { label.line };
+        let top = cell.y + (cell.h - line - t.border - under * names.len() as i32) / 2;
+        let (ink, soft) = if self.enabled { (INK, INK_SOFT) } else { (INK_OFF, INK_OFF) };
+        cx.label(text, value, ink, Rect::new(cell.x, top, cell.w, line), HAlign::Center);
+        for (y, name) in (top + line + t.border..).step_by(under.max(1) as usize).zip(names) {
+            let rect = Rect::new(cell.x, y, cell.w, under).inset_xy((cell.w - self.name_room(t)) / 2, 0);
+            cx.label(name, LineStyle { style, line: under }, soft, rect, HAlign::Center);
+        }
+    }
+
     /// The icon and number, centred together, and Auto under them.
     fn draw_value(&self, cx: &mut DrawCx, cell: Rect, ink: u8, pressed: bool) {
+        let icon = match &self.face {
+            Face::Icon(icon) => *icon,
+            Face::Number { text, name } => return self.draw_number(cx, cell, text, name),
+        };
         let t = cx.theme;
         let (size, gap, style) = (t.sizes.icon_small, t.mm(0.85), t.text.level);
         let number = self.value.to_string();
         let w = cx.text.width(&number, style.style).ceil() as i32;
         let x = cell.x + (cell.w - size - gap - w) / 2;
-        cx.icon(self.icon, Rect::new(x, cell.y, size, cell.h), size, ink);
+        cx.icon(icon, Rect::new(x, cell.y, size, cell.h), size, ink);
         cx.label(&number, style, ink, Rect::new(x + size + gap, cell.y, w, cell.h), HAlign::Left);
         if let Some(on) = self.auto {
             let (style, gray) = match on {
@@ -206,6 +325,9 @@ impl LevelColumn {
         }
     }
 }
+
+/// How far a long name in a row reaches over the ends of the buttons beside it.
+const OVER_MM: f32 = 0.85;
 
 const PARTS: [LevelEvent; 3] = [LevelEvent::Step(Step::More), LevelEvent::Auto, LevelEvent::Step(Step::Less)];
 
@@ -248,6 +370,24 @@ mod tests {
             c.value = 24;
             assert_eq!(c.on_gesture(&lift), None, "{lift:?}");
             assert_eq!(c.deadline(), None);
+        }
+    }
+
+    #[test]
+    fn a_number_steps_between_its_own_limits_upright_and_lying() {
+        for lying in [false, true] {
+            let mut c = LevelColumn::number("Contrast", -5, 34);
+            if lying {
+                c = c.lying();
+            }
+            c.place(if lying { Rect::new(0, 0, 324, 106) } else { Rect::new(0, 0, 156, 352) });
+            let [more, less] = c.steps().map(|r| r.center());
+            assert_eq!(tap(&mut c, less), None, "the lowest");
+            assert_eq!(tap(&mut c, more), Some(LevelEvent::Step(Step::More)));
+            c.set(0, "0".into());
+            assert_eq!(tap(&mut c, less), Some(LevelEvent::Step(Step::Less)), "below zero");
+            c.enabled = false;
+            assert_eq!(tap(&mut c, more), None, "it does nothing now");
         }
     }
 

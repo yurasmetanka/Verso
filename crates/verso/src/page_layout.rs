@@ -1,6 +1,7 @@
 //! Page layout: margins and the reader's top and bottom bars. Shared by the
 //! engine (which lays text out inside the margins), the reader (which draws
 //! the bars) and the layout screen.
+use crate::document::Steps;
 use crate::geom::Rect;
 use serde::{Deserialize, Serialize};
 
@@ -148,6 +149,15 @@ pub struct Margins {
     pub sides: u32,
     pub top: u32,
     pub bottom: u32,
+}
+impl Margins {
+    /// The range of each, in millimetres.
+    pub const STEPS: Steps = Steps::new(MIN_MARGIN_MM as i32, MAX_MARGIN_MM as i32, 1);
+
+    /// `mm` one step larger (`more`) or smaller.
+    pub fn step(mm: u32, more: bool) -> u32 {
+        Self::STEPS.next(mm as i32, more) as u32
+    }
 }
 impl Default for Margins {
     fn default() -> Self {

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::screens::book_page::Place;
+use crate::screens::text_sheet::Setting;
 use crate::store::TapZones;
 use crate::ui::widgets::side_panel::SidePanel;
 
@@ -29,9 +30,9 @@ fn bars_take_the_clock_and_battery_only_on_reader_redraws() {
     draw(&mut r, 79);
     assert_eq!(r.bars.battery.map(|b| b.percent), Some(80));
     // Closing an overlay, a new page and wake take fresh values.
-    r.overlay = Overlay::Text(Box::new(TextSheet::new(&theme, r.screen, &r.settings.typography, L10n::default())));
+    test_cx(&theme, |cx| r.open_search(None, cx));
     draw(&mut r, 78);
-    assert!(!r.shows_live_battery(), "so a battery change doesn't redraw under a sheet");
+    assert!(!r.shows_live_battery(), "so a battery change doesn't redraw under search");
     r.overlay = Overlay::None;
     draw(&mut r, 77);
     assert_eq!(r.bars.battery.map(|b| b.percent), Some(77));
@@ -346,7 +347,7 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
     r.on_gesture(Gesture::Down(from), &mut cx);
     r.on_gesture(Gesture::Swipe { dir: Direction::Up, from, to: Point::new(636, 1480) }, &mut cx);
     let Overlay::Menu(menu) = &r.overlay else { panic!("menu did not open") };
-    let on_slider = menu.bar.progress.rect().center();
+    let on_slider = menu.bars.bar.progress.rect().center();
     let opened = cx.now;
     for (start, end, jumps) in [(249, 600, false), (700, 750, true)] {
         cx.now = opened + Duration::from_millis(start);
@@ -384,7 +385,7 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
     r.on_gesture(Gesture::Tap(Point::new(636, 848)), &mut cx);
     assert!(*cx.needs_redraw);
     let slider = match &r.overlay {
-        Overlay::Menu(menu) => menu.bar.progress.rect(),
+        Overlay::Menu(menu) => menu.bars.bar.progress.rect(),
         _ => panic!("menu did not open"),
     };
     for g in [Gesture::Down(slider.center()), Gesture::Move(Point::new(slider.right(), slider.center().y))] {
@@ -603,13 +604,13 @@ fn non_visual_reader_ticks_do_not_redraw_but_stepper_repeat_does() {
     r.on_tick(&mut cx);
     assert!(r.layout.running() && r.layout.due().is_none());
     assert!(!needs_redraw, "debounced layout_at sends command without a redundant redraw");
-    // Held TextSheet stepper repeats and redraws, but only save after they rest.
-    for label in ["Size", "Contrast"] {
-        r.text(&theme);
-        let Overlay::Text(sheet) = &mut r.overlay else { unreachable!() };
-        let more = sheet.stepper_parts(label).2.center();
-        let _ = sheet.on_gesture(&Gesture::Down(more), &mut r.settings.typography);
-        let _ = sheet.on_gesture(&Gesture::LongPress(more), &mut r.settings.typography);
+    // A held button of the Text panel repeats and redraws, but only saves after it rests.
+    for (label, setting) in [("Size", Setting::SIZE), ("Contrast", Setting::CONTRAST)] {
+        r.text(&theme, Instant::now());
+        let Overlay::Text(panel) = &mut r.overlay else { unreachable!() };
+        let more = panel.steps(setting)[0].center();
+        let _ = panel.on_gesture(&Gesture::Down(more), &theme, &mut r.settings.typography);
+        let _ = panel.on_gesture(&Gesture::LongPress(more), &theme, &mut r.settings.typography);
         let repeat_due = r.deadline().expect("stepper repeat deadline");
         let mut needs_redraw = false;
         let mut cx = EventCx {
@@ -656,9 +657,9 @@ fn contrast_draws_the_page_again_in_the_same_layout() {
     r.target = 3;
     r.shown = Some(test_page(1, 3));
     r.cache.insert(test_page(1, 4), (3, 0));
-    r.text(&theme);
+    r.text(&theme, Instant::now());
     let more = match &r.overlay {
-        Overlay::Text(sheet) => sheet.stepper_parts("Contrast").2.center(),
+        Overlay::Text(panel) => panel.steps(Setting::CONTRAST)[0].center(),
         _ => unreachable!(),
     };
     test_cx(&theme, |cx| {
@@ -949,8 +950,8 @@ fn only_plain_text_turns_are_fast() {
     assert_eq!(turn(&mut r, 20, false, true, false, slow), (Full, false), "a chapter start");
     assert_eq!(turn(&mut r, 19, false, true, false, 100), (Fast, false));
     assert_eq!(turn(&mut r, 20, false, true, false, 100), (Fast, false), "a chapter start while flipping");
-    r.overlay = Overlay::Text(Box::new(TextSheet::new(&theme, r.screen, &r.settings.typography, L10n::default())));
-    assert_eq!(turn(&mut r, 21, false, true, false, slow).0, Normal, "under a sheet");
+    r.text(&theme, Instant::now());
+    assert_eq!(turn(&mut r, 21, false, true, false, slow).0, Normal, "under a panel");
     // The page shown is about to be replaced: no clean-up for it.
     assert!(!r.turning());
     r.overlay = Overlay::None;

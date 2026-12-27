@@ -278,7 +278,7 @@ impl Alignment {
 }
 
 /// A setting's range and step.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Steps {
     pub min: i32,
     pub max: i32,

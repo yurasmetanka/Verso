@@ -539,12 +539,12 @@ Library doesn't list a protected AZW3 at all.
   select text or look words up in a PDF yet. A PDF or comic that is
   password-protected or can't be read shows a notice instead of opening.
 - **Comics:** a comic is a `.cbz` (ZIP) or `.cbt` (TAR) file of page images.
-  Its pages are read in order, with the same **Page view** settings as PDFs.
+  Its pages are read in order, with the same **View** settings as PDFs.
   Pages can be JPEG, PNG, GIF, TIFF, BMP, JPEG 2000 or WebP; animated WebP pages
   stay blank. The title and writer come from the comic's `ComicInfo.xml`, or
   from the file name when it has none. A comic whose `ComicInfo.xml` says
   `<Manga>YesAndRightToLeft</Manga>` reads right to left; you can also set
-  this yourself in **Page view**. Comics have no Search or Contents. In dark
+  this yourself in **View**. Comics have no Search or Contents. In dark
   mode only the bars go dark, and the pages stay as they were drawn. CBR and
   CB7 files aren't supported.
 - **FB2 books** show the title, authors, series, genres, synopsis, cover and
@@ -555,9 +555,9 @@ Library doesn't list a protected AZW3 at all.
   settings work as in an EPUB. A MOBI without a contents list gets one from its
   headings.
 - **Manga and comics in MOBI and AZW3:** a book that is only page pictures, such
-  as manga sent with Send to Kindle, opens as a comic. It has the same **Page
-  view** settings and opens without laying out any text. It reads right to left
-  when the file says so; you can change that in **Page view**.
+  as manga sent with Send to Kindle, opens as a comic. It has the same **View**
+  settings and opens without laying out any text. It reads right to left
+  when the file says so; you can change that in **View**.
 - **AZW3 books** show the title, authors, synopsis, cover and language from the
   book. Contents, links, pictures, the book's own styles and fonts, search,
   highlights, the dictionary and text settings work as in an EPUB. Verso
@@ -872,9 +872,9 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   - **Side:** the panel opens on the right. If **Tap zones** is
     **Left-handed**, it opens on the left. To open it on the other side once,
     swipe up along that edge of the page.
-  - **Text**, **Layout**, **Contents**, **Notes** and **Search** open those
-    screens. PDFs and comics have **View** in place of **Text**. Comics have no
-    **Contents** or **Search**.
+  - **Contents**, **Notes** and **Search** open those screens. **Text** and
+    **Layout** open a panel in the menu's place. PDFs and comics have **View**
+    in place of **Text**. Comics have no **Contents** or **Search**.
   - **Bookmark** adds a bookmark to the page or removes it. The button is black
     while the page has one.
   - **Library** closes the book and shows the Library.
@@ -985,62 +985,86 @@ read. Verso can leave them out.
 Typography and layout settings are **global**: they apply to every book, so
 books reopen instantly.
 
-- **Text:** open it with **Text** in the Reader Menu, or from **Settings →
-  Reading → Text**. A live preview sits above the sheet, which has two tabs,
-  **Text** and **Format**; tap or swipe to switch between them. On a book with
-  several sections the preview takes a fraction of a second. Page numbers and
-  page counts in the bars are hidden while you try settings. When you close the
-  sheet, Verso finishes laying out the whole book in the background and the
-  numbers come back. Turning a page before it finishes waits for it.
-  - **Text tab:**
-    - **Font:** the bundled **Literata** (default), the Kindle's reading fonts,
-      font packs from [Downloads](#downloads), and `.ttf` or `.otf` files you
-      put in `/mnt/us/fonts/`. Fonts for other scripts appear only while a
-      book in that language is open. These are the Kindle's fonts for Arabic,
-      Hebrew, Indian scripts, Chinese, Japanese and Korean, and the fonts from
-      the **Scripts** download. The Kindle's other fonts are left out of
-      the list. To use one of them anyway, copy its file into `/mnt/us/fonts/`.
-      **Publisher font** appears when the book has its own fonts.
-    - **Size:** 6 to 48 pt. Above 24 pt, each tap changes the size by 2 pt.
-    - **Weight:** 300 to 700, where 400 is regular. A font that doesn't have
-      the chosen weight is drawn thicker or thinner.
-    - **Line spacing:** 90 to 200%.
-    - **Contrast:** makes the letters darker or lighter, without laying the
-      book out again. It goes from `−5` to `+34`. Above `+16`, each tap changes
-      it by 6.
-    - **Hyphenation**
-    - **Book styles:** turn this off to ignore the book's own CSS.
-  - **Format tab:** **Word spacing** (50 to 200%), **Alignment** (the book's
-    own, *Left* or *Justify*) and **Paragraphs** (the book's own, *Indent*,
-    *Spaced* or *Both*). Hold `−` or `+` beside a number to keep changing it.
-    *Indent* and *Both* indent a paragraph only when it follows another one,
-    as printed books do. The first paragraph after a heading stays flush.
-    Centered and right-aligned lines are never indented, so chapter numbers and
-    scene breaks stay in place.
-  - **Paragraph spacing** (on the Format tab, under Paragraphs): the gap
-    between paragraphs for *Spaced* and *Both*, from 20 to 200% of the text
-    size. The default is 60%. It is grayed out for the other Paragraphs
-    choices.
-  - **Book margins** (on the Format tab, on by default): many books add page
-    margins of their own on top of Verso's. Turn this off to remove them, so
-    that only the margins you set in **Layout** apply. Margins the book puts on
-    individual parts, such as quotations, stay.
-  - **Book line spacing** (on the Format tab, on by default): many books set a
-    line spacing of their own, and your **Line spacing** is applied on top of
-    it. The same percentage can then look different from book to book. Turn this
-    off to ignore the book's line spacing, so that your setting looks the same
-    in every book with the same font. In some books, a large first
-    letter at the start of a chapter may then sit too low.
-- **Page view**, for PDFs and comics: open it with **View** in the Reader Menu. Verso
-  remembers it for each book.
-  - **View:** *Page* fits the whole page on the screen. *Width* fills the
+While you read, **Text**, **Layout** and, for PDFs and comics, **View** open as
+panels at the side of the page. They open from the Reader Menu, on the side the
+menu is on.
+
+- Every tap in a panel changes the page beside it at once, and the panel stays
+  open.
+- Hold `−` or `+` beside a number to keep changing it. A gray `−` or `+` means
+  the number is at its limit.
+- To close a panel, tap the page beside it.
+- **To see the whole page, press and hold it.** The panel and the bars around
+  it disappear, and the page looks as it does while you read. They come back
+  when you lift your finger. While a panel is open, holding the page doesn't
+  select a word.
+
+The same settings are in **Settings → Reading**, under **Text** and **Page
+layout**, with an example page.
+
+- **Text:** the panel shows the font, four numbers and **More**. On a book with
+  several sections a change takes a fraction of a second. After a change, the
+  bar at the bottom shows no page numbers and no time left. When you close the
+  panel, Verso finishes laying out the whole book in the background and the
+  numbers come back. If you turn a page or use the bar before that, Verso goes
+  there as soon as it has finished.
+  - **Font:** tap the font's name to choose from a list, where each name is
+    written in its own font. The list stays open while you try fonts, and
+    **Back** returns to the panel. The list has the bundled **Literata**
+    (default), the Kindle's reading fonts, font packs from
+    [Downloads](#downloads), and `.ttf` or `.otf` files you put in
+    `/mnt/us/fonts/`. Fonts for other scripts appear only while a book in that
+    language is open. These are the Kindle's fonts for Arabic, Hebrew, Indian
+    scripts, Chinese, Japanese and Korean, and the fonts from the **Scripts**
+    download. The Kindle's other fonts are left out of the list. To use one of
+    them anyway, copy its file into `/mnt/us/fonts/`. **Publisher font** appears
+    when the book has its own fonts. **More fonts…**, at the end of the list,
+    opens Downloads while there are font packs you haven't installed.
+  - **Weight:** 300 to 700, where 400 is regular. A font that doesn't have
+    the chosen weight is drawn thicker or thinner.
+  - **Contrast:** makes the letters darker or lighter, without laying the
+    book out again. It goes from `−5` to `+34`. Above `+16`, each tap changes
+    it by 6.
+  - **Size:** 6 to 48 pt. Above 24 pt, each tap changes the size by 2 pt.
+  - **Spacing:** the space between lines, from 90 to 200%.
+  - **More** has the settings for paragraphs and lines:
+    - **Paragraphs:** the book's own, *Indent*, *Spaced* or *Both*. *Indent*
+      and *Both* indent a paragraph only when it follows another one, as
+      printed books do. The first paragraph after a heading stays flush.
+      Centered and right-aligned lines are never indented, so chapter numbers
+      and scene breaks stay in place.
+    - **Gap between:** the gap between paragraphs for *Spaced* and *Both*, from
+      20 to 200% of the text size. The default is 60%. It is gray for the
+      other two choices.
+    - **Lines:** the book's own alignment, *Left* or *Justify*.
+    - **Word spacing**, from 50 to 200%, and **Hyphens**, which lets words
+      break at the end of a line.
+    - **Ignore the book's:** some of what a book sets for itself can get in
+      the way of your own settings. A black button means that Verso ignores it.
+      - **Margins:** many books add page margins of their own on top of
+        Verso's. Ignore them so that only the margins you set in **Layout**
+        apply. Margins the book puts on individual parts, such as quotations,
+        stay.
+      - **Spacing:** many books set a line spacing of their own, and your
+        **Spacing** is applied on top of it. The same percentage can then look
+        different from book to book. Ignore the book's so that your setting
+        looks the same in every book with the same font. In some books, a large
+        first letter at the start of a chapter may then sit too low.
+      - **Styles:** ignores all of the book's own CSS.
+
+    In Settings these three are called **Book margins**, **Book line spacing**
+    and **Book styles**, and they work the other way round. There, on means
+    that the book's own is used.
+- **View**, for PDFs and comics, is in the place of **Text** in the Reader Menu.
+  Verso remembers it for each book.
+  - **Show:** *Whole page* fits the page on the screen. *Width* fills the
     screen's width and steps down the page in screen-high parts that overlap a
     little. *Columns* steps down the left half of the page, then the right
     half. *Grid*, for comics only, shows each page in four quarters, two
     across and two down, read row by row. The quarters overlap a little, so
     art on a seam shows whole in one of them. *Grid* doesn't depend on
     finding panels, so it works on any page. *Panels*, for comics only, is
-    described below. A comic opens in *Page* until you choose another view.
+    described below. A comic opens in *Whole page* until you choose another view.
   - **Panels** shows the panels of each comic page one at a time,
     zoomed to fit the screen, in reading order. Turning the page steps to the
     next panel, and after the last panel to the first panel of the next page.
@@ -1049,9 +1073,9 @@ books reopen instantly.
     shows whole.
     Steps between panels of the same page don't flash; the first panel of a
     new page does, as comic page turns always have.
-  - **Long-press a panel** in any view to zoom straight into it: the comic
-    switches to *Panels* at that panel. Long-press again to go back to the view
-    you had before. When Verso finds no panels on the page, the long-press
+  - **Long-press a panel** in any view, while the View panel is closed, to zoom
+    straight into it: the comic switches to *Panels* at that panel. Long-press
+    again to go back to the view you had before. When Verso finds no panels on the page, the long-press
     zooms into the quarter you pressed instead, in *Grid*. Long-press again to
     go back. In *Grid* itself, a page without panels shows a message and
     nothing changes.
@@ -1065,14 +1089,17 @@ books reopen instantly.
     columns still go right to left.
   - **Crop margins** trims blank margins automatically.
   - **Contrast**, from `-3` to `+5`.
-- **Layout:** open it with **Layout** in the Reader Menu, or from **Settings →
-  Reading → Page layout**. It's a full-screen editor. While reading, you can
-  also hold the bottom bar to open it. When the bottom bar is off, holding the
-  progress line at the bottom works too.
+- **Layout:** open it from the Reader Menu, or hold the bottom bar while
+  reading. When the bottom bar is off, holding the progress line at the bottom
+  works too. In a PDF or a comic, the panel leaves out what doesn't apply to
+  them.
   - **Top bar** (off by default) and **Bottom bar** (on by default, showing the
-    chapter title, page / total and percent) each have three slots: left,
-    centre and right. Tap any slot to choose what goes there (such as chapter
-    or book title, pages or time left, percent, clock or battery) or *Nothing*.
+    chapter title, page / total and percent) each have three parts: left,
+    centre and right. While Layout is open, each part is a gray button in its
+    place on the page. Tap one to choose what it shows, such as the chapter or
+    book title, pages or time left, percent, clock or battery, or *Nothing*.
+    The list shows what each choice says at the moment. Tap another part to
+    change that one, or the same part again to go back to the panel.
     The chapter title is the title of the deepest Contents entry you're in.
     When that title is only a number, such as *Chapter 8*, the title of the
     part around it comes first, as in *The Silent Witness · Chapter 8*. The
@@ -1082,7 +1109,7 @@ books reopen instantly.
     *Book page* shows generated pages instead: one generated page per
     **Characters per page** (see **Page numbers** below), so the number
     stays the same when you change your font, size, margins or spacing,
-    including while you change them in the Text sheet. The bar items stay
+    including while you change them in the Text panel. The bar items stay
     independent of **Page numbers**, so
     you can still show screen pages, book pages, or both in the bars. Time
     left starts from a typical reading speed and is marked with *~* until
@@ -1093,11 +1120,11 @@ books reopen instantly.
     bar, or on its own when the bar is off. The bars sit close to the screen
     edge, so they take little room from the text.
   - **Margins:** Side (default 3 mm), Top (default 2 mm) and Bottom (default
-    2 mm), each from 2 to 20 mm. **Reset** brings back the defaults. The side
+    2 mm), each from 2 to 20 mm. **Reset margins** brings back the defaults. The side
     margin is the same in portrait and landscape, so in landscape a wider side
     margin gives shorter lines. PDFs and comics ignore text margins,
     leaving space only for enabled bars and the progress line.
-  - **Extend text to the footer** (off by default, below the margins) removes
+  - **Extend text** (off by default) removes
     the part of the bottom margin between the text and the progress line or
     bottom bar. Some pages then fit one more line, which helps most with large
     text. Whether a line fits depends on your font, size and line spacing.
@@ -1105,7 +1132,7 @@ books reopen instantly.
     alone on a page, which can leave a gap one line tall. With the switch on,
     Verso ignores that request and fills the gap. The switch does nothing when
     both the bottom bar and a bottom progress line are off.
-  - **Two pages in landscape** (off by default, beside the margins) lays out
+  - **Two pages in landscape** (off by default) lays out
     reflowable books as two pages side by side, like an open book. It works
     only when the screen is wide, so in portrait you still see one page.
     You also see one page when the font is so large that the screen is
@@ -1114,7 +1141,7 @@ books reopen instantly.
     words, highlights, notes, links, images and search work on both pages,
     and a selection can run from the left page into the right one. **Page
     numbers** and reading stats count both pages. PDFs and comics aren't
-    affected: they keep their own **Page view**.
+    affected: they keep their own **View**.
 - **Page numbers** (**Settings → Reading → Pages**) chooses whether
   Contents, the Reader Menu, the Notes page, Search results and the Back pill
   show *Screen pages* (default) or *Book pages*. *Book pages* uses the

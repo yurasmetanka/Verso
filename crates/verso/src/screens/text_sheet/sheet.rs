@@ -20,8 +20,7 @@ impl TextSheet {
         self.book_margins.toggle.on = typography.book_margins;
         self.book_line_spacing.toggle.on = typography.book_line_spacing;
         self.alignment.selected = Alignment::ALL.iter().position(|&a| a == typography.alignment).unwrap_or(0);
-        let choice = (typography.paragraphs, typography.spaced_indent && typography.paragraphs == Paragraphs::Spaced);
-        self.paragraphs.selected = PARAGRAPHS.iter().position(|&(_, p, indent)| (p, indent) == choice).unwrap_or(0);
+        self.paragraphs.selected = paragraph_choice(typography);
     }
 
     pub(super) fn set_tab(&mut self, tab: usize) {
@@ -31,7 +30,6 @@ impl TextSheet {
         self.tab = tab;
         self.tabs.selected = tab;
         self.tabs.place(self.tabs_rects[tab]);
-        self.close.place(self.close_rects[tab]);
         self.font_press = Press::default();
         self.hyphenate.press = Press::default();
         self.book_styles.press = Press::default();
@@ -60,20 +58,11 @@ impl TextSheet {
         stepped
     }
 
-    #[allow(clippy::type_complexity)]
-    pub fn visual_state(&self) -> (usize, bool, bool, Vec<Option<Step>>) {
-        (
-            self.tab,
-            self.close.is_pressed(),
-            self.font_press.is_down(),
-            self.numbers.iter().map(|(_, n)| n.stepper.pressed()).collect(),
-        )
+    pub fn visual_state(&self) -> (usize, bool, Vec<Option<Step>>) {
+        (self.tab, self.font_press.is_down(), self.numbers.iter().map(|(_, n)| n.stepper.pressed()).collect())
     }
 
     pub fn on_gesture(&mut self, g: &Gesture, t: &mut Typography) -> Option<TextEvent> {
-        if !self.embedded && (self.sheets[self.tab].on_gesture(g) || self.close.on_gesture(g)) {
-            return Some(TextEvent::Close);
-        }
         if let Gesture::Swipe { dir, from, .. } = *g
             && self.sheets[self.tab].rect().contains(from)
         {
@@ -119,7 +108,7 @@ impl TextSheet {
                 t.alignment = Alignment::ALL[i];
             }
             if let Some(i) = self.paragraphs.on_gesture(g) {
-                (_, t.paragraphs, t.spaced_indent) = PARAGRAPHS[i];
+                choose_paragraphs(t, i);
                 // Spacing turns on and off with it.
                 for (_, n) in &mut self.numbers {
                     n.sync(t, self.l10n);
@@ -177,9 +166,6 @@ impl TextSheet {
         let tab = self.tab;
         self.sheets[tab].draw(cx);
         self.tabs.draw(cx);
-        if !self.embedded {
-            self.close.draw(cx);
-        }
         let theme = cx.theme;
         for (_, r, label) in self.captions.iter().filter(|c| c.0 == tab) {
             cx.line(label.as_ref(), theme.section, *r, HAlign::Left);
@@ -219,11 +205,6 @@ impl TextSheet {
     #[cfg(test)]
     pub(crate) fn tab_rect(&self, tab: usize) -> Rect {
         self.tabs.rect().columns(2, 0)[tab]
-    }
-
-    #[cfg(test)]
-    pub(crate) fn close_rect(&self) -> Rect {
-        self.close.rect()
     }
 
     #[cfg(test)]

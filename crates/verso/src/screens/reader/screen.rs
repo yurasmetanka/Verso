@@ -29,9 +29,7 @@ impl Screen for Reader {
         !self.layout.running() && self.plain_reading()
     }
     fn waiting_for_dark(&self) -> bool {
-        self.error.is_none()
-            && !matches!(self.overlay, Overlay::Layout(_))
-            && self.shown.as_ref().is_some_and(|p| p.dark != self.dark)
+        self.error.is_none() && self.shown.as_ref().is_some_and(|p| p.dark != self.dark)
     }
 
     fn fills_canvas(&self) -> bool {
@@ -43,10 +41,11 @@ impl Screen for Reader {
     }
 
     /// The bars keep the reading of the reader's last own redraw (see
-    /// `draw`); only the Reader Menu and the Layout overlay show it live.
+    /// `draw`); only the Reader Menu, its panels, Contents
+    /// and Notes show it live.
     fn shows_live_battery(&self) -> bool {
         match &self.overlay {
-            Overlay::Menu(_) | Overlay::Layout(_) | Overlay::Contents(_) => true,
+            Overlay::Menu(_) | Overlay::Text(_) | Overlay::View(_) | Overlay::Layout(_) | Overlay::Contents(_) => true,
             Overlay::Highlights(view) => view.on_list(),
             _ => false,
         }
@@ -57,10 +56,11 @@ impl Screen for Reader {
     }
 
     /// Plain reading (no selection, highlight extension or search bar) and
-    /// the Reader Menu, which the drawer replaces.
+    /// the Reader Menu and its panels, which the drawer replaces.
     fn allows_top_drawer(&self) -> bool {
         match &self.overlay {
-            Overlay::Menu(_) | Overlay::Contents(_) => true,
+            _ if self.peek => false,
+            Overlay::Menu(_) | Overlay::Text(_) | Overlay::View(_) | Overlay::Layout(_) | Overlay::Contents(_) => true,
             Overlay::Highlights(view) => view.on_list(),
             // A slide down from the top of the edge ends as the swipe that
             // opens the drawer.
@@ -97,6 +97,7 @@ impl Screen for Reader {
         let _ = self.flush_text_settings();
         match &mut self.overlay {
             Overlay::Menu(_) => self.overlay = Overlay::None,
+            Overlay::Text(_) | Overlay::View(_) | Overlay::Layout(_) => self.close_panel(),
             Overlay::Contents(contents) => contents.close_panel(),
             Overlay::Highlights(view) => view.close_panel(),
             _ => {}
@@ -111,7 +112,7 @@ impl Screen for Reader {
         let t = cx.theme;
         // The clock and battery change only with the reader's own redraws
         // (a new page, closing an overlay, wake), never with a battery poll
-        // alone. The layout screen shows them live.
+        // alone. The Layout panel shows them live.
         let bare = matches!(self.overlay, Overlay::None);
         if self.bars.live_due || bare && !self.bars.drawn_bare || matches!(self.overlay, Overlay::Layout(_)) {
             self.bars.clock = crate::clock::LocalTime::now();
@@ -121,22 +122,6 @@ impl Screen for Reader {
         self.bars.drawn_bare = bare;
         if let Overlay::ImageViewer(viewer) = &mut self.overlay {
             viewer.draw(cx);
-            return;
-        }
-        if let Overlay::Layout(view) = &self.overlay {
-            // Full screen: the page underneath isn't drawn.
-            let data = bar_data(
-                &self.toc,
-                &self.metadata,
-                &self.page_map,
-                self.shown.as_deref(),
-                self.target,
-                self.pages,
-                &self.bars,
-                stable_pages(&self.bars, self.settings.page_chars(), self.pdf.is_some()),
-                cx.l10n,
-            );
-            view.draw(cx, &data);
             return;
         }
         // These views paint the whole canvas. Keep the pill hit areas and
@@ -150,6 +135,10 @@ impl Screen for Reader {
             self.draw_page(cx);
         }
         self.back_rect = Rect::default();
+        if self.peek {
+            // The page as while reading, until the finger lifts.
+            return;
+        }
         if self.back_visible() {
             // Over the bottom margin, where the search bar sits.
             let pill = Toast { text: self.back_label(), icon: Some(Icon::ArrowLeft), until: Instant::now() };
@@ -164,25 +153,14 @@ impl Screen for Reader {
         {
             card.draw(cx);
         }
-        let shown_off = self.shown_offset();
-        let shown_num = self.shown.as_ref().map(|p| p.number);
+        let (geometry, rtl) = (self.page_geometry(t.dpi), self.is_rtl());
         let way_back =
             if matches!(self.overlay, Overlay::Contents(_) | Overlay::Highlights(_)) { self.way_back() } else { None };
         match &mut self.overlay {
             Overlay::None => self.edge_light.draw(cx),
-            Overlay::Menu(menu) => {
-                // The knob runs over main pages; at the page on screen's
-                // place (a hidden page sits at the main page after it), it
-                // stands for that page.
-                let hidden = &self.bars.hidden;
-                let index = menu.bar.progress.value as usize;
-                let here = (self.shown.as_ref()).filter(|p| hidden.main_index(p.number, self.pages) == index);
-                let page = here.map_or_else(|| hidden.main_page(index, self.pages), |p| p.number);
-                let text = self.bars.text.as_deref();
-                let offset =
-                    crate::screens::reader_menu::slider_offset(&self.toc, text, shown_num, shown_off, page, self.pages);
-                let stable = stable_pages(&self.bars, self.settings.page_chars(), self.pdf.is_some());
-                let mut data = bar_data(
+            Overlay::Menu(_) | Overlay::Text(_) | Overlay::View(_) => self.draw_in_bars(cx),
+            Overlay::Layout(panel) => {
+                let data = bar_data(
                     &self.toc,
                     &self.metadata,
                     &self.page_map,
@@ -190,37 +168,11 @@ impl Screen for Reader {
                     self.target,
                     self.pages,
                     &self.bars,
-                    stable,
+                    stable_pages(&self.bars, self.settings.page_chars(), self.pdf.is_some()),
                     cx.l10n,
                 );
-                if here.is_none() {
-                    // Dragged off the page on screen: an estimate.
-                    data.page = page;
-                    data.offset = offset;
-                    data.label_anchor = None;
-                    data.progress = match (offset, text) {
-                        (Some(offset), Some(text)) => hidden.main_progress(offset, text.length),
-                        _ => (index * 10_000 / hidden.main_total(self.pages).max(1)) as u32,
-                    };
-                }
-                let laid_out = !self.layout.busy();
-                let on = self.shown.as_ref().is_some_and(|p| self.annotations.bookmarked(p.number));
-                menu.set_bookmark(on, laid_out && !self.annotations.checking());
-                menu.set_marks(data.knob_marks(), t);
-                let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                let label = (!self.bars.pages_stale || numbering.uses_generated())
-                    .then(|| numbering.position_label(page, offset, self.pages))
-                    .flatten();
-                let ways = (
-                    self.toc.first().is_some_and(|c| c.page < self.target),
-                    self.toc.last().is_some_and(|c| c.page > self.target),
-                );
-                menu.draw(cx, &MenuBook { lines: data.lines(menu.pieces(), label), pages_ready: laid_out, ways });
+                panel.draw(cx, &self.settings.page_layout, &geometry, &data, rtl);
             }
-            Overlay::Text(sheet) => sheet.draw(cx, &self.settings.typography),
-            Overlay::PageView(sheet) => sheet.draw(cx),
-            Overlay::Layout(_) => {}
-            Overlay::Fonts(fonts) => fonts.draw(cx),
             Overlay::Contents(contents) => {
                 let data = bar_data(
                     &self.toc,
@@ -296,7 +248,8 @@ impl Screen for Reader {
                 false
             }
             Overlay::Contents(contents) => contents.on_key(key),
-            Overlay::Fonts(fonts) => fonts.on_key(key),
+            _ if self.peek => false,
+            Overlay::Text(panel) => panel.on_key(key, cx.theme, &self.settings.typography),
             Overlay::Search(view) => view.on_key(key, &mut self.search),
             Overlay::Highlights(view) => view.on_key(key),
             Overlay::Lookup(lookup) => lookup.on_key(key, cx.theme),
@@ -345,19 +298,20 @@ impl Screen for Reader {
             || self.jump != 0
             || self.selection.busy()
             || self.layout.busy()
-            || self.shown.as_ref().is_some_and(|p| !self.is_target(p) || p.dark != self.dark)
+            || self.awaits_page()
+            || self.shown.as_ref().is_some_and(|p| p.dark != self.dark)
     }
     fn turning(&self) -> bool {
-        !self.layout.busy() && self.shown.as_ref().is_some_and(|p| !self.is_target(p))
+        !self.layout.busy() && self.awaits_page()
     }
     fn deadline(&self) -> Option<Instant> {
         let step = match &self.overlay {
             Overlay::Menu(menu) => Some(menu.deadline()),
             Overlay::Contents(contents) => Some(contents.deadline()),
             Overlay::Highlights(view) => view.deadline(),
-            Overlay::Text(s) => s.deadline(),
-            Overlay::PageView(s) => s.deadline(),
-            Overlay::Layout(view) => view.deadline(),
+            Overlay::Text(panel) => Some(panel.deadline()),
+            Overlay::View(panel) => Some(panel.deadline()),
+            Overlay::Layout(panel) => panel.deadline(),
             Overlay::Lookup(lookup) => lookup.deadline(),
             _ => None,
         };
@@ -411,29 +365,37 @@ impl Screen for Reader {
         if clock {
             cx.redraw();
         }
-        if let Overlay::Text(s) = &mut self.overlay {
+        if let Overlay::Text(panel) = &mut self.overlay {
             let typography = self.settings.typography.clone();
-            if s.on_tick(cx.now, &mut self.settings.typography) {
+            let (clock, stepped) = panel.on_tick(cx.now, &mut self.settings.typography);
+            if stepped {
                 self.text_changed(&typography);
+            }
+            if clock || stepped {
                 cx.redraw();
             }
         }
-        if let Overlay::PageView(s) = &mut self.overlay
-            && let Some(mut view) = self.pdf.clone()
-            && s.on_tick(cx.now, &mut view)
-        {
-            self.pdf_changed(view);
-            cx.redraw();
+        if let Overlay::View(panel) = &mut self.overlay {
+            let mut view = self.pdf.clone().unwrap_or_default();
+            let (clock, stepped) = panel.on_tick(cx.now, &mut view);
+            if stepped {
+                self.pdf_changed(view);
+            }
+            if clock || stepped {
+                cx.redraw();
+            }
+        }
+        if let Overlay::Layout(panel) = &mut self.overlay {
+            let layout = self.settings.page_layout.clone();
+            if panel.on_tick(cx.now, cx.theme, &mut self.settings.page_layout) {
+                self.layout_changed(&layout);
+                cx.redraw();
+            }
         }
         if let Overlay::Lookup(lookup) = &mut self.overlay
             && let Some(LookupEvent::TextSize(pt)) = lookup.on_tick(cx)
         {
             self.save_lookup_size(pt, cx);
-        }
-        if let Overlay::Layout(view) = &mut self.overlay
-            && view.on_tick(cx.now)
-        {
-            cx.redraw();
         }
         // A failure shows in the pill.
         if self.settings_save_at.is_some_and(|t| cx.now >= t) && self.flush_text_settings().is_err() {
@@ -462,7 +424,7 @@ impl Screen for Reader {
             self.start_language_detection();
         }
         if self.layout.due().is_some_and(|t| cx.now >= t) {
-            // Over the Text sheet, a preview: partial where the book allows.
+            // Over the Text or Layout panel, a preview: partial where the book allows.
             let preview = self.trying_text();
             let (trying, notice) = match self.layout.notice() {
                 Notice::Hidden if preview => (true, Notice::At(cx.now + LAYOUT_NOTICE_DELAY)),
@@ -597,6 +559,7 @@ impl Screen for Reader {
         // it shows on wake; close and quit don't ask for it.
         self.end_adjustment(true);
         self.stop_pending();
+        self.peek = false;
         // The end sheet is dropped below, so its mark goes too: it waits for
         // the sheet to reach the screen. A forward turn's stays, like the
         // position, and is sent when its page shows after wake.
@@ -633,5 +596,72 @@ impl Screen for Reader {
             self.tell_amazon();
         }
         saved
+    }
+}
+
+impl Reader {
+    /// The menu, Text or View, with what its reading bar shows for the page
+    /// its knob is at.
+    fn draw_in_bars(&mut self, cx: &mut DrawCx) {
+        let shown_off = self.shown_offset();
+        // A preview's page has no number in the layout the knob runs over.
+        let stale = self.bars.pages_stale;
+        let current = self.shown.as_ref().map(|p| if stale { self.target } else { p.number });
+        let Some(around) = self.overlay.book_bars() else { return };
+        // The knob runs over main pages; at the page on screen's place (a
+        // hidden page sits at the main page after it), it stands for that page.
+        let hidden = &self.bars.hidden;
+        let index = around.bar.progress.value as usize;
+        let here = current.filter(|&page| hidden.main_index(page, self.pages) == index);
+        let page = here.unwrap_or_else(|| hidden.main_page(index, self.pages));
+        let text = self.bars.text.as_deref();
+        let offset = crate::screens::reader_menu::slider_offset(&self.toc, text, current, shown_off, page, self.pages);
+        let stable = stable_pages(&self.bars, self.settings.page_chars(), self.pdf.is_some());
+        let mut data = bar_data(
+            &self.toc,
+            &self.metadata,
+            &self.page_map,
+            self.shown.as_deref(),
+            self.target,
+            self.pages,
+            &self.bars,
+            stable,
+            cx.l10n,
+        );
+        if here.is_none() {
+            // Dragged off the page on screen: an estimate.
+            data.page = page;
+            data.offset = offset;
+            data.label_anchor = None;
+            data.progress = match (offset, text) {
+                (Some(offset), Some(text)) => hidden.main_progress(offset, text.length),
+                _ => (index * 10_000 / hidden.main_total(self.pages).max(1)) as u32,
+            };
+        }
+        around.bar.set_marks(data.knob_marks(), cx.theme);
+        let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
+        let label = (!stale || numbering.uses_generated())
+            .then(|| numbering.position_label(page, offset, self.pages))
+            .flatten();
+        let ways = (
+            self.toc.first().is_some_and(|c| c.page < self.target),
+            self.toc.last().is_some_and(|c| c.page > self.target),
+        );
+        let lines = data.lines(around.bar.pieces(), label);
+        let laid_out = !self.layout.busy();
+        let book = MenuBook { lines, pages_ready: laid_out, ways };
+        match &mut self.overlay {
+            Overlay::Menu(menu) => {
+                let on = self.shown.as_ref().is_some_and(|p| self.annotations.bookmarked(p.number));
+                menu.set_bookmark(on, laid_out && !self.annotations.checking());
+                menu.draw(cx, &book);
+            }
+            // The page itself shows each change: the bar never waits.
+            Overlay::Text(panel) => {
+                panel.draw(cx, &MenuBook { pages_ready: true, ..book }, &self.settings.typography);
+            }
+            Overlay::View(panel) => panel.draw(cx, &book),
+            _ => {}
+        }
     }
 }

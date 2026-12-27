@@ -16,22 +16,15 @@ pub(in crate::screens) fn fit_samples(t: &Theme, screen: Rect, l10n: L10n) -> Ve
         ],
         l10n,
     );
-    let list = FontList::new(t, screen, &fonts, FirstFont::Publisher, "Font 20", "", more);
+    let list = FontList::embedded(t, screen, &fonts, FirstFont::Publisher, "Font 20", more);
     // More fonts… ends the last page, two lines in a row.
     let per = (list.area.h / t.row).max(1) as usize;
     let more = list.text_rect(t, (list.list.rows.len() - 1) % per);
     let two_lines = ((t.body.size * 1.2) as i32) + (t.small.size * 1.2) as i32;
 
-    let mut text_buttons = vec![
-        text.tabs_rects[TAB_TEXT],
-        text.close_rects[TAB_TEXT],
-        text.font_rect,
-        text.hyphenate.cell,
-        text.book_styles.cell,
-    ];
+    let mut text_buttons = vec![text.tabs_rects[TAB_TEXT], text.font_rect, text.hyphenate.cell, text.book_styles.cell];
     let mut format_buttons = vec![
         text.tabs_rects[TAB_FORMAT],
-        text.close_rects[TAB_FORMAT],
         text.alignment.rect(),
         text.paragraphs.rect(),
         text.book_margins.cell,
@@ -48,8 +41,7 @@ pub(in crate::screens) fn fit_samples(t: &Theme, screen: Rect, l10n: L10n) -> Ve
         Parts::new("TextSheet Text", text.sheets[TAB_TEXT].rect(), text_buttons),
         Parts::new("TextSheet Format", text.sheets[TAB_FORMAT].rect(), format_buttons),
         // The list's rows reach the screen edges by design; header buttons and pager are checked.
-        Parts::new("FontList", list.sheet.rect(), [list.back_rect, list.close.rect(), list.pager.rect()])
-            .body(more, two_lines),
+        Parts::new("FontList", list.sheet.rect(), [list.back_rect, list.pager.rect()]).body(more, two_lines),
     ]
 }
 
@@ -131,7 +123,7 @@ fn fits_all_device_sizes_portrait_and_landscape() {
             );
         }
         let fonts: Vec<_> = (0..12).map(|i| FontFace { name: format!("Font {i:02}"), file: None }).collect();
-        let mut list = FontList::new(&t, screen, &fonts, FirstFont::Publisher, "Font 01", "", None);
+        let mut list = FontList::embedded(&t, screen, &fonts, FirstFont::Publisher, "Font 01", None);
         list.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
     }
 }
@@ -168,8 +160,7 @@ fn tab_switching_by_tap_and_swipe_isolates_touches() {
     assert_eq!(sheet.active_tab(), TAB_FORMAT);
     assert_ne!(sheet.visual_state(), before);
 
-    // On Format tab, tapping Text's controls never mutates Text settings,
-    // and tapping above the Format sheet closes it.
+    // On Format tab, tapping Text's controls never mutates Text settings.
     let text_before = (
         typography.size_pt,
         typography.weight,
@@ -200,8 +191,6 @@ fn tab_switching_by_tap_and_swipe_isolates_touches() {
     );
     let font_p = sheet.font_rect().center();
     assert!(!matches!(tap(&mut sheet, &mut typography, font_p), Some(TextEvent::Fonts)));
-    let above = Point::new(screen.w / 2, sheet.sheet_rect().y - 10);
-    assert!(matches!(tap(&mut sheet, &mut typography, above), Some(TextEvent::Close)));
 
     // Swipe right on the sheet switches back to Text; swipe outside does not.
     let outside = Point::new(screen.w / 2, 100);
@@ -309,10 +298,6 @@ fn all_controls_edit_typography_and_hold_repeats() {
     let p = sheet.toggle_rect("Book line spacing").center();
     assert!(matches!(tap(&mut sheet, &mut typography, p), Some(TextEvent::Changed)));
     assert_eq!((typography.book_margins, typography.book_line_spacing), (false, false));
-
-    // Close button emits Close.
-    let close = sheet.close_rect().center();
-    assert!(matches!(tap(&mut sheet, &mut typography, close), Some(TextEvent::Close)));
 }
 
 #[test]
@@ -328,7 +313,7 @@ fn more_fonts_ends_the_last_page() {
     );
     let more = more.unwrap();
     assert_eq!((more.faces.join(", "), more.download.as_str()), ("Charis, EB Garamond, Atkinson".into(), "5.1 MB"));
-    let mut list = FontList::new(&t, Rect::new(0, 0, 1272, 1696), &fonts, FirstFont::None, "Font 00", "", Some(more));
+    let mut list = FontList::embedded(&t, Rect::new(0, 0, 1272, 1696), &fonts, FirstFont::None, "Font 00", Some(more));
     let pages = list.list.paging().pages();
     list.pager.page = pages - 1;
     list.list.page = pages - 1;
@@ -401,7 +386,7 @@ fn menus_list_known_kindle_fonts_by_book_script_and_the_chosen_font() {
 }
 
 #[test]
-fn font_list_back_close_and_pick_routing() {
+fn font_list_back_and_pick_routing() {
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let fonts = vec![
@@ -409,7 +394,7 @@ fn font_list_back_close_and_pick_routing() {
         FontFace { name: "Literata".into(), file: None },
         FontFace { name: "Source Serif 4".into(), file: None },
     ];
-    let mut list = FontList::new(&t, screen, &fonts, FirstFont::None, "Literata", "", None);
+    let mut list = FontList::embedded(&t, screen, &fonts, FirstFont::None, "Literata", None);
     let tap_list = |list: &mut FontList, p: Point| {
         list.on_gesture(&Gesture::Down(p));
         list.on_gesture(&Gesture::Tap(p))
@@ -422,11 +407,9 @@ fn font_list_back_close_and_pick_routing() {
     assert_ne!(list.visual_state(), before);
     assert!(matches!(list.on_gesture(&Gesture::Tap(back)), Some(FontEvent::Back)));
 
-    // `×` and tapping outside both emit Close.
-    let close = list.close_rect().center();
-    assert!(matches!(tap_list(&mut list, close), Some(FontEvent::Close)));
+    // So does tapping outside.
     let outside = Point::new(screen.w / 2, list.sheet_rect().y / 2);
-    assert!(matches!(tap_list(&mut list, outside), Some(FontEvent::Close)));
+    assert!(matches!(tap_list(&mut list, outside), Some(FontEvent::Back)));
 
     // Tapping a font row emits Chosen with its name.
     let pick = list.row_rect(2).center();
