@@ -5,6 +5,7 @@ use super::home::HomeMessage;
 use super::*;
 use crate::library::selection_tests::book;
 use crate::platform::KeyAction;
+use crate::ui::widgets::tile::Tile;
 
 mod book_actions;
 mod catalogs;
@@ -18,7 +19,8 @@ mod selecting;
 
 /// The open overlay, when it is the one asked for.
 impl Books {
-    pub(super) fn menu(&self) -> Option<&PopupMenu> {
+    /// A held book's, folder's or group's panel.
+    pub(super) fn menu(&self) -> Option<&HeldPanel> {
         match &self.overlay {
             Some(Overlay::Menu(_, menu)) => Some(menu),
             _ => None,
@@ -30,11 +32,48 @@ impl Books {
             _ => None,
         }
     }
-    pub(super) fn browse_menu(&self) -> Option<&PopupMenu> {
+    #[track_caller]
+    pub(super) fn menu_labels(&self) -> Vec<&str> {
+        self.menu().unwrap().tiles.iter().map(Tile::label).collect()
+    }
+    #[track_caller]
+    pub(super) fn menu_tile(&self, label: &str) -> &Tile {
+        self.menu().unwrap().tiles.iter().find(|tile| tile.label() == label).unwrap_or_else(|| panic!("no {label}"))
+    }
+    #[track_caller]
+    pub(super) fn tap_menu(&mut self, label: &str, cx: &mut EventCx) {
+        let at = self.menu_tile(label).rect().center();
+        tap(self, at, cx);
+    }
+    pub(super) fn browse_panel(&self) -> Option<&BrowsePanel> {
         match &self.overlay {
             Some(Overlay::Browse(it)) => Some(it),
             _ => None,
         }
+    }
+    /// Taps a tile of the browse panel, opened from the title.
+    pub(super) fn choose(&mut self, choice: BrowseChoice, cx: &mut EventCx) -> Action {
+        if self.browse_panel().is_none() {
+            let head = self.frame.head.rect();
+            tap(self, Point::new(head.x + 5, head.center().y), cx);
+        }
+        let tile = self.browse_panel().expect("the title opens the panel").tile(choice);
+        let at = tile.unwrap_or_else(|| panic!("no {choice:?}")).rect().center();
+        self.on_gesture(Gesture::Down(at), cx);
+        self.on_gesture(Gesture::Tap(at), cx)
+    }
+    /// The title row's ›.
+    pub(super) fn next_button(&self, t: &Theme) -> Point {
+        let head = self.frame.head.rect();
+        Point::new(head.right() - t.target / 2, head.center().y)
+    }
+    /// The title row's "1 of 2".
+    pub(super) fn page_count(&self, t: &Theme) -> Point {
+        let next = self.next_button(t);
+        Point::new(next.x - (t.target + t.sizes.nav_h) / 2, next.y)
+    }
+    pub(super) fn back_button(&self) -> Point {
+        self.frame.back.as_ref().expect("Back shows").rect().center()
     }
     pub(super) fn catalogs_menu(&self) -> Option<&PopupMenu> {
         match &self.overlay {
@@ -116,6 +155,13 @@ pub(super) fn with_cx(t: &Theme, screen: Rect, f: impl FnOnce(&mut EventCx)) {
         battery: None,
         dark: false,
     });
+}
+
+/// [`with_cx`], returning what `f` does.
+fn with_cx_ret<R>(t: &Theme, screen: Rect, f: impl FnOnce(&mut EventCx) -> R) -> R {
+    let mut out = None;
+    with_cx(t, screen, |cx| out = Some(f(cx)));
+    out.unwrap()
 }
 
 pub(super) fn tap(books: &mut Books, p: Point, cx: &mut EventCx) {

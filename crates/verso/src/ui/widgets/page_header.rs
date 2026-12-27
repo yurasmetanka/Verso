@@ -116,7 +116,6 @@ impl PageHeader {
     }
 
     /// A sideways swipe does the same as the buttons.
-    #[allow(dead_code)] // for the pages still to be redesigned
     pub fn on_swipe(&mut self, dir: Direction) -> Option<usize> {
         match dir {
             Direction::Left => self.go(1),
@@ -125,7 +124,6 @@ impl PageHeader {
         }
     }
 
-    #[allow(dead_code)] // for the pages still to be redesigned
     pub fn on_key(&mut self, key: KeyAction) -> Option<usize> {
         self.go(key.step())
     }

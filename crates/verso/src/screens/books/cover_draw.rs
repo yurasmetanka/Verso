@@ -1,74 +1,46 @@
-//! Library grid geometry and cover drawing: `library_grid_dims`,
-//! `library_grid_gaps`, `grid_cover_rect`, `grid_folder_rect`, the badges
-//! (`draw_finished_badge`, `draw_pinned_badge`, `draw_format_badge`, drawn
-//! by `draw_cover` for `format_tag`), `cover_outline`, the title
-//! styles, and `draw_cover`/`draw_cover_fit` (a title card when there is no image).
+//! Cover drawing: `grid_cover_rect` and `grid_folder_rect` (the grid itself
+//! is `rows::library_grid`), the badges (`draw_finished_badge`,
+//! `draw_pinned_badge`, `draw_format_badge`, drawn by `draw_cover` for
+//! `format_tag`), `cover_outline`, the title styles, and
+//! `draw_cover`/`draw_cover_fit` (a title card when there is no image).
 use super::*;
 
-const LIBRARY_BOOK_LABELS_MM: f32 = 8.0;
-pub(super) const LIBRARY_HEADER_TOP_MM: f32 = 2.2;
-pub(super) const LIBRARY_HEADER_H_MM: f32 = 11.0;
-pub(super) const LIBRARY_HEADER_GAP_MM: f32 = 2.9;
-/// Between the last row and the bottom bar.
-const LIBRARY_BOTTOM_MM: f32 = 2.0;
+/// Between a cover and the progress bar under it.
+const BAR_GAP_MM: f32 = 0.68;
+/// A folder's second line, where its name alone wouldn't tell it apart.
+const PARENT_LINE_MM: f32 = 2.7;
 
-/// Where Library's grid ends, above the bottom bar.
-pub(super) fn library_grid_bottom(screen: Rect, t: &Theme) -> i32 {
-    screen.bottom() - t.sizes.nav_bar_h - t.mm(LIBRARY_BOTTOM_MM)
+/// Under a cover: the progress bar's place, then the title's line.
+pub(super) fn cover_labels(cover: Rect, t: &Theme) -> (Rect, Rect) {
+    let bar = Rect { y: cover.bottom() + t.mm(BAR_GAP_MM), h: progress::height(t), ..cover };
+    (bar, Rect { y: bar.bottom(), h: t.text.detail.line, ..cover })
 }
 
-/// Grid dimensions for Library and Search: 4 × 3 on Paperwhite portrait,
-/// 6 × 2 in landscape, and 3 × 3 on narrow 6" portrait screens (< 100 mm).
-/// Larger screens (10.2" Scribe) get more columns of about the same cover
-/// width and as many rows as fit above `bottom` at about the same cover height.
-pub(super) fn library_grid_dims(screen: Rect, bottom: i32, t: &Theme) -> (usize, usize) {
-    let landscape = screen.w > screen.h;
-    let content_w = screen.w - 2 * t.margin;
-    let (cols, min_rows) = if landscape {
-        ((content_w / t.mm(22.0)).clamp(6, 8) as usize, 2)
-    } else if screen.w < t.mm(100.0) {
-        (3, 3)
-    } else {
-        ((content_w / t.mm(24.5)).clamp(4, 8) as usize, 3)
-    };
-    let (gap_x, gap_y) = library_grid_gaps(cols, t);
-    let cell_w = (content_w - gap_x * (cols as i32 - 1)) / cols as i32;
-    let cell_h = cell_w * 3 / 2 + t.mm(LIBRARY_BOOK_LABELS_MM) + gap_y;
-    let top = t.top_bar + t.mm(LIBRARY_HEADER_TOP_MM) + t.mm(LIBRARY_HEADER_H_MM) + t.mm(LIBRARY_HEADER_GAP_MM);
-    let grid_h = bottom - top + gap_y;
-    let rows = ((grid_h + cell_h / 2) / cell_h.max(1)).max(min_rows) as usize;
-    (cols, rows)
+/// The height of `cover_labels` in all.
+pub(super) fn labels_h(t: &Theme) -> i32 {
+    cover_labels(Rect::default(), t).1.bottom()
 }
 
-pub(super) fn library_grid_gaps(cols: usize, t: &Theme) -> (i32, i32) {
-    let gap_x = match cols {
-        3 => t.mm(2.8),
-        4 | 5 => t.mm(3.4),
-        _ => t.mm(2.6),
-    };
-    (gap_x, t.mm(2.0))
-}
+/// The finished badge's width.
+const FINISHED_MM: f32 = 4.4;
 
-/// A finished book's title, a shade lighter than unread and in-progress ones.
-pub(super) const FINISHED_TITLE: u8 = 0x30;
-
-/// A round badge's size on `cover`: smaller on the covers of Home's rows.
+/// A pin's size on `cover`: smaller on the covers of Home's rows.
 fn badge_size(cover: Rect, t: &Theme) -> i32 {
     t.mm(4.0).min(cover.w * 3 / 10)
 }
 
-/// A solid check circle in the bottom-right corner of a finished book's
-/// cover, with a paper ring so it shows on dark covers.
+/// A white circle with a tick in the bottom-right corner of a finished book's
+/// cover, with a thin ring so it shows on white covers too.
 pub(super) fn draw_finished_badge(cx: &mut DrawCx, cover: Rect) {
     let t = cx.theme;
-    let size = badge_size(cover, t);
-    let inset = size / 4;
+    let size = t.mm(FINISHED_MM).min(cover.w * 3 / 10);
+    let inset = size / 5;
     let badge = Rect::new(cover.right() - inset - size, cover.bottom() - inset - size, size, size);
     let r = size as f32 / 2.0;
     let (x, y) = (badge.x as f32 + r, badge.y as f32 + r);
-    cx.canvas.fill_circle(x, y, r + (2 * t.border) as f32, PAPER);
-    cx.canvas.fill_circle(x, y, r, INK_FILL);
-    cx.icon(Icon::Check, badge, size * 3 / 5, PAPER);
+    cx.canvas.fill_circle(x, y, r, PAPER);
+    cx.canvas.stroke_circle(x, y, r, cover_outline(t) as f32, INK);
+    cx.icon(Icon::Check, badge, size * 3 / 5, INK);
 }
 
 /// A solid pin circle in the top-right corner of a pinned book's cover on Home,
@@ -129,8 +101,8 @@ fn draw_format_badge(cx: &mut DrawCx, cover: Rect, tag: &str) {
     let style = t.caption.weight(Weight::SemiBold);
     let h = t.mm(TAG_MM);
     let inset = t.mm(TAG_INSET_MM);
-    // Leave the finished badge's corner (4 mm) free.
-    let room = cover.w - 3 * inset - t.mm(4.0);
+    // Leave the finished badge's corner free.
+    let room = cover.w - 3 * inset - t.mm(FINISHED_MM);
     let w = (cx.text.width(tag, style).ceil() as i32 + t.mm(2.0)).min(room);
     if w < h {
         return;
@@ -147,29 +119,23 @@ pub(super) fn cover_outline(t: &Theme) -> i32 {
     t.mm(0.17).max(1)
 }
 
-/// Left-aligned 2:3 book cover in a Library or Search grid cell (`214 × 321`
-/// on Paperwhite portrait 4 × 3), aligning with labels and folder front covers.
+/// The 2:3 book cover in a Library or Search grid cell, as wide as the cell.
 pub(super) fn grid_cover_rect(grid: &Grid, cell: Rect, t: &Theme) -> Rect {
     let (w, h) = grid.base_cell_size();
-    let cover_h = (h - t.mm(LIBRARY_BOOK_LABELS_MM)).min(w * 3 / 2).max(1);
-    let cover_w = (cover_h * 2 / 3).max(1);
-    Rect::new(cell.x, cell.y, cover_w, cover_h)
+    Rect::new(cell.x, cell.y, w, (h - labels_h(t)).max(1))
 }
 
+/// A folder tile's picture: a cover's place, or a little lower with a second
+/// line under its name.
 pub(super) fn grid_folder_rect(grid: &Grid, cell: Rect, parent_line: bool, t: &Theme) -> Rect {
-    let (w, h) = grid.base_cell_size();
-    let labels = t.mm(if parent_line { 8.0 } else { 5.1 });
-    Rect::new(cell.x, cell.y, w, (h - labels).min(w * 3 / 2).max(1))
+    let cover = grid_cover_rect(grid, cell, t);
+    let parent = if parent_line { t.mm(PARENT_LINE_MM) } else { 0 };
+    Rect { h: (cover.h - parent).max(1), ..cover }
 }
 
-/// Top-bar title style (`"Home"` / `"Search"`): Literata SemiBold, scaled on narrow panels.
+/// Search's title style: Literata SemiBold, scaled on narrow panels.
 pub(super) fn top_title_style(t: &Theme, screen: Rect) -> TextStyle {
     if screen.w < t.mm(100.0) { t.title } else { TextStyle::new(t.pt(15.4), Weight::SemiBold, Family::Serif) }
-}
-
-/// Library / Subfolder header title style: Literata SemiBold (`56 px` at 300 dpi).
-pub(super) fn folder_title_style(t: &Theme, screen: Rect) -> TextStyle {
-    if screen.w < t.mm(100.0) { t.title } else { TextStyle::new(t.pt(13.4), Weight::SemiBold, Family::Serif) }
 }
 
 /// The title style on a cover drawn without an image: 10 pt Literata, or

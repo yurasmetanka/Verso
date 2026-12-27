@@ -1,13 +1,14 @@
 //! Paginated library, engine-independent discovery, and the existing reader flow.
 //!
-//! Library and Search show cover tiles or, in List, text rows (`rows`) in the
-//! same grid; Home has its own rows. Grid changes refresh with `Clean` in
-//! Tiles, which has pictures to clean, and with `Ui` in List.
+//! Library and Search show covers or, in List, rows (`rows`) in the same grid;
+//! Home has its own rows. Grid changes refresh with `Clean`, which cleans the
+//! old covers away, and with `Ui` where there are none.
 //!
-//! Children: `refreshing` (what Library and Search show), `navigation`,
-//! `opening` (books and the reader's replies), `actions` (menus, naming,
-//! deleting), `gesture`, `screen` (`impl Screen`, `draw`), `sheets`, `text` and
-//! `cover_draw`; `rg -n '^//!'` lists the rest.
+//! Children: `refreshing` (what Library and Search show), `frame` (Library
+//! around its grid), `panels` (its two side panels), `navigation`, `opening`
+//! (books and the reader's replies), `actions` (what held items offer,
+//! naming, deleting), `gesture`, `screen` (`impl Screen`, `draw`), `sheets`,
+//! `text` and `cover_draw`; `rg -n '^//!'` lists the rest.
 use crate::document::{
     FontFace, Layout, Typography,
     thread::{Command, Reply, Worker},
@@ -39,7 +40,7 @@ use crate::screens::{
     Action, EventCx, RelayoutState, SEARCH_DEBOUNCE, Screen, SleepArt, TopDrawerBook, TopDrawerBookAction,
 };
 use crate::store::{
-    BookState, FolderPreview, LibraryView, ProgressStyle, SleepOrder, SleepShow, Store,
+    BookState, FolderPreview, LibraryView, SleepOrder, SleepShow, Store,
     navigation::{Choices, Writer as NavigationWriter},
 };
 use crate::ui::gesture::Gesture;
@@ -47,7 +48,7 @@ use crate::ui::theme::{INK, INK_FILL, INK2, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::{
     BottomBar, BusyDots, Button, ButtonKind, Grid, GridEvent, IconButton, Keyboard, KeyboardLayout, MenuEvent, Pager,
-    PagerEvent, PopupMenu, Segmented, Sheet, Slider, SliderEvent, TextField,
+    PagerEvent, PopupMenu, Segmented, Sheet, Slider, SliderEvent, StatusBar, TextField,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -60,11 +61,13 @@ pub mod amazon;
 mod browse;
 mod cover_draw;
 mod folder_tile;
+mod frame;
 mod gesture;
 mod home;
 mod moving;
 mod navigation;
 mod opening;
+mod panels;
 mod progress;
 mod refreshing;
 pub mod resume;
@@ -78,15 +81,16 @@ mod thumbnails;
 use browse::GroupTile;
 pub(crate) use cover_draw::cover_title_style;
 use cover_draw::{
-    FINISHED_TITLE, LIBRARY_HEADER_GAP_MM, LIBRARY_HEADER_H_MM, LIBRARY_HEADER_TOP_MM, cover_outline, draw_cover,
-    draw_finished_badge, draw_number_badge, draw_pinned_badge, folder_title_style, format_tag, grid_cover_rect,
-    grid_folder_rect, library_grid_bottom, top_title_style,
+    cover_labels, cover_outline, draw_cover, draw_finished_badge, draw_number_badge, draw_pinned_badge, format_tag,
+    grid_cover_rect, grid_folder_rect, top_title_style,
 };
-use home::{CrashSheet, HomeView, Way};
+use frame::Frame;
+use home::{CrashSheet, HomeView, Way, WayRow};
 use moving::{Carry, ClashSheet, PasteEnd};
 pub use navigation::relayout_stack;
 pub use opening::KeptReader;
-use rows::library_grid;
+use panels::{BrowseChoice, BrowsePanel, HeldPanel, HeldTile, PanelEvent};
+use rows::{library_area, library_grid};
 use selection::Selection;
 #[cfg(test)]
 pub(super) use sheets::fit_samples;
@@ -141,9 +145,9 @@ impl SearchSession {
 /// after it (see `Books::normal_visual_state`).
 #[derive(PartialEq)]
 struct NormalVisual {
-    /// The top bar's and Library header's icon buttons, pressed.
-    header: [bool; 9],
-    browse: bool,
+    /// Search's icon buttons, pressed.
+    header: [bool; 7],
+    frame: ([bool; 4], bool, bool),
     home: (bool, bool, Option<usize>),
     nav: Option<usize>,
     scanning: bool,
@@ -162,7 +166,6 @@ enum Target {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum BookAction {
-    Open,
     Details,
     Synopsis,
     MarkFinished,
@@ -178,7 +181,6 @@ enum BookAction {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FolderAction {
-    Open,
     Details,
     Search,
     MarkAll(bool),
@@ -191,7 +193,6 @@ enum FolderAction {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum GroupAction {
-    Open,
     MarkAll(bool),
     Search,
 }
@@ -208,10 +209,12 @@ enum MenuTarget {
 // Books holds one, so the variants' sizes don't matter.
 #[allow(clippy::large_enum_variant)]
 enum Overlay {
-    /// A book's, folder's or group's menu.
-    Menu(MenuTarget, PopupMenu),
+    /// A held book's, folder's or group's actions.
+    Menu(MenuTarget, HeldPanel),
+    /// Search's sort menu.
     Sort(PopupMenu),
-    Browse(PopupMenu),
+    /// What Library shows, in what order and how.
+    Browse(BrowsePanel),
     /// Which catalogue to open, when several exist.
     Catalogs(Vec<crate::store::Catalog>, PopupMenu),
     Jump(PageJump),
@@ -308,7 +311,7 @@ pub struct Books {
     synopsis_read: Option<synopsis::Read>,
     /// Today's reading on the Stats button (Settings → Library → Home).
     home_reading_stats: bool,
-    /// Tiles or rows in Library and Search, chosen in the sort menu.
+    /// Covers or rows in Library and Search, chosen in the browse panel.
     view: LibraryView,
     /// Every book's key in `sort`; cleared with preview picks.
     sort_keys: sort::Keys,
@@ -342,15 +345,14 @@ pub struct Books {
     choices_unsaved: bool,
     navigation_writer: NavigationWriter,
     navigation_error: Option<(std::time::Instant, String)>,
-    back: IconButton,
-    new_folder: IconButton,
-    /// Opens the sort menu, in the Library folder header and the Search header.
+    /// The status bar, on Home and in Library.
+    status: StatusBar,
+    /// When the time in it is due to change.
+    clock_due: Option<std::time::Instant>,
+    /// Library's title row, the current book's strip and Back.
+    frame: Frame,
+    /// Opens the sort menu, in Search.
     sort_button: IconButton,
-    /// Browse by: the button in the Library header.
-    browse_rect: Rect,
-    browse_press: Press,
-    path_rect: Rect,
-    path_press: Press,
     states: HashMap<String, BookState>,
     /// True once every saved record in `books/` has been loaded, so ids absent
     /// from `states` are known to have default state without storing them.
@@ -388,8 +390,6 @@ pub struct Books {
     home_view: HomeView,
     /// The bottom bar, on Home and in Library.
     nav: BottomBar,
-    /// Opens the library folders while one is missing (`missing_shown`).
-    choose_folders: Button,
     /// The one menu or sheet open over Home, Library or Search.
     overlay: Option<Overlay>,
     selection: Option<Selection>,
@@ -626,13 +626,10 @@ impl Books {
             choices_unsaved: false,
             navigation_writer,
             navigation_error: None,
-            back: IconButton::new(Icon::ArrowLeft),
-            new_folder: IconButton::new(Icon::FolderPlus),
+            status: StatusBar::default(),
+            clock_due: None,
+            frame: Frame::default(),
             sort_button: IconButton::new(Icon::Sort),
-            browse_rect: Rect::default(),
-            browse_press: Press::default(),
-            path_rect: Rect::default(),
-            path_press: Press::default(),
             states: HashMap::new(),
             states_loaded: false,
             amazon_open: None,
@@ -655,7 +652,6 @@ impl Books {
             header: Rect::default(),
             home_view: HomeView::default(),
             nav,
-            choose_folders: Button::new(l10n.t("home-choose-folders"), ButtonKind::Secondary).with_icon(Icon::Folder),
             overlay: None,
             selection: None,
             carry: None,
@@ -724,14 +720,8 @@ impl Books {
     /// True when Library shows its `"Finding books…"` notice, whose dots
     /// animate after 5 seconds.
     pub(super) fn showing_finding_notice(&self) -> bool {
-        if self.reader.is_some() || self.search.is_some() || self.overlay.is_some() || self.is_home() {
-            return false;
-        }
-        if self.books.is_empty() && self.folders.is_empty() && self.tiles.is_empty() {
-            if self.in_groups() { self.scanning } else { self.is_top_level() && !self.missing_shown() && self.scanning }
-        } else {
-            false
-        }
+        let up = self.reader.is_none() && self.search.is_none() && self.overlay.is_none() && !self.is_home();
+        up && self.finding_books()
     }
     /// Keeps `scanning_dots` aligned with `showing_finding_notice()`.
     pub(super) fn sync_scanning_dots(&mut self, now: std::time::Instant) {
@@ -749,38 +739,30 @@ impl Books {
         }
         self.navigation.folder.as_deref() == self.collections.single_root(&self.roots)
     }
-    /// Library's top level is empty and a library folder is missing: it says
-    /// so and offers Choose folders in place of an empty grid.
+    /// A view's top has nothing in it and a library folder is missing: it says
+    /// so and offers Choose folders.
     pub(super) fn missing_shown(&self) -> bool {
         !self.is_home()
             && self.search.is_none()
-            && !self.in_groups()
             && self.is_top_level()
             && !self.missing_roots.is_empty()
-            && self.books.is_empty()
-            && self.folders.is_empty()
+            && self.shows_nothing()
+            && self.no_books()
     }
-    /// `New folder` is shown inside any folder during normal browsing and
-    /// Cut-and-paste carrying, hidden at the multi-root list, during
-    /// multi-select and inside the read-only store books folder.
-    pub(super) fn show_new_folder(&self) -> bool {
-        !self.in_groups()
-            && self.navigation.folder.as_deref().is_some_and(|p| !files::is_store_books_folder(p))
-            && (self.selection.is_none() || self.carrying())
-    }
-    /// The sort button shows in Search and, like `New folder`, inside folders
-    /// outside multi-select (the multi-root list holds only folders). In a
-    /// view of groups it shows except inside a series, always in series
-    /// order; at the top it still switches Tiles and List.
-    pub(super) fn show_sort(&self) -> bool {
-        let here = if self.search.is_some() {
-            true
-        } else if self.in_groups() {
-            !self.in_series()
+    /// Where the browse panel's New folder makes one: in the folder shown, or
+    /// from another view in the first library folder. None among several
+    /// library folders, and in the store's, which is read-only.
+    pub(super) fn new_folder_parent(&self) -> Option<PathBuf> {
+        let folder = if self.in_groups() {
+            self.roots.iter().find(|root| self.folder_creatable(root))
         } else {
-            self.navigation.folder.is_some()
+            self.navigation.folder.as_ref().filter(|path| self.folder_creatable(path))
         };
-        !self.is_home() && here && (self.selection.is_none() || self.carrying())
+        folder.cloned()
+    }
+    /// Search's sort button shows outside multi-select.
+    pub(super) fn show_sort(&self) -> bool {
+        self.search.is_some() && self.selection.is_none()
     }
 }
 

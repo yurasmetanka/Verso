@@ -2,6 +2,9 @@
 //! to the open book, an overlay or the search keyboard; `normal_gesture`
 //! handles Home, Library and Search and opens the settings screens.
 use super::*;
+use crate::ui::gesture::Direction;
+use crate::ui::widgets::page_header::HeaderEvent;
+use crate::ui::widgets::tile::Tile;
 
 impl Books {
     /// What `normal_gesture` can change on Home, Library or Search without
@@ -15,13 +18,11 @@ impl Books {
             &self.search_action,
             &self.exit,
             &self.rescan_action,
-            &self.new_folder,
             &self.sort_button,
-            &self.back,
         ];
         NormalVisual {
             header: header.map(IconButton::is_pressed),
-            browse: self.browse_press.is_down(),
+            frame: self.frame.visual_state(),
             home: self.home_view.visual_state(),
             nav: self.nav.pressed(),
             scanning: self.scanning,
@@ -33,9 +34,9 @@ impl Books {
         }
     }
 
-    /// Catalogs tapped, the icon or Home's row: one catalogue opens it directly, several
-    /// open the chooser naming each (its address where it has no name).
-    fn open_catalogs(&mut self, cx: &mut EventCx) -> Action {
+    /// Catalogs tapped, at `from`: one catalogue opens directly, several open
+    /// the chooser naming each (its address where it has no name).
+    fn open_catalogs(&mut self, from: Rect, cx: &mut EventCx) -> Action {
         self.sync_catalogs_action(cx);
         if !self.has_catalogs {
             return Action::None;
@@ -57,9 +58,7 @@ impl Books {
                     })
                     .collect();
                 let area = Rect { y: self.screen.y + t.top_bar, h: self.screen.h - t.top_bar, ..self.screen };
-                let row = self.home_view.ways.iter().find(|w| w.way == Way::Catalogs).filter(|_| self.is_home());
-                let rect = row.map_or(self.catalogs_action.rect(), |w| w.rect);
-                let anchor = Point::new(rect.center().x, rect.bottom());
+                let anchor = Point::new(from.center().x, from.bottom());
                 // 50 catalogues at touch-target rows: the chooser pages
                 // rather than shrinking its rows below target.
                 let per_page = ((area.h - 2 * t.margin - 2 * t.mm(1.0) - t.target) / t.row).max(1) as usize;
@@ -98,6 +97,22 @@ impl Books {
         Action::OpenSettings(Some(crate::screens::settings::PageId::Library))
     }
 
+    /// The rows that get books, on Home and in an empty Library.
+    fn way_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Option<Action> {
+        let mut tapped = None;
+        for row in &mut self.home_view.ways {
+            let on = row.way != Way::Folders || !Store::library_folders_overridden();
+            if on && matches!(row.press.on_gesture(g, row.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+                tapped = Some((row.way, row.rect));
+            }
+        }
+        Some(match tapped? {
+            (Way::Transfer, _) => self.open_transfer(cx),
+            (Way::Folders, _) => self.open_library_folders(),
+            (Way::Catalogs, rect) => self.open_catalogs(rect, cx),
+        })
+    }
+
     /// Home between its bars: a book, the notice, or a way to get books.
     fn home_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
         let view = &mut self.home_view;
@@ -112,19 +127,10 @@ impl Books {
             }
             return Action::None;
         }
-        let mut way = None;
-        for row in &mut view.ways {
-            let on = row.way != Way::Folders || !Store::library_folders_overridden();
-            if on && matches!(row.press.on_gesture(g, row.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
-                way = Some(row.way);
-            }
+        if let Some(action) = self.way_gesture(g, cx) {
+            return action;
         }
-        match way {
-            Some(Way::Transfer) => return self.open_transfer(cx),
-            Some(Way::Folders) => return self.open_library_folders(),
-            Some(Way::Catalogs) => return self.open_catalogs(cx),
-            None => {}
-        }
+        let view = &mut self.home_view;
         let lead = match view.lead_press.on_gesture(g, view.lead) {
             Some(PressEvent::Tap) => Some(false),
             Some(PressEvent::LongPress) => Some(true),
@@ -148,11 +154,194 @@ impl Books {
         Action::None
     }
 
-    fn normal_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        let battery = if self.is_home() {
-            self.home_view.status.on_gesture(g)
+    /// Asks the library worker for a scan; its end is told in a toast.
+    fn rescan(&mut self) {
+        // The completion toast waits for this rescan's pass, not one
+        // that ends meanwhile.
+        self.errors.clear();
+        self.manual_rescan = Some(self.library.rescan());
+        self.scanning = true;
+        self.working = true;
+        self.library_counts_scanning = true;
+    }
+
+    fn open_jump(&mut self, cx: &EventCx) {
+        let markers = self.jump_markers_for_listing();
+        self.overlay = Some(Overlay::Jump(PageJump::new(
+            cx.theme,
+            self.screen,
+            self.pager.page,
+            self.pager.pages,
+            cx.l10n,
+            markers,
+        )));
+    }
+
+    /// Search's top bar, field, scope, sort button and pager.
+    fn search_controls(&mut self, g: &Gesture, cx: &mut EventCx) -> Option<Action> {
+        if self.selection.is_none() {
+            if self.settings_action.on_gesture(g) {
+                self.flush_navigation();
+                return Some(Action::OpenSettings(None));
+            }
+            if self.has_catalogs && self.catalogs_action.on_gesture(g) {
+                return Some(self.open_catalogs(self.catalogs_action.rect(), cx));
+            }
+            if self.transfer_action.on_gesture(g) {
+                return Some(self.open_transfer(cx));
+            }
+            if self.search_action.on_gesture(g) {
+                self.toggle_search(cx);
+                self.apply_pending(cx);
+                return Some(Action::None);
+            }
+        }
+        let search = self.search.as_mut()?;
+        if search.field.on_gesture(g) {
+            search.keyboard.visible = true;
+            search.field.focused = true;
+            self.apply_pending(cx);
+            return Some(Action::None);
+        }
+        let scope = if search.all.on_gesture(g) {
+            Some(Scope::All)
+        } else if search.current.on_gesture(g) {
+            search.here.clone()
         } else {
-            self.battery_press.on_gesture(g, self.battery_area()) == Some(PressEvent::Tap)
+            None
+        };
+        if let Some(scope) = scope {
+            self.selection = None;
+            search.scope = scope;
+            search.debounce_at = None;
+            search.folded = search::fold(search.field.value().trim());
+            self.pager.page = 0;
+            self.refresh(cx.theme);
+            self.apply_pending(cx);
+            return Some(Action::None);
+        }
+        if self.selection.is_none() {
+            if self.exit.on_gesture(g) {
+                return Some(Action::Pop);
+            }
+            if self.rescan_action.on_gesture(g) {
+                self.rescan();
+                return Some(Action::None);
+            }
+        }
+        if self.show_sort() && self.sort_button.on_gesture(g) {
+            self.open_sort_menu(cx.theme);
+            return Some(Action::None);
+        }
+        let old_page = self.pager.page;
+        if self.pager.on_gesture(g) == Some(PagerEvent::Jump) {
+            self.open_jump(cx);
+            return Some(Action::None);
+        }
+        if let Gesture::Swipe { dir, .. } = *g {
+            self.pager.on_swipe(dir);
+        }
+        if old_page != self.pager.page {
+            self.go_to_page(self.pager.page, cx);
+        }
+        None
+    }
+
+    /// Library around its grid: the title row, Back, the strip, the rows of
+    /// an empty Library, and swipes.
+    fn library_controls(&mut self, g: &Gesture, cx: &mut EventCx) -> Option<Action> {
+        match self.frame.head.on_gesture(g, cx.theme) {
+            Some(HeaderEvent::Title) => {
+                self.open_browse_panel(self.hand(), cx.theme);
+                return Some(Action::None);
+            }
+            Some(HeaderEvent::Changed(page)) => {
+                self.go_to_page(page, cx);
+                return Some(Action::None);
+            }
+            Some(HeaderEvent::Jump) => {
+                self.open_jump(cx);
+                return Some(Action::None);
+            }
+            None => {}
+        }
+        if let Some(back) = &mut self.frame.back
+            && matches!(back.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        {
+            self.up(cx);
+            self.apply_pending(cx);
+            return Some(Action::None);
+        }
+        if self.frame.book.is_some()
+            && self.frame.press.on_gesture(g, self.frame.strip) == Some(PressEvent::Tap)
+            && let Some(id) = self.frame.book.clone()
+        {
+            self.open(id, cx);
+            return Some(Action::None);
+        }
+        if !self.finding_books()
+            && let Some(action) = self.way_gesture(g, cx)
+        {
+            return Some(action);
+        }
+        if let Gesture::Swipe { dir, from, .. } = *g {
+            if dir == Direction::Up && self.frame.head.menu {
+                self.open_browse_panel(self.swipe_side(from), cx.theme);
+                return Some(Action::None);
+            }
+            if let Some(page) = self.frame.head.on_swipe(dir) {
+                self.go_to_page(page, cx);
+            }
+        }
+        None
+    }
+
+    /// Back: from a folder to the one around it, from a group to its view.
+    fn up(&mut self, cx: &mut EventCx) {
+        if self.in_groups() {
+            self.group_back(cx);
+            return;
+        }
+        let folder = self.navigation.folder.as_ref().and_then(|p| self.collections.folders.get(p));
+        self.navigate(folder.and_then(|f| f.parent.clone()), cx);
+    }
+
+    /// A tile of the browse panel. What only changes the view leaves the panel
+    /// open over it.
+    fn browse_chosen(&mut self, choice: BrowseChoice, cx: &mut EventCx) -> Action {
+        let Some(Overlay::Browse(panel)) = &self.overlay else { return Action::None };
+        let side = panel.side;
+        match choice {
+            BrowseChoice::By(browse) => self.set_browse(browse, cx),
+            BrowseChoice::Sort(sort) => self.set_sort(sort, cx),
+            BrowseChoice::View(view) => self.set_view(view, cx),
+            BrowseChoice::NewFolder => {
+                self.overlay = None;
+                if let Some(parent) = self.new_folder_parent() {
+                    self.start_name(NameOperation::Create(parent), cx.theme);
+                }
+                return Action::None;
+            }
+            BrowseChoice::Rescan => {
+                self.overlay = None;
+                self.rescan();
+                return Action::None;
+            }
+            BrowseChoice::Catalogs => {
+                let from = panel.tile(choice).map_or(panel.rect(), Tile::rect);
+                self.overlay = None;
+                return self.open_catalogs(from, cx);
+            }
+        }
+        self.open_browse_panel(side, cx.theme);
+        Action::None
+    }
+
+    fn normal_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
+        let battery = if self.search.is_some() {
+            self.battery_press.on_gesture(g, self.battery_rect) == Some(PressEvent::Tap)
+        } else {
+            self.status.on_gesture(g)
         };
         if battery && self.allows_top_drawer() {
             return Action::OpenTopDrawer;
@@ -168,138 +357,12 @@ impl Books {
         if self.selection_controls(g, cx) {
             return Action::None;
         }
-        if self.selection.is_none() && self.settings_action.on_gesture(g) {
-            self.flush_navigation();
-            return Action::OpenSettings(None);
-        }
-        if self.has_catalogs && self.selection.is_none() && self.catalogs_action.on_gesture(g) {
-            return self.open_catalogs(cx);
-        }
-        if self.selection.is_none() && self.transfer_action.on_gesture(g) {
-            return self.open_transfer(cx);
-        }
-        if self.search.is_some() && self.selection.is_none() && self.search_action.on_gesture(g) {
-            self.toggle_search(cx);
-            self.apply_pending(cx);
-            return Action::None;
-        }
-        if let Some(search) = &mut self.search {
-            if search.field.on_gesture(g) {
-                search.keyboard.visible = true;
-                search.field.focused = true;
-                self.apply_pending(cx);
-                return Action::None;
+        if self.search.is_some() {
+            if let Some(action) = self.search_controls(g, cx) {
+                return action;
             }
-            let scope = if search.all.on_gesture(g) {
-                Some(Scope::All)
-            } else if search.current.on_gesture(g) {
-                search.here.clone()
-            } else {
-                None
-            };
-            if let Some(scope) = scope {
-                self.selection = None;
-                search.scope = scope;
-                search.debounce_at = None;
-                search.folded = search::fold(search.field.value().trim());
-                self.pager.page = 0;
-                self.refresh(cx.theme);
-                self.apply_pending(cx);
-                return Action::None;
-            }
-        }
-        if self.selection.is_none() && self.exit.on_gesture(g) {
-            return Action::Pop;
-        }
-        if self.selection.is_none() && self.rescan_action.on_gesture(g) {
-            // The completion toast waits for this rescan's pass, not one
-            // that ends meanwhile.
-            self.errors.clear();
-            self.manual_rescan = Some(self.library.rescan());
-            self.scanning = true;
-            self.working = true;
-            self.library_counts_scanning = true;
-            return Action::None;
-        }
-        self.choose_folders.enabled =
-            self.selection.is_none() && self.missing_shown() && !Store::library_folders_overridden();
-        if self.choose_folders.on_gesture(g) {
-            return self.open_library_folders();
-        }
-        if self.show_browse() && self.browse_press.on_gesture(g, self.browse_rect) == Some(PressEvent::Tap) {
-            self.open_browse_menu(cx.theme);
-            return Action::None;
-        }
-        if self.show_sort() && self.sort_button.on_gesture(g) {
-            self.open_sort_menu(cx.theme);
-            return Action::None;
-        }
-        if self.search.is_none() {
-            if self.show_new_folder()
-                && let Some(path) = self.navigation.folder.clone()
-                && self.new_folder.on_gesture(g)
-            {
-                self.start_name(NameOperation::Create(path), cx.theme);
-                return Action::None;
-            }
-            if !self.is_top_level() && self.back.on_gesture(g) {
-                if self.selection.is_some() && !self.carrying() {
-                    self.end_selection(cx);
-                    return Action::None;
-                }
-                if self.in_groups() {
-                    self.group_back(cx);
-                    self.apply_pending(cx);
-                    return Action::None;
-                }
-                let parent = self
-                    .navigation
-                    .folder
-                    .as_ref()
-                    .and_then(|p| self.collections.folders.get(p))
-                    .and_then(|f| f.parent.clone());
-                self.navigate(parent, cx);
-                self.apply_pending(cx);
-                return Action::None;
-            }
-            if matches!(self.path_press.on_gesture(g, self.path_rect), Some(PressEvent::Tap | PressEvent::LongPress))
-                && !self.in_groups()
-                && let Some(path) = &self.navigation.folder
-            {
-                // The store folder's real path (.kobo/kepub) stays hidden:
-                // its localized name is the complete value shown.
-                let value = if files::is_store_books_folder(path) {
-                    folder_name(path, cx.l10n)
-                } else {
-                    path.display().to_string()
-                };
-                self.overlay = Some(Overlay::Details(Details::from_text(
-                    cx.theme,
-                    self.screen,
-                    &cx.l10n.t("library-folder-path"),
-                    value,
-                )));
-                return Action::None;
-            }
-        }
-        let old_page = self.pager.page;
-        if self.pager.on_gesture(g) == Some(PagerEvent::Jump) {
-            let markers = self.jump_markers_for_listing();
-            self.overlay = Some(Overlay::Jump(PageJump::new(
-                cx.theme,
-                self.screen,
-                self.pager.page,
-                self.pager.pages,
-                cx.l10n,
-                markers,
-            )));
-            return Action::None;
-        }
-        if let Gesture::Swipe { dir, .. } = *g {
-            self.pager.on_swipe(dir);
-        }
-        if old_page != self.pager.page {
-            self.go_to_page(self.pager.page, cx);
+        } else if let Some(action) = self.library_controls(g, cx) {
+            return action;
         }
         let mut selected = None;
         if let Some(event) = self.grid.on_gesture(g) {
@@ -499,17 +562,22 @@ impl Books {
             } else if (details.sheet.is_pressed(), details.pager.visual_state()) != before {
                 cx.redraw();
             }
-        } else if let Some(Overlay::Browse(menu)) = &mut self.overlay {
-            let before = menu.is_pressed();
-            let event = menu.on_gesture(&g, cx.theme);
-            if let Some(event) = event {
-                self.overlay = None;
-                if let MenuEvent::Chosen(i) = event {
-                    self.set_browse(library::groups::Browse::ALL[i], cx);
+        } else if let Some(Overlay::Browse(panel)) = &mut self.overlay {
+            let before = panel.pressed();
+            match panel.on_gesture(&g) {
+                Some(PanelEvent::Close) => {
+                    self.overlay = None;
+                    cx.redraw();
                 }
-                cx.redraw();
-            } else if menu.is_pressed() != before {
-                cx.redraw();
+                Some(PanelEvent::Chosen(choice)) => {
+                    cx.redraw();
+                    let action = self.browse_chosen(choice, cx);
+                    if !matches!(action, Action::None) {
+                        return action;
+                    }
+                }
+                None if panel.pressed() != before => cx.redraw(),
+                None => {}
             }
         } else if let Some(Overlay::Catalogs(_displayed, menu)) = &mut self.overlay {
             let before = menu.is_pressed();
@@ -548,35 +616,24 @@ impl Books {
             } else if menu.is_pressed() != before {
                 cx.redraw();
             }
-        } else if let Some(Overlay::Menu(target, menu)) = &mut self.overlay {
-            let before = menu.is_pressed();
-            let event = menu.on_gesture(&g, cx.theme);
-            let target = target.clone();
+        } else if let Some(Overlay::Menu(target, panel)) = &mut self.overlay {
+            let before = panel.pressed();
+            let event = panel.on_gesture(&g);
+            let pressed = panel.pressed();
             if let Some(event) = event {
+                let target = target.clone();
                 self.overlay = None;
-                if let MenuEvent::Chosen(i) = event {
+                if let PanelEvent::Chosen(i) = event {
                     match target {
-                        MenuTarget::Book(id, actions) => {
-                            if let Some(&action) = actions.get(i) {
-                                self.book_menu_chosen(id, action, cx);
-                            }
-                        }
-                        MenuTarget::Folder(path, actions) => {
-                            if let Some(&action) = actions.get(i) {
-                                self.folder_menu_chosen(path, action, cx);
-                            }
-                        }
+                        MenuTarget::Book(id, actions) => self.book_menu_chosen(id, actions[i], cx),
+                        MenuTarget::Folder(path, actions) => self.folder_menu_chosen(path, actions[i], cx),
                         MenuTarget::Group(group, series, actions) => {
-                            if let Some(&action) = actions.get(i) {
-                                self.group_menu_chosen(group, series, action, cx);
-                            }
+                            self.group_menu_chosen(group, series, actions[i], cx)
                         }
                     }
                 }
-                if self.reader.is_none() {
-                    cx.redraw();
-                }
-            } else if menu.is_pressed() != before {
+                cx.redraw();
+            } else if pressed != before {
                 cx.redraw();
             }
         } else if let Some(Overlay::Jump(jump)) = &mut self.overlay {

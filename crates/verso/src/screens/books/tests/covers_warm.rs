@@ -240,7 +240,9 @@ fn off_thread_warm_matches_refresh_covers_and_protects_newer_states() -> anyhow:
             books.prepare_browsing();
             books.pager.page = books.navigation.page();
             books.refresh(&t);
-            let expected = books.page_covers(&t, [books.grid.page]);
+            // The strip's cover first.
+            let mut expected = Vec::from_iter(books.strip_cover(&t));
+            expected.extend(books.page_covers(&t, [books.grid.page]));
             assert_eq!(warm_specs, expected, "{w}x{h} {folder:?} {preview:?}");
         }
     }

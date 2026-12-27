@@ -258,8 +258,7 @@ def main():
         sim.run(OUT / f'finished-{device}.png', [*s.open_book(), *TO_THE_END], state, books, device=device)
         library = sim.tap(sim.library_button_center(s.size, s.dpi))
         cell = sim.grid_cell_center(s.size, s.dpi, 0, 0)
-        # Open, Details, Mark unfinished, Select, Move, Delete.
-        details = sim.menu_point(s.size, s.dpi, cell, 6, 1)
+        details = sim.held_tile(s.size, s.dpi, 'Details', sim.BOOK_ACTIONS)
         sim.run(OUT / f'details-{device}.png', [*library, *sim.hold(cell), *sim.tap(details)], state, books,
                 device=device)
     overview(books)

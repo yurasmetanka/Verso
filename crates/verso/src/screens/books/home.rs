@@ -8,7 +8,6 @@
 //! the shared `Grid` in one column, so covers, touches and menus work as in
 //! Library.
 use std::borrow::Cow;
-use std::time::Instant;
 
 use super::cover_draw::draw_cover_fit;
 use super::*;
@@ -18,7 +17,7 @@ use crate::library::home::{Entry, Status};
 use crate::screens::format;
 use crate::screens::nav::{self, Place};
 use crate::ui::theme::{BAR, INK_OFF, INK_SOFT, LineStyle};
-use crate::ui::widgets::{BarLook, Mark, StatusBar, draw_chapter_bar, draw_progress, first_fitting};
+use crate::ui::widgets::{BarLook, Mark, draw_chapter_bar, draw_progress, first_fitting};
 
 /// Most books under the large one.
 const ROWS: usize = 4;
@@ -49,9 +48,6 @@ pub(super) struct WayRow {
 /// Home's layout and touch state.
 #[derive(Default)]
 pub(super) struct HomeView {
-    pub status: StatusBar,
-    /// When the time in the status bar is due to change.
-    pub clock_due: Option<Instant>,
     /// The large book.
     pub lead_id: Option<String>,
     /// All of it, which opens it.
@@ -103,10 +99,11 @@ impl Books {
             cx.redraw();
         }
     }
-    /// The bottom bar for the page Books is on.
-    pub(super) fn place_nav(&mut self, open: Place, t: &Theme) {
+    /// The bottom bar for the page Books is on; `upper`: with a row for the
+    /// strip.
+    pub(super) fn place_nav(&mut self, open: Place, upper: bool, t: &Theme) {
         self.nav.open = Some(open.index());
-        self.nav.place(self.screen, false, t);
+        self.nav.place(self.screen, upper, t);
     }
     /// Takes today's reading in again for the Stats button. Not while a book
     /// is open: its writer updates the summary when it goes idle, so it is
@@ -128,14 +125,14 @@ impl Books {
     }
     pub(super) fn refresh_home(&mut self, t: &Theme) {
         let s = &t.sizes;
-        self.home_view.status.place(self.screen, t);
-        self.place_nav(Place::Home, t);
+        self.status.place(self.screen, t);
+        self.place_nav(Place::Home, false, t);
         self.folders.clear();
         self.shared_names.clear();
         self.tiles.clear();
         self.header = Rect::default();
 
-        let top = self.home_view.status.rect().bottom() + t.mm(3.45);
+        let top = self.status.rect().bottom() + t.mm(3.45);
         let page =
             Rect::new(self.screen.x + s.margin_page, top, self.screen.w - 2 * s.margin_page, self.nav.rect().y - top);
         let cover_h = t.mm(LEAD_COVER_MM).min(page.h);
@@ -255,9 +252,7 @@ impl Books {
 
     /// Home, up to the bottom bar.
     pub(super) fn draw_home(&mut self, cx: &mut DrawCx) {
-        self.home_view.status.time = nav::clock(&self.store);
-        self.home_view.clock_due = Some(nav::next_minute(Instant::now()));
-        self.home_view.status.draw(cx);
+        self.draw_status_bar(cx);
         if self.home_view.lead_id.is_some() {
             self.draw_lead(cx);
         } else if let Some(message) = self.home_view.message {
@@ -268,16 +263,11 @@ impl Books {
         }
         let lead_top = self.home_view.lead.y;
         for row in &self.home_view.ways {
-            let (icon, title, line) = match row.way {
-                Way::Transfer => (Icon::Wifi, "home-send-books", "home-send-books-line"),
-                Way::Folders => (Icon::FolderTile, "home-choose-folders", "home-choose-folders-line"),
-                Way::Catalogs => (Icon::Library, "settings-page-catalogs", "home-catalogs-line"),
-            };
-            let on = row.way != Way::Folders || !Store::library_folders_overridden();
-            let line = cx.l10n.fmt(line, &[("device", crate::platform::device_name().into())]);
-            let look = IconRow { icon, titles: &[cx.l10n.t(title).into_owned()], line: &line, on };
-            look.draw(cx, row.rect, row.rect.y > lead_top, row.press.is_down());
+            if row.rect.y > lead_top {
+                draw_divider(cx, row.rect);
+            }
         }
+        self.draw_ways(cx);
         if let Some(rect) = self.home_view.notice {
             let l10n = cx.l10n;
             let (icon, titles, line) = if self.crash_notice.is_some() {
@@ -288,7 +278,26 @@ impl Books {
                 return;
             };
             let look = IconRow { icon, titles: &titles, line: &line, on: true };
-            look.draw(cx, rect, rect.y > lead_top, self.home_view.notice_press.is_down());
+            if rect.y > lead_top {
+                draw_divider(cx, rect);
+            }
+            look.draw(cx, rect, self.home_view.notice_press.is_down());
+        }
+    }
+
+    /// The rows that get books, on Home and in an empty Library, without the
+    /// dividers above them.
+    pub(super) fn draw_ways(&self, cx: &mut DrawCx) {
+        for row in &self.home_view.ways {
+            let (icon, title, line) = match row.way {
+                Way::Transfer => (Icon::Wifi, "home-send-books", "home-send-books-line"),
+                Way::Folders => (Icon::FolderTile, "home-choose-folders", "home-choose-folders-line"),
+                Way::Catalogs => (Icon::Library, "settings-page-catalogs", "home-catalogs-line"),
+            };
+            let on = row.way != Way::Folders || !Store::library_folders_overridden();
+            let line = cx.l10n.fmt(line, &[("device", crate::platform::device_name().into())]);
+            let look = IconRow { icon, titles: &[cx.l10n.t(title).into_owned()], line: &line, on };
+            look.draw(cx, row.rect, row.press.is_down());
         }
     }
 
@@ -459,11 +468,11 @@ impl Reading {
         reading.marks = info.marks.iter().map(mark).collect();
         Some(reading)
     }
-    fn percent(&self) -> String {
+    pub(super) fn percent(&self) -> String {
         format!("{}%", self.progress / 100)
     }
     /// The same as a fraction, for the bar.
-    fn at(&self) -> f32 {
+    pub(super) fn at(&self) -> f32 {
         self.progress as f32 / 10_000.0
     }
 }
@@ -565,12 +574,12 @@ fn row_lines(cell: Rect, bar: bool, t: &Theme) -> [Rect; 3] {
     [Rect::new(x, y, w, first), Rect::new(x, y + first, w, second), Rect::new(x, y + first + second + gap, w, bar_h)]
 }
 
-fn draw_divider(cx: &mut DrawCx, cell: Rect) {
+pub(super) fn draw_divider(cx: &mut DrawCx, cell: Rect) {
     cx.fill(Rect { h: cx.theme.sizes.divider, ..cell }, LINE);
 }
 
 /// A pressed book: its cover's outline, thicker.
-fn draw_press(cx: &mut DrawCx, cover: Rect, pressed: bool) {
+pub(super) fn draw_press(cx: &mut DrawCx, cover: Rect, pressed: bool) {
     if pressed {
         cx.canvas.stroke_rounded_rect(cover, 0.0, (2 * cx.theme.border) as f32, INK);
         cx.hint(cover, RefreshMode::Fast);
@@ -588,11 +597,8 @@ struct IconRow<'a> {
     on: bool,
 }
 impl IconRow<'_> {
-    fn draw(&self, cx: &mut DrawCx, cell: Rect, divider: bool, pressed: bool) {
+    fn draw(&self, cx: &mut DrawCx, cell: Rect, pressed: bool) {
         let t = cx.theme;
-        if divider {
-            draw_divider(cx, cell);
-        }
         let place = home_row_cover(cell, t);
         let square = place.center_box(place.w, place.w);
         let (fill, ink) = if pressed { (INK_FILL, PAPER) } else { (BAR, if self.on { INK } else { INK_OFF }) };
@@ -626,7 +632,7 @@ fn draw_ends(cx: &mut DrawCx, rect: Rect, style: LineStyle, gray: u8, end: &str)
 }
 
 /// A chapter's name in one line: its head is cut short before its tail.
-fn draw_name(cx: &mut DrawCx, (head, tail): &(String, String), style: LineStyle, gray: u8, rect: Rect) {
+pub(super) fn draw_name(cx: &mut DrawCx, (head, tail): &(String, String), style: LineStyle, gray: u8, rect: Rect) {
     let tail_w = if tail.is_empty() { 0 } else { cx.text.width(tail, style.style).ceil() as i32 + 1 };
     let head_w = cx.text.width(head, style.style).ceil() as i32 + 1;
     if tail_w == 0 || head_w + tail_w <= rect.w || tail_w > rect.w * 3 / 4 {
@@ -643,7 +649,7 @@ fn draw_name(cx: &mut DrawCx, (head, tail): &(String, String), style: LineStyle,
 
 /// `text` wrapped into the whole lines `rect` has room for, `style.line`
 /// apart; the last ends in "…" when there is more.
-fn draw_lines(cx: &mut DrawCx, text: &str, style: LineStyle, gray: u8, rect: Rect) {
+pub(super) fn draw_lines(cx: &mut DrawCx, text: &str, style: LineStyle, gray: u8, rect: Rect) {
     let fit = (rect.h / style.line.max(1)) as usize;
     let starts = cx.text.line_starts(text, style.style, rect.w);
     for (i, &start) in starts.iter().enumerate().take(fit) {

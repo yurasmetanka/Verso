@@ -6,7 +6,7 @@
 use super::cover_draw::draw_title_card;
 use super::*;
 use crate::store::FolderPreview;
-use crate::ui::theme::PAPER;
+use crate::ui::theme::{LineStyle, PAPER};
 
 /// Where a tile draws its previews.
 #[derive(Debug, PartialEq, Eq)]
@@ -134,9 +134,11 @@ pub(super) fn draw_tile(cx: &mut DrawCx, tile: Tile, store: &Store, cache: &mut 
             r
         }
     };
-    let name_y = r.bottom() + t.mm(1.1);
-    let cell = tile.cell;
-    cx.line(tile.name, t.small.weight(Weight::SemiBold), Rect::new(cell.x, name_y, cell.w, t.mm(3.5)), HAlign::Left);
+    // A folder's name is bold, to tell it from a book's title.
+    let detail = t.text.detail;
+    let style = LineStyle { style: detail.style.weight(Weight::SemiBold), ..detail };
+    let place = Rect { x: tile.cell.x, w: tile.cell.w, ..cover_labels(r, t).1 };
+    cx.label(tile.name, style, INK, place, HAlign::Left);
     if tile.pressed {
         cx.canvas.stroke_rounded_rect(r, t.radius, (2 * t.border) as f32, INK);
         cx.hint(r, RefreshMode::Fast);

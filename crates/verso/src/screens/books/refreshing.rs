@@ -5,6 +5,7 @@
 //! characters never go backwards as the sort compares them (every digit
 //! counts alike), the first new shown letter on each page.
 use super::*;
+use crate::ui::widgets::side_panel::Side;
 
 impl Books {
     /// Loading the browsing model is explicitly deferred until the user asks for it.
@@ -59,9 +60,6 @@ impl Books {
         self.prepare_browsing();
         let started = std::time::Instant::now();
         let in_library = self.search.is_none();
-        let top_level = self.is_top_level();
-        self.back.enabled = !top_level;
-        self.new_folder.enabled = self.navigation.folder.as_deref().is_some_and(|p| self.folder_creatable(p));
         let in_groups = in_library && self.in_groups();
         self.folders = if in_library && !in_groups {
             self.collections.children(self.navigation.folder.as_deref())
@@ -107,7 +105,7 @@ impl Books {
         self.books = ShownBooks::Indexed(shown);
         // The large book lives on Home only; Library and Search are plain grids.
         self.home_view.lead_id = None;
-        self.place_nav(crate::screens::nav::Place::Library, t);
+        self.place_nav(crate::screens::nav::Place::Library, false, t);
         let landscape = self.screen.w > self.screen.h;
         let width = self.screen.w - 2 * t.margin;
         let pager_w = Pager::compact_width(t);
@@ -139,7 +137,7 @@ impl Books {
             let header_h = t.mm(7.0);
             let grid_top = header_y + header_h + t.mm(1.8);
             let area = Rect::new(t.margin, grid_top, width, (grid_bottom - grid_top).max(t.target));
-            self.grid = library_grid(self.screen, area, self.books.len(), self.view, false, t);
+            self.grid = library_grid(self.screen, area, self.books.len(), self.view, t);
             self.pager.set(self.pager.page, self.grid.paging().pages());
             self.grid.page = self.pager.page;
             search.page = self.pager.page;
@@ -154,38 +152,15 @@ impl Books {
             };
             self.sort_button.place_at(Point::new(sort_cx, header_cy), t);
             self.header = Rect::new(t.margin, header_y, 0, header_h);
-            self.update_header_rect(t);
-            self.path_rect = Rect::default();
+            self.home_view.ways.clear();
+            self.place_controls(t);
         } else {
-            let header_y = t.top_bar + t.mm(LIBRARY_HEADER_TOP_MM);
-            let back_cy = header_y + t.mm(3.6);
-            // At the top level the controls center on the title and its
-            // subtitle together; inside a folder they share the title line
-            // with Back, where a long title runs up beside them.
-            let controls_cy = if self.is_top_level() { header_y + t.mm(5.7) } else { back_cy };
-            self.grid = self.browsing_grid(self.lead() + self.books.len(), self.folders_only(), t);
+            self.grid = self.browsing_grid(self.lead() + self.books.len(), t);
             self.pager.set(self.pager.page, self.grid.paging().pages());
             self.grid.page = self.pager.page;
-            let pager_rect =
-                Rect::new(self.screen.right() - t.margin - pager_w, controls_cy - pager_h / 2, pager_w, pager_h);
-            self.pager.place(pager_rect, t);
-            self.back.place_at(Point::new(t.margin + t.icon / 2, back_cy), t);
-            let new_folder_cx = if self.pager.visible() {
-                pager_rect.x - t.mm(6.0) - t.icon / 2
-            } else {
-                self.screen.right() - t.margin - t.icon / 2
-            };
-            self.new_folder.place_at(Point::new(new_folder_cx, controls_cy), t);
-            // No New folder in a view of groups: Sort takes its place.
-            let sort_cx = if self.in_groups() { new_folder_cx } else { new_folder_cx - t.target };
-            self.sort_button.place_at(Point::new(sort_cx, controls_cy), t);
-            self.update_header_rect(t);
             self.header = Rect::default();
-        }
-        if self.missing_shown() {
-            // Under the message the empty state draws at the grid's top.
-            let w = (self.screen.w - 2 * t.margin).min(t.mm(70.0));
-            self.choose_folders.place(Rect::new(t.margin, self.grid.rect().y + t.mm(30.0), w, t.button_h), t);
+            self.place_controls(t);
+            self.place_ways(t);
         }
         self.load_page_states();
         self.retain_selection();
@@ -199,16 +174,18 @@ impl Books {
         self.neighbours_due = true;
     }
     /// Covers of visible books come first, then those of visible previews.
-    /// List shows neither.
+    /// List has folder icons in place of previews.
     pub(super) fn prioritize(&mut self) {
         self.neighbours_due = true;
-        if self.list() {
-            self.library.prioritize(Vec::new());
-            return;
+        if !self.list() {
+            self.pick_previews();
         }
-        self.pick_previews();
         let mut ids: Vec<_> = self.home_view.lead_id.iter().cloned().collect();
         ids.extend(self.grid.cells().iter().filter_map(|(i, _)| self.grid_book(*i)).map(|b| b.id.clone()));
+        if self.list() {
+            self.library.prioritize(ids);
+            return;
+        }
         for folder in self.visible_folders() {
             ids.extend(self.preview_books(folder).map(|b| b.id.clone()));
         }
@@ -312,29 +289,14 @@ impl Books {
             }
         }
     }
-    /// Browsing grid layout (outside search) for `count` items, in rows of
-    /// one line when the view holds only folders (List).
-    /// Shared by `refresh` and Home's off-thread warm-up so prefetched cover
-    /// sizes match the browsing grid pixel-for-pixel.
-    pub(super) fn browsing_grid(&self, count: usize, folders_only: bool, t: &Theme) -> Grid {
-        Self::browsing_grid_for(self.screen, count, self.view, folders_only, t)
+    /// Library's grid for `count` items. Shared by `refresh` and Home's
+    /// off-thread warm-up so prefetched cover sizes match pixel for pixel.
+    pub(super) fn browsing_grid(&self, count: usize, t: &Theme) -> Grid {
+        library_grid(self.screen, library_area(self.screen, t), count, self.view, t)
     }
-    pub(super) fn browsing_grid_for(
-        screen: Rect,
-        count: usize,
-        view: LibraryView,
-        folders_only: bool,
-        t: &Theme,
-    ) -> Grid {
-        let top = t.top_bar + t.mm(LIBRARY_HEADER_TOP_MM) + t.mm(LIBRARY_HEADER_H_MM) + t.mm(LIBRARY_HEADER_GAP_MM);
-        let bottom = library_grid_bottom(screen, t);
-        let area = Rect::new(t.margin, top, screen.w - 2 * t.margin, (bottom - top).max(t.target));
-        library_grid(screen, area, count, view, folders_only, t)
-    }
-    /// A book's cover in grid cell `cell`. Every cell's cover has the size
-    /// of the narrowest cell's, so a page draws one tile thumbnail size.
+    /// A book's cover in grid cell `cell`; one size on a page.
     pub(super) fn cover_rect(&self, cell: Rect, t: &Theme) -> Rect {
-        grid_cover_rect(&self.grid, cell, t)
+        if self.list() { rows::row_cover(cell, t) } else { grid_cover_rect(&self.grid, cell, t) }
     }
     /// A folder tile's preview or icon area in `cell`, above its labels; the
     /// same size in every cell, like covers.
@@ -344,9 +306,6 @@ impl Books {
     /// The covers on the pages either side of the current one, next page
     /// first, for the prefetcher to decode while this one is on screen.
     pub(super) fn neighbour_covers(&self, t: &Theme) -> Vec<CoverSpec> {
-        if self.list() {
-            return Vec::new();
-        }
         let page = self.grid.page;
         self.page_covers(t, [Some(page + 1), page.checked_sub(1)].into_iter().flatten())
     }
@@ -356,6 +315,9 @@ impl Books {
         let mut add = |book: &Book, rect: Rect, fit: Fit| specs.extend(CoverSpec::of(&book.id, &book.cover, rect, fit));
         for p in pages {
             for (i, cell) in self.grid.cells_for_page(p) {
+                if self.list() && i < self.lead() {
+                    continue;
+                }
                 if let Some(path) = self.folders.get(i) {
                     let parent_line = self.shared_names.contains(&collections::name(path));
                     let picks: Vec<&Book> = self.preview_books(path).collect();
@@ -446,9 +408,14 @@ impl Books {
     pub(super) fn navigation_failed(&mut self, e: anyhow::Error) {
         self.navigation_error = Some((std::time::Instant::now(), format!("{e:#}")));
     }
+    /// The grid shows pictures, which leave traces when they change.
+    pub(super) fn has_pictures(&self) -> bool {
+        !self.list() || !self.books.is_empty()
+    }
     /// Flashes only the browsing grid (covering its previous and current bounds)
-    /// so the top bar, tabs and other chrome stay steady. Rows of text in List
-    /// have no pictures to clean and take `Ui`.
+    /// so the bars and the title row stay steady, and the open browse panel
+    /// with what is under it. Folder rows in List have no pictures to clean
+    /// and take `Ui`.
     pub(super) fn refresh_grid(&self, cx: &mut EventCx, previous: Rect) {
         let current = self.grid.rect();
         let rect = match (previous.w > 0 && previous.h > 0, current.w > 0 && current.h > 0) {
@@ -460,16 +427,27 @@ impl Books {
                 return;
             }
         };
-        cx.refresh(rect, if self.list() { RefreshMode::Ui } else { RefreshMode::Clean });
+        let rect = match &self.overlay {
+            Some(Overlay::Browse(panel)) => {
+                let (left, right) = match panel.side {
+                    Side::Left => (rect.x.max(panel.rect().right()), rect.right()),
+                    Side::Right => (rect.x, rect.right().min(panel.rect().x)),
+                };
+                Rect { x: left, w: (right - left).max(0), ..rect }
+            }
+            _ => rect,
+        };
+        cx.refresh(rect, if self.has_pictures() { RefreshMode::Clean } else { RefreshMode::Ui });
     }
     /// Shows another page of the browsing grid: arrows, swipes and the page jump.
     pub(super) fn go_to_page(&mut self, page: usize, cx: &mut EventCx) {
         self.pager.set(page, self.pager.pages);
         self.grid.page = self.pager.page;
+        self.sync_pages();
         self.load_page_states();
         self.prioritize();
         self.save_navigation();
-        self.page_changed |= self.list();
+        self.page_changed |= !self.has_pictures();
         self.refresh_grid(cx, self.grid.rect());
     }
     /// The jump sheet's letter markers for a listing: on each page, the first
@@ -599,45 +577,30 @@ impl Books {
         self.refresh(t);
         self.pager.set(first / self.grid.paging().per_page.max(1), self.pager.pages);
         self.grid.page = self.pager.page;
+        self.sync_pages();
         self.load_page_states();
         self.save_navigation();
         self.prioritize();
     }
-    /// Updates the Library or Search header bounds when controls
-    /// (Back, Sort and `New folder`, compact pager) appear or hide.
-    pub(super) fn update_header_rect(&mut self, t: &Theme) {
+    /// Lays out what changes when a selection starts or ends: Library's frame,
+    /// or Search's header beside its sort button and pager.
+    pub(super) fn place_controls(&mut self, t: &Theme) {
         if self.is_home() {
             return;
         }
-        if self.search.is_some() {
-            let right = if self.show_sort() {
-                self.sort_button.rect().x - t.mm(1.5)
-            } else if self.pager.visible() {
-                self.pager.rect().x - t.mm(3.0)
-            } else {
-                self.screen.right() - t.margin
-            };
-            self.header = Rect::new(t.margin, self.header.y, (right - t.margin).max(0), self.header.h);
+        if self.search.is_none() {
+            self.place_frame(t);
             return;
         }
-        let header_y = t.top_bar + t.mm(LIBRARY_HEADER_TOP_MM);
-        let header_h = t.mm(LIBRARY_HEADER_H_MM);
-        let left = if self.is_top_level() {
-            t.margin
-        } else {
-            (t.margin + t.icon + t.mm(2.0)).max(self.back.rect().right() + t.mm(0.5))
-        };
         let right = if self.show_sort() {
             self.sort_button.rect().x - t.mm(1.5)
-        } else if self.show_new_folder() {
-            self.new_folder.rect().x - t.mm(1.5)
         } else if self.pager.visible() {
             self.pager.rect().x - t.mm(3.0)
         } else {
             self.screen.right() - t.margin
         };
-        let right = self.place_browse(right, t);
-        self.path_rect = Rect::new(left, header_y, (right - left).max(0), header_h);
+        self.header = Rect::new(t.margin, self.header.y, (right - t.margin).max(0), self.header.h);
+        self.place_selection(t);
     }
 }
 

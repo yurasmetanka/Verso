@@ -10,27 +10,43 @@ impl Books {
         // Lower than a button label goes: Turkish "Ana sayfa" on a 6" screen.
         crate::ui::widgets::button::shrink_to(text, title, top_title_style(t, self.screen), self.title_rect.w, 0.7)
     }
-    /// The battery's place in the top bar. Library has no Close to its right.
-    pub(super) fn battery_area(&self) -> Rect {
-        let freed = if self.search.is_some() { 0 } else { self.rescan_action.rect().x - self.search_action.rect().x };
-        self.battery_rect.moved(freed, 0)
-    }
-    /// Library folder header subtitle: `paste_reason_with(l10n)` whenever Paste
-    /// is disabled, otherwise `"Scanning…"` or the smart folder/book count
-    /// (counting all books in this folder and its subfolders).
+    /// Beside Library's page buttons: `"Scanning…"` or the smart folder/book
+    /// count (counting all books in this folder and its subfolders).
     #[cfg(test)]
     pub(super) fn library_subtitle(&self) -> String {
         self.library_subtitle_with(self.l10n)
     }
     pub(super) fn library_subtitle_with(&self, l10n: L10n) -> String {
-        if let Some(reason) = self.paste_reason_with(l10n) {
-            reason.into_owned()
-        } else if self.in_groups() {
+        if self.in_groups() {
             self.group_subtitle(l10n)
         } else if self.scanning {
             l10n.t("library-scanning").into_owned()
         } else {
             smart_counts(self.folders.len(), self.collections.book_count(self.navigation.folder.as_deref()), l10n)
+        }
+    }
+    /// Home and Library have one; Search doesn't.
+    fn shows_status_bar(&self) -> bool {
+        self.reader.is_none() && self.search.is_none()
+    }
+    /// A scan is on that may still find what belongs here.
+    pub(super) fn finding_books(&self) -> bool {
+        self.shows_nothing() && self.scanning && (self.in_groups() || (self.is_top_level() && !self.missing_shown()))
+    }
+    /// Library's "Finding books…", and in which folders.
+    fn draw_finding(&self, cx: &mut DrawCx) {
+        let t = cx.theme;
+        let area = self.grid.rect();
+        self.scanning_dots.draw_notice(cx, &cx.l10n.t("library-finding-books"), area);
+        if self.in_groups() || self.roots.is_empty() {
+            return;
+        }
+        let roots = self.roots.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(" • ");
+        let sub_y = area.y + area.h / 2 + (t.heading.line_height() / 2.0).ceil() as i32 + t.mm(2.0);
+        let sub_h = ((t.small.line_height() * 2.0).ceil() as i32).min((area.bottom() - sub_y).max(0));
+        if sub_h > 0 {
+            let place = Rect::new(area.x, sub_y, area.w, sub_h);
+            cx.paragraph(&roots, t.small.gray(INK2), place, HAlign::Center);
         }
     }
     /// The next sleep picture, or none (no ready pictures, or the one chosen
@@ -196,18 +212,12 @@ impl Screen for Books {
         if self.thumbnails.set_deep_blacks(self.store.settings().deep_blacks) {
             self.neighbours_due = true;
         }
-        let paste_enabled = self.paste_reason_with(cx.l10n).is_none();
-        if let Some(selection) = &mut self.selection {
-            selection.paste.enabled = paste_enabled;
-            selection.draw(cx);
-        } else if !self.is_home() {
-            if self.search.is_some() {
-                let title = cx.l10n.t("library-search-title");
-                let style = self.top_title_fit(cx.text, &title, t);
-                cx.line(&title, style, self.title_rect, HAlign::Left);
-                self.search_action.draw(cx);
-            }
-            cx.battery_indicator(self.battery_area());
+        if self.search.is_some() && self.selection.is_none() {
+            let title = cx.l10n.t("library-search-title");
+            let style = self.top_title_fit(cx.text, &title, t);
+            cx.line(&title, style, self.title_rect, HAlign::Left);
+            self.search_action.draw(cx);
+            cx.battery_indicator(self.battery_rect);
             self.rescan_action.draw(cx);
             if self.has_catalogs {
                 self.catalogs_action.draw(cx);
@@ -246,62 +256,15 @@ impl Screen for Books {
             }
             self.pager.draw(cx);
         }
-        if !self.is_home() && self.search.is_none() {
-            if !self.is_top_level() {
-                self.back.draw(cx);
-            }
-            let title_w = self.path_text_width(cx.text, t, cx.l10n);
-            let title = if self.in_groups() {
-                browse::fit_breadcrumb(
-                    cx.text,
-                    &self.breadcrumb_with(cx.l10n),
-                    folder_title_style(t, self.screen),
-                    title_w,
-                )
-            } else {
-                self.navigation
-                    .folder
-                    .as_deref()
-                    .map(|p| folder_name(p, cx.l10n))
-                    .unwrap_or_else(|| cx.l10n.t("library-title").into_owned())
-            };
-            cx.line(
-                &title,
-                folder_title_style(t, self.screen),
-                Rect::new(self.path_rect.x, self.path_rect.y, title_w, t.mm(6.4)),
-                HAlign::Left,
-            );
-            let subtitle = self.library_subtitle_with(cx.l10n);
-            let sub_style = if self.paste_reason_with(cx.l10n).is_some()
-                && cx.text.width(&subtitle, t.small) > self.path_rect.w as f32
-            {
-                t.caption.gray(INK2)
-            } else {
-                t.small.gray(INK2)
-            };
-            cx.line(
-                &subtitle,
-                sub_style,
-                Rect::new(self.path_rect.x, self.path_rect.y + t.mm(7.1), self.path_rect.w, t.mm(3.8)),
-                HAlign::Left,
-            );
-            if self.show_new_folder() {
-                self.new_folder.draw(cx);
-            }
-            if self.show_sort() {
-                self.sort_button.draw(cx);
-            }
-            self.draw_browse(cx);
-            self.pager.draw(cx);
-        }
         if self.is_home() {
             self.draw_home(cx);
+        } else if self.search.is_none() {
+            self.draw_head(cx);
         }
-        let row_status = if self.list() { rows::status_width(cx) } else { 0 };
         let cells = if self.is_home() { Vec::new() } else { self.grid.cells() };
         for (i, cell) in cells {
             if self.list() {
-                self.draw_row(cx, i, cell, row_status);
+                self.draw_row(cx, i, cell);
                 continue;
             }
             if let Some(path) = self.folders.get(i) {
@@ -338,9 +301,10 @@ impl Screen for Books {
                 if parent_line {
                     let context = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
                     let context = path_tail(cx.text, &context, t.caption, cell.w);
-                    // Under the name.
-                    let y = r.bottom() + t.mm(1.1) + t.mm(3.5);
-                    cx.line(&context, t.caption.gray(INK2), Rect::new(cell.x, y, cell.w, t.mm(3.2)), HAlign::Left);
+                    // Under the name, to the end of the cell.
+                    let y = cover_labels(r, t).1.bottom();
+                    let line = Rect::new(cell.x, y, cell.w, cell.bottom() - y);
+                    cx.line(&context, t.caption.gray(INK2), line, HAlign::Left);
                 }
                 if self.selection.is_some() {
                     self.draw_tick(cx, Target::Folder(path.clone()), cell, front);
@@ -366,7 +330,6 @@ impl Screen for Books {
             let state = self.shown_state(book);
             let state = state.as_deref();
             let finished = state.is_some_and(|s| s.finished);
-            let did_not_finish = state.is_some_and(|s| s.did_not_finish);
             if finished {
                 draw_finished_badge(cx, cover);
             }
@@ -374,84 +337,38 @@ impl Screen for Books {
             if let Some(number) = library::series_badge(book).filter(|_| badge) {
                 draw_number_badge(cx, cover, &number);
             }
-            let title_style = if finished || did_not_finish {
-                t.small.weight(Weight::SemiBold).gray(FINISHED_TITLE)
-            } else {
-                t.small.weight(Weight::SemiBold)
-            };
+            let (bar, title) = cover_labels(cover, t);
             if let Some(fill) = progress::Fill::of(state, self.progress) {
-                // A solid bar being read sits flush under the cover; a
-                // finished one, and dots always, leave a paper gap the
-                // outline's width so they stay apart from dark covers.
-                let flush = self.progress.style == ProgressStyle::Solid && fill != progress::Fill::Done;
-                let y = cover.bottom() + if flush { 0 } else { cover_outline(t) };
-                let bar = Rect::new(cover.x, y, cover.w, progress::height(t));
-                progress::draw(cx, bar, book.metadata.length, fill, self.progress, false);
+                progress::draw(cx, bar, book.metadata.length, fill, self.progress);
             }
-            let y = cover.bottom() + t.mm(1.4);
-            let title_h = t.mm(3.4);
-            cx.line(&book.metadata.title, title_style, Rect::new(cell.x, y, cell.w, title_h), HAlign::Left);
-            let authors = Rect::new(cell.x, y + title_h, cell.w, t.mm(3.2));
-            cx.line(&book.metadata.authors, t.caption.gray(INK2), authors, HAlign::Left);
+            cx.label(&book.metadata.title, t.text.detail, INK, title, HAlign::Left);
             if self.selection.is_some() && !crate::library::format::is_store_book(&book.path) {
                 self.draw_tick(cx, Target::Book(book.id.clone()), cell, cover);
             }
         }
-        if !self.is_home() && self.books.is_empty() && self.folders.is_empty() && self.tiles.is_empty() {
-            if self.search.is_none()
-                && self.scanning
-                && (self.in_groups() || (self.is_top_level() && !self.missing_shown()))
-            {
-                let area = Rect::new(t.margin, self.grid.rect().y, self.screen.w - 2 * t.margin, self.grid.rect().h);
-                self.scanning_dots.draw_notice(cx, &cx.l10n.t("library-finding-books"), area);
-                if !self.in_groups() && !self.roots.is_empty() {
-                    let roots = self.roots.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(" • ");
-                    let sub_y = area.y + area.h / 2 + (t.heading.line_height() / 2.0).ceil() as i32 + t.mm(2.0);
-                    let sub_h = ((t.small.line_height() * 2.0).ceil() as i32).min((area.bottom() - sub_y).max(0));
-                    if sub_h > 0 {
-                        cx.paragraph(
-                            &roots,
-                            t.small.gray(INK2),
-                            Rect::new(area.x, sub_y, area.w, sub_h),
-                            HAlign::Center,
-                        );
-                    }
-                }
-            } else {
-                let message = if let Some(search) = &self.search {
-                    if search.folded.is_empty() {
-                        cx.l10n.t("library-search-empty-scope").into_owned()
-                    } else {
-                        cx.l10n.t("library-search-no-match").into_owned()
-                    }
-                } else if self.in_groups() {
-                    self.groups_empty_message_with(cx.l10n)
-                } else if !self.is_top_level() {
-                    cx.l10n.t("library-empty-folder").into_owned()
-                } else if self.missing_shown() {
-                    missing_message(&self.missing_roots, cx.l10n)
-                } else {
-                    let paths = self.roots.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(" • ");
-                    format!(
-                        "{}\n{}",
-                        cx.l10n.fmt("library-no-books-found-in", &[("paths", paths.as_str().into())]),
-                        cx.l10n.t("library-add-books-hint")
-                    )
-                };
-                cx.paragraph(
-                    &message,
-                    t.body.gray(INK2),
-                    Rect::new(t.margin, self.grid.rect().y + t.mm(4.0), self.screen.w - 2 * t.margin, t.mm(24.0)),
-                    HAlign::Left,
-                );
-                if self.missing_shown() {
-                    self.choose_folders.enabled = !Store::library_folders_overridden();
-                    self.choose_folders.draw(cx);
-                }
+        if let Some(search) = &self.search {
+            if self.books.is_empty() {
+                let key =
+                    if search.folded.is_empty() { "library-search-empty-scope" } else { "library-search-no-match" };
+                let area =
+                    Rect::new(t.margin, self.grid.rect().y + t.mm(4.0), self.screen.w - 2 * t.margin, t.mm(24.0));
+                cx.paragraph(&cx.l10n.t(key), t.body.gray(INK2), area, HAlign::Left);
             }
+        } else if self.finding_books() {
+            self.draw_finding(cx);
+        } else {
+            self.draw_empty(cx);
         }
         if self.search.is_none() {
             self.nav.draw(cx);
+            if !self.is_home() {
+                self.draw_upper_row(cx);
+            }
+        }
+        let paste_reason = self.paste_reason_with(cx.l10n);
+        if let Some(selection) = &mut self.selection {
+            selection.paste.enabled = paste_reason.is_none();
+            selection.draw(cx, paste_reason.as_deref());
         }
         if let Some(search) = &self.search {
             search.keyboard.draw(cx);
@@ -467,9 +384,9 @@ impl Screen for Books {
             }
         }
         match &mut self.overlay {
-            Some(Overlay::Menu(_, menu) | Overlay::Sort(menu) | Overlay::Browse(menu) | Overlay::Catalogs(_, menu)) => {
-                menu.draw(cx)
-            }
+            Some(Overlay::Menu(_, panel)) => panel.draw(cx),
+            Some(Overlay::Browse(panel)) => panel.draw(cx),
+            Some(Overlay::Sort(menu) | Overlay::Catalogs(_, menu)) => menu.draw(cx),
             Some(Overlay::Details(details)) => details.draw(cx),
             Some(Overlay::Synopsis(synopsis)) => synopsis.draw(cx),
             Some(Overlay::Confirm(confirm)) => confirm.draw(cx),
@@ -529,8 +446,15 @@ impl Screen for Books {
             }
             Some(_) => {}
             None => {
-                if !self.is_home() && self.pager.on_key(key).is_some() {
-                    self.go_to_page(self.pager.page, cx);
+                let page = if self.is_home() {
+                    None
+                } else if self.search.is_some() {
+                    self.pager.on_key(key)
+                } else {
+                    self.frame.head.on_key(key)
+                };
+                if let Some(page) = page {
+                    self.go_to_page(page, cx);
                 }
             }
         }
@@ -616,7 +540,7 @@ impl Screen for Books {
         }
         let scanning_dots = self.showing_finding_notice().then(|| self.scanning_dots.deadline()).flatten();
         let debounce = self.search.as_ref().and_then(|s| s.debounce_at);
-        let clock = self.is_home().then_some(self.home_view.clock_due).flatten();
+        let clock = self.shows_status_bar().then_some(self.clock_due).flatten();
         [debounce, self.prelayout_at(), self.warm_at(), scanning_dots, self.count_held_until, clock]
             .into_iter()
             .flatten()
@@ -647,10 +571,10 @@ impl Screen for Books {
         if self.prelayout_at().is_some_and(|at| cx.now >= at) {
             self.start_prelayout(cx);
         }
-        if self.is_home() && self.home_view.clock_due.is_some_and(|at| cx.now >= at) {
+        if self.shows_status_bar() && self.clock_due.is_some_and(|at| cx.now >= at) {
             // The draw reads the time and when it next changes. At midnight
             // today's reading starts over.
-            self.home_view.clock_due = None;
+            self.clock_due = None;
             self.reload_stats_label();
             cx.redraw();
         }

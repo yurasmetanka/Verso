@@ -53,8 +53,9 @@ pub enum Browse {
     Status,
 }
 impl Browse {
+    /// As Library's browse panel lists them.
     pub const ALL: [Browse; 6] =
-        [Browse::Folders, Browse::Books, Browse::Authors, Browse::Series, Browse::Genres, Browse::Status];
+        [Browse::Books, Browse::Folders, Browse::Authors, Browse::Series, Browse::Genres, Browse::Status];
     /// Its part of a place (`collections::group_place`), which
     /// `library-navigation.json` saves: never change one. Screens show
     /// `format::browse_label`.
@@ -117,6 +118,7 @@ pub enum ReadingStatus {
 }
 impl ReadingStatus {
     /// In the view's order.
+    /// As Library's browse panel lists them.
     pub const ALL: [ReadingStatus; 4] =
         [ReadingStatus::Reading, ReadingStatus::Unread, ReadingStatus::Finished, ReadingStatus::DidNotFinish];
     /// Reading: opened and not finished or did-not-finish, or re-read; Unread: never opened.

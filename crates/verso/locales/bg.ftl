@@ -2574,7 +2574,6 @@ book-stats-heading = Статистика за четене
 book-stats-pace = Темп на четене: { $pace } думи/мин
 book-stats-pages-read = Прочетени страници: { $pages }
 book-stats-time-read = Време за четене: { $duration }
-book-status-did-not-finish = Недочетена
 book-status-finished = Прочетена
 book-status-new = Нова
 book-status-rereading = препрочита се { $percent }%
@@ -2595,28 +2594,13 @@ home-title = Начало
 home-update-action = Актуализиране
 home-update-available = Verso { $version } е наличен
 library-action-delete = Изтрий
-library-action-delete-dots = Изтриване…
-library-action-details = Подробности
-library-action-folder-details = Подробности
-library-action-mark-all-finished = Отбелязване на всички като прочетени
-library-action-mark-all-unfinished = Отбелязване на всички като незавършени
-library-action-mark-dnf = Отбелязване като недочетена
-library-action-mark-finished = Отбелязване като прочетена
-library-action-mark-unfinished = Отбелязване като незавършена
+library-action-details = Детайли
 library-action-move = Къде
-library-action-new-folder = Нова папка…
 library-action-open = Отваряне
 library-action-paste = Тук
-library-action-pin = Закачане в Начало
-library-action-remove-home = Премахване от Начало
-library-action-rename = Преименуване…
-library-action-search-folder = Търсене в тази папка
-library-action-search-group = Търсене в тази група
 library-action-select = Избиране
 library-action-select-all = Всички
 library-action-synopsis = Резюме
-library-action-unpin = Откачане от Начало
-library-add-books-hint = Добавете книги, след което докоснете Опресняване.
 library-clash-apply-all = Прилагане към останалите
 library-clash-book = „{ $name }“ или данните ѝ от KOReader вече съществуват тук.
 library-clash-file = „{ $name }“ вече съществува тук.
@@ -2672,18 +2656,15 @@ library-deleting = Изтриване…
 library-deleting-items = Изтриване на { $items }…
 library-deletion-incomplete-title = Изтриването е непълно
 library-empty = Празно
-library-empty-books = Още няма книги
 library-empty-folder = Тази папка е празна
 library-empty-genres = Няма жанрове. Те идват от собствените етикети на книгите: теми на EPUB, етикети на calibre, етикети на Markdown.
 library-empty-group = Тази група е празна
 library-empty-series = Няма серии. Те идват от метаданните на EPUB, FB2 и calibre.
 library-finding-books = Търсене на книги
-library-finding-books-ellipsis = Търсене на книги…
 library-folder-books-including-subfolders = { $books }, включително подпапките
 library-folder-created = Папката е създадена
 library-folder-details-title = Подробности за папката
 library-folder-name-placeholder = Име на папка
-library-folder-path = Път до папката
 library-folder-renamed = Папката е преименувана
 library-go-to-page = Към страница
 library-loading-states = Зареждане на състоянията на четене…
@@ -2717,7 +2698,6 @@ library-mark-group-unfinished-body =
     }
 library-mark-group-unfinished-title = Да се отбележат ли всички като незавършени?
 library-mark-group-unfinished-unknown-body = Да се отбележат ли книгите в „{ $name }“ като незавършени? Те се връщат там, където сте спрели да четете.
-library-marked-dnf = Отбелязана като недочетена
 library-marked-finished = Отбелязана като прочетена
 library-marked-group-finished = Отбелязани като прочетени: { $books } в „{ $name }“
 library-marked-group-partial = Състоянието на книгата не може да се запази: { $error }. Отбелязани: { $books }.
@@ -2728,11 +2708,6 @@ library-missing-folders-line1 =
     { $count ->
         [1] Verso не може да намери папката на библиотеката { $paths }. Може да е преименувана, преместена или изтрита.
        *[other] Verso не може да намери папките на библиотеката { $paths }. Може да са преименувани, преместени или изтрити.
-    }
-library-missing-folders-line2 =
-    { $count ->
-        [1] Изберете папките си отново или докоснете Опресняване, ако се е върнала.
-       *[other] Изберете папките си отново или докоснете Опресняване, ако са се върнали.
     }
 library-move-cancelled =
     { $skipped ->
@@ -2752,7 +2727,6 @@ library-moved-items =
        *[other] Преместени: { $items } · пропуснати: { $skipped }
     }
 library-new-folder-title = Нова папка
-library-no-books-found-in = Няма намерени книги в { $paths }.
 library-no-books-short = Няма книги
 library-open-book-removed = Книгата е премахната
 library-open-state-unreadable = Запазеното място на тази книга не може да се прочете. Опитайте отново след малко.
@@ -2764,9 +2738,9 @@ library-paste-or-cancel-first = Първо поставете или откаж�
 library-pin-limit = Могат да се закачат най-много { $max } книги. Първо откачете една.
 library-pinned = Закачена в Начало
 library-removed-from-home = Премахната от Начало
+library-rename = Ново име
 library-rename-button = Преименуване
 library-rename-folder-title = Преименуване на папка
-library-row-dnf = Недоч.
 library-save-choices-error = Сортирането и изгледът не могат да се запазят: { $error }
 library-save-nav-error = Навигацията в библиотеката не може да се запази: { $error }
 library-save-status-error = Състоянието на книгата не може да се запази: { $error }

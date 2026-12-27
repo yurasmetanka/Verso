@@ -436,8 +436,8 @@ impl Books {
         self.warm_seq = self.warm_seq.wrapping_add(1);
         self.warm_touched.clear();
         self.opened_touched = false;
-        let per_page = self.browsing_grid(0, false, t).paging().per_page;
-        // List picks no previews; the warm-up still loads reading states.
+        let per_page = self.browsing_grid(0, t).paging().per_page;
+        // List shows folder icons: it picks no previews.
         let list = self.view == LibraryView::List;
         self.library.warm(WarmRequest {
             seq: self.warm_seq,
@@ -497,14 +497,13 @@ impl Books {
     /// Converts the worker's single-page `WarmTile`s into `CoverSpec`s using
     /// the exact same grid and tile geometry as `page_covers`.
     pub(super) fn warm_covers(&self, warm: &WarmResult, t: &Theme) -> Vec<CoverSpec> {
-        if self.view == LibraryView::List {
-            return Vec::new();
-        }
-        let grid = self.browsing_grid(warm.total_items, false, t);
-        let mut specs = Vec::new();
+        let grid = self.browsing_grid(warm.total_items, t);
+        let list = self.view == LibraryView::List;
+        let mut specs: Vec<_> = self.strip_cover(t).into_iter().collect();
         let mut add = |id: &str, cover: &Cover, rect: Rect, fit: Fit| specs.extend(CoverSpec::of(id, cover, rect, fit));
         for ((_, cell), tile) in grid.cells_for_page(warm.page).into_iter().zip(&warm.tiles) {
             match tile {
+                WarmTile::Folder { .. } if list => {}
                 WarmTile::Folder { parent_line, picks } => {
                     let r = grid_folder_rect(&grid, cell, *parent_line, t);
                     for (k, rect, fit) in folder_tile::covers(self.folder_preview, picks.len(), r, t) {
@@ -512,7 +511,10 @@ impl Books {
                         add(id, cover, rect, fit);
                     }
                 }
-                WarmTile::Book { id, cover } => add(id, cover, grid_cover_rect(&grid, cell, t), Fit::Cover),
+                WarmTile::Book { id, cover } => {
+                    let rect = if list { rows::row_cover(cell, t) } else { grid_cover_rect(&grid, cell, t) };
+                    add(id, cover, rect, Fit::Cover)
+                }
             }
         }
         specs

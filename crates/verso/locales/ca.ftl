@@ -2752,7 +2752,6 @@ book-stats-heading = Estadístiques de lectura
 book-stats-pace = Ritme de lectura: { $pace } paraules/min
 book-stats-pages-read = Pàgines llegides: { $pages }
 book-stats-time-read = Temps de lectura: { $duration }
-book-status-did-not-finish = Abandonat
 book-status-finished = Acabat
 book-status-new = Nou
 book-status-rereading = relectura al { $percent } %
@@ -2774,28 +2773,13 @@ home-update-action = Actualitza
 home-update-available = Verso { $version } disponible
 home-update-from-file = Verso { $version } des d’un fitxer
 library-action-delete = Esborra
-library-action-delete-dots = Suprimeix…
 library-action-details = Detalls
-library-action-folder-details = Detalls
-library-action-mark-all-finished = Marca’ls tots com a acabats
-library-action-mark-all-unfinished = Marca’ls tots com a no acabats
-library-action-mark-dnf = Marca com a abandonat
-library-action-mark-finished = Marca com a acabat
-library-action-mark-unfinished = Marca com a no acabat
 library-action-move = Mou
-library-action-new-folder = Carpeta nova…
 library-action-open = Obre
 library-action-paste = Enganxa
-library-action-pin = Fixa a Inici
-library-action-remove-home = Treu d’Inici
-library-action-rename = Canvia el nom…
-library-action-search-folder = Cerca en aquesta carpeta
-library-action-search-group = Cerca en aquest grup
 library-action-select = Selecciona
 library-action-select-all = Tots
 library-action-synopsis = Sinopsi
-library-action-unpin = Desfixa d’Inici
-library-add-books-hint = Afegeix llibres i toca «Refresca».
 library-clash-apply-all = Aplica a la resta
 library-clash-book = «{ $name }» o les seves dades de KOReader ja existeixen aquí.
 library-clash-file = «{ $name }» ja existeix aquí.
@@ -2851,18 +2835,15 @@ library-deleting = S’està suprimint…
 library-deleting-items = S’està suprimint: { $items }…
 library-deletion-incomplete-title = Supressió incompleta
 library-empty = Buit
-library-empty-books = Encara no hi ha llibres
 library-empty-folder = Aquesta carpeta és buida
 library-empty-genres = No hi ha gèneres. Es prenen de les etiquetes dels llibres: temes d’EPUB i etiquetes de calibre i Markdown.
 library-empty-group = Aquest grup és buit
 library-empty-series = No hi ha sèries. Es prenen de les metadades d’EPUB, FB2 i calibre.
 library-finding-books = S’estan cercant llibres
-library-finding-books-ellipsis = S’estan cercant llibres…
 library-folder-books-including-subfolders = { $books }, incloses les subcarpetes
 library-folder-created = S’ha creat la carpeta
 library-folder-details-title = Detalls de la carpeta
 library-folder-name-placeholder = Nom de la carpeta
-library-folder-path = Camí de la carpeta
 library-folder-renamed = S’ha canviat el nom de la carpeta
 library-go-to-page = Ves a la pàgina
 library-loading-states = S’estan carregant els estats de lectura…
@@ -2896,7 +2877,6 @@ library-mark-group-unfinished-body =
     }
 library-mark-group-unfinished-title = Vols marcar-los tots com a no acabats?
 library-mark-group-unfinished-unknown-body = Vols marcar com a no acabats els llibres de «{ $name }»? Tornaran a les posicions on vas deixar la lectura.
-library-marked-dnf = Marcat com a abandonat
 library-marked-finished = Marcat com a acabat
 library-marked-group-finished = Marcats com a acabats: { $books } de «{ $name }»
 library-marked-group-partial = No s’ha pogut desar l’estat del llibre: { $error }. S’ha marcat: { $books }.
@@ -2907,11 +2887,6 @@ library-missing-folders-line1 =
     { $count ->
         [one] Verso no troba la carpeta de la biblioteca { $paths }. Pot ser que s’hagi mogut, suprimit o que se n’hagi canviat el nom.
        *[other] Verso no troba les carpetes de la biblioteca { $paths }. Pot ser que s’hagin mogut, suprimit o que se n’hagi canviat el nom.
-    }
-library-missing-folders-line2 =
-    { $count ->
-        [one] Torna a triar la carpeta o toca «Refresca» si la carpeta torna a estar disponible.
-       *[other] Torna a triar les carpetes o toca «Refresca» si tornen a estar disponibles.
     }
 library-move-cancelled =
     { $skipped ->
@@ -2931,7 +2906,6 @@ library-moved-items =
        *[other] S’ha mogut: { $items } · se n’han omès { $skipped }
     }
 library-new-folder-title = Carpeta nova
-library-no-books-found-in = No s’ha trobat cap llibre a { $paths }.
 library-no-books-short = No hi ha llibres
 library-open-book-removed = S’ha tret el llibre
 library-open-state-unreadable = No s’ha pogut llegir la posició desada d’aquest llibre. Torna-ho a provar d’aquí a un moment.
@@ -2943,9 +2917,9 @@ library-paste-or-cancel-first = Enganxa o cancel·la abans de continuar
 library-pin-limit = Es poden fixar fins a { $max } llibres. Desfixa’n un abans de continuar.
 library-pinned = Fixat a Inici
 library-removed-from-home = Tret d’Inici
+library-rename = Reanomena
 library-rename-button = Canvia el nom
 library-rename-folder-title = Canvia el nom de la carpeta
-library-row-dnf = Abandonat
 library-save-choices-error = No s’han pogut desar l’ordre i la vista: { $error }
 library-save-nav-error = No s’ha pogut desar la navegació de la biblioteca: { $error }
 library-save-status-error = No s’ha pogut desar l’estat del llibre: { $error }

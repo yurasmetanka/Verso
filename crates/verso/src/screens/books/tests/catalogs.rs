@@ -76,12 +76,8 @@ fn one_catalogue_opens_directly_and_several_open_the_chooser() -> anyhow::Result
     with_cx(&t, screen, |cx| books.on_return(cx));
 
     // One catalogue: the tap pushes its page, no chooser.
-    let icon = books.catalogs_action.rect().center();
     let mut pushed = false;
-    with_cx(&t, screen, |cx| {
-        books.on_gesture(Gesture::Down(icon), cx);
-        pushed = matches!(books.on_gesture(Gesture::Tap(icon), cx), Action::Push(_));
-    });
+    with_cx(&t, screen, |cx| pushed = matches!(books.choose(BrowseChoice::Catalogs, cx), Action::Push(_)));
     assert!(pushed, "one catalogue opens directly");
     assert!(books.catalogs_menu().is_none(), "no chooser for one");
 
@@ -92,8 +88,7 @@ fn one_catalogue_opens_directly_and_several_open_the_chooser() -> anyhow::Result
         catalogs.push(catalogue("three", "   "));
     })?;
     with_cx(&t, screen, |cx| books.on_return(cx));
-    let icon = books.catalogs_action.rect().center();
-    with_cx(&t, screen, |cx| tap(&mut books, icon, cx));
+    with_cx(&t, screen, |cx| _ = books.choose(BrowseChoice::Catalogs, cx));
     let menu = books.catalogs_menu().expect("several catalogues open the chooser");
     let labels: Vec<&str> = menu.items.iter().map(|(_, label)| label.as_str()).collect();
     assert_eq!(labels, ["One", "Two", "http://127.0.0.1/opds/three"], "names, then the address");
@@ -108,7 +103,7 @@ fn one_catalogue_opens_directly_and_several_open_the_chooser() -> anyhow::Result
     assert!(books.catalogs_menu().is_none(), "the chooser closes");
 
     // Tapping outside dismisses it without opening anything.
-    with_cx(&t, screen, |cx| tap(&mut books, icon, cx));
+    with_cx(&t, screen, |cx| _ = books.choose(BrowseChoice::Catalogs, cx));
     assert!(books.catalogs_menu().is_some());
     let outside = Point::new(t.margin / 2, screen.bottom() - t.margin / 2);
     with_cx(&t, screen, |cx| {
@@ -117,15 +112,12 @@ fn one_catalogue_opens_directly_and_several_open_the_chooser() -> anyhow::Result
     });
     assert!(books.catalogs_menu().is_none(), "outside dismisses");
 
-    // With no catalogue the icon is inert: nothing opens.
+    // With no catalogue there is no tile.
     store.update_catalogs(|catalogs| catalogs.clear())?;
     with_cx(&t, screen, |cx| books.on_return(cx));
     assert!(!books.has_catalogs);
-    with_cx(&t, screen, |cx| {
-        books.on_gesture(Gesture::Down(icon), cx);
-        assert!(matches!(books.on_gesture(Gesture::Tap(icon), cx), Action::None));
-    });
-    assert!(books.catalogs_menu().is_none());
+    books.open_browse_panel(books.hand(), &t);
+    assert!(books.browse_panel().unwrap().tile(BrowseChoice::Catalogs).is_none());
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())
@@ -145,8 +137,7 @@ fn the_chooser_pages_fifty_catalogues_at_touch_targets() -> anyhow::Result<()> {
             *catalogs = (0..50).map(|i| catalogue(&format!("cat-{i}"), &format!("Catalogue {i}"))).collect()
         })?;
         with_cx(&t, screen, |cx| books.on_return(cx));
-        let icon = books.catalogs_action.rect().center();
-        with_cx(&t, screen, |cx| tap(&mut books, icon, cx));
+        with_cx(&t, screen, |cx| _ = books.choose(BrowseChoice::Catalogs, cx));
         let menu = books.catalogs_menu().expect("the chooser");
         assert!(menu.pages() > 1, "{w}x{h}: {} pages", menu.pages());
         for (i, rect) in menu.item_rects(&t).into_iter().enumerate() {

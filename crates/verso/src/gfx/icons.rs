@@ -82,9 +82,8 @@ pub enum Icon {
     Crop,
     /// Page layout: a page with top and bottom bars.
     Layout,
-    /// Pin / unpin a book in Home (Lucide `pin` / `pin-off`).
+    /// Pin a book to Home (Lucide `pin`).
     Pin,
-    PinOff,
     /// The Top Drawer's Sync tile (Lucide `refresh-cw`).
     Sync,
     /// The Top Drawer's Screenshot tile (Lucide `camera`).
@@ -99,7 +98,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 63] = [
+    pub const ALL: [Icon; 62] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -157,7 +156,6 @@ impl Icon {
         Icon::Crop,
         Icon::Layout,
         Icon::Pin,
-        Icon::PinOff,
         Icon::Sync,
         Icon::Camera,
         Icon::Library,
@@ -224,7 +222,6 @@ impl Icon {
             Icon::Crop => include_str!("../../../../assets/icons/crop.svg"),
             Icon::Layout => include_str!("../../../../assets/icons/layout.svg"),
             Icon::Pin => include_str!("../../../../assets/icons/pin.svg"),
-            Icon::PinOff => include_str!("../../../../assets/icons/pin-off.svg"),
             Icon::Sync => include_str!("../../../../assets/icons/refresh-cw.svg"),
             Icon::Camera => include_str!("../../../../assets/icons/camera.svg"),
             Icon::Library => include_str!("../../../../assets/icons/library.svg"),

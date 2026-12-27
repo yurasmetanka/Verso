@@ -4,6 +4,9 @@
 use super::*;
 use crate::screens::books::opening::load_states;
 use crate::screens::nav::Place;
+use crate::store::TapZones;
+use crate::ui::gesture::Direction;
+use crate::ui::widgets::side_panel::Side;
 
 #[test]
 fn top_drawer_opens_from_the_battery_only_in_normal_home_and_library_states() -> anyhow::Result<()> {
@@ -14,8 +17,8 @@ fn top_drawer_opens_from_the_battery_only_in_normal_home_and_library_states() ->
     books.navigation.folder = Some("/books/Fiction/Nested".into());
     books.refresh(&t);
     let opens = |books: &mut Books| {
-        let home = Point::new(screen.right() - 10, books.home_view.status.rect().center().y);
-        let battery = if books.is_home() { home } else { books.battery_area().center() };
+        let bar = Point::new(screen.right() - 10, books.status.rect().center().y);
+        let battery = if books.search.is_some() { books.battery_rect.center() } else { bar };
         let mut opened = false;
         with_cx(&t, screen, |cx| {
             books.on_gesture(Gesture::Down(battery), cx);
@@ -105,7 +108,7 @@ fn page_jump_moves_browsing_and_search_pages_and_defers_updates() -> anyhow::Res
     books.navigation.folder = Some("/books/Fiction/Nested".into());
     books.refresh(&t);
     assert_eq!(books.pager.pages, 2);
-    let counter = books.pager.rect().center();
+    let counter = books.page_count(&t);
     let last = |books: &Books| {
         let r = books.jump().unwrap().slider.rect();
         Point::new(r.right() - 1, r.center().y)
@@ -159,33 +162,28 @@ fn page_jump_moves_browsing_and_search_pages_and_defers_updates() -> anyhow::Res
 }
 
 #[test]
-fn sort_menu_checks_the_sort_and_a_choice_persists_on_page_one() -> anyhow::Result<()> {
+fn a_sort_is_marked_and_persists_on_page_one() -> anyhow::Result<()> {
+    let sort_is_on =
+        |books: &Books, sort: Sort| books.browse_panel().unwrap().tile(BrowseChoice::Sort(sort)).unwrap().on;
     let (store, root) = collection_fixture("sort-menu")?;
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
     with_cx(&t, screen, |cx| {
-        // The multi-root list holds only folders: no sort button.
-        assert!(!books.show_sort());
         books.navigate(Some("/books/Fiction/Nested".into()), cx);
         books.go_to_page(1, cx);
-        let button = books.sort_button.rect().center();
-        tap(&mut books, button, cx);
-        let menu = books.sort_menu().unwrap();
-        assert_eq!(menu.checked(), Some(0), "Title is the default");
-        let author = menu.item_rects(&t)[1].center();
-        tap(&mut books, author, cx);
-        assert!(books.sort_menu().is_none());
+        books.open_browse_panel(books.hand(), &t);
+        assert!(sort_is_on(&books, Sort::Title), "Title is the default");
+        books.choose(BrowseChoice::Sort(Sort::Author), cx);
         assert_eq!(books.sort, Sort::Author);
+        assert!(sort_is_on(&books, Sort::Author) && !sort_is_on(&books, Sort::Title), "the panel stays open");
         assert_eq!(store.settings().library_sort, Sort::Title, "sort write waits for after_present");
         assert_eq!((books.pager.page, books.grid.page), (0, 0));
         books.after_present();
         books.navigation_writer.flush().unwrap();
         assert_eq!(store.settings().library_sort, Sort::Author);
         assert_eq!(store.navigation().page(), 0);
-        tap(&mut books, button, cx);
-        assert_eq!(books.sort_menu().unwrap().checked(), Some(1));
-        // Search has the button too, and shares the choice.
+        // Search has a menu of its own, and shares the choice.
         books.overlay = None;
         books.toggle_search(cx);
         assert!(books.show_sort());
@@ -223,7 +221,9 @@ fn sort_save_avoids_prelayout_flushes_for_settings_and_toasts_on_error() -> anyh
         books.on_background(cx);
         assert!(!books.prelayout_due, "own sort write must not trigger prelayout_due");
 
-        // Opening Settings flushes a pending sort write before Settings reads settings.
+        // Opening Settings (from Search) flushes a pending sort write before Settings reads settings.
+        books.toggle_search(cx);
+        books.search.as_mut().unwrap().keyboard.visible = false;
         books.set_sort(Sort::Series, cx);
         assert_eq!(store.settings().library_sort, Sort::Author);
         let settings_btn = books.settings_action.rect().center();
@@ -416,14 +416,15 @@ fn paging_sorting_and_folder_navigation_flash_only_the_grid() -> anyhow::Result<
     books.navigation.folder = Some("/books/Fiction/Nested".into());
     books.refresh(&t);
     let grid_rect = books.grid.rect();
-    let next_pos = Point::new(books.pager.rect().right() - t.target / 2, books.pager.rect().center().y);
-    let back_pos = books.back.rect().center();
-    let sort_pos = books.sort_button.rect().center();
-    books.open_sort_menu(&t);
-    let Some(Overlay::Sort(menu)) = books.overlay.take() else { panic!("the sort menu is open") };
-    let author_pos = menu.item_rects(&t)[1].center();
-    let choice = menu.choice_rect().unwrap();
-    let list_pos = Point::new(choice.right() - choice.w / 4, choice.center().y);
+    let next_pos = books.next_button(&t);
+    let back_pos = books.back_button();
+    let title_pos = Point::new(books.frame.head.rect().x + 5, next_pos.y);
+    books.open_browse_panel(books.hand(), &t);
+    let panel = books.browse_panel().unwrap().rect();
+    let tile = |choice| books.browse_panel().unwrap().tile(choice).unwrap().rect().center();
+    let author_pos = tile(BrowseChoice::Sort(Sort::Author));
+    let list_pos = tile(BrowseChoice::View(LibraryView::List));
+    books.overlay = None;
     // Back at /books/Fiction, Nested is its only child: the first cell.
     books.navigation.folder = Some("/books/Fiction".into());
     books.refresh(&t);
@@ -433,8 +434,8 @@ fn paging_sorting_and_folder_navigation_flash_only_the_grid() -> anyhow::Result<
     let mut app = crate::app::App::new(&paperwhite(), t.clone(), Box::new(books));
     app.frame();
 
-    // Paging a folder: top bar stays untouched; Clean is confined to
-    // the grid and ordered last (after pager Ui cleanup).
+    // Paging a folder: the bars stay untouched; Clean is confined to the
+    // grid and ordered last (after the page buttons' Ui cleanup).
     app.on_gesture(Gesture::Down(next_pos));
     app.frame();
     app.on_gesture(Gesture::Tap(next_pos));
@@ -445,23 +446,32 @@ fn paging_sorting_and_folder_navigation_flash_only_the_grid() -> anyhow::Result<
         updates[..updates.len() - 1].iter().all(|u| u.mode < RefreshMode::Clean),
         "non-flashing updates must precede Clean: {updates:?}"
     );
-    assert!(updates.iter().all(|u| u.rect.y >= t.top_bar), "paging must not touch the top bar: {updates:?}");
+    // Between the status bar and the bottom bar.
+    let bars = (t.sizes.status_h - 16, screen.bottom() - t.sizes.reading_bar_h + 16);
+    assert!(updates.iter().all(|u| u.rect.y >= bars.0 && u.rect.bottom() <= bars.1), "the bars stay: {updates:?}");
 
-    // A sort change: the same grid-only Clean; the header and the closing
-    // menu take non-flashing updates below the top bar.
-    app.on_gesture(Gesture::Down(sort_pos));
-    app.frame();
-    app.on_gesture(Gesture::Tap(sort_pos));
+    // A sort change: one Clean, of the covers beside the open panel. In the
+    // panel only the two sorts' tiles change, and nothing above it but the
+    // page buttons.
+    app.on_gesture(Gesture::Down(title_pos));
+    app.on_gesture(Gesture::Tap(title_pos));
     app.frame();
     app.on_gesture(Gesture::Down(author_pos));
-    app.frame();
     app.on_gesture(Gesture::Tap(author_pos));
     let updates = app.frame();
-    assert_eq!(updates.last(), Some(&crate::platform::Update { rect: grid_rect, mode: RefreshMode::Clean }));
+    let beside = Rect { w: panel.x - grid_rect.x, ..grid_rect };
+    assert_eq!(updates.last(), Some(&crate::platform::Update { rect: beside, mode: RefreshMode::Clean }));
     assert!(updates[..updates.len() - 1].iter().all(|u| u.mode < RefreshMode::Clean), "one Clean: {updates:?}");
-    assert!(updates.iter().all(|u| u.rect.y >= t.top_bar), "sorting must not touch the top bar: {updates:?}");
+    assert!(updates.iter().all(|u| u.rect.y >= bars.0 && u.rect.bottom() <= bars.1), "the bars stay: {updates:?}");
+    let in_panel: i32 = updates.iter().filter_map(|u| u.rect.intersect(&panel)).map(|r| r.w * r.h).sum();
+    assert!(in_panel < panel.w * t.target * 3, "the rest of the panel stays: {updates:?}");
+    // A tap outside only closes it: the covers under it come back.
+    app.on_gesture(Gesture::Down(child_pos));
+    app.on_gesture(Gesture::Tap(child_pos));
+    let updates = app.frame();
+    assert!(updates.iter().all(|u| u.rect.x >= panel.x - t.sizes.radius_join - 16), "only the panel: {updates:?}");
 
-    // Navigating Back to parent folder: top bar stays untouched, Clean is confined to the grid.
+    // Back to the folder around it: the status bar stays, Clean is confined to the grid.
     app.on_gesture(Gesture::Down(back_pos));
     app.frame();
     app.on_gesture(Gesture::Tap(back_pos));
@@ -469,26 +479,24 @@ fn paging_sorting_and_folder_navigation_flash_only_the_grid() -> anyhow::Result<
     let cleans: Vec<_> = updates.iter().filter(|u| u.mode == RefreshMode::Clean).collect();
     assert_eq!(cleans.len(), 1);
     assert_eq!(updates.last().map(|u| u.mode), Some(RefreshMode::Clean));
-    assert!(cleans[0].rect.y >= t.top_bar, "folder flash must stay below top bar: {cleans:?}");
-    assert!(updates.iter().all(|u| u.rect.y >= t.top_bar), "folder navigation must not touch top bar: {updates:?}");
+    assert!(cleans[0].rect.bottom() <= bars.1 && cleans[0].rect.y >= grid_rect.y, "{cleans:?}");
+    assert!(updates.iter().all(|u| u.rect.y >= bars.0), "the status bar stays: {updates:?}");
 
-    // In List, from the sort menu's View, rows of text page with Ui:
-    // no flash anywhere.
+    // List flashes its covers like the grid's, once a page.
     app.on_gesture(Gesture::Down(child_pos));
     app.on_gesture(Gesture::Tap(child_pos));
     app.frame();
-    app.on_gesture(Gesture::Down(sort_pos));
-    app.on_gesture(Gesture::Tap(sort_pos));
+    app.on_gesture(Gesture::Down(title_pos));
+    app.on_gesture(Gesture::Tap(title_pos));
     app.frame();
     app.on_gesture(Gesture::Down(list_pos));
     app.on_gesture(Gesture::Tap(list_pos));
-    app.frame();
-    app.on_gesture(Gesture::Down(next_pos));
-    app.on_gesture(Gesture::Tap(next_pos));
     let updates = app.frame();
-    assert!(updates.iter().all(|u| u.mode <= RefreshMode::Ui), "List pages without a flash: {updates:?}");
-    let grid_origin = (grid_rect.x, grid_rect.y);
-    assert!(updates.iter().any(|u| u.mode == RefreshMode::Ui && (u.rect.x, u.rect.y) == grid_origin), "{updates:?}");
+    let cleans: Vec<_> = updates.iter().filter(|u| u.mode == RefreshMode::Clean).collect();
+    assert!(
+        cleans.len() == 1 && cleans[0].rect.right() <= panel.x,
+        "a view change stays beside the panel: {updates:?}"
+    );
 
     drop(app);
     std::fs::remove_dir_all(root)?;
@@ -513,7 +521,7 @@ fn collections_share_state_and_restore_folder_pages_after_reader_and_restart() -
         let p = books.grid.cells()[0].1.center();
         tap(&mut books, p, cx);
         assert_eq!(books.books.len(), 20);
-        let next = books.pager.rect().split_right(t.target).0.center();
+        let next = books.next_button(&t);
         tap(&mut books, next, cx);
         assert_eq!(books.pager.page, 1);
         let id = books.grid_book(books.grid.cells()[0].0).unwrap().id.clone();
@@ -530,7 +538,7 @@ fn collections_share_state_and_restore_folder_pages_after_reader_and_restart() -
         assert_eq!(books.pager.page, 1);
         assert_eq!(books.navigation.folder, Some("/books/Fiction/Nested".into()));
         assert_eq!(books.states[&id].progress, 4321);
-        let back = books.back.rect().center();
+        let back = books.back_button();
         tap(&mut books, back, cx);
         assert_eq!(books.navigation.folder, Some("/books/Fiction".into()));
         let p = books.grid.cells()[0].1.center();
@@ -646,18 +654,59 @@ fn a_single_root_library_skips_the_chooser() -> anyhow::Result<()> {
         assert_eq!(books.navigation.folder, Some(library.clone()));
         assert!(books.is_top_level());
         assert_eq!(books.library_subtitle(), "1 folder · 2 books");
-        assert!(!books.back.enabled, "no Back arrow at single-root top level");
-        assert!(books.new_folder.enabled, "New folder enabled at single-root top level");
-        // Entering subfolder enables Back.
+        assert!(books.frame.back.is_none(), "no Back at single-root top level");
+        assert!(books.new_folder_parent().is_some(), "New folder at single-root top level");
+        // Entering a subfolder shows Back.
         books.navigate(Some(library.join("Tolkien")), cx);
         assert!(!books.is_top_level());
         assert_eq!(books.library_subtitle(), "1 book");
-        assert!(books.back.enabled);
+        assert!(books.frame.back.is_some());
         let home = books.nav.rect().columns(4, 0)[Place::Home.index()].center();
         tap(&mut books, home, cx);
         assert!(books.is_home());
     });
     drop(books);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+/// The browse panel opens on the hand's side, or on the other one after a swipe
+/// from its outer third; a tap outside closes it and does nothing else.
+#[test]
+fn swiping_up_opens_the_browse_panel_on_the_side_of_the_swipe() -> anyhow::Result<()> {
+    let (store, root) = collection_fixture("browse-side")?;
+    let t = Theme::for_dpi(300);
+    let screen = Rect::new(0, 0, 1236, 1648);
+    let swipe = |books: &mut Books, from: i32, dir: Direction, cx: &mut EventCx| {
+        let from = Point::new(from, 900);
+        books.on_gesture(Gesture::Down(from), cx);
+        books.on_gesture(Gesture::Swipe { dir, from, to: Point::new(from.x, 600) }, cx);
+    };
+    for (zones, sides) in [
+        (TapZones::Standard, [Side::Left, Side::Right, Side::Right]),
+        (TapZones::Mirrored, [Side::Left, Side::Left, Side::Right]),
+    ] {
+        store.update_settings(|s| s.tap_zones = zones)?;
+        let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+        with_cx(&t, screen, |cx| {
+            books.navigate(Some("/books/Fiction/Nested".into()), cx);
+            for (from, side) in [100, 618, 1136].into_iter().zip(sides) {
+                swipe(&mut books, from, Direction::Up, cx);
+                let panel = books.browse_panel().expect("a swipe up opens it");
+                assert_eq!(panel.side, side, "{zones:?} from {from}");
+                let rect = panel.rect();
+                assert_eq!((rect.w, rect.bottom()), (500, 1372), "the design's panel, on the bar");
+                let outside = Point::new(if side == Side::Left { 1100 } else { 100 }, 900);
+                tap(&mut books, outside, cx);
+                assert!(books.overlay.is_none() && books.reader.is_none());
+            }
+            // Sideways turns the page, as the title row's buttons do.
+            swipe(&mut books, 618, Direction::Left, cx);
+            assert_eq!((books.pager.page, books.frame.head.page), (1, 1));
+            swipe(&mut books, 618, Direction::Left, cx);
+            assert_eq!(books.pager.page, 1, "stops at the last page");
+        });
+    }
     std::fs::remove_dir_all(root)?;
     Ok(())
 }
@@ -671,14 +720,12 @@ fn browse_by_groups_navigate_like_folders_without_folder_actions() -> anyhow::Re
     let names = |b: &Books| b.tiles.iter().map(|t| t.name.clone()).collect::<Vec<_>>();
     let ids = |b: &Books| b.shown_books().map(|b| b.id.clone()).collect::<Vec<_>>();
     with_cx(&t, screen, |cx| {
-        let p = books.browse_rect.center();
-        tap(&mut books, p, cx);
-        let item = books.browse_menu().unwrap().item_rects(&t)[2].center();
-        tap(&mut books, item, cx);
-        assert_eq!(books.navigation.browse, library::groups::Browse::Authors);
+        books.choose(BrowseChoice::By(Browse::Authors), cx);
+        assert_eq!(books.navigation.browse, Browse::Authors);
+        assert!(books.browse_panel().unwrap().tile(BrowseChoice::By(Browse::Authors)).unwrap().on);
+        books.overlay = None;
         assert_eq!(names(&books), ["Hobb, Robin", "Ann Leckie"]);
         assert!(books.is_top_level() && books.books.is_empty());
-        assert!(!books.show_new_folder(), "no New folder in a view of groups");
 
         let hobb = books.grid.cells()[0].1.center();
         tap(&mut books, hobb, cx);
@@ -686,22 +733,24 @@ fn browse_by_groups_navigate_like_folders_without_folder_actions() -> anyhow::Re
         assert_eq!((names(&books), books.books.len(), books.pager.pages), (vec!["Farseer".into()], 14, 2));
         // Book actions: no Move, in the menu or the selection.
         books.open_menu("0".into(), Point::new(600, 600), &t);
-        let labels: Vec<_> = books.menu().unwrap().items.iter().map(|(_, l)| l.clone()).collect();
+        let labels = books.menu_labels();
+        assert!(labels.contains(&"Select") && !labels.contains(&"Move"), "{labels:?}");
         books.overlay = None;
-        assert!(labels.contains(&"Select".into()) && !labels.contains(&"Move".into()), "{labels:?}");
         books.start_selection(Target::Book("0".into()), cx);
         assert!(!books.selection.as_ref().unwrap().can_move);
         books.end_selection(cx);
 
-        let next = books.pager.rect().split_right(t.target).0.center();
+        let next = books.next_button(&t);
         tap(&mut books, next, cx);
         assert_eq!(books.pager.page, 1);
         let (group, series) = (books.tiles[0].group.clone(), books.tiles[0].series.clone());
         books.open_group(Some(group), series, cx);
         assert_eq!(books.breadcrumb(), ["Authors", "Hobb, Robin", "Farseer"]);
         assert_eq!(ids(&books), ["15", "14"], "series order, whatever the sort");
-        assert!(!books.show_sort());
-        let back = books.back.rect().center();
+        books.open_browse_panel(books.hand(), &t);
+        assert!(books.browse_panel().unwrap().tile(BrowseChoice::Sort(Sort::Title)).unwrap().dimmed);
+        books.overlay = None;
+        let back = books.back_button();
         tap(&mut books, back, cx);
         assert_eq!((books.breadcrumb().len(), books.pager.page), (2, 1), "back to the author at its page");
         tap(&mut books, back, cx);
@@ -709,10 +758,8 @@ fn browse_by_groups_navigate_like_folders_without_folder_actions() -> anyhow::Re
 
         // A group's menu: no folder actions; its search finds only its books.
         books.open_group_menu(1, Point::new(600, 600), &t);
-        let labels: Vec<_> = books.menu().unwrap().items.iter().map(|(_, l)| l.clone()).collect();
-        assert_eq!(labels, ["Open", "Mark all finished", "Search in this group"]);
-        let item = books.menu().unwrap().item_rects(&t)[2].center();
-        tap(&mut books, item, cx);
+        assert_eq!(books.menu_labels(), ["Search", "Finished"]);
+        books.tap_menu("Search", cx);
         assert_eq!(ids(&books), ["16"]);
         books.search.as_mut().unwrap().keyboard.visible = false;
         let all = books.search.as_ref().unwrap().all.rect().center();
@@ -779,9 +826,8 @@ fn all_books_lists_every_library_book_in_sort_order_and_is_remembered() -> anyho
         books.set_sort(Sort::Author, cx);
         ids = books.shown_books().map(|b| b.id.clone()).collect();
         assert_eq!(ids, all, "by Author");
-        assert!(books.show_sort() && !books.show_new_folder());
         assert_eq!(books.pager.pages, 2);
-        let next = books.pager.rect().split_right(t.target).0.center();
+        let next = books.next_button(&t);
         tap(&mut books, next, cx);
         books.after_present();
         books.navigation_writer.flush().unwrap();
@@ -868,7 +914,7 @@ fn jump_sheet_letters_follow_the_sort_and_tapping_one_jumps() -> anyhow::Result<
         books.navigate(Some("/books".into()), cx);
         books.set_sort(Sort::Author, cx);
         assert_eq!(books.pager.pages, 2, "24 books at 12 per page");
-        let counter = books.pager.rect().center();
+        let counter = books.page_count(&t);
         tap(&mut books, counter, cx);
         let jump = books.jump().expect("the sheet opens");
         assert_eq!(jump.markers, [('A', 0), ('F', 1)]);
@@ -920,7 +966,7 @@ fn shared_folder_names_follow_the_folders_and_navigation() -> anyhow::Result<()>
     let shared = HashSet::from(["books".to_owned()]);
     assert_eq!(books.shared_names, shared, "two top-level roots are named books");
     with_cx(&t, screen, |cx| books.navigate(Some("/books".into()), cx));
-    assert!(books.shared_names.is_empty(), "inside a folder the path row names the parent");
+    assert!(books.shared_names.is_empty(), "only the top level shows two roots together");
     with_cx(&t, screen, |cx| books.navigate(None, cx));
     assert_eq!(books.shared_names, shared, "back at the top level");
     books.roots.retain(|r| r != std::path::Path::new("/other/books"));
