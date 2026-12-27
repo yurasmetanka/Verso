@@ -399,6 +399,12 @@ fn summaries_follow_the_settings() {
         PageId::TapZones.summary(&store),
         "Halves · corner tap to bookmark off · reading mark off · RTL page turns off"
     );
+    store
+        .update_settings(|s| {
+            (s.tap_turns, s.bookmark_corner, s.reading_mark, s.rtl_page_turns) = (false, true, true, true)
+        })
+        .unwrap();
+    assert_eq!(PageId::TapZones.summary(&store), "Halves · tap turns off");
     assert_eq!(PageId::Text.summary(&store), "Literata · 10 pt");
     // The highlight's colour only where colours show.
     let colour = store.clone().with_color(crate::gfx::ColorMode::Color32);

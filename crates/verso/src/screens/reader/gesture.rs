@@ -708,6 +708,7 @@ impl Reader {
                                 cx.redraw();
                                 return Action::None;
                             }
+                            Zone::Back | Zone::Forward if !self.settings.tap_turns => return Action::None,
                             Zone::Back => -1,
                             Zone::Forward => 1,
                         }

@@ -30,9 +30,9 @@ fn saved_tiles_show_in_their_order_and_ask_for_their_actions() {
     let last = MAX_DRAWER_TILES - 1;
     assert_eq!(
         (kinds[0], kinds[1], kinds[last - 1], kinds[last]),
-        (Tile::Wifi, Tile::Bluetooth, Tile::Sleep, Tile::Settings)
+        (Tile::Wifi, Tile::Bluetooth, Tile::Calibre, Tile::Settings)
     );
-    assert!(!kinds.contains(&Tile::About), "About, the last before Settings, gives way");
+    assert!(!kinds.contains(&Tile::Sleep) && !kinds.contains(&Tile::About), "the last before Settings give way");
     assert_eq!(d.layout().tiles.len(), MAX_DRAWER_TILES);
 }
 
@@ -269,8 +269,8 @@ fn a_long_press_opens_the_tiles_page_and_the_lift_does_nothing() {
         assert_eq!(d.on_gesture(&Gesture::LongPress(p)), opened, "{tile:?}");
         assert_eq!(d.on_gesture(&Gesture::End(p)), None, "{tile:?}: the lift does nothing");
         assert!(!d.rotation_open, "{tile:?}: no rotation panel");
-        let switches = (d.page_animation, d.swap_page_buttons, d.swipe_flashes, d.deep_blacks);
-        assert_eq!(switches, (Some(false), Some(false), Some(false), Some(false)), "{tile:?}: not switched");
+        let switches = (d.page_animation, d.swap_page_buttons, d.swipe_flashes, d.deep_blacks, d.tap_turns);
+        assert_eq!(switches, (Some(false), Some(false), Some(false), Some(false), true), "{tile:?}: not switched");
     }
     assert_eq!(Tile::DarkMode.settings_page(), Some(PageId::DarkMode));
     // A switch in flight ignores taps, not the way to its settings.
