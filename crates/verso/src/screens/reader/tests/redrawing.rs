@@ -142,6 +142,7 @@ fn grayscale_pages_restore_after_menus_usb_and_wake_with_or_without_bars() {
                 painted: vec![],
                 links: vec![],
                 image_rects: vec![],
+                mark: None,
             })
         };
         let mut reader = Reader::new(
@@ -156,7 +157,7 @@ fn grayscale_pages_restore_after_menus_usb_and_wake_with_or_without_bars() {
                     progress: crate::page_layout::ProgressLine::Top,
                     ..with_bars(top, bottom).page_layout
                 },
-                ..Settings::default()
+                ..with_bars(top, bottom)
             },
             Vec::new(),
             Position::default(),
@@ -217,7 +218,7 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
         Store::at(std::env::temp_dir().join("verso-redraw-test-unused")),
         "book".into(),
         1,
-        Settings::default(),
+        Settings { reading_mark: false, ..Settings::default() },
         Vec::new(),
         Position::default(),
     );
@@ -257,6 +258,7 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
             painted: vec![],
             links: vec![],
             image_rects: vec![],
+            mark: None,
         }))
     };
     r.receive(

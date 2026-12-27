@@ -232,28 +232,25 @@ impl Reader {
     /// text within `slop` pixels on the displayed page. False when there is
     /// none, so the tap turns the page as usual.
     pub(super) fn follow_link(&mut self, p: crate::geom::Point, slop: i32) -> bool {
-        if self.layout.busy() {
-            return false;
-        }
-        let Some(page) = self.shown.as_ref().filter(|page| page.generation == self.cache.generation) else {
-            return false;
-        };
+        let Some((link, rect)) = self.link_at(p, slop) else { return false };
+        let Some(page) = &self.shown else { return false };
+        self.next_link += 1;
+        let request = LinkRequest { generation: page.generation, page: page.number, link, id: self.next_link };
+        self.link_pending = Some((request, rect));
+        self.worker.send(Command::Link(request));
+        true
+    }
+    /// The link `follow_link` would follow: its number and rectangle.
+    pub(super) fn link_at(&self, p: crate::geom::Point, slop: i32) -> Option<(usize, Rect)> {
+        let page =
+            self.shown.as_ref().filter(|page| page.generation == self.cache.generation && !self.layout.busy())?;
         let distance = |r: &Rect| {
             let dx = i64::from((r.x - p.x).max(p.x - (r.right() - 1)).max(0));
             let dy = i64::from((r.y - p.y).max(p.y - (r.bottom() - 1)).max(0));
             dx * dx + dy * dy
         };
         let slop = i64::from(slop);
-        let Some(&(link, rect)) =
-            page.links.iter().filter(|(_, r)| distance(r) <= slop * slop).min_by_key(|(_, r)| distance(r))
-        else {
-            return false;
-        };
-        self.next_link += 1;
-        let request = LinkRequest { generation: page.generation, page: page.number, link, id: self.next_link };
-        self.link_pending = Some((request, rect));
-        self.worker.send(Command::Link(request));
-        true
+        page.links.iter().filter(|(_, r)| distance(r) <= slop * slop).min_by_key(|(_, r)| distance(r)).copied()
     }
     /// A footnote opens over the page it's marked on; any other link jumps,
     /// with the way back offered. Only for the tap still waiting, while its

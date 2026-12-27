@@ -31,8 +31,8 @@
 //! yields to a turn queued behind it (dropped; the reader asks again) and
 //! to a `Close`, `Layout`, `Contrast`, `Hinting`, `DeepBlacks`, `Hide`, `Position` or `Panel` (a
 //! long-press's panel query) waiting behind the prefetches, and to what
-//! answers about the shown page: `Select`, `Link`, `Image`, `Opening` and
-//! the start of a `Search` (see `schedule`). A `Position` drops the
+//! answers about the shown page: `Select`, `Word`, `Link`, `Image`, `Opening`
+//! and the start of a `Search` (see `schedule`). A `Position` drops the
 //! prefetches it overtook; the others leave them queued.
 //!
 //! This file holds `Worker`, `Command`, `Reply` and the command loop
@@ -48,8 +48,9 @@ mod render;
 use super::pdf::{self, PdfDocument, PdfView};
 use super::prelayout::{self, Job, Runner};
 use super::{
-    CreDocument, CreEngine, Document, FontFace, FontHinting, Layout, Link, Metadata, Opening, PageMap, Paths, Position,
-    SearchBatch, SearchStatus, Selection, SelectionQuery, TextLine, TextShaping, TocEntry, Typography, ViewerImage,
+    CreDocument, CreEngine, Document, FontFace, FontHinting, FoundWord, Layout, Link, Metadata, Opening, PageMap,
+    Paths, Position, SearchBatch, SearchStatus, Selection, SelectionQuery, TextLine, TextShaping, TocEntry, Typography,
+    ViewerImage, WordPlace,
 };
 use crate::annotations::{Annotation, Color as MarkColor, Kind, Style};
 use crate::geom::{Point, Rect};
@@ -61,7 +62,7 @@ use crate::platform::Waker;
 use anyhow::Result;
 pub use paint::{
     ImageRequest, LinkRequest, LocateRequest, OpeningRequest, Page, Paint, PanelRequest, Resolved, SearchRequest,
-    SelectionRequest, SharedFonts,
+    SelectionRequest, SharedFonts, WordRequest,
 };
 use placement::{Painted, resolve_pdf, restyle, same_checks};
 pub(in crate::document) use placement::{holds, place};
@@ -137,6 +138,8 @@ pub enum Command {
         request: SelectionRequest,
         query: SelectionQuery,
     },
+    /// The word under a tap, for the reading mark; replies with `Reply::Word`.
+    Word(WordRequest),
     /// Where a tapped link leads; replies with `Reply::Link`.
     Link(LinkRequest),
     /// Decodes an image for the viewer; replies with `Reply::Image`.
@@ -265,6 +268,10 @@ pub enum Reply {
         request: SelectionRequest,
         result: Result<Option<Selection>, String>,
     },
+    Word {
+        request: WordRequest,
+        result: Result<Option<FoundWord>, String>,
+    },
     Link {
         request: LinkRequest,
         result: Result<Option<Link>, String>,
@@ -369,6 +376,7 @@ pub struct Worker {
     fonts: RefCell<Vec<FontFace>>,
     shared_fonts: SharedFonts,
     dark: Arc<AtomicBool>,
+    mark: Arc<Mutex<Option<WordPlace>>>,
 }
 impl Worker {
     pub fn new(dpi: u32, color: ColorMode, waker: Waker) -> Self {
@@ -393,6 +401,8 @@ impl Worker {
         let own = tx.clone();
         let dark = Arc::new(AtomicBool::new(false));
         let worker_dark = dark.clone();
+        let mark = Arc::new(Mutex::new(None));
+        let worker_mark = mark.clone();
         let shared_fonts: SharedFonts = Arc::new(Mutex::new(None));
         let worker_fonts = shared_fonts.clone();
         let join = std::thread::Builder::new()
@@ -427,6 +437,7 @@ impl Worker {
                     own,
                     out,
                     dark: worker_dark,
+                    mark: worker_mark,
                     deep_blacks: false,
                     dpi,
                     color,
@@ -452,7 +463,16 @@ impl Worker {
                 .run();
             })
             .expect("start book thread");
-        Self { waker, tx, rx: RefCell::new(rx), join: Some(join), fonts: RefCell::new(Vec::new()), shared_fonts, dark }
+        Self {
+            waker,
+            tx,
+            rx: RefCell::new(rx),
+            join: Some(join),
+            fonts: RefCell::new(Vec::new()),
+            shared_fonts,
+            dark,
+            mark,
+        }
     }
     #[cfg(test)]
     pub fn stub() -> Self {
@@ -471,6 +491,7 @@ impl Worker {
                 fonts: RefCell::new(Vec::new()),
                 shared_fonts: Arc::new(Mutex::new(Some(Vec::new()))),
                 dark: Arc::new(AtomicBool::new(false)),
+                mark: Arc::default(),
             },
             commands,
         )
@@ -480,6 +501,15 @@ impl Worker {
     }
     pub fn set_dark(&self, dark: bool) {
         self.dark.store(dark, Ordering::Release);
+    }
+    /// The reading mark's word: pages rendered from now on carry where it is
+    /// (`Page::mark`).
+    pub fn set_mark(&self, mark: Option<WordPlace>) {
+        *self.mark.lock_unpoisoned() = mark;
+    }
+    #[cfg(test)]
+    pub fn mark(&self) -> Option<WordPlace> {
+        self.mark.lock_unpoisoned().clone()
     }
     pub fn waker(&self) -> Waker {
         self.waker.clone()
@@ -552,6 +582,8 @@ struct EngineLoop {
     own: mpsc::Sender<Command>,
     out: Replies,
     dark: Arc<AtomicBool>,
+    /// `Worker::set_mark`.
+    mark: Arc<Mutex<Option<WordPlace>>>,
     deep_blacks: bool,
     dpi: u32,
     color: ColorMode,
@@ -951,6 +983,14 @@ impl EngineLoop {
                     self.out.send(Reply::Selection { request, result });
                 }
             }
+            Command::Word(request) => {
+                if request.generation == self.generation
+                    && let Some(d) = &mut self.doc
+                {
+                    let result = d.doc().word_at(request.page, request.part, request.at).map_err(|e| format!("{e:#}"));
+                    self.out.send(Reply::Word { request, result });
+                }
+            }
             Command::Open { generation, path, language, layout, typography, page, position, progress, pdf } => {
                 self.generation = generation;
                 let lost = self.open(path, &language, layout, &typography, &page, &position, progress, pdf)?;
@@ -979,6 +1019,7 @@ impl EngineLoop {
                         self.annotation_revision,
                         &self.annotations,
                         self.hidden_annotation.as_deref(),
+                        marked_word(&self.mark).as_ref(),
                         dark,
                     ) {
                         Ok(page) => self.out.send(Reply::Page(page)),
@@ -1005,6 +1046,7 @@ impl EngineLoop {
                         self.annotation_revision,
                         &self.annotations,
                         self.hidden_annotation.as_deref(),
+                        marked_word(&self.mark).as_ref(),
                         dark,
                     )?;
                     self.out.send(Reply::Jumped { jump, page });
@@ -1265,6 +1307,7 @@ impl EngineLoop {
                     self.annotation_revision,
                     &self.annotations,
                     self.hidden_annotation.as_deref(),
+                    marked_word(&self.mark).as_ref(),
                     dark,
                 )?;
                 self.out.send(Reply::Preview(preview));
@@ -1367,6 +1410,7 @@ impl EngineLoop {
             self.annotation_revision,
             &self.annotations,
             self.hidden_annotation.as_deref(),
+            marked_word(&self.mark).as_ref(),
             dark,
         )?;
         self.out.send(Reply::Page(page));
@@ -1465,6 +1509,7 @@ fn schedule(
                     // Answers about the shown page: they don't move the
                     // reader, so the prefetches they overtake stay useful.
                     | Command::Select { .. }
+                    | Command::Word(_)
                     | Command::Link(_)
                     | Command::Image(_)
                     | Command::Opening(_)
@@ -1541,6 +1586,11 @@ fn coalesce(
     }
     Some(c)
 }
+/// The reading mark's word now. A copy, so that `Worker::set_mark` never waits
+/// for a page being drawn.
+fn marked_word(mark: &Mutex<Option<WordPlace>>) -> Option<WordPlace> {
+    mark.lock_unpoisoned().clone()
+}
 /// The page holding `position` and its progress, moving the engine there.
 fn page_of(d: &mut CreDocument, position: &Position) -> Option<(usize, u32)> {
     d.go_to_position(position).ok()?;
@@ -1557,6 +1607,7 @@ fn needs_full_layout(c: &Command, generation: u64) -> bool {
         | Command::Position { generation, .. } => *generation,
         Command::Opening(r) => r.generation,
         Command::Select { request, .. } => request.generation,
+        Command::Word(r) => r.generation,
         Command::Link(r) => r.generation,
         Command::Image(r) => r.generation,
         Command::Panel(r) => r.generation,

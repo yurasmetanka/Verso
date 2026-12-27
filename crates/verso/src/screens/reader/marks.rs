@@ -41,17 +41,20 @@ impl Reader {
         };
         annotations::View::new(cx.theme, self.page_setup(cx.now), open, &self.annotations, self.notes_numbering())
     }
+    /// The highlights drawn under `p` on the page shown, and where each is.
+    pub(super) fn highlights_at(&self, p: crate::geom::Point) -> Vec<(usize, Vec<Rect>)> {
+        let Some(page) = self.shown.as_ref().filter(|page| self.annotations.paints_current(page.annotation_revision))
+        else {
+            return Vec::new();
+        };
+        let under = page.annotations.iter().filter(|(_, rects)| rects.iter().any(|r| r.contains(p)));
+        under.filter_map(|(number, rects)| Some((self.annotations.highlight(*number)?, rects.clone()))).collect()
+    }
     /// A tap at `p` on the page being read: opens the panel of the highlight
     /// there, or Notes with only those there when there are several. False
     /// when there is none.
     pub(super) fn tap_highlight(&mut self, p: crate::geom::Point, cx: &mut EventCx) -> bool {
-        let Some(page) = &self.shown else { return false };
-        if !self.annotations.paints_current(page.annotation_revision) {
-            return false;
-        }
-        let under = page.annotations.iter().filter(|(_, rects)| rects.iter().any(|r| r.contains(p)));
-        let found: Vec<(usize, Vec<Rect>)> =
-            under.filter_map(|(number, rects)| Some((self.annotations.highlight(*number)?, rects.clone()))).collect();
+        let found = self.highlights_at(p);
         match &found[..] {
             [] => return false,
             [(index, rects)] => {

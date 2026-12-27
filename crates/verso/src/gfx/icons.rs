@@ -95,11 +95,13 @@ pub enum Icon {
     Zap,
     /// The Top Drawer's Deep black tile (Lucide `contrast`, its half filled).
     Contrast,
+    /// The Top Drawer's Tap turns tile (Lucide `pointer`).
+    Pointer,
 }
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 63] = [
+    pub const ALL: [Icon; 64] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -163,6 +165,7 @@ impl Icon {
         Icon::Library,
         Icon::Zap,
         Icon::Contrast,
+        Icon::Pointer,
     ];
 
     fn svg(self) -> &'static str {
@@ -230,6 +233,7 @@ impl Icon {
             Icon::Library => include_str!("../../../../assets/icons/library.svg"),
             Icon::Zap => include_str!("../../../../assets/icons/zap.svg"),
             Icon::Contrast => include_str!("../../../../assets/icons/contrast.svg"),
+            Icon::Pointer => include_str!("../../../../assets/icons/pointer.svg"),
         }
     }
 }

@@ -18,9 +18,9 @@ use crengine_sys as sys;
 const MARKDOWN_CSS: &str = include_str!("markdown.css");
 
 use super::{
-    Alignment, Document, FontFace, FontHinting, Layout, Link, Metadata, Note, Opening, PageInfo, PageList, PageMap,
-    PageMapEntry, Paragraphs, Paths, Position, SearchBatch, SearchHit, SearchStatus, Selection, SelectionQuery,
-    TextRange, TextShaping, TocEntry, Typography, ViewerImage, ViewerPixels,
+    Alignment, Document, FontFace, FontHinting, FoundWord, Layout, Link, Metadata, Note, Opening, PageInfo, PageList,
+    PageMap, PageMapEntry, Paragraphs, Paths, Position, SearchBatch, SearchHit, SearchStatus, Selection,
+    SelectionQuery, TextRange, TextShaping, TocEntry, Typography, ViewerImage, ViewerPixels, WordPlace,
 };
 use crate::geom::Rect;
 use crate::gfx::ColorMode;
@@ -825,6 +825,17 @@ impl Document for CreDocument {
             context: if mode == 0 { self.selection_context()? } else { None },
             offset: u64::try_from(unsafe { sys::verso_cre_selection_offset(self.raw) }).ok(),
         }))
+    }
+
+    fn word_at(&mut self, page: usize, _part: usize, at: crate::geom::Point) -> Result<Option<FoundWord>> {
+        let found = self.select(page, &SelectionQuery::Word(at))?;
+        Ok(found.map(|s| FoundWord { place: WordPlace::Text(s.range), rects: s.rects }))
+    }
+
+    fn word_rects(&mut self, word: &WordPlace) -> Result<Vec<crate::geom::Rect>> {
+        let WordPlace::Text(range) = word else { return Ok(Vec::new()) };
+        let page = self.current_page();
+        Ok(self.select(page, &SelectionQuery::Geometry(range.clone()))?.map_or_else(Vec::new, |s| s.rects))
     }
 
     fn search_start(&mut self, query: &str) -> Result<()> {

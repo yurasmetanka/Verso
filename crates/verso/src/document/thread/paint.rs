@@ -49,6 +49,9 @@ pub struct Page {
     /// Where each image is drawn; the index is the image's number for
     /// `Command::Image`.
     pub image_rects: Vec<Rect>,
+    /// The reading mark's word when it is on the page (`Worker::set_mark`),
+    /// with its rectangles.
+    pub mark: Option<FoundWord>,
 }
 
 /// One band of saved highlights of one style and colour, as drawn on a page.
@@ -159,6 +162,16 @@ pub struct LinkRequest {
     pub generation: u64,
     pub page: usize,
     pub link: usize,
+    pub id: u64,
+}
+/// A tap at `at` on a displayed page: which word is there; IDs are never
+/// reused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WordRequest {
+    pub generation: u64,
+    pub page: usize,
+    pub part: usize,
+    pub at: Point,
     pub id: u64,
 }
 /// A press on image `image` of a displayed page (an index into

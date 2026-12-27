@@ -363,6 +363,7 @@ impl Reader {
         // doesn't wait on it forever.
         self.panel_pending = None;
         self.image_pending = None;
+        self.reading_mark.drop_waiting();
         // A short debounce makes several quick taps one layout.
         self.annotations.invalidate_import(&self.store.l10n().t("notes-import-text-changed"));
         self.cache.reset(self.cache.generation + 1);
@@ -395,6 +396,7 @@ impl Reader {
     pub(super) fn sync_settings(&mut self, saved: &Settings) {
         self.settings_seen = self.store.settings_saves();
         self.settings.tap_zones = saved.tap_zones;
+        self.settings.tap_turns = saved.tap_turns;
         self.settings.bookmark_corner = saved.bookmark_corner;
         self.settings.reading_mark = saved.reading_mark;
         self.settings.rtl_page_turns = saved.rtl_page_turns;

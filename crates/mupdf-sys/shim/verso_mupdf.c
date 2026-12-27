@@ -647,6 +647,58 @@ int vm_page_text(vm_ctx *c, vm_doc *d, int page, char **text, size_t *len) {
     return VM_OK;
 }
 
+int vm_page_chars(vm_ctx *c, vm_doc *d, int page, vm_char **chars, size_t *count) {
+    fz_context *ctx = c->fz;
+    fz_stext_options opts = { FZ_STEXT_DEHYPHENATE };
+    fz_stext_page *t = NULL;
+
+    *chars = NULL;
+    *count = 0;
+    fz_var(t);
+    fz_try(ctx) {
+        fz_stext_block *block;
+        fz_stext_line *line;
+        fz_stext_char *ch;
+        size_t n = 0;
+        int number = 0;
+
+        t = fz_new_stext_page_from_page_number(ctx, d->doc, page, &opts);
+        for (block = t->first_block; block; block = block->next)
+            if (block->type == FZ_STEXT_BLOCK_TEXT)
+                for (line = block->u.t.first_line; line; line = line->next)
+                    for (ch = line->first_char; ch; ch = ch->next)
+                        n++;
+        if (n > 0) {
+            vm_char *out = malloc(n * sizeof *out);
+            if (!out)
+                fz_throw(ctx, FZ_ERROR_SYSTEM, "out of memory");
+            *chars = out;
+            *count = n;
+            for (block = t->first_block; block; block = block->next) {
+                if (block->type != FZ_STEXT_BLOCK_TEXT)
+                    continue;
+                for (line = block->u.t.first_line; line; line = line->next, number++) {
+                    int joined = line->flags & FZ_STEXT_LINE_FLAGS_JOINED;
+                    for (ch = line->first_char; ch; ch = ch->next, out++) {
+                        fz_rect r = fz_rect_from_quad(ch->quad);
+                        out->c = joined && !ch->next && fz_is_unicode_hyphen(ch->c) ? 0xAD : ch->c;
+                        out->line = number;
+                        out->x0 = r.x0;
+                        out->y0 = r.y0;
+                        out->x1 = r.x1;
+                        out->y1 = r.y1;
+                    }
+                }
+            }
+        }
+    }
+    fz_always(ctx)
+        fz_drop_stext_page(ctx, t);
+    fz_catch(ctx)
+        return fail(c);
+    return VM_OK;
+}
+
 int vm_archive_entry(vm_ctx *c, const char *path, const char *name, size_t limit, unsigned char **data,
                      size_t *len) {
     fz_context *ctx = c->fz;

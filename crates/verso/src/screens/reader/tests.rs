@@ -21,8 +21,10 @@ mod server_sync;
 mod stable_pages;
 mod text_settings;
 
+/// With the reading mark off: the stub worker never says whether a tap is on a
+/// word, so with it on, taps on the page would wait. `reading_mark` turns it on.
 fn with_bars(top: bool, bottom: bool) -> Settings {
-    let mut settings = Settings::default();
+    let mut settings = Settings { reading_mark: false, ..Settings::default() };
     settings.page_layout.top.on = top;
     settings.page_layout.bottom.on = bottom;
     if !bottom {
@@ -72,6 +74,7 @@ fn test_page(generation: u64, number: usize) -> Arc<Page> {
         painted: vec![],
         links: vec![],
         image_rects: vec![],
+        mark: None,
     })
 }
 

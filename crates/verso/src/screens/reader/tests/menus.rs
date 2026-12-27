@@ -291,6 +291,84 @@ fn the_corner_and_the_menu_ribbon_toggle_the_bookmark_without_rendering_the_page
     let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());
 }
 
+/// Tap turns off (saved by its tile while the book is open): the sides do
+/// nothing, and everything else a touch or a button does stays, in books
+/// both ways round and in comics.
+#[test]
+fn tap_turns_off_leaves_swipes_buttons_links_the_menu_and_the_corner() {
+    use crate::geom::Point;
+    use crate::library::PageProgression;
+    let theme = Theme::for_dpi(150);
+    let (left, right) = (Point::new(50, 400), Point::new(550, 400));
+    let swipe = |dir| match dir {
+        Direction::Left => Gesture::Swipe { dir, from: right, to: left },
+        _ => Gesture::Swipe { dir, from: left, to: right },
+    };
+    for (name, rtl, comic) in
+        [("tap-turns-ltr", false, false), ("tap-turns-rtl", true, false), ("tap-turns-comic", false, true)]
+    {
+        remove_store(name);
+        let (mut r, commands) = test_reader(name);
+        r.pages = 9;
+        r.layout = LayoutState::Idle { trying: false };
+        if comic {
+            r.book_path = Some("comic.cbz".into());
+            r.pdf = Some(PdfView::default());
+        } else {
+            r.page_progression = Some(if rtl { PageProgression::Rtl } else { PageProgression::Ltr });
+        }
+        // As saved, so the background sync below changes only Tap turns.
+        r.store.save_settings(&r.settings).unwrap();
+        // Where a touch on page 4 leads.
+        let turned = |r: &mut Reader, g: Gesture| {
+            place(r, 4);
+            r.pending_turn = false;
+            test_cx(&theme, |cx| {
+                r.on_gesture(g, cx);
+            });
+            r.target
+        };
+        let (at_left, at_right) = if rtl { (5, 3) } else { (3, 5) };
+        assert_eq!(
+            (turned(&mut r, Gesture::Tap(left)), turned(&mut r, Gesture::Tap(right))),
+            (at_left, at_right),
+            "{name}"
+        );
+
+        // Off: the page neither redraws nor is asked for again.
+        place(&mut r, 4);
+        r.pending_turn = false;
+        r.store.update_settings(|s| s.tap_turns = false).unwrap();
+        let _ = commands.try_iter().count();
+        let (forced, redraw) = refreshes(&theme, |cx| r.on_background(cx));
+        assert!(forced.is_empty() && !redraw && commands.try_iter().next().is_none(), "{name}: the page stays");
+        assert!(!r.settings.tap_turns && !r.layout.busy() && r.layout.due().is_none(), "{name}: no new layout");
+        assert_eq!((turned(&mut r, Gesture::Tap(left)), turned(&mut r, Gesture::Tap(right))), (4, 4), "{name}");
+        assert!(matches!(r.overlay, Overlay::None), "{name}");
+        // Swipes and buttons.
+        assert_eq!(turned(&mut r, swipe(Direction::Right)), at_left, "{name}");
+        assert_eq!(turned(&mut r, swipe(Direction::Left)), at_right, "{name}");
+        place(&mut r, 4);
+        test_cx(&theme, |cx| {
+            r.on_key(KeyAction::PageNext, cx);
+        });
+        assert_eq!(r.target, 5, "{name}");
+        // A link on a side, the bookmark corner and the menu.
+        let mut page = (*test_page(1, 4)).clone();
+        page.links = vec![(7, Rect::new(right.x - 10, right.y - 10, 20, 20))];
+        (r.target, r.shown, r.pending_turn) = (4, Some(Arc::new(page)), false);
+        let _ = commands.try_iter().count();
+        tap_at(&mut r, &theme, right);
+        assert!(commands.try_iter().any(|c| matches!(c, Command::Link(request) if request.link == 7)), "{name}");
+        r.annotations.ready = true;
+        assert_eq!(turned(&mut r, Gesture::Tap(Point::new(598, 2))), 4, "{name}");
+        assert!(commands.try_iter().any(|c| matches!(c, Command::Opening(_))), "{name}: bookmarks");
+        turned(&mut r, Gesture::Tap(Point::new(300, 400)));
+        assert!(matches!(r.overlay, Overlay::Menu(_)), "{name}");
+        remove_store(name);
+    }
+}
+
 #[test]
 fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
     let theme = Theme::for_dpi(150);

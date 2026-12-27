@@ -49,6 +49,7 @@ fn note(tile: Tile, l10n: L10n) -> String {
         Tile::Report => l10n.t("drawer-tile-report-note").into_owned(),
         Tile::PageAnimation => l10n.t("drawer-tile-page-animation-note").into_owned(),
         Tile::SwapPageButtons => l10n.t("drawer-tile-swap-buttons-note").into_owned(),
+        Tile::TapTurns => l10n.t("drawer-tile-tap-turns-note").into_owned(),
         Tile::SwipeFlashes => l10n.t("drawer-tile-swipe-flashes-note").into_owned(),
         Tile::DeepBlacks => l10n.t("drawer-tile-deep-blacks-note").into_owned(),
         Tile::Sync => l10n.t("drawer-tile-sync-note").into_owned(),
@@ -511,7 +512,7 @@ mod tests {
         let t = Theme::for_dpi(300);
         let mut s = DrawerScreen::new(&t, PW, store.clone());
         draw(&mut s, &t, PW);
-        assert_eq!(summary(&store), "7 tiles");
+        assert_eq!(summary(&store), "8 tiles");
         assert!(!s.reset.enabled, "already the default");
         let more_row = |s: &DrawerScreen, tile| s.tiles.more().iter().position(|&k| k == tile).unwrap();
         let tap = |s: &mut DrawerScreen, rect| {
@@ -522,7 +523,7 @@ mod tests {
         // Off: Bluetooth.
         let r = lead(&s.shown, 1, &t);
         tap(&mut s, r);
-        let shown = ["Wi-Fi", "Dark mode", "Orientation", "Refresh", "Wi-Fi transfer", "Settings"];
+        let shown = ["Wi-Fi", "Dark mode", "Orientation", "Refresh", "Wi-Fi transfer", "Tap turns", "Settings"];
         assert_eq!(s.shown_names(), shown);
         assert_eq!(s.tiles.more()[0], Tile::Bluetooth);
         assert_eq!(store.settings().drawer_tiles, s.tiles.saved);
@@ -537,6 +538,7 @@ mod tests {
             "Orientation",
             "Refresh",
             "Wi-Fi transfer",
+            "Tap turns",
             "Deeper blacks in pictures",
             "Bluetooth",
             "Settings",
@@ -544,22 +546,22 @@ mod tests {
         assert_eq!(s.shown_names(), shown);
         // ▲ moves Deeper blacks up one; ▲ on the first and ▼ on the last before
         // Settings do nothing.
-        let r = up(&s.shown, 5, &t);
+        let r = up(&s.shown, 6, &t);
         tap(&mut s, r);
-        assert_eq!(s.shown_names()[4..6], ["Deeper blacks in pictures", "Wi-Fi transfer"]);
+        assert_eq!(s.shown_names()[5..7], ["Deeper blacks in pictures", "Tap turns"]);
         let before = s.tiles.saved.clone();
         let r = up(&s.shown, 0, &t);
         tap(&mut s, r);
-        let r = down(&s.shown, 6, &t);
+        let r = down(&s.shown, 7, &t);
         tap(&mut s, r);
         // Settings: its circle, its row and where arrows would be.
-        let settings = [lead(&s.shown, 7, &t), s.shown.row_rect(7), up(&s.shown, 7, &t), down(&s.shown, 7, &t)];
+        let settings = [lead(&s.shown, 8, &t), s.shown.row_rect(8), up(&s.shown, 8, &t), down(&s.shown, 8, &t)];
         for rect in settings {
             tap(&mut s, rect);
         }
         assert_eq!(s.tiles.saved, before);
         // The thirteenth: 12 others are on.
-        let off = [Tile::DeepBlacks, Tile::Sync, Tile::Screenshot, Tile::Calibre];
+        let off = [Tile::TapTurns, Tile::DeepBlacks, Tile::Sync, Tile::Screenshot, Tile::Calibre];
         store
             .update_settings(|st| {
                 st.drawer_tiles = fix_drawer_tiles(Tile::ALL.into_iter().filter(|k| !off.contains(k)));
@@ -601,7 +603,7 @@ mod tests {
         let t = Theme::for_dpi(300);
         let mut s = DrawerScreen::new(&t, PW, store.clone());
         draw(&mut s, &t, PW);
-        assert_eq!(summary(&store), "6 tiles");
+        assert_eq!(summary(&store), "7 tiles");
         assert!(!s.shown_names().iter().any(|n| n == "Bluetooth") && !s.tiles.more().contains(&Tile::Bluetooth));
         assert!(!s.tiles.more().contains(&Tile::PageAnimation), "no animating display, no tile");
         assert!(!s.tiles.more().contains(&Tile::SwapPageButtons), "no page buttons, no tile");

@@ -87,6 +87,7 @@ impl Screen for Reader {
     }
 
     fn top_drawer_opened(&mut self) {
+        self.reading_mark.drop_waiting();
         self.offer_answer(offer::Answer::Stay, None);
         // Settings opens from the drawer: a pending text or layout save would
         // otherwise be written over what it changes. A failure shows in the pill.
@@ -269,6 +270,7 @@ impl Screen for Reader {
     /// zone, and page an open list or card as a swipe on it would; over a
     /// selection or other overlays they do nothing.
     fn on_key(&mut self, key: KeyAction, cx: &mut EventCx) -> Action {
+        self.waiting_tap_acts(cx);
         if self.card_visible() {
             self.offer_answer(offer::Answer::Stay, Some(cx));
         }
@@ -334,6 +336,7 @@ impl Screen for Reader {
             || self.link_pending.is_some()
             || self.image_pending.is_some()
             || self.panel_pending.is_some()
+            || self.reading_mark.waiting()
             || self.jump != 0
             || self.selection.busy()
             || self.layout.busy()
@@ -367,6 +370,7 @@ impl Screen for Reader {
             self.dictionary_prepare_at,
             self.language.detect_at,
             self.settings_save_at,
+            self.reading_mark.deadline(),
         ]
         .into_iter()
         .flatten()
@@ -380,6 +384,9 @@ impl Screen for Reader {
     }
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
         let mut action = Action::None;
+        if self.reading_mark.deadline().is_some_and(|t| cx.now >= t) {
+            self.waiting_tap_acts(cx);
+        }
         if let Overlay::Menu(menu) = &mut self.overlay {
             let (clock, held) = menu.on_tick(cx.now);
             if clock {

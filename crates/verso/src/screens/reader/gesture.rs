@@ -5,12 +5,19 @@
 use super::draw::bar_data;
 use super::*;
 
+/// How far beside a link a tap still follows it: footnote markers are small.
+const NEAR_LINK_MM: f32 = 2.0;
+
 impl Reader {
     pub(super) fn gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
         if self.adjust_pending {
             // The jump's page hasn't arrived: ignore touches, so none turns
             // the page away or opens the hidden highlight's details. The
             // selection seeds when that page is displayed.
+            return Action::None;
+        }
+        // A tap on a word waits for a second one, which marks the word.
+        if self.second_touch(&g, cx) {
             return Action::None;
         }
         if self.selection.extending {
@@ -65,9 +72,6 @@ impl Reader {
         }
         if self.panel_touch {
             self.panel_touch = !g.ends_touch();
-            return Action::None;
-        }
-        if self.reading_mark_touch(&g, cx) {
             return Action::None;
         }
         // The KOReader card's buttons answer it. A touch elsewhere counts as
@@ -141,13 +145,26 @@ impl Reader {
             }
             _ => None,
         };
+        let corner = |r: &Self, p| {
+            reader::tap_zone(r.screen, p, r.settings.tap_zones, r.bookmark_corner(cx.theme), r.is_rtl())
+                == Zone::Bookmark
+        };
+        let on_highlight = page_tap.is_some_and(|p| !self.highlights_at(p).is_empty());
+        // Links act at once; anything else a tap on a word does waits.
+        if let Some(p) = page_tap
+            && (corner(self, p)
+                || self.link_at(p, 0).is_none()
+                    && (on_highlight || self.link_at(p, cx.theme.mm(NEAR_LINK_MM)).is_none()))
+            && self.wait_for_second_tap(p, cx)
+        {
+            return Action::None;
+        }
         // The bookmark corner comes before links and highlights under it. A
         // tap right after a turn bookmarks the page it turned to.
         if let Gesture::Tap(p) = g
             && matches!(self.overlay, Overlay::None)
             && self.selection.selected.is_none()
-            && reader::tap_zone(self.screen, p, self.settings.tap_zones, self.bookmark_corner(cx.theme), self.is_rtl())
-                == Zone::Bookmark
+            && corner(self, p)
         {
             if self.pending_turn {
                 self.commit_turn(cx);
@@ -164,7 +181,7 @@ impl Reader {
             if self.tap_highlight(p, cx) {
                 return Action::None;
             }
-            if self.follow_link(p, cx.theme.mm(2.0)) {
+            if self.follow_link(p, cx.theme.mm(NEAR_LINK_MM)) {
                 return Action::None;
             }
         }
@@ -185,9 +202,7 @@ impl Reader {
         }
         // A long-press on a comic page zooms into its panel (or, in
         // Panels, back out to the previous view); the touch's lift is
-        // spent, so it doesn't turn the page under the new view. On
-        // comics it takes priority over the margin reading mark below:
-        // the margin strip overlaps the art.
+        // spent, so it doesn't turn the page under the new view.
         if let Gesture::LongPress(p) = g
             && matches!(self.overlay, Overlay::None)
             && self.selection.selected.is_none()
@@ -207,16 +222,6 @@ impl Reader {
             self.highlight = None;
             self.open_layout(cx.theme, cx.l10n);
             cx.redraw();
-            return Action::None;
-        }
-        // Long-pressing the left or right margin places/moves/clears the
-        // temporary mid-page reading dot without starting text selection.
-        if let Gesture::LongPress(p) = g
-            && self.settings.reading_mark
-            && matches!(self.overlay, Overlay::None)
-            && self.selection.selected.is_none()
-            && self.margin_long_press(p, cx)
-        {
             return Action::None;
         }
         // A selection handle beside the dictionary card or the passage bar:
@@ -701,6 +706,7 @@ impl Reader {
                                 cx.redraw();
                                 return Action::None;
                             }
+                            Zone::Back | Zone::Forward if !self.settings.tap_turns => return Action::None,
                             Zone::Back => -1,
                             Zone::Forward => 1,
                         }
