@@ -4,25 +4,26 @@
 //!
 //! The panel is as wide as its columns and as high as its rows, in
 //! millimetres: two columns upright, and more where the screen is too low for
-//! that (`Grid::of`). `reading_bar` has the bar below it.
+//! that (`Grid::of`). `book_bars` has the bars above and below it, which stay
+//! around the Text and View panels that open in its place.
 use crate::geom::Rect;
 use crate::gfx::Icon;
 #[cfg(test)]
 use crate::gfx::TextRenderer;
 use crate::i18n::L10n;
 use crate::reader::bars::Lines;
+use crate::screens::LightStep;
 use crate::screens::light_columns::{LightColumns, LightEvent};
-use crate::screens::{LightStep, nav};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::{DrawCx, LightState, PressEvent};
+use crate::ui::widgets::Tile;
 use crate::ui::widgets::level_column::{LevelColumn, LevelEvent};
-use crate::ui::widgets::progress::{Mark, Pieces};
 use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
-use crate::ui::widgets::{StatusBar, Tile};
-use reading_bar::{BarEvent, ReadingBar};
+pub use book_bars::{BarSetup, BookBars};
 use std::time::Instant;
 
+mod book_bars;
 mod reading_bar;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,7 +37,7 @@ pub enum MenuEvent {
     Bookmark,
     /// Highlights and bookmarks.
     Notes,
-    /// The text sheet, or a PDF's Page view sheet.
+    /// The Text panel, or a PDF's View.
     Text,
     /// Page layout: margins and reader bars.
     Layout,
@@ -51,15 +52,15 @@ pub enum MenuEvent {
 /// What the open book is, for the menu's controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BookKind {
-    /// EPUB and Markdown: the Text sheet.
+    /// EPUB and Markdown: the Text panel.
     Text,
-    /// The Page view sheet in place of Text.
+    /// View in place of Text.
     Pdf,
     /// As a PDF, without search and Contents: comics have no text or outline.
     Comic,
 }
 
-/// Book state `ReaderMenu::draw` shows for the knob's page.
+/// Book state the reading bar shows for the knob's page.
 pub struct MenuBook {
     pub lines: Lines,
     pub pages_ready: bool,
@@ -145,17 +146,12 @@ pub struct ReaderMenu {
     side: Side,
     kind: BookKind,
     l10n: L10n,
-    status: StatusBar,
-    /// The status bar's time is in 12 hours (`nav::twelve_hours`).
-    twelve_hours: bool,
-    /// The next minute, for the clock.
-    clock_due: Instant,
+    pub bars: BookBars,
     panel: SidePanel,
     tiles: Vec<(MenuEvent, Tile)>,
     bookmark: Bookmark,
     /// None until the first draw says there's a light, and without one.
     light: LightColumns,
-    pub bar: ReadingBar,
     outside: bool,
     settle: Settle,
 }
@@ -168,40 +164,21 @@ struct Bookmark {
 }
 
 impl ReaderMenu {
-    /// The menu on `side` of `screen`, its knob at main page `page` of
-    /// `pages`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        t: &Theme,
-        screen: Rect,
-        side: Side,
-        page: usize,
-        pages: usize,
-        kind: BookKind,
-        rtl: bool,
-        twelve_hours: bool,
-        l10n: L10n,
-        now: Instant,
-    ) -> Self {
-        let mut status = StatusBar::default();
-        status.place(screen, t);
+    /// The menu on `side` of `screen`.
+    pub fn new(t: &Theme, screen: Rect, side: Side, setup: BarSetup, kind: BookKind, l10n: L10n, now: Instant) -> Self {
         let mut menu = Self {
             screen,
             side,
             kind,
             l10n,
-            status,
-            twelve_hours,
-            clock_due: now,
+            bars: BookBars::new(t, screen, side, setup, l10n, now),
             panel: SidePanel::new(side, From::Bottom, 0, 0, screen, t),
             tiles: Vec::new(),
             bookmark: Bookmark { on: false, ready: true },
             light: LightColumns::new(l10n),
-            bar: ReadingBar::new(t, screen, side, page, pages, rtl),
             outside: false,
             settle: Settle::default(),
         };
-        menu.read_clock(now);
         menu.place(t);
         menu
     }
@@ -209,7 +186,7 @@ impl ReaderMenu {
     /// Lays the panel out for the light it has.
     fn place(&mut self, t: &Theme) {
         let s = &t.sizes;
-        let page = self.screen.split_top(s.status_h).1.split_bottom(s.reading_bar_h).1;
+        let page = self.bars.page(t);
         let events = self.kind.tiles();
         let wide = self.screen.w > self.screen.h;
         let grid = Grid::of(events.len(), self.light.is_shown(), wide, page.h, t);
@@ -237,18 +214,6 @@ impl ReaderMenu {
     pub fn side(&self) -> Side {
         self.side
     }
-    pub fn set_rtl(&mut self, rtl: bool) {
-        self.bar.progress.rtl = rtl;
-    }
-    /// The contents along the reading bar.
-    pub fn set_marks(&mut self, marks: Vec<Mark>, t: &Theme) {
-        self.bar.set_marks(marks, t);
-    }
-    /// What the reading bar's pieces stand for (`BarData::lines`).
-    pub fn pieces(&self) -> Pieces {
-        self.bar.pieces()
-    }
-
     /// The swipe that opened it was at `now`: touches count a moment later.
     pub fn opened_by_swipe(&mut self, now: Instant) {
         self.settle = Settle::from(now);
@@ -279,31 +244,19 @@ impl ReaderMenu {
         }
     }
 
-    fn read_clock(&mut self, now: Instant) {
-        self.status.time = nav::clock_in(self.twelve_hours, self.l10n);
-        self.clock_due = nav::next_minute(now);
-    }
-
     /// The next minute, or the next step of a held `+` or `−`.
     pub fn deadline(&self) -> Instant {
-        self.light.deadline().map_or(self.clock_due, |at| at.min(self.clock_due))
+        self.light.deadline().into_iter().fold(self.bars.deadline(), Instant::min)
     }
     /// True when the clock moved on; the event is a held button's.
     pub fn on_tick(&mut self, now: Instant) -> (bool, Option<MenuEvent>) {
-        let ticked = now >= self.clock_due;
-        if ticked {
-            self.read_clock(now);
-        }
-        (ticked, self.light.on_tick(now).map(light_event))
+        (self.bars.on_tick(now), self.light.on_tick(now).map(light_event))
     }
 
     pub fn draw(&mut self, cx: &mut DrawCx, book: &MenuBook) {
         let t = cx.theme;
         self.set_light(cx.light, t);
-        self.bar.set_ways(book.ways.0, book.ways.1);
-        self.status.draw(cx);
-        let waiting = (!book.pages_ready).then(|| cx.l10n.t("reader-laying-out"));
-        self.bar.draw(cx, &book.lines, waiting.as_deref());
+        self.bars.draw(cx, book);
         self.panel.draw(cx);
         self.tiles.iter().for_each(|(_, tile)| tile.draw(cx));
         self.light.draw(cx);
@@ -314,18 +267,15 @@ impl ReaderMenu {
     #[allow(clippy::type_complexity)]
     pub fn visual_state(&self) -> (Option<usize>, [Option<LevelEvent>; 2], ([bool; 2], (u32, bool))) {
         let tile = self.tiles.iter().position(|(_, tile)| tile.is_pressed());
-        (tile, self.light.pressed(), self.bar.visual_state())
+        (tile, self.light.pressed(), self.bars.bar.visual_state())
     }
 
     pub fn on_gesture(&mut self, g: &Gesture, pages_ready: bool) -> Option<MenuEvent> {
         if let Gesture::Down(p) = g {
-            self.outside = ![self.panel.rect(), self.bar.rect(), self.status.rect()].iter().any(|r| r.contains(*p));
+            self.outside = !self.panel.contains(*p) && !self.bars.contains(*p);
         }
         if self.outside {
             return matches!(g, Gesture::Tap(_)).then_some(MenuEvent::Close);
-        }
-        if self.status.on_gesture(g) {
-            return Some(MenuEvent::QuickSettings);
         }
         for (event, tile) in &mut self.tiles {
             if matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
@@ -335,19 +285,12 @@ impl ReaderMenu {
         if let Some(event) = self.light.on_gesture(g) {
             return Some(light_event(event));
         }
-        self.bar.on_gesture(g, pages_ready).map(|event| match event {
-            BarEvent::Page(page) => MenuEvent::Page(page),
-            BarEvent::Chapter(way) => MenuEvent::Chapter(way),
-        })
+        self.bars.on_gesture(g, pages_ready)
     }
 
     #[cfg(test)]
     pub fn panel(&self) -> Rect {
         self.panel.rect()
-    }
-    #[cfg(test)]
-    pub fn status_rect(&self) -> Rect {
-        self.status.rect()
     }
     /// The tile that sends `event`.
     #[cfg(test)]
@@ -429,7 +372,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
     use crate::ui::widgets::tile::stacked_style;
     let mut samples = Vec::new();
     for kind in [BookKind::Text, BookKind::Pdf] {
-        let menu = ReaderMenu::new(t, screen, Side::Right, 10, 100, kind, false, false, l10n, Instant::now());
+        let menu = ReaderMenu::new(t, screen, Side::Right, BarSetup::sample(), kind, l10n, Instant::now());
         for (event, tile) in &menu.tiles {
             let label = l10n.t(kind.tile(*event).1);
             let style = match event {

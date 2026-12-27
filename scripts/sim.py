@@ -242,12 +242,12 @@ class Screen:
         """The first entry of a page of Notes, under its chapter's name."""
         return self.tap(self.w / 3, self.mm(13.9) + self.mm(9.0))
 
-    def panel_tile(self, width, heights, index=0, count=1, side='right'):
+    def panel_tile(self, width, heights, index=0, count=1, side='right', bar=13.9, below=1.85):
         """Tile `index` of the `count` in a row of a panel that is `width` mm
-        wide and stands on the bottom bar. `heights` are the rows' from that
-        row down, in mm."""
+        wide and stands on the bottom bar, `bar` mm high. `heights` are the
+        rows' from that row down, in mm, over `below` mm of padding."""
         gap, pad = self.mm(1.0), self.mm(2.2)
-        y = self.h - self.mm(13.9) - self.mm(1.85)
+        y = self.h - self.mm(bar) - self.mm(below)
         y -= sum(map(self.mm, heights)) + (len(heights) - 1) * gap - self.mm(heights[0]) / 2
         left = 0 if side == 'left' else self.w - self.mm(width)
         tile = (self.mm(width) - 2 * pad - (count - 1) * gap) / count
@@ -282,70 +282,44 @@ class Screen:
         heights = [10.5, 10.5, 8.2 * 25.4 / 72, 9.0, 9.0, 9.0, *swatches]
         return self.panel_tile(31.8, heights[rows.index(name):], side=side)
 
-    def _text_sheet_top(self):
-        wide = self.w > self.h
-        top_pad = self.mm(1.5 if wide else 2.0)
-        bottom_pad = self.mm(2.5 if wide else 3.0)
-        head_h = self.mm(10.0)
-        head_gap = self.mm(1.2 if wide else 1.6)
-        body_gap = self.mm(1.2 if wide else 1.6)
-        caption_h = math.ceil((6.5 * self.dpi / 72.0) * 1.2)
-        caption_gap = self.mm(0.7)
-        ctl_h = self.mm(10.0)
-        field_h = caption_h + caption_gap + ctl_h
-        toggle_h = max(self.mm(9.0), self.mm(9.5))
-        div_gap = self.mm(0.6 if wide else 0.8)
-        hairline = max(1, self.mm(0.25))
-        if wide:
-            text_h = (top_pad + head_h + head_gap + field_h + body_gap + field_h
-                      + body_gap + hairline + div_gap + toggle_h + bottom_pad)
-        else:
-            text_h = (top_pad + head_h + head_gap + ctl_h + body_gap + field_h
-                      + body_gap + field_h + body_gap + hairline + div_gap + toggle_h + bottom_pad)
-        return self.h - text_h
+    def text_panel(self, name, side='right'):
+        """A tile of the Text panel over the reading bar: 'font', 'more', or a
+        number's step ('weight+', 'contrast-', 'size+', 'spacing-')."""
+        bar = 23.4
+        # A low screen has the four numbers in one row, under Font and More.
+        low = self.h - self.mm(bar) - self.mm(4.0) < self.mm(87.7)
+        width = 4 * 13.2 + 3 + 4.4 if low else 31.8
+        column = 29.8
+        if name in ('font', 'more'):
+            if low:
+                return self.panel_tile(width, [10.5, column], int(name == 'more'), 2, side, bar)
+            heights = [10.5, column, column, 10.5]
+            return self.panel_tile(width, heights if name == 'font' else heights[-1:], 0, 1, side, bar)
+        index = ['weight', 'contrast', 'size', 'spacing'].index(name[:-1])
+        row, count = (0, 4) if low else (index // 2, 2)
+        heights = [column] if low else [column, 10.5] if row else [column, column, 10.5]
+        x, y = map(int, self.panel_tile(width, heights, index % count, count, side, bar)[1].split(','))
+        return self.tap(x, y + self.mm(10.5) * (-1 if name[-1] == '+' else 1))
 
-    def text_sheet_tab(self, index):
-        """TextSheet header tab (on the Text tab): 0=Text, 1=Format."""
-        wide = self.w > self.h
-        m = self.mm(5.0)
-        top_pad = self.mm(1.5 if wide else 2.0)
-        head_h = self.mm(10.0)
-        close_x = self.w - m - self.mm(9.0)
-        tabs_w = min(close_x - m - self.mm(3.0), self.mm(60.0))
-        return self.tap(m + tabs_w * (2 * index + 1) / 4, self._text_sheet_top() + top_pad + head_h / 2)
+    def font_list_next(self):
+        """The font list's next page, on a screen high enough for seven fonts."""
+        return self.panel_tile(42.35, [9.0, 10.5], 2, 3, bar=23.4)
 
-    def text_sheet_size(self, more=True):
-        """TextSheet Size stepper's + side, or its − side (on the Text tab)."""
-        wide = self.w > self.h
-        m = self.mm(5.0)
-        cw = self.w - 2 * m
-        y = self._text_sheet_top() + self.mm(1.5 if wide else 2.0) + self.mm(10.0) + self.mm(1.2 if wide else 1.6)
-        if wide:
-            col_w = (cw - 2 * self.mm(2.8)) / 3
-            x = m + col_w + self.mm(2.8)
-        else:
-            y += self.mm(10.0) + self.mm(1.6)
-            col_w = (cw - self.mm(3.2)) / 2
-            x = m
-        y += math.ceil((6.5 * self.dpi / 72.0) * 1.2) + self.mm(0.7) + self.mm(10.0) / 2
-        side = self.mm(4.5)  # inside the stepper's ~9.5 mm end buttons
-        return self.tap(x + col_w - side if more else x + side, y)
+    def layout_part(self, edge, slot):
+        """A part of the 'top' or 'bottom' bar while the Layout panel is open:
+        `slot` 0 to 2."""
+        y = self.mm(2.0) + self.mm(6.95) / 2
+        return self.tap(self.w * (2 * slot + 1) / 6, y if edge == 'top' else self.h - y)
 
-    def text_sheet_font(self):
-        """TextSheet Font pill button (on the Text tab)."""
-        wide = self.w > self.h
-        m = self.mm(5.0)
-        cw = self.w - 2 * m
-        top_pad = self.mm(1.5 if wide else 2.0)
-        head_h = self.mm(10.0)
-        head_gap = self.mm(1.2 if wide else 1.6)
-        ctl_h = self.mm(10.0)
-        y = self._text_sheet_top() + top_pad + head_h + head_gap
-        if wide:
-            caption_h = math.ceil((6.5 * self.dpi / 72.0) * 1.2)
-            col_w = (cw - 2 * self.mm(2.8)) / 3
-            return self.tap(m + col_w / 2, y + caption_h + self.mm(0.7) + ctl_h / 2)
-        return self.tap(m + cw / 2, y + ctl_h / 2)
+    def view_panel(self, name, comic=False, side='right'):
+        """A tile of the View panel: 'page', 'width', 'columns', 'crop', and
+        for a comic 'grid', 'panels' and 'rtl'."""
+        caption = 2.9
+        rows = [['page'], ['columns', 'width'], *([['grid', 'panels']] if comic else []), ['caption'],
+                ['contrast'], ['crop'], ['rtl']]
+        row = next(i for i, names in enumerate(rows) if name in names)
+        heights = [caption if names == ['caption'] else 9.0 for names in rows[row::-1]]
+        return self.panel_tile(31.8, heights, rows[row].index(name), len(rows[row]), side, 23.4)
 
 
 def device_screens(devices=('pw6', 'basic-167')):

@@ -527,11 +527,12 @@ footnote-title = Note
 footnote-title-numbered = Note { $label }
 footnote-go-to = Go to note
 footnote-empty = This note has no text.
-page-view-title = Page view
-page-view-view = View
 page-view-crop = Crop margins
 page-view-contrast = Contrast
-page-view-page = Page
+# How a PDF or comic is shown: one of the whole page, its width, its columns,
+# and for comics quarters (Grid) or panels.
+page-view-show = Show
+page-view-whole = Whole page
 page-view-width = Width
 page-view-columns = Columns
 page-view-grid = Grid
@@ -2721,6 +2722,46 @@ reader-menu-contents = Contents
 reader-menu-notes = Notes
 reader-menu-view = View
 reader-menu-layout = Layout
+# The Text, View and Layout panels in a book. Each label is on a small tile:
+# keep it short. The numbers are under their value.
+text-panel-weight = Weight
+text-panel-size = Size
+# Line spacing.
+text-panel-line-spacing = Spacing
+# Opens the settings below.
+text-panel-more = More
+text-panel-back = Back
+text-panel-paragraphs = Paragraphs
+# The space between paragraphs, with Spaced or Both.
+text-panel-gap = Gap between
+text-panel-lines = Lines
+text-panel-hyphens = Hyphens
+# Over the next three: what of the book's own formatting is left out.
+text-panel-ignore = Ignore the book’s
+text-panel-ignore-margins = Margins
+# Line spacing.
+text-panel-ignore-spacing = Spacing
+text-panel-ignore-styles = Styles
+layout-panel-extend-text = Extend text
+layout-panel-progress-line = Progress line
+layout-panel-margins = Margins, mm
+layout-panel-reset-margins = Reset margins
+# What a part of the top or bottom bar can show, under "Chapter", "Book" and
+# "Kindle", each over its value now. "Page" is over "26 / 37".
+layout-part-chapter = Chapter
+layout-part-book = Book
+layout-part-kindle = Kindle
+layout-part-title = Title
+layout-part-title-pages-left = Title, pages left
+# The pages left after a chapter's title: "A Case of Identity, 12 left".
+layout-part-left = { $count } left
+layout-part-pages-left = Pages left
+layout-part-page = Page
+layout-part-time-left = Time left
+layout-part-clock-24 = Clock, 24 h
+layout-part-clock-12 = Clock, 12 h
+# The value under "Nothing".
+layout-part-empty = empty
 layout-title = Page layout
 layout-bar-top = Top bar
 layout-bar-bottom = Bottom bar

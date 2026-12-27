@@ -1,6 +1,7 @@
 //! PDF views: turning through parts and changing the view.
 
 use super::*;
+use crate::screens::reader::panels::view::Control;
 
 fn serve_pdf(r: &mut Reader, commands: &std::sync::mpsc::Receiver<Command>, parts: &[usize], cx: &mut EventCx) {
     while let Ok(command) = commands.try_recv() {
@@ -12,6 +13,14 @@ fn serve_pdf(r: &mut Reader, commands: &std::sync::mpsc::Receiver<Command>, part
             r.receive(Reply::Page(Arc::new(page)), cx);
         }
     }
+}
+
+/// Taps a tile of the View panel, which stays open.
+fn tap_view(r: &mut Reader, theme: &Theme, control: Control) {
+    let Overlay::View(panel) = &r.overlay else { panic!("the View panel is open") };
+    let at = panel.tile(control).expect("offered").rect().center();
+    tap_at(r, theme, at);
+    assert!(matches!(r.overlay, Overlay::View(_)));
 }
 
 #[test]
@@ -119,12 +128,8 @@ fn a_pdf_view_change_is_saved_and_lays_out_again_at_the_same_page_with_full() {
         r.receive(Reply::Page(page(1, 1, 3)), cx);
     });
     let _ = commands.try_iter().count();
-    // Page view: View → Page, the first segment. A PDF's sheet has three
-    // segments; the point is the first one's centre, from the sheet itself.
-    r.page_view(&theme);
-    let Overlay::PageView(sheet) = &r.overlay else { panic!("the Page view sheet opens") };
-    let segment = sheet.segment_center(0);
-    tap_at(&mut r, &theme, segment);
+    r.page_view(&theme, Instant::now());
+    tap_view(&mut r, &theme, Control::Show(pdf::View::Page));
     let page_view = PdfView { view: pdf::View::Page, ..width };
     assert_eq!(r.pdf, Some(page_view.clone()));
     r.layout.debounce(Instant::now());
@@ -253,15 +258,13 @@ fn switching_panels_reanchors_to_the_pages_first_part() {
     });
     assert_eq!(r.anchor, pdf::position(2, 1));
     let _ = commands.try_iter().count();
-    // Panels on, through the sheet as a reader: the page drawn in Width is
+    // Panels on, through the panel as a reader: the page drawn in Width is
     // still on screen, but the re-layout goes to its first part, not the
-    // Width part shown. (The sheet is Panels-capable only for a comic; this
-    // reader's book path is unset, so open it as one.)
+    // Width part shown. (Only a comic has Panels; this reader's book path is
+    // unset, so open it as one.)
     r.book_path = Some("comic.cbz".into());
-    r.page_view(&theme);
-    let Overlay::PageView(sheet) = &r.overlay else { panic!("the Page view sheet opens") };
-    let segment = sheet.segment_center(4);
-    tap_at(&mut r, &theme, segment);
+    r.page_view(&theme, Instant::now());
+    tap_view(&mut r, &theme, Control::Panels);
     r.layout.debounce(Instant::now() - std::time::Duration::from_secs(1));
     test_cx(&theme, |cx| {
         r.on_tick(cx);

@@ -743,7 +743,7 @@ impl Screen for Books {
                 Reply::Fonts(fonts) => {
                     self.fonts = fonts.clone();
                     if let Some(r) = &mut self.reader {
-                        r.fonts = fonts;
+                        r.fonts_arrived(fonts, cx);
                     }
                 }
                 Reply::Error { generation: 0, message } => {

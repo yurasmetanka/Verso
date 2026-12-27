@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Simulator screenshots of the Top Drawer, the Reader Menu and the Text sheet.
+"""Simulator screenshots of the Top Drawer, the Reader Menu and its panels.
 
 Run cargo build first. Outputs live in gitignored screenshots/top-drawer/.
 Touches come from the shared layout helpers in sim.py, for the 1272 x 1696
@@ -122,7 +122,7 @@ def main():
         shot(f'small-landscape-{count}', COUNTS[count], [*book(SMALL_WIDE), *SMALL_WIDE.open_drawer()], LAND,
              env=SMALL_ENV)
 
-    # The Reader Menu and the Text and Page sheets.
+    # The Reader Menu and its Text and Layout panels.
     for name, screen, settings in (('portrait', P, {}), ('landscape', L, LAND)):
         menu = [*book(screen), *screen.tap(screen.w / 2, screen.h / 2)]
         shot(f'{name}-menu', EIGHT, menu, settings)
@@ -131,8 +131,9 @@ def main():
     menu = [*book(P), *P.tap(P.w / 2, P.h / 2)]
     shot('portrait-menu-battery', EIGHT, [*menu, *P.menu_battery()])
     shot('portrait-menu-search', EIGHT, [*menu, *P.menu_tile('search')])
-    shot('portrait-text-page-2', EIGHT, [*menu, *P.menu_tile('text'), *P.tap(1166, 1615)])
-    shot('portrait-layout-closed', EIGHT, [*menu, *P.menu_tile('layout'), *P.tap(80, 77)])
+    shot('portrait-text-fonts', EIGHT, [*menu, *P.menu_tile('text'), *P.text_panel('font')])
+    # A tap on the page, beside the panel.
+    shot('portrait-layout-closed', EIGHT, [*menu, *P.menu_tile('layout'), *P.tap(300, 848)])
     check(states)
     print(OUT)
 

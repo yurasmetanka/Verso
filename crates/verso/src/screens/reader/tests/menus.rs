@@ -385,15 +385,20 @@ fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
         r.on_gesture(Gesture::Down(p), cx);
         assert!(matches!(r.on_gesture(Gesture::Tap(p), cx), Action::OpenTopDrawer));
         assert!(matches!(r.overlay, Overlay::None));
-        // The knob of the progress bar keeps a finger that slips down.
+        // The knob of the reading bar keeps a finger that slips down, in the
+        // menu and around a panel.
         r.menu(Side::Right, cx);
-        let Overlay::Menu(menu) = &r.overlay else { panic!("the menu") };
-        let bar = menu.bar.progress.rect();
-        let knob = crate::geom::Point::new(bar.x + 60, bar.center().y);
-        r.on_gesture(Gesture::Down(knob), cx);
-        r.on_gesture(Gesture::Move(crate::geom::Point::new(knob.x + 100, knob.y)), cx);
-        assert!(!r.allows_top_drawer(), "the knob is dragged");
-        r.on_gesture(Gesture::Tap(crate::geom::Point::new(knob.x + 100, knob.y)), cx);
+        for panel in [false, true] {
+            if panel {
+                r.text(&theme, Instant::now());
+            }
+            let bar = r.overlay.book_bars().expect("the reading bar").bar.progress.rect();
+            let knob = crate::geom::Point::new(bar.x + 60, bar.center().y);
+            r.on_gesture(Gesture::Down(knob), cx);
+            r.on_gesture(Gesture::Move(crate::geom::Point::new(knob.x + 100, knob.y)), cx);
+            assert!(!r.allows_top_drawer(), "the knob is dragged, panel: {panel}");
+            r.on_gesture(Gesture::Tap(crate::geom::Point::new(knob.x + 100, knob.y)), cx);
+        }
         // A swipe opening the drawer over the menu closes it too.
         r.menu(Side::Right, cx);
     });
@@ -401,8 +406,14 @@ fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
     assert!(matches!(r.overlay, Overlay::None));
     r.top_drawer_opened();
     assert!(matches!(r.overlay, Overlay::None), "nothing else is closed");
-    r.text(&theme);
-    assert!(!r.allows_top_drawer(), "a sheet is open");
+    // Over a panel too: it closes, with what was tried laid out in full.
+    r.layout = LayoutState::Idle { trying: true };
+    r.text(&theme, Instant::now());
+    assert!(r.allows_top_drawer(), "the drawer replaces a panel");
+    r.top_drawer_opened();
+    assert!(matches!(r.overlay, Overlay::None) && matches!(r.layout, LayoutState::Finalizing { .. }));
+    test_cx(&theme, |cx| r.open_search(None, cx));
+    assert!(!r.allows_top_drawer(), "search is open");
     r.overlay = Overlay::None;
     r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, L10n::default(), false));
     assert!(!r.allows_top_drawer(), "extending a highlight");
@@ -714,7 +725,7 @@ fn menu_ignores_noop_outside_down_but_redraws_on_press_drag_and_close() {
     let outside = crate::geom::Point::new(300, 400);
     let text_btn = menu.tile(MenuEvent::Text).unwrap().rect().center();
     let slider_right =
-        crate::geom::Point::new(menu.bar.progress.rect().right() - 4, menu.bar.progress.rect().center().y);
+        crate::geom::Point::new(menu.bars.bar.progress.rect().right() - 4, menu.bars.bar.progress.rect().center().y);
     // Down outside the menu changes nothing visually.
     assert!(!run(&mut r, Gesture::Down(outside)));
     assert!(!run(&mut r, Gesture::Move(outside)));
@@ -739,7 +750,7 @@ fn auto_rotate_waits_for_plain_reading() {
     r.layout = LayoutState::Idle { trying: false };
     assert!(r.can_auto_turn());
     // An overlay would close, and a note being typed would be lost.
-    r.text(&Theme::for_dpi(150));
+    r.text(&Theme::for_dpi(150), Instant::now());
     assert!(!r.can_auto_turn());
 }
 
@@ -802,7 +813,7 @@ fn holding_the_footer_band_opens_the_layout_panel() {
             r.on_gesture(Gesture::LongPress(p), cx);
         });
         match (&r.overlay, opens) {
-            (Overlay::Layout(view), Some(fixed)) => assert_eq!(view.fixed_page, fixed, "{case}"),
+            (Overlay::Layout(view), Some(fixed)) => assert_eq!(view.is_fixed(), fixed, "{case}"),
             (Overlay::Layout(_), None) => panic!("{case}: opened the Layout panel"),
             (_, Some(_)) => panic!("{case}: didn't open the Layout panel"),
             (_, None) => {}

@@ -185,7 +185,7 @@ impl Reader {
                     view.refresh(&self.annotations, numbering);
                     self.close_astray_panel();
                     cx.redraw();
-                } else if matches!(self.overlay, Overlay::Menu(_)) {
+                } else if self.overlay.book_bars().is_some() {
                     cx.redraw();
                 }
             }
@@ -234,7 +234,8 @@ impl Reader {
                     let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
                     contents.refresh_labels(numbering, self.bars.text.as_deref());
                 }
-                if matches!(self.overlay, Overlay::Contents(_) | Overlay::Menu(_))
+                let bars = self.overlay.book_bars().is_some();
+                if (bars || matches!(self.overlay, Overlay::Contents(_)))
                     && self.page_map.is_empty()
                     && self.settings.page_numbers() == crate::page_layout::PageNumbers::Book
                 {
@@ -346,6 +347,7 @@ impl Reader {
                 self.opening_dots.stop();
                 self.layout = LayoutState::Idle { trying: self.layout.trying() };
                 self.pending_position = None;
+                self.pending_share = None;
                 self.jump = 0;
                 self.jump_destination = None;
                 self.turn_pending = false;
@@ -374,7 +376,7 @@ impl Reader {
             self.annotations.paint_pending = false;
         }
         let layout_changed = self.layout.running();
-        // The full layout after closing the Text sheet: usually the same
+        // The full layout after closing the Text panel: usually the same
         // pixels as the preview on screen, which then stays without a flash.
         let finalized = matches!(self.layout, LayoutState::Finalizing { .. });
         let unchanged = finalized && self.shown.as_ref().is_some_and(|shown| same_pixels(shown, &page));
@@ -472,7 +474,10 @@ impl Reader {
             self.clear_reading_mark();
         }
         self.highlight = None;
-        if !self.trying_text() {
+        // Tried settings are all laid out at one place, so it doesn't drift
+        // from size to size. A page asked for before Text or Layout opened is
+        // that place, though it lands under the panel.
+        if !self.trying_text() || !layout_changed {
             // Switching Panels re-anchors to the page's first part, so a
             // Width part 2 never lands on panel 2: a page drawn in the other
             // mode landing after the switch (no layout for the new mode
@@ -588,10 +593,10 @@ impl Reader {
             None => cx.redraw(),
         }
         self.prefetch();
-        if let Overlay::Menu(menu) = &mut self.overlay {
+        if let Some(bars) = self.overlay.book_bars() {
             // The knob runs over main pages.
-            menu.bar.progress.value = self.bars.hidden.main_index(page.number, self.pages) as f32;
-            menu.bar.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
+            bars.bar.progress.value = self.bars.hidden.main_index(page.number, self.pages) as f32;
+            bars.bar.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
         }
         if layout_changed && let Overlay::Contents(contents) = &mut self.overlay {
             let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
@@ -600,6 +605,16 @@ impl Reader {
         if layout_changed && let Some(position) = self.pending_position.take() {
             self.jump_position(None, position, cx);
         }
+        if layout_changed
+            && !self.layout.busy()
+            && let Some(share) = self.pending_share.take()
+        {
+            let last = self.bars.hidden.main_total(self.pages).saturating_sub(1);
+            let page = self.bars.hidden.main_page((share * last as f32).round() as usize, self.pages);
+            let origin = self.back.take();
+            self.go_to(page, false, cx);
+            self.back = origin;
+        }
         if let Some(step) = queued {
             self.step(step, cx);
         }
@@ -607,7 +622,7 @@ impl Reader {
     }
     /// A preview of tried text settings, in partial layout at the pinned
     /// anchor. It is no place to save or read ahead from: the full layout
-    /// that follows closing the sheet is.
+    /// that follows closing the panel is.
     fn show_preview(&mut self, page: Arc<Page>, cx: &mut EventCx) {
         self.layout.landed(false);
         self.bars.pages_stale = true;
@@ -623,14 +638,23 @@ impl Reader {
             && self.extension.is_none()
             && self.search_bar.is_none()
     }
-    /// The Text sheet or Font list is open: text settings are being tried.
+    /// Text is open, or Layout for a book of text: settings are being tried,
+    /// each shown as a preview.
     pub(super) fn trying_text(&self) -> bool {
-        matches!(self.overlay, Overlay::Text(_) | Overlay::Fonts(_))
+        match self.overlay {
+            Overlay::Text(_) => true,
+            Overlay::Layout(_) => self.pdf.is_none(),
+            _ => false,
+        }
     }
     /// Whether `draw` shows "Laying out…".
     pub(super) fn layout_notice(&self) -> bool {
         match self.layout {
-            LayoutState::Finalizing { pending_step } => pending_step.is_some(),
+            LayoutState::Finalizing { pending_step } => {
+                pending_step.is_some() || self.pending_share.is_some() || self.pending_position.is_some()
+            }
+            // Its reading bar says so.
+            _ if matches!(self.overlay, Overlay::View(_)) => false,
             _ if self.trying_text() => self.layout.notice() == Notice::Shown,
             _ => self.layout.busy(),
         }
@@ -672,7 +696,7 @@ impl Reader {
             self.search.refresh_after_layout(self.cache.generation, &self.worker);
         }
     }
-    /// Closes the Text sheet or Font list onto the page on screen. After
+    /// Closes Text or Layout onto the page on screen. After
     /// settings were tried, the book is laid out in full at once, silently.
     pub(super) fn close_text(&mut self) {
         self.overlay = Overlay::None;
@@ -731,6 +755,11 @@ impl Reader {
     /// Whether `p` is the page and part the reader wants on screen.
     pub(super) fn is_target(&self, p: &Page) -> bool {
         reader::shows(p, self.target, self.target_part)
+    }
+    /// The page wanted isn't the one on screen yet. A preview's number is no
+    /// page of the book's: there the page wanted stays the one before.
+    pub(super) fn awaits_page(&self) -> bool {
+        !self.bars.pages_stale && self.shown.as_ref().is_some_and(|p| !self.is_target(p))
     }
     /// The target goes back to the page on screen.
     fn target_shown(&mut self) {

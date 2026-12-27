@@ -7,6 +7,8 @@ impl Reader {
         let t = cx.theme;
         // Once per draw: the bars, the bookmark mark and the folded search bar.
         let geometry = self.page_geometry(t.dpi);
+        // The Layout panel puts up the bars that are on itself, as tiles.
+        let tiled = matches!(self.overlay, Overlay::Layout(_)) && !self.peek;
         if let Some(page) = &self.shown {
             if page.dark == self.dark {
                 match page.color {
@@ -33,7 +35,8 @@ impl Reader {
                     ticks = Some(data.chapter_starts());
                     data.ticks = ticks.as_deref();
                 }
-                bars::draw(cx, layout, &geometry, &data, self.is_rtl());
+                let own = if tiled { LayoutPanel::takes(layout, geometry) } else { geometry };
+                bars::draw(cx, layout, &own, &data, self.is_rtl());
                 if let Some(ticks) = ticks {
                     self.bars.ticks = Some(ticks);
                 }

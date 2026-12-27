@@ -96,7 +96,9 @@ impl BarData<'_> {
     /// page is numbered `page` ("107 / 565", see `PageNumbering`).
     pub fn lines(&self, pieces: Pieces, page: Option<String>) -> Lines {
         let l = self.l10n;
-        let time = self.time_left(false).map(|time| l.fmt("reading-bar-time-left", &[("time", time.into())]));
+        // In a preview the time is left out with the pages it goes with.
+        let time = (!self.pages_stale).then(|| self.time_left(false)).flatten();
+        let time = time.map(|time| l.fmt("reading-bar-time-left", &[("time", time.into())]));
         // No pages yet: the book is still opening.
         let percent = if self.pages == 0 { String::new() } else { format!("{}%", self.percent()) };
         let lines = Lines { percent, time: time.unwrap_or_default(), ..Lines::default() };
@@ -326,6 +328,26 @@ impl BarData<'_> {
         .filter(|t| !t.head.is_empty() || !t.tail.is_empty())
     }
 
+    /// `item`'s value where its name stands over it (the Layout panel's
+    /// list), so without the words that say it again: "12", not "12 pages
+    /// left", and a chapter with "12 left".
+    pub fn value(&self, item: BarItem) -> Option<ItemText> {
+        let text = self.text(item)?;
+        Some(match item {
+            BarItem::PagesLeft => ItemText::short(self.remaining_pages(self.chapter().2).to_string()),
+            BarItem::ChapterPagesLeft if !self.pages_stale => {
+                let (mut chapter, _, end) = self.chapter();
+                let left = self.l10n.fmt("layout-part-left", &[("count", self.remaining_pages(end).into())]);
+                chapter.tail = format!("{}, {left}", chapter.tail);
+                chapter
+            }
+            BarItem::TimeLeftChapter => ItemText::short(self.time_left(true)?),
+            BarItem::TimeLeftBook => ItemText::short(self.time_left(false)?),
+            BarItem::Battery => ItemText { battery: None, ..text },
+            _ => text,
+        })
+    }
+
     /// Characters of text from this page's start to the end of its chapter
     /// (`chapter`) or of the book. The chapter is the one the bar names.
     pub fn chars_left(&self, chapter: bool) -> Option<u64> {
@@ -479,6 +501,10 @@ mod tests {
             d.text(BarItem::ChapterPagesLeft).unwrap(),
             ItemText { head: "Detail".into(), tail: " · 2 pages left".into(), battery: None }
         );
+        // Under the name of the item, its value alone.
+        let value = |item| d.value(item).map(|t| t.head + &t.tail).unwrap_or_default();
+        assert_eq!(value(BarItem::ChapterPagesLeft), "Detail, 2 left");
+        assert_eq!((value(BarItem::PagesLeft), value(BarItem::Percent)), ("2".into(), "37%".into()));
         assert_eq!(text(&d, BarItem::BookTitle), "Dune");
         assert_eq!(text(&d, BarItem::Author), "Frank Herbert");
         assert_eq!(text(&d, BarItem::PagesLeft), "2 pages left");

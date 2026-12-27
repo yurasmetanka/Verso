@@ -3,6 +3,7 @@ use crate::geom::Point;
 use crate::gfx::{Canvas, IconRenderer};
 use crate::platform::{Frontlight, LightRange};
 use crate::ui::widgets::Step;
+use crate::ui::widgets::progress::{Mark, Pieces};
 
 const PW5: Rect = Rect::new(0, 0, 1236, 1648);
 
@@ -12,9 +13,9 @@ fn light(warmth: Option<u8>, auto: Option<bool>) -> LightState {
 
 /// A menu over a book of three chapters, as its first draw leaves it.
 fn menu(t: &Theme, screen: Rect, side: Side, kind: BookKind, light: Option<LightState>) -> ReaderMenu {
-    let mut menu = ReaderMenu::new(t, screen, side, 10, 100, kind, false, false, L10n::english(), Instant::now());
+    let mut menu = ReaderMenu::new(t, screen, side, BarSetup::sample(), kind, L10n::english(), Instant::now());
     if kind != BookKind::Comic {
-        menu.set_marks([0.0, 0.3, 0.6].map(|at| Mark { at, level: 1 }).into(), t);
+        menu.bars.bar.set_marks([0.0, 0.3, 0.6].map(|at| Mark { at, level: 1 }).into(), t);
     }
     menu.set_light(light, t);
     menu
@@ -46,13 +47,13 @@ fn it_is_where_the_design_has_it() {
     assert_eq!((at(MenuEvent::Contents).y, at(MenuEvent::Notes).y), (908, 908));
     assert_eq!((at(MenuEvent::Search).y, at(MenuEvent::Bookmark).y), (1067, 1067));
     assert_eq!(at(MenuEvent::Library), Rect::new(886, 1226, 324, 124));
-    assert_eq!(right.bar.rect(), Rect::new(0, 1372, 1236, 276));
-    assert_eq!(right.bar.arrow_rects(), [Rect::new(916, 1398, 124, 106), Rect::new(1052, 1398, 124, 106)]);
+    assert_eq!(right.bars.bar.rect(), Rect::new(0, 1372, 1236, 276));
+    assert_eq!(right.bars.bar.arrow_rects(), [Rect::new(916, 1398, 124, 106), Rect::new(1052, 1398, 124, 106)]);
 
     let left = menu(&t, PW5, Side::Left, BookKind::Text, Some(both));
     assert_eq!(left.panel(), Rect::new(0, 336, 376, 1036));
     assert_eq!(left.tile(MenuEvent::Text).unwrap().rect().x, 26, "the same order from the left");
-    assert_eq!(left.bar.arrow_rects().map(|r| r.x), [60, 196]);
+    assert_eq!(left.bars.bar.arrow_rects().map(|r| r.x), [60, 196]);
 }
 
 #[test]
@@ -73,8 +74,8 @@ fn every_tile_fits_between_the_bars_on_every_screen() {
                 let menu = menu(&t, screen, Side::Right, kind, state);
                 let what = format!("{w}x{h}@{dpi} {kind:?} {state:?}");
                 let (panel, targets) = (menu.panel(), targets(&menu));
-                assert_eq!(panel.bottom(), menu.bar.rect().y, "{what}");
-                assert!(panel.y >= menu.status_rect().bottom(), "{what}");
+                assert_eq!(panel.bottom(), menu.bars.bar.rect().y, "{what}");
+                assert!(panel.y >= menu.bars.status_rect().bottom(), "{what}");
                 if kind == BookKind::Text && state.is_some() {
                     assert_eq!(panel.w, SidePanel::width(columns, &t), "{what}");
                 }
@@ -136,31 +137,31 @@ fn everything_does_what_it_says() {
 fn the_arrows_go_by_chapter_and_the_knob_by_page() {
     let t = Theme::for_dpi(300);
     let mut menu = menu(&t, PW5, Side::Right, BookKind::Text, None);
-    let [left, right] = menu.bar.arrow_rects().map(|r| r.center());
-    let seek = menu.bar.progress.rect();
+    let [left, right] = menu.bars.bar.arrow_rects().map(|r| r.center());
+    let seek = menu.bars.bar.progress.rect();
     let quarter = Point::new(60 + 1116 / 4, seek.center().y);
-    menu.bar.set_ways(true, true);
+    menu.bars.bar.set_ways(true, true);
     assert_eq!([tap(&mut menu, left), tap(&mut menu, right)], [-1, 1].map(|way| Some(MenuEvent::Chapter(way))));
     assert_eq!(tap(&mut menu, quarter), Some(MenuEvent::Page(25)));
     // An arrow that runs out of chapters lets go of a finger on it.
     menu.on_gesture(&Gesture::Down(right), true);
-    menu.bar.set_ways(true, false);
-    assert_eq!(menu.bar.visual_state().0, [false, false]);
+    menu.bars.bar.set_ways(true, false);
+    assert_eq!(menu.bars.bar.visual_state().0, [false, false]);
     // Read from right to left, all of it is the other way round.
-    menu.set_rtl(true);
-    menu.bar.set_ways(true, false);
+    menu.bars.bar.progress.rtl = true;
+    menu.bars.bar.set_ways(true, false);
     assert_eq!(tap(&mut menu, left), None, "nothing after the last chapter");
     assert_eq!(tap(&mut menu, right), Some(MenuEvent::Chapter(-1)));
     assert_eq!(tap(&mut menu, quarter), Some(MenuEvent::Page(74)));
     // Both ends of the bar are its first and last page.
-    menu.set_rtl(false);
+    menu.bars.bar.progress.rtl = false;
     assert_eq!(tap(&mut menu, Point::new(60, quarter.y)), Some(MenuEvent::Page(0)));
     assert_eq!(tap(&mut menu, Point::new(1176, quarter.y)), Some(MenuEvent::Page(99)));
 
     // Without chapters there's nothing for arrows to go to.
-    menu.set_marks(Vec::new(), &t);
-    assert_eq!(menu.pieces(), Pieces::None);
-    assert!(menu.bar.arrow_rects().iter().all(Rect::is_empty));
+    menu.bars.bar.set_marks(Vec::new(), &t);
+    assert_eq!(menu.bars.bar.pieces(), Pieces::None);
+    assert!(menu.bars.bar.arrow_rects().iter().all(Rect::is_empty));
     assert_eq!(tap(&mut menu, right), None);
 }
 
@@ -171,7 +172,7 @@ fn the_dragged_bar_is_black_and_white() {
     let mut menu = menu(&t, PW5, Side::Right, BookKind::Text, None);
     let mut canvas = Canvas::new(PW5.w as u32, PW5.h as u32);
     let (mut text, mut icons) = (TextRenderer::new(), IconRenderer::default());
-    let strip = menu.bar.progress.rect();
+    let strip = menu.bars.bar.progress.rect();
     let mut grays = |menu: &mut ReaderMenu| {
         let mut hints = Vec::new();
         let book = MenuBook { lines: Lines::default(), pages_ready: true, ways: (true, true) };

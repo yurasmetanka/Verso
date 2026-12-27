@@ -179,6 +179,7 @@ impl Reader {
             // Page numbers will change. Keep only the stable text destination;
             // the latest choice wins after the new layout's first page arrives.
             self.pending_position = Some(position);
+            self.pending_share = None;
             self.jump = 0;
             self.jump_destination = None;
             return true;

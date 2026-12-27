@@ -140,11 +140,10 @@ impl Reader {
             worker.cancel();
         }
     }
-    /// Sleep, close and quit: writes everything still pending, keeping what
-    /// was set on the layout screen. Every step runs even when one before it
-    /// fails (a settings error mustn't lose the place); the first error wins.
+    /// Sleep, close and quit: writes everything still pending. Every step runs
+    /// even when one before it fails (a settings error mustn't lose the place);
+    /// the first error wins.
     pub(super) fn save_all(&mut self) -> anyhow::Result<()> {
-        self.leave_layout();
         let settings = self.flush_text_settings();
         let annotations = self.annotations.flush();
         // Here, so sync reads the saved records, and before the caller's

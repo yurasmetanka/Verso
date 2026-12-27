@@ -3,8 +3,8 @@
 //! beside the heading), and 3-column margins with `Reset` and the
 //! `Two pages in landscape` switch in their header and `Extend text to the
 //! footer` below them. It edits a copy of
-//! the layout; the reader applies it when the screen closes, so the book is
-//! laid out at most once per visit.
+//! the layout, which Settings saves. A book being read has its own panel
+//! (`panels/layout.rs`).
 //!
 //! First-time setup shows the same editor [embedded](LayoutView::embedded)
 //! in its own page: no top bar, only the bar rows (margins need the real
@@ -112,15 +112,6 @@ pub(crate) struct LayoutView {
     /// The font size in pixels, for the two-page decision the sketch shows.
     font_px: i32,
     justify: bool,
-    /// True when opened from a PDF or comic: hides the Margins section and
-    /// sketches fixed-page bar geometry.
-    pub(super) fixed_page: bool,
-    /// True when the open book's reading direction is right-to-left.
-    rtl: bool,
-    /// The open book's own direction (`Reader::book_rtl`), whatever the
-    /// flip-page-turns setting (`rtl`) says: it bars two pages in the sketch.
-    /// False with no book open (Settings, setup).
-    book_rtl: bool,
     /// None when embedded.
     top_bar: Option<TopBar>,
     /// The sketch: the top and bottom of the page, `half` tall each, with
@@ -178,28 +169,11 @@ pub(crate) struct LayoutView {
 impl LayoutView {
     /// The Page layout screen over the whole of `screen`.
     pub fn new(t: &Theme, screen: Rect, layout: &PageLayout, typography: &Typography, l10n: L10n) -> Self {
-        Self::full_screen(t, screen, layout, typography, false, l10n)
-    }
-
-    /// The Page layout screen for a PDF or comic: hides text margins and
-    /// sketches fixed-page bar geometry.
-    pub fn for_fixed_page(t: &Theme, screen: Rect, layout: &PageLayout, typography: &Typography, l10n: L10n) -> Self {
-        Self::full_screen(t, screen, layout, typography, true, l10n)
-    }
-
-    fn full_screen(
-        t: &Theme,
-        screen: Rect,
-        layout: &PageLayout,
-        typography: &Typography,
-        fixed_page: bool,
-        l10n: L10n,
-    ) -> Self {
         let mut top_bar = TopBar::new(l10n.t("layout-title"), true);
         top_bar.place(screen, t);
         let body_y = top_bar.rect().bottom();
         let frame = Rect::new(screen.x, body_y, screen.w, screen.bottom() - body_y);
-        Self::build(t, screen, frame, Some(top_bar), layout, typography, fixed_page, l10n)
+        Self::build(t, screen, frame, Some(top_bar), layout, typography, l10n)
     }
 
     /// Shows the battery icon in the top bar (for Settings → Reading → Page layout).
@@ -208,28 +182,6 @@ impl LayoutView {
             bar.show_battery = true;
         }
         self
-    }
-
-    /// Sketches the progress line right-to-left for RTL books.
-    pub fn with_rtl(mut self, rtl: bool) -> Self {
-        self.rtl = rtl;
-        self
-    }
-
-    pub fn set_rtl(&mut self, rtl: bool) {
-        self.rtl = rtl;
-    }
-
-    /// The book's own direction, for the sketch's two-page decision. This is
-    /// not `with_rtl`: that is the flip-page-turns setting, which must not
-    /// change how many pages the sketch (or the engine) shows.
-    pub fn with_book_rtl(mut self, rtl: bool) -> Self {
-        self.book_rtl = rtl;
-        self
-    }
-
-    pub fn set_book_rtl(&mut self, rtl: bool) {
-        self.book_rtl = rtl;
     }
 
     /// The editor inside `frame` (already clear of the screen's margins),
@@ -242,7 +194,7 @@ impl LayoutView {
         typography: &Typography,
         l10n: L10n,
     ) -> Self {
-        Self::build(t, screen, frame, None, layout, typography, false, l10n)
+        Self::build(t, screen, frame, None, layout, typography, l10n)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -253,11 +205,10 @@ impl LayoutView {
         top_bar: Option<TopBar>,
         layout: &PageLayout,
         typography: &Typography,
-        fixed_page: bool,
         l10n: L10n,
     ) -> Self {
         let full = top_bar.is_some();
-        let show_margins = full && !fixed_page;
+        let show_margins = full;
         let wide = screen.w > screen.h;
         let pad = t.mm(3.5);
         // Embedded, the frame already keeps clear of the margins and edges.
@@ -412,9 +363,6 @@ impl LayoutView {
             line_pitch: font_px as f32 * 1.2 * spacing,
             font_px,
             justify: typography.alignment != Alignment::Left,
-            fixed_page,
-            rtl: false,
-            book_rtl: false,
             top_bar,
             sketch,
             half,
@@ -496,7 +444,7 @@ impl LayoutView {
 
     fn step(&mut self, k: usize, step: Step) {
         let m = self.margin(k);
-        *m = if step == Step::Less { m.saturating_sub(1) } else { *m + 1 }.clamp(MIN_MARGIN_MM, MAX_MARGIN_MM);
+        *m = Margins::step(*m, step == Step::More);
         self.sync();
     }
 
@@ -539,9 +487,6 @@ impl LayoutView {
     /// The page's geometry as the sketch shows it: on short screens the blank
     /// space above and below the bars is shortened (see `blank`).
     fn sketch_geometry(&self, dpi: f32) -> PageGeometry {
-        if self.fixed_page {
-            return self.layout.fixed_geometry(self.screen.w, self.screen.h, dpi);
-        }
         let mut g = self.layout.geometry(self.screen.w, self.screen.h, dpi);
         let m = &self.layout.margins;
         // What leaves each half of a margin: outside the bar, and by the text.
@@ -830,10 +775,9 @@ impl LayoutView {
     }
 
     /// Whether the sketch's page shows two pages: the one decision
-    /// (effective_two_pages) with the book's own direction, never for a
-    /// fixed page.
+    /// (effective_two_pages), for a book that reads left to right.
     fn two_pages_sketch(&self) -> bool {
-        !self.fixed_page && self.layout.effective_two_pages(self.screen.w, self.screen.h, self.font_px, self.book_rtl)
+        self.layout.effective_two_pages(self.screen.w, self.screen.h, self.font_px, false)
     }
 
     /// The text columns the sketch draws, in page pixels: the whole column,
@@ -920,7 +864,7 @@ impl LayoutView {
         if let Some(rect) = g.progress_line {
             let rect = self.map(rect);
             let at_bottom = self.layout.progress == ProgressLine::Bottom;
-            bars::progress(cx, rect, at_bottom, self.layout.chapter_marks, self.rtl, data, &style);
+            bars::progress(cx, rect, at_bottom, self.layout.chapter_marks, false, data, &style);
         }
         for (k, rect) in self.sketch_bars(t.dpi) {
             let bar = if k == 0 { &self.layout.top } else { &self.layout.bottom };
@@ -1385,20 +1329,6 @@ mod tests {
     }
 
     #[test]
-    fn fixed_page_layout_hides_margins_and_sketches_fixed_geometry() {
-        let screen = Rect::new(0, 0, 1272, 1696);
-        let t = Theme::for_dpi(300);
-        let layout = PageLayout { margins: Margins { sides: 18, top: 18, bottom: 18 }, ..Default::default() };
-        let view = LayoutView::for_fixed_page(&t, screen, &layout, &Typography::default(), L10n::default());
-        assert!(view.top_bar.is_some());
-        assert!(view.margins_hdr.is_none());
-        assert!(view.margins.is_empty());
-        assert!(!view.show_two_pages, "fixed pages hide the text-only switch");
-        assert_eq!(view.sketch_geometry(t.dpi).top, 0);
-        assert!(view.sketch.intersect(&view.controls).is_none());
-    }
-
-    #[test]
     fn the_sketch_shows_two_columns_only_when_the_decision_is_on() {
         let t = Theme::for_dpi(300);
         let on = PageLayout { two_pages: true, ..PageLayout::default() };
@@ -1414,7 +1344,7 @@ mod tests {
         assert_eq!(cols.len(), 2, "landscape with the switch on");
         assert_eq!((cols[0].x, cols[1].right()), (side, landscape.w - side));
         assert_eq!(cols[1].x - cols[0].right(), PageLayout::two_page_gutter(side, font_px), "{cols:?}");
-        // Portrait, the switch off, a huge font and a fixed page each show one column.
+        // Portrait, the switch off and a huge font each show one column.
         let portrait = Rect::new(0, 0, 1272, 1696);
         assert_eq!(view(portrait, &on, &Typography::default()).sketch_columns(side).len(), 1, "portrait");
         assert_eq!(
@@ -1424,12 +1354,5 @@ mod tests {
         );
         let huge = Typography { size_pt: 48.0, ..Typography::default() };
         assert_eq!(view(landscape, &on, &huge).sketch_columns(side).len(), 1, "a font over 20 em");
-        let fixed = LayoutView::for_fixed_page(&t, landscape, &on, &Typography::default(), L10n::default());
-        assert_eq!(fixed.sketch_columns(side).len(), 1, "fixed pages");
-        // The book's own direction bars two pages; flip-page-turns does not.
-        let rtl_book = view(landscape, &on, &Typography::default()).with_book_rtl(true);
-        assert_eq!(rtl_book.sketch_columns(side).len(), 1, "an RTL book");
-        let flipped = view(landscape, &on, &Typography::default()).with_rtl(true);
-        assert_eq!(flipped.sketch_columns(side).len(), 2, "flip-page-turns on its own");
     }
 }

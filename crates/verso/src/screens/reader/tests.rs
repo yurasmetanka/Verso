@@ -13,6 +13,7 @@ mod jumping;
 mod languages;
 mod menus;
 mod offers;
+mod panels;
 mod pdf_view;
 mod reading_mark;
 mod redrawing;

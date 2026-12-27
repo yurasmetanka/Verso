@@ -2,7 +2,6 @@
 //! selection, the open overlay or the page; `waiting_for_open` says whether
 //! the previous screen stays up while a book opens; `on_footer` and
 //! `open_layout` serve the footer hold and the menu's Layout button.
-use super::draw::bar_data;
 use super::*;
 
 /// How far beside a link a tap still follows it: footnote markers are small.
@@ -14,6 +13,14 @@ impl Reader {
             // The jump's page hasn't arrived: ignore touches, so none turns
             // the page away or opens the hidden highlight's details. The
             // selection seeds when that page is displayed.
+            return Action::None;
+        }
+        if self.peek {
+            // The finger that hid the panel: only its lift does anything.
+            if g.ends_touch() || matches!(g, Gesture::Down(_)) {
+                self.peek = false;
+                cx.redraw();
+            }
             return Action::None;
         }
         // A tap on a word waits for a second one, which marks the word.
@@ -448,120 +455,78 @@ impl Reader {
                         (self.kept_contents, self.kept_notes) = (None, None);
                         self.open_highlights(None, cx);
                     }
-                    Some(MenuEvent::Text) if self.pdf.is_some() => self.page_view(cx.theme),
-                    Some(MenuEvent::Text) => self.text(cx.theme),
+                    Some(MenuEvent::Text) if self.pdf.is_some() => self.page_view(cx.theme, cx.now),
+                    Some(MenuEvent::Text) => self.text(cx.theme, cx.now),
                     Some(MenuEvent::Layout) => self.open_layout(cx.theme, cx.l10n),
                     Some(MenuEvent::QuickSettings) => {
                         self.overlay = Overlay::None;
                         return Action::OpenTopDrawer;
                     }
-                    Some(MenuEvent::Page(index)) => {
-                        let origin = self.back.take().or_else(|| self.here());
-                        // The knob runs over main pages; at the page on
-                        // screen's place it stands for that page (as drawn).
-                        let hidden = &self.bars.hidden;
-                        let here = (self.shown.as_ref()).filter(|p| hidden.main_index(p.number, self.pages) == index);
-                        let page = here.map_or_else(|| hidden.main_page(index, self.pages), |p| p.number);
-                        self.go_to(page, false, cx);
-                        self.back = origin;
-                    }
-                    Some(MenuEvent::Chapter(delta)) => {
-                        let chapter = if delta > 0 {
-                            self.toc.iter().find(|c| c.page > self.target)
-                        } else {
-                            self.toc.iter().rev().find(|c| c.page < self.target)
-                        };
-                        if let Some(c) = chapter {
-                            let (page, position) = (c.page, c.position.clone());
-                            self.jump_away(Some(page), position, cx);
-                        }
-                    }
+                    Some(MenuEvent::Page(index)) => self.pick_page(index, cx),
+                    Some(MenuEvent::Chapter(delta)) => self.pick_chapter(delta, cx),
                     // The app changes the light; the next draw shows it.
                     Some(MenuEvent::Light(step)) => return Action::StepLight(step),
                     Some(MenuEvent::AutoBrightness(on)) => return Action::AutoBrightness(on),
                     None => {}
                 }
             }
-            Overlay::Text(sheet) => {
-                let before = sheet.visual_state();
+            Overlay::Text(panel) => {
+                let before = panel.visual_state();
                 let typography = self.settings.typography.clone();
-                let event = sheet.on_gesture(&g, &mut self.settings.typography);
-                if event.is_some() || sheet.visual_state() != before {
+                let event = panel.on_gesture(&g, cx.theme, &mut self.settings.typography);
+                if event.is_some() || panel.visual_state() != before {
                     cx.redraw();
                 }
                 match event {
-                    Some(TextEvent::Close) => self.close_text(),
-                    Some(TextEvent::Fonts) => {
-                        self.overlay = Overlay::Fonts(Box::new(FontList::new(
-                            cx.theme,
-                            self.screen,
-                            &self.fonts,
-                            if self.metadata.publisher_fonts { FirstFont::Publisher } else { FirstFont::None },
-                            &self.settings.typography.font,
-                            &self.book_language(),
-                            MoreFonts::new(&self.store.updates().offers(), cx.l10n),
-                        )))
-                    }
-                    Some(TextEvent::Changed) => self.text_changed(&typography),
-                    None => {}
-                }
-            }
-            Overlay::PageView(sheet) => {
-                let before = sheet.visual_state();
-                let mut view = self.pdf.clone().unwrap_or_default();
-                let event = sheet.on_gesture(&g, &mut view);
-                if event.is_some() || sheet.visual_state() != before {
-                    cx.redraw();
-                }
-                match event {
-                    Some(PageViewEvent::Close) => self.overlay = Overlay::None,
-                    Some(PageViewEvent::Changed) => self.pdf_changed(view),
-                    None => {}
-                }
-            }
-            Overlay::Layout(view) => {
-                let data = bar_data(
-                    &self.toc,
-                    &self.metadata,
-                    &self.page_map,
-                    self.shown.as_deref(),
-                    self.target,
-                    self.pages,
-                    &self.bars,
-                    stable_pages(&self.bars, self.settings.page_chars(), self.pdf.is_some()),
-                    cx.l10n,
-                );
-                let before = view.visual_state();
-                let event = view.on_gesture(&g, cx.theme, &data);
-                if event.is_some() || view.visual_state() != before {
-                    cx.redraw();
-                }
-                if let Some(LayoutEvent::Close) = event {
-                    // Back to reading, with the new layout.
-                    self.leave_layout();
-                }
-            }
-            Overlay::Fonts(fonts) => {
-                let before = fonts.visual_state();
-                let event = fonts.on_gesture(&g);
-                if event.is_some() || fonts.visual_state() != before {
-                    cx.redraw();
-                }
-                match event {
-                    Some(FontEvent::Back) => self.text(cx.theme),
-                    Some(FontEvent::Close) => self.close_text(),
-                    Some(FontEvent::Chosen(name)) => {
-                        self.settings.typography.font = name;
-                        self.changed();
-                        self.text(cx.theme);
-                    }
-                    Some(FontEvent::More) => {
+                    Some(PanelEvent::Changed) => self.text_changed(&typography),
+                    Some(PanelEvent::MoreFonts) => {
                         let (store, waker) = (self.store.clone(), self.worker.waker());
                         let downloads =
                             crate::screens::downloads::DownloadsScreen::new(cx.theme, self.screen, store, waker);
                         return Action::Push(Box::new(downloads));
                     }
-                    None => {}
+                    // The panel closes first: what was asked for waits for
+                    // the full layout, as a page turn does.
+                    Some(PanelEvent::Bars(event)) => {
+                        self.close_text();
+                        match event {
+                            MenuEvent::Page(index) => self.pick_page(index, cx),
+                            MenuEvent::Chapter(delta) => self.pick_chapter(delta, cx),
+                            MenuEvent::QuickSettings => return Action::OpenTopDrawer,
+                            _ => {}
+                        }
+                    }
+                    event => self.panel_event(event),
+                }
+            }
+            Overlay::View(panel) => {
+                let before = panel.visual_state();
+                let mut view = self.pdf.clone().unwrap_or_default();
+                let event = panel.on_gesture(&g, &mut view, !self.layout.busy());
+                if event.is_some() || panel.visual_state() != before {
+                    cx.redraw();
+                }
+                match event {
+                    Some(PanelEvent::Changed) => self.pdf_changed(view),
+                    Some(PanelEvent::Bars(MenuEvent::Page(index))) => self.pick_page(index, cx),
+                    Some(PanelEvent::Bars(MenuEvent::Chapter(delta))) => self.pick_chapter(delta, cx),
+                    Some(PanelEvent::Bars(MenuEvent::QuickSettings)) => {
+                        self.overlay = Overlay::None;
+                        return Action::OpenTopDrawer;
+                    }
+                    event => self.panel_event(event),
+                }
+            }
+            Overlay::Layout(panel) => {
+                let before = panel.visual_state();
+                let layout = self.settings.page_layout.clone();
+                let event = panel.on_gesture(&g, cx.theme, &mut self.settings.page_layout);
+                if event.is_some() || panel.visual_state() != before {
+                    cx.redraw();
+                }
+                match event {
+                    Some(PanelEvent::Changed) => self.layout_changed(&layout),
+                    event => self.panel_event(event),
                 }
             }
             Overlay::Footnote(note) => {
@@ -769,18 +734,53 @@ impl Reader {
         let footer = geometry.bottom_bar.is_some() || geometry.progress_line.is_some_and(|line| line.y >= band);
         footer && p.y >= band
     }
-    /// Opens the in-book Layout panel: the fixed-page variant for PDFs and
-    /// comics.
-    pub(super) fn open_layout(&mut self, t: &Theme, l10n: crate::i18n::L10n) {
-        let (layout, typography) = (&self.settings.page_layout, &self.settings.typography);
-        let view = if self.pdf.is_some() {
-            LayoutView::for_fixed_page(t, self.screen, layout, typography, l10n)
+    /// What every panel does alike.
+    fn panel_event(&mut self, event: Option<PanelEvent>) {
+        match event {
+            Some(PanelEvent::Close) => self.close_panel(),
+            Some(PanelEvent::Peek) => self.peek = true,
+            _ => {}
+        }
+    }
+    /// The page picked on the reading bar, by its place among the main pages.
+    fn pick_page(&mut self, index: usize, cx: &mut EventCx) {
+        let origin = self.back.take().or_else(|| self.here());
+        if self.layout.busy() {
+            // Only its place in the book is known until the layout lands.
+            let last = self.bars.hidden.main_total(self.pages).saturating_sub(1).max(1);
+            self.pending_position = None;
+            // At the page being read, that place is kept instead: a share of
+            // the book would be another page in the new layout.
+            let stays = self.bars.hidden.main_index(self.target, self.pages) == index;
+            self.pending_share = (!stays).then_some(index as f32 / last as f32);
         } else {
-            LayoutView::new(t, self.screen, layout, typography, l10n)
+            // The knob runs over main pages; at the page on screen's place it
+            // stands for that page (as drawn).
+            let hidden = &self.bars.hidden;
+            let here = (self.shown.as_ref()).filter(|p| hidden.main_index(p.number, self.pages) == index);
+            let page = here.map_or_else(|| hidden.main_page(index, self.pages), |p| p.number);
+            self.go_to(page, false, cx);
+        }
+        self.back = origin;
+    }
+    /// The chapter before or after the page, from the reading bar's arrows.
+    fn pick_chapter(&mut self, delta: isize, cx: &mut EventCx) {
+        let chapter = if delta > 0 {
+            self.toc.iter().find(|c| c.page > self.target)
+        } else {
+            self.toc.iter().rev().find(|c| c.page < self.target)
         };
-        // The progress line follows flip-page-turns; the sketch's two-page
-        // decision follows the book's own direction.
-        self.overlay = Overlay::Layout(Box::new(view.with_rtl(self.is_rtl()).with_book_rtl(self.book_rtl())));
+        if let Some(c) = chapter {
+            let (page, position) = (c.page, c.position.clone());
+            self.jump_away(Some(page), position, cx);
+        }
+    }
+    /// Opens the Layout panel on the side a panel was last on: without what
+    /// does nothing for a PDF or comic.
+    pub(super) fn open_layout(&mut self, t: &Theme, l10n: crate::i18n::L10n) {
+        let (side, fixed) = (self.last_side(), self.pdf.is_some());
+        let panel = LayoutPanel::new(t, self.screen, side, fixed, &self.settings.page_layout, l10n);
+        self.overlay = Overlay::Layout(Box::new(panel));
     }
     /// True while a book is opening within the brief grace period before
     /// showing `"Opening book…"`, leaving the previous screen intact so cached

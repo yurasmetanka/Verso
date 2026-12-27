@@ -243,7 +243,7 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
     assert_eq!(r.search.hits.len(), 2);
     assert!(drain().is_empty());
     r.overlay = Overlay::None;
-    r.changed();
+    r.relayout();
     // A hit stepped to during the debounce keeps the old hits and goes by
     // its text position; the search waits for the Layout.
     r.on_bar(BarEvent::Previous, &mut cx);

@@ -120,12 +120,10 @@ def install_button(row):
 
 
 def font_list_last_page(s):
-    """The reader's Text sheet's Font row, then the font list's previous arrow,
-    which wraps around to the last page (where More fonts… is)."""
-    margin = s.mm(5)
-    font_row = s.tap(s.w - margin - s.mm(10), s.h - s.mm(83) + s.mm(13) + s.mm(11.5) / 2)
-    previous = s.tap(margin + s.mm(9) / 2, s.h - s.mm(11) / 2)
-    return [*s.open_book(), *s.tap(s.w / 2, s.h / 2), *s.menu_tile('text'), *font_row, *previous]
+    """The reader's Text panel, its font list and the list's last page (where
+    More fonts… is): the next arrow does nothing there."""
+    return [*s.open_book(), *s.tap(s.w / 2, s.h / 2), *s.menu_tile('text'), *s.text_panel('font'),
+            *3 * s.font_list_next()]
 
 
 def main():
