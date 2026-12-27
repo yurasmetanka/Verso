@@ -242,13 +242,13 @@ fn fill_rounded_rect_matches_full_tiny_skia_pixel_for_pixel() {
         (371, 289, Rect::new(13, 17, 41, 41), 25.0, 68),   // clamped radius
         (371, 289, Rect::new(10, 10, 1, 1), 5.0, 0),       // 1x1
         (371, 289, Rect::new(10, 10, 0, 50), 10.0, 0),     // empty
-        // Clipped sheets / TopDrawer / ReaderMenu top bar (corners off-screen)
-        (400, 500, Rect::new(-4, -70, 408, 260), 35.0, 255), // top drawer / reader top panel
+        // Clipped sheets / TopDrawer (corners off-screen)
+        (400, 500, Rect::new(-4, -70, 408, 260), 35.0, 255), // top drawer
         (400, 500, Rect::new(-70, 220, 540, 350), 35.0, 255), // bottom sheet
         (400, 500, Rect::new(-11, -9, 150, 180), 18.0, 17),  // clipped top-left
         (400, 500, Rect::new(325, 410, 150, 180), 18.0, 85), // clipped bottom-right
         (400, 500, Rect::new(500, 500, 100, 100), 18.0, 0),  // completely off-screen
-        // Full Kindle screen coordinates (ReaderMenu top bar, sheets, lookup card)
+        // Full Kindle screen coordinates (TopDrawer, sheets, lookup card)
         (1272, 1696, Rect::new(-4, -70, 1280, 245), 35.0, 255),
         (1272, 1696, Rect::new(-70, 896, 1412, 870), 35.0, 255),
         (1272, 1696, Rect::new(59, 200, 1154, 1300), 35.0, 240),

@@ -123,10 +123,9 @@ def font_list_last_page(s):
     """The reader's Text sheet's Font row, then the font list's previous arrow,
     which wraps around to the last page (where More fonts… is)."""
     margin = s.mm(5)
-    menu_text = s.tap(margin + 2.5 * (s.w - 2 * margin) / 4, s.h - margin - s.mm(10) / 2)
     font_row = s.tap(s.w - margin - s.mm(10), s.h - s.mm(83) + s.mm(13) + s.mm(11.5) / 2)
     previous = s.tap(margin + s.mm(9) / 2, s.h - s.mm(11) / 2)
-    return [*s.open_book(), *s.tap(s.w / 2, s.h / 2), *menu_text, *font_row, *previous]
+    return [*s.open_book(), *s.tap(s.w / 2, s.h / 2), *s.menu_tile('text'), *font_row, *previous]
 
 
 def main():

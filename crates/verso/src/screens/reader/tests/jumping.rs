@@ -69,7 +69,7 @@ fn jumps_offer_one_tap_back_until_closed_or_the_next_page_turn() {
     arrive(&mut r, 12);
     assert_eq!(r.back.as_ref().map(|o| o.page), Some(3));
     // Hidden under overlays.
-    test_cx(&theme, |cx| r.menu(cx));
+    test_cx(&theme, |cx| r.menu(Side::Right, cx));
     assert!(draw(&mut r).is_empty());
     r.overlay = Overlay::None;
     let pill = draw(&mut r);
@@ -379,16 +379,16 @@ fn repagination_keeps_the_latest_stable_destination_and_disables_old_page_number
     test_cx(&theme, |cx| {
         assert!(r.jump_position(Some(9), Position("chapter".into()), cx));
         assert_eq!(r.pending_position, Some(Position("chapter".into())));
-        r.menu(cx);
+        r.menu(Side::Right, cx);
         let point = match &r.overlay {
-            Overlay::Menu(menu) => menu.progress.rect().center(),
+            Overlay::Menu(menu) => menu.bar.progress.rect().center(),
             _ => unreachable!(),
         };
         r.on_gesture(Gesture::Down(point), cx);
         r.on_gesture(Gesture::Tap(point), cx);
         if let Overlay::Menu(menu) = &r.overlay {
-            assert!(!menu.progress.is_dragging());
-            assert_eq!(menu.progress.value, 0.0, "old page control cannot move during layout");
+            assert!(!menu.bar.progress.is_dragging());
+            assert_eq!(menu.bar.progress.value, 0.0, "old page control cannot move during layout");
         }
         cx.now += Duration::from_secs(2);
         r.on_tick(cx);

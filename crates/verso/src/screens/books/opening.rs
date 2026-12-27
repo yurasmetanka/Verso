@@ -571,7 +571,7 @@ impl Books {
             self.refresh(cx.theme);
         }
         self.save_navigation();
-        // The end-of-book sheet's Next and Home.
+        // The end-of-book sheet's Next and Home, and the menu's Library.
         match leave {
             // The old page stays up until the next book's first page.
             Leave::Next(book) => match self.open_book(*book, cx.theme) {
@@ -584,7 +584,8 @@ impl Books {
                     return; // open_home refreshed the screen
                 }
             }
-            Leave::Home | Leave::Back => {}
+            Leave::Library if self.is_home() => return self.open_library(cx),
+            Leave::Home | Leave::Library | Leave::Back => {}
         }
         cx.refresh(self.screen, RefreshMode::Clean);
     }

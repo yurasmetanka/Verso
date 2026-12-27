@@ -31,9 +31,8 @@ def scenes(s):
     book = s.open_book()
     page2 = [*book, *s.swipe(s.w * 0.8, cy, s.w * 0.2, cy)]
     menu = [*page2, *s.tap(cx, cy)]
-    # The top-right corner bookmarks the page; the menu's ribbon is then filled.
+    # The top-right corner bookmarks the page; the menu's Bookmark tile is then black.
     bookmark = [*page2, *s.tap(s.w - s.mm(4), s.mm(4))]
-    # The menu's bottom row: [Contents | Notes] + [Aa | Layout].
     margin = s.mm(5)
     hello_x = (max(s.mm(7), (s.w - s.mm(107)) / 2) if s.w > s.h else s.mm(7)) + s.mm(8)
     # The lookup card: a side panel on the right in landscape, else the lower 80%.
@@ -64,7 +63,6 @@ def scenes(s):
     long_passage = [*book, *drag(s.mm(45)), *translate_passage(cx, s.mm(45))]
     retry = s.tap(s.w - panel + margin + s.mm(15), card_y + s.mm(47.5))  # below one or two lines
     retype = lambda words: [*translate, *edit, '--text', words, '--edit', 'submit']
-    menu_button = s.menu_button
     return {
         'home': ('all', {}, []),
         'library': ('all', {}, library),
@@ -74,9 +72,9 @@ def scenes(s):
         'bookmark': ('one', {}, bookmark),
         'bookmark-menu': ('one', {}, [*bookmark, *s.tap(cx, cy)]),
         # The Notes list with the bookmark: it has to fit 6" screens too.
-        'notes': ('one', {}, [*bookmark, *s.tap(cx, cy), *menu_button(1)]),
-        'text': ('one', {}, [*menu, *menu_button(2)]),
-        'layout': ('one', {}, [*menu, *menu_button(3)]),
+        'notes': ('one', {}, [*bookmark, *s.tap(cx, cy), *s.menu_tile('notes')]),
+        'text': ('one', {}, [*menu, *s.menu_tile('text')]),
+        'layout': ('one', {}, [*menu, *s.menu_tile('layout')]),
         'drawer': ('one', {}, [*page2, *s.swipe(cx, 2, cx, s.h * 0.55)]),
         # "Hello" starts the first line; landscape pages centre a line of
         # about 107 mm.

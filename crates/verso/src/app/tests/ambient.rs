@@ -228,3 +228,67 @@ fn a_drawer_opened_before_the_startup_reading_gets_the_auto_button_showing_the_a
     tap(&mut d.app, Point::new(300, 600));
     assert_eq!(d.app.drawer.as_ref().unwrap().auto_brightness_on(), Some(true));
 }
+
+/// A screen with the light's levels on it, as the Reader Menu has: a tap in
+/// the top half is `+`, one in the bottom half the word Auto.
+struct Levels {
+    shown: Rc<Cell<bool>>,
+    drawn: Rc<Cell<Option<crate::ui::widget::LightState>>>,
+}
+impl Screen for Levels {
+    fn draw(&mut self, cx: &mut DrawCx) {
+        self.drawn.set(cx.light);
+    }
+    fn shows_light(&self) -> bool {
+        self.shown.get()
+    }
+    fn on_gesture(&mut self, g: Gesture, _: &mut EventCx) -> Action {
+        match g {
+            Gesture::Tap(p) if p.y < 400 => Action::StepLight(LightStep::Brightness(Step::More)),
+            Gesture::Tap(_) => Action::AutoBrightness(!self.drawn.get().unwrap().auto.unwrap()),
+            _ => Action::None,
+        }
+    }
+}
+
+#[test]
+fn a_screen_with_the_levels_steps_them_follows_the_kindle_and_saves_once_closed() {
+    let mut d = ambient_app();
+    let services = d.app.services.as_mut().unwrap();
+    services.store = services.store.clone().with_keeps_light(true);
+    let (shown, drawn) = (Rc::new(Cell::new(true)), Rc::new(Cell::new(None)));
+    d.app.push_screen(Box::new(Levels { shown: shown.clone(), drawn: drawn.clone() }));
+    let level = |app: &mut App| {
+        app.frame();
+        drawn.get().unwrap().light.brightness
+    };
+    assert_eq!(level(&mut d.app), 12);
+    assert!(d.app.auto_light_shown(), "the platform follows the level closely");
+    tap(&mut d.app, Point::new(300, 100));
+    assert_eq!(level(&mut d.app), 13);
+    assert_eq!(d.app.light_request().map(|l| (l.brightness, l.warmth)), Some((13, Some(4))));
+    assert_eq!(d.app.auto_level_request(), Some(13), "a level for the Kindle to work from");
+    assert!(d.app.auto_brightness(), "which leaves auto on");
+
+    settle(&mut d);
+    d.app.on_auto_light(at(8));
+    assert!(d.app.needs_redraw);
+    assert_eq!(level(&mut d.app), 8);
+    assert_eq!(d.app.light_request(), None);
+
+    tap(&mut d.app, Point::new(300, 700));
+    d.app.frame();
+    assert_eq!(drawn.get().unwrap().auto, Some(false));
+    assert!(!d.store.settings().auto_brightness && !d.app.auto_brightness());
+
+    // Up to the top step and no further; saved when the levels go.
+    for _ in 0..30 {
+        tap(&mut d.app, Point::new(300, 100));
+    }
+    assert_eq!(level(&mut d.app), 24);
+    assert_eq!(d.store.settings().light, None, "not on every step");
+    shown.set(false);
+    tap(&mut d.app, Point::new(300, 700));
+    d.app.frame();
+    assert_eq!(d.store.settings().light.map(|l| l.brightness), Some(24));
+}

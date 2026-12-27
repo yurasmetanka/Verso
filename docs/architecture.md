@@ -193,9 +193,10 @@ against the previous frame in **16×16 tiles**:
   grid paging) go straight into `prev` undiffed and unbinarized (a `Fast` hint crossing the edge still
   emits its update and debt); other bands check 16-row strips in 64-byte chunks before per-tile tests.
 - **Hints & ordering:** changed tiles take the strongest overlapping widget
-  hint (default `Ui`), merge into rectangles, drop rects subsumed by stronger
-  forced updates, and sort **non-flashing before `Clean` and `Full`** so
-  non-blocking flashes never stall same-frame chrome updates.
+  hint (default `Ui`), merge into rectangles (an L of `Ui`, a panel and its
+  bar, goes out as strips), drop rects subsumed by stronger forced updates,
+  and sort **non-flashing before `Clean` and `Full`** so non-blocking flashes
+  never stall same-frame chrome updates.
 - **Frame check (`frame_watch.rs`):** after the launch and wake frames the log
   says whether the framebuffer still holds Verso's frame (2 s later on the
   Kindle, and at the first touch). For 10 s after the launch frame it also

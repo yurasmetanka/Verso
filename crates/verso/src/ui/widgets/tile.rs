@@ -2,7 +2,8 @@
 //!
 //! - an action or quick setting: the icon above its label;
 //! - one alone in its row: full width, the icon beside its label;
-//! - a choice: only its label.
+//! - a choice: only its label;
+//! - an arrow: only its icon.
 //!
 //! A press inverts the tile, as it does every button. A tile that waits (Wi-Fi
 //! turning on) has a dashed outline and takes no touches. Switching a tile
@@ -12,14 +13,16 @@ use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle};
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, LineStyle, PAPER};
+use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widgets::button::shrink_to;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
     Stacked(Icon),
     Wide(Icon),
     Choice,
+    Bare(Icon),
 }
 
 pub struct Tile {
@@ -30,6 +33,9 @@ pub struct Tile {
     pub on: bool,
     /// Switching: touches do nothing.
     pub waiting: bool,
+    /// Drawn gray: it has nowhere to go, or not yet. It still takes touches,
+    /// for tiles that say why.
+    pub dimmed: bool,
     rect: Rect,
     press: Press,
 }
@@ -41,6 +47,7 @@ impl Tile {
             labels: vec![label.into()],
             on: false,
             waiting: false,
+            dimmed: false,
             rect: Rect::default(),
             press: Press::default(),
         }
@@ -58,6 +65,11 @@ impl Tile {
     /// A choice in a list of them: no icon.
     pub fn choice(label: impl Into<String>) -> Self {
         Self::with_shape(Shape::Choice, label)
+    }
+
+    /// An icon with no label: an arrow.
+    pub fn icon(icon: Icon) -> Self {
+        Self::with_shape(Shape::Bare(icon), "")
     }
 
     /// A shorter label for where the ones before it don't fit.
@@ -99,7 +111,7 @@ impl Tile {
         let radius = t.sizes.radius_tile as f32;
         let pressed = self.is_pressed();
         let dark = !self.waiting && self.on != pressed;
-        let (fill, ink) = if dark { (INK_FILL, PAPER) } else { (PAPER, INK) };
+        let (fill, ink) = if dark { (INK_FILL, PAPER) } else { (PAPER, if self.dimmed { INK_OFF } else { INK }) };
         cx.canvas.fill_rounded_rect(self.rect, radius, fill);
         if self.waiting {
             cx.canvas.stroke_dashed_rounded_rect(self.rect, radius, t.border as f32, t.mm(1.2) as f32, INK_SOFT);
@@ -112,6 +124,7 @@ impl Tile {
                 draw_stacked(cx, self.rect, icon, &self.labels, t.text.tile_label, t.sizes.gap, self.rect.w, ink)
             }
             Shape::Wide(icon) => self.draw_wide(cx, icon, ink),
+            Shape::Bare(icon) => cx.icon(icon, self.rect, t.sizes.icon, ink),
             Shape::Choice => {
                 let label = first_fitting(cx.text, &self.labels, t.text.option.style, self.rect.w);
                 cx.label(label, t.text.option, ink, self.rect, HAlign::Center);
@@ -150,7 +163,14 @@ pub(super) fn draw_stacked(
     cx.icon(icon, Rect::new(rect.x, y, rect.w, size), size, ink);
     let label = first_fitting(cx.text, labels, style.style, room);
     let line = Rect::new(rect.x + (rect.w - room) / 2, y + size + gap, room, style.line);
+    let style = LineStyle { style: stacked_style(cx.text, label, style.style, room, gap), ..style };
     cx.label(label, style, ink, line, HAlign::Center);
+}
+
+/// `style` for a stacked label: smaller, down to 80%, where a translation has
+/// no form that fits (French "Marque-page").
+pub fn stacked_style(text: &mut TextRenderer, label: &str, style: TextStyle, room: i32, gap: i32) -> TextStyle {
+    if text.width(label, style) <= room as f32 { style } else { shrink_to(text, label, style, room - gap, 0.8) }
 }
 
 /// The first of `forms` (longest first) that fits `width` on one line; the

@@ -419,7 +419,7 @@ def main():
         remote(f'{tap(1, 1, "prime")}; sleep 2; {home}{tap(200, 550, "open")}; sleep 5')
         wait_for(f'grep -q "page .* rendered in" {APP}/verso.log', 120)
         remote(f'{tap(*center, "seek_menu")}; sleep 1; '
-               f'{tap(seek_x, 1046 if landscape else 1458, "seek")}; sleep 2; '
+               f'{tap(seek_x, 1205 if landscape else 1629, "seek")}; sleep 2; '
                f'{tap(*center, "seek_close")}; sleep 2')
         def position():
             records = json.loads(remote(f'cat {state}/books/*.json'))
@@ -517,7 +517,7 @@ def main():
                                      f'cat /proc/{pid}/stat; cat /proc/uptime').splitlines()
         lifecycle_hash = results['page_hash']
         for i in range(1, args.reopen + 1):
-            remote(f'{probe} 636 848 reopen_menu; sleep 1; {probe} 65 70 reopen_close; sleep 3')
+            remote(f'{probe} 636 848 reopen_menu; sleep 1; {probe} 1084 1336 reopen_close; sleep 3')
             sample(f'closed_{i}')
             remote(f'{probe} 200 550 reopen; sleep 3')
             assert reopened(lifecycle_hash), 'Reopen changed page'
@@ -532,7 +532,7 @@ def main():
             wait_for(f'grep -q "saving position:" {APP}/verso.log')
             try:
                 remote(f'{probe} 636 848 failure_menu; sleep 1; '
-                       f'{probe} 65 70 failed_close; sleep 1; kill -TERM {pid}; sleep 1')
+                       f'{probe} 1084 1336 failed_close; sleep 1; kill -TERM {pid}; sleep 1')
                 assert remote(f'test -e /proc/{pid} && echo alive') == 'alive'
                 wait_for(f'grep -q "ERROR verso::app.*exit:" {APP}/verso.log')
                 # Input must still work after the rejected signal exit. Dismiss
@@ -542,7 +542,7 @@ def main():
             finally:
                 remote(f'for f in {state}/books/*.json; do rmdir "$f.tmp"; done')
             remote(f'{probe} 636 848 recovery_menu; sleep 1; '
-                   f'{probe} 65 70 recovered_close; sleep 1')
+                   f'{probe} 1084 1336 recovered_close; sleep 1')
             recovered = position()
             assert recovered['page'] == saved['page'] + 1
             results['failure_recovery_checked'] = True
@@ -554,7 +554,7 @@ def main():
             saved = position()
             assert saved['page'] == initial_position['page'] + 24 + int(args.failure_check)
             results['saved_after_turns'] = saved
-            remote(f'{probe} 636 848 close_menu; sleep 1; {probe} 65 70 book_close; sleep 1')
+            remote(f'{probe} 636 848 close_menu; sleep 1; {probe} 1084 1336 book_close; sleep 1')
             assert position() == saved
             remote(f'{probe} 200 550 reopen; sleep 3')
             assert position() == saved

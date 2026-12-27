@@ -1,10 +1,11 @@
-//! The menu and the sheets that change how the book reads: `menu`, `kind`,
-//! `text`, `page_view`, `saved_pdf_view`, `pdf_changed`, `leave_layout`,
-//! `apply_layout`; saving and applying text settings: `save_text_settings`,
-//! `changed`, `text_changed`, `contrast_changed`, `apply_contrast`,
-//! `send_contrast`, `draw_pages_again`, `contrast`, `hinting`, `relayout`,
-//! `flush_text_settings`, `sync_settings`.
+//! The menu and the sheets that change how the book reads: `menu` and the side
+//! it opens on (`hand`, `swipe_side`), `kind`, `text`, `page_view`,
+//! `saved_pdf_view`, `pdf_changed`, `leave_layout`, `apply_layout`; saving and
+//! applying text settings: `save_text_settings`, `changed`, `text_changed`,
+//! `contrast_changed`, `apply_contrast`, `send_contrast`, `draw_pages_again`,
+//! `contrast`, `hinting`, `relayout`, `flush_text_settings`, `sync_settings`.
 use super::*;
+use crate::store::TapZones;
 
 impl Reader {
     /// Generated pages for this book: its text length at the configured
@@ -74,15 +75,32 @@ impl Reader {
         contents.set_pending(self.contents_pending);
         self.overlay = Overlay::Contents(Box::new(contents));
     }
-    pub(super) fn menu(&mut self, cx: &EventCx) {
+    /// The side of the hand holding the device, where the menu opens.
+    pub(super) fn hand(&self) -> Side {
+        if self.settings.tap_zones == TapZones::Mirrored { Side::Left } else { Side::Right }
+    }
+    /// Where a swipe from `from` opens the menu: the hand's side, or the other
+    /// one from its outer third.
+    pub(super) fn swipe_side(&self, from: crate::geom::Point) -> Side {
+        let third = self.screen.w / 3;
+        match self.hand() {
+            Side::Left if from.x >= self.screen.right() - third => Side::Right,
+            Side::Right if from.x < self.screen.x + third => Side::Left,
+            hand => hand,
+        }
+    }
+    pub(super) fn menu(&mut self, side: Side, cx: &EventCx) {
+        self.menu_side = side;
         self.overlay = Overlay::Menu(Box::new(ReaderMenu::new(
             cx.theme,
             self.screen,
-            &self.metadata.title,
+            side,
             self.bars.hidden.main_index(self.target, self.pages),
             self.bars.hidden.main_total(self.pages),
             self.kind(),
             self.is_rtl(),
+            cx.l10n,
+            cx.now,
         )));
     }
     pub(super) fn sync_overlay_rtl(&mut self) {

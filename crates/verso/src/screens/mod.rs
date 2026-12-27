@@ -44,7 +44,7 @@ use crate::platform::{Battery, DarkRefresh, KeyAction, Orientation, RefreshMode,
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::Toast;
+use crate::ui::widgets::{Step, Toast};
 
 /// After the last key typed in a search, the wait before results update,
 /// so each key redraws only the field.
@@ -98,6 +98,19 @@ pub enum Action {
     UiFont(Option<crate::store::UiFont>),
     /// The interface language changed: rebuild the screens in the new language.
     Language,
+    /// One step of the brightness or the warmth, from a screen that shows
+    /// them (`Screen::shows_light`). The app holds the levels and hands them
+    /// back in `DrawCx::light`.
+    StepLight(LightStep),
+    /// Auto brightness switched on or off, from such a screen.
+    AutoBrightness(bool),
+}
+
+/// One step of the light (`Action::StepLight`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LightStep {
+    Brightness(Step),
+    Warmth(Step),
 }
 
 /// What the screens were showing before the display turned, so the screens
@@ -207,6 +220,12 @@ pub trait Screen {
     /// change redraws. The Top Drawer shows it on its own.
     fn shows_live_battery(&self) -> bool {
         true
+    }
+
+    /// True while a drawing shows the light's levels (`DrawCx::light`), so a
+    /// level the Kindle's auto brightness picks redraws.
+    fn shows_light(&self) -> bool {
+        false
     }
 
     /// True in the states where a swipe down from the top edge opens the Top

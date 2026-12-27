@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Page bookmarks, Phases 2 to 4: the mark, the menu's
-ribbon, the corner tap and its setting, the remove-with-note question, the
+Bookmark tile, the corner tap and its setting, the remove-with-note question, the
 Notes list (filter, details, a note, jumping back and removing), and KOReader
 import and Markdown export.
 
@@ -20,20 +20,18 @@ OUT = sim.out_dir('bookmarks')
 
 
 def steps(s):
-    """Opening the book at page 2, the corner, the menu and its ribbon."""
+    """Opening the book at page 2, the corner, the menu and its Bookmark tile."""
     page2 = [*s.open_book(), *s.swipe(s.w * 0.8, s.h / 2, s.w * 0.2, s.h / 2)]
     corner = s.tap(s.w - s.mm(4), s.mm(4))
     menu = s.tap(s.w / 2, s.h / 2)
-    # The ribbon sits left of Search, the Sun and the battery (13.5 mm).
-    ribbon = s.tap(s.w - s.mm(5 + 13.5 + 22.5), s.mm(13) / 2)
-    return page2, corner, menu, ribbon
+    return page2, corner, menu, s.menu_tile('bookmark')
 
 
 def notes_taps(s):
     """The menu's Notes button and, in the Notes list: the filter's
     segments, the first row, and the details' buttons."""
     margin, target, gap = s.mm(5), s.mm(9), s.mm(3)
-    notes = s.menu_button(1)
+    notes = s.menu_tile('notes')
     filter_y = s.mm(13) + s.mm(2) + target + gap + target / 2
     segment = lambda i: s.tap(margin + (i + 0.5) * (s.w - 2 * margin) / 3, filter_y)
     row = s.tap(s.w / 2, filter_y + target / 2 + gap + s.mm(15) / 2)
@@ -61,17 +59,17 @@ def records(state):
 def main():
     sim.books(OUT / 'book', 'selection.epub')
     portrait = sim.Screen(*sim.DEVICES['pw6'])
-    page2, corner, menu, ribbon = steps(portrait)
+    page2, corner, menu, tile = steps(portrait)
 
-    # The corner tap, then the menu shows the ribbon filled; tapping it
+    # The corner tap, then the menu shows the tile black; tapping it
     # removes the bookmark and the menu stays open.
     state = run('mark', 'pw6', {}, [*page2, *corner])
     saved = records(state)
     assert len(saved) == 1 and saved[0]['kind'] == 'bookmark' and saved[0]['quotation'], saved
     run('menu-on', 'pw6', {}, [*page2, *corner, *menu])
-    state = run('menu-off', 'pw6', {}, [*page2, *corner, *menu, *ribbon])
+    state = run('menu-off', 'pw6', {}, [*page2, *corner, *menu, *tile])
     assert records(state) == []
-    run('menu-add', 'pw6', {}, [*page2, *menu, *ribbon])
+    run('menu-add', 'pw6', {}, [*page2, *menu, *tile])
 
     # Margins: centred in a side margin of 5 mm or more, 1.5 mm from the
     # edge below that; with the top bar on; landscape; a 6" screen.
@@ -110,7 +108,7 @@ def main():
     margin, button_h = portrait.mm(5), portrait.mm(10)
     width = (portrait.w - 2 * margin - portrait.mm(3)) / 2
     remove = portrait.tap(portrait.w - margin - width / 2, portrait.h - margin - button_h / 2)
-    run('confirm-menu', 'pw6', {}, [*resume, *menu, *ribbon], state=state)
+    run('confirm-menu', 'pw6', {}, [*resume, *menu, *tile], state=state)
     run('confirmed', 'pw6', {}, [*resume, *corner, *remove], state=state)
     assert records(state) == []
     notes(portrait, page2, corner, menu)

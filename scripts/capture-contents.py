@@ -40,7 +40,7 @@ def main():
         s = sim.Screen(*sim.DEVICES[device])
         # Into the book a little, then the menu and Contents.
         forward = [step for _ in range(40) for step in s.swipe(s.w * 0.8, s.h / 2, s.w * 0.2, s.h / 2)]
-        opened = [*s.open_book(), *forward, *s.tap(s.w / 2, s.h / 2), *s.menu_button(0)]
+        opened = [*s.open_book(), *forward, *s.tap(s.w / 2, s.h / 2), *s.menu_tile('contents')]
         row = lambda k: s.mm(13) + s.mm(2) + k * s.mm(12) + s.mm(12) / 2
         state = lambda name: sim.state(OUT / 'state' / f'{device}-{name}', library)
         sim.run(OUT / f'{device}-folded.png', opened, state('folded'), library, device=device)
@@ -64,7 +64,7 @@ def main():
     shutil.copyfile(fixture, fixture_dir / fixture.name)
     s = sim.Screen(*sim.DEVICES['pw6'])
     forward = [step for _ in range(4) for step in s.swipe(s.w * 0.8, s.h / 2, s.w * 0.2, s.h / 2)]
-    opened = [*s.open_book(), *forward, *s.tap(s.w / 2, s.h / 2), *s.menu_button(0)]
+    opened = [*s.open_book(), *forward, *s.tap(s.w / 2, s.h / 2), *s.menu_tile('contents')]
     book_state = sim.state(OUT / 'state' / 'pw6-book-pages', fixture_dir, settings={'page_numbers': 'book'})
     sim.run(OUT / 'pw6-book-pages.png', opened, book_state, fixture_dir, device='pw6')
 
@@ -73,7 +73,7 @@ def main():
     notes_dir.mkdir(parents=True, exist_ok=True)
     notes_fixture = Path(__file__).resolve().parent.parent / 'crates/verso/tests/fixtures/footnotes.epub'
     shutil.copyfile(notes_fixture, notes_dir / notes_fixture.name)
-    opened_notes = [*s.open_book(), *s.tap(s.w / 2, s.h / 2), *s.menu_button(0)]
+    opened_notes = [*s.open_book(), *s.tap(s.w / 2, s.h / 2), *s.menu_tile('contents')]
     notes_state = sim.state(OUT / 'state' / 'pw6-notes-toggle', notes_dir)
     sim.run(OUT / 'pw6-notes-toggle.png', opened_notes, notes_state, notes_dir, device='pw6')
 

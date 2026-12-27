@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::screens::books::navigation::relayout_stack_from;
+use crate::ui::gesture::Direction;
 
 #[test]
 fn prelayout_respects_power_and_mode_changes() -> anyhow::Result<()> {
@@ -243,6 +244,19 @@ fn returning_over_a_book_closes_it_only_when_its_file_was_removed() -> anyhow::R
         assert!(matches!(books.on_top_drawer_book(TopDrawerBookAction::CloseBook, cx), Action::None));
         assert!(books.reader.is_none() && books.is_home());
         assert!(books.top_drawer_book().is_none());
+        // The menu's Library shows the Library, though the book was opened
+        // from Home.
+        books.open(book.id.clone(), cx);
+        assert!(!books.shows_light());
+        let from = Point::new(1000, 900);
+        books.on_gesture(Gesture::Swipe { dir: Direction::Up, from, to: Point::new(1000, 500) }, cx);
+        assert!(books.shows_light(), "the menu has the light's levels");
+        cx.now += std::time::Duration::from_secs(1);
+        let library = Point::new(1084, 1336);
+        books.on_gesture(Gesture::Down(library), cx);
+        books.on_gesture(Gesture::Tap(library), cx);
+        assert!(books.reader.is_none() && books.is_in_library());
+        books.open_home(cx);
         books.open(book.id.clone(), cx);
         books.on_return(cx);
         assert!(books.reader.is_some(), "the book is still there");

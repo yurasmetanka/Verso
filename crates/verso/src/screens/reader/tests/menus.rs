@@ -124,7 +124,7 @@ fn page_buttons_turn_pages_in_plain_reading_and_page_open_lists() {
     });
     // Over the Reader Menu a button does nothing.
     test_cx(&theme, |cx| {
-        r.menu(cx);
+        r.menu(Side::Right, cx);
         assert!(matches!(r.overlay, Overlay::Menu(_)));
         r.on_key(KeyAction::PageNext, cx);
         assert_eq!(r.target, 0);
@@ -225,16 +225,16 @@ fn the_corner_and_the_menu_ribbon_toggle_the_bookmark_without_rendering_the_page
     r.annotations.pending = false;
     // The menu's ribbon shows the state and removes it; the menu stays.
     test_cx(&theme, |cx| {
-        r.menu(cx);
+        r.menu(Side::Right, cx);
         let Overlay::Menu(menu) = &r.overlay else { unreachable!() };
-        let ribbon = menu.bookmark_rect().center();
+        let ribbon = menu.tile(MenuEvent::Bookmark).unwrap().rect().center();
         tap(&mut r, ribbon, cx);
     });
     assert!(matches!(r.overlay, Overlay::Menu(_)) && !r.annotations.bookmarked(3));
     // Tapping again while the removal saves says it isn't ready yet.
     let mut toast = None;
     let Overlay::Menu(menu) = &r.overlay else { unreachable!() };
-    let ribbon = menu.bookmark_rect().center();
+    let ribbon = menu.tile(MenuEvent::Bookmark).unwrap().rect().center();
     r.on_gesture(
         Gesture::Down(ribbon),
         &mut EventCx {
@@ -314,23 +314,20 @@ fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
     assert!(r.allows_top_drawer(), "plain reading");
     assert_eq!(r.top_drawer_book(), Some(TopDrawerBook { title: "Ender's Game".into(), searchable: true }));
     test_cx(&theme, |cx| {
-        // Both the Sun button and the Battery indicator close the menu and ask for the drawer.
-        for target in [true, false] {
-            r.menu(cx);
-            assert!(r.allows_top_drawer(), "the drawer replaces the menu");
-            let Overlay::Menu(menu) = &r.overlay else { unreachable!() };
-            let p = if target { menu.light_rect().center() } else { menu.battery_rect().center() };
-            r.on_gesture(Gesture::Down(p), cx);
-            assert!(matches!(r.on_gesture(Gesture::Tap(p), cx), Action::OpenTopDrawer));
-            assert!(matches!(r.overlay, Overlay::None));
-        }
+        // The battery closes the menu and asks for the drawer.
+        r.menu(Side::Right, cx);
+        assert!(r.allows_top_drawer(), "the drawer replaces the menu");
+        let p = crate::geom::Point::new(r.screen.right() - 20, 5);
+        r.on_gesture(Gesture::Down(p), cx);
+        assert!(matches!(r.on_gesture(Gesture::Tap(p), cx), Action::OpenTopDrawer));
+        assert!(matches!(r.overlay, Overlay::None));
         // In-book drawer actions open search and close the book.
         assert!(matches!(r.on_top_drawer_book(TopDrawerBookAction::Search, cx), Action::None));
         assert!(matches!(r.overlay, Overlay::Search(_)));
         r.overlay = Overlay::None;
         assert!(matches!(r.on_top_drawer_book(TopDrawerBookAction::CloseBook, cx), Action::Pop));
         // A swipe opening the drawer over the menu closes it too.
-        r.menu(cx);
+        r.menu(Side::Right, cx);
     });
     r.top_drawer_opened();
     assert!(matches!(r.overlay, Overlay::None));
@@ -644,11 +641,12 @@ fn menu_ignores_noop_outside_down_but_redraws_on_press_drag_and_close() {
         r.on_gesture(g, &mut cx);
         needs_redraw
     };
-    test_cx(&theme, |cx| r.menu(cx));
+    test_cx(&theme, |cx| r.menu(Side::Right, cx));
     let Overlay::Menu(menu) = &r.overlay else { unreachable!() };
     let outside = crate::geom::Point::new(300, 400);
-    let text_btn = menu.button_rects()[2].center();
-    let slider_right = crate::geom::Point::new(menu.progress.rect().right() - 4, menu.progress.rect().center().y);
+    let text_btn = menu.tile(MenuEvent::Text).unwrap().rect().center();
+    let slider_right =
+        crate::geom::Point::new(menu.bar.progress.rect().right() - 4, menu.bar.progress.rect().center().y);
     // Down outside the menu changes nothing visually.
     assert!(!run(&mut r, Gesture::Down(outside)));
     assert!(!run(&mut r, Gesture::Move(outside)));
@@ -730,7 +728,7 @@ fn holding_the_footer_band_opens_the_layout_panel() {
         let p = Point::new(300, y);
         test_cx(&theme, |cx| {
             if menu {
-                r.menu(cx);
+                r.menu(Side::Right, cx);
             }
             r.on_gesture(Gesture::Down(p), cx);
             r.on_gesture(Gesture::LongPress(p), cx);

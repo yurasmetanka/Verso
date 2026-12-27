@@ -1,5 +1,7 @@
 //! What the reader's top and bottom bars show, and how three items share a
-//! bar's width. Drawing lives in `screens::reader::bars`.
+//! bar's width. Drawing lives in `screens::reader::bars`. Also the two lines
+//! of the Reader Menu's reading bar (`BarData::lines`), which
+//! `screens::reader_menu` draws.
 use super::TextMap;
 use super::hidden::{Hidden, PageNumber};
 use super::reading_info::ReadingInfo;
@@ -10,6 +12,7 @@ use crate::i18n::L10n;
 use crate::page_layout::BarItem;
 use crate::platform::Battery;
 use crate::screens::format;
+use crate::ui::widgets::progress::{Mark, Pieces};
 use std::borrow::Cow;
 
 /// What the bar items are computed from: the displayed page, the book, and
@@ -74,7 +77,71 @@ impl ItemText {
     }
 }
 
+/// The two lines of the reading bar, left and right.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Lines {
+    /// The chapter, or "Page 107" in a book without chapters.
+    pub title: String,
+    pub percent: String,
+    /// The pages left, longest form first, for a line too short for it;
+    /// empty when they aren't known.
+    pub left: Vec<String>,
+    /// The time left in the book; empty where there's no text to time.
+    pub time: String,
+}
+
 impl BarData<'_> {
+    /// The reading bar's lines, where its chapter bar has `pieces` and the
+    /// page is numbered `page` ("107 / 565", see `PageNumbering`).
+    pub fn lines(&self, pieces: Pieces, page: Option<String>) -> Lines {
+        let l = self.l10n;
+        let time = self.time_left(false).map(|time| l.fmt("reading-bar-time-left", &[("time", time.into())]));
+        let lines =
+            Lines { percent: format!("{}%", self.percent()), time: time.unwrap_or_default(), ..Lines::default() };
+        if pieces == Pieces::None {
+            let Some(label) = page else { return Lines { title: self.book_title().into_owned(), ..lines } };
+            // A hidden page's "[2 / 5]" counts within its section: no "of".
+            let split = label.rsplit_once(" / ").filter(|_| !label.starts_with('['));
+            let (page, total) = split.map_or((label.as_str(), None), |(page, total)| (page, Some(total)));
+            return Lines {
+                title: l.fmt("reading-bar-page", &[("page", page.into())]),
+                left: total.map(|n| l.fmt("reading-bar-of-pages", &[("total", n.into())])).into_iter().collect(),
+                ..lines
+            };
+        }
+        let current = super::chapter(self.toc, self.page);
+        let title = current.map_or_else(|| self.book_title(), |i| super::chapter_name(self.toc, i).full()).into_owned();
+        if self.pages_stale {
+            return Lines { title, ..lines };
+        }
+        let pages = self.remaining_pages(self.chapter().2);
+        let short = l.count("reader-bar-pages-left", pages);
+        let left = match (pieces, current) {
+            // Too many chapters for pieces: say which one it is.
+            (Pieces::Count, Some(i)) => {
+                let (number, total) = chapter_number(self.toc, i);
+                let place = [("number", l.grouped(number).into()), ("total", l.grouped(total).into())];
+                let [number, total] = place.clone();
+                let mut left = vec![l.fmt("reading-bar-chapter-count", &place)];
+                if pages > 0 {
+                    left.insert(0, l.fmt("reading-bar-chapter-count-left", &[number, total, ("left", short.into())]));
+                }
+                left
+            }
+            _ if pages == 0 => vec![l.t("reading-bar-chapter-last-page").into_owned(), short],
+            _ => vec![l.count("reading-bar-chapter-pages-left", pages), short],
+        };
+        Lines { title, left, ..lines }
+    }
+
+    /// Where the contents entries start along the reading bar. By main pages,
+    /// as its knob moves.
+    pub fn marks(&self) -> Vec<Mark> {
+        let hidden = self.hidden();
+        let total = hidden.main_total(self.pages).max(1) as f32;
+        self.toc.iter().map(|c| Mark { at: hidden.main_before(c.page) as f32 / total, level: c.level }).collect()
+    }
+
     /// What Home keeps of this page.
     pub fn reading_info(&self) -> ReadingInfo {
         let (chapter, _, end) = self.chapter();
@@ -328,6 +395,16 @@ impl BarData<'_> {
     }
 }
 
+/// Which chapter contents entry `i` is, and of how many: entries that only
+/// hold others (a part) aren't counted.
+fn chapter_number(toc: &[TocEntry], i: usize) -> (usize, usize) {
+    let chapters = |upto: usize| {
+        let holds = |k: usize| toc.get(k + 1).is_some_and(|next| next.level > toc[k].level);
+        (0..upto).filter(|&k| !holds(k)).count()
+    };
+    (chapters(i + 1).max(1), chapters(toc.len()))
+}
+
 /// One slot's width needs: the least it can show (a short item in full, or
 /// a title's tail) and its full width.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -563,6 +640,42 @@ mod tests {
         assert_eq!(text(&untitled, BarItem::ChapterTitle), "Book");
         assert_eq!(text(&untitled, BarItem::PagesLeft), "16 pages left");
         assert_eq!(untitled.text(BarItem::Author), None, "an empty item shows nothing");
+    }
+
+    #[test]
+    fn the_reading_bar_words_each_kind_of_book() {
+        let toc = toc();
+        let lines = |d: BarData, pieces, label: Option<&str>| {
+            let Lines { title, percent, left, time } = d.lines(pieces, label.map(str::to_owned));
+            (title, percent, left.join("|"), time)
+        };
+        let want = |title: &str, left: &str, time: &str| (title.into(), "37%".into(), left.into(), time.into());
+        let chapters = Pieces::Chapters;
+        assert_eq!(lines(data(&toc, 7), chapters, None), want("Detail", "2 pages left in chapter|2 pages left", ""));
+        assert_eq!(lines(data(&toc, 8), chapters, None).2, "1 page left in chapter|1 page left");
+        assert_eq!(lines(data(&toc, 9), chapters, None).2, "Last page of the chapter|0 pages left");
+        assert_eq!(lines(data(&toc, 0), chapters, None).0, "Dune", "before the first chapter");
+        assert_eq!(lines(data(&toc, 19), chapters, None).1, "100%");
+        // Page counts of the layout before are left out.
+        let stale = BarData { pages_stale: true, ..data(&toc, 7) };
+        assert_eq!(lines(stale, chapters, None), want("Detail", "", ""));
+        // The time left, "~" until the speed is the reader's own.
+        let map = text_map();
+        let timed = BarData { text: Some(&map), offset: Some(8_000), speed: Some(2.0), ..data(&toc, 7) };
+        assert_eq!(lines(timed, chapters, None).3, "1 h 40 min left");
+        // Too many chapters: which one, with a part not counted as one.
+        let entry = |level, page| TocEntry { title: format!("Chapter {page}"), level, page, ..toc[0].clone() };
+        let long: Vec<TocEntry> = std::iter::once(entry(1, 0)).chain((0..2400).map(|i| entry(2, i * 3))).collect();
+        let at = BarData { pages: 7200, ..data(&long, 1203 * 3) };
+        assert_eq!(lines(at, Pieces::Count, None).2, "1,204 of 2,400, 2 pages left|1,204 of 2,400");
+        let last = BarData { pages: 7200, ..data(&long, 1203 * 3 + 2) };
+        assert_eq!(lines(last, Pieces::Count, None).2, "1,204 of 2,400", "its last page");
+        // No chapters: the page.
+        let none = |label| lines(data(&[], 7), Pieces::None, label);
+        assert_eq!(none(Some("107 / 565")), want("Page 107", "of 565", ""));
+        assert_eq!(none(Some("[2 / 5]")), want("Page [2 / 5]", "", ""), "a hidden page");
+        assert_eq!(none(Some("iv")), want("Page iv", "", ""));
+        assert_eq!(none(None), want("Dune", "", ""));
     }
 
     #[test]

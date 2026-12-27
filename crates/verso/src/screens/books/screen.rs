@@ -170,6 +170,9 @@ impl Screen for Books {
         state.library_open = self.is_in_library();
         state.book_generation = self.reader.as_ref().map_or(self.generation, Reader::generation);
     }
+    fn shows_light(&self) -> bool {
+        self.reader.as_ref().is_some_and(Screen::shows_light)
+    }
     /// Home and Library in their normal states: no book, sheet, menu,
     /// search, multi-select or Cut-and-paste.
     fn allows_top_drawer(&self) -> bool {

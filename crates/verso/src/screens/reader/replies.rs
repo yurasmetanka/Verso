@@ -584,9 +584,9 @@ impl Reader {
         }
         self.prefetch();
         if let Overlay::Menu(menu) = &mut self.overlay {
-            // The slider runs over main pages.
-            menu.progress.value = self.bars.hidden.main_index(page.number, self.pages) as f32;
-            menu.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
+            // The knob runs over main pages.
+            menu.bar.progress.value = self.bars.hidden.main_index(page.number, self.pages) as f32;
+            menu.bar.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
         }
         let shown_off = self.shown_offset();
         if layout_changed && let Overlay::Contents(contents) = &mut self.overlay {

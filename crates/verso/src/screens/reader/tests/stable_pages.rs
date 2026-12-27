@@ -251,7 +251,7 @@ fn contents_labels_use_chapter_starts_and_menu_slider_interpolates() {
     for menu in [true, false] {
         r.bars.text = None;
         if menu {
-            test_cx(&t, |cx| r.menu(cx));
+            test_cx(&t, |cx| r.menu(Side::Right, cx));
         } else {
             r.open_contents(&t);
         }

@@ -167,8 +167,8 @@ pub struct Settings {
     /// the reader chooses one, and nothing is translated before.
     pub translate_language: Option<String>,
     /// The light's levels where the hardware can't report them (Kobo,
-    /// `Store::keeps_light`), saved when the Top Drawer closes; unset until
-    /// the light is first changed.
+    /// `Store::keeps_light`), saved when the Top Drawer or the Reader Menu
+    /// closes; unset until the light is first changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub light: Option<KeptLight>,
     /// The levels a tap on the Top Drawer's Light or Warmth label turns the

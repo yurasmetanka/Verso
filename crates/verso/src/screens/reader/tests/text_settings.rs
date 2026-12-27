@@ -58,9 +58,9 @@ fn text_settings_errors_survive_rendering_and_retry_without_overwriting_other_se
 /// Opens the Page layout screen from the Reader Menu's Layout button.
 fn open_layout(r: &mut Reader, theme: &Theme) {
     test_cx(theme, |cx| {
-        r.menu(cx);
+        r.menu(Side::Right, cx);
         let Overlay::Menu(menu) = &r.overlay else { unreachable!() };
-        let layout = menu.button_rects()[3].center();
+        let layout = menu.tile(MenuEvent::Layout).unwrap().rect().center();
         r.on_gesture(Gesture::Down(layout), cx);
         r.on_gesture(Gesture::Tap(layout), cx);
     });
