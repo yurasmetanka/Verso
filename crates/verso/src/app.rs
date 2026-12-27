@@ -29,7 +29,7 @@ use crate::ui::damage::{self, FrameDiff};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, PAPER, Theme};
 use crate::ui::widget::{DrawCx, LightState};
-use crate::ui::widgets::{Step, Toast};
+use crate::ui::widgets::{LightPart, Step, Toast};
 
 mod drawer;
 mod screenshot;
@@ -1307,16 +1307,20 @@ impl App {
 
     /// A screen's `+` or `−`, from the level the light has now.
     fn step_light(&mut self, step: LightStep) {
-        let Some(mut light) = self.frontlight else { return };
-        let stepped = |level: u8, step: Step, max: u8| match step {
-            Step::More => level.saturating_add(1).min(max),
-            Step::Less => level.saturating_sub(1),
+        let (part, step) = match step {
+            LightStep::Brightness(step) => (LightPart::Brightness, step),
+            LightStep::Warmth(step) => (LightPart::Warmth, step),
         };
-        match step {
-            LightStep::Brightness(step) => {
-                light.brightness = stepped(light.brightness, step, self.light_range.brightness);
-            }
-            LightStep::Warmth(step) => light.warmth = light.warmth.map(|w| stepped(w, step, self.light_range.warmth)),
+        self.move_light(part, if step == Step::More { 1 } else { -1 });
+    }
+
+    /// Moves one of the light's levels, as far as it goes.
+    fn move_light(&mut self, part: LightPart, by: i32) {
+        let Some(mut light) = self.frontlight else { return };
+        let moved = |level: u8, max: u8| (i32::from(level) + by).clamp(0, max.into()) as u8;
+        match part {
+            LightPart::Brightness => light.brightness = moved(light.brightness, self.light_range.brightness),
+            LightPart::Warmth => light.warmth = light.warmth.map(|w| moved(w, self.light_range.warmth)),
         }
         self.change_light(light);
     }
@@ -1684,10 +1688,10 @@ impl App {
             && let Some(light) = reading.light
         {
             self.frontlight = Some(light);
-            if let Some(drawer) = &mut self.drawer
-                && drawer.set_frontlight(&self.theme, light)
-            {
-                self.needs_redraw = true;
+            // The reader learns from a draw that there is a light to slide.
+            self.needs_redraw = true;
+            if let Some(drawer) = &mut self.drawer {
+                drawer.set_frontlight(&self.theme, light);
             }
             self.on_background();
         }
@@ -1914,6 +1918,12 @@ impl App {
             Action::OpenTopDrawer => self.open_drawer(),
             Action::OpenSettings(page) => self.open_settings(page),
             Action::StepLight(step) => self.step_light(step),
+            Action::SlideLight { part, by, lifted } => {
+                self.move_light(part, by);
+                if lifted {
+                    self.keep_light();
+                }
+            }
             Action::AutoBrightness(on) => self.choose_auto_brightness(on),
             Action::OpenUserGuide => self.open_user_guide(),
             Action::OpenPlace(place) => self.open_place(place),

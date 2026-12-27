@@ -6,6 +6,7 @@ use crate::document::thread::ImageRequest;
 use crate::stats::tracker::PageMark;
 use crate::store::BookState;
 
+mod edge_light;
 mod ending;
 mod hidden;
 mod jumping;

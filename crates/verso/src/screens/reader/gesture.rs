@@ -20,6 +20,10 @@ impl Reader {
         if self.second_touch(&g, cx) {
             return Action::None;
         }
+        // The rest of a touch held on the page's edge changes the light.
+        if let Some(action) = self.light_gesture(&g, cx) {
+            return action;
+        }
         if self.selection.extending {
             if let Some(bar) = &mut self.extension {
                 let on_handle = matches!(g, Gesture::Down(p) if self.selection.on_handle(p, cx.theme, None));
@@ -135,6 +139,10 @@ impl Reader {
                 return Action::None;
             }
         }
+        // Holding the page's edge comes before every other hold on the page.
+        if let Gesture::Down(p) = g {
+            self.arm_light(p, cx);
+        }
         // A tap on a link follows it; one beside a link, outside any
         // highlight, still does, since markers are small.
         let page_tap = match g {
@@ -145,14 +153,10 @@ impl Reader {
             }
             _ => None,
         };
-        let corner = |r: &Self, p| {
-            reader::tap_zone(r.screen, p, r.settings.tap_zones, r.bookmark_corner(cx.theme), r.is_rtl())
-                == Zone::Bookmark
-        };
         let on_highlight = page_tap.is_some_and(|p| !self.highlights_at(p).is_empty());
         // Links act at once; anything else a tap on a word does waits.
         if let Some(p) = page_tap
-            && (corner(self, p)
+            && (self.on_bookmark_corner(p, cx.theme)
                 || self.link_at(p, 0).is_none()
                     && (on_highlight || self.link_at(p, cx.theme.mm(NEAR_LINK_MM)).is_none()))
             && self.wait_for_second_tap(p, cx)
@@ -164,7 +168,7 @@ impl Reader {
         if let Gesture::Tap(p) = g
             && matches!(self.overlay, Overlay::None)
             && self.selection.selected.is_none()
-            && corner(self, p)
+            && self.on_bookmark_corner(p, cx.theme)
         {
             if self.pending_turn {
                 self.commit_turn(cx);
