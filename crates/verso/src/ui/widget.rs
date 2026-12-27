@@ -10,7 +10,7 @@ use crate::geom::Rect;
 use crate::gfx::{Canvas, HAlign, Icon, IconRenderer, TextRenderer, TextStyle};
 use crate::platform::{RefreshMode, Update};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::Theme;
+use crate::ui::theme::{LineStyle, Theme};
 
 /// Everything needed to draw a frame.
 pub struct DrawCx<'a> {
@@ -80,6 +80,12 @@ impl<'a> DrawCx<'a> {
     /// One line of text, cut short with "…" if needed.
     pub fn line(&mut self, text: &str, style: TextStyle, rect: Rect, align: HAlign) {
         self.text.line(self.canvas, text, style, rect, align);
+    }
+
+    /// One line in one of the redesign's text styles, cut short with "…" if
+    /// needed, placed in the height of `rect` as its line is.
+    pub fn label(&mut self, text: &str, style: LineStyle, gray: u8, rect: Rect, align: HAlign) {
+        self.line(text, style.style.gray(gray), rect.moved(0, style.drop()), align);
     }
 
     /// One line without a width limit, from the left of `rect` and clipped
@@ -187,7 +193,7 @@ pub fn battery_slot_icon(text: &mut TextRenderer, t: &Theme, w: i32) -> Option<i
         .find(|&icon| icon + t.mm(BATTERY_GAP_MM) + widest <= w)
 }
 
-fn battery_label(battery: crate::platform::Battery) -> String {
+pub(super) fn battery_label(battery: crate::platform::Battery) -> String {
     format!("{}%", battery.percent.min(100))
 }
 

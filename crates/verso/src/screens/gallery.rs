@@ -1,7 +1,9 @@
 //! The widget gallery (the Phase 3 milestone): every widget, working, on three
-//! pages. Page 1 follows the design mockups; page 2 has the stepper,
+//! pages, then the redesign's shared parts on pages of their own (`parts`). Page 1 follows the design mockups; page 2 has the stepper,
 //! a settings-style list and the sheet; page 3 has the cover grid and its
 //! long-press menu. The Phase 2 engine spike opens from page 1.
+
+mod parts;
 
 use crate::document::thread::Worker;
 use crate::geom::{Point, Rect};
@@ -16,6 +18,7 @@ use crate::ui::widgets::{
     Button, ButtonKind, Grid, GridEvent, IconButton, List, ListEvent, MenuEvent, Pager, PopupMenu, Row, Segment,
     Segmented, Sheet, SideLabel, Slider, SliderEvent, Step, Stepper, Toggle, TopBar,
 };
+use parts::{Parts, PartsEvent};
 use std::rc::Rc;
 
 const PAGES: usize = 3;
@@ -79,6 +82,9 @@ pub struct Gallery {
     // Page 3
     grid: Grid,
 
+    /// The pages after `PAGES`, each a whole screen.
+    parts: Parts,
+
     // Overlays
     popup: Option<PopupMenu>,
     sheet: Option<TextSheet>,
@@ -89,7 +95,7 @@ impl Gallery {
         let (m, w) = (t.margin, screen.w);
         let mut top_bar = TopBar::new("Widgets", true);
         top_bar.place(screen, t);
-        let mut pager = Pager::new(PAGES);
+        let mut pager = Pager::new(PAGES + parts::PAGES);
         pager.place(Rect::new(m, screen.bottom() - t.mm(11.0), w - 2 * m, t.mm(11.0)), t);
         let top = t.top_bar + t.mm(4.0);
         let mut labels = Vec::new();
@@ -204,6 +210,7 @@ impl Gallery {
             toast_btn,
             sheet_btn,
             grid,
+            parts: Parts::new(t, screen),
             popup: None,
             sheet: None,
         }
@@ -211,6 +218,11 @@ impl Gallery {
 
     fn page(&self) -> usize {
         self.pager.page
+    }
+
+    /// The page of `parts` showing.
+    fn part(&self) -> Option<usize> {
+        self.page().checked_sub(PAGES)
     }
 
     fn open_menu(&mut self, anchor: Point, t: &Theme) {
@@ -334,6 +346,9 @@ impl Gallery {
 
 impl Screen for Gallery {
     fn draw(&mut self, cx: &mut DrawCx) {
+        if let Some(part) = self.part() {
+            return self.parts.draw(part, cx);
+        }
         let page = self.page();
         self.top_bar.draw(cx);
         for (_, rect, text) in self.labels.iter().filter(|(p, ..)| *p == page) {
@@ -391,12 +406,15 @@ impl Screen for Gallery {
 
     fn deadline(&self) -> Option<std::time::Instant> {
         let sheet = self.sheet.as_ref().and_then(|s| s.size.deadline());
-        [self.stepper.deadline(), sheet].into_iter().flatten().min()
+        [self.stepper.deadline(), sheet, self.parts.deadline()].into_iter().flatten().min()
     }
 
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
         if let Some(step) = self.stepper.on_tick(cx.now) {
             self.step_size(step);
+            cx.redraw();
+        }
+        if self.parts.on_tick(cx.now) {
             cx.redraw();
         }
         if let Some(sheet) = &mut self.sheet
@@ -423,6 +441,7 @@ impl Gallery {
         ),
         ([bool; 4], Vec<bool>, [bool; 2], usize, (u32, bool), (usize, Option<usize>, bool)),
         (Option<crate::ui::widgets::Step>, i32, (usize, Option<usize>, bool), bool, bool, Option<usize>, usize),
+        Vec<i32>,
     ) {
         (
             (
@@ -453,6 +472,7 @@ impl Gallery {
                 self.grid.pressed(),
                 self.grid.page,
             ),
+            self.part().map(|part| self.parts.visual_state(part)).unwrap_or_default(),
         )
     }
 
@@ -473,6 +493,15 @@ impl Gallery {
                 Some(MenuEvent::Switched(_) | MenuEvent::Paged) | None => {}
             }
             return Action::None;
+        }
+        if let Some(part) = self.part() {
+            if let Gesture::Swipe { dir, .. } = g {
+                self.pager.on_swipe(dir);
+            }
+            return match self.parts.on_gesture(part, &g, cx) {
+                Some(PartsEvent::Leave) => Action::Exit,
+                None => Action::None,
+            };
         }
         if self.top_bar.on_gesture(&g) {
             return Action::Exit;
