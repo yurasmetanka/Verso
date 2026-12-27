@@ -82,8 +82,8 @@ impl TopDrawer {
         match tile {
             Tile::Wifi if net.wifi_pending.is_some() => None,
             Tile::Wifi => match net.wifi {
-                // Automatic mode: take the manual hold, or drop it (back to Auto).
-                Some(_) if net.wifi_auto => Some(DrawerEvent::Wifi(!net.wifi_manual)),
+                // In Automatic mode this takes the manual hold or drops it, and
+                // Wi-Fi stays on after that only while something needs it.
                 Some(on) => Some(DrawerEvent::Wifi(!on)),
                 None if net.probing => None,
                 None => Some(DrawerEvent::Probe),

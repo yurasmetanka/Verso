@@ -199,16 +199,20 @@ fn automatic_wifi_taps_take_or_drop_the_manual_hold() {
     assert_eq!(tap_tile(&mut d, Tile::Wifi), Some(DrawerEvent::Wifi(false)));
     worker.set_wifi(false);
     assert_eq!(wifi_tile(&mut d, &t, &worker), TileState::Off);
-    // On for a feature: still Auto, and a tap takes the manual hold.
+    // On for a feature: the tile is black, so a tap means off. The
+    // feature keeps Wi-Fi until it is done; in the grace after it a tap works
+    // at once.
     let hold = keeper.hold("a lookup");
     assert_eq!(wifi_tile(&mut d, &t, &worker), TileState::On);
-    assert_eq!(tap_tile(&mut d, Tile::Wifi), Some(DrawerEvent::Wifi(true)));
-    worker.set_wifi(true);
-    assert_eq!(wifi_tile(&mut d, &t, &worker), TileState::On);
+    assert_eq!(tap_tile(&mut d, Tile::Wifi), Some(DrawerEvent::Wifi(false)));
     worker.set_wifi(false);
     assert_eq!(wifi_tile(&mut d, &t, &worker), TileState::On, "the feature still holds it");
     drop(hold);
-    assert_eq!(ops.calls(), ["wifi true", "wifi false", "wifi true"]);
+    assert_eq!(wifi_tile(&mut d, &t, &worker), TileState::On, "the grace after it");
+    assert_eq!(tap_tile(&mut d, Tile::Wifi), Some(DrawerEvent::Wifi(false)));
+    worker.set_wifi(false);
+    assert_eq!(wifi_tile(&mut d, &t, &worker), TileState::Off);
+    assert_eq!(ops.calls(), ["wifi true", "wifi false", "wifi true", "wifi false"]);
 }
 
 #[test]

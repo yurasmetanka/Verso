@@ -854,16 +854,17 @@ Choosing Portrait while the screen is wide, or Landscape while it is tall,
 turns it at once.
 Auto-rotate turns the screen while reading and on Home, Library, Stats and
 Settings. It waits while the Kindle lies flat or while a menu, sheet or
-keyboard is open. Tapping an arrow turns Auto-rotate off. The tile reads
-**Locked** when Auto-rotate is off, and **Auto**, **Portrait** or
-**Landscape** when it is on.
+keyboard is open. Tapping an arrow turns Auto-rotate off. The **Rotate** tile is
+black while Auto-rotate is on.
 
 **Automatic Wi-Fi** (on by default, in **Settings → Wi-Fi & transfer**) keeps
 Wi-Fi off while you read. Wikipedia, Translate, Wi-Fi transfer, updates,
 downloads and a running SSH server turn it on when they need it. It goes off
 again 90 seconds after the last of them is done, and whenever the Kindle
-sleeps. The Wi-Fi tile then reads **Auto**. Tap it to keep Wi-Fi on until the
-Kindle sleeps (the tile reads **On**), and tap it again to go back to Auto.
+sleeps. The **Wi-Fi** tile is black while Wi-Fi is on. Tap it while it is white
+to keep Wi-Fi on until the Kindle sleeps. Tap it while it is black to turn Wi-Fi
+off. If something still needs Wi-Fi, it stays on until 90 seconds after that is
+done.
 
 When you leave Verso, even through a crash, Wi-Fi goes back to how it was
 before, unless that would cut off a running SSH server. Bluetooth stays on, but
