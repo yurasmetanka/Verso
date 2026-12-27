@@ -369,12 +369,12 @@ impl TapZonesPage {
         Self { store, screen }
     }
 
-    /// The picture's size: a page shaped like the screen, 2/9 of the screen's
+    /// The picture's size: a page shaped like the screen, a fifth of the screen's
     /// height (20–32 mm; more, and the rows don't fit 6" screens), and no
     /// wider than `w`.
     fn picture(&self, t: &Theme, w: i32) -> (i32, i32) {
         let s = self.screen;
-        let h = (s.h * 2 / 9).clamp(t.mm(20.0), t.mm(32.0));
+        let h = (s.h / 5).clamp(t.mm(20.0), t.mm(32.0));
         let pw = (h * s.w / s.h.max(1)).min(w);
         (pw, pw * s.h / s.w.max(1))
     }
@@ -421,8 +421,8 @@ impl Page for TapZonesPage {
             Section::new(vec![
                 Row::switch("corner", l10n.t("zones-corner"), s.bookmark_corner)
                     .keywords(l10n.keywords("zones-kw-corner")),
-                Row::switch("reading_mark", l10n.t("zones-reading-mark"), s.reading_mark)
-                    .keywords(l10n.keywords("zones-kw-reading-mark")),
+                Row::switch("reading_mark", l10n.t("zones-word-mark"), s.reading_mark)
+                    .keywords(l10n.keywords("zones-kw-word-mark")),
                 Row::switch("rtl_page_turns", l10n.t("zones-rtl"), s.rtl_page_turns)
                     .note(l10n.t("zones-rtl-note"))
                     .keywords(l10n.keywords("zones-kw-rtl")),

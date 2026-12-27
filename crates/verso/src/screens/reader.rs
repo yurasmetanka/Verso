@@ -2,7 +2,7 @@
 //!
 //! Children: `replies` (engine replies and requests), `paging` (turns, jumps,
 //! links), `gesture` (touches), `screen` (`impl Screen`, `draw`), `marks`
-//! (highlights, notes, bookmarks), `reading_mark` (temporary margin dot),
+//! (highlights, notes, bookmarks), `reading_mark` (the marked word),
 //! `menu_sync` (menu and text sheets), `lookup`, `search`, `offer` (the card
 //! offering KOReader's or the server's newer position), `server_sync`
 //! (progress sync's triggers) and `lifecycle`; `rg -n '^//!'` lists the rest.
@@ -216,7 +216,7 @@ pub struct Reader {
     /// A long-press on a comic page without panels switched to Grid from
     /// this view; the next long-press outside Panels goes back to it.
     grid_return: Option<crate::document::pdf::View>,
-    /// Temporary mid-page reading mark (margin dot), auto-cleared on page turn.
+    /// The word marked where the reader stopped, cleared on a page turn.
     reading_mark: reading_mark::ReadingMarkState,
     /// The bookmark mark changed over the bare page: the next draw updates
     /// just its corner, with the fast black-and-white waveform.

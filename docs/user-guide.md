@@ -663,14 +663,18 @@ Library doesn't list a protected AZW3 at all.
   break. PDFs and comics are drawn as they are and don't change.
 - **Bookmark corner:** tapping the top-right corner adds or removes a bookmark
   on the page. You can turn this off in **Settings → Reading → Tap zones**.
-- **Reading mark:** long-press the left or right page margin beside a line to
-  place a small dot where you stopped reading. Keep holding and drag up or down
-  to move it, or long-press the dot to remove it. The dot stays across sleep
-  and closing the book, and it does not appear in **Notes**. Following a link
-  or jumping to another page keeps it, so you can come back to it. It clears
-  on its own when you turn a page. You can turn this off in **Settings →
-  Reading → Tap zones**. Comics have no reading mark: there, a long-press
-  zooms into a panel, or into a quarter of the page (see **Page view**).
+- **Reading mark:** double-tap a word to mark where you stopped. The word turns
+  black with white letters. Double-tap it again to remove the mark, or
+  double-tap another word to move the mark there. A book has one mark, and it
+  doesn't appear in **Notes**. It stays on its word when you change the text
+  size or rotate the device. It also stays when you close the book, let the
+  device sleep, follow a link or jump to another page. It clears on its own when
+  you turn a page. A highlight under the word isn't changed. While the reading
+  mark is on, a single tap on a word waits about a third of a second for a
+  second tap before it turns the page or opens the menu. Swipes, links, and taps
+  outside the text or between words don't wait for a second one. You can turn
+  the mark off in **Settings → Reading → Tap zones**, and then no tap waits.
+  Comics and PDF pages without text have no reading mark.
 - **Confirm before exiting** (**Settings → Advanced**, off by default): when on,
   Exit asks before leaving, and offers to stop the SSH server if it is running.
   When off, SSH keeps running after you exit.
@@ -1040,9 +1044,7 @@ books reopen instantly.
     words, highlights, notes, links, images and search work on both pages,
     and a selection can run from the left page into the right one. **Page
     numbers** and reading stats count both pages. PDFs and comics aren't
-    affected: they keep their own **Page view**. A reading mark on the right
-    page doesn't follow its line when the layout changes, such as when you
-    rotate the Kindle or switch this off, so it may sit beside other text.
+    affected: they keep their own **Page view**.
 - **Page numbers** (**Settings → Reading → Pages**) chooses whether
   Contents, the Reader Menu, the Notes list, Search results and the Back pill
   show *Screen pages* (default) or *Book pages*. *Book pages* uses the

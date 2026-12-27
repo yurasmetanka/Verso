@@ -85,6 +85,19 @@ int vm_metadata(vm_ctx *ctx, vm_doc *doc, const char *key, char *buf, int size);
 int vm_page_text(vm_ctx *ctx, vm_doc *doc, int page, char **text, size_t *len);
 void vm_free(void *p);
 
+/* A character on a page: its code point, the text line it is on (counted
+ * over the page) and its rectangle in page points. A hyphen that breaks a
+ * word at the end of its line is U+00AD, and the word goes on in the next. */
+typedef struct {
+    int c;
+    int line;
+    float x0, y0, x1, y1;
+} vm_char;
+
+/* The page's characters in reading order, malloc'ed into *chars (NULL when
+ * there are none); free it with vm_free. */
+int vm_page_chars(vm_ctx *ctx, vm_doc *doc, int page, vm_char **chars, size_t *count);
+
 /* Finds needle on the page, ignoring case. Stores up to max quads (8 floats
  * each: upper-left, upper-right, lower-left, lower-right x,y in page points)
  * and, in marks, the number of the hit each quad belongs to (a hit across

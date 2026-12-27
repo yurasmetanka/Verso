@@ -52,7 +52,7 @@ pub struct Settings {
     /// A tap in the top-right corner of a page toggles its bookmark.
     /// Settings → Reading.
     pub bookmark_corner: bool,
-    /// Long-pressing a side margin places the reading mark.
+    /// A double tap on a word places the reading mark.
     /// Settings → Reading → Tap zones.
     pub reading_mark: bool,
     /// Flip page-turn taps, swipes and wipe animation for RTL books.

@@ -84,6 +84,13 @@ impl Headless {
                     touch(&mut events, TouchPhase::Down, p, t);
                     touch(&mut events, TouchPhase::Up, p, t + Duration::from_millis(60));
                 }
+                ScriptStep::DoubleTap(p) => {
+                    for after in [0, 160] {
+                        let t = t + Duration::from_millis(after);
+                        touch(&mut events, TouchPhase::Down, p, t);
+                        touch(&mut events, TouchPhase::Up, p, t + Duration::from_millis(60));
+                    }
+                }
                 ScriptStep::LongPress(p) => {
                     let held_at = Instant::now() - Duration::from_secs(1);
                     touch(&mut events, TouchPhase::Down, p, held_at);

@@ -228,7 +228,26 @@ pub(super) fn selection_checks(engine: &CreEngine, layout: &Layout) {
     let hyphenated = narrow.select(0, &SelectionQuery::Range(words["extraordinary"].1.range.clone())).unwrap().unwrap();
     assert_eq!(hyphenated.text, "extraordinary");
     assert!(hyphenated.rects.len() > 1, "fixture must exercise a visually hyphenated word");
+    // The reading mark's word is all of it from either line, and stays that
+    // word in another layout.
+    let marked = FoundWord { place: WordPlace::Text(hyphenated.range), rects: hyphenated.rects };
+    for rect in &marked.rects {
+        assert_eq!(narrow.word_at(0, 0, rect.center()).unwrap().as_ref(), Some(&marked));
+    }
+    narrow.go_to_page(0);
+    assert_eq!(narrow.word_rects(&marked.place).unwrap(), marked.rects);
     drop(narrow);
+    let mut larger = engine.open(&path, &Layout { font_size: 44, ..layout.clone() }, None).unwrap();
+    let shown = (0..larger.page_count()).find_map(|page| {
+        larger.go_to_page(page);
+        Some(larger.word_rects(&marked.place).unwrap()).filter(|rects| !rects.is_empty())
+    });
+    let shown = shown.expect("the word is on a page");
+    assert_ne!(shown, marked.rects);
+    let page = larger.current_page();
+    let found = larger.select(page, &SelectionQuery::Word(shown[0].center())).unwrap().unwrap();
+    assert_eq!((found.text.as_str(), found.rects), ("extraordinary", shown));
+    drop(larger);
     assert!(doc.select(0, &SelectionQuery::Word(Point::new(590, 790))).unwrap().is_none());
     let (hello_point, hello) = &words["Hello"];
     let (russian_point, russian) = &words["Привет"];

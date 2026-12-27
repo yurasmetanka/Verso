@@ -94,6 +94,7 @@ impl Reader {
                     }
                 }
             }
+            Reply::Word { request, result } => self.word_arrived(request, result, cx),
             Reply::Link { request, result } => self.link_arrived(request, result, cx),
             Reply::Image { request, result } => self.image_arrived(request, result, cx),
             Reply::Panel { request, zoom } => self.panel_arrived(request, zoom, cx),

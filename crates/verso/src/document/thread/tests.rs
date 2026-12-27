@@ -255,7 +255,7 @@ fn pdf_pages_render_by_part() {
     let mut book = Book::Pdf(Box::new(d));
     let pool = PixelPool::new(pixel_bytes(dims, ColorMode::Gray8));
     let page = |book: &mut Book, number, part| {
-        render(book, 1, Some((number, part)), dims, ColorMode::Gray8, &pool, 0, &Painted::default(), None, false)
+        render(book, 1, Some((number, part)), dims, ColorMode::Gray8, &pool, 0, &Painted::default(), None, None, false)
             .unwrap()
     };
     let last = page(&mut book, 2, LAST_PART);

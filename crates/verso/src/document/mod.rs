@@ -356,6 +356,26 @@ pub struct TextRange {
     pub end: Position,
 }
 
+/// Where a word is in the book, for the reading mark: the same in every
+/// layout, view and orientation.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum WordPlace {
+    /// A book's word: its text.
+    Text(TextRange),
+    /// A PDF's word, whose pages never reflow: its page (0-based) and its
+    /// rectangles in hundredths of a point (`[x0, y0, x1, y1]`), one per line.
+    Page { page: usize, boxes: Vec<[i32; 4]> },
+}
+
+/// A word found on the displayed page (`Document::word_at`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundWord {
+    pub place: WordPlace,
+    /// Screen coordinates, one per piece of a word split over lines.
+    pub rects: Vec<crate::geom::Rect>,
+}
+
 /// A page's opening words, for a page bookmark (`CreDocument::page_opening`).
 /// The range runs from where the page starts to the end of `text`; on a page
 /// without text the end and the text are empty.
@@ -830,6 +850,11 @@ pub struct FontFace {
 
 pub trait Document {
     fn select(&mut self, page: usize, query: &SelectionQuery) -> Result<Option<Selection>>;
+    /// The word under the screen point `at` on part `part` of page `page`
+    /// (0 for books); None between words and where there is no text.
+    fn word_at(&mut self, page: usize, part: usize, at: crate::geom::Point) -> Result<Option<FoundWord>>;
+    /// Where `word` is on the page and part shown; empty when it isn't there.
+    fn word_rects(&mut self, word: &WordPlace) -> Result<Vec<crate::geom::Rect>>;
     /// Starts a literal, case-insensitive search from the start of the book.
     fn search_start(&mut self, query: &str) -> Result<()>;
     /// Continues the search for about `budget`, returning only the new hits.

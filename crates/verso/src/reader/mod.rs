@@ -809,6 +809,7 @@ mod tests {
                 painted: vec![],
                 links: vec![],
                 image_rects: vec![],
+                mark: None,
             })
         };
         c.insert(page(1, 10, 0, 1), (10, 0));
@@ -872,6 +873,7 @@ mod tests {
                 painted: vec![],
                 links: vec![],
                 image_rects: vec![],
+                mark: None,
             })
         };
         c.insert(sized(5, 100), (5, 0));

@@ -5,12 +5,19 @@
 use super::draw::bar_data;
 use super::*;
 
+/// How far beside a link a tap still follows it: footnote markers are small.
+const NEAR_LINK_MM: f32 = 2.0;
+
 impl Reader {
     pub(super) fn gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
         if self.adjust_pending {
             // The jump's page hasn't arrived: ignore touches, so none turns
             // the page away or opens the hidden highlight's details. The
             // selection seeds when that page is displayed.
+            return Action::None;
+        }
+        // A tap on a word waits for a second one, which marks the word.
+        if self.second_touch(&g, cx) {
             return Action::None;
         }
         if self.selection.extending {
@@ -65,9 +72,6 @@ impl Reader {
         }
         if self.panel_touch {
             self.panel_touch = !g.ends_touch();
-            return Action::None;
-        }
-        if self.reading_mark_touch(&g, cx) {
             return Action::None;
         }
         // The KOReader card's buttons answer it. A touch elsewhere counts as
@@ -141,13 +145,26 @@ impl Reader {
             }
             _ => None,
         };
+        let corner = |r: &Self, p| {
+            reader::tap_zone(r.screen, p, r.settings.tap_zones, r.bookmark_corner(cx.theme), r.is_rtl())
+                == Zone::Bookmark
+        };
+        let highlights = page_tap.map(|p| self.highlights_at(p)).unwrap_or_default();
+        // Links act at once; anything else a tap on a word does waits.
+        if let Some(p) = page_tap
+            && (corner(self, p)
+                || self.link_at(p, 0).is_none()
+                    && (!highlights.is_empty() || self.link_at(p, cx.theme.mm(NEAR_LINK_MM)).is_none()))
+            && self.wait_for_second_tap(p, cx)
+        {
+            return Action::None;
+        }
         // The bookmark corner comes before links and highlights under it. A
         // tap right after a turn bookmarks the page it turned to.
         if let Gesture::Tap(p) = g
             && matches!(self.overlay, Overlay::None)
             && self.selection.selected.is_none()
-            && reader::tap_zone(self.screen, p, self.settings.tap_zones, self.bookmark_corner(cx.theme), self.is_rtl())
-                == Zone::Bookmark
+            && corner(self, p)
         {
             if self.pending_turn {
                 self.commit_turn(cx);
@@ -161,28 +178,16 @@ impl Reader {
             return Action::None;
         }
         if let Some(p) = page_tap {
-            let ids: Vec<_> = self
-                .shown
-                .as_ref()
-                .filter(|page| self.annotations.paints_current(page.annotation_revision))
-                .map(|page| {
-                    page.annotations
-                        .iter()
-                        .filter(|(_, rects)| rects.iter().any(|r| r.contains(p)))
-                        .filter_map(|(number, _)| self.annotations.highlight(*number))
-                        .collect()
-                })
-                .unwrap_or_default();
-            if !ids.is_empty() {
-                let single = (ids.len() == 1).then_some(ids[0]);
-                self.open_highlights(Some(ids), cx);
+            if !highlights.is_empty() {
+                let single = (highlights.len() == 1).then_some(highlights[0]);
+                self.open_highlights(Some(highlights), cx);
                 if let (Some(i), Overlay::Highlights(view)) = (single, &mut self.overlay) {
                     view.detail(i);
                 }
                 cx.redraw();
                 return Action::None;
             }
-            if self.follow_link(p, cx.theme.mm(2.0)) {
+            if self.follow_link(p, cx.theme.mm(NEAR_LINK_MM)) {
                 return Action::None;
             }
         }
@@ -203,9 +208,7 @@ impl Reader {
         }
         // A long-press on a comic page zooms into its panel (or, in
         // Panels, back out to the previous view); the touch's lift is
-        // spent, so it doesn't turn the page under the new view. On
-        // comics it takes priority over the margin reading mark below:
-        // the margin strip overlaps the art.
+        // spent, so it doesn't turn the page under the new view.
         if let Gesture::LongPress(p) = g
             && matches!(self.overlay, Overlay::None)
             && self.selection.selected.is_none()
@@ -225,16 +228,6 @@ impl Reader {
             self.highlight = None;
             self.open_layout(cx.theme, cx.l10n);
             cx.redraw();
-            return Action::None;
-        }
-        // Long-pressing the left or right margin places/moves/clears the
-        // temporary mid-page reading dot without starting text selection.
-        if let Gesture::LongPress(p) = g
-            && self.settings.reading_mark
-            && matches!(self.overlay, Overlay::None)
-            && self.selection.selected.is_none()
-            && self.margin_long_press(p, cx)
-        {
             return Action::None;
         }
         // A selection handle beside the dictionary card or the passage bar:
@@ -749,6 +742,18 @@ impl Reader {
             }
         }
         Action::None
+    }
+    /// The highlights drawn under `p` on the page shown.
+    fn highlights_at(&self, p: crate::geom::Point) -> Vec<usize> {
+        let page = self.shown.as_ref().filter(|page| self.annotations.paints_current(page.annotation_revision));
+        page.map(|page| {
+            page.annotations
+                .iter()
+                .filter(|(_, rects)| rects.iter().any(|r| r.contains(p)))
+                .filter_map(|(number, _)| self.annotations.highlight(*number))
+                .collect()
+        })
+        .unwrap_or_default()
     }
     /// The footer's hit area: the whole band below the text, full width,
     /// when it holds the bottom bar or the progress line (the bar alone is
