@@ -415,7 +415,7 @@ impl Books {
     /// Flashes only the browsing grid (covering its previous and current bounds)
     /// so the bars and the title row stay steady, and the open browse panel
     /// with what is under it. Folder rows in List have no pictures to clean
-    /// and take `Ui`.
+    /// and take `Ui`, unless they replace some.
     pub(super) fn refresh_grid(&self, cx: &mut EventCx, previous: Rect) {
         let current = self.grid.rect();
         let rect = match (previous.w > 0 && previous.h > 0, current.w > 0 && current.h > 0) {
@@ -437,7 +437,8 @@ impl Books {
             }
             _ => rect,
         };
-        cx.refresh(rect, if self.has_pictures() { RefreshMode::Clean } else { RefreshMode::Ui });
+        let pictures = self.pictures_drawn || self.has_pictures();
+        cx.refresh(rect, if pictures { RefreshMode::Clean } else { RefreshMode::Ui });
     }
     /// Shows another page of the browsing grid: arrows, swipes and the page jump.
     pub(super) fn go_to_page(&mut self, page: usize, cx: &mut EventCx) {
@@ -544,6 +545,8 @@ impl Books {
         self.choices_unsaved = true;
         self.warm_seq = self.warm_seq.wrapping_add(1);
         let previous = self.grid.rect();
+        // Folders and groups keep their own order.
+        let reordered = self.pager.page > 0 || !self.books.is_empty();
         self.pager.page = 0;
         if !self.navigation.folder_pages.is_empty() || !self.navigation.group_pages.is_empty() {
             self.navigation.folder_pages.clear();
@@ -551,7 +554,11 @@ impl Books {
             self.navigation_unsaved = true;
         }
         self.refresh(cx.theme);
-        self.refresh_grid(cx, previous);
+        if reordered {
+            self.refresh_grid(cx, previous);
+        } else {
+            cx.redraw();
+        }
     }
     /// Switches Library and Search to `view`; persistence goes to
     /// `verso-navigation` after the frame presents, like the sort.

@@ -343,6 +343,8 @@ pub struct Books {
     page_changed: bool,
     /// Sort or view changed since they were last sent to the writer; see `persist_navigation`.
     choices_unsaved: bool,
+    /// The grid last drawn showed pictures (`has_pictures`).
+    pictures_drawn: bool,
     navigation_writer: NavigationWriter,
     navigation_error: Option<(std::time::Instant, String)>,
     /// The status bar, on Home and in Library.
@@ -624,6 +626,7 @@ impl Books {
             navigation_unsaved: false,
             page_changed: false,
             choices_unsaved: false,
+            pictures_drawn: false,
             navigation_writer,
             navigation_error: None,
             status: StatusBar::default(),

@@ -352,8 +352,8 @@ button:
 - **Recently added** (the newest files first)
 
 **Show** switches between **Covers** and a **List** with each book's title,
-author, series and progress. A list doesn't flash the screen when you turn
-pages. Sort and Show apply to Search too, and Verso remembers them.
+author, series and progress. Sort and Show apply to Search too, and Verso
+remembers them.
 
 **Folders and files** has the rest:
 

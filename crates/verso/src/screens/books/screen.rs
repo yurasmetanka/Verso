@@ -262,6 +262,7 @@ impl Screen for Books {
             self.draw_head(cx);
         }
         let cells = if self.is_home() { Vec::new() } else { self.grid.cells() };
+        self.pictures_drawn = !self.is_home() && self.has_pictures();
         for (i, cell) in cells {
             if self.list() {
                 self.draw_row(cx, i, cell);

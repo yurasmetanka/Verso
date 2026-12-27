@@ -363,6 +363,7 @@ impl Books {
         }
         sections.push(Section { heading: text("library-browse-files"), tiles });
         self.overlay = Some(Overlay::Browse(BrowsePanel::new(side, self.page_area(t), sections, t)));
+        self.grid.on_gesture(&Gesture::Cancel(Point::default()));
     }
     /// Opens the panel of a held book, folder or group.
     pub(super) fn open_held(

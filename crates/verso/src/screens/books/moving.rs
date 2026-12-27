@@ -219,6 +219,8 @@ impl Books {
         }
         if !changes.is_empty() {
             self.apply_changes(changes, cx);
+        } else {
+            self.place_controls(cx.theme);
         }
         self.library.pause(false);
         cx.refresh(self.screen, RefreshMode::Clean);
@@ -546,6 +548,24 @@ mod tests {
             assert_eq!(b.clash().expect("Tree clashes").message, "“Tree” already exists here.");
             tap(&mut b, Point::new(screen.x + 4, screen.y + 4), cx);
             assert_eq!(cx.toast.as_ref().unwrap().text, "Moved 1 of 4 · 1 skipped · rest left in place");
+        });
+        drop(b);
+        std::fs::remove_dir_all(root)?;
+        Ok(())
+    }
+    #[test]
+    fn a_paste_that_moves_nothing_gives_the_strip_its_place_back() -> anyhow::Result<()> {
+        let (mut b, _store, root, t, screen) = fixture("skip-only")?;
+        let dest = root.join("Library/Destination");
+        std::fs::write(dest.join("B.epub"), b"existing")?;
+        with_cx(&t, screen, |cx| {
+            b.start_move(vec![Target::Book("1".into())], cx);
+            b.navigate(Some(dest.clone()), cx);
+            assert!(b.frame.book.is_none(), "the buttons take the strip's place");
+            b.start_paste(cx);
+            b.continue_paste(Some((ClashChoice::Skip, false)), cx);
+            assert!(b.selection.is_none());
+            assert_eq!(b.frame.book.as_deref(), Some("0"));
         });
         drop(b);
         std::fs::remove_dir_all(root)?;
