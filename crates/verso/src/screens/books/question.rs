@@ -30,8 +30,13 @@ pub(super) struct NamedTitle {
     pub name: String,
 }
 
-/// An answer that does what was asked: its icon and label.
-pub(super) type Answer = (Icon, String);
+/// What a question says.
+pub(super) struct Wording {
+    pub title: NamedTitle,
+    pub text: String,
+    /// The answer that does what is asked: its icon and label.
+    pub answer: (Icon, String),
+}
 
 pub(super) struct Question {
     pub request: ConfirmRequest,
@@ -53,12 +58,11 @@ impl Question {
         side: Side,
         page: Rect,
         request: ConfirmRequest,
-        title: NamedTitle,
-        text: String,
-        (icon, label): Answer,
+        wording: Wording,
         l10n: L10n,
         t: &Theme,
     ) -> Self {
+        let Wording { title, text, answer: (icon, label) } = wording;
         let title_h = t.text.row_title.line + t.mm(TITLE_BELOW_MM);
         let text_h = TEXT_LINES * t.text.detail.line + 2 * t.mm(TEXT_ABOVE_MM);
         let answer_h = t.mm(ANSWER_H_MM);
@@ -173,7 +177,8 @@ pub(super) fn fit_samples(
         let title = NamedTitle { key, name: String::new() };
         let request = ConfirmRequest::Mark(String::new(), Vec::new(), true);
         let answer = (Icon::Check, l10n.t(answer).into_owned());
-        let ask = Question::new(Side::Right, page, request, title, l10n.count(body, 1234), answer, l10n, t);
+        let wording = Wording { title, text: l10n.count(body, 1234), answer };
+        let ask = Question::new(Side::Right, page, request, wording, l10n, t);
         let lines = text.line_starts(&ask.text, t.text.detail.style, ask.text_rect.w).len() as i32;
         samples.push(Parts::new("Question", ask.rect(), []).body(ask.text_rect, lines * t.text.detail.line));
         // The name in the title goes first.

@@ -3,7 +3,7 @@
 //! Finished asks before it marks them all.
 use super::actions::held;
 use super::panels::HeldText;
-use super::question::NamedTitle;
+use super::question::{NamedTitle, Wording};
 use super::*;
 
 /// The books of a held group, or of a series under a heading.
@@ -216,9 +216,9 @@ impl Books {
         } else {
             ("library-unfinish-title", (Icon::Close, l10n.t("library-not-finished").into_owned()))
         };
-        let title = NamedTitle { key, name: name.clone() };
+        let wording = Wording { title: NamedTitle { key, name: name.clone() }, text, answer };
         let request = ConfirmRequest::Mark(name, ids, finished);
-        let question = Question::new(self.hand(), self.page_area(t), request, title, text, answer, l10n, t);
+        let question = Question::new(self.hand(), self.page_area(t), request, wording, l10n, t);
         self.overlay = Some(Overlay::Ask(question));
     }
     /// The question was answered: say so first, then act in

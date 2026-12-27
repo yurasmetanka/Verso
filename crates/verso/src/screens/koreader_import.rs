@@ -566,7 +566,7 @@ mod tests {
         let mut full = fullest_preview();
         let (text, note) = preview_text(Origin::Koreader, &full, l10n);
         assert!(text.starts_with("KOReader progress found for 148 books:\n    118 not started in Verso\n"), "{text}");
-        assert!(text.contains("    23 marked finished, 4 did not finish\n"), "{text}");
+        assert!(text.contains("    23 marked finished, 4 given up\n"), "{text}");
         assert!(text.contains("A long book title 2.epub and 2 more"), "{text}");
         assert!(text.contains("37 books with new highlights: 412 highlights, 58 notes, 20 bookmarks"), "{text}");
         assert!(note.contains("one way"));
