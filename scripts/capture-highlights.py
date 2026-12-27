@@ -13,6 +13,7 @@ OUT = sim.out_dir('highlights')
 
 
 def main():
+    pw6 = sim.Screen(*sim.DEVICES['pw6'])
     books = sim.books(OUT / 'books', 'selection.epub')
     opening = ['--tap', '482,1614', '--tap', '165,500']  # Home → Library → book
     passage = [*opening, '--hold-drag', '200,110,500,190']
@@ -26,18 +27,17 @@ def main():
     for name, steps in scenes.items():
         sim.run(OUT / (name + '.png'), steps, sim.state(OUT / (name + '-state'), books), books, quiet=False)
     state = OUT / 'saved-state'
-    resume = ['--tap', '200,550']
+    resume = ['--tap', '200,300']
     # The saved highlight covers page 1 and the top of page 2, where the book
     # reopens: a centre tap there → Reader Menu → Notes.
-    listing = [*resume, '--tap', '636,848', *sim.Screen(*sim.DEVICES['pw6']).menu_tile('notes')]
-    # Notes list rows (15 mm each) start under the All · Highlights ·
-    # Bookmarks filter: the first is centred at y 548, then 726 and 903.
-    for name, steps in {'restarted': resume, 'list': listing, 'details': [*listing, '--tap', '400,548']}.items():
+    listing = [*resume, '--tap', '636,848', *pw6.menu_tile('notes')]
+    details = [*listing, *pw6.notes_first()]
+    for name, steps in {'restarted': resume, 'list': listing, 'details': details}.items():
         sim.run(OUT / (name + '.png'), steps, state, books, quiet=False)
     # On a copy: jumping would move the book to page 1, all highlighted.
     jump = OUT / 'jump-state'
     shutil.rmtree(jump, ignore_errors=True)
-    sim.run(OUT / 'jump.png', [*listing, '--tap', '400,548', '--tap', '300,1500'], shutil.copytree(state, jump), books,
+    sim.run(OUT / 'jump.png', [*details, *pw6.entry_panel('open')], shutil.copytree(state, jump), books,
             quiet=False)
     # Import only original fixture text. An edited source quotation must stay
     # readable/removable as unresolved; removing a valid import retains its ID.
@@ -53,11 +53,13 @@ def main():
     source = sidecar / 'metadata.epub.lua'
     source.write_text('return {annotations={' + ','.join(entries) + '}}')
     before = source.read_bytes()
-    importing = [*listing, '--tap', '338,230']
+    importing = [*listing, *pw6.page_title(), *pw6.notes_panel('import')]
+    # Under the highlight saved here: the imported one, then the unresolved.
+    second, lost = pw6.tap(400, 640), pw6.tap(400, 860)
     for name, steps in {'preview': importing, 'imported': [*importing, '--tap', '300,1500'],
-                        'imported-note': [*listing, '--tap', '400,726'],
-                        'unresolved': [*listing, '--tap', '400,903'],
-                        'removed-import': [*listing, '--tap', '400,726', '--tap', '900,1500'],
+                        'imported-note': [*listing, *second],
+                        'unresolved': [*listing, *lost],
+                        'removed-import': [*listing, *second, *pw6.entry_panel('remove')],
                         'duplicates-after-removal': importing,
                         # Editing the path hides the old counts; a missing file
                         # reports an import error, never "Retry saving".
@@ -70,6 +72,7 @@ def main():
     result = json.loads(manifest.read_text())
     assert len(result['records']) == 2 and len(result['sources']) == 2
     assert source.read_bytes() == before
+    adjust(state, listing)
     settings = json.loads((state / 'settings.json').read_text())
     settings['orientation'] = 'landscape'
     settings['typography'] = {'size_pt': 16.0}
@@ -78,12 +81,11 @@ def main():
     notes(passage, resume)
     styles()
     style_picker()
-    adjust(state, listing)
     print(OUT)
 
 
 def adjust(state, listing):
-    """Adjusting a saved highlight: the details with Adjust, and the page
+    """Adjusting a saved highlight: its panel with Adjust, and the page
     while adjusting (the selection with handles and the Save bar), portrait
     on the pw6. On a copy of `state`: Adjust hides the paint and jumps."""
     screen = sim.Screen(*sim.DEVICES['pw6'])
@@ -91,15 +93,12 @@ def adjust(state, listing):
     here = OUT / 'adjust-state'
     shutil.rmtree(here, ignore_errors=True)
     shutil.copytree(state, here)
-    settings = sim.read_json(here / 'settings.json')
-    settings['orientation'] = 'portrait'  # the saved state was left landscape
-    sim.write_json(here / 'settings.json', sim.with_language(settings))
-    # The details, from the Notes list, with Adjust beside the styles.
-    details = [*listing, *screen.notes_row(0)]
+    # Its panel on the Notes page, with Adjust over the styles.
+    details = [*listing, *screen.notes_first()]
     sim.run(OUT / 'adjust-details.png', details, here, books, device='pw6', quiet=False)
     # Adjust: the highlight becomes a selection with handles on its start
     # page, the old shading gone, and Save/Cancel along the bottom.
-    sim.run(OUT / 'adjusting.png', [*details, *screen.detail_adjust()], here, books,
+    sim.run(OUT / 'adjusting.png', [*details, *screen.entry_panel('adjust')], here, books,
             device='pw6', quiet=False)
 
 
@@ -128,15 +127,17 @@ def notes(passage, resume):
     run('note-editor', [*add_note, '--text', first], OUT / 'scratch-state', fresh=True)
     state = OUT / 'notes-state'
     run('note-saved', [*add_note, '--text', first, '--edit', 'submit'], state, fresh=True)
-    listing = [*resume, '--tap', '636,848', *sim.Screen(*sim.DEVICES['pw6']).menu_tile('notes')]
-    edit = [*listing, '--tap', '400,548', '--tap', '300,1337', '--edit', 'clear', '--text',
+    pw6 = sim.Screen(*sim.DEVICES['pw6'])
+    listing = [*resume, '--tap', '636,848', *pw6.menu_tile('notes')]
+    editor = [*listing, *pw6.notes_first(), *pw6.entry_panel('note')]
+    edit = [*editor, '--edit', 'clear', '--text',
             'An edited note that is long enough to wrap across more than one line of the note box, with ünïcödé.']
     run('notes-list', listing, state)
-    run('note-details', [*listing, '--tap', '400,548'], state)
+    run('note-details', [*listing, *pw6.notes_first()], state)
     run('note-edit', edit, state)
     run('note-edit-hidden-keyboard', [*edit, '--edit', 'dismiss'], state)
     run('note-edited', [*edit, '--edit', 'submit'], state)
-    run('notes-exported', [*listing, '--tap', '930,230'], state)
+    run('notes-exported', [*listing, *pw6.page_title(), *pw6.notes_panel('export')], state)
     manifest = next((state / 'annotations').glob('book-*.json'))
     ids = json.loads(manifest.read_text())['records']
     assert len(ids) == 1
@@ -154,17 +155,17 @@ def notes(passage, resume):
         created = datetime.strptime(created, '%Y-%m-%d %H:%M:%S UTC').replace(tzinfo=timezone.utc).astimezone().strftime('%Y-%m-%d %H:%M:%S')
     assert re.search(r'\n\*p\. \d+ of \d+ · ' + re.escape(created) + r'\*\n', md), md
     print(exports[0])
-    # Deleting the note keeps the highlight.
-    run('note-deleted', [*listing, '--tap', '400,548', '--tap', '900,1337'], state)
+    # Deleting the note keeps the highlight. Its button is under the keyboard.
+    run('note-deleted', [*editor, '--edit', 'dismiss', *pw6.tap(1100, 1476)], state)
     record = json.loads((state / 'annotations' / (json.loads(manifest.read_text())['records'][0] + '.json')).read_text())
     assert record['note'] is None and len(json.loads(manifest.read_text())['records']) == 1
-    # Landscape: tapping the highlight opens details; the editor and the
+    # Landscape: tapping the highlight opens its panel; the editor and the
     # floating passage bar fit the short screen.
     settings = json.loads((state / 'settings.json').read_text())
     settings['orientation'] = 'landscape'
     sim.write_json(state / 'settings.json', sim.with_language(settings))
-    run('landscape-note-editor', [*resume, '--tap', '500,110', '--tap', '445,913', '--text', 'Landscape note'], state)
-    run('landscape-selection-bar', [*resume, '--hold-drag', '360,270,700,350'], state)
+    run('landscape-note-editor', [*resume, '--tap', '300,150', '--tap', '1586,354', '--text', 'Landscape note'], state)
+    run('landscape-selection-bar', [*resume, '--hold-drag', '360,350,700,430'], state)
 
 
 
@@ -184,8 +185,8 @@ MARKS = [(139, 139, 100, 660, 'underline', 'yellow'), (213, 213, 100, 560, 'stri
 
 def styles():
     """Highlight styles and colours: a page of marks saved with Highlight after
-    setting the remembered style and colour, light and dark, the details
-    sheet and the Notes list filtered by a colour chip."""
+    setting the remembered style and colour, light and dark, a mark's
+    panel and the Notes page with one colour's highlights."""
     for device in ('pw6', 'colorsoft'):
         screen = sim.Screen(*sim.DEVICES[device])
         books = sim.books(OUT / 'styles-books', 'selection.epub')
@@ -212,7 +213,7 @@ def styles():
         sim.run(OUT / f'styles-{device}-details.png', [*screen.open_book(), *screen.tap(600, 583)], state, books,
                 device=device)
         if color:
-            sim.run(OUT / f'styles-{device}-notes-blue.png', [*menu, *screen.notes_chip(2)], state, books,
+            sim.run(OUT / f'styles-{device}-notes-blue.png', [*menu, *screen.page_title(), *screen.notes_panel(2, colors=True)], state, books,
                     device=device)
         settings = sim.read_json(state / 'settings.json')
         if not color:

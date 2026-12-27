@@ -210,6 +210,42 @@ impl BarData<'_> {
         let h = self.hidden();
         h.main_before(end).saturating_sub(h.main_before(self.page + 1))
     }
+    /// The pages left in the contents entry being read, counted as the page's
+    /// own number is: within its section on a page left out of progress. `end`
+    /// is the page after the entry's last; None is the next entry's. None when
+    /// the pages aren't known.
+    pub fn entry_left(&self, end: Option<usize>) -> Option<usize> {
+        if self.pages_stale || self.pages == 0 {
+            return None;
+        }
+        let end = end.unwrap_or_else(|| self.chapter().2);
+        Some(match self.hidden().page_number(self.page) {
+            // What is left out may go on past the entry, as a whole part does.
+            PageNumber::Hidden { index, run } => (run - index).min(end.saturating_sub(self.page + 1)),
+            PageNumber::Main(_) => self.remaining_pages(end),
+        })
+    }
+    /// How many pages contents entry `i` has up to entry `next` (None: to the
+    /// end of the book), and the time to read them where that can be told.
+    /// `raw` counts what is left out of progress too, for an entry that is.
+    pub fn entry_size(&self, i: usize, next: Option<usize>, raw: bool) -> (Option<usize>, Option<String>) {
+        let none = Hidden::none();
+        let hidden = if raw { none } else { self.hidden() };
+        let Some(start) = self.toc.get(i) else { return (None, None) };
+        let pages = (!self.pages_stale && self.pages > 0).then(|| {
+            let end = next.and_then(|n| self.toc.get(n)).map_or(self.pages, |e| e.page);
+            hidden.main_before(end).saturating_sub(hidden.main_before(start.page)).max(1)
+        });
+        let time = || {
+            let text = self.text.filter(|t| t.length > 0)?;
+            let speed = self.speed.filter(|s| *s > 0.0)?;
+            let at = |entry: &TocEntry| text.starts.get(&entry.position.0).copied();
+            let end = next.and_then(|n| self.toc.get(n)).map_or(Some(text.length), at)?;
+            let chars = hidden.main_offset(end).saturating_sub(hidden.main_offset(at(start)?));
+            Some(format::minutes_left((chars as f32 / speed / 60.0).round() as u64, self.speed_estimated, self.l10n))
+        };
+        (pages, time())
+    }
     fn pages_left(&self, end: usize, id: &str) -> String {
         let left = self.remaining_pages(end);
         self.l10n.count(id, left)
@@ -488,6 +524,12 @@ mod tests {
         assert_eq!(items(17), ["15 / 15", "15 / 15", "3 / 3", "0 pages left", "100%"]);
         assert_eq!(items(19), ["[2 / 2]", "[2 / 2]", "[2 / 2]", "0 pages left", "100%"]);
         assert_eq!((at(16).fraction(), at(17).fraction(), at(18).fraction()), (0.3712, 1.0, 1.0));
+        // Contents counts within the notes, but not past the entry when more
+        // than it is left out.
+        assert_eq!([7, 11, 13].map(|page| at(page).entry_left(None)), [Some(2), Some(0), Some(1)]);
+        let part = Hidden::default().with_pages(20, [4..15, 18..20]);
+        let inside = BarData { hidden: Some(&part), ..data(&toc, 7) };
+        assert_eq!((inside.entry_left(None), inside.entry_left(Some(15))), (Some(2), Some(7)));
     }
 
     #[test]

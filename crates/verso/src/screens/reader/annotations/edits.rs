@@ -129,8 +129,7 @@ impl State {
             self.remove_resolved(&[index]);
             self.save();
         } else {
-            let id = a.id.clone();
-            self.collection.remove(&id);
+            self.remove_resolved(&[index]);
             self.save();
             self.resolve_with(generation, send);
         }

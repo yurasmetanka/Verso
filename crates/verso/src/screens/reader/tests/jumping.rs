@@ -514,23 +514,10 @@ fn contents_opened_before_repagination_uses_positions_after_it_finishes() {
     r.cache.insert(test_page(2, 1), (0, 0));
     let old_toc: Arc<[TocEntry]> =
         [TocEntry { title: "Chapter".into(), level: 1, page: 1, position: Position("chapter".into()), y: None }].into();
-    let numbering = r.page_numbering();
-    r.overlay = Overlay::Contents(Box::new(Contents::new(
-        &theme,
-        r.screen,
-        old_toc,
-        numbering,
-        None,
-        None,
-        0,
-        r.pages,
-        false,
-        None,
-        None,
-        L10n::default(),
-    )));
+    r.toc = old_toc;
+    r.open_contents(&theme, Instant::now());
     r.layout = LayoutState::Idle { trying: false }; // The new layout has finished since opening Contents.
-    let p = crate::geom::Point::new(300, theme.top_bar + theme.mm(2.0) + theme.row / 2);
+    let p = crate::geom::Point::new(300, theme.mm(13.9) + theme.mm(5.0));
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Down(p), cx);
         r.on_gesture(Gesture::Tap(p), cx);
@@ -558,14 +545,14 @@ fn contents_opened_while_book_is_opening_populates_when_contents_arrive() {
         ..Default::default()
     }));
     r.hidden_sections(vec![crate::store::HiddenSection { position: "appendix".into(), level: 1 }]);
-    r.open_contents(&theme);
+    r.open_contents(&theme, Instant::now());
     let Overlay::Contents(contents) = &r.overlay else { panic!("Contents closed") };
     assert!(contents.shows_loading());
     let toc = vec![
         TocEntry { title: "Chapter 1".into(), level: 1, page: 2, position: Position("ch1".into()), y: None },
         TocEntry { title: "Appendix".into(), level: 1, page: 8, position: Position("appendix".into()), y: None },
     ];
-    let p = crate::geom::Point::new(300, theme.top_bar + theme.mm(2.0) + theme.row / 2);
+    let p = crate::geom::Point::new(300, theme.mm(13.9) + theme.mm(5.0));
     test_cx(&theme, |cx| {
         r.receive(
             Reply::Opened {
@@ -594,11 +581,9 @@ fn contents_opened_while_book_is_opening_populates_when_contents_arrive() {
         assert_eq!(r.bars.hidden.label(4, 10), "5 / 8", "the appendix is left out again");
         assert_eq!(r.hidden_sections.len(), 1, "and kept for the book");
         // Pages are still stale until the first page of the new layout arrives.
-        let Overlay::Contents(contents) = &r.overlay else { panic!("Contents closed") };
-        assert_eq!(contents.position(), "");
+        assert_eq!(r.way_back(), None);
         r.receive(Reply::Page(test_page(r.cache.generation, 0)), cx);
-        let Overlay::Contents(contents) = &r.overlay else { panic!("Contents closed") };
-        assert_eq!(contents.position(), "p. 1 / 8");
+        assert_eq!(r.way_back().as_deref(), Some("1"));
         while commands.try_recv().is_ok() {}
         r.on_gesture(Gesture::Down(p), cx);
         r.on_gesture(Gesture::Tap(p), cx);

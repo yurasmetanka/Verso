@@ -18,7 +18,8 @@ impl State {
         self.bookmark_request = None;
         self.resolving = true;
         self.revision += 1;
-        self.resolved.clear();
+        self.keep_places();
+        self.placed_in = generation;
         send(Command::Resolve {
             generation,
             revision: self.revision,
@@ -59,16 +60,6 @@ impl State {
     pub fn checking(&self) -> bool {
         !self.ready || self.resolving
     }
-    /// Entry `index`'s start text offset for generated page labels: its
-    /// resolution's own when it has one, else the text map's batch by its
-    /// start position.
-    pub fn offset_of(&self, index: usize) -> Option<u64> {
-        self.resolved
-            .iter()
-            .find(|e| e.index == index)
-            .and_then(|e| e.offset)
-            .or_else(|| self.collection.records.get(index).and_then(|a| self.offsets.get(&a.range.start.0).copied()))
-    }
     /// The page of each saved entry in the current layout, by saved index;
     /// None while locating and for unresolved entries.
     pub fn pages(&self) -> Vec<Option<usize>> {
@@ -101,13 +92,56 @@ impl State {
     pub(in crate::screens::reader) fn adjust_index(&self, id: &str) -> Option<usize> {
         self.collection.records.iter().position(|a| a.id == id)
     }
-    /// Entry indices in reading order; unresolved entries (and all entries,
-    /// until a resolution completes) follow in saved order.
-    pub fn ordered(&self) -> Vec<usize> {
-        if self.resolved.len() == self.collection.records.len() {
-            self.resolved.iter().map(|e| e.index).collect()
-        } else {
-            (0..self.collection.records.len()).collect()
+    /// The places known until now stay for the list, whose rows keep their
+    /// order and, in the same layout, their numbers while entries are checked
+    /// again.
+    fn keep_places(&mut self) {
+        if !self.resolved.is_empty() {
+            self.before = std::mem::take(&mut self.resolved);
+            self.before_in = self.placed_in;
         }
+    }
+    /// What is known of each saved entry's place, by saved index.
+    pub fn located(&self) -> Vec<Located> {
+        let records = &self.collection.records;
+        let offset = |a: &Annotation| self.offsets.get(&a.range.start.0).copied();
+        let mut located: Vec<Located> =
+            records.iter().map(|a| Located { page: None, offset: offset(a), known: false }).collect();
+        let (places, known, here) = if self.resolving {
+            (&self.before, false, self.before_in == self.placed_in)
+        } else {
+            (&self.resolved, true, true)
+        };
+        for e in places {
+            let Some(place) = located.get_mut(e.index) else { continue };
+            place.offset = e.offset.or(place.offset);
+            // A page number is one layout's.
+            place.page = e.page.filter(|_| here);
+            place.known = known || place.page.is_some();
+        }
+        located
+    }
+    /// Entry indices in reading order, with unresolved entries last. While
+    /// they are checked: in the order they had, a new one by its place in the
+    /// text; and in saved order where nothing is known yet.
+    pub fn ordered(&self) -> Vec<usize> {
+        let count = self.collection.records.len();
+        if self.resolved.len() == count {
+            return self.resolved.iter().map(|e| e.index).collect();
+        }
+        let offsets: Vec<Option<u64>> = self.located().iter().map(|e| e.offset).collect();
+        let mut order: Vec<usize> = self.before.iter().map(|e| e.index).filter(|&i| i < count).collect();
+        if order.is_empty() {
+            let mut order: Vec<usize> = (0..count).collect();
+            order.sort_by_key(|&i| offsets[i].unwrap_or(u64::MAX));
+            return order;
+        }
+        let kept: std::collections::HashSet<usize> = order.iter().copied().collect();
+        for i in (0..count).filter(|i| !kept.contains(i)) {
+            let after = |&k: &usize| offsets[i].is_some_and(|at| offsets[k].is_some_and(|other| other > at));
+            let at = order.iter().position(after).unwrap_or(order.len());
+            order.insert(at, i);
+        }
+        order
     }
 }

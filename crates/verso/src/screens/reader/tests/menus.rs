@@ -140,23 +140,10 @@ fn page_buttons_turn_pages_in_plain_reading_and_page_open_lists() {
             y: None,
         })
         .collect();
-    let numbering = r.page_numbering();
-    r.overlay = Overlay::Contents(Box::new(Contents::new(
-        &theme,
-        r.screen,
-        toc.into(),
-        numbering,
-        None,
-        None,
-        0,
-        r.pages,
-        false,
-        None,
-        None,
-        L10n::default(),
-    )));
+    r.toc = toc.into();
+    r.open_contents(&theme, Instant::now());
     let contents_page = |r: &Reader| match &r.overlay {
-        Overlay::Contents(contents) => contents.visual_state().2.0,
+        Overlay::Contents(contents) => contents.shell().header.page,
         _ => panic!("Contents closed"),
     };
     test_cx(&theme, |cx| {
@@ -591,10 +578,9 @@ fn settings_saved_over_the_book_apply_without_reopening_it() -> anyhow::Result<(
             crate::document::PageMapEntry { page: 20, label: "340".into() },
         ],
     };
-    r.open_contents(&theme);
+    r.open_contents(&theme, Instant::now());
     let Overlay::Contents(contents) = &r.overlay else { unreachable!() };
-    assert_eq!(contents.position(), "p. 8 / 25");
-    assert_eq!(contents.row_values(), vec![Some("1"), Some("8")]);
+    assert_eq!((contents.labels(), r.way_back().as_deref()), (vec![Some("1"), Some("8")], Some("8")));
     settings.typography.size_pt = 18.0;
     settings.page_layout.bottom.on = true;
     settings.page_numbers = Some(crate::page_layout::PageNumbers::Book);
@@ -617,8 +603,7 @@ fn settings_saved_over_the_book_apply_without_reopening_it() -> anyhow::Result<(
     assert!(r.settings.page_layout.bottom.on);
     assert_eq!(r.settings.page_numbers(), crate::page_layout::PageNumbers::Book);
     let Overlay::Contents(contents) = &r.overlay else { unreachable!() };
-    assert_eq!(contents.position(), "p. 12 / 340");
-    assert_eq!(contents.row_values(), vec![None, Some("12")]);
+    assert_eq!((contents.labels(), r.way_back().as_deref()), (vec![None, Some("12")], Some("12")));
     assert!(r.layout.due().is_some());
     // Changing Page numbers also refreshes an open Highlights overlay on return.
     r.annotations.ready = true;
@@ -640,14 +625,14 @@ fn settings_saved_over_the_book_apply_without_reopening_it() -> anyhow::Result<(
     r.annotations.resolved = vec![crate::document::thread::Resolved { index: 0, page: Some(7), last: 7, offset: None }];
     test_cx(&theme, |cx| r.open_highlights(None, cx));
     let Overlay::Highlights(view) = &r.overlay else { unreachable!() };
-    assert_eq!(view.row_subs(), vec![Some("Chapter 1 · p. 12")]);
+    assert_eq!(view.page_labels(), [Some("12")]);
     settings.page_numbers = Some(crate::page_layout::PageNumbers::Screen);
     r.store.save_settings(&settings)?;
     test_cx(&theme, |cx| r.on_return(cx));
     let Overlay::Highlights(view) = &r.overlay else { unreachable!() };
-    assert_eq!(view.row_subs(), vec![Some("Chapter 1 · p. 8 (book 12)")]);
+    assert_eq!(view.page_labels(), [Some("8")]);
     // A relayout's Reply::Opened refreshes an open Highlights list so stale
-    // page numbers switch to "Locating…" while annotations re-resolve.
+    // page numbers go while annotations re-resolve.
     let mut opened_redraw = false;
     r.receive(
         Reply::Opened {
@@ -680,7 +665,9 @@ fn settings_saved_over_the_book_apply_without_reopening_it() -> anyhow::Result<(
     );
     assert!(opened_redraw);
     let Overlay::Highlights(view) = &r.overlay else { unreachable!() };
-    assert_eq!(view.row_subs(), vec![Some("Chapter 1 · Locating…")]);
+    assert_eq!(view.page_labels(), [None]);
+    use crate::screens::book_page::Place;
+    assert_eq!(view.places(), [Place::Page, Place::Notes, Place::Search], "the book has no contents after all");
     // The new refresh interval applies to the next turns.
     let start = Instant::now();
     let modes: Vec<_> =

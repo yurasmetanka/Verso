@@ -45,7 +45,11 @@ impl Screen for Reader {
     /// The bars keep the reading of the reader's last own redraw (see
     /// `draw`); only the Reader Menu and the Layout overlay show it live.
     fn shows_live_battery(&self) -> bool {
-        matches!(self.overlay, Overlay::Menu(_) | Overlay::Layout(_))
+        match &self.overlay {
+            Overlay::Menu(_) | Overlay::Layout(_) | Overlay::Contents(_) => true,
+            Overlay::Highlights(view) => view.on_list(),
+            _ => false,
+        }
     }
 
     fn shows_light(&self) -> bool {
@@ -58,6 +62,8 @@ impl Screen for Reader {
     fn allows_top_drawer(&self) -> bool {
         match &self.overlay {
             Overlay::Menu(menu) => !menu.bar.progress.is_dragging(),
+            Overlay::Contents(_) => true,
+            Overlay::Highlights(view) => view.on_list(),
             _ => self.plain_reading(),
         }
     }
@@ -68,8 +74,11 @@ impl Screen for Reader {
         // Settings opens from the drawer: a pending text or layout save would
         // otherwise be written over what it changes. A failure shows in the pill.
         let _ = self.flush_text_settings();
-        if matches!(self.overlay, Overlay::Menu(_)) {
-            self.overlay = Overlay::None;
+        match &mut self.overlay {
+            Overlay::Menu(_) => self.overlay = Overlay::None,
+            Overlay::Contents(contents) => contents.close_panel(),
+            Overlay::Highlights(view) => view.close_panel(),
+            _ => {}
         }
     }
 
@@ -110,7 +119,12 @@ impl Screen for Reader {
         }
         // These views paint the whole canvas. Keep the pill hit areas and
         // shared notices up to date even when the page is hidden.
-        if !matches!(self.overlay, Overlay::Contents(_) | Overlay::Search(_) | Overlay::Highlights(_)) {
+        let covered = match &self.overlay {
+            Overlay::Contents(_) | Overlay::Search(_) => true,
+            Overlay::Highlights(view) => !view.shows_page(),
+            _ => false,
+        };
+        if !covered {
             self.draw_page(cx);
         }
         self.back_rect = Rect::default();
@@ -130,6 +144,8 @@ impl Screen for Reader {
         }
         let shown_off = self.shown_offset();
         let shown_num = self.shown.as_ref().map(|p| p.number);
+        let way_back =
+            if matches!(self.overlay, Overlay::Contents(_) | Overlay::Highlights(_)) { self.way_back() } else { None };
         match &mut self.overlay {
             Overlay::None => {}
             Overlay::Menu(menu) => {
@@ -183,7 +199,20 @@ impl Screen for Reader {
             Overlay::PageView(sheet) => sheet.draw(cx),
             Overlay::Layout(_) => {}
             Overlay::Fonts(fonts) => fonts.draw(cx),
-            Overlay::Contents(contents) => contents.draw(cx),
+            Overlay::Contents(contents) => {
+                let data = bar_data(
+                    &self.toc,
+                    &self.metadata,
+                    &self.page_map,
+                    self.shown.as_deref(),
+                    self.target,
+                    self.pages,
+                    &self.bars,
+                    stable_pages(&self.bars, self.settings.page_chars(), self.pdf.is_some()),
+                    cx.l10n,
+                );
+                contents.draw(cx, &data, way_back.as_deref());
+            }
             Overlay::Lookup(lookup) => lookup.draw(cx),
             Overlay::SelectionActions(actions) => actions.draw(cx),
             Overlay::Search(view) => {
@@ -192,7 +221,7 @@ impl Screen for Reader {
             }
             Overlay::Highlights(view) => {
                 let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                view.draw(cx, &self.annotations, numbering, self.layout.busy());
+                view.draw(cx, &self.annotations, numbering, self.layout.busy(), way_back.as_deref());
             }
             Overlay::Footnote(note) => note.draw(cx),
             Overlay::RemoveBookmark(confirm) => confirm.draw(cx),
@@ -301,6 +330,8 @@ impl Screen for Reader {
     fn deadline(&self) -> Option<Instant> {
         let step = match &self.overlay {
             Overlay::Menu(menu) => Some(menu.deadline()),
+            Overlay::Contents(contents) => Some(contents.deadline()),
+            Overlay::Highlights(view) => view.deadline(),
             Overlay::Text(s) => s.deadline(),
             Overlay::PageView(s) => s.deadline(),
             Overlay::Layout(view) => view.deadline(),
@@ -346,6 +377,14 @@ impl Screen for Reader {
             if let Some(MenuEvent::Light(step)) = held {
                 action = Action::StepLight(step);
             }
+        }
+        let clock = match &mut self.overlay {
+            Overlay::Contents(contents) => contents.on_tick(cx.now),
+            Overlay::Highlights(view) => view.on_tick(cx.now),
+            _ => false,
+        };
+        if clock {
+            cx.redraw();
         }
         if let Overlay::Text(s) = &mut self.overlay {
             let typography = self.settings.typography.clone();
@@ -446,7 +485,7 @@ impl Screen for Reader {
             self.sync_annotated();
             if let Overlay::Highlights(view) = &mut self.overlay {
                 let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                view.refresh_keep(&self.annotations, numbering);
+                view.refresh(&self.annotations, numbering);
             }
             self.redraw_for_annotations(bookmarked, cx);
         }

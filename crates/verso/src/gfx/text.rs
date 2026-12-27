@@ -560,57 +560,6 @@ impl TextRenderer {
         longest
     }
 
-    /// Split at shaped line boundaries, including empty paragraph lines.
-    /// Shape at most 16 KiB at once, keeping long dictionary entries bounded.
-    /// A piece's last, partial page is shaped again with the next piece, so
-    /// the cut between pieces doesn't end a page early.
-    pub fn pages(&mut self, source: &str, style: TextStyle, width: i32, height: i32) -> Vec<String> {
-        let lines = (height as f32 / style.line_height()).floor().max(1.0) as usize;
-        let mut pages = Vec::new();
-        let mut remaining = source;
-        while !remaining.is_empty() {
-            let mut end = remaining.len().min(16384);
-            while !remaining.is_char_boundary(end) {
-                end -= 1;
-            }
-            if end < remaining.len()
-                && let Some(space) = remaining[..end].rfind(char::is_whitespace)
-                && space > end / 2
-            {
-                end = space + remaining[space..].chars().next().unwrap().len_utf8();
-                // One CRLF is one break: never cut between its two bytes.
-                if remaining[..end].ends_with('\r') && remaining[end..].starts_with('\n') {
-                    end += 1;
-                }
-            }
-            let text = &remaining[..end];
-            let buffer = self.shape(text, style, Some(width.max(1) as f32), 0, HAlign::Left);
-            let offsets = paragraph_offsets(text);
-            let mut start = 0;
-            for (i, run) in buffer.layout_runs().enumerate() {
-                if i > 0 && i % lines == 0 {
-                    let boundary = offsets[run.line_i] + run.glyphs.iter().map(|g| g.start).min().unwrap_or(0);
-                    if boundary > start {
-                        pages.push(text[start..boundary].to_owned());
-                        start = boundary;
-                    }
-                }
-            }
-            if end < remaining.len() && start > 0 {
-                remaining = &remaining[start..];
-                continue;
-            }
-            if start < text.len() {
-                pages.push(text[start..].to_owned());
-            }
-            remaining = &remaining[end..];
-        }
-        if pages.is_empty() {
-            pages.push(String::new());
-        }
-        pages
-    }
-
     /// Byte offsets where each wrapped line of `text` starts (at least `[0]`).
     /// Hard paragraph breaks start a new line too.
     pub fn line_starts(&mut self, text: &str, style: TextStyle, width: i32) -> Vec<usize> {
@@ -1346,40 +1295,10 @@ mod tests {
     }
 
     #[test]
-    fn paged_text_preserves_every_byte_and_fits_without_ellipses() {
-        let mut renderer = TextRenderer::new();
-        for text in [
-            "Paragraph one has some words.\n\nParagraph two.\n\n".repeat(1200),
-            "Длинное определение с переносами строк.\n\n".repeat(300),
-            "word ".repeat(20000),
-            "verylongunbrokenword".repeat(100),
-            "עברית العربية café e\u{301} שלום\n".repeat(20),
-        ] {
-            let pages = renderer.pages(&text, STYLE, 300, 250);
-            assert_eq!(pages.concat(), text);
-            assert!(pages.len() > 1);
-            if text.starts_with("word ") {
-                // Only the last page is short, not the ones ending a 16 KiB piece.
-                let full = renderer.measure(pages[0].trim_end(), STYLE, Some(300.0)).1;
-                for page in &pages[..pages.len() - 1] {
-                    assert_eq!(renderer.measure(page.trim_end(), STYLE, Some(300.0)).1, full);
-                }
-            }
-            for page in pages {
-                let height = renderer.measure(page.trim_end(), STYLE, Some(300.0)).1;
-                assert!(height <= 250.0, "page exceeds its area: {height}: {page:?}");
-            }
-        }
-    }
-
-    #[test]
     fn hard_break_offsets_match_shaped_paragraphs() {
         let mut renderer = TextRenderer::new();
         for (source, starts) in [("a\rb", vec![0, 2]), ("a\n\rb", vec![0, 3]), ("a\r\nb", vec![0, 3])] {
             assert_eq!(renderer.line_starts(source, STYLE, 300), starts, "{source:?}");
-            let pages = renderer.pages(source, STYLE, 300, 50);
-            assert_eq!(pages.concat(), source, "{source:?}");
-            assert!(pages.len() > 1, "hard breaks should paginate: {source:?}");
         }
     }
 

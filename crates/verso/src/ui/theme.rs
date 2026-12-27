@@ -122,6 +122,8 @@ pub struct TextStyles {
     pub bar_title: LineStyle,
     /// 7.7 pt SemiBold: the current-book strip.
     pub strip_title: LineStyle,
+    /// 9.1 pt Literata: a passage of the book in Notes.
+    pub quote: LineStyle,
     /// 7.7 pt.
     pub author: LineStyle,
     /// 7.2 pt: choice buttons.
@@ -235,6 +237,7 @@ impl Theme {
                 row_title: semibold(8.6, 11.5),
                 bar_title: semibold(8.2, 10.6),
                 strip_title: semibold(7.7, 10.1),
+                quote: text(9.1, 13.9, Weight::Regular, Family::Serif),
                 author: regular(7.7, 10.6),
                 option: regular(7.2, 9.1),
                 detail: regular(7.0, 9.6),

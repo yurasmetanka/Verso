@@ -5,6 +5,8 @@
 //! `contrast_changed`, `apply_contrast`, `send_contrast`, `draw_pages_again`,
 //! `contrast`, `hinting`, `relayout`, `flush_text_settings`, `sync_settings`.
 use super::*;
+use crate::screens::book_page::{self, Place};
+use crate::screens::contents;
 
 impl Reader {
     /// Generated pages for this book: its text length at the configured
@@ -48,7 +50,9 @@ impl Reader {
     pub(super) fn notes_numbering(&self) -> PageNumbering<'_> {
         notes_numbering(&self.page_map, self.settings.page_numbers(), self.stable_pages())
     }
-    pub(super) fn open_contents(&mut self, theme: &Theme) {
+    /// Opens Contents: as the reader left it for Notes, or at the current
+    /// chapter.
+    pub(super) fn open_contents(&mut self, theme: &Theme, now: Instant) {
         let hide_notes =
             self.bars.text.as_ref().is_some_and(|t| t.has_non_linear_flows).then(|| self.effective_hide_notes());
         // PDFs have no text offsets to leave an entry out by.
@@ -57,34 +61,90 @@ impl Reader {
                 self.hidden_sections.iter().map(|s| (s.position.as_str(), s.level)).collect();
             self.toc.iter().map(|e| hidden.contains(&(e.position.0.as_str(), e.level))).collect()
         });
-        let mut contents = Contents::new(
-            theme,
-            self.screen,
-            Arc::clone(&self.toc),
-            self.page_numbering(),
-            self.bars.text.as_deref(),
-            self.shown_offset(),
-            self.target,
-            self.pages,
-            self.bars.pages_stale,
+        let book = contents::Book {
+            toc: Arc::clone(&self.toc),
+            numbering: self.page_numbering(),
+            text: self.bars.text.as_deref(),
+            current: self.target,
+            pages: self.pages,
+            pending: self.contents_pending,
             hide_notes,
             left_out,
-            self.store.l10n(),
-        );
-        contents.set_pending(self.contents_pending);
+            rtl: self.book_rtl(),
+        };
+        let mut contents = Contents::new(theme, self.screen, self.page_setup(now), book, self.store.l10n());
+        if let Some(kept) = self.kept_contents.take() {
+            contents.restore(&kept);
+        }
         self.overlay = Overlay::Contents(Box::new(contents));
+    }
+    /// Opens Contents again, for a table or a book that changed under it.
+    pub(super) fn reopen_contents(&mut self, theme: &Theme, now: Instant) {
+        if let Overlay::Contents(contents) = &self.overlay {
+            self.kept_contents = Some(contents.kept()).filter(contents::Kept::touched);
+            self.open_contents(theme, now);
+        }
+    }
+    /// The buttons of the bar on Contents and Notes.
+    pub(super) fn bar_places(&self) -> Vec<Place> {
+        let kind = self.kind();
+        // Until the table is there, a book of text or a PDF may have one.
+        let coming = kind != BookKind::Comic && (self.contents_pending || self.pages == 0);
+        book_page::places(kind, !self.toc.is_empty() || coming)
+    }
+    /// The bars and panel side of Contents and Notes.
+    pub(super) fn page_setup(&self, now: Instant) -> book_page::Setup {
+        book_page::Setup {
+            places: self.bar_places(),
+            twelve_hours: crate::screens::nav::twelve_hours(&self.settings.page_layout),
+            hand: self.hand(),
+            side: self.last_side(),
+            now,
+        }
+    }
+    /// The number of the page being read, for the way back to it. None while
+    /// it isn't known.
+    pub(super) fn way_back(&self) -> Option<String> {
+        let numbering = self.page_numbering();
+        if self.bars.pages_stale && !numbering.uses_generated() {
+            return None;
+        }
+        let label = numbering.position_label(self.target, self.shown_offset(), self.pages)?;
+        Some(book_page::page_number(&label))
+    }
+    /// A button of the book's bottom bar, on Contents or Notes.
+    pub(super) fn go_to_place(&mut self, place: Place, cx: &mut EventCx) {
+        match std::mem::replace(&mut self.overlay, Overlay::None) {
+            // The open page's own button: only a subset has a full list to go to.
+            open @ Overlay::Contents(_) if place == Place::Contents => return self.overlay = open,
+            Overlay::Highlights(view) if place == Place::Notes && !view.is_subset() => {
+                return self.overlay = Overlay::Highlights(view);
+            }
+            Overlay::Contents(contents) => self.kept_contents = Some(contents.kept()),
+            Overlay::Highlights(view) => self.kept_notes = view.kept(),
+            _ => {}
+        }
+        match place {
+            Place::Page => self.overlay = Overlay::None,
+            Place::Contents => self.open_contents(cx.theme, cx.now),
+            Place::Notes => self.open_highlights(None, cx),
+            Place::Search => self.open_search(None, cx),
+        }
     }
     /// The side of the hand holding the device, where the menu opens.
     pub(super) fn hand(&self) -> Side {
         Side::of_hand(self.settings.tap_zones)
     }
-    /// Where a swipe from `from` opens the menu: the hand's side, or the other
-    /// one from its outer third.
+    /// The side a panel was last on.
+    pub(super) fn last_side(&self) -> Side {
+        self.menu_side.unwrap_or_else(|| self.hand())
+    }
+    /// Where a swipe from `from` opens the menu (`Side::for_swipe`).
     pub(super) fn swipe_side(&self, from: crate::geom::Point) -> Side {
         self.hand().for_swipe(from, self.screen)
     }
     pub(super) fn menu(&mut self, side: Side, cx: &EventCx) {
-        self.menu_side = side;
+        self.menu_side = Some(side);
         self.overlay = Overlay::Menu(Box::new(ReaderMenu::new(
             cx.theme,
             self.screen,
@@ -346,22 +406,14 @@ impl Reader {
         let page_chars_changed = self.settings.page_chars() != saved.page_chars();
         self.settings.page_chars = saved.page_chars;
         if page_numbers_changed || page_chars_changed {
-            let shown_off = self.shown_offset();
             match &mut self.overlay {
                 Overlay::Contents(contents) => {
                     let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                    contents.refresh_labels(
-                        numbering,
-                        self.bars.text.as_deref(),
-                        shown_off,
-                        self.target,
-                        self.pages,
-                        self.bars.pages_stale,
-                    );
+                    contents.refresh_labels(numbering, self.bars.text.as_deref());
                 }
                 Overlay::Highlights(view) => {
                     let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                    view.refresh_keep(&self.annotations, numbering);
+                    view.refresh(&self.annotations, numbering);
                 }
                 _ => {}
             }

@@ -2,6 +2,7 @@
 //! contrast and the page turn animation.
 
 use super::*;
+use crate::screens::book_page::Place;
 use crate::store::TapZones;
 use crate::ui::widgets::side_panel::SidePanel;
 
@@ -82,21 +83,24 @@ fn full_screen_lists_skip_the_page_but_keep_save_errors_and_reset_pill_targets()
         assert_eq!(hints, error_hints);
         assert!(r.bars.ticks.is_none(), "the hidden page bars should not be drawn");
         r.save_error = None;
-        let back = crate::geom::Point::new(theme.margin + theme.target / 2, theme.top_bar / 2);
+        // Search has its back arrow at the top, Contents and Notes the bar's
+        // first button.
+        let back = match &r.overlay {
+            Overlay::Contents(c) => c.shell().button(Place::Page).unwrap().center(),
+            Overlay::Highlights(view) => view.shell().button(Place::Page).unwrap().center(),
+            _ => crate::geom::Point::new(theme.margin + theme.target / 2, theme.top_bar / 2),
+        };
         tap_at(r, &theme, back);
-        // Contents returns to the menu. Search and Notes close to the book.
+        assert!(matches!(r.overlay, Overlay::None));
         draw(r);
-        assert!(r.bars.ticks.is_some(), "draw the page again, including under the menu");
+        assert!(r.bars.ticks.is_some(), "draw the page again");
     };
-    r.open_contents(&theme);
+    r.open_contents(&theme, Instant::now());
     check_list(&mut r);
-    assert!(matches!(r.overlay, Overlay::Menu(_)));
     test_cx(&theme, |cx| r.open_search(Some("word"), cx));
     check_list(&mut r);
-    assert!(matches!(r.overlay, Overlay::None));
     test_cx(&theme, |cx| r.open_highlights(None, cx));
     check_list(&mut r);
-    assert!(matches!(r.overlay, Overlay::None));
     let center = r.screen.center();
     tap_at(&mut r, &theme, center);
     assert!(matches!(r.overlay, Overlay::Menu(_)));
@@ -315,7 +319,7 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
         *cx.needs_redraw = false;
     }
     // It opens on the side of the hand, or on the other one from its outer
-    // third. Coming back to it from Contents keeps the side.
+    // third. Contents and Notes keep to that side.
     for (zones, x, side) in [
         (TapZones::Standard, 423, Side::Left),
         (TapZones::Standard, 424, Side::Right),
@@ -328,12 +332,11 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
         r.settings.tap_zones = zones;
         let from = Point::new(x, 900);
         r.on_gesture(Gesture::Swipe { dir: Direction::Up, from, to: Point::new(x, 500) }, &mut cx);
-        r.open_contents(&theme);
-        let back = Point::new(theme.margin + theme.target / 2, theme.top_bar / 2);
-        r.on_gesture(Gesture::Down(back), &mut cx);
-        r.on_gesture(Gesture::Tap(back), &mut cx);
         let Overlay::Menu(menu) = &r.overlay else { panic!("menu did not open") };
         assert_eq!(menu.side(), side, "{zones:?} from {x}");
+        r.open_contents(&theme, Instant::now());
+        let Overlay::Contents(contents) = &r.overlay else { panic!("Contents did not open") };
+        assert_eq!(contents.side(), side, "{zones:?} from {x}");
         r.overlay = Overlay::None;
     }
     r.settings.tap_zones = TapZones::Standard;
@@ -1023,7 +1026,6 @@ fn overlay_moves_redraw_only_when_pressed_state_changes() {
     let theme = Theme::for_dpi(150);
     // A sheet's close button: at its top-right corner, mm(62) from the bottom.
     let close_p = Point::new(600 - theme.margin - theme.mm(2.0), 800 - theme.mm(62.0) + theme.mm(6.5));
-    let back_p = Point::new(theme.margin + theme.target / 2 - theme.mm(2.0), theme.top_bar / 2);
     let check = |r: &mut Reader, p: Point, name: &str| {
         let redraws = |r: &mut Reader, g: Gesture| {
             refreshes(&theme, |cx| {
@@ -1039,7 +1041,9 @@ fn overlay_moves_redraw_only_when_pressed_state_changes() {
 
     let (mut r, _) = test_reader("overlay-move-highlights");
     test_cx(&theme, |cx| r.open_highlights(None, cx));
-    check(&mut r, back_p, "Highlights");
+    let Overlay::Highlights(view) = &r.overlay else { unreachable!() };
+    let back = view.shell().button(Place::Page).unwrap().center();
+    check(&mut r, back, "Notes");
 
     let (mut r, _) = test_reader("overlay-move-install");
     let module = verso_update::check::Module {

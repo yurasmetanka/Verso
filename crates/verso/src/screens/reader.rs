@@ -122,8 +122,13 @@ pub struct Reader {
     shown: Option<Arc<Page>>,
     refresh: Refresh,
     overlay: Overlay,
-    /// The side the menu last opened on, for coming back to it.
-    menu_side: Side,
+    /// The side a panel last opened on: for coming back to the menu, and for
+    /// panels a tap opens. None until one has.
+    menu_side: Option<Side>,
+    /// Contents and Notes as the reader left them for the other, for the way
+    /// back; a page opened from the menu starts afresh.
+    kept_contents: Option<crate::screens::contents::Kept>,
+    kept_notes: Option<annotations::Kept>,
     layout: LayoutState,
     /// Where layouts keep the reader's place: the page shown last, except
     /// that it stays put while text settings are tried, so steps back and
@@ -511,7 +516,9 @@ impl Reader {
             shown: None,
             refresh,
             overlay: Overlay::None,
-            menu_side: Side::Right,
+            menu_side: None,
+            kept_contents: None,
+            kept_notes: None,
             layout: LayoutState::Running { trying: false, notice: Notice::Hidden },
             anchor,
             turn_pending: false,
@@ -683,17 +690,9 @@ impl Reader {
             self.bars.marks = None;
             // Skipping turns land elsewhere now.
             self.prefetch_settled();
-            let shown_off = self.shown_offset();
             if let Overlay::Contents(contents) = &mut self.overlay {
                 let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                contents.refresh_labels(
-                    numbering,
-                    self.bars.text.as_deref(),
-                    shown_off,
-                    self.target,
-                    self.pages,
-                    self.bars.pages_stale,
-                );
+                contents.refresh_labels(numbering, self.bars.text.as_deref());
             } else if let Overlay::Menu(menu) = &mut self.overlay
                 && !menu.bar.progress.is_dragging()
             {
@@ -860,6 +859,7 @@ pub(super) fn fit_samples(
     samples.extend(offer::fit_samples(t, screen, l10n));
     samples.extend(SearchBar::new(t, screen, l10n).fit_samples(t, text));
     samples.extend(layout::fit_samples(t, screen, text, l10n));
+    samples.extend(annotations::fit_samples(t, screen, text, l10n));
     samples
 }
 
