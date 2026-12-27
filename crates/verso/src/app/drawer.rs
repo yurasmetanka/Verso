@@ -7,15 +7,17 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::App;
-use crate::geom::Rect;
+use crate::geom::{Point, Rect};
 use crate::gfx::ColorMode;
 use crate::platform::{RefreshMode, SleepRefusal, Update, Waker, wifi};
+use crate::screens::Action;
+use crate::screens::nav;
 use crate::screens::top_drawer::{self, DrawerEvent, DrawerWorker, NetOps, TopDrawer};
-use crate::screens::{Action, TopDrawerBookAction};
 use crate::store::{AutoRotate, Settings, Store};
 use crate::sync::service::{Ask, Asker};
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::widgets::Toast;
+use crate::ui::widgets::side_panel::Side;
 
 /// What the Top Drawer needs from the rest of Verso: settings, screens to
 /// open, Wi-Fi, and a way to wake the UI when Wi-Fi or SSH finishes switching.
@@ -42,20 +44,20 @@ impl Services {
 }
 
 impl App {
-    /// Routes a touch to the open drawer, or opens it on a swipe down from
-    /// the top edge. False when the touch is the screen's.
+    /// Routes a touch to the open drawer, or opens it on a swipe down,
+    /// wherever it starts. False when the touch is the screen's: a page that
+    /// needs the movement itself doesn't allow the drawer meanwhile.
     pub(super) fn drawer_takes(&mut self, g: Gesture) -> bool {
         if self.drawer.is_some() {
             self.drawer_gesture(g);
             return true;
         }
         if let Gesture::Swipe { dir: Direction::Down, from, .. } = g
-            && from.y < self.theme.top_bar.max(self.canvas.bounds().h / 10)
             && self.stack.last().is_some_and(|s| s.allows_top_drawer())
         {
             // The screen saw this touch start: end it there without acting on it.
             self.with_screen(|screen, cx| screen.on_gesture(Gesture::Cancel(g.pos()), cx));
-            self.open_drawer();
+            self.open_drawer(Some(from));
             return true;
         }
         false
@@ -94,8 +96,10 @@ impl App {
         self.apply(crate::screens::Action::Push(screen));
     }
 
-    /// Opens the Top Drawer over the top screen, unless a prompt is up.
-    pub(super) fn open_drawer(&mut self) {
+    /// Opens the Top Drawer over the top screen, unless a prompt is up: on the
+    /// side of the hand, or on the other one after a swipe from its outer
+    /// third.
+    pub(super) fn open_drawer(&mut self, swiped_from: Option<Point>) {
         if self.drawer.is_some()
             || self.asleep
             || self.exit_prompt.is_some()
@@ -115,50 +119,48 @@ impl App {
         let net_state = net.state();
         let settings = services.store.settings();
         let tiles = settings.drawer_tiles.clone();
-        let book = self.stack.last().and_then(|s| s.top_drawer_book());
         if let Some(screen) = self.stack.last_mut() {
             screen.top_drawer_opened();
         }
         let now = Instant::now();
-        self.drawer = Some(
-            TopDrawer::new(
-                &self.theme,
-                self.canvas.bounds(),
-                self.orientation,
-                self.dark_mode(),
-                self.frontlight,
-                self.light_range,
-                net_state,
-                tiles,
-                book,
-                now,
-                self.l10n,
-            )
-            .with_auto_rotate(&self.theme, services.store.has_accelerometer().then_some(self.auto_rotate))
-            .with_page_animation(&self.theme, services.store.has_page_animation().then_some(settings.page_animation))
-            .with_swap_page_buttons(
-                &self.theme,
-                services.store.has_page_buttons().then_some(settings.swap_page_buttons),
-            )
-            .with_tap_turns(settings.tap_turns)
-            .with_swipe_flashes(&self.theme, services.store.has_page_animation().then_some(settings.swipe_flashes))
-            .with_deep_blacks(
-                &self.theme,
-                (services.store.color_mode() == ColorMode::Gray8).then_some(settings.deep_blacks),
-            )
-            .with_sync(&self.theme, settings.progress_sync.on)
-            .with_auto_brightness(&self.theme, services.store.has_light_sensor().then_some(self.auto_brightness))
-            .with_on_levels(settings.light_on),
-        );
+        let screen = self.canvas.bounds();
+        let hand = Side::of_hand(settings.tap_zones);
+        let side = swiped_from.map_or(hand, |from| hand.for_swipe(from, screen));
+        let mut drawer = TopDrawer::new(
+            &self.theme,
+            screen,
+            side,
+            self.orientation,
+            self.dark_mode(),
+            net_state,
+            tiles,
+            nav::twelve_hours(&settings.page_layout),
+            now,
+            self.l10n,
+        )
+        .with_auto_rotate(&self.theme, services.store.has_accelerometer().then_some(self.auto_rotate))
+        .with_page_animation(&self.theme, services.store.has_page_animation().then_some(settings.page_animation))
+        .with_swap_page_buttons(&self.theme, services.store.has_page_buttons().then_some(settings.swap_page_buttons))
+        .with_tap_turns(settings.tap_turns)
+        .with_swipe_flashes(&self.theme, services.store.has_page_animation().then_some(settings.swipe_flashes))
+        .with_deep_blacks(
+            &self.theme,
+            (services.store.color_mode() == ColorMode::Gray8).then_some(settings.deep_blacks),
+        )
+        .with_sync(&self.theme, settings.progress_sync.on)
+        .with_update(services.store.updates().status().update().is_some());
+        drawer.set_light(self.light_state(), &self.theme);
+        if swiped_from.is_some() {
+            drawer.opened_by_swipe(now);
+        }
+        self.drawer = Some(drawer);
         self.needs_redraw = true;
     }
 
     /// Closes the drawer back to the screen below and flashes the area it
-    /// covered: the normal `Ui` pass leaves its ghost there, worst after
-    /// `Fast` slider drags (#38).
+    /// covered: the normal `Ui` pass leaves its ghost there (#38).
     pub(super) fn close_drawer(&mut self) {
         if let Some(drawer) = self.drawer.take() {
-            self.keep_on_levels(&drawer);
             self.forced.push(Update { rect: drawer.rect(), mode: RefreshMode::Full });
             self.needs_redraw = true;
         }
@@ -175,8 +177,7 @@ impl App {
     /// Closes the drawer without its flash, for a new screen, a full-screen
     /// refresh or sleep that repaints the whole screen anyway.
     pub(super) fn drop_drawer(&mut self) {
-        if let Some(drawer) = self.drawer.take() {
-            self.keep_on_levels(&drawer);
+        if self.drawer.take().is_some() {
             self.needs_redraw = true;
         }
         self.keep_light();
@@ -195,14 +196,6 @@ impl App {
         let kept = crate::store::KeptLight { brightness: light.brightness, warmth: light.warmth };
         if let Err(e) = services.store.update_settings(|s| s.light = Some(kept)) {
             log::error!("saving the light: {e:#}");
-        }
-    }
-
-    /// Saves the levels the Light and Warmth labels restore, if they changed.
-    fn keep_on_levels(&self, drawer: &TopDrawer) {
-        let (Some(services), Some(levels)) = (&self.services, drawer.changed_on_levels()) else { return };
-        if let Err(e) = services.store.update_settings(|s| s.light_on = Some(levels)) {
-            log::error!("saving the light's on levels: {e:#}");
         }
     }
 
@@ -233,41 +226,25 @@ impl App {
 
     fn drawer_gesture(&mut self, g: Gesture) {
         let Some(drawer) = &mut self.drawer else { return };
-        let before = (drawer.visual_state(), drawer.auto_pressed());
-        let event = drawer.on_gesture(&g);
-        if event.is_some() || (drawer.visual_state(), drawer.auto_pressed()) != before {
+        let before = drawer.visual_state();
+        let event = drawer.on_gesture(&g, &self.theme, Instant::now());
+        if event.is_some() || drawer.visual_state() != before {
             self.needs_redraw = true;
         }
-        let Some(event) = event else { return };
+        if let Some(event) = event {
+            self.drawer_event(event);
+        }
+    }
+
+    fn drawer_event(&mut self, event: DrawerEvent) {
+        let Some(drawer) = &self.drawer else { return };
         // Tiles that close the drawer but stay on this screen flash it.
         let area = drawer.rect();
         let bounds = self.canvas.bounds();
         match event {
             DrawerEvent::Close => self.close_drawer(),
-            DrawerEvent::CloseBook => {
-                self.close_drawer();
-                self.with_screen(|screen, cx| screen.on_top_drawer_book(TopDrawerBookAction::CloseBook, cx));
-            }
-            DrawerEvent::Search => {
-                self.close_drawer();
-                self.with_screen(|screen, cx| screen.on_top_drawer_book(TopDrawerBookAction::Search, cx));
-            }
-            // The drawer's Auto button: save it and tell the platform. The
-            // drawer stays open.
-            DrawerEvent::AutoBrightness(on) => {
-                self.choose_auto_brightness(on);
-            }
-            // The slider reports its value again on release: only a change
-            // reaches powerd.
-            DrawerEvent::Light(light) => self.change_light(light),
-            // Switching the light off or on by its label isn't a level for
-            // auto brightness to work from: it goes off.
-            DrawerEvent::LightSwitch(light) => {
-                self.frontlight = Some(light);
-                self.light_request = Some(light);
-                self.light_changed = true;
-                self.switch_auto_brightness_off("light switched by its label");
-            }
+            DrawerEvent::Light(step) => self.step_light(step),
+            DrawerEvent::AutoBrightness(on) => self.choose_auto_brightness(on),
             DrawerEvent::Wifi(on) => {
                 if let Some(net) = &mut self.net {
                     net.set_wifi(on);
@@ -498,17 +475,20 @@ impl App {
         }
     }
 
-    /// Runs the drawer's timer: Wi-Fi and SSH states it polls while open.
+    /// Runs the drawer's timer: the clock, the SSH state it polls while open,
+    /// and a held `+` or `−`.
     pub(super) fn drawer_tick(&mut self, now: Instant) {
-        if let (Some(drawer), Some(net)) = (&mut self.drawer, &self.net)
-            && drawer.deadline().is_some_and(|d| now >= d)
-        {
-            if drawer.on_tick(now, net) {
-                self.needs_redraw = true;
-            }
-            if let Some(services) = &self.services {
-                services.store.remember_hostname(drawer.net().ssh.hostname.as_deref());
-            }
+        let (Some(drawer), Some(net)) = (&mut self.drawer, &self.net) else { return };
+        if now < drawer.deadline() {
+            return;
+        }
+        let (changed, event) = drawer.on_tick(now, net);
+        self.needs_redraw |= changed || event.is_some();
+        if let Some(services) = &self.services {
+            services.store.remember_hostname(drawer.net().ssh.hostname.as_deref());
+        }
+        if let Some(event) = event {
+            self.drawer_event(event);
         }
     }
 }
@@ -602,11 +582,25 @@ pub(super) mod tests {
         app.on_gesture(Gesture::Move(to));
         let dir = if to.y > from.y { Direction::Down } else { Direction::Up };
         app.on_gesture(Gesture::Swipe { dir, from, to });
+        // The tests don't wait for the moment it takes no touches.
+        if let Some(drawer) = &mut app.drawer {
+            drawer.settle();
+        }
     }
     fn tile(app: &App, kind: top_drawer::Tile) -> crate::geom::Point {
-        let drawer = app.drawer.as_ref().expect("drawer open");
-        let i = drawer.tile_kinds().iter().position(|&k| k == kind).unwrap();
-        drawer.layout().tiles[i].center()
+        app.drawer.as_ref().expect("drawer open").tile(kind).rect().center()
+    }
+    fn tile_state(app: &App, kind: top_drawer::Tile) -> top_drawer::TileState {
+        app.drawer.as_ref().expect("drawer open").tile_state(kind)
+    }
+    /// The brightness's `+` in the open drawer, the word Auto and `−`; then
+    /// the warmth's.
+    pub(in crate::app) fn light_buttons(app: &App) -> [[Point; 3]; 2] {
+        let columns = app.drawer.as_ref().expect("drawer open").columns();
+        columns.map(|column| {
+            let r = column.expect("a light").rect();
+            [1, 3, 5].map(|part| Point::new(r.center().x, r.y + r.h * part / 6))
+        })
     }
     fn settle(app: &mut App) {
         let started = Instant::now();
@@ -619,38 +613,59 @@ pub(super) mod tests {
     use crate::geom::Point;
 
     #[test]
-    fn top_edge_swipe_down_opens_the_drawer_and_cancels_the_touch_below() {
+    fn a_swipe_down_anywhere_opens_the_drawer_and_cancels_the_touch_below() {
         let mut d = drawer_app(true, false);
-        // The zone is the larger of the top bar and a tenth of the screen.
-        let zone = d.app.theme.top_bar.max(80);
-        swipe(&mut d.app, Point::new(300, zone + 5), Point::new(300, 500));
-        assert!(d.app.drawer.is_none(), "below the top edge it's an ordinary swipe");
-        assert_eq!(d.swipes.get(), 1);
-        swipe(&mut d.app, Point::new(300, zone - 5), Point::new(300, 500));
-        assert!(d.app.drawer.is_some());
-        assert_eq!((d.cancels.get(), d.swipes.get()), (1, 1), "the screen sees its touch cancelled");
+        for y in [5, 300] {
+            swipe(&mut d.app, Point::new(300, y), Point::new(300, y + 300));
+            assert!(d.app.drawer.is_some(), "from {y}");
+            d.app.drawer = None;
+        }
+        assert_eq!((d.cancels.get(), d.swipes.get()), (2, 0), "the screen sees its touch cancelled");
+        d.app.frame();
+        swipe(&mut d.app, Point::new(300, 300), Point::new(300, 600));
+        let (bar, panel) = d.app.drawer.as_ref().map(|d| (d.status_rect(), d.rect())).unwrap();
         let updates = d.app.frame();
-        let panel = d.app.drawer.as_ref().unwrap().rect();
         assert!(!updates.is_empty() && updates.iter().all(|u| u.mode == RefreshMode::Ui), "{updates:?}");
-        assert!(updates.iter().all(|u| u.rect.y < panel.bottom() + 32), "only the drawer area changes");
+        // The page beside and below it stays as it is (the diff works in 32 px).
+        let near = |u: &Update| u.rect.bottom() <= bar.bottom() + 32 || u.rect.x >= panel.x - 32;
+        assert!(updates.iter().all(|u| u.rect.bottom() < panel.bottom() + 32 && near(u)), "{updates:?}");
         // Touches on the drawer stay there; a tap below closes it without reaching the screen.
-        let status = d.app.drawer.as_ref().unwrap().layout().status.center().y;
-        tap(&mut d.app, Point::new(300, status));
+        tap(&mut d.app, bar.center());
         assert!(d.app.drawer.is_some());
         tap(&mut d.app, Point::new(300, 780));
         assert!(d.app.drawer.is_none());
         assert_eq!(d.taps.get(), 0);
-        assert_eq!(
-            d.app.frame(),
-            vec![Update { rect: panel, mode: RefreshMode::Full }],
-            "closing flashes only the drawer's area"
-        );
+        let updates = d.app.frame();
+        let flashed: Vec<_> = updates.iter().filter(|u| u.mode == RefreshMode::Full).map(|u| u.rect).collect();
+        assert_eq!(flashed, [panel], "closing flashes only the panel's area");
+        assert!(updates.iter().all(|u| u.rect == panel || u.rect.bottom() <= bar.bottom() + 32), "{updates:?}");
         tap(&mut d.app, Point::new(300, 780));
         assert_eq!(d.taps.get(), 1);
         // Swipe up on the drawer closes it too.
         swipe(&mut d.app, Point::new(300, 10), Point::new(300, 400));
         swipe(&mut d.app, Point::new(300, 200), Point::new(300, 10));
         assert!(d.app.drawer.is_none());
+    }
+
+    /// The hand's side, and the other one after a swipe in its outer third.
+    #[test]
+    fn the_drawer_opens_on_the_side_of_the_hand_or_of_the_swipe() {
+        use crate::store::TapZones;
+        let mut d = drawer_app(true, true);
+        for (zones, x, side) in [
+            (TapZones::Standard, 300, Side::Right),
+            (TapZones::Standard, 590, Side::Right),
+            (TapZones::Standard, 10, Side::Left),
+            (TapZones::Mirrored, 300, Side::Left),
+            (TapZones::Mirrored, 10, Side::Left),
+            (TapZones::Mirrored, 590, Side::Right),
+        ] {
+            d.store.update_settings(|s| s.tap_zones = zones).unwrap();
+            swipe(&mut d.app, Point::new(x, 300), Point::new(x, 600));
+            assert_eq!(d.app.drawer.take().map(|d| d.side()), Some(side), "{zones:?} from {x}");
+        }
+        tap(&mut d.app, Point::new(590, 600));
+        assert_eq!(d.app.drawer.map(|d| d.side()), Some(Side::Left), "a tap has no side");
     }
 
     #[test]
@@ -683,21 +698,31 @@ pub(super) mod tests {
     fn sleep_closes_the_drawer_and_a_late_frontlight_reading_fills_it() {
         let mut d = drawer_app(true, true);
         tap(&mut d.app, Point::new(300, 600));
-        assert!(d.app.drawer.as_ref().unwrap().layout().sliders.is_empty(), "no reading yet");
+        d.app.frame();
+        assert!(d.app.drawer.as_ref().unwrap().columns()[0].is_none(), "no reading yet");
         d.app.set_initial_frontlight(crate::platform::StartupLight {
             light: Some(Frontlight { brightness: 9, warmth: Some(4) }),
             sensor: false,
         });
-        assert_eq!(d.app.drawer.as_ref().unwrap().layout().sliders.len(), 2);
-        // Dragging light reaches the hardware.
-        let row = d.app.drawer.as_ref().unwrap().layout().sliders[0];
-        let p = Point::new(row.right() - d.app.theme.mm(8.0), row.center().y);
-        d.app.on_gesture(Gesture::Down(p));
-        let light = d.app.light_request().expect("light changed");
-        assert!(light.brightness > 9 && light.warmth == Some(4), "{light:?}");
-        assert_eq!(d.app.frontlight, Some(light));
-        d.app.on_gesture(Gesture::Tap(p));
-        assert_eq!(d.app.light_request(), None, "the same level on release isn't sent again");
+        d.app.frame();
+        // Steps reach the hardware.
+        let [[more, ..], [.., cooler]] = light_buttons(&d.app);
+        tap(&mut d.app, more);
+        let light = Some(Frontlight { brightness: 10, warmth: Some(4) });
+        assert_eq!((d.app.light_request(), d.app.frontlight), (light, light));
+        tap(&mut d.app, cooler);
+        assert_eq!(d.app.light_request(), Some(Frontlight { brightness: 10, warmth: Some(3) }));
+        // Held, `+` goes on stepping.
+        d.app.on_gesture(Gesture::Down(more));
+        d.app.on_gesture(Gesture::LongPress(more));
+        let level = |app: &App| app.frontlight.unwrap().brightness;
+        let before = level(&d.app);
+        for _ in 0..2 {
+            let due = d.app.drawer.as_ref().unwrap().deadline();
+            d.app.on_tick(due);
+        }
+        assert_eq!(level(&d.app), before + 2);
+        d.app.on_gesture(Gesture::End(more));
         d.app.on_sleep();
         assert!(d.app.drawer.is_none());
         d.app.on_wake();
@@ -720,40 +745,13 @@ pub(super) mod tests {
             sensor: false,
         });
         tap(&mut d.app, Point::new(300, 600));
-        let row = d.app.drawer.as_ref().unwrap().layout().sliders[0];
-        let p = Point::new(row.right() - d.app.theme.mm(8.0), row.center().y);
-        d.app.on_gesture(Gesture::Down(p));
-        d.app.on_gesture(Gesture::Tap(p));
+        let p = light_buttons(&d.app)[0][0];
+        tap(&mut d.app, p);
         assert_eq!(store.settings().light, None, "not saved while the drawer is open");
         let light = d.app.frontlight.unwrap();
         d.app.on_sleep();
         let kept = crate::store::KeptLight { brightness: light.brightness, warmth: Some(4) };
         assert_eq!(store.settings().light, Some(kept));
-    }
-
-    #[test]
-    fn the_light_label_restores_the_level_it_switched_off_after_reopening() {
-        let mut d = drawer_app(true, true);
-        d.app.set_initial_frontlight(crate::platform::StartupLight {
-            light: Some(Frontlight { brightness: 9, warmth: Some(4) }),
-            sensor: false,
-        });
-        let label = |app: &App| {
-            let drawer = app.drawer.as_ref().unwrap();
-            let row = drawer.layout().sliders[0];
-            Point::new(row.x + app.theme.mm(6.0), row.center().y)
-        };
-        tap(&mut d.app, Point::new(300, 600));
-        let p = label(&d.app);
-        tap(&mut d.app, p);
-        assert_eq!(d.app.light_request(), Some(Frontlight { brightness: 0, warmth: Some(4) }));
-        d.app.close_drawer();
-        let kept = crate::store::KeptLight { brightness: 9, warmth: Some(4) };
-        assert_eq!(d.store.settings().light_on, Some(kept));
-        tap(&mut d.app, Point::new(300, 600));
-        let p = label(&d.app);
-        tap(&mut d.app, p);
-        assert_eq!(d.app.light_request(), Some(Frontlight { brightness: 9, warmth: Some(4) }));
     }
 
     #[test]
@@ -774,15 +772,11 @@ pub(super) mod tests {
         assert_eq!(d.app.prepare_orientation().map(|(o, _)| o), Some(Orientation::Landscape));
         d.app.set_orientation(Orientation::Landscape);
         assert_eq!(store.settings().orientation, Orientation::Portrait);
-        // The tile reads Auto and is on; Off in the panel saves where the
+        // The tile is on; Off in the panel saves where the
         // screen is.
         tap(&mut d.app, Point::new(300, 600));
-        let view = |d: &DrawerApp| {
-            let (state, _, _, sub) =
-                d.app.drawer.as_ref().unwrap().tile_view(Tile::Orientation, crate::i18n::L10n::default());
-            (state, sub.into_owned())
-        };
-        assert_eq!(view(&d), (TileState::On, "Auto".to_owned()));
+        let state = |d: &DrawerApp| tile_state(&d.app, Tile::Orientation);
+        assert_eq!(state(&d), TileState::On);
         let p = tile(&d.app, Tile::Orientation);
         tap(&mut d.app, p);
         let open_panel = |d: &mut DrawerApp| {
@@ -798,14 +792,14 @@ pub(super) mod tests {
         let settings = store.settings();
         assert_eq!((settings.auto_rotate, settings.orientation), (AutoRotate::Off, Orientation::Landscape));
         assert_eq!(d.app.auto_rotate_request(), Some(false));
-        assert_eq!(view(&d), (TileState::Off, "Locked".to_owned()));
+        assert_eq!(state(&d), TileState::Off);
         d.app.on_turned(Orientation::Portrait);
         assert!(d.app.prepare_orientation().is_none(), "off: turns are ignored");
         // Portrait turns a landscape screen upright at once, and seeding a
         // flipped held orientation goes straight there in a single relayout.
         pick(&mut d, AutoRotate::Portrait);
         assert_eq!((store.settings().auto_rotate, d.app.auto_rotate_request()), (AutoRotate::Portrait, Some(true)));
-        assert_eq!(view(&d), (TileState::On, "Portrait".to_owned()));
+        assert_eq!(state(&d), TileState::On);
         assert_eq!(d.app.orientation_request, Some(Orientation::Portrait));
         d.app.seed_held(Some(Orientation::PortraitFlipped));
         assert_eq!(d.app.prepare_orientation().map(|(o, _)| o), Some(Orientation::PortraitFlipped));
@@ -827,7 +821,7 @@ pub(super) mod tests {
         d.app.set_orientation(Orientation::Portrait);
         open_panel(&mut d);
         pick(&mut d, AutoRotate::Landscape);
-        assert_eq!(view(&d), (TileState::On, "Landscape".to_owned()));
+        assert_eq!(state(&d), TileState::On);
         assert_eq!(d.app.prepare_orientation().map(|(o, _)| o), Some(Orientation::Landscape));
         d.app.set_orientation(Orientation::Landscape);
         d.app.on_turned(Orientation::PortraitFlipped);
@@ -1176,64 +1170,6 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn in_book_drawer_header_closes_the_book_and_opens_search() {
-        use crate::screens::TopDrawerBook;
-        struct InBook {
-            closed: Rc<Cell<usize>>,
-            searched: Rc<Cell<usize>>,
-        }
-        impl Screen for InBook {
-            fn draw(&mut self, _: &mut DrawCx) {}
-            fn on_gesture(&mut self, _: Gesture, _: &mut EventCx) -> Action {
-                Action::None
-            }
-            fn allows_top_drawer(&self) -> bool {
-                true
-            }
-            fn top_drawer_book(&self) -> Option<TopDrawerBook> {
-                Some(TopDrawerBook { title: "Ender's Game".into(), searchable: true })
-            }
-            fn on_top_drawer_book(&mut self, action: TopDrawerBookAction, _: &mut EventCx) -> Action {
-                match action {
-                    TopDrawerBookAction::CloseBook => self.closed.set(self.closed.get() + 1),
-                    TopDrawerBookAction::Search => self.searched.set(self.searched.get() + 1),
-                }
-                Action::None
-            }
-        }
-        let (closed, searched) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
-        let info = DeviceInfo {
-            name: "test".into(),
-            width: 1272,
-            height: 1696,
-            dpi: 300,
-            color: crate::gfx::ColorMode::Gray8,
-        };
-        let screen = InBook { closed: closed.clone(), searched: searched.clone() };
-        let mut app = App::new(&info, Theme::for_dpi(300), Box::new(screen));
-        let dir = tempfile::tempdir().unwrap();
-        let ops = Arc::new(top_drawer::tests::FakeNet::new(false, false));
-        app.set_services(Services {
-            store: Store::at(dir.path().to_path_buf()),
-            waker: Waker::new(|| {}),
-            net: ops.clone(),
-            wifi: ops.keeper(),
-        });
-        // Swipe down opens the in-book drawer; Search closes it and triggers Search.
-        swipe(&mut app, Point::new(636, 20), Point::new(636, 900));
-        let search = app.drawer.as_ref().unwrap().search_rect().expect("in-book search button").center();
-        tap(&mut app, search);
-        assert!(app.drawer.is_none());
-        assert_eq!((closed.get(), searched.get()), (0, 1));
-        // Swipe down again; Back closes it and triggers CloseBook.
-        swipe(&mut app, Point::new(636, 20), Point::new(636, 900));
-        let back = app.drawer.as_ref().unwrap().back_rect().expect("in-book back button").center();
-        tap(&mut app, back);
-        assert!(app.drawer.is_none());
-        assert_eq!((closed.get(), searched.get()), (1, 1));
-    }
-
-    #[test]
     fn dark_mode_tile_saves_relayouts_and_ignores_failed_save() {
         use top_drawer::Tile;
         let mut d = drawer_app(true, true);
@@ -1303,7 +1239,7 @@ pub(super) mod tests {
         tap(&mut d.app, p);
         assert!(d.app.drawer.is_some() && store.settings().swap_page_buttons);
         // Saved off, it opens off.
-        let turns = |app: &App| app.drawer.as_ref().unwrap().tile_view(Tile::TapTurns, crate::i18n::L10n::default()).0;
+        let turns = |app: &App| tile_state(app, Tile::TapTurns);
         assert_eq!(turns(&d.app), top_drawer::TileState::Off);
         let p = tile(&d.app, Tile::TapTurns);
         tap(&mut d.app, p);
@@ -1318,8 +1254,7 @@ pub(super) mod tests {
         assert_eq!(d.backgrounds.get(), before + 1, "the screen below takes it at once");
 
         // A failed save puts the tile back and says so.
-        let state =
-            |app: &App| app.drawer.as_ref().unwrap().tile_view(Tile::DeepBlacks, crate::i18n::L10n::default()).0;
+        let state = |app: &App| tile_state(app, Tile::DeepBlacks);
         assert_eq!(state(&d.app), top_drawer::TileState::Off);
         let settings_path = d._dir.path().join("settings.json");
         std::fs::remove_file(&settings_path).unwrap();

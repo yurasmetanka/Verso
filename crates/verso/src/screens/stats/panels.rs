@@ -5,7 +5,7 @@
 //! A panel is laid out as it is drawn, since a title takes one line or two;
 //! touches use where the last drawing put things, as with a page's title.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::books::status;
 use super::covers::Covers;
@@ -27,16 +27,13 @@ use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to_fit;
-use crate::ui::widgets::side_panel::{From, Side, SidePanel};
+use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
 use crate::ui::widgets::{Step, Tile, first_fitting};
 
 /// Books of a day before page buttons.
 const DAY_ROWS: usize = 4;
 /// Sessions of a book on a page.
 const SESSIONS: usize = 3;
-/// Touches right after the swipe that opened a panel don't count, as in the
-/// book menu: the finger of the swipe may still be there.
-const SWIPE_SETTLE: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -89,8 +86,7 @@ pub struct Panel {
     tiles: Vec<(Do, Tile)>,
     arrows: [Tile; 2],
     outside: bool,
-    ignoring: bool,
-    settled_at: Option<Instant>,
+    settle: Settle,
 }
 
 /// What a panel shows, measured: its parts and their heights.
@@ -114,13 +110,12 @@ impl Panel {
             tiles: Vec::new(),
             arrows: [Tile::icon(Icon::ChevronLeft), Tile::icon(Icon::ChevronRight)],
             outside: false,
-            ignoring: false,
-            settled_at: None,
+            settle: Settle::default(),
         }
     }
 
     pub fn opened_by_swipe(mut self, now: Instant) -> Self {
-        self.settled_at = Some(now + SWIPE_SETTLE);
+        self.settle = Settle::from(now);
         self
     }
 
@@ -142,7 +137,7 @@ impl Panel {
     /// As if the swipe that opened it was long ago.
     #[cfg(test)]
     pub fn settle(&mut self) {
-        self.settled_at = None;
+        self.settle = Settle::default();
     }
 
     #[cfg(test)]
@@ -169,12 +164,11 @@ impl Panel {
     }
 
     pub fn on_gesture(&mut self, g: &Gesture, goal: &mut GoalControl, now: Instant) -> Option<Do> {
-        if let Gesture::Down(p) = g {
-            self.ignoring = self.settled_at.is_some_and(|t| now < t);
-            self.outside = !self.rect.contains(*p);
-        }
-        if self.ignoring {
+        if self.settle.ignores(g, now) {
             return None;
+        }
+        if let Gesture::Down(p) = g {
+            self.outside = !self.rect.contains(*p);
         }
         if self.outside {
             return matches!(g, Gesture::Tap(_)).then_some(Do::Close);

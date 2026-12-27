@@ -38,6 +38,8 @@ pub struct Tile {
     /// Drawn gray: it has nowhere to go, or not yet. It still takes touches,
     /// for tiles that say why.
     pub dimmed: bool,
+    /// A dot at its icon: something waits behind it.
+    pub dot: bool,
     /// What it is filled with when off: white, on a panel.
     pub ground: u8,
     rect: Rect,
@@ -78,6 +80,7 @@ impl Tile {
             on: false,
             waiting: false,
             dimmed: false,
+            dot: false,
             ground: PAPER,
             rect: Rect::default(),
             reach: None,
@@ -180,9 +183,14 @@ impl Tile {
         }
         match self.shape {
             Shape::Stacked(icon) => {
-                draw_stacked(cx, self.rect, icon, &self.labels, t.text.tile_label, t.sizes.gap, self.rect.w, ink)
+                let at =
+                    draw_stacked(cx, self.rect, icon, &self.labels, t.text.tile_label, t.sizes.gap, self.rect.w, ink);
+                self.draw_dot(cx, at, fill, ink);
             }
-            Shape::Wide(icon) => self.draw_wide(cx, icon, ink),
+            Shape::Wide(icon) => {
+                let at = self.draw_wide(cx, icon, ink);
+                self.draw_dot(cx, at, fill, ink);
+            }
             Shape::Bare(icon) => cx.icon(icon, self.rect, t.sizes.icon, ink),
             Shape::Swatch(tint) => cx.swatch(self.rect.center_box(t.sizes.icon, t.sizes.icon), tint, ink),
             Shape::Choice => self.draw_choice(cx, ink),
@@ -204,16 +212,25 @@ impl Tile {
         }
     }
 
-    /// The icon and its label side by side, centred together.
-    fn draw_wide(&self, cx: &mut DrawCx, icon: Icon, ink: u8) {
+    fn draw_dot(&self, cx: &mut DrawCx, icon: Rect, fill: u8, ink: u8) {
+        if self.dot {
+            draw_dot(cx, icon, fill, ink);
+        }
+    }
+
+    /// The icon and its label side by side, centred together. Where the icon
+    /// went.
+    fn draw_wide(&self, cx: &mut DrawCx, icon: Icon, ink: u8) -> Rect {
         let t = cx.theme;
         let (size, gap, style) = (t.sizes.icon, t.mm(1.7), t.text.tile_wide);
         let room = (self.rect.w - 2 * t.sizes.gap - size - gap).max(0);
         let label = first_fitting(cx.text, &self.labels, style.style, room);
         let w = (cx.text.width(label, style.style).ceil() as i32).min(room);
         let x = self.rect.x + (self.rect.w - size - gap - w) / 2;
-        cx.icon(icon, Rect::new(x, self.rect.y, size, self.rect.h), size, ink);
+        let at = Rect::new(x, self.rect.y + (self.rect.h - size) / 2, size, size);
+        cx.icon(icon, at, size, ink);
         cx.label(label, style, ink, Rect::new(x + size + gap, self.rect.y, w, self.rect.h), HAlign::Left);
+        at
     }
 }
 
@@ -245,7 +262,8 @@ pub(super) fn choice_lines<'a>(
 }
 
 /// An icon with a one-line label under it, centred together in `rect`: a
-/// tile, or a button of the bottom bar. `room` is the label's width.
+/// tile, or a button of the bottom bar. `room` is the label's width. Where the
+/// icon went.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw_stacked(
     cx: &mut DrawCx,
@@ -256,14 +274,27 @@ pub(super) fn draw_stacked(
     gap: i32,
     room: i32,
     ink: u8,
-) {
+) -> Rect {
     let size = cx.theme.sizes.icon;
     let y = rect.y + (rect.h - size - gap - style.line) / 2;
-    cx.icon(icon, Rect::new(rect.x, y, rect.w, size), size, ink);
+    let at = Rect::new(rect.x + (rect.w - size) / 2, y, size, size);
+    cx.icon(icon, at, size, ink);
     let label = first_fitting(cx.text, labels, style.style, room);
     let line = Rect::new(rect.x + (rect.w - room) / 2, y + size + gap, room, style.line);
     let style = LineStyle { style: stacked_style(cx.text, label, style.style, room, gap), ..style };
     cx.label(label, style, ink, line, HAlign::Center);
+    at
+}
+
+/// The dot at the corner of an icon (`icon`, its square) for something that
+/// waits behind it. A ring of the button's own `fill` keeps it apart from the
+/// icon's lines.
+pub fn draw_dot(cx: &mut DrawCx, icon: Rect, fill: u8, ink: u8) {
+    let t = cx.theme;
+    let r = t.mm(0.9) as f32;
+    let (x, y) = (icon.right() as f32 - r * 0.4, icon.y as f32 + r * 0.4);
+    cx.canvas.fill_circle(x, y, r + t.hairline as f32 * 2.0, fill);
+    cx.canvas.fill_circle(x, y, r, ink);
 }
 
 /// `style` for a label alone on its line: smaller, down to 80%, where a translation has

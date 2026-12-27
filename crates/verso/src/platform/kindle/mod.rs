@@ -67,7 +67,7 @@ pub struct Kindle {
     /// flight finishes on its own.
     ambient_stop: Option<(std::sync::Arc<AtomicBool>, std::thread::Thread)>,
     ambient_rx: Option<std::sync::mpsc::Receiver<super::ambient::Sample>>,
-    /// The Light slider is on screen (`set_auto_light_shown`), for the reader.
+    /// The light's level is on screen (`set_auto_light_shown`), for the reader.
     ambient_shown: std::sync::Arc<AtomicBool>,
     /// The light readings after the last wake; dropped at sleep, which ends them.
     wake_light: Option<super::light_trace::WakeReadings>,

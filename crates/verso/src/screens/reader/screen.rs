@@ -56,35 +56,20 @@ impl Screen for Reader {
     }
 
     /// Plain reading (no selection, highlight extension or search bar) and
-    /// the Reader Menu and its panels, which the drawer replaces.
+    /// the Reader Menu and its panels, which the drawer replaces, unless the
+    /// finger has the reading bar's knob.
     fn allows_top_drawer(&self) -> bool {
+        let knob_held = |bars: &BookBars| bars.bar.progress.is_dragging();
         match &self.overlay {
             _ if self.peek => false,
-            Overlay::Menu(_) | Overlay::Text(_) | Overlay::View(_) | Overlay::Layout(_) | Overlay::Contents(_) => true,
+            Overlay::Menu(menu) => !knob_held(&menu.bars),
+            Overlay::Text(panel) => !knob_held(&panel.bars),
+            Overlay::View(panel) => !knob_held(&panel.bars),
+            Overlay::Layout(_) | Overlay::Contents(_) => true,
             Overlay::Highlights(view) => view.on_list(),
             // A slide down from the top of the edge ends as the swipe that
             // opens the drawer.
             _ => self.plain_reading() && !self.edge_light.sliding(),
-        }
-    }
-
-    fn top_drawer_book(&self) -> Option<TopDrawerBook> {
-        Some(TopDrawerBook { title: self.metadata.title.clone(), searchable: self.kind() != BookKind::Comic })
-    }
-
-    fn on_top_drawer_book(&mut self, action: TopDrawerBookAction, cx: &mut EventCx) -> Action {
-        match action {
-            TopDrawerBookAction::CloseBook => match self.close() {
-                Ok(()) => Action::Pop,
-                Err(e) => {
-                    cx.toast(e.to_string(), None);
-                    Action::None
-                }
-            },
-            TopDrawerBookAction::Search => {
-                self.open_search(None, cx);
-                Action::None
-            }
         }
     }
 

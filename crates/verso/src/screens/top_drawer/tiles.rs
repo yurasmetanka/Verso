@@ -87,6 +87,22 @@ impl Tile {
         }
     }
 
+    /// Its name in the drawer, short enough for a tile.
+    pub fn short_label(self, l10n: L10n) -> Cow<'static, str> {
+        match self {
+            Tile::DarkMode => l10n.t("drawer-tile-dark"),
+            Tile::Orientation => l10n.t("drawer-tile-rotate"),
+            Tile::Transfer => l10n.t("tile-transfer-short"),
+            Tile::PageAnimation => l10n.t("drawer-tile-animation"),
+            Tile::SwapPageButtons => l10n.t("drawer-tile-swap-keys"),
+            Tile::TapTurns => l10n.t("drawer-tile-tap-turns"),
+            Tile::SwipeFlashes => l10n.t("drawer-tile-swipe-flashes"),
+            Tile::DeepBlacks => l10n.t("drawer-tile-deep-blacks"),
+            Tile::Sync => l10n.t("drawer-tile-sync"),
+            _ => self.label(l10n),
+        }
+    }
+
     /// The settings page a long press opens, if it has one of its own.
     pub fn settings_page(self) -> Option<PageId> {
         match self {
@@ -107,15 +123,16 @@ impl Tile {
         }
     }
 
-    /// Its picture (Orientation's turns with the screen in the drawer).
+    /// Its picture.
     pub fn icon(self) -> Icon {
         match self {
             Tile::Wifi => Icon::Wifi,
             Tile::Bluetooth => Icon::Bluetooth,
             Tile::Ssh => Icon::Terminal,
             Tile::DarkMode => Icon::Moon,
-            Tile::Orientation => Icon::Portrait,
-            Tile::Refresh => Icon::Refresh,
+            Tile::Orientation => Icon::Rotate,
+            // Two arrows around for the whole screen, one for the place in a book.
+            Tile::Refresh => Icon::Sync,
             Tile::Transfer => Icon::Transfer,
             Tile::Calibre => Icon::Library,
             Tile::Settings => Icon::Settings,
@@ -127,7 +144,7 @@ impl Tile {
             Tile::TapTurns => Icon::Pointer,
             Tile::SwipeFlashes => Icon::Zap,
             Tile::DeepBlacks => Icon::Contrast,
-            Tile::Sync => Icon::Sync,
+            Tile::Sync => Icon::Refresh,
             Tile::Screenshot => Icon::Camera,
             Tile::About => Icon::Info,
         }

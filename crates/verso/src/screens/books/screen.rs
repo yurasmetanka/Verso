@@ -1,6 +1,7 @@
 //! `impl Screen` for `Books`: drawing, keys, ticks, background work,
 //! sleep and wake, and the sleep picture or cover.
 use super::*;
+use crate::ui::widgets::tile::draw_dot;
 
 impl Books {
     /// The style of Search's title: shrunk as button labels
@@ -141,16 +142,6 @@ impl Books {
     }
 }
 
-/// The dot on the Settings icon while an update is available.
-fn draw_dot(cx: &mut DrawCx, icon: Rect) {
-    let t = cx.theme;
-    let r = t.mm(0.9) as f32;
-    let c = icon.center();
-    let (x, y) = ((c.x + t.icon / 2) as f32 - r * 0.4, (c.y - t.icon / 2) as f32 + r * 0.4);
-    // A paper ring keeps it apart from the gear's outline.
-    cx.canvas.fill_circle(x, y, r + t.hairline as f32 * 2.0, crate::ui::theme::PAPER);
-    cx.canvas.fill_circle(x, y, r, INK);
-}
 impl Screen for Books {
     fn name(&self) -> &'static str {
         match &self.reader {
@@ -234,7 +225,8 @@ impl Screen for Books {
             self.transfer_action.draw(cx);
             self.settings_action.draw(cx);
             if self.update_dot {
-                draw_dot(cx, self.settings_action.rect());
+                let icon = Rect::centered(self.settings_action.rect().center(), t.icon, t.icon);
+                draw_dot(cx, icon, PAPER, INK);
             }
             self.exit.draw(cx);
         }
@@ -589,9 +581,6 @@ impl Screen for Books {
         }
         Action::None
     }
-    fn top_drawer_book(&self) -> Option<TopDrawerBook> {
-        self.reader.as_ref().and_then(Screen::top_drawer_book)
-    }
     fn open_user_guide(&mut self, cx: &mut EventCx) -> bool {
         self.leave_for_guide(cx)
     }
@@ -600,15 +589,6 @@ impl Screen for Books {
     }
     fn open_book(&mut self, book: &crate::library::Book, cx: &mut EventCx) -> bool {
         self.open_downloaded(book, cx)
-    }
-    fn on_top_drawer_book(&mut self, action: TopDrawerBookAction, cx: &mut EventCx) -> Action {
-        if let Some(reader) = &mut self.reader {
-            match reader.on_top_drawer_book(action, cx) {
-                Action::Pop => self.returned(cx),
-                action => return action,
-            }
-        }
-        Action::None
     }
     fn top_drawer_opened(&mut self) {
         self.flush_navigation();

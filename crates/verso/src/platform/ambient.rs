@@ -1,8 +1,8 @@
 //! Auto brightness on the Kindle. powerd does it, as for Amazon's reader:
-//! Verso's Auto button sets powerd's `flAuto` (through the `verso-light`
+//! Verso's word Auto sets powerd's `flAuto` (through the `verso-light`
 //! writer, `kindle_light.rs`), powerd reads the sensor and moves the light,
 //! and the `verso-ambient` thread here follows the level it picked, so the
-//! slider shows it. It runs while auto brightness is on and the Kindle is
+//! light's column shows it. It runs while auto brightness is on and the Kindle is
 //! awake, and sends its samples to the UI thread through a channel and the
 //! `Waker` (like `verso-motion`).
 //!
@@ -28,8 +28,8 @@ pub mod follower;
 
 /// How often the reader follows the light while it runs.
 pub const POLL: Duration = Duration::from_secs(5);
-/// The same while the Light slider is on screen: powerd fades the light over
-/// some 15 s, and the slider should move with it.
+/// The same while the light's level is on screen: powerd fades the light over
+/// some 15 s, and the level should move with it.
 pub const POLL_SHOWN: Duration = Duration::from_secs(1);
 /// Readings in a row that fail before the reader gives up.
 const MAX_FAILURES: u32 = 5;

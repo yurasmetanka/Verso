@@ -13,20 +13,18 @@ use crate::gfx::TextRenderer;
 use crate::i18n::L10n;
 use crate::reader::bars::Lines;
 use crate::screens::LightStep;
+use crate::screens::light_columns::{LightColumns, LightEvent};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::{DrawCx, LightState, PressEvent};
 use crate::ui::widgets::Tile;
 use crate::ui::widgets::level_column::{LevelColumn, LevelEvent};
-use crate::ui::widgets::side_panel::{From, Side, SidePanel};
+use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
 pub use book_bars::{BarSetup, BookBars};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 mod book_bars;
 mod reading_bar;
-
-/// How long after a swipe opens the menu new touches on it don't count.
-const SWIPE_SETTLE: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuEvent {
@@ -153,12 +151,9 @@ pub struct ReaderMenu {
     tiles: Vec<(MenuEvent, Tile)>,
     bookmark: Bookmark,
     /// None until the first draw says there's a light, and without one.
-    light: Option<LevelColumn>,
-    warmth: Option<LevelColumn>,
+    light: LightColumns,
     outside: bool,
-    /// Touches that start before this are ignored (see `opened_by_swipe`).
-    settled_at: Option<Instant>,
-    ignoring: bool,
+    settle: Settle,
 }
 
 /// The Bookmark tile's state.
@@ -180,11 +175,9 @@ impl ReaderMenu {
             panel: SidePanel::new(side, From::Bottom, 0, 0, screen, t),
             tiles: Vec::new(),
             bookmark: Bookmark { on: false, ready: true },
-            light: None,
-            warmth: None,
+            light: LightColumns::new(l10n),
             outside: false,
-            settled_at: None,
-            ignoring: false,
+            settle: Settle::default(),
         };
         menu.place(t);
         menu
@@ -196,20 +189,12 @@ impl ReaderMenu {
         let page = self.bars.page(t);
         let events = self.kind.tiles();
         let wide = self.screen.w > self.screen.h;
-        let grid = Grid::of(events.len(), self.light.is_some(), wide, page.h, t);
+        let grid = Grid::of(events.len(), self.light.is_shown(), wide, page.h, t);
         let width = SidePanel::width(grid.columns as i32, t);
         self.panel = SidePanel::new(self.side, From::Bottom, width, grid.height(t), page, t);
         let mut rows = self.panel.rows(&grid.heights(t), t);
-        if let Some(light) = &mut self.light {
-            let row = rows.remove(1);
-            match &mut self.warmth {
-                Some(warmth) => {
-                    let columns = row.columns(2, s.gap);
-                    light.place(columns[0]);
-                    warmth.place(columns[1]);
-                }
-                None => light.place(row),
-            }
+        if self.light.is_shown() {
+            self.light.place(rows.remove(1), t);
         }
         let mut events = events.iter();
         self.tiles.clear();
@@ -229,19 +214,13 @@ impl ReaderMenu {
     pub fn side(&self) -> Side {
         self.side
     }
-    /// The touch panel can lose a finger in the middle of the swipe, and a
-    /// second swipe can land before the menu shows. Either would reach the
-    /// controls under it, so touches count only after a moment.
+    /// The swipe that opened it was at `now`: touches count a moment later.
     pub fn opened_by_swipe(&mut self, now: Instant) {
-        self.settled_at = Some(now + SWIPE_SETTLE);
+        self.settle = Settle::from(now);
     }
-    /// True while `g` belongs to a touch that started too soon after the
-    /// opening swipe. Ask for every gesture, before `on_gesture`.
+    /// Whether `g` is of a touch too soon after that (`Settle::ignores`).
     pub fn ignores(&mut self, g: &Gesture, now: Instant) -> bool {
-        if matches!(g, Gesture::Down(_)) {
-            self.ignoring = self.settled_at.is_some_and(|t| now < t);
-        }
-        self.ignoring
+        self.settle.ignores(g, now)
     }
 
     /// The Bookmark tile: black when the page has a bookmark, gray (but still
@@ -260,45 +239,18 @@ impl ReaderMenu {
     /// Takes in the light as the app has it now. The first reading, or one
     /// that shows a device has no warmth, moves the tiles.
     fn set_light(&mut self, state: Option<LightState>, t: &Theme) {
-        let before = (self.light.is_some(), self.warmth.is_some());
-        let sync = |column: &mut Option<LevelColumn>, icon, level: Option<u8>, max: u8| match level {
-            None => *column = None,
-            Some(level) => {
-                let column = column.get_or_insert_with(|| LevelColumn::new(icon, 0, 1));
-                (column.value, column.max) = (level.into(), i32::from(max).max(1));
-            }
-        };
-        let range = state.map(|s| s.range).unwrap_or_default();
-        sync(&mut self.light, Icon::Sun, state.map(|s| s.light.brightness), range.brightness);
-        sync(&mut self.warmth, Icon::Flame, state.and_then(|s| s.light.warmth), range.warmth);
-        if let Some(light) = &mut self.light {
-            light.auto = state.and_then(|s| s.auto);
-            if light.auto.is_some() && light.auto_label.is_empty() {
-                light.auto_label = self.l10n.t("drawer-auto-brightness").into_owned();
-            }
-        }
-        if (self.light.is_some(), self.warmth.is_some()) != before {
+        if self.light.set(state) {
             self.place(t);
         }
     }
 
     /// The next minute, or the next step of a held `+` or `−`.
     pub fn deadline(&self) -> Instant {
-        let held = [&self.light, &self.warmth].into_iter().flatten().filter_map(LevelColumn::deadline);
-        held.fold(self.bars.deadline(), Instant::min)
+        self.light.deadline().into_iter().fold(self.bars.deadline(), Instant::min)
     }
     /// True when the clock moved on; the event is a held button's.
     pub fn on_tick(&mut self, now: Instant) -> (bool, Option<MenuEvent>) {
-        let ticked = self.bars.on_tick(now);
-        let light = self.light.as_mut().and_then(|c| c.on_tick(now)).and_then(|e| self.light_event(e));
-        let warmth = || self.warmth.as_mut().and_then(|c| c.on_tick(now)).and_then(warmth_event);
-        (ticked, light.or_else(warmth))
-    }
-    fn light_event(&self, event: LevelEvent) -> Option<MenuEvent> {
-        match event {
-            LevelEvent::Step(step) => Some(MenuEvent::Light(LightStep::Brightness(step))),
-            LevelEvent::Auto => Some(MenuEvent::AutoBrightness(!self.light.as_ref()?.auto?)),
-        }
+        (self.bars.on_tick(now), self.light.on_tick(now).map(light_event))
     }
 
     pub fn draw(&mut self, cx: &mut DrawCx, book: &MenuBook) {
@@ -307,16 +259,15 @@ impl ReaderMenu {
         self.bars.draw(cx, book);
         self.panel.draw(cx);
         self.tiles.iter().for_each(|(_, tile)| tile.draw(cx));
-        [&self.light, &self.warmth].into_iter().flatten().for_each(|column| column.draw(cx));
+        self.light.draw(cx);
     }
 
     /// Snapshot of visible control state that `on_gesture` can change without
     /// returning an event: what is pressed, and where the knob is.
     #[allow(clippy::type_complexity)]
     pub fn visual_state(&self) -> (Option<usize>, [Option<LevelEvent>; 2], ([bool; 2], (u32, bool))) {
-        let held = |column: &Option<LevelColumn>| column.as_ref().and_then(LevelColumn::pressed);
         let tile = self.tiles.iter().position(|(_, tile)| tile.is_pressed());
-        (tile, [held(&self.light), held(&self.warmth)], self.bars.bar.visual_state())
+        (tile, self.light.pressed(), self.bars.bar.visual_state())
     }
 
     pub fn on_gesture(&mut self, g: &Gesture, pages_ready: bool) -> Option<MenuEvent> {
@@ -331,11 +282,8 @@ impl ReaderMenu {
                 return Some(*event);
             }
         }
-        if let Some(event) = self.light.as_mut().and_then(|c| c.on_gesture(g)) {
-            return self.light_event(event);
-        }
-        if let Some(event) = self.warmth.as_mut().and_then(|c| c.on_gesture(g)) {
-            return warmth_event(event);
+        if let Some(event) = self.light.on_gesture(g) {
+            return Some(light_event(event));
         }
         self.bars.on_gesture(g, pages_ready)
     }
@@ -352,14 +300,14 @@ impl ReaderMenu {
     /// The light's and the warmth's column.
     #[cfg(test)]
     pub fn columns(&self) -> [Option<&LevelColumn>; 2] {
-        [self.light.as_ref(), self.warmth.as_ref()]
+        self.light.columns()
     }
 }
 
-fn warmth_event(event: LevelEvent) -> Option<MenuEvent> {
+fn light_event(event: LightEvent) -> MenuEvent {
     match event {
-        LevelEvent::Step(step) => Some(MenuEvent::Light(LightStep::Warmth(step))),
-        LevelEvent::Auto => None,
+        LightEvent::Step(step) => MenuEvent::Light(step),
+        LightEvent::Auto(on) => MenuEvent::AutoBrightness(on),
     }
 }
 

@@ -22,6 +22,9 @@ OUT = sim.out_dir('devices')
 # Scenes whose Wi-Fi never joins a network (VERSO_SIM_NO_NETWORK).
 NO_NETWORK = {'wikipedia-connecting'}
 
+# The Top Drawer's tiles.
+DRAWER = ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'tap_turns', 'settings']
+
 
 def scenes(s):
     """Per screen: (books folder, settings, steps, start screen)."""
@@ -49,8 +52,7 @@ def scenes(s):
     target = s.tap(s.w - margin - inner * 0.2, row_y)
     first_row = s.tap(s.w - panel / 2, card_y + s.mm(36))
     edit = [*s.tap(s.w - panel + margin + s.mm(4), card_y + s.mm(6)), '--edit', 'clear']
-    wifi = s.tap(margin + (s.w - 2 * margin) / (10 if s.w > s.h else 6), s.mm(27 if s.w > s.h else 36.5))
-    offline = [*s.swipe(cx, 2, cx, s.h * 0.55), *wifi, *s.tap(cx, s.h * 0.95)]
+    offline = [*s.open_drawer(), *s.drawer_tile(DRAWER, 'wifi'), *s.tap(s.w * 0.2, s.h * 0.95)]
     drag = lambda y: ['--hold-drag', f'{round(hello_x)},{s.mm(6)},{round(hello_x) + s.mm(30)},{y}']
     lookup = [*book, *s.long_press(hello_x, s.mm(6))]
     wikipedia = [*lookup, *tab(1)]
@@ -75,7 +77,7 @@ def scenes(s):
         'notes': ('one', {}, [*bookmark, *s.tap(cx, cy), *s.menu_tile('notes')]),
         'text': ('one', {}, [*menu, *s.menu_tile('text')]),
         'layout': ('one', {}, [*menu, *s.menu_tile('layout')]),
-        'drawer': ('one', {}, [*page2, *s.swipe(cx, 2, cx, s.h * 0.55)]),
+        'drawer': ('one', {}, [*page2, *s.open_drawer()]),
         # "Hello" starts the first line; landscape pages centre a line of
         # about 107 mm.
         'dictionary': ('one', {'footer': False}, lookup),
@@ -130,7 +132,7 @@ def main():
             out = OUT / f'{device}-{orientation}' / f'{name}.png'
             out.parent.mkdir(parents=True, exist_ok=True)
             data = sim.state(OUT / 'state' / out.parent.name / out.stem, books[folder],
-                             {'orientation': orientation, **settings},
+                             {'orientation': orientation, 'drawer_tiles': DRAWER, **settings},
                              {'dictionary-folders.json': {'version': 1, 'folders': []}})
             shutil.copytree(dictionaries / 'dictionaries', data / 'dictionaries')
             env = {**online, **({'VERSO_SIM_NO_NETWORK': '1'} if name in NO_NETWORK else {})}
