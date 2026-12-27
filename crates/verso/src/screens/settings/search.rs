@@ -255,16 +255,10 @@ impl SettingsSearch {
     }
 
     /// The index again, for settings changed since, and the results in it;
-    /// the keyboard again when its layouts changed (Keyboard layouts is
-    /// found from here).
+    /// the keyboard's languages too (Keyboard layouts is found from here).
     fn reindex(&mut self, t: &Theme) {
         self.settings_seen = self.env.store.settings_saves();
-        let keyboard = keyboard(t, self.screen, &self.env);
-        if keyboard.layouts() != self.keyboard.layouts() {
-            let visible = self.keyboard.visible;
-            self.keyboard = keyboard;
-            self.keyboard.visible = visible;
-        }
+        self.keyboard.catch_up(t);
         self.index = index(t, self.screen, &self.env);
         self.results = find(&self.index, &self.query);
         self.rows_for = None;

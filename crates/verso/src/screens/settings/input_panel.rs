@@ -104,7 +104,7 @@ impl InputPanel {
         self.field.place(self.field_rect);
         self.field.edit(&TextInput::Insert(value.into()));
         self.keyboard.set_symbols(self.numbers);
-        self.keyboard.place(self.screen, t);
+        self.keyboard.catch_up(t);
         self.keyboard.visible = true;
         self.save.enabled = true;
     }

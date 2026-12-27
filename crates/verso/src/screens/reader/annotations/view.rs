@@ -186,7 +186,7 @@ impl View {
     pub(super) fn focus_note(&mut self, focused: bool, t: &Theme) {
         self.note.focused = focused;
         self.keyboard.set_submit(if focused { self.l10n.t("action-save") } else { Cow::Borrowed("") });
-        self.keyboard.place(self.screen, t);
+        self.keyboard.catch_up(t);
         self.keyboard.visible = focused;
     }
     /// The note editor is open; it survives sleep so typed text isn't lost.

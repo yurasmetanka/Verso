@@ -171,6 +171,14 @@ pub(super) struct HeldPanel {
 }
 
 impl HeldPanel {
+    /// How high the panel is without its tiles, how many rows of them it has,
+    /// and the height of one that isn't cut.
+    fn heights(tiles: usize, columns: usize, t: &Theme) -> (i32, i32, i32) {
+        // Two lines of title: the most a panel shows, and every panel has.
+        let title_h = 2 * t.text.strip_title.line;
+        let rows = tiles.div_ceil(columns) as i32;
+        (2 * t.sizes.pad_panel + title_h + rows * t.mm(HELD_GAP_MM), rows, t.sizes.tile_h)
+    }
     /// `cover` is the held item's on the page, and `page` the screen between
     /// its bars. In one column the tiles are wide, as a last one alone in its
     /// row is in two.
@@ -185,11 +193,9 @@ impl HeldPanel {
     ) -> Self {
         let s = &t.sizes;
         let gap = t.mm(HELD_GAP_MM);
-        // Two lines of title: the most a panel shows, and every panel has.
         let title_h = 2 * t.text.strip_title.line;
-        let rows = tiles.len().div_ceil(columns) as i32;
-        let fixed = 2 * s.pad_panel + title_h + rows * gap;
-        let tile_h = ((page.h - fixed) / rows.max(1)).clamp(1, s.tile_h);
+        let (fixed, rows, tile_h) = Self::heights(tiles.len(), columns, t);
+        let tile_h = ((page.h - fixed) / rows.max(1)).clamp(1, tile_h);
         let panel = SidePanel::new(side, From::Edge, SidePanel::width(2, t), fixed + rows * tile_h, page, t);
         let content = panel.content();
         let count = tiles.len();
@@ -399,8 +405,13 @@ impl Books {
         anchor: Point,
         t: &Theme,
     ) {
-        let cover = self.held_cover(&target, t);
         let columns = if matches!(target, MenuTarget::Search(_)) { 1 } else { 2 };
+        // In landscape there can be too little room above the keyboard.
+        let (fixed, rows, tile_h) = HeldPanel::heights(tiles.len(), columns, t);
+        if self.typing() && fixed + rows * tile_h > self.page_area().h {
+            self.show_keyboard(false, t);
+        }
+        let cover = self.held_cover(&target, t);
         let panel = HeldPanel::new(self.hand(), self.page_area(), title, tiles, columns, cover, t);
         self.overlay = Some(Overlay::Menu(target, panel));
         self.home_view.lead_press = Press::default();

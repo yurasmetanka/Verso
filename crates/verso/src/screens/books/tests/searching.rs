@@ -371,6 +371,19 @@ fn the_page_works_beside_the_keyboard_and_a_tap_on_nothing_puts_it_away() -> any
         books.edit_search(&TextInput::Insert("Title".into()), cx);
         books.apply_search(cx);
         assert_eq!(books.grid.cells().len(), 5, "rows, whatever Library shows");
+        // Books found while a finger is on a key don't take its letter.
+        let block = books.search.as_ref().unwrap().keyboard.rect();
+        let space = Point::new(600, block.bottom() - t.mm(1.85) - t.target / 2);
+        books.on_gesture(Gesture::Down(space), cx);
+        books.edit_search(&TextInput::Insert(" 1".into()), cx);
+        books.apply_search(cx);
+        assert_eq!(books.books.len(), 11, "Title 1 and 10 to 19");
+        books.on_gesture(Gesture::Tap(space), cx);
+        assert_eq!(books.search.as_ref().unwrap().field.value(), "Title 1 ");
+        for _ in 0..3 {
+            books.edit_search(&TextInput::Backspace, cx);
+        }
+        books.apply_search(cx);
         let next = books.next_button(&t);
         tap(&mut books, next, cx);
         assert!(books.typing() && books.pager.page == 1, "the arrows turn pages");

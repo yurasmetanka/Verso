@@ -295,6 +295,17 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
             books.edit_search(&TextInput::Insert("Title".into()), cx);
             books.apply_search(cx);
             layout(&mut books, "typing");
+            // With too little room above the keyboard for a held book's
+            // panel, the keyboard goes away.
+            let held = books.grid.cells()[0].1.center();
+            for g in [Gesture::Down(held), Gesture::LongPress(held), Gesture::End(held)] {
+                books.on_gesture(g, cx);
+            }
+            let tiles = &books.menu().unwrap().tiles;
+            let whole = tiles.iter().all(|tile| tile.rect().h == t.sizes.tile_h);
+            assert!(if books.typing() { whole } else { landscape }, "{w}x{h}");
+            books.overlay = None;
+            books.show_keyboard(true, &t);
             books.edit_search(&TextInput::Submit, cx);
             layout(&mut books, "keyboard away");
             let titles: Vec<_> = books.shown_books().map(|b| sort::Natural::new(&b.metadata.title)).collect();

@@ -652,6 +652,7 @@ impl GetDictionaries {
             return Action::Pop;
         }
         if self.field.on_gesture(&g) {
+            self.keyboard.catch_up(t);
             (self.keyboard.visible, self.field.focused) = (true, true);
             self.place(t);
             return Action::None;

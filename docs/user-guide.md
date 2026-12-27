@@ -149,7 +149,8 @@ ways:
 - **No books:** if Verso finds no books at all, Library offers the same ways to
   add some as Home.
 
-To leave Verso, tap the **Exit** tile in the [Top Drawer](#top-drawer).
+To leave Verso, tap the **Exit** tile in the [Top Drawer](#top-drawer). If it
+isn't there, add it in **Settings → Display → Interface → Top Drawer**.
 
 ### Reading stats
 

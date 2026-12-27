@@ -299,6 +299,8 @@ impl RowOfKeys {
 /// All the languages, on the left above the keyboard: black ones are on, and
 /// a tap turns one on or off. The last one stays on.
 struct LanguageList {
+    /// What it was laid out for: the languages on, the keyboard, the screen.
+    of: (Vec<KeyboardLayout>, Rect, Rect),
     panel: SidePanel,
     heading: Rect,
     tiles: Vec<(KeyboardLayout, Tile)>,
@@ -336,7 +338,7 @@ impl LanguageList {
                 (layout, tile)
             })
             .collect();
-        Self { panel, heading, tiles, outside: false }
+        Self { of: (on.to_vec(), keyboard, screen), panel, heading, tiles, outside: false }
     }
 
     fn draw(&self, cx: &mut DrawCx) {
@@ -395,6 +397,7 @@ impl Keyboard {
     }
 
     /// The layouts it types in.
+    #[cfg(test)]
     pub fn layouts(&self) -> &[KeyboardLayout] {
         &self.layouts
     }
@@ -430,7 +433,7 @@ impl Keyboard {
 
     pub fn place(&mut self, screen: Rect, t: &Theme) {
         self.screen = screen;
-        self.keys.clear();
+        let before = std::mem::take(&mut self.keys);
         let (h, gap, pad, top) = (t.target, t.sizes.gap, t.sizes.pad_panel, t.mm(PAD_TOP_MM));
         let head = if self.head > 0 { self.head + top } else { 0 };
         let height = top + head + 4 * h + 3 * gap + t.mm(PAD_BOTTOM_MM);
@@ -473,9 +476,26 @@ impl Keyboard {
             bottom.key(44, 50, KeyFace::Icon(Icon::ArrowRight), KeyAction::Input(TextInput::Right)),
             bottom.key(50, 60, KeyFace::Submit, KeyAction::Input(TextInput::Submit)),
         ]);
-        if self.list.is_some() {
+        // The owner can lay it out again under a finger, as Search does when
+        // it has found books: that touch goes on.
+        for (key, was) in self.keys.iter_mut().zip(before) {
+            if (key.rect, &key.action) == (was.rect, &was.action) {
+                key.press = was.press;
+            }
+        }
+        if self.list.as_ref().is_some_and(|list| list.of != (self.layouts.clone(), self.rect, screen)) {
             self.list = Some(LanguageList::new(&self.layouts, self.rect, screen, t));
         }
+    }
+
+    /// The languages that are on and the one used last, again: another
+    /// keyboard may have changed them while this one was away.
+    pub fn catch_up(&mut self, t: &Theme) {
+        if let Some(store) = &self.store {
+            let Self { layouts, language, .. } = Self::new(store);
+            (self.layouts, self.language) = (layouts, language);
+        }
+        self.place(self.screen, t);
     }
 
     /// Whether the globe's list is open: then every touch is the keyboard's.
@@ -931,6 +951,16 @@ mod tests {
         let mut k = Keyboard::new(&store);
         k.place(Rect::new(0, 0, 1236, 1648), &t);
         tap_globe(&mut k, &t, Instant::now());
+        store.typed().flush();
+        // Another keyboard changes it: one that was put away follows.
+        let mut other = Keyboard::new(&store);
+        other.place(Rect::new(0, 0, 1236, 1648), &t);
+        tap_globe(&mut other, &t, Instant::now());
+        k.catch_up(&t);
+        assert_eq!(k.layout(), Ru);
+        for _ in 0..2 {
+            tap_globe(&mut k, &t, Instant::now());
+        }
         store.typed().flush();
 
         let store = Store::at(dir.path().into());
