@@ -66,7 +66,7 @@ impl CalibrePage {
             }
             Field::Password => (l10n.t("calibre-password"), l10n.t("calibre-password"), s.calibre.password.clone()),
         };
-        let mut panel = InputPanel::new(t, self.screen, &s.keyboard_layouts, heading, placeholder, l10n);
+        let mut panel = InputPanel::new(t, self.screen, &self.env.store, heading, placeholder, l10n);
         if field == Field::Password {
             panel = panel.masked();
         }

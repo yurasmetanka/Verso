@@ -45,13 +45,12 @@ use crate::{
     online::{Error, QUERY_LIMIT, translate::Provider, wikipedia::Edition},
     platform::{RefreshMode, TextInput},
     screens::{EventCx, dictionaries::set_display_name, format},
+    store::Store,
     ui::{
         gesture::Gesture,
         theme::{INK, INK_FILL, INK2, LINE, PAPER, Theme},
         widget::{DrawCx, Press, PressEvent},
-        widgets::{
-            Button, ButtonKind, IconButton, Keyboard, KeyboardLayout, List, ListEvent, Pager, Row, Sheet, TextField,
-        },
+        widgets::{Button, ButtonKind, IconButton, Keyboard, List, ListEvent, Pager, Row, Sheet, TextField},
     },
 };
 use content::{Choosing, Snapshot, Visit, WordPress, one_line};
@@ -365,10 +364,10 @@ impl Lookup {
         self.text_size = size;
         self
     }
-    /// Types in `layouts` (`Settings::keyboard_layouts`), not English alone.
-    pub fn with_keyboard_layouts(mut self, layouts: &[KeyboardLayout], t: &Theme) -> Self {
+    /// Types in the languages that are on, not English alone.
+    pub fn with_keyboard(mut self, store: &Store, t: &Theme) -> Self {
         let visible = self.keyboard.visible;
-        self.keyboard = Keyboard::new(layouts);
+        self.keyboard = Keyboard::new(store);
         self.keyboard.set_submit(self.l10n.t("lookup-submit"));
         self.keyboard.visible = visible;
         self.keyboard.place(self.screen, t);

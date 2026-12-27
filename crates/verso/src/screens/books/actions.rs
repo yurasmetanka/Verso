@@ -191,7 +191,7 @@ impl Books {
                 let slot = actions.iter().position(|a| matches!(a, GroupAction::MarkAll(_)));
                 slot.inspect(|&i| actions[i] = GroupAction::MarkAll(finished))
             }
-            MenuTarget::Book(..) => None,
+            MenuTarget::Book(..) | MenuTarget::Search(_) => None,
         };
         slot.is_some_and(|i| std::mem::replace(&mut panel.tiles[i].on, tile.on) != tile.on)
     }
@@ -541,7 +541,7 @@ impl Books {
             FolderAction::Details => self.folder_details(&path, cx.theme),
             FolderAction::Search => {
                 self.navigate(Some(path), cx);
-                self.toggle_search(cx);
+                self.open_search(cx);
             }
             FolderAction::MarkAll(finished) => self.ask_mark_folder(path, finished, cx),
             FolderAction::Select => self.start_selection(Target::Folder(path), cx),
@@ -572,13 +572,7 @@ impl Books {
         )));
     }
     pub(super) fn start_name(&mut self, operation: NameOperation, t: &Theme) {
-        self.overlay = Some(Overlay::Name(NameSheet::new(
-            t,
-            self.screen,
-            operation,
-            &self.store.settings().keyboard_layouts,
-            self.l10n,
-        )));
+        self.overlay = Some(Overlay::Name(NameSheet::new(t, self.screen, operation, &self.store, self.l10n)));
     }
     pub(super) fn submit_name(&mut self, cx: &mut EventCx) {
         let Some(Overlay::Name(sheet)) = &self.overlay else { return };

@@ -62,7 +62,7 @@ impl View {
                 w.book.path.with_extension("sdr").join("metadata.epub.lua").display().to_string(),
             ));
         }
-        let mut keyboard = Keyboard::new(open.layouts);
+        let mut keyboard = Keyboard::new(open.store);
         keyboard.place(screen, t);
         let mut v = Self {
             l10n,

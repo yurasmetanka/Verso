@@ -237,7 +237,7 @@ impl FontList {
         cx.line(&line, t.small.gray(gray), sub, HAlign::Left);
     }
     #[allow(clippy::type_complexity)]
-    pub fn visual_state(&self) -> (bool, (usize, usize, bool, bool, bool), (usize, Option<usize>, bool)) {
+    pub fn visual_state(&self) -> (bool, (usize, usize, bool, bool), (usize, Option<usize>, bool)) {
         (self.back_press.is_down(), self.pager.visual_state(), self.list.visual_state())
     }
 

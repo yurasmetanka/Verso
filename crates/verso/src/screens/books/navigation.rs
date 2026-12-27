@@ -7,6 +7,7 @@ use crate::screens::nav::Place;
 impl Books {
     pub(super) fn open_library(&mut self, cx: &mut EventCx) {
         self.end_selection(cx);
+        self.leave_search();
         self.home_active = false;
         self.prepare_browsing();
         self.pager.page = self.navigation.page();
@@ -20,9 +21,8 @@ impl Books {
             return;
         }
         self.end_selection(cx);
-        if self.search.is_none() {
-            self.save_navigation();
-        }
+        self.save_navigation();
+        self.leave_search();
         self.home_active = true;
         self.refresh(cx.theme);
         self.sync_scanning_dots(cx.now);
@@ -42,9 +42,14 @@ impl Books {
         match place {
             Place::Home => self.open_home(cx),
             Place::Library => self.open_library(cx),
-            Place::Search => self.toggle_search(cx),
+            Place::Search => self.open_search(cx),
             Place::Stats => {
                 self.end_selection(cx);
+                if self.search.is_some() {
+                    // Coming back finds the page Search was opened from.
+                    self.leave_search();
+                    self.refresh(cx.theme);
+                }
                 self.flush_navigation();
                 let (store, waker) = (self.store.clone(), self.worker.waker());
                 let stats = crate::screens::stats::StatsScreen::new(cx.theme, self.screen, store, waker);
@@ -80,49 +85,8 @@ impl Books {
     pub(super) fn apply_folder_changes(&mut self, cx: &mut EventCx) {
         self.apply_settings_changes(cx);
     }
-    /// Re-lays out the top bar's tray for the Catalogs icon: it sits just
-    /// left of Wi-Fi transfer, which keeps its place, so the buttons left
-    /// of it flow one step wider when a catalogue exists. The battery slot
-    /// and title follow the search button, as in `with_library`.
-    fn layout_catalogs_action(&mut self, t: &Theme) {
-        let cy = t.top_bar / 2;
-        let screen = self.screen;
-        let narrow = screen.w < t.mm(100.0);
-        let group_step = if narrow { t.mm(10.0) } else { t.mm(12.2) };
-        // On a narrow screen the icon also tightens Exit's gap, moving
-        // Settings and Wi-Fi transfer right by the difference (as in
-        // `with_library`); Exit itself is anchored at the right edge.
-        if narrow {
-            let exit_step = if self.has_catalogs { t.target } else { t.mm(10.0) };
-            let settings_cx = self.exit.rect().center().x - exit_step;
-            self.settings_action.place_at(Point::new(settings_cx, cy), t);
-            self.transfer_action.place_at(Point::new(settings_cx - t.target, cy), t);
-        }
-        let transfer_cx = self.transfer_action.rect().center().x;
-        self.catalogs_action.enabled = self.has_catalogs;
-        if self.has_catalogs && !narrow {
-            let catalogs_cx = transfer_cx - group_step;
-            self.catalogs_action.place_at(Point::new(catalogs_cx, cy), t);
-            self.rescan_action.place_at(Point::new(catalogs_cx - t.target, cy), t);
-            self.search_action.place_at(Point::new(catalogs_cx - 2 * t.target, cy), t);
-        } else if self.has_catalogs {
-            // Narrow: touch-target gaps only; the battery slot below
-            // gives up the rest (as in `with_library`).
-            let catalogs_cx = transfer_cx - t.target;
-            self.catalogs_action.place_at(Point::new(catalogs_cx, cy), t);
-            self.rescan_action.place_at(Point::new(catalogs_cx - t.target, cy), t);
-            self.search_action.place_at(Point::new(catalogs_cx - 2 * t.target, cy), t);
-        } else {
-            let refresh_cx = transfer_cx - group_step;
-            self.rescan_action.place_at(Point::new(refresh_cx, cy), t);
-            self.search_action.place_at(Point::new(refresh_cx - t.target, cy), t);
-        }
-        self.battery_rect = battery_slot(t, narrow, self.has_catalogs, self.search_action.rect());
-        self.title_rect = Rect::new(t.margin, 0, (self.battery_rect.x - t.margin - t.mm(2.0)).max(0), t.top_bar);
-    }
     /// Takes a catalogue added or removed in Settings or the web app while
-    /// Books was under it: the icon appears or goes, and the tray is laid
-    /// out again. Cheap when nothing changed (`catalog_saves` is a counter).
+    /// Books was under it: the ways to get books change. Cheap when nothing changed (`catalog_saves` is a counter).
     pub(super) fn sync_catalogs_action(&mut self, cx: &mut EventCx) {
         if self.store.catalog_saves() == self.catalogs_seen {
             return;
@@ -133,7 +97,6 @@ impl Books {
             return;
         }
         self.has_catalogs = has;
-        self.layout_catalogs_action(cx.theme);
         if self.is_home() {
             self.refresh(cx.theme);
         } else if self.search.is_none() {
@@ -145,7 +108,7 @@ impl Books {
     pub(super) fn apply_settings_changes(&mut self, cx: &mut EventCx) -> bool {
         self.drain_sort_saves();
         // A catalogue save is not a settings save, so it is taken in
-        // before the early return below: the icon follows the flag even
+        // before the early return below: the way to it follows the flag even
         // when nothing in settings.json changed.
         self.sync_catalogs_action(cx);
         let saves = self.store.settings_saves();
@@ -423,102 +386,8 @@ impl Books {
         let store_books = self.collections.store_books_under(&folder, &self.index);
         Scope::Collection { folder, store_books }
     }
-    pub(super) fn toggle_search(&mut self, cx: &mut EventCx) {
-        self.end_selection(cx);
-        if let Some(search) = self.search.take() {
-            self.search_cache = search.cache;
-            self.pager.page = self.navigation.page();
-            self.refresh(cx.theme);
-            self.save_navigation();
-        } else {
-            self.save_navigation();
-            self.prepare_browsing();
-            let mut cache = std::mem::take(&mut self.search_cache);
-            let started = std::time::Instant::now();
-            cache.sync(&self.index);
-            log::info!("search cache: {} books in {:?}", self.index.books.len(), started.elapsed());
-            // At the top of a view, "here" is the whole library.
-            let here = if self.home_active || self.is_top_level() {
-                None
-            } else if self.in_groups() {
-                self.group_scope()
-            } else {
-                self.navigation.folder.clone().map(|folder| self.collection_scope(folder))
-            };
-            let key = match self.navigation.browse {
-                _ if here.is_none() => "library-scope-folder",
-                Browse::Folders => "library-scope-folder",
-                _ if self.in_series() => "library-scope-series",
-                Browse::Authors => "library-scope-author",
-                Browse::Genres => "library-scope-genre",
-                _ => "library-scope-group",
-            };
-            let mut current = Button::new(cx.l10n.t(key), ButtonKind::Secondary);
-            current.enabled = here.is_some();
-            let mut keyboard = Keyboard::new(&self.store.settings().keyboard_layouts);
-            keyboard.visible = true;
-            keyboard.place(self.screen, cx.theme);
-            let mut field = TextField::new(cx.l10n.t("library-search-placeholder"));
-            field.focused = true;
-            self.search = Some(SearchSession {
-                field,
-                folded: String::new(),
-                debounce_at: None,
-                scope: here.clone().unwrap_or(Scope::All),
-                here,
-                page: 0,
-                cache,
-                all: Button::new(cx.l10n.t("browse-all-books"), ButtonKind::Primary),
-                current,
-                keyboard,
-            });
-            self.pager.page = 0;
-            self.refresh(cx.theme);
-        }
-    }
-
-    pub(super) fn apply_search(&mut self, cx: &mut EventCx) {
-        let Some(search) = &mut self.search else { return };
-        search.debounce_at = None;
-        let folded = search::fold(search.field.value().trim());
-        if folded == search.folded {
-            return;
-        }
-        self.selection = None;
-        let started = std::time::Instant::now();
-        search.folded = folded;
-        self.pager.page = 0;
-        self.refresh(cx.theme);
-        cx.redraw();
-        log::debug!("search query: {} matches prepared in {:?}", self.books.len(), started.elapsed());
-    }
-
-    pub(super) fn edit_search(&mut self, input: &TextInput, cx: &mut EventCx) {
-        let Some(search) = &mut self.search else { return };
-        if matches!(input, TextInput::Submit | TextInput::Dismiss) {
-            search.keyboard.visible = false;
-            search.field.focused = false;
-            self.apply_search(cx);
-        } else if search.field.edit(input) {
-            let had_selection = self.selection.take().is_some();
-            if matches!(input, TextInput::Clear) {
-                self.apply_search(cx);
-            } else {
-                if search::fold(search.field.value().trim()) == search.folded {
-                    search.debounce_at = None;
-                } else {
-                    // Coalesce rapid keystrokes so sorting and grid redraws wait for a brief pause.
-                    search.debounce_at = Some(cx.now + SEARCH_DEBOUNCE);
-                }
-                if had_selection {
-                    self.place_controls(cx.theme);
-                }
-            }
-        }
-    }
-    /// A check finished, or Later or Skip was chosen: the notice and the
-    /// dot follow, once no finger or overlay is on Home (see
-    /// `apply_pending`). The notice takes the place of Home's last row.
+    /// A check finished, or Later or Skip was chosen: the notice follows,
+    /// once no finger or overlay is on Home (see `apply_pending`). The notice takes the place of Home's last row.
     fn apply_update_status(&mut self, cx: &mut EventCx) {
         if self.updates.revision() == self.update_revision {
             return;
@@ -526,10 +395,8 @@ impl Books {
         let status = self.updates.status();
         self.update_revision = status.revision;
         let notice = status.notice_with_file().map(|(offer, file)| (offer.clone(), file));
-        let dot = status.update().is_some();
-        if notice != self.notice || dot != self.update_dot {
+        if notice != self.notice {
             self.notice = notice;
-            self.update_dot = dot;
             if self.is_home() {
                 self.refresh(cx.theme);
             }
@@ -569,30 +436,6 @@ impl Books {
     pub(super) fn prune_changes(&mut self) {
         let acknowledged = self.index_revision.min(self.worker_home_revision);
         self.changes.retain(|(r, _)| *r > acknowledged);
-    }
-}
-
-/// Search's battery slot, between its title and Close. On a narrow screen with the Catalogs icon the title keeps
-/// its width by starting the slot 1.5 mm later, and the slot runs on into
-/// the empty part of the button's touch target, up to a hair before its glyph,
-/// so the percentage still fits beside a (smaller) battery glyph. The
-/// button takes a touch there first.
-pub(super) fn battery_slot(t: &Theme, narrow: bool, has_catalogs: bool, search: Rect) -> Rect {
-    let search_left = search.x;
-    if narrow && has_catalogs {
-        let x = t.margin + t.mm(18.0);
-        let right = search.center().x - t.icon / 2 - t.mm(0.8);
-        Rect::new(x, 0, (right - x).max(0), t.top_bar)
-    } else if narrow {
-        let title_end = t.margin + t.mm(16.5);
-        let avail = (search_left - title_end - t.mm(1.5)).max(0);
-        let slot_w = t.mm(14.5).min(avail);
-        let x = title_end + (avail - slot_w) / 2;
-        Rect::new(x, 0, slot_w, t.top_bar)
-    } else {
-        let x = search_left - t.mm(16.2);
-        let w = (search_left - x - t.mm(1.5)).max(0);
-        Rect::new(x, 0, w, t.top_bar)
     }
 }
 

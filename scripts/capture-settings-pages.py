@@ -9,7 +9,7 @@ Translate with DeepL without and with a key, and typing a key. Keyboard
 layouts with two on. Progress sync Off (in PAGES) and On with checking
 Manual, its Server page with a plain HTTP address and its warning, and Sync
 options. Search (`--screen settings/search`): typing on pw6 with
-one keyboard layout (no Globe key) and with two, the keyboard down, a result
+one keyboard layout and with two, the keyboard down, a result
 opened with its row marked, and typing on a 6" Basic in landscape.
 
 About this Kindle with fixed readings, in portrait and in two columns on a

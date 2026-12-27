@@ -30,13 +30,12 @@ impl Reader {
     ) -> annotations::View {
         self.selection.clear();
         self.extension = None;
-        let settings = self.store.settings();
         let open = annotations::ViewSetup {
             screen: self.screen,
             ids,
             here: self.shown.as_ref().filter(|p| p.generation == self.cache.generation).map(|p| p.number),
             kept,
-            layouts: &settings.keyboard_layouts,
+            store: &self.store,
             color: self.store.color_mode() == crate::gfx::ColorMode::Color32,
             rtl: self.book_rtl(),
         };

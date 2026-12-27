@@ -42,11 +42,12 @@ use crate::{
         dictionary::style_icon,
         format::color_name,
     },
+    store::Store,
     ui::{
         gesture::Gesture,
         theme::{INK2, PAPER, Theme},
         widget::{DrawCx, Press, PressEvent},
-        widgets::{Button, ButtonKind, Keyboard, KeyboardLayout, TextArea, TextField, Tile, TopBar},
+        widgets::{Button, ButtonKind, Keyboard, TextArea, TextField, Tile, TopBar},
     },
 };
 use std::borrow::Cow;
@@ -219,7 +220,7 @@ pub(super) struct ViewSetup<'a> {
     pub here: Option<usize>,
     /// The list as the reader left it for Contents.
     pub kept: Option<Kept>,
-    pub layouts: &'a [KeyboardLayout],
+    pub store: &'a Store,
     /// A colour screen also picks and filters by colour.
     pub color: bool,
     /// The book reads right to left, and its rows with it.

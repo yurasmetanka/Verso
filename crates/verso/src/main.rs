@@ -926,6 +926,7 @@ fn run() -> Result<i32> {
     {
         log::warn!("sync: still busy at exit; a page queued by quitting may not be saved");
     }
+    store.typed().flush();
     store.wifi().shutdown();
     platform.battery_snapshot("exit");
     log::info!("bye{}", if code == 0 { String::new() } else { format!(" (exit code {code} for the launcher)") });

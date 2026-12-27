@@ -30,14 +30,14 @@ use crate::store::Store;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Keyboard, List, ListEvent, Pager, PagerEvent, TextField, TopBar, list};
+use crate::ui::widgets::{Keyboard, KeyboardState, List, ListEvent, Pager, PagerEvent, TextField, TopBar, list};
 
 use super::model::RowId;
 use super::{Env, PageId, SettingsScreen};
 
 /// The keyboard in the settings' layouts, its submit key Done.
 fn keyboard(t: &Theme, screen: Rect, env: &Env) -> Keyboard {
-    let mut keyboard = Keyboard::new(&env.store.settings().keyboard_layouts);
+    let mut keyboard = Keyboard::new(&env.store);
     keyboard.set_submit(env.store.l10n().t("action-done"));
     keyboard.place(screen, t);
     keyboard
@@ -483,13 +483,7 @@ impl SettingsSearch {
     #[allow(clippy::type_complexity)]
     fn visual_state(
         &self,
-    ) -> (
-        (bool, Rect, (bool, usize, bool, u8, Option<usize>)),
-        bool,
-        bool,
-        (usize, usize, bool, bool, bool),
-        Vec<(usize, Option<usize>, bool)>,
-    ) {
+    ) -> ((bool, Rect, KeyboardState), bool, bool, (usize, usize, bool, bool), Vec<(usize, Option<usize>, bool)>) {
         (
             (self.keyboard.visible, self.keyboard.rect(), self.keyboard.visual_state()),
             self.top.is_pressed(),

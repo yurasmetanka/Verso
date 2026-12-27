@@ -1,7 +1,7 @@
 //! Cover drawing: `grid_cover_rect` and `grid_folder_rect` (the grid itself
 //! is `rows::library_grid`), the badges (`draw_finished_badge`,
 //! `draw_pinned_badge`, `draw_format_badge`, drawn by `draw_cover` for
-//! `format_tag`), `cover_outline`, the title styles, and
+//! `format_tag`), `cover_outline`, the title style, and
 //! `draw_cover`/`draw_cover_fit` (a title card when there is no image).
 use super::*;
 
@@ -131,11 +131,6 @@ pub(super) fn grid_folder_rect(grid: &Grid, cell: Rect, parent_line: bool, t: &T
     let cover = grid_cover_rect(grid, cell, t);
     let parent = if parent_line { t.mm(PARENT_LINE_MM) } else { 0 };
     Rect { h: (cover.h - parent).max(1), ..cover }
-}
-
-/// Search's title style: Literata SemiBold, scaled on narrow panels.
-pub(super) fn top_title_style(t: &Theme, screen: Rect) -> TextStyle {
-    if screen.w < t.mm(100.0) { t.title } else { TextStyle::new(t.pt(15.4), Weight::SemiBold, Family::Serif) }
 }
 
 /// The title style on a cover drawn without an image: 10 pt Literata, or

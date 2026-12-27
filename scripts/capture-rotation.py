@@ -18,7 +18,7 @@ def main():
     oasis = sim.Screen(1264, 1680, 300)
 
     def display(screen):
-        return [*sim.open_settings(screen.size, screen.dpi),
+        return [*sim.open_settings(screen.size, screen.dpi, TILES),
                 *sim.tap(sim.settings_row_center(screen.size, screen.dpi, 1))]
 
     def panel(screen):

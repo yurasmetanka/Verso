@@ -118,9 +118,7 @@ impl Books {
         selection.items = targets.into_iter().collect();
         selection.carrying = true;
         self.carry = Some(Carry { items, paste: None });
-        if let Some(search) = self.search.take() {
-            self.search_cache = search.cache;
-        }
+        self.leave_search();
         self.home_active = false;
         self.prepare_browsing();
         // A paste goes into a folder: from Search over a view of groups, Folders.
@@ -385,9 +383,8 @@ mod tests {
             assert!(library.join("Source/Tree").is_dir());
             b.end_selection(cx);
             b.toggle_search(cx);
-            b.on_text_input(&TextInput::Submit, cx);
-            let all = b.search.as_ref().unwrap().all.rect().center();
-            tap(&mut b, all, cx);
+            b.search_for("Title", cx);
+            b.set_scope(true, cx);
             b.start_move(vec![Target::Book("0".into())], cx);
             assert!(b.search.is_none() && b.carrying());
             assert!(!b.is_home());

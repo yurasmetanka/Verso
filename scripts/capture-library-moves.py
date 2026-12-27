@@ -83,10 +83,9 @@ def main():
     root = capture('paste-result', [*book_move, *tap(dest_tile), *tap(carrying['paste'])])
     assert (root / 'Destination/A.epub').exists() and not (root / 'A.epub').exists()
 
-    search_tile = grid_cell_center(size, dpi, 0, 0, search=True)
     capture('move-from-search', [
-        *tap(search_button_center(size, dpi)), '--edit', 'dismiss',
-        *hold(search_tile), *tap(held_tile(size, dpi, 'Move', sim.BOOK_ACTIONS, search=True)),
+        *tap(search_button_center(size, dpi)), '--text', 'epub', '--edit', 'submit',
+        *hold(sim.list_row_center(size, dpi, 0)), *tap(held_tile(size, dpi, 'Move', sim.BOOK_ACTIONS)),
     ])
 
     for name, sz, d in [('small', (600, 800), 167),

@@ -1,4 +1,5 @@
-//! Library around its grid: the title row (`PageHeader`), and in the bottom
+//! Library around its grid: the title row (`PageHeader`, which Search has
+//! too), and in the bottom
 //! bar's upper row the current book's strip, Back inside a folder or group,
 //! and the controls while selecting or moving. Also what Library says when
 //! there is nothing to show (`Empty`), with Home's ways to get books.
@@ -161,7 +162,7 @@ impl Books {
         self.frame.strip = row;
         self.place_selection(t);
     }
-    /// The title row's page buttons follow the pager, which Search shows.
+    /// The title row's page buttons follow the pager.
     pub(super) fn sync_pages(&mut self) {
         (self.frame.head.page, self.frame.head.pages) = (self.pager.page, self.pager.pages);
     }
@@ -199,7 +200,7 @@ impl Books {
         self.frame.head.note = if nothing { String::new() } else { self.library_subtitle_with(cx.l10n) };
         self.frame.head.draw(cx);
     }
-    /// The status bar, on Home and in Library, and when its time changes.
+    /// The status bar, and when its time changes.
     pub(super) fn draw_status_bar(&mut self, cx: &mut DrawCx) {
         self.status.time = nav::clock(&self.store);
         self.clock_due = Some(nav::next_minute(std::time::Instant::now()));

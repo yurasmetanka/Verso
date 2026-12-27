@@ -7,10 +7,11 @@ use crate::geom::Rect;
 use crate::gfx::HAlign;
 use crate::i18n::L10n;
 use crate::platform::TextInput;
+use crate::store::Store;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, PAPER, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind, Keyboard, KeyboardLayout, TextField};
+use crate::ui::widgets::{Button, ButtonKind, Keyboard, TextField};
 
 /// What a touch on the panel asks the page to do.
 pub(super) enum PanelEvent {
@@ -40,14 +41,14 @@ impl InputPanel {
     pub(super) fn new(
         t: &Theme,
         screen: Rect,
-        layouts: &[KeyboardLayout],
+        store: &Store,
         heading: impl Into<Cow<'static, str>>,
         placeholder: impl Into<Cow<'static, str>>,
         l10n: L10n,
     ) -> Self {
         let heading = heading.into();
         let placeholder = placeholder.into();
-        let mut keyboard = Keyboard::new(layouts);
+        let mut keyboard = Keyboard::new(store);
         keyboard.set_submit(l10n.t("action-save"));
         keyboard.place(screen, t);
         let mut this = Self {

@@ -1,14 +1,14 @@
 //! Paginated library, engine-independent discovery, and the existing reader flow.
 //!
-//! Library and Search show covers or, in List, rows (`rows`) in the same grid;
-//! Home has its own rows. Grid changes refresh with `Clean`, which cleans the
+//! Library shows covers or, in List, rows (`rows`), which Search has too; Home
+//! has its own rows. Grid changes refresh with `Clean`, which cleans the
 //! old covers away, and with `Ui` where there are none.
 //!
-//! Children: `refreshing` (what Library and Search show), `frame` (Library
-//! around its grid), `panels` (its two side panels), `navigation`, `opening`
-//! (books and the reader's replies), `actions` (what held items offer,
-//! naming, deleting), `gesture`, `screen` (`impl Screen`, `draw`), `sheets`,
-//! `text` and `cover_draw`; `rg -n '^//!'` lists the rest.
+//! Children: `refreshing` (what Library and Search show), `search_page`,
+//! `frame` (Library around its grid), `panels` (its two side panels),
+//! `navigation`, `opening` (books and the reader's replies), `actions` (what
+//! held items offer, naming, deleting), `gesture`, `screen` (`impl Screen`,
+//! `draw`), `sheets`, `text` and `cover_draw`; `rg -n '^//!'` lists the rest.
 use crate::document::{
     FontFace, Layout, Typography,
     thread::{Command, Reply, Worker},
@@ -45,8 +45,8 @@ use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_FILL, INK2, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::{
-    BottomBar, BusyDots, Button, ButtonKind, Grid, GridEvent, IconButton, Keyboard, KeyboardLayout, MenuEvent, Pager,
-    PagerEvent, PopupMenu, Segmented, Sheet, Slider, SliderEvent, StatusBar, TextField,
+    BottomBar, BusyDots, Button, ButtonKind, Grid, GridEvent, Keyboard, KeyboardState, MenuEvent, Pager, PopupMenu,
+    Sheet, Slider, SliderEvent, StatusBar, TextField,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -71,6 +71,7 @@ mod refreshing;
 pub mod resume;
 mod rows;
 mod screen;
+mod search_page;
 mod selection;
 mod sheets;
 mod synopsis;
@@ -80,7 +81,7 @@ use browse::GroupTile;
 pub(crate) use cover_draw::cover_title_style;
 use cover_draw::{
     cover_labels, draw_cover, draw_finished_badge, draw_number_badge, draw_pinned_badge, format_tag, grid_cover_rect,
-    grid_folder_rect, top_title_style,
+    grid_folder_rect,
 };
 pub(in crate::screens) use cover_draw::{cover_outline, draw_title_card};
 use frame::Frame;
@@ -90,6 +91,7 @@ pub use navigation::relayout_stack;
 pub use opening::KeptReader;
 use panels::{BrowseChoice, BrowsePanel, HeldPanel, HeldTile, PanelEvent};
 use rows::{library_area, library_grid};
+use search_page::SearchSession;
 use selection::Selection;
 #[cfg(test)]
 pub(super) use sheets::fit_samples;
@@ -113,47 +115,18 @@ const PRELAYOUT_MIN_BATTERY: u8 = 20;
 /// the menu row or button just pressed; a third refresh of that area while
 /// those two run can leave the sheet's grayed-out Delete button on the panel.
 const COUNT_SETTLE: std::time::Duration = std::time::Duration::from_millis(750);
-/// Sort menu rows: tighter than the 9 mm touch target for a compact list; the
-/// rows touch, so every tap still lands on one.
-const SORT_ROW_MM: f32 = 6.0;
-
-struct SearchSession {
-    field: TextField,
-    folded: String,
-    debounce_at: Option<std::time::Instant>,
-    scope: Scope,
-    /// What the second button searches, and where Search starts: the folder
-    /// or group Search was opened in; `None` on Home and at a view's top.
-    here: Option<Scope>,
-    page: usize,
-    cache: SearchCache,
-    all: Button,
-    current: Button,
-    keyboard: Keyboard,
-}
-
-impl SearchSession {
-    /// Focus, keyboard and scope buttons, for `NormalVisual`.
-    fn visual_state(&self) -> (bool, bool, bool, bool, bool) {
-        let all = matches!(self.scope, Scope::All);
-        (self.field.focused, self.keyboard.visible, self.all.is_pressed(), self.current.is_pressed(), all)
-    }
-}
-
 /// What a touch on Home, Library or Search changed, compared before and
 /// after it (see `Books::normal_visual_state`).
 #[derive(PartialEq)]
 struct NormalVisual {
-    /// Search's icon buttons, pressed.
-    header: [bool; 7],
     frame: ([bool; 4], bool, bool),
     home: (bool, bool, Option<usize>),
     nav: Option<usize>,
     scanning: bool,
     overlay: bool,
     selection: Option<(bool, usize, [bool; 5])>,
-    search: Option<(bool, bool, bool, bool, bool)>,
-    pager: (usize, usize, bool, bool, bool),
+    search: Option<(KeyboardState, bool, Option<usize>)>,
+    page: usize,
     grid: Option<usize>,
 }
 
@@ -201,6 +174,8 @@ enum MenuTarget {
     Book(String, Vec<BookAction>),
     Folder(PathBuf, Vec<FolderAction>),
     Group(String, Option<String>, Vec<GroupAction>),
+    /// The words of an earlier search.
+    Search(String),
 }
 
 /// A menu or sheet over Home, Library or Search; one at a time, and it
@@ -208,11 +183,9 @@ enum MenuTarget {
 // Books holds one, so the variants' sizes don't matter.
 #[allow(clippy::large_enum_variant)]
 enum Overlay {
-    /// A held book's, folder's or group's actions.
+    /// A held book's, folder's, group's or earlier search's actions.
     Menu(MenuTarget, HeldPanel),
-    /// Search's sort menu.
-    Sort(PopupMenu),
-    /// What Library shows, in what order and how.
+    /// What Library shows, in what order and how; Search's sort and scope.
     Browse(BrowsePanel),
     /// Which catalogue to open, when several exist.
     Catalogs(Vec<crate::store::Catalog>, PopupMenu),
@@ -310,7 +283,7 @@ pub struct Books {
     synopsis_read: Option<synopsis::Read>,
     /// Today's reading on the Stats button (Settings → Library → Home).
     home_reading_stats: bool,
-    /// Covers or rows in Library and Search, chosen in the browse panel.
+    /// Covers or rows in Library, chosen in the browse panel.
     view: LibraryView,
     /// Every book's key in `sort`; cleared with preview picks.
     sort_keys: sort::Keys,
@@ -346,14 +319,12 @@ pub struct Books {
     pictures_drawn: bool,
     navigation_writer: NavigationWriter,
     navigation_error: Option<(std::time::Instant, String)>,
-    /// The status bar, on Home and in Library.
+    /// The status bar.
     status: StatusBar,
     /// When the time in it is due to change.
     clock_due: Option<std::time::Instant>,
-    /// Library's title row, the current book's strip and Back.
+    /// The title row of Library and Search, the current book's strip and Back.
     frame: Frame,
-    /// Opens the sort menu, in Search.
-    sort_button: IconButton,
     states: HashMap<String, BookState>,
     /// True once every saved record in `books/` has been loaded, so ids absent
     /// from `states` are known to have default state without storing them.
@@ -365,31 +336,16 @@ pub struct Books {
     /// KOReader import in Settings writes many states at once.
     bulk_saves_seen: u64,
     fonts: Vec<FontFace>,
-    /// Search's title.
-    title_rect: Rect,
-    battery_rect: Rect,
-    /// Tapping the battery opens the Top Drawer.
-    battery_press: Press,
-    exit: IconButton,
-    /// Closes Search; shown only there.
-    search_action: IconButton,
-    rescan_action: IconButton,
-    settings_action: IconButton,
-    /// Opens Wi-Fi transfer ("Add books over Wi-Fi").
-    transfer_action: IconButton,
-    /// Opens a catalogue (or the chooser, with several); shown only while
-    /// a catalogue exists, just left of Wi-Fi transfer.
-    catalogs_action: IconButton,
-    /// Whether any catalogue exists, as last laid out (see `has_catalogs`).
+    /// Whether any catalogue exists, as last laid out.
     has_catalogs: bool,
     /// `Store::catalog_saves` when `has_catalogs` was last checked.
     catalogs_seen: u64,
     search: Option<SearchSession>,
     grid: Grid,
+    /// The page shown, and how many there are.
     pager: Pager,
-    header: Rect,
     home_view: HomeView,
-    /// The bottom bar, on Home and in Library.
+    /// The bottom bar. Search's keyboard takes its place.
     nav: BottomBar,
     /// The one menu or sheet open over Home, Library or Search.
     overlay: Option<Overlay>,
@@ -437,14 +393,12 @@ pub struct Books {
     reader_path: Option<PathBuf>,
     generation: u64,
     engine_error: Option<String>,
-    // The update notice on Home and the dot on Library's Settings icon.
+    // The update notice on Home.
     updates: Arc<crate::update::Updates>,
-    /// `Updates::revision` when the notice and dot were last taken.
+    /// `Updates::revision` when the notice was last taken.
     update_revision: u64,
     /// The update Home's notice offers, and the file it comes from, if any.
     notice: Option<(Offer, Option<Arc<crate::update::FileOffer>>)>,
-    /// An update is available, even if skipped or postponed.
-    update_dot: bool,
     /// Unseen crash report from the previous run, shown in Home's notice spot.
     crash_notice: Option<crate::report::CrashNotice>,
     /// Background pre-layout should run at the next idle moment: set on start,
@@ -515,65 +469,8 @@ impl Books {
         let navigation_writer = NavigationWriter::new(store.clone(), worker.waker());
         // Loaded before the first draw, so Home's first frame has it.
         let home_synopsis = store.home_synopsis();
-        let cy = t.top_bar / 2;
-        let narrow = screen.w < t.mm(100.0);
-        // Read before the tray is placed: on a narrow screen the Catalogs
-        // icon also tightens Exit's gap (see the catalogs block below).
         let has_catalogs = store.has_catalogs();
         let catalogs_seen = store.catalog_saves();
-        let narrow_catalogs = narrow && has_catalogs;
-        let (group_step, exit_step) = if narrow_catalogs {
-            (t.mm(10.0), t.target)
-        } else if narrow {
-            (t.mm(10.0), t.mm(10.0))
-        } else {
-            (t.mm(12.2), t.mm(10.5))
-        };
-        let mut exit = IconButton::new(Icon::Exit);
-        let exit_cx = screen.right() - t.margin - t.icon / 2;
-        exit.place_at(Point::new(exit_cx, cy), t);
-        let mut settings_action = IconButton::new(Icon::Settings);
-        let settings_cx = exit_cx - exit_step;
-        settings_action.place_at(Point::new(settings_cx, cy), t);
-        let mut transfer_action = IconButton::new(Icon::Transfer);
-        let transfer_cx = settings_cx - t.target;
-        transfer_action.place_at(Point::new(transfer_cx, cy), t);
-        let mut rescan_action = IconButton::new(Icon::Refresh);
-        let refresh_cx = transfer_cx - group_step;
-        rescan_action.place_at(Point::new(refresh_cx, cy), t);
-        let mut search_action = IconButton::new(Icon::Close);
-        let search_cx = refresh_cx - t.target;
-        search_action.place_at(Point::new(search_cx, cy), t);
-        // The Catalogs icon sits just left of Wi-Fi transfer, under the same
-        // `group_step` gap the rescan button keeps from it, so the tray
-        // flows one button wider when a catalogue exists. On a narrow
-        // screen the title is already as wide as it gets, so there the
-        // gaps the icon adds are taken from the wider inter-group gaps and
-        // the battery slot instead (see `navigation::battery_slot`).
-        let mut catalogs_action = IconButton::new(Icon::Library);
-        catalogs_action.enabled = has_catalogs;
-        if has_catalogs && !narrow {
-            let catalogs_cx = transfer_cx - group_step;
-            catalogs_action.place_at(Point::new(catalogs_cx, cy), t);
-            // The rest of the tray flows left by the same step, keeping
-            // `t.target` between neighbours.
-            rescan_action.place_at(Point::new(catalogs_cx - t.target, cy), t);
-            search_action.place_at(Point::new(catalogs_cx - 2 * t.target, cy), t);
-        } else if has_catalogs {
-            // Narrow: rescan and Catalogs keep touch-target gaps to their
-            // neighbours and to Wi-Fi transfer, whose place is kept, and
-            // search follows at a touch target. The battery slot below
-            // takes what the title would otherwise lose.
-            let catalogs_cx = transfer_cx - t.target;
-            catalogs_action.place_at(Point::new(catalogs_cx, cy), t);
-            rescan_action.place_at(Point::new(catalogs_cx - t.target, cy), t);
-            search_action.place_at(Point::new(catalogs_cx - 2 * t.target, cy), t);
-        }
-        let battery_rect = navigation::battery_slot(t, narrow, has_catalogs, search_action.rect());
-        let title_rect = Rect::new(t.margin, 0, (battery_rect.x - t.margin - t.mm(2.0)).max(0), t.top_bar);
-        let mut pager = Pager::new(1);
-        pager.jump = true;
-        pager.compact = true;
         let fonts = worker.fonts();
         // Read with the first frame: a notice saved by an earlier check is
         // drawn at once (two small files).
@@ -631,27 +528,16 @@ impl Books {
             status: StatusBar::default(),
             clock_due: None,
             frame: Frame::default(),
-            sort_button: IconButton::new(Icon::Sort),
             states: HashMap::new(),
             states_loaded: false,
             amazon_open: None,
             bulk_saves_seen,
             fonts,
-            title_rect,
-            battery_rect,
-            battery_press: Press::default(),
-            exit,
-            search_action,
-            rescan_action,
-            settings_action,
-            transfer_action,
-            catalogs_action,
             has_catalogs,
             catalogs_seen,
             search: None,
             grid: Grid::new(0, 4, 3),
-            pager,
-            header: Rect::default(),
+            pager: Pager::new(1),
             home_view: HomeView::default(),
             nav,
             overlay: None,
@@ -681,7 +567,6 @@ impl Books {
             generation: 0,
             engine_error: None,
             notice: update_status.notice_with_file().map(|(offer, file)| (offer.clone(), file)),
-            update_dot: update_status.update().is_some(),
             update_revision: update_status.revision,
             updates,
             crash_notice,
@@ -761,10 +646,6 @@ impl Books {
             self.navigation.folder.as_ref().filter(|path| self.folder_creatable(path))
         };
         folder.cloned()
-    }
-    /// Search's sort button shows outside multi-select.
-    pub(super) fn show_sort(&self) -> bool {
-        self.search.is_some() && self.selection.is_none()
     }
 }
 

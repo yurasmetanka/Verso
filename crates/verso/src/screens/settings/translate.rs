@@ -53,14 +53,8 @@ pub(super) struct TranslatePage {
 impl TranslatePage {
     pub(super) fn new(t: &Theme, screen: Rect, store: Store, waker: Waker) -> Self {
         let l10n = store.l10n();
-        let panel = InputPanel::new(
-            t,
-            screen,
-            &store.settings().keyboard_layouts,
-            l10n.t("translate-enter-key"),
-            l10n.t("translate-deepl-key"),
-            l10n,
-        );
+        let panel =
+            InputPanel::new(t, screen, &store, l10n.t("translate-enter-key"), l10n.t("translate-deepl-key"), l10n);
         Self { store, waker, key_row: TextField::new(l10n.t("translate-type-key")), panel }
     }
 

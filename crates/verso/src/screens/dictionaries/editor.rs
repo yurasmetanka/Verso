@@ -3,7 +3,7 @@
 use super::*;
 
 impl Editor {
-    fn new(field: Field, value: String, t: &Theme, screen: Rect, layouts: &[KeyboardLayout], l10n: L10n) -> Self {
+    fn new(field: Field, value: String, t: &Theme, screen: Rect, store: &Store, l10n: L10n) -> Self {
         let area = screen.split_top(t.top_bar).1.inset(t.margin);
         let placeholder_key = if matches!(field, Field::Languages(_)) {
             "dicts-editor-languages-placeholder"
@@ -14,7 +14,7 @@ impl Editor {
         input.edit(&TextInput::Insert(value));
         input.focused = true;
         input.place(Rect { h: t.target, ..area });
-        let mut keyboard = Keyboard::new(layouts);
+        let mut keyboard = Keyboard::new(store);
         keyboard.set_submit(l10n.t("action-save"));
         keyboard.visible = true;
         keyboard.place(screen, t);
@@ -44,8 +44,7 @@ impl Editor {
 
 impl Dictionaries {
     pub(super) fn start_editor(&mut self, field: Field, value: String, t: &Theme) {
-        self.editor =
-            Some(Editor::new(field, value, t, self.screen, &self.store.settings().keyboard_layouts, self.l10n));
+        self.editor = Some(Editor::new(field, value, t, self.screen, &self.store, self.l10n));
         self.layout(t);
     }
     pub(super) fn save_editor(&mut self, cx: &mut EventCx) {

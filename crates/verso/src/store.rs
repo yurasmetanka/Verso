@@ -3,7 +3,7 @@
 //! `Store` owns paths under `<data>/` (`settings.json`, `library.json`,
 //! `home.json`, `opened.json`, `library-navigation.json`, `reading-speed.json`,
 //! `books/<id>.json`, `covers/`, `annotations/`, `dictionaries.json`,
-//! `dictionary-folders.json`, `catalogs.json`), caches normalized `Settings`, and coordinates
+//! `dictionary-folders.json`, `catalogs.json`, `typed.json`), caches normalized `Settings`, and coordinates
 //! shared lazy handles (`dictionary_service`, `library_worker`, `updates`, `sync`, `wifi`).
 //! Atomic counters (`settings_saves`, `catalog_saves`, `book_saves`, `bulk_saves`) keep cached
 //! readers/writers coherent without polling FUSE. Worker clones strip service
@@ -17,6 +17,7 @@ pub mod navigation;
 pub mod position;
 mod settings;
 mod synopsis;
+mod typed;
 use crate::document::{Position, WordPlace};
 use crate::library::LibraryIndex;
 use crate::library::collections::{Navigation, distinct_roots, normalize};
@@ -48,6 +49,7 @@ pub(crate) use settings::{DEFAULT_PAGE_FLASH, LEGACY_DRAWER_TILES};
 use settings::{normalize_settings, read_settings};
 use std::path::{Path, PathBuf};
 pub use synopsis::Synopsis;
+pub use typed::Typed;
 
 /// One catalogue's shared login, by catalogue id, with the address and
 /// credentials it was built from (an edit rebuilds it): the scheme and
@@ -280,6 +282,8 @@ pub struct Store {
     /// Serializes `settings.json` writes (shared `.tmp` file) and
     /// read-modify-write updates so concurrent writers never clobber each other.
     settings_write: std::sync::Arc<std::sync::Mutex<()>>,
+    /// The keyboard's last language and the last searches (`typed.json`).
+    typed: Typed,
     /// The catalogues (`catalogs.json`), cached like the settings and counted
     /// with `catalog_saves`, so screens notice one added without re-reading.
     catalogs_cache: std::sync::Arc<std::sync::Mutex<Option<Vec<Catalog>>>>,
@@ -367,6 +371,7 @@ impl Store {
             None => paths.dictionary_downloads.clone(),
         };
         Self {
+            typed: Typed::new(&root),
             root,
             sleep_pictures,
             sleep_cache,
@@ -551,6 +556,7 @@ impl Store {
             settings_cache,
             l10n_override: _,
             settings_write,
+            typed,
             catalogs_cache,
             catalogs_write,
             catalog_saves,
@@ -596,6 +602,7 @@ impl Store {
             settings_cache: settings_cache.clone(),
             l10n_override: None,
             settings_write: settings_write.clone(),
+            typed: typed.clone(),
             catalogs_cache: catalogs_cache.clone(),
             catalogs_write: catalogs_write.clone(),
             catalog_saves: catalog_saves.clone(),
@@ -780,6 +787,10 @@ impl Store {
     /// Changes whenever settings were saved; compare to notice edits.
     pub fn settings_saves(&self) -> u64 {
         self.settings_saves.load(std::sync::atomic::Ordering::Acquire)
+    }
+    /// The keyboard's last language and the last searches.
+    pub fn typed(&self) -> &Typed {
+        &self.typed
     }
     /// Lenient on purpose: a failed read opens Library at the top, and the
     /// next browse saves over it, as any move would.
@@ -1378,6 +1389,7 @@ impl Store {
             dictionary_downloads_dir: root.join("dictionary-downloads"),
             dictionary_downloads: Default::default(),
             catalog_downloads: Default::default(),
+            typed: Typed::new(&root),
             root,
             selected_home: Default::default(),
             opened_leader: Default::default(),

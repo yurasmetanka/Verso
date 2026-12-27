@@ -436,7 +436,7 @@ fn opened_changed_reorders_recently_read_with_grid_flash_and_defers_for_touch_an
     assert!(updates.is_empty());
 
     // Ending touch while an overlay is open still defers.
-    books.open_sort_menu(&t);
+    books.open_browse_panel(books.hand(), &t);
     let updates = run_cx(&mut books, &|b, cx| {
         b.on_gesture(Gesture::Cancel(Point::new(1, 1)), cx);
     });
@@ -463,7 +463,7 @@ fn opened_changed_reorders_recently_read_with_grid_flash_and_defers_for_touch_an
     // Search in RecentlyRead also reorders live with a grid-only Clean flash.
     run_cx(&mut books, &|b, cx| {
         b.toggle_search(cx);
-        b.search.as_mut().unwrap().keyboard.visible = false;
+        b.search_for("Title", cx);
     });
     let search_target = books.shown_books().next_back().unwrap().id.clone();
     assert_ne!(books.visible_book_ids()[0], search_target);
@@ -838,7 +838,7 @@ fn a_check_finishing_waits_for_the_finger_and_moves_nothing() -> anyhow::Result<
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut books = Books::with_store(&t, screen, Rc::new(Worker::stub()), Store::at(root.clone()));
     books.refresh(&t);
-    assert!(books.notice.is_some() && books.update_dot, "the notice is there from the first frame");
+    assert!(books.notice.is_some(), "the notice is there from the first frame");
     assert!(books.home_view.notice.is_some());
     // The library worker reports its first scan whenever it ends, which
     // redraws the status line; let it finish so only the check changes.
@@ -857,7 +857,6 @@ fn a_check_finishing_waits_for_the_finger_and_moves_nothing() -> anyhow::Result<
         books.on_background(cx);
     });
     assert!(books.notice.is_none(), "the notice goes once the finger lifts");
-    assert!(books.update_dot, "the Settings dot stays while an update exists");
     assert!(books.home_view.notice.is_none(), "and its row with it");
     std::fs::remove_dir_all(root).ok();
     Ok(())

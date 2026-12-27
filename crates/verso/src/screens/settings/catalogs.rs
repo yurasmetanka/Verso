@@ -734,7 +734,6 @@ impl CatalogPage {
     /// Opens `field`'s panel with its saved value; the password's
     /// starts empty.
     fn edit(&mut self, field: Field, t: &Theme, l10n: L10n) {
-        let s = self.env.store.settings();
         let (heading, placeholder, value, limit) = match field {
             Field::Name => {
                 (l10n.t("catalog-name"), l10n.t("catalog-name"), self.catalog.name.clone(), MAX_CATALOG_FIELD_BYTES)
@@ -758,7 +757,7 @@ impl CatalogPage {
                 (l10n.t("catalog-password"), l10n.t("catalog-password"), String::new(), MAX_CATALOG_FIELD_BYTES)
             }
         };
-        let mut panel = InputPanel::new(t, self.screen, &s.keyboard_layouts, heading, placeholder, l10n);
+        let mut panel = InputPanel::new(t, self.screen, &self.env.store, heading, placeholder, l10n);
         if field == Field::Password {
             panel = panel.masked();
         }

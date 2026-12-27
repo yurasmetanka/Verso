@@ -31,13 +31,7 @@ pub(super) struct NameSheet {
     pub(super) error_rect: Rect,
 }
 impl NameSheet {
-    pub(super) fn new(
-        t: &Theme,
-        screen: Rect,
-        operation: NameOperation,
-        layouts: &[KeyboardLayout],
-        l10n: L10n,
-    ) -> Self {
+    pub(super) fn new(t: &Theme, screen: Rect, operation: NameOperation, store: &Store, l10n: L10n) -> Self {
         let (title, label, value) = match &operation {
             NameOperation::Create(_) => {
                 (l10n.t("library-new-folder-title"), l10n.t("library-create-button"), String::new())
@@ -46,7 +40,7 @@ impl NameSheet {
                 (l10n.t("library-rename-folder-title"), l10n.t("library-rename-button"), folder_name(path, l10n))
             }
         };
-        let mut keyboard = Keyboard::new(layouts);
+        let mut keyboard = Keyboard::new(store);
         keyboard.set_submit(label.clone());
         keyboard.visible = true;
         keyboard.place(screen, t);
@@ -240,7 +234,7 @@ impl Details {
         button.on_gesture(g).then(|| id.clone())
     }
     /// What shows pressed: the close button, the pager and Reset.
-    pub(crate) fn visual_state(&self) -> (bool, (usize, usize, bool, bool, bool), bool) {
+    pub(crate) fn visual_state(&self) -> (bool, (usize, usize, bool, bool), bool) {
         (self.sheet.is_pressed(), self.pager.visual_state(), self.reset.as_ref().is_some_and(|(_, b)| b.is_pressed()))
     }
 
@@ -579,7 +573,9 @@ pub(in crate::screens) fn fit_samples(
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::{Parts, text_h};
     let line = |style: crate::gfx::TextStyle| style.line_height().ceil() as i32;
-    let name = NameSheet::new(t, screen, NameOperation::Rename("/books/A folder with a long name".into()), &[], l10n);
+    let store = Store::at(std::env::temp_dir().join("verso-no-store"));
+    let name =
+        NameSheet::new(t, screen, NameOperation::Rename("/books/A folder with a long name".into()), &store, l10n);
     let error = text_h(text, "A folder with this name already exists.", t.caption, name.error_rect.w);
     let crash =
         CrashSheet::new(t, screen, crate::report::CrashNotice { filename: "crash-20261122-123000.txt".into() }, l10n);

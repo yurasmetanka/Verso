@@ -1,6 +1,6 @@
-//! The grid Library and Search share (`library_grid`): covers with their
-//! titles, or in List rows of one height, one column of them (two in
-//! landscape). A row has a small cover, title over author · series · format
+//! Library's grid (`library_grid`): covers with their titles, or in List rows
+//! of one height, one column of them (two in landscape), which Search always
+//! has (`list_grid`). A row has a small cover, title over author · series · format
 //! tag, and at the right how far the book is read; a folder's or group's has
 //! its icon, name and count.
 use super::cover_draw::{draw_cover, format_tag, labels_h};
@@ -51,17 +51,14 @@ fn cover_rows(screen: Rect, h: i32, t: &Theme) -> (i32, i32) {
     (rows, w.min(cover_h * 2 / 3).max(1))
 }
 
-/// Library and Search's grid of `count` items in `area`: covers, or rows in
-/// List. Shared by `refresh` and Home's off-thread warm-up, so a warmed page
+/// Library's grid of `count` items in `area`: covers, or rows in List. Shared by `refresh` and Home's off-thread warm-up, so a warmed page
 /// is the page `refresh` shows.
 pub(super) fn library_grid(screen: Rect, area: Rect, count: usize, view: LibraryView, t: &Theme) -> Grid {
     match view {
         LibraryView::Tiles => {
-            // As many columns as Library has, in Search's lower area too.
-            let library = library_area(screen, t);
             let least = t.mm(COLUMN_GAP_MM);
-            let cols = ((library.w + least) / (cover_rows(screen, library.h, t).1 + least)).max(2);
             let (rows, w) = cover_rows(screen, area.h, t);
+            let cols = ((area.w + least) / (w + least)).max(2);
             let w = w.min((area.w - (cols - 1) * least) / cols);
             // Cells are exactly as wide as covers, so all covers on a page
             // have one size.
@@ -73,17 +70,21 @@ pub(super) fn library_grid(screen: Rect, area: Rect, count: usize, view: Library
             grid
         }
         LibraryView::List => {
-            // One column of 120+ mm rows would waste a landscape screen.
-            let cols = if screen.w > screen.h { 2 } else { 1 };
             // The first divider is a little above where covers start.
             let up = t.mm(0.34);
-            let row_h = t.sizes.list_row_h;
-            let rows = ((area.h + up) / row_h).max(1);
-            let mut grid = Grid::new(count, cols, rows as usize);
-            grid.place(Rect { y: area.y - up, h: rows * row_h, ..area }, t.sizes.margin_page, 0);
-            grid
+            list_grid(screen, Rect { y: area.y - up, h: area.h + up, ..area }, count, t.sizes.list_row_h, t)
         }
     }
+}
+
+/// Rows of `row_h`, as many as fit `area`, from its top.
+pub(super) fn list_grid(screen: Rect, area: Rect, count: usize, row_h: i32, t: &Theme) -> Grid {
+    // One column of 120+ mm rows would waste a landscape screen.
+    let cols = if screen.w > screen.h { 2 } else { 1 };
+    let rows = (area.h / row_h).max(1);
+    let mut grid = Grid::new(count, cols, rows as usize);
+    grid.place(Rect { h: rows * row_h, ..area }, t.sizes.margin_page, 0);
+    grid
 }
 
 /// The cover in a list row.
@@ -129,16 +130,19 @@ fn author_series(book: &Book, l10n: L10n) -> String {
 }
 
 impl Books {
-    /// Library and Search show rows (Home always shows covers).
+    /// The grid has rows: always in Search, never on Home.
     pub(super) fn list(&self) -> bool {
-        self.view == LibraryView::List && !self.is_home()
+        self.search.is_some() || self.view == LibraryView::List && !self.is_home()
     }
 
-    /// Item `i` as a row in `cell`, with a line above it. A pressed book's
+    /// Item `i` as a row in `cell`, with a line above it, but not above
+    /// Search's first ones. A pressed book's
     /// cover gets an outline, as in the grid; a folder's icon turns black.
     pub(super) fn draw_row(&mut self, cx: &mut DrawCx, i: usize, cell: Rect) {
         let t = cx.theme;
-        draw_divider(cx, cell);
+        if self.search.is_none() || cell.y > self.grid.rect().y {
+            draw_divider(cx, cell);
+        }
         let pressed = self.grid.pressed() == Some(i);
         let cover = row_cover(cell, t);
         let x = cover.right() + t.mm(ROW_GAP_X_MM);

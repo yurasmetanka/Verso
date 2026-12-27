@@ -334,7 +334,7 @@ impl DownloadsScreen {
     /// What shows pressed: the back arrow, the Get dictionaries row, the
     /// pager's arrows, the row buttons and the open sheet.
     #[allow(clippy::type_complexity)]
-    fn visual_state(&self) -> (bool, bool, (usize, usize, bool, bool, bool), Vec<bool>, Option<[bool; 3]>) {
+    fn visual_state(&self) -> (bool, bool, (usize, usize, bool, bool), Vec<bool>, Option<[bool; 3]>) {
         (
             self.top.is_pressed(),
             self.dict_press.is_down(),

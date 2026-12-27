@@ -44,12 +44,13 @@ impl Page {
         let now = Instant::now();
         let places = crate::screens::book_page::places(BookKind::Text, true);
         let setup = Setup { places, twelve_hours: false, hand: Side::Right, side: Side::Right, now };
+        let store = crate::store::Store::at(std::env::temp_dir().join("verso-no-store"));
         let open = ViewSetup {
             screen: Rect::new(0, 0, w, h),
             ids: opened.ids,
             here: opened.here,
             kept: opened.kept,
-            layouts: &[],
+            store: &store,
             color: opened.color,
             rtl: false,
         };

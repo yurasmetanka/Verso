@@ -37,7 +37,7 @@ use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::{
-    Button, ButtonKind, Keyboard, List, ListEvent, Pager, PagerEvent, Row, Sheet, TextField, TopBar,
+    Button, ButtonKind, Keyboard, KeyboardState, List, ListEvent, Pager, PagerEvent, Row, Sheet, TextField, TopBar,
 };
 
 /// Downloads of this many bytes or more warn first.
@@ -259,7 +259,7 @@ impl GetDictionaries {
         downloads.fetch_catalog(&waker);
         let mut top = TopBar::new(l10n.t("lookup-get-dictionaries"), true);
         top.place(screen, t);
-        let mut keyboard = Keyboard::new(&store.settings().keyboard_layouts);
+        let mut keyboard = Keyboard::new(&store);
         keyboard.set_submit(l10n.t("action-done"));
         keyboard.place(screen, t);
         keyboard.visible = false;
@@ -608,10 +608,10 @@ impl GetDictionaries {
         &self,
     ) -> (
         Option<(bool, Vec<bool>)>,
-        (bool, Rect, (bool, usize, bool, u8, Option<usize>)),
+        (bool, Rect, KeyboardState),
         bool,
         bool,
-        (usize, usize, bool, bool, bool),
+        (usize, usize, bool, bool),
         (usize, Option<usize>, bool),
     ) {
         (

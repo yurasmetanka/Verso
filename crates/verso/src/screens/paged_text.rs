@@ -113,7 +113,7 @@ impl PagedText {
         log::debug!("{} laid out in {:?}", self.what, started.elapsed());
     }
 
-    pub fn visual_state(&self) -> (usize, usize, bool, bool, bool) {
+    pub fn visual_state(&self) -> (usize, usize, bool, bool) {
         self.pager.visual_state()
     }
 

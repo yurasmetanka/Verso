@@ -216,14 +216,14 @@ impl Dictionaries {
         &self,
     ) -> (
         Option<[bool; 3]>,
-        Option<(bool, (usize, usize, bool, bool, bool), bool)>,
+        Option<(bool, (usize, usize, bool, bool), bool)>,
         Option<([bool; 3], bool)>,
-        Option<(bool, (Rect, (bool, usize, bool, u8, Option<usize>)), bool, bool)>,
+        Option<(bool, (Rect, KeyboardState), bool, bool)>,
         bool,
         Vec<bool>,
         bool,
         bool,
-        (usize, usize, bool, bool, bool),
+        (usize, usize, bool, bool),
         (usize, Option<usize>, bool),
         (Option<Step>, bool),
     ) {
