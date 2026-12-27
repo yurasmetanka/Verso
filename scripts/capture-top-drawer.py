@@ -51,13 +51,13 @@ FIVE = {'drawer_tiles': ['wifi', 'dark_mode', 'ssh', 'exit', 'settings']}
 PW6 = sim.Screen(1272, 1696, 300)
 PW6_WIDE = sim.Screen(1696, 1272, 300)
 
-# Per screen: the top-edge swipe, the battery slot, Home → Library → book,
+# Per screen: the top-edge swipe, the status bar's battery, Home → Library → book,
 # the menu's buttons and the drawer's tiles ('ssh' with OLD).
 P = {
     'swipe': ['--swipe', '636,20,636,900'],
-    'battery': ['--tap', '532,77'],
-    'library': ['--tap', '636,1560'],
-    'open': ['--tap', '636,1560', '--tap', '165,500'],
+    'battery': ['--tap', '1200,24'],
+    'library': ['--tap', '482,1614'],
+    'open': ['--tap', '482,1614', '--tap', '165,500'],
     'next_page': ['--swipe', '1000,700,300,700'],
     'menu': ['--tap', '636,848'],
     'quick': PW6.menu_battery(),
@@ -78,7 +78,7 @@ P = {
 }
 L = {
     'swipe': ['--swipe', '848,20,848,700'],
-    'open': ['--tap', '848,1135', '--tap', '165,500'],
+    'open': ['--tap', '641,1190', '--tap', '165,500'],
     'next_page': ['--swipe', '1300,600,400,600'],
     'menu': ['--tap', '848,636'],
     'text': PW6_WIDE.menu_tile('text'),
@@ -152,7 +152,7 @@ def main():
         'landscape-layout': (land, [*L['open'], *L['next_page'], *L['menu'], *L['layout']]),
         # 6" small screen: the tiles wrap to 4 + 3 in both orientations.
         'small-home': ({}, ['--swipe', '300,10,300,500'], SMALL),
-        'small-reader': ({}, ['--tap', '300,740', '--tap', '90,260', '--swipe', '300,10,300,500'], SMALL),
+        'small-reader': ({}, ['--tap', '228,754', '--tap', '90,260', '--swipe', '300,10,300,500'], SMALL),
         'small-landscape-home': (land, ['--swipe', '400,10,400,400'], SMALL),
     }
     states = {}

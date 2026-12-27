@@ -589,7 +589,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, l10n: L10n) -> Vec<crate::ui:
     let mut text = crate::gfx::TextRenderer::new();
     let s = super::tests::sample(t, screen, l10n);
     let b = &s.books;
-    let panel = Rect::new(screen.x + t.margin, t.top_bar, screen.w - 2 * t.margin, screen.h - t.top_bar);
+    let panel = super::fit_panel(&s, t);
     let z = Sizes::new(t, compact(t, screen));
     let rows = (0..b.per_page()).map(|k| Rect { y: b.l.list.y + k as i32 * b.row_h, h: b.row_h, ..b.l.list });
     let mut parts = vec![

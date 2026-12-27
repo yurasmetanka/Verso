@@ -98,7 +98,7 @@ fn stripped(book: &Book) -> Book {
             // different valid one.
             cover: m.cover.clone().filter(|c| c.chars().count() <= 512),
             synopsis: m.synopsis,
-            // The Continue reading card's Series slot reads these from Home,
+            // Home shows a comic's number from these,
             // without opening the book; kept, capped like the title.
             series: m.series.chars().take(128).collect(),
             series_index: m.series_index.chars().take(32).collect(),
@@ -226,7 +226,7 @@ pub struct Summary {
     #[serde(default)]
     pub complete: bool,
     pub books: Vec<Entry>,
-    /// Cached top-level Library counts so Home renders its Library card without
+    /// Cached top-level Library counts to know the library's size without
     /// loading `library.json` or building `Collections` on startup.
     #[serde(default)]
     pub library_root_count: usize,
@@ -292,11 +292,7 @@ impl Summary {
     }
     pub fn recents(&self, limit: usize) -> Vec<&Entry> {
         let featured = self.resume().map(|entry| &entry.book.id);
-        self.books
-            .iter()
-            .filter(|entry| entry.can_recent() && Some(&entry.book.id) != featured)
-            .take(limit.min(4))
-            .collect()
+        self.books.iter().filter(|entry| entry.can_recent() && Some(&entry.book.id) != featured).take(limit).collect()
     }
     /// Books to start with, newest first: only while there are no recents.
     pub fn shelf(&self, limit: usize) -> Vec<&Entry> {

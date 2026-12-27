@@ -83,7 +83,7 @@ if __name__ == '__main__':
     shutil.copyfile(sim.FIXTURES / 'markdown-cover.png', folder / 'cover.png')
     pictures = {'sleep_show': 'pictures'}
     # From Home, whose library worker prepares the pictures.
-    display = [*sim.tap(sim.settings_button_center(s.size, dpi)), *sim.tap(sim.settings_row_center(s.size, dpi, 1))]
+    display = [*sim.open_settings(s.size, dpi), *sim.tap(sim.settings_row_center(s.size, dpi, 1))]
     capture('display', display, pictures)
     # Settled, so the note counts the picture.
     capture('page', [*display, *s.tap(*SLEEP_ROW), '--settle'], pictures)

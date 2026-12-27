@@ -43,7 +43,7 @@ pub(super) fn library_grid(
 ) -> Grid {
     match view {
         LibraryView::Tiles => {
-            let (cols, rows) = library_grid_dims(screen, t);
+            let (cols, rows) = library_grid_dims(screen, area.bottom(), t);
             let (gap_x, gap_y) = library_grid_gaps(cols, t);
             let mut grid = Grid::new(count, cols, rows);
             grid.place(area, gap_x, gap_y);

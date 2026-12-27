@@ -121,12 +121,8 @@ pub struct Settings {
     pub library_progress_style: ProgressStyle,
     /// Each bar as long as its book (`Metadata::length`), not the full width.
     pub library_progress_by_length: bool,
-    /// Show the Recent books (or Start reading) grid on Home. Settings → Library → Home.
+    /// Show the recent (or unopened) books under the current one on Home. Settings → Library → Home.
     pub home_recent_books: bool,
-    /// What Continue reading's card on Home shows: the item under the
-    /// author and the two rows above the progress bar.
-    /// Settings → Library → Home.
-    pub home_card: crate::home_card::HomeCard,
     /// List `.txt` files as books. Settings → Library → Text files, like the one below.
     pub text_files: bool,
     /// The smallest `.txt` listed, in KB; 0 lists every size, at most
@@ -138,7 +134,7 @@ pub struct Settings {
     /// List the downloaded books of the Kindle store, which open in Amazon's
     /// reader (`library::amazon`). Kindle only. Settings → Library.
     pub amazon_books: bool,
-    /// Show the Reading stats card on Home. Settings → Library → Home.
+    /// Show today's reading on the Stats button. Settings → Library → Home.
     pub home_reading_stats: bool,
     /// Untested Kindle models whose notice was dismissed
     /// (`DeviceModel::key`), so it shows once per model.
@@ -346,7 +342,6 @@ impl Default for Settings {
             library_progress_style: ProgressStyle::default(),
             library_progress_by_length: false,
             home_recent_books: true,
-            home_card: crate::home_card::HomeCard::default(),
             text_files: true,
             text_files_min_kb: TextFiles::DEFAULT_MIN_KB,
             show_store_books: true,
@@ -1101,7 +1096,6 @@ mod tests {
                 "library_progress_style",
                 "library_progress_by_length",
                 "home_recent_books",
-                "home_card",
                 "text_files",
                 "text_files_min_kb",
                 "home_reading_stats",
@@ -1493,7 +1487,10 @@ mod tests {
     }
     #[test]
     fn reader_settings_default_and_round_trip() -> Result<()> {
-        let mut settings: Settings = serde_json::from_str(r#"{"footer":true}"#)?;
+        // `home_card` was the Continue reading card's places, until Home's redesign.
+        let mut settings: Settings = serde_json::from_str(
+            r#"{"footer":true,"home_card":{"under_author":"synopsis","rows":[["pages_left",null],[null,null]]}}"#,
+        )?;
         assert_eq!(
             (settings.page_flash, settings.tap_zones, settings.bookmark_corner, settings.rtl_page_turns),
             (0, TapZones::Standard, true, true)
@@ -1504,12 +1501,6 @@ mod tests {
         settings.tap_zones = TapZones::Mirrored;
         settings.bookmark_corner = false;
         settings.rtl_page_turns = false;
-        assert_eq!(settings.home_card, crate::home_card::HomeCard::default());
-        settings.home_card.under_author = Some(crate::home_card::HomeItem::Series);
-        settings.home_card.rows = [
-            [Some(crate::home_card::HomeItem::ChapterPagesLeft), None],
-            [Some(crate::home_card::HomeItem::TimeLeftBook), Some(crate::home_card::HomeItem::BookPage)],
-        ];
         settings.home_recent_books = false;
         settings.home_reading_stats = false;
         let json = serde_json::to_string(&settings)?;
@@ -1519,7 +1510,6 @@ mod tests {
             (restored.page_flash, restored.tap_zones, restored.bookmark_corner, restored.rtl_page_turns),
             (6, TapZones::Mirrored, false, false)
         );
-        assert_eq!(restored.home_card, settings.home_card);
         assert_eq!((restored.home_recent_books, restored.home_reading_stats), (false, false));
         // The daily goal starts off, round-trips and stays within 8 hours.
         assert_eq!(restored.daily_reading_goal_mins, 0);

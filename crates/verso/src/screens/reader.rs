@@ -288,6 +288,8 @@ struct BarState {
     /// The progress line's chapter ticks, worked out at a draw from the
     /// contents, page count and `text`; None again when one of those changes.
     ticks: Option<Vec<f32>>,
+    /// Home's chapter marks, kept the same way between saves.
+    marks: Option<Vec<crate::reader::reading_info::ChapterMark>>,
     speed: ReadingSpeed,
     /// The global reading speed across books, updated alongside `speed` so a
     /// freshly seeded book never overwrites the global history with 5 samples.
@@ -678,6 +680,7 @@ impl Reader {
         if changed {
             self.bars.hidden = hidden;
             self.bars.ticks = None;
+            self.bars.marks = None;
             // Skipping turns land elsewhere now.
             self.prefetch_settled();
             let shown_off = self.shown_offset();

@@ -99,6 +99,7 @@ impl Reader {
             self.bars.hidden.main_total(self.pages),
             self.kind(),
             self.is_rtl(),
+            crate::screens::nav::twelve_hours(&self.settings.page_layout),
             cx.l10n,
             cx.now,
         )));

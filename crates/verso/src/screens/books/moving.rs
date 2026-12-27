@@ -121,7 +121,6 @@ impl Books {
         if let Some(search) = self.search.take() {
             self.search_cache = search.cache;
         }
-        self.search_action.icon = Icon::Search;
         self.home_active = false;
         self.prepare_browsing();
         // A paste goes into a folder: from Search over a view of groups, Folders.
@@ -349,10 +348,10 @@ mod tests {
             b.scanning = true;
             assert_eq!(b.library_subtitle(), "Choose a different folder");
             b.scanning = false;
-            // Home icon position cannot leave Library while carrying.
-            let home_pt = b.home_action.rect().center();
+            // The bottom bar cannot leave Library while carrying: it says why.
+            let home_pt = b.nav.rect().columns(4, 0)[0].center();
             tap(&mut b, home_pt, cx);
-            assert!(!b.is_home() && b.carrying());
+            assert!(!b.is_home() && b.carrying() && cx.toast.take().is_some());
             let frozen = b.selection.as_ref().unwrap().items.clone();
             let book_cell = b.grid.cells().into_iter().find(|(i, _)| b.grid_book(*i).is_some()).unwrap().1.center();
             tap(&mut b, book_cell, cx);
@@ -394,10 +393,8 @@ mod tests {
             b.on_text_input(&TextInput::Submit, cx);
             let all = b.search.as_ref().unwrap().all.rect().center();
             tap(&mut b, all, cx);
-            assert_eq!(b.search_action.icon, Icon::Close);
             b.start_move(vec![Target::Book("0".into())], cx);
             assert!(b.search.is_none() && b.carrying());
-            assert_eq!(b.search_action.icon, Icon::Search);
             assert!(!b.is_home());
         });
         drop(b);

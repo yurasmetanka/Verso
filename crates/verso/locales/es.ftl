@@ -824,7 +824,6 @@ settings-page-language = Idioma
 settings-page-translate = Traducción
 settings-page-library-folders = Carpetas de libros
 settings-page-home = Inicio
-settings-page-home-card = Seguir leyendo
 settings-page-covers = Portadas
 settings-page-progress-bars = Barras de progreso
 settings-page-top-drawer = Panel superior
@@ -866,7 +865,6 @@ settings-kw-language = idioma, español, inglés, ruso, interfaz
 settings-kw-translate = deepl, google, traducir
 settings-kw-top-drawer = iconos, ajustes rápidos, panel
 settings-kw-home = recientes, estadísticas, lectura, empezar a leer
-settings-kw-home-card = seguir leyendo, tarjeta, espacios, líneas, sinopsis, serie
 settings-kw-covers = miniaturas, insignias, estirar, proporción, márgenes
 settings-kw-progress-bars = lectura, porcentaje, puntos
 settings-kw-keyboard-layouts = escribir, idioma, teclado, distribución
@@ -902,7 +900,6 @@ settings-what-hanging = puntuación colgante
 settings-what-highlight-colour = color de resaltado
 settings-what-highlight-style = estilo de resaltado
 settings-what-home = Inicio
-settings-what-home-card = la tarjeta «Seguir leyendo»
 settings-what-interface-font = fuente de interfaz
 settings-what-keyboard-layouts = teclados
 settings-what-kindle-store = ajuste de Tienda Kindle
@@ -1255,19 +1252,9 @@ catalog-web-not-found = Este catálogo ya no está guardado
 catalog-web-save-failed = No se pudo guardar el catálogo.
 home-recent-books-summary = libros recientes
 home-reading-stats-summary = estadísticas
-home-continue-only = Solo seguir leyendo
-home-card-hint = Toca un espacio para elegir qué mostrar. Algunos datos solo aparecen después de abrir el libro por primera vez.
-home-item-series = Serie
-home-item-synopsis = Sinopsis
-home-card-sample-title = Un verano junto al mar
-home-card-sample-author = Ada Lovelace
-home-card-sample-series = La trilogía del mar
-home-card-sample-chapter = El puerto en invierno
-home-card-sample-synopsis = Un relato tranquilo sobre un verano junto al mar y la gente que vuelve allí cada año.
 home-recent-books = Libros recientes
 home-recent-books-note = Muestra libros abiertos hace poco o sin empezar si no lees ninguno.
 home-reading-stats = Estadísticas de lectura
-home-reading-stats-note = Muestra la tarjeta de estadísticas abajo en Inicio. El tiempo se sigue registrando.
 home-kw-recent = empezar a leer, estantería, portadas
 home-kw-stats = estadísticas, tiempo, racha, tarjeta
 covers-folder-previews = Vistas previas de carpeta
@@ -2780,42 +2767,18 @@ book-status-finished = Terminado
 book-status-new = Nuevo
 book-status-rereading = releyendo { $percent }%
 home-card-library = Biblioteca
-home-card-stats = Estadísticas
 home-card-stats-short = Estadísticas
 home-choose-folders = Elegir carpetas
-home-continue-reading = Seguir leyendo
 home-crash-details = Detalles
 home-crash-help = Cópialo con Transferencia Wi-Fi → Archivos → Informes (o por USB) y adjúntalo al reporte de fallo. Para más detalles, Ajustes → Ayuda → Crear informe de problemas.
 home-crash-notice = Verso se cerró de forma inesperada. Se guardó un informe.
 home-crash-saved-to = Se guardó un informe de problemas en:
 home-crash-title = Verso se cerró de forma inesperada
-home-finding-books = Buscando tus libros
-home-finding-books-ellipsis = Buscando tus libros…
 home-folder-missing = Verso no halla tu carpeta de biblioteca. Pudo renombrarse, moverse o borrarse.
-home-no-books = Aún sin libros. Verso lee EPUB, PDF, FB2, cómic, Markdown y texto.
 home-open-library-prompt = Abre un libro de la Biblioteca para empezar a leer
-home-recent-heading = Libros recientes
 home-send-books = Enviar libros por Wi-Fi
 home-start-reading = Empezar a leer
-home-stats-goal-met = Meta cumplida · { $amount }
-home-stats-goal-met-short = Meta cumplida hoy
-home-stats-goal-min = { $done } / { $goal } hoy
 home-stats-goal-min-short = { $done }/{ $goal }
-home-stats-goal-pages-short =
-    { $count ->
-        [one] { $done }/{ $goal } pág.
-       *[other] { $done }/{ $goal } pág.
-    }
-home-stats-goal-pages-today =
-    { $count ->
-        [one] { $done } / { $goal } página hoy
-       *[other] { $done } / { $goal } páginas hoy
-    }
-home-stats-none-week = Nada esta semana
-home-stats-none-yet = Aún sin lecturas
-home-stats-pages-week = Semana: { $amount }
-home-stats-today = { $duration } hoy
-home-stats-week = Semana: { $duration }
 home-title = Inicio
 home-update-action = Actualizar
 home-update-available = Verso { $version } disponible

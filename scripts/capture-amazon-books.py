@@ -70,7 +70,7 @@ if __name__ == '__main__':
     env = {'VERSO_AMAZON_CATALOG': str(catalog(OUT / 'catalog')), 'VERSO_SQLITE3': str(SQLITE)}
     folder = {'library-navigation.json': {'folder': '/dev/null/amazon-books'}}
     first = sim.grid_cell_center(SIZE, DPI, 0, 0)
-    open_library = sim.tap(sim.library_card_center(SIZE, DPI))
+    open_library = sim.tap(sim.library_button_center(SIZE, DPI))
 
     def capture(name, steps=(), files=None, settings=None, screen=None, **more):
         data = sim.state(OUT / 'state' / name, library, {'amazon_books': True, **(settings or {})}, files)

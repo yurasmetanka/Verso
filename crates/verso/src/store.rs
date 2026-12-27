@@ -76,7 +76,7 @@ pub struct BookState {
     /// When `finished` last changed, in either direction (Unix seconds, 0 =
     /// never). While finished, this is the finished date.
     pub status_at: u64,
-    /// Finished, and being read again: back in Continue reading with its real
+    /// Finished, and being read again: Home's current book again, with its real
     /// progress. Meaningless unless `finished` is set.
     pub rereading: bool,
     /// Stopped reading without finishing. Sticky on open: only a forward page
@@ -1200,12 +1200,12 @@ impl Store {
     pub fn tile_sizes_path(&self) -> PathBuf {
         self.covers_dir().join("sizes.json")
     }
-    /// Full-resolution covers kept for Home's Continue reading card (at most
+    /// Full-resolution covers kept for Home's large book (at most
     /// one book at a time, separate from `covers/` shards).
     pub fn hero_cover_dir(&self) -> PathBuf {
         self.root.join("home-covers")
     }
-    /// A high-resolution cover for Home's Continue reading slot at `width × height`.
+    /// A high-resolution cover for Home's large book at `width × height`.
     pub fn hero_cover_path(&self, key: &str, width: u32, height: u32) -> PathBuf {
         self.hero_cover_dir().join(format!("{key}-{width}x{height}.png"))
     }

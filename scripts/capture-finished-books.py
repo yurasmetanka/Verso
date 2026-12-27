@@ -22,7 +22,7 @@ TO_THE_END = ['--key', 'next'] * 40
 
 
 def first_book(s):
-    """Home's Library card, then the first book."""
+    """The bottom bar's Library, then the first book."""
     return s.open_book()
 
 

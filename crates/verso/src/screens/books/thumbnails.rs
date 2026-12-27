@@ -18,7 +18,7 @@ pub(super) enum Fit {
     /// The whole cover, filling the slot: the tile thumbnail of that size once
     /// the library worker has made it, until then a larger one scaled down.
     Cover,
-    /// Full-resolution cover for Home's Continue reading card when its slot
+    /// Full-resolution cover for Home's large book when its place
     /// exceeds the `288 × 432` library thumbnail: loads the cached hero PNG
     /// when present, otherwise scales the library thumbnail while the worker
     /// extracts the hero in the background.

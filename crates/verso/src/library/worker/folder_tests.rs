@@ -248,7 +248,7 @@ fn shared_store_handle_reads_current_without_emptying_take_and_adds_without_scan
     // Drain the initial empty snapshot so the next `take()` comes from `add_book`.
     let _ = a.take();
 
-    // Into a new folder: Home's Library card counts it as well as the book.
+    // Into a new folder: The summary counts it as well as the book.
     std::fs::create_dir_all(library.join("New"))?;
     let epub = library.join("New/added.epub");
     let unscanned = library.join("unscanned.epub");

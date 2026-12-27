@@ -12,7 +12,7 @@ fn light(warmth: Option<u8>, auto: Option<bool>) -> LightState {
 
 /// A menu over a book of three chapters, as its first draw leaves it.
 fn menu(t: &Theme, screen: Rect, side: Side, kind: BookKind, light: Option<LightState>) -> ReaderMenu {
-    let mut menu = ReaderMenu::new(t, screen, side, 10, 100, kind, false, L10n::english(), Instant::now());
+    let mut menu = ReaderMenu::new(t, screen, side, 10, 100, kind, false, false, L10n::english(), Instant::now());
     if kind != BookKind::Comic {
         menu.set_marks([0.0, 0.3, 0.6].map(|at| Mark { at, level: 1 }).into(), t);
     }

@@ -1,8 +1,10 @@
 //! Layout fits: grid columns, tiles, the header row and badges across
 //! screen sizes.
 
+use super::super::home::{LeadText, home_row_cover, notice_titles};
 use super::*;
-use crate::screens::books::cover_draw::{cover_title_style, library_grid_dims, library_grid_gaps};
+use crate::screens::books::cover_draw::{cover_title_style, library_grid_bottom, library_grid_dims, library_grid_gaps};
+use crate::ui::widgets::first_fitting;
 
 #[test]
 fn library_grid_columns_follow_the_screen_size() {
@@ -20,12 +22,13 @@ fn library_grid_columns_follow_the_screen_size() {
     for ((w, h, dpi), want) in cases {
         let t = Theme::for_dpi(dpi);
         let screen = Rect::new(0, 0, w, h);
-        assert_eq!(library_grid_dims(screen, &t), want, "{w}x{h} @ {dpi}");
-        // Covers stay about the Paperwhite's size: never tiny, never huge.
+        assert_eq!(library_grid_dims(screen, library_grid_bottom(screen, &t), &t), want, "{w}x{h} @ {dpi}");
+        // Covers stay about the Paperwhite's size: never tiny (a 6" screen's
+        // are about as large as those in Home's rows), never huge.
         let grid = Books::browsing_grid_for(screen, 12, LibraryView::Tiles, false, &t);
         let cover = grid_cover_rect(&grid, grid.cells()[0].1, &t);
         let cover_mm = cover.w as f32 * 25.4 / t.dpi;
-        assert!((12.0..=26.0).contains(&cover_mm), "{w}x{h}: cover {cover_mm} mm wide");
+        assert!((9.0..=26.0).contains(&cover_mm), "{w}x{h}: cover {cover_mm} mm wide");
     }
 }
 
@@ -242,6 +245,7 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
         download: 1_000_000,
         unpacked: 1_500_000,
     };
+    let long_version = Offer { version: "0.10.12".parse()?, ..offer.clone() };
     let (_, mut text, mut icons) = renderers(1, 1);
     for (w, h, dpi) in
         [(1272, 1696, 300), (1696, 1272, 300), (1072, 1448, 300), (1448, 1072, 300), (600, 800, 167), (800, 600, 167)]
@@ -253,7 +257,7 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
             Books::with_library(&t, screen, Rc::new(Worker::stub()), store.clone(), Some(LibraryWorker::stub()));
         books.notice = Some((offer.clone(), None));
 
-        // The top bar: no overlaps, gaps before Wi-Fi and Exit, inside the screen.
+        // Library's and Search's top bar: no overlaps, gaps before Wi-Fi and Exit, inside the screen.
         assert!(books.title_rect.right() <= books.battery_rect.x, "{w}x{h}");
         // The battery slot may run into search's touch target, not its glyph,
         // and holds "100%" beside a battery glyph.
@@ -286,73 +290,57 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
         } else {
             assert!(books.settings_action.rect().right() < books.exit.rect().x, "{w}x{h}: gap before Exit");
         }
-        assert!(books.home_action.rect().right() <= books.battery_rect.x, "{w}x{h}");
         assert!(books.exit.rect().right() <= screen.right(), "{w}x{h}");
-        // The titles there fit left of the battery in every language.
+        // Search's title fits left of the battery in every language.
         for &l10n in crate::i18n::locales() {
-            for title in [l10n.t("home-title"), l10n.t("library-search-title")] {
-                let style = books.top_title_fit(&mut text, &title, &t);
-                assert!(text.width(&title, style) <= books.title_rect.w as f32, "{w}x{h}: {title}");
-            }
+            let title = l10n.t("library-search-title");
+            let style = books.top_title_fit(&mut text, &title, &t);
+            assert!(text.width(&title, style) <= books.title_rect.w as f32, "{w}x{h}: {title}");
         }
 
-        // Home: Continue, Recent books, the notice and the two bottom cards in bounds.
-        assert!(books.home_view.continue_rect.y >= t.top_bar, "{w}x{h}");
-        assert!(books.home_view.continue_rect.bottom() <= books.home_view.library_card.y, "{w}x{h}");
-        let (library, stats) = (books.home_view.library_card, books.home_view.stats_card);
-        assert!(library.x == t.margin && stats.right() == w - t.margin, "{w}x{h}");
-        assert_eq!((library.y, library.w, library.h), (stats.y, stats.w, stats.h), "{w}x{h}");
-        assert!((stats.x - library.right() - t.mm(HOME_CARD_GAP_MM)).abs() <= 1, "{w}x{h}");
-        assert!(books.home_view.library_card.bottom() == h - t.margin, "{w}x{h}");
-        assert!(books.home_view.notice_rect.bottom() < books.home_view.library_card.y, "{w}x{h}");
-        assert!(books.grid.rect().bottom() < books.home_view.notice_rect.y, "{w}x{h}");
-        if landscape {
-            assert!(books.home_view.divider_y.is_none(), "{w}x{h}: no horizontal divider side-by-side");
-            assert!(books.home_view.continue_rect.right() < books.header.x, "{w}x{h}: Continue left, Recent right");
-            assert_eq!(books.home_view.notice_rect.x, books.header.x, "{w}x{h}: notice sits under Recent books");
-            assert_eq!(books.home_view.notice_rect.w, books.header.w, "{w}x{h}");
-            assert!((2..=3).contains(&books.books.len()), "{w}x{h}: 2-3 recent books in landscape");
-        } else {
-            assert!(books.home_view.divider_y.is_some(), "{w}x{h}");
-            assert!(books.home_view.continue_rect.bottom() < books.header.y, "{w}x{h}: Continue above Recent");
-            assert_eq!(books.books.len(), 4, "{w}x{h}: 4 recent books in portrait");
-        }
-        // The update notice's message, from a file too, fits beside its action (as `draw_notice_bar` lays it out).
-        let r = books.home_view.notice_rect;
-        let tight = r.w < t.mm(60.0);
-        let (style, act) = if tight { (t.small, t.small.weight(Weight::SemiBold)) } else { (t.body, t.button) };
-        let action_w = text.width("Update", act).ceil() as i32;
-        let gap = t.mm(if tight { 1.5 } else { 3.0 });
-        let room = r.w - 2 * t.mm(if tight { 2.0 } else { 3.0 }) - t.icon_small - t.mm(1.0) - action_w - gap;
-        for &l10n in crate::i18n::locales() {
-            for key in ["home-update-available", "home-update-from-file"] {
-                let message = l10n.fmt(key, &[("version", "0.10.12".into())]);
-                assert!(text.width(&message, style) <= room as f32, "{w}x{h}: {message}");
-            }
-        }
+        // Home: the large book, its texts, the rows and the notice clear each
+        // other and the bottom bar.
+        books.refresh(&t);
         let mut canvas = crate::gfx::Canvas::new(w as u32, h as u32);
-        books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
-
-        // The shelf instead: two rows alone in portrait, one otherwise.
-        let history = std::mem::take(&mut books.home);
-        let unopened = index.books.iter().map(|b| library::home::Entry::new(b, &BookState::default()));
-        let resume = history.books.iter().find(|e| e.can_resume()).cloned();
-        for resume in [None, resume] {
-            books.home = Summary::select(unopened.clone().chain(resume.clone()));
+        let shelf = Summary::select(index.books.iter().map(|b| library::home::Entry::new(b, &BookState::default())));
+        for home in [std::mem::take(&mut books.home), shelf] {
+            books.home = home;
             books.refresh(&t);
-            assert_eq!(books.home_view.continue_id.is_some(), resume.is_some(), "{w}x{h}");
-            let cols = books.grid.cells().iter().filter(|(_, c)| c.y == books.grid.cells()[0].1.y).count();
-            let rows = if landscape || resume.is_some() { 1 } else { 2 };
-            assert_eq!(books.books.len(), cols * rows, "{w}x{h}: {rows} shelf rows");
-            assert!(books.header.y >= t.top_bar && books.header.bottom() < books.grid.rect().y, "{w}x{h}");
-            assert!(books.grid.rect().bottom() < books.home_view.notice_rect.y, "{w}x{h}");
-            for (_, cell) in books.grid.cells() {
-                let cover = books.cover_rect(cell, &t);
-                assert!(cover.h * 100 >= cell.w * 3 / 2 * 80, "{w}x{h}: covers fill the cell: {cover:?} {cell:?}");
+            let view = &books.home_view;
+            let (lead, cover, notice) = (view.lead, view.lead_cover, view.notice.unwrap());
+            assert!(view.lead_id.is_some() && !books.books.is_empty(), "{w}x{h}");
+            assert!(lead.y >= view.status.rect().bottom() && lead.contains_rect(&cover), "{w}x{h}");
+            assert!(lead.bottom() <= books.nav.rect().y && notice.bottom() <= books.nav.rect().y, "{w}x{h}");
+            let first = books.grid.cells()[0].1;
+            if landscape {
+                assert!(lead.right() < first.x, "{w}x{h}: rows beside the large book");
+                assert!((home_row_cover(first, &t).y - cover.y).abs() <= t.sizes.divider, "{w}x{h}: covers level");
+            } else {
+                assert!(cover.bottom() < first.y, "{w}x{h}: rows under the large book");
+            }
+            assert_eq!(
+                notice,
+                first.moved(0, books.books.len() as i32 * first.h),
+                "{w}x{h}: the notice is the next row"
+            );
+            // A one-line title leaves room for a synopsis everywhere; three
+            // lines and the author still clear the chapter.
+            let area = Rect { x: cover.right() + t.sizes.margin_page, w: lead.right() - cover.right(), ..lead };
+            assert!(!LeadText::at(area, 1, true, true, &t).synopsis.is_empty(), "{w}x{h}");
+            let at = LeadText::at(area, 3, true, true, &t);
+            assert!(at.author.bottom() <= at.place.y, "{w}x{h}: {at:?}");
+            // The update notice, from a file too, fits its row in every language.
+            let room = first.right() - home_row_cover(first, &t).right() - t.sizes.gap_row;
+            for &l10n in crate::i18n::locales() {
+                for from_file in [false, true] {
+                    let titles = notice_titles(&long_version, from_file, l10n);
+                    let style = t.text.row_title.style;
+                    let shown = first_fitting(&mut text, &titles, style, room);
+                    assert!(text.width(shown, style) <= room as f32, "{w}x{h}: {shown}");
+                }
             }
             books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
         }
-        books.home = history;
 
         // Search: header, pager and grid clear each other; the battery stays put.
         let home_battery = books.battery_rect;
@@ -388,8 +376,8 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
         // Library tiles: folder previews inside their tile, selection badges inside
         // their cover and clear of the count badge.
         let top = t.top_bar + t.mm(LIBRARY_HEADER_TOP_MM) + t.mm(LIBRARY_HEADER_H_MM) + t.mm(LIBRARY_HEADER_GAP_MM);
-        let bottom = screen.bottom() - t.margin;
-        let (cols, rows) = library_grid_dims(screen, &t);
+        let bottom = library_grid_bottom(screen, &t);
+        let (cols, rows) = library_grid_dims(screen, bottom, &t);
         let (gap_x, gap_y) = library_grid_gaps(cols, &t);
         let mut grid = Grid::new(12, cols, rows);
         grid.place(Rect::new(t.margin, top, screen.w - 2 * t.margin, (bottom - top).max(t.target)), gap_x, gap_y);
@@ -502,8 +490,7 @@ fn library_book_tiles_dimensions_outlines_and_progress_bars() -> anyhow::Result<
     books.scanning = false;
     books.navigation.folder = Some("/books/Fiction/Nested".into());
     books.refresh(&t);
-    assert!(books.home_view.continue_id.is_none(), "a resumable book stays on Home only");
-    assert_eq!(books.home_view.continue_rect, Rect::default());
+    assert!(books.home_view.lead_id.is_none(), "the large book stays on Home only");
     // Set book 0 in progress (50%), book 1 finished, book 2 unread.
     let id0 = books.shown_book(0).unwrap().id.clone();
     let id1 = books.shown_book(1).unwrap().id.clone();
@@ -533,7 +520,7 @@ fn library_book_tiles_dimensions_outlines_and_progress_bars() -> anyhow::Result<
     for (_, cell) in &cells {
         let cover = books.cover_rect(*cell, &t);
         assert_eq!(cover.x, cell.x, "book covers are left-aligned in the cell");
-        assert_eq!((cover.w, cover.h), (214, 321), "Paperwhite 4 × 3 book cover dimensions");
+        assert_eq!((cover.w, cover.h), (185, 278), "Paperwhite 4 × 3 book cover dimensions");
     }
     let (mut canvas, mut text, mut icons) = renderers(1272, 1696);
     canvas.fill(PAPER);

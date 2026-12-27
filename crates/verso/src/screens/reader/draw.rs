@@ -136,6 +136,7 @@ pub(super) fn bar_data<'a>(
         text: bars.text.as_deref(),
         hidden: Some(&bars.hidden),
         ticks: bars.ticks.as_deref(),
+        marks: bars.marks.as_deref(),
         // The book's own speed, else the one carried over from other books
         // (a book with a few samples of its own has started from neither),
         // else a typical one: time left shows from the first page.

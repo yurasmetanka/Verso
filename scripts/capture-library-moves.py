@@ -6,7 +6,7 @@ Run cargo build first. Outputs go to gitignored screenshots/library-moves/.
 import shutil
 
 import sim
-from sim import grid_cell_center, hold, library_card_center, menu_point, mm, search_button_center, tap
+from sim import grid_cell_center, hold, library_button_center, menu_point, mm, search_button_center, tap
 
 OUT = sim.out_dir('library-moves')
 
@@ -72,7 +72,7 @@ def capture(name, steps=(), size=(1272, 1696), dpi=300, clashes=False, multi_roo
         shutil.copyfile(sim.FIXTURES / 'library2.epub', other / 'Extra.epub')
         roots.append(str(other))
     sim.state(state, roots, files={'library-navigation.json': {'folder': str(library)}})
-    sim.run(OUT / f'{case.name}.png', [*tap(library_card_center(size, dpi)), *steps], state,
+    sim.run(OUT / f'{case.name}.png', [*tap(library_button_center(size, dpi)), *steps], state,
             size=(size, dpi), quiet=False)
     return library
 

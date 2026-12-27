@@ -7,7 +7,7 @@ import shutil
 import zipfile
 
 import sim
-from sim import grid_cell_center, library_card_center, mm
+from sim import grid_cell_center, library_button_center, mm
 
 out = sim.out_dir("collections", clean=True)
 fixtures = sim.FIXTURES
@@ -45,7 +45,7 @@ def capture(name, folder=None, page=0, steps=(), size=(1272, 1696), dpi=300, set
     navigation = {"folder": str(folder) if folder else None,
                   "folder_pages": {str(folder): page} if folder else {}}
     state = sim.state(out / "state" / name, settings=settings, files={"library-navigation.json": navigation})
-    sim.run(out / f"{name}.png", [*sim.tap(library_card_center(size, dpi)), *steps], state,
+    sim.run(out / f"{name}.png", [*sim.tap(library_button_center(size, dpi)), *steps], state,
             [root, root / "Fiction", other], size=(size, dpi), quiet=False)
 
 

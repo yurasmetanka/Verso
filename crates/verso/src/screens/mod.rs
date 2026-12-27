@@ -20,6 +20,7 @@ pub mod format;
 pub mod gallery;
 pub mod get_dictionaries;
 pub mod koreader_import;
+pub mod nav;
 pub mod page_view;
 pub mod paged_text;
 pub mod prompts;
@@ -86,6 +87,9 @@ pub enum Action {
     /// leave path, and the guide opens there. If the guide is already the
     /// open book, Settings just pops back to it.
     OpenUserGuide,
+    /// Another button of the bottom bar, tapped on Stats: back to the Books
+    /// screen, on Home, in Library or in Search.
+    OpenPlace(nav::Place),
     /// Open a downloaded book from its catalogue sheet: the app pops back
     /// to the Books screen and it opens the `Book` there. The carried
     /// `Book` is the one `add_book` returned (or the library index's, for
@@ -246,6 +250,10 @@ pub trait Screen {
     fn open_user_guide(&mut self, _cx: &mut EventCx) -> bool {
         false
     }
+
+    /// Shows `place` (`Action::OpenPlace`): the app has popped back to this
+    /// screen.
+    fn open_place(&mut self, _place: nav::Place, _cx: &mut EventCx) {}
 
     /// Opens `book` (`Action::OpenBook`): the app has popped back to this
     /// screen, so Books opens the book the normal way. False where this

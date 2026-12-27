@@ -11,7 +11,7 @@ use crate::gfx::Icon;
 use crate::gfx::TextRenderer;
 use crate::i18n::L10n;
 use crate::reader::bars::Lines;
-use crate::screens::LightStep;
+use crate::screens::{LightStep, nav};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::{DrawCx, LightState, PressEvent};
@@ -148,6 +148,8 @@ pub struct ReaderMenu {
     kind: BookKind,
     l10n: L10n,
     status: StatusBar,
+    /// The status bar's time is in 12 hours (`nav::twelve_hours`).
+    twelve_hours: bool,
     /// The next minute, for the clock.
     clock_due: Instant,
     panel: SidePanel,
@@ -182,6 +184,7 @@ impl ReaderMenu {
         pages: usize,
         kind: BookKind,
         rtl: bool,
+        twelve_hours: bool,
         l10n: L10n,
         now: Instant,
     ) -> Self {
@@ -193,6 +196,7 @@ impl ReaderMenu {
             kind,
             l10n,
             status,
+            twelve_hours,
             clock_due: now,
             panel: SidePanel::new(side, From::Bottom, 0, 0, screen, t),
             tiles: Vec::new(),
@@ -314,9 +318,8 @@ impl ReaderMenu {
     }
 
     fn read_clock(&mut self, now: Instant) {
-        self.status.time = crate::clock::LocalTime::now().map(|t| t.h24());
-        let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-        self.clock_due = now + Duration::from_secs(60 - unix % 60);
+        self.status.time = nav::clock_in(self.twelve_hours, self.l10n);
+        self.clock_due = nav::next_minute(now);
     }
 
     /// The next minute, or the next step of a held `+` or `−`.
@@ -477,7 +480,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
     use crate::ui::widgets::tile::stacked_style;
     let mut samples = Vec::new();
     for kind in [BookKind::Text, BookKind::Pdf] {
-        let menu = ReaderMenu::new(t, screen, Side::Right, 10, 100, kind, false, l10n, Instant::now());
+        let menu = ReaderMenu::new(t, screen, Side::Right, 10, 100, kind, false, false, l10n, Instant::now());
         for (event, tile) in &menu.tiles {
             let label = l10n.t(kind.tile(*event).1);
             let style = match event {

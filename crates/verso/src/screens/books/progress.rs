@@ -5,7 +5,6 @@
 //! Both views lay their bars out here. A bar stays inside the cover cell or
 //! row that is already drawn, so it needs no refresh hint of its own.
 use crate::geom::Rect;
-use crate::library::home::Status;
 use crate::store::{BookState, ProgressStyle, Settings};
 use crate::ui::theme::{INK, INK3, PAPER, Theme};
 use crate::ui::widget::DrawCx;
@@ -51,18 +50,6 @@ impl Fill {
             Some(s) if s.done() => Some(Self::Done),
             Some(s) if !s.position.0.is_empty() => Some(Self::Read(s.progress.min(10000))),
             _ => look.by_length.then_some(Self::Read(0)),
-        }
-    }
-}
-
-impl Fill {
-    /// Home's recents, from the summary's status. An unopened book draws no
-    /// track even by length: Start reading lists only those.
-    pub(super) fn on_home(status: &Status) -> Option<Self> {
-        if status.finished && !status.rereading {
-            Some(Self::Done)
-        } else {
-            status.has_position.then_some(Self::Read(status.progress.min(10000)))
         }
     }
 }

@@ -823,11 +823,12 @@ impl Chart {
 
 #[cfg(test)]
 pub(super) fn fit_samples(t: &Theme, screen: Rect, l10n: L10n) -> Vec<crate::ui::fit::Parts> {
+    use super::Tab;
     use crate::ui::fit::Parts;
     let mut text = crate::gfx::TextRenderer::new();
     let s = super::tests::sample(t, screen, l10n);
     let o = &s.overview;
-    let panel = Rect::new(screen.x + t.margin, t.top_bar, screen.w - 2 * t.margin, screen.h - t.top_bar);
+    let panel = super::fit_panel(&s, t);
     let z = Sizes::new(t, o.compact);
     // The widest label a week can have.
     let week =
@@ -856,6 +857,9 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, l10n: L10n) -> Vec<crate::ui:
         parts.push(
             Parts::new("Reading stats goal switch", panel, []).title(seg, text.width(label, t.button).ceil() as i32),
         );
+    }
+    for (label, seg) in Tab::labels(l10n).iter().zip(s.tabs.segments()) {
+        assert!(Segmented::label_fits(t, &mut text, label, seg), "tab {label} in {seg:?}");
     }
     let cells = kpi_cells(o.l.kpis, &z);
     for (cell, label) in cells.iter().zip([

@@ -51,7 +51,7 @@ impl Books {
     pub(super) fn refresh(&mut self, t: &Theme) {
         if self.is_home() {
             self.refresh_home(t);
-            // Whatever changed Home may have changed its book or its card.
+            // Whatever changed Home may have changed its large book.
             self.ensure_synopsis_read();
             return;
         }
@@ -105,18 +105,14 @@ impl Books {
             sort::order_by_keys(books, self.sort_keys.get(books, self.sort, &ranks), &mut shown);
         }
         self.books = ShownBooks::Indexed(shown);
-        // The resume card lives on Home only; Library and Search are plain grids.
-        self.home_view.continue_id = None;
-        self.home_view.continue_rect = Rect::default();
-        self.home_view.continue_cover = Rect::default();
-        self.home_view.continue_stacked = false;
-        self.home_view.divider_y = None;
-        self.home_view.library_card = Rect::default();
-        self.home_view.stats_card = Rect::default();
+        // The large book lives on Home only; Library and Search are plain grids.
+        self.home_view.lead_id = None;
+        self.place_nav(crate::screens::nav::Place::Library, t);
         let landscape = self.screen.w > self.screen.h;
         let width = self.screen.w - 2 * t.margin;
         let pager_w = Pager::compact_width(t);
         let pager_h = t.mm(4.1);
+        // Search has no bottom bar: it has the keyboard, and Close.
         let grid_bottom = self.screen.bottom() - t.margin;
         if let Some(search) = &mut self.search {
             search.all.kind = if search.scope == Scope::All { ButtonKind::Primary } else { ButtonKind::Secondary };
@@ -189,7 +185,7 @@ impl Books {
         if self.missing_shown() {
             // Under the message the empty state draws at the grid's top.
             let w = (self.screen.w - 2 * t.margin).min(t.mm(70.0));
-            self.home_view.folders.place(Rect::new(t.margin, self.grid.rect().y + t.mm(30.0), w, t.button_h), t);
+            self.choose_folders.place(Rect::new(t.margin, self.grid.rect().y + t.mm(30.0), w, t.button_h), t);
         }
         self.load_page_states();
         self.retain_selection();
@@ -211,7 +207,7 @@ impl Books {
             return;
         }
         self.pick_previews();
-        let mut ids: Vec<_> = self.home_view.continue_id.iter().cloned().collect();
+        let mut ids: Vec<_> = self.home_view.lead_id.iter().cloned().collect();
         ids.extend(self.grid.cells().iter().filter_map(|(i, _)| self.grid_book(*i)).map(|b| b.id.clone()));
         for folder in self.visible_folders() {
             ids.extend(self.preview_books(folder).map(|b| b.id.clone()));
@@ -331,14 +327,14 @@ impl Books {
         t: &Theme,
     ) -> Grid {
         let top = t.top_bar + t.mm(LIBRARY_HEADER_TOP_MM) + t.mm(LIBRARY_HEADER_H_MM) + t.mm(LIBRARY_HEADER_GAP_MM);
-        let bottom = screen.bottom() - t.margin;
+        let bottom = library_grid_bottom(screen, t);
         let area = Rect::new(t.margin, top, screen.w - 2 * t.margin, (bottom - top).max(t.target));
         library_grid(screen, area, count, view, folders_only, t)
     }
     /// A book's cover in grid cell `cell`. Every cell's cover has the size
     /// of the narrowest cell's, so a page draws one tile thumbnail size.
     pub(super) fn cover_rect(&self, cell: Rect, t: &Theme) -> Rect {
-        if self.is_home() { home_recent_cover_rect(&self.grid, cell, t) } else { grid_cover_rect(&self.grid, cell, t) }
+        grid_cover_rect(&self.grid, cell, t)
     }
     /// A folder tile's preview or icon area in `cell`, above its labels; the
     /// same size in every cell, like covers.

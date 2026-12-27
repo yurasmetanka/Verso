@@ -1780,6 +1780,23 @@ impl App {
         self.needs_redraw = true;
     }
 
+    /// A bottom bar button on Stats (`Action::OpenPlace`): the Books screen at
+    /// the stack's bottom comes back and shows that place.
+    fn open_place(&mut self, place: crate::screens::nav::Place) {
+        for screen in self.stack.iter_mut().skip(1) {
+            screen.on_leave();
+        }
+        self.stack.truncate(1);
+        self.screen_changed = true;
+        self.with_screen(|screen, cx| {
+            screen.on_return(cx);
+            screen.open_place(place, cx);
+            Action::None
+        });
+        self.on_background();
+        self.needs_redraw = true;
+    }
+
     /// A catalogue sheet's *Open* (`Action::OpenBook`): pop back to the
     /// Books screen at the stack's bottom and open the book there, the
     /// normal way. Books hasn't applied the worker's snapshot with the
@@ -1899,6 +1916,7 @@ impl App {
             Action::StepLight(step) => self.step_light(step),
             Action::AutoBrightness(on) => self.choose_auto_brightness(on),
             Action::OpenUserGuide => self.open_user_guide(),
+            Action::OpenPlace(place) => self.open_place(place),
             Action::OpenBook(book) => self.open_downloaded(*book),
         }
         self.finish_dark_wait_if_ready();

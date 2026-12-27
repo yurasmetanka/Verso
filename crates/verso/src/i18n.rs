@@ -266,24 +266,6 @@ impl L10n {
         self.fmt(id, &[("count", count.into())])
     }
 
-    /// `n` with its thousands apart, for counts that reach them: "1,204".
-    pub fn grouped(self, n: usize) -> String {
-        let separator = match self.code() {
-            "en" => ',',
-            "ca" | "pt-BR" | "tr" => '.',
-            _ => '\u{a0}',
-        };
-        let digits = n.to_string();
-        let mut out = String::with_capacity(digits.len() + digits.len() / 3 * 2);
-        for (i, digit) in digits.chars().enumerate() {
-            if i > 0 && (digits.len() - i).is_multiple_of(3) {
-                out.push(separator);
-            }
-            out.push(digit);
-        }
-        out
-    }
-
     /// Reads comma-separated search keywords for a locale message.
     pub fn keywords(self, id: &str) -> Vec<String> {
         self.t(id).split(',').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect()
@@ -360,14 +342,6 @@ mod tests {
 
     fn leaked(code: &'static str, name: &'static str, src: &'static str) -> L10n {
         L10n(Box::leak(Box::new(LocaleData::new(code, name, src))))
-    }
-
-    #[test]
-    fn thousands_are_set_apart() {
-        for (n, want) in [(7, "7"), (999, "999"), (1_204, "1,204"), (12_345_678, "12,345,678")] {
-            assert_eq!(locale("en").grouped(n), want);
-        }
-        assert_eq!((locale("tr").grouped(2_400), locale("fr").grouped(2_400)), ("2.400".into(), "2\u{a0}400".into()));
     }
 
     #[test]

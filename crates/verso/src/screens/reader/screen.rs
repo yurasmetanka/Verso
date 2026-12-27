@@ -186,7 +186,7 @@ impl Screen for Reader {
                 let laid_out = !self.layout.busy();
                 let on = self.shown.as_ref().is_some_and(|p| self.annotations.bookmarked(p.number));
                 menu.set_bookmark(on, laid_out && !self.annotations.checking());
-                menu.set_marks(data.marks(), t);
+                menu.set_marks(data.knob_marks(), t);
                 let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
                 let label = (!self.bars.pages_stale || numbering.uses_generated())
                     .then(|| numbering.position_label(page, offset, self.pages))

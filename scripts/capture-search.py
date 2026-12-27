@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 import zipfile
 
 import sim
-from sim import library_card_center, mm, search_button_center, tap
+from sim import library_button_center, mm, search_button_center, tap
 
 out = sim.out_dir("search", clean=True)
 root = out / "fixtures/Library"
@@ -56,7 +56,7 @@ def capture(name, steps=(), folder=None, page=0, size=(1272, 1696), dpi=300):
     nav = {"folder": str(folder) if folder else None,
            "folder_pages": {str(folder): page} if folder else {}}
     state = sim.state(out / "state" / name, files={"library-navigation.json": nav})
-    prefix = tap(library_card_center(size, dpi)) if folder is not None else []
+    prefix = tap(library_button_center(size, dpi)) if folder is not None else []
     return sim.run(out / f"{name}.png", [*prefix, *steps], state, root, size=(size, dpi), quiet=False)
 
 

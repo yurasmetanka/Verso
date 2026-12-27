@@ -2,6 +2,7 @@
 //! indexes, settings changes and update status, and rebuilding the stack
 //! after a relayout.
 use super::*;
+use crate::screens::nav::Place;
 
 impl Books {
     pub(super) fn open_library(&mut self, cx: &mut EventCx) {
@@ -26,6 +27,32 @@ impl Books {
         self.refresh(cx.theme);
         self.sync_scanning_dots(cx.now);
         cx.refresh(self.screen, RefreshMode::Clean);
+    }
+    /// A button of the bottom bar. The one for the page that is open does
+    /// nothing.
+    pub(super) fn go_to(&mut self, place: Place, cx: &mut EventCx) -> Action {
+        if self.nav.open == Some(place.index()) {
+            return Action::None;
+        }
+        if self.carrying() {
+            cx.toast(cx.l10n.t("library-paste-or-cancel-first"), None);
+            return Action::None;
+        }
+        self.reload_stats_label();
+        match place {
+            Place::Home => self.open_home(cx),
+            Place::Library => self.open_library(cx),
+            Place::Search => self.toggle_search(cx),
+            Place::Stats => {
+                self.end_selection(cx);
+                self.flush_navigation();
+                let (store, waker) = (self.store.clone(), self.worker.waker());
+                let stats = crate::screens::stats::StatsScreen::new(cx.theme, self.screen, store, waker);
+                return Action::Push(Box::new(stats));
+            }
+        }
+        self.apply_pending(cx);
+        Action::None
     }
     pub(super) fn navigate(&mut self, folder: Option<PathBuf>, cx: &mut EventCx) {
         if !self.carrying() {
@@ -107,6 +134,9 @@ impl Books {
         }
         self.has_catalogs = has;
         self.layout_catalogs_action(cx.theme);
+        if self.is_home() {
+            self.refresh(cx.theme);
+        }
         cx.redraw();
     }
     /// Applies Settings changes and returns whether a new library scan started.
@@ -153,17 +183,12 @@ impl Books {
             self.progress = progress::Look::of(&settings);
             cx.redraw();
         }
-        if settings.home_card != self.home_card
-            || settings.home_recent_books != self.home_recent_books
+        if settings.home_recent_books != self.home_recent_books
             || settings.home_reading_stats != self.home_reading_stats
         {
-            let stats_turned_on = settings.home_reading_stats && !self.home_reading_stats;
-            self.home_card = settings.home_card;
             self.home_recent_books = settings.home_recent_books;
             self.home_reading_stats = settings.home_reading_stats;
-            if stats_turned_on {
-                self.reload_stats_card();
-            }
+            self.reload_stats_label();
             if self.is_home() {
                 self.refresh(cx.theme);
                 cx.refresh(self.screen, RefreshMode::Clean);
@@ -309,7 +334,7 @@ impl Books {
         if !self.scanning && self.pending_home.is_none() && self.scanned.as_ref() == Some(&self.roots) {
             self.library_counts_scanning = false;
         }
-        self.redraw_home_status(cx);
+        self.redraw_home_message(cx);
         // Retain only the newest index while Home is visible. Do not prepare it.
         if self.is_home() {
             return refreshed;
@@ -396,7 +421,6 @@ impl Books {
         self.end_selection(cx);
         if let Some(search) = self.search.take() {
             self.search_cache = search.cache;
-            self.search_action.icon = Icon::Search;
             self.pager.page = self.navigation.page();
             self.refresh(cx.theme);
             self.save_navigation();
@@ -442,7 +466,6 @@ impl Books {
                 current,
                 keyboard,
             });
-            self.search_action.icon = Icon::Close;
             self.pager.page = 0;
             self.refresh(cx.theme);
         }
@@ -488,8 +511,8 @@ impl Books {
         }
     }
     /// A check finished, or Later or Skip was chosen: the notice and the
-    /// dot follow, in their reserved places, once no finger or overlay is
-    /// on Home (see `apply_pending`). Nothing else moves.
+    /// dot follow, once no finger or overlay is on Home (see
+    /// `apply_pending`). The notice takes the place of Home's last row.
     fn apply_update_status(&mut self, cx: &mut EventCx) {
         if self.updates.revision() == self.update_revision {
             return;
@@ -501,6 +524,9 @@ impl Books {
         if notice != self.notice || dot != self.update_dot {
             self.notice = notice;
             self.update_dot = dot;
+            if self.is_home() {
+                self.refresh(cx.theme);
+            }
             cx.redraw();
         }
     }
@@ -540,12 +566,12 @@ impl Books {
     }
 }
 
-/// The Home and Library top bar's battery slot, between the title and the
-/// search button. On a narrow screen with the Catalogs icon the title keeps
+/// Search's battery slot, between its title and Close (Library's is moved by
+/// the button it lacks, see `Books::battery_area`). On a narrow screen with the Catalogs icon the title keeps
 /// its width by starting the slot 1.5 mm later, and the slot runs on into
-/// the empty part of search's touch target, up to a hair before its glyph,
+/// the empty part of the button's touch target, up to a hair before its glyph,
 /// so the percentage still fits beside a (smaller) battery glyph. The
-/// battery isn't tappable, so sharing that air takes nothing from search.
+/// button takes a touch there first.
 pub(super) fn battery_slot(t: &Theme, narrow: bool, has_catalogs: bool, search: Rect) -> Rect {
     let search_left = search.x;
     if narrow && has_catalogs {

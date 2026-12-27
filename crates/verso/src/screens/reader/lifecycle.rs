@@ -29,10 +29,12 @@ impl Reader {
             self.stable_pages(),
             self.store.l10n(),
         );
+        // Without the Contents the chapter would read as the whole book;
+        // their arrival saves again.
+        let reading_info = (!self.contents_pending).then(|| Box::new(data.reading_info()));
+        let marks = reading_info.as_ref().filter(|_| data.marks.is_none()).map(|info| info.marks.clone());
         let position = Presented {
-            // Without the Contents the chapter would read as the whole book;
-            // their arrival saves again.
-            reading_info: (!self.contents_pending).then(|| Box::new(data.reading_info())),
+            reading_info,
             position: page.position.clone(),
             page: page.number,
             progress,
@@ -41,6 +43,9 @@ impl Reader {
             speed: (self.bars.speed.samples > 0).then_some(self.bars.speed),
             at: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()),
         };
+        if marks.is_some() {
+            self.bars.marks = marks;
+        }
         match self.persistence.save(position) {
             Ok(()) => {
                 self.save_pending = false;

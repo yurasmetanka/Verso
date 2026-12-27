@@ -846,7 +846,6 @@ settings-page-language = Language
 settings-page-translate = Translate
 settings-page-library-folders = Library folders
 settings-page-home = Home
-settings-page-home-card = Continue reading
 settings-page-covers = Covers
 settings-page-progress-bars = Progress bars
 settings-page-top-drawer = Top Drawer
@@ -890,7 +889,6 @@ settings-kw-language = language, english, russian, interface
 settings-kw-translate = deepl, google, translate
 settings-kw-top-drawer = tiles, quick settings, drawer
 settings-kw-home = recent, stats, reading stats, start reading
-settings-kw-home-card = continue reading, card, slots, lines, synopsis, series
 settings-kw-covers = thumbnails, badges, stretch, aspect ratio, margins
 settings-kw-progress-bars = reading, percent, dots
 settings-kw-keyboard-layouts = typing, language, keyboard, layout
@@ -928,7 +926,6 @@ settings-what-hanging = hanging punctuation
 settings-what-highlight-colour = the highlight colour
 settings-what-highlight-style = the highlight style
 settings-what-home = Home
-settings-what-home-card = the Continue reading card
 settings-what-interface-font = interface font
 settings-what-keyboard-layouts = keyboard layouts
 settings-what-kindle-store = the Kindle Store setting
@@ -1314,19 +1311,11 @@ catalog-web-not-found = This catalogue is no longer saved
 catalog-web-save-failed = Couldn't save the catalogue.
 home-recent-books-summary = recent books
 home-reading-stats-summary = reading stats
-home-continue-only = Continue reading only
-home-card-hint = Tap a place to choose what it shows. Some details appear after the book has been opened once.
-home-item-series = Series
-home-item-synopsis = Synopsis
-home-card-sample-title = A Summer by the Sea
-home-card-sample-author = Ada Lovelace
-home-card-sample-series = The Sea Trilogy
-home-card-sample-chapter = The Harbour in Winter
-home-card-sample-synopsis = A quiet story of a summer by the water, and the people who come back to it every year.
+home-current-only = Current book only
 home-recent-books = Recent books
 home-recent-books-note = Shows recently opened books, or unopened books when nothing is in progress.
 home-reading-stats = Reading stats
-home-reading-stats-note = Shows the Reading stats card at the bottom of Home. Reading time is still recorded.
+home-stats-button-note = Shows today's reading against your daily goal on the Stats button. Reading time is still recorded when this is off.
 home-kw-recent = start reading, shelf, covers
 home-kw-stats = statistics, time, streak, card
 covers-folder-previews = Folder previews
@@ -2860,47 +2849,42 @@ book-status-did-not-finish = Did not finish
 book-status-finished = Finished
 book-status-new = New
 book-status-rereading = re-reading { $percent }%
+home-added = Added { $when }
 home-card-library = Library
-home-card-stats = Reading stats
 home-card-stats-short = Stats
+home-catalogs-line = Download books from your catalogues
 home-choose-folders = Choose folders
-home-continue-reading = Continue reading
+home-choose-folders-line = If your books are already on this { $device }
 home-crash-details = Details
 home-crash-help = Copy it with Wi-Fi transfer → Files → Reports (or over USB) and attach it to a bug report. For full device details, use Settings → Help → Create problem report.
 home-crash-notice = Verso closed unexpectedly. A report was saved.
 home-crash-saved-to = A problem report was saved to:
 home-crash-title = Verso closed unexpectedly
-home-finding-books = Finding your books
-home-finding-books-ellipsis = Finding your books…
+home-empty-formats = Verso opens EPUB, PDF, FB2, MOBI, AZW3, KFX, comics, Markdown and text files.
+home-empty-line = Your books will be here
+home-empty-title = No books yet
 home-folder-missing = Verso can't find your library folder. It may have been renamed, moved or deleted.
-home-no-books = No books yet. Verso reads EPUB, PDF, FB2, MOBI, KFX, comic, Markdown and text files.
+home-looking-line = They will show up here
+home-looking-note = With many books this can take a few minutes.
+home-looking-title = Looking for books
 home-open-library-prompt = Open a book from Library to start reading
-home-recent-heading = Recent books
+home-page-of = Page { $page } of { $pages }
 home-send-books = Send books over Wi-Fi
+home-send-books-line = From a phone or a computer
 home-start-reading = Start reading
-home-stats-goal-met = Goal met · { $amount } today
-home-stats-goal-met-short = Goal met today
-home-stats-goal-min = { $done } / { $goal } today
 home-stats-goal-min-short = { $done }/{ $goal }
-home-stats-goal-pages-short =
-    { $count ->
-        [one] { $done }/{ $goal } page
-       *[other] { $done }/{ $goal } pages
-    }
-home-stats-goal-pages-today =
-    { $count ->
-        [one] { $done } / { $goal } page today
-       *[other] { $done } / { $goal } pages today
-    }
-home-stats-none-week = None this week
-home-stats-none-yet = No reading yet
-home-stats-pages-week = { $amount } this week
-home-stats-today = { $duration } today
-home-stats-week = { $duration } this week
+home-time-left = { $time } left
 home-title = Home
 home-update-action = Update
 home-update-available = Verso { $version } is available
 home-update-from-file = Verso { $version } from a file
+home-volume = Volume { $number }
+nav-goal-min = { $done } of { $goal } min
+nav-goal-pages =
+    { $count ->
+        [one] { $done } of { $goal } page
+       *[other] { $done } of { $goal } pages
+    }
 library-action-delete = Delete
 library-action-delete-dots = Delete…
 library-action-details = Details

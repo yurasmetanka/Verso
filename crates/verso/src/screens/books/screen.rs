@@ -3,12 +3,17 @@
 use super::*;
 
 impl Books {
-    /// The style of a top-bar title (Home, Search): shrunk as button labels
+    /// The style of Search's title: shrunk as button labels
     /// are where a translation is longer than the room left of the battery
     /// on a 6" screen.
     pub(super) fn top_title_fit(&self, text: &mut crate::gfx::TextRenderer, title: &str, t: &Theme) -> TextStyle {
         // Lower than a button label goes: Turkish "Ana sayfa" on a 6" screen.
         crate::ui::widgets::button::shrink_to(text, title, top_title_style(t, self.screen), self.title_rect.w, 0.7)
+    }
+    /// The battery's place in the top bar. Library has no Close to its right.
+    pub(super) fn battery_area(&self) -> Rect {
+        let freed = if self.search.is_some() { 0 } else { self.rescan_action.rect().x - self.search_action.rect().x };
+        self.battery_rect.moved(freed, 0)
     }
     /// Library folder header subtitle: `paste_reason_with(l10n)` whenever Paste
     /// is disabled, otherwise `"Scanning…"` or the smart folder/book count
@@ -195,22 +200,14 @@ impl Screen for Books {
         if let Some(selection) = &mut self.selection {
             selection.paste.enabled = paste_enabled;
             selection.draw(cx);
-        } else {
-            let title = if self.is_home() {
-                Some(cx.l10n.t("home-title"))
-            } else if self.search.is_some() {
-                Some(cx.l10n.t("library-search-title"))
-            } else {
-                None
-            };
-            if let Some(title) = title {
+        } else if !self.is_home() {
+            if self.search.is_some() {
+                let title = cx.l10n.t("library-search-title");
                 let style = self.top_title_fit(cx.text, &title, t);
                 cx.line(&title, style, self.title_rect, HAlign::Left);
-            } else {
-                self.home_action.draw(cx);
+                self.search_action.draw(cx);
             }
-            cx.battery_indicator(self.battery_rect);
-            self.search_action.draw(cx);
+            cx.battery_indicator(self.battery_area());
             self.rescan_action.draw(cx);
             if self.has_catalogs {
                 self.catalogs_action.draw(cx);
@@ -298,14 +295,11 @@ impl Screen for Books {
             self.pager.draw(cx);
         }
         if self.is_home() {
-            self.draw_continue(cx);
-        }
-        if self.is_home() && !self.books.is_empty() {
-            let key = if self.home.recents(1).is_empty() { "home-start-reading" } else { "home-recent-heading" };
-            cx.line(&cx.l10n.t(key), t.heading, self.header, HAlign::Left);
+            self.draw_home(cx);
         }
         let row_status = if self.list() { rows::status_width(cx) } else { 0 };
-        for (i, cell) in self.grid.cells() {
+        let cells = if self.is_home() { Vec::new() } else { self.grid.cells() };
+        for (i, cell) in cells {
             if self.list() {
                 self.draw_row(cx, i, cell, row_status);
                 continue;
@@ -359,7 +353,7 @@ impl Screen for Books {
             }
             let Some(book) = self.books.get(&self.index.books, i - self.lead()) else { continue };
             let cover = self.cover_rect(cell, t);
-            let tag = format_tag(book).filter(|_| self.format_tags && !self.is_home());
+            let tag = format_tag(book).filter(|_| self.format_tags);
             draw_cover(cx, book, cover, &self.store, &mut self.thumbnails, tag);
             if self.grid.pressed() == Some(i) {
                 cx.canvas.stroke_rounded_rect(cover, 0.0, (2 * t.border) as f32, INK);
@@ -371,16 +365,12 @@ impl Screen for Books {
             // Ui hint would override the fast tick box drawn over its corner.
             let state = self.shown_state(book);
             let state = state.as_deref();
-            let home_entry = self.is_home().then(|| self.home.books.iter().find(|e| e.book.id == book.id)).flatten();
-            let finished = state.map_or_else(|| home_entry.is_some_and(|e| e.status.finished), |s| s.finished);
+            let finished = state.is_some_and(|s| s.finished);
             let did_not_finish = state.is_some_and(|s| s.did_not_finish);
             if finished {
                 draw_finished_badge(cx, cover);
             }
-            if home_entry.is_some_and(|e| e.is_pinned()) {
-                draw_pinned_badge(cx, cover);
-            }
-            let badge = self.series_badges && !self.is_home() && (self.selection.is_none() || self.carrying());
+            let badge = self.series_badges && (self.selection.is_none() || self.carrying());
             if let Some(number) = library::series_badge(book).filter(|_| badge) {
                 draw_number_badge(cx, cover, &number);
             }
@@ -389,13 +379,7 @@ impl Screen for Books {
             } else {
                 t.small.weight(Weight::SemiBold)
             };
-            // Home has no cached states, only its summary's statuses.
-            let fill = if self.is_home() {
-                home_entry.and_then(|e| progress::Fill::on_home(&e.status))
-            } else {
-                progress::Fill::of(state, self.progress)
-            };
-            if let Some(fill) = fill {
+            if let Some(fill) = progress::Fill::of(state, self.progress) {
                 // A solid bar being read sits flush under the cover; a
                 // finished one, and dots always, leave a paper gap the
                 // outline's width so they stay apart from dark covers.
@@ -409,7 +393,7 @@ impl Screen for Books {
             cx.line(&book.metadata.title, title_style, Rect::new(cell.x, y, cell.w, title_h), HAlign::Left);
             let authors = Rect::new(cell.x, y + title_h, cell.w, t.mm(3.2));
             cx.line(&book.metadata.authors, t.caption.gray(INK2), authors, HAlign::Left);
-            if !self.is_home() && self.selection.is_some() && !crate::library::format::is_store_book(&book.path) {
+            if self.selection.is_some() && !crate::library::format::is_store_book(&book.path) {
                 self.draw_tick(cx, Target::Book(book.id.clone()), cell, cover);
             }
         }
@@ -461,13 +445,13 @@ impl Screen for Books {
                     HAlign::Left,
                 );
                 if self.missing_shown() {
-                    self.home_view.folders.enabled = !Store::library_folders_overridden();
-                    self.home_view.folders.draw(cx);
+                    self.choose_folders.enabled = !Store::library_folders_overridden();
+                    self.choose_folders.draw(cx);
                 }
             }
         }
-        if self.is_home() {
-            self.draw_home_footer(cx);
+        if self.search.is_none() {
+            self.nav.draw(cx);
         }
         if let Some(search) = &self.search {
             search.keyboard.draw(cx);
@@ -632,7 +616,8 @@ impl Screen for Books {
         }
         let scanning_dots = self.showing_finding_notice().then(|| self.scanning_dots.deadline()).flatten();
         let debounce = self.search.as_ref().and_then(|s| s.debounce_at);
-        [debounce, self.prelayout_at(), self.warm_at(), scanning_dots, self.count_held_until]
+        let clock = self.is_home().then_some(self.home_view.clock_due).flatten();
+        [debounce, self.prelayout_at(), self.warm_at(), scanning_dots, self.count_held_until, clock]
             .into_iter()
             .flatten()
             .min()
@@ -662,6 +647,13 @@ impl Screen for Books {
         if self.prelayout_at().is_some_and(|at| cx.now >= at) {
             self.start_prelayout(cx);
         }
+        if self.is_home() && self.home_view.clock_due.is_some_and(|at| cx.now >= at) {
+            // The draw reads the time and when it next changes. At midnight
+            // today's reading starts over.
+            self.home_view.clock_due = None;
+            self.reload_stats_label();
+            cx.redraw();
+        }
         if self.showing_finding_notice() {
             self.scanning_dots.ensure_started(cx.now);
             if self.scanning_dots.on_tick(cx.now) {
@@ -677,6 +669,9 @@ impl Screen for Books {
     }
     fn open_user_guide(&mut self, cx: &mut EventCx) -> bool {
         self.leave_for_guide(cx)
+    }
+    fn open_place(&mut self, place: crate::screens::nav::Place, cx: &mut EventCx) {
+        self.go_to(place, cx);
     }
     fn open_book(&mut self, book: &crate::library::Book, cx: &mut EventCx) -> bool {
         self.open_downloaded(book, cx)
@@ -701,7 +696,9 @@ impl Screen for Books {
     fn on_return(&mut self, cx: &mut EventCx) {
         self.sync_catalogs_action(cx);
         self.reload_bulk_states(cx);
-        self.reload_stats_card();
+        if self.reload_stats_label() {
+            cx.redraw();
+        }
         while let Some(result) = self.library.take_mark_finished() {
             self.apply_mark_finished(result, cx);
         }
@@ -831,7 +828,7 @@ impl Screen for Books {
             }
             self.errors = status.errors;
         }
-        self.redraw_home_status(cx);
+        self.redraw_home_message(cx);
         if let Some(snapshot) = self.library.take() {
             self.receive(snapshot, cx);
         }
@@ -907,8 +904,8 @@ impl Screen for Books {
             }
             self.wake_rescan = Some((self.library.rescan_without_retry(), shown));
         }
-        // A new day or week since the card was drawn.
-        self.reload_stats_card();
+        // A new day since the label was drawn; the wake redraws.
+        self.reload_stats_label();
         // The open book asks the server for its position after a wake.
         if let Some(r) = &mut self.reader {
             r.on_wake(now);
