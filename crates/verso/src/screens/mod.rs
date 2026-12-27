@@ -22,7 +22,6 @@ pub mod gallery;
 pub mod get_dictionaries;
 pub mod koreader_import;
 pub mod nav;
-pub mod page_view;
 pub mod paged_text;
 pub mod prompts;
 pub mod reader;

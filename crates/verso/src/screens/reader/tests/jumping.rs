@@ -381,14 +381,14 @@ fn repagination_keeps_the_latest_stable_destination_and_disables_old_page_number
         assert_eq!(r.pending_position, Some(Position("chapter".into())));
         r.menu(Side::Right, cx);
         let point = match &r.overlay {
-            Overlay::Menu(menu) => menu.bar.progress.rect().center(),
+            Overlay::Menu(menu) => menu.bars.bar.progress.rect().center(),
             _ => unreachable!(),
         };
         r.on_gesture(Gesture::Down(point), cx);
         r.on_gesture(Gesture::Tap(point), cx);
         if let Overlay::Menu(menu) = &r.overlay {
-            assert!(!menu.bar.progress.is_dragging());
-            assert_eq!(menu.bar.progress.value, 0.0, "old page control cannot move during layout");
+            assert!(!menu.bars.bar.progress.is_dragging());
+            assert_eq!(menu.bars.bar.progress.value, 0.0, "old page control cannot move during layout");
         }
         cx.now += Duration::from_secs(2);
         r.on_tick(cx);
@@ -440,7 +440,7 @@ fn search_started_during_layout_debounce_is_reissued_after_layout() {
     r.layout = LayoutState::Idle { trying: false };
     r.search.start("chapter", 1, &r.worker);
     assert!(matches!(commands.try_recv(), Ok(Command::Search { request, .. }) if request.generation == 1));
-    r.changed();
+    r.relayout();
     test_cx(&Theme::for_dpi(150), |cx| {
         r.open_search(None, cx);
         let early = match commands.try_recv() {
@@ -468,7 +468,7 @@ fn in_flight_jump_survives_repagination() {
             Ok(Command::Position { generation: 1, jump, .. }) => jump,
             _ => panic!("initial jump missing"),
         };
-        r.changed();
+        r.relayout();
         assert_eq!(r.pending_position, Some(Position("chapter".into())));
         assert_eq!(r.jump, 0);
         r.receive(Reply::Jumped { jump: old_jump, page: test_page(1, 12) }, cx);

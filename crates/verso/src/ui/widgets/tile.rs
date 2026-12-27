@@ -38,7 +38,11 @@ pub struct Tile {
     /// Drawn gray: it has nowhere to go, or not yet. It still takes touches,
     /// for tiles that say why.
     pub dimmed: bool,
+    /// What it is filled with when off: white, on a panel.
+    pub ground: u8,
     rect: Rect,
+    /// Where touches count, when that is more than what is drawn.
+    reach: Option<Rect>,
     press: Press,
 }
 
@@ -52,7 +56,11 @@ impl Tile {
         let (style, room) = match self.shape {
             Shape::Stacked(_) => (stacked_style(text, label, style.tile_label.style, self.rect.w, s.gap), self.rect.w),
             Shape::Wide(_) => (style.tile_wide.style, self.rect.w - 2 * s.gap - s.icon - t.mm(1.7)),
-            _ => (style.option.style, self.rect.w),
+            _ => {
+                let (fitted, lines) = choice_lines(text, label, style.option.style, self.rect.w, t);
+                let longest = lines.into_iter().map(|line| text.width(line, fitted).ceil() as i32).max();
+                return (longest.unwrap_or(0), self.rect.w);
+            }
         };
         (text.width(label, style).ceil() as i32, room)
     }
@@ -70,7 +78,9 @@ impl Tile {
             on: false,
             waiting: false,
             dimmed: false,
+            ground: PAPER,
             rect: Rect::default(),
+            reach: None,
             press: Press::default(),
         }
     }
@@ -110,6 +120,11 @@ impl Tile {
         self
     }
 
+    /// Takes touches in all of `area`: for a low tile by the screen's edge.
+    pub fn reach(&mut self, area: Rect) {
+        self.reach = Some(area);
+    }
+
     pub fn place(&mut self, rect: Rect) {
         self.rect = rect;
     }
@@ -134,15 +149,28 @@ impl Tile {
             self.press = Press::default();
             return None;
         }
-        self.press.on_gesture(g, self.rect)
+        self.press.on_gesture(g, self.reach.unwrap_or(self.rect))
+    }
+
+    fn is_dark(&self) -> bool {
+        !self.waiting && self.on != self.is_pressed()
+    }
+
+    /// The gray of what is on it, for a screen that draws that itself on a
+    /// tile without a label.
+    pub fn ink(&self) -> u8 {
+        match () {
+            _ if self.is_dark() => PAPER,
+            _ if self.dimmed => INK_OFF,
+            _ => INK,
+        }
     }
 
     pub fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
         let radius = t.sizes.radius_tile as f32;
         let pressed = self.is_pressed();
-        let dark = !self.waiting && self.on != pressed;
-        let (fill, ink) = if dark { (INK_FILL, PAPER) } else { (PAPER, if self.dimmed { INK_OFF } else { INK }) };
+        let (fill, ink) = (if self.is_dark() { INK_FILL } else { self.ground }, self.ink());
         cx.canvas.fill_rounded_rect(self.rect, radius, fill);
         if self.waiting {
             cx.canvas.stroke_dashed_rounded_rect(self.rect, radius, t.border as f32, t.mm(1.2) as f32, INK_SOFT);
@@ -157,12 +185,22 @@ impl Tile {
             Shape::Wide(icon) => self.draw_wide(cx, icon, ink),
             Shape::Bare(icon) => cx.icon(icon, self.rect, t.sizes.icon, ink),
             Shape::Swatch(tint) => cx.swatch(self.rect.center_box(t.sizes.icon, t.sizes.icon), tint, ink),
-            Shape::Choice => {
-                let (option, room) = (t.text.option, self.rect.w);
-                let label = first_fitting(cx.text, &self.labels, option.style, room);
-                let style = stacked_style(cx.text, label, option.style, room, t.sizes.gap);
-                cx.label(label, LineStyle { style, ..option }, ink, self.rect, HAlign::Center);
-            }
+            Shape::Choice => self.draw_choice(cx, ink),
+        }
+    }
+
+    /// The label alone: smaller where it doesn't fit, down to `CHOICE_LEAST_MM`,
+    /// and then on two lines.
+    fn draw_choice(&self, cx: &mut DrawCx, ink: u8) {
+        let t = cx.theme;
+        let option = t.text.option;
+        let label = first_fitting(cx.text, &self.labels, option.style, self.rect.w);
+        let (style, lines) = choice_lines(cx.text, label, option.style, self.rect.w, t);
+        let line = if lines.len() > 1 { option.line * 9 / 10 } else { option.line };
+        let top = self.rect.y + (self.rect.h - line * lines.len() as i32) / 2;
+        for (y, text) in (top..).step_by(line.max(1) as usize).zip(lines) {
+            let rect = Rect::new(self.rect.x, y, self.rect.w, line);
+            cx.label(text, LineStyle { style, line }, ink, rect, HAlign::Center);
         }
     }
 
@@ -177,6 +215,33 @@ impl Tile {
         cx.icon(icon, Rect::new(x, self.rect.y, size, self.rect.h), size, ink);
         cx.label(label, style, ink, Rect::new(x + size + gap, self.rect.y, w, self.rect.h), HAlign::Left);
     }
+}
+
+/// The smallest text of a choice, 24 px at 300 dpi.
+const CHOICE_LEAST_MM: f32 = 2.03;
+
+/// A choice's label in `width`: on one line, smaller where it must be, or on
+/// two at the smallest size.
+pub(super) fn choice_lines<'a>(
+    text: &mut TextRenderer,
+    label: &'a str,
+    style: TextStyle,
+    width: i32,
+    t: &Theme,
+) -> (TextStyle, Vec<&'a str>) {
+    if text.width(label, style) <= width as f32 {
+        return (style, vec![label]);
+    }
+    let least = (t.mm(CHOICE_LEAST_MM) as f32 / style.size).min(1.0);
+    let style = shrink_to(text, label, style, width - 2 * t.mm(0.3), least);
+    if text.width(label, style) <= width as f32 {
+        return (style, vec![label]);
+    }
+    // Where the longer of the two lines is shortest.
+    let halves = label.match_indices(' ').map(|(i, _)| (&label[..i], &label[i + 1..]));
+    let longest = |text: &mut TextRenderer, (a, b): (&str, &str)| text.width(a, style).max(text.width(b, style));
+    let best = halves.min_by(|&a, &b| longest(text, a).total_cmp(&longest(text, b)));
+    (style, best.map_or_else(|| vec![label], |(a, b)| vec![a, b]))
 }
 
 /// An icon with a one-line label under it, centred together in `rect`: a
@@ -235,6 +300,20 @@ mod tests {
         assert_eq!(tile.on_gesture(&Gesture::Tap(p)), None);
         tile.on_gesture(&Gesture::Down(p));
         assert_eq!(tile.on_gesture(&Gesture::Tap(p)), Some(PressEvent::Tap));
+    }
+
+    #[test]
+    fn a_choice_too_long_for_its_tile_gets_smaller_and_then_two_lines() {
+        let (mut text, t) = (TextRenderer::new(), Theme::for_dpi(300));
+        let mut lines = |label, width| {
+            let (style, lines) = choice_lines(&mut text, label, t.text.option.style, width, &t);
+            (style.size, lines.join("/"))
+        };
+        let full = t.text.option.style.size;
+        assert_eq!(lines("Indent", 133), (full, "Indent".into()));
+        let (size, one) = lines("Com espaço", 150);
+        assert!(size < full && size >= 24.0 && one == "Com espaço", "{size} {one}");
+        assert_eq!(lines("Avec un long espace", 133), (24.0, "Avec un/long espace".into()));
     }
 
     #[test]

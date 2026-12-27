@@ -163,6 +163,15 @@ pub fn bar_item_label(item: BarItem, l10n: L10n) -> Cow<'static, str> {
     l10n.t(key)
 }
 
+/// A contrast: "0", "−3" or "+3".
+pub fn signed(v: i32) -> String {
+    match v {
+        0 => "0".into(),
+        v if v < 0 => format!("−{}", -v),
+        v => format!("+{v}"),
+    }
+}
+
 /// Annotation style label.
 pub fn style_name(style: Style, l10n: L10n) -> Cow<'static, str> {
     let key = match style {

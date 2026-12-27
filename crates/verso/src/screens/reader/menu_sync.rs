@@ -1,8 +1,7 @@
 //! The menu and the sheets that change how the book reads: `menu` and the side
 //! it opens on (`hand`, `swipe_side`), `kind`, `text`, `page_view`,
-//! `saved_pdf_view`, `pdf_changed`, `leave_layout`, `apply_layout`; saving and
-//! applying text settings: `save_text_settings`, `changed`, `text_changed`,
-//! `contrast_changed`, `apply_contrast`, `send_contrast`, `draw_pages_again`,
+//! `close_panel`, `saved_pdf_view`, `pdf_changed`, `layout_changed`; saving
+//! and applying text settings: `text_changed`, `save_text_later`, `apply_contrast`, `send_contrast`, `draw_pages_again`,
 //! `contrast`, `hinting`, `relayout`, `flush_text_settings`, `sync_settings`.
 use super::*;
 use crate::screens::book_page::{self, Place};
@@ -145,29 +144,23 @@ impl Reader {
     }
     pub(super) fn menu(&mut self, side: Side, cx: &EventCx) {
         self.menu_side = Some(side);
-        self.overlay = Overlay::Menu(Box::new(ReaderMenu::new(
-            cx.theme,
-            self.screen,
-            side,
-            self.bars.hidden.main_index(self.target, self.pages),
-            self.bars.hidden.main_total(self.pages),
-            self.kind(),
-            self.is_rtl(),
-            crate::screens::nav::twelve_hours(&self.settings.page_layout),
-            cx.l10n,
-            cx.now,
-        )));
+        let setup = self.bar_setup();
+        let menu = ReaderMenu::new(cx.theme, self.screen, side, setup, self.kind(), cx.l10n, cx.now);
+        self.overlay = Overlay::Menu(Box::new(menu));
+    }
+    /// What the bars around the menu, Text and View start from.
+    fn bar_setup(&self) -> BarSetup {
+        BarSetup {
+            page: self.bars.hidden.main_index(self.target, self.pages),
+            pages: self.bars.hidden.main_total(self.pages),
+            rtl: self.is_rtl(),
+            twelve_hours: crate::screens::nav::twelve_hours(&self.settings.page_layout),
+        }
     }
     pub(super) fn sync_overlay_rtl(&mut self) {
         let rtl = self.is_rtl();
-        let book_rtl = self.book_rtl();
-        match &mut self.overlay {
-            Overlay::Menu(menu) => menu.set_rtl(rtl),
-            Overlay::Layout(view) => {
-                view.set_rtl(rtl);
-                view.set_book_rtl(book_rtl);
-            }
-            _ => {}
+        if let Some(bars) = self.overlay.book_bars() {
+            bars.bar.progress.rtl = rtl;
         }
     }
     /// A book of text, a PDF or a comic (a PDF opened from a comic file or a
@@ -184,9 +177,29 @@ impl Reader {
             Some(_) => BookKind::Pdf,
         }
     }
-    pub(super) fn text(&mut self, t: &Theme) {
-        self.overlay =
-            Overlay::Text(Box::new(TextSheet::new(t, self.screen, &self.settings.typography, self.store.l10n())));
+    /// Opens Text in the place of the menu.
+    pub(super) fn text(&mut self, t: &Theme, now: Instant) {
+        let (side, l10n) = (self.last_side(), self.store.l10n());
+        let book = panels::text::BookFonts {
+            fonts: self.fonts.clone(),
+            publisher: self.metadata.publisher_fonts,
+            language: self.book_language(),
+            more: MoreFonts::new(&self.store.updates().offers(), l10n).is_some(),
+        };
+        let bars = BookBars::new(t, self.screen, side, self.bar_setup(), l10n, now);
+        self.overlay = Overlay::Text(Box::new(TextPanel::new(t, side, bars, book, &self.settings.typography, l10n)));
+    }
+    /// The engine's fonts are known, or changed.
+    pub fn fonts_arrived(&mut self, fonts: Vec<FontFace>, cx: &mut EventCx) {
+        if let Overlay::Text(panel) = &mut self.overlay {
+            panel.set_fonts(fonts.clone(), cx.theme, &self.settings.typography);
+            cx.redraw();
+        }
+        self.fonts = fonts;
+    }
+    /// Closes Text, View or Layout onto the page.
+    pub(super) fn close_panel(&mut self) {
+        if self.trying_text() { self.close_text() } else { self.overlay = Overlay::None }
     }
     /// Whether Panels view is on: saved on and the book a comic (`panels`
     /// on a PDF acts as off, as on `verso-book`).
@@ -197,22 +210,20 @@ impl Reader {
     pub(super) fn grid_on(&self) -> bool {
         !self.panels_on() && self.pdf.as_ref().is_some_and(|v| v.view == pdf::View::Grid)
     }
-    /// A PDF's Page view sheet, in place of the text sheet. A comic's sheet
-    /// also offers Panels and the Right to left switch (on from ComicInfo
-    /// unless the saved view overrides it).
-    pub(super) fn page_view(&mut self, t: &Theme) {
+    /// Opens View, a PDF's or comic's, in the place of the menu.
+    pub(super) fn page_view(&mut self, t: &Theme, now: Instant) {
         let view = self.pdf.clone().unwrap_or_default();
         let comic = self.kind() == BookKind::Comic;
-        let comic_rtl =
-            comic && matches!(view.direction.or(self.comic_progression), Some(crate::library::PageProgression::Rtl));
-        self.overlay =
-            Overlay::PageView(Box::new(PageViewSheet::new(t, self.screen, &view, comic, comic_rtl, self.store.l10n())));
+        let declared_rtl = self.comic_progression == Some(crate::library::PageProgression::Rtl);
+        let (side, l10n) = (self.last_side(), self.store.l10n());
+        let bars = BookBars::new(t, self.screen, side, self.bar_setup(), l10n, now);
+        self.overlay = Overlay::View(Box::new(ViewPanel::new(t, side, bars, &view, comic, declared_rtl, l10n)));
     }
     /// The view saved for this book, which it opens in.
     pub fn saved_pdf_view(&mut self, view: Option<PdfView>) {
         self.saved_pdf = view;
     }
-    /// The Page view sheet changed the PDF's view, crop or contrast: saved,
+    /// The View panel changed the PDF's view, crop or contrast: saved,
     /// and the PDF laid out again at the same page, redrawn with `Full`. A
     /// contrast-only change keeps the layout: the page is drawn again, also
     /// with `Full` (`display`). While a layout is due or under way, it lays
@@ -245,44 +256,22 @@ impl Reader {
             self.relayout();
         }
     }
-    /// Closes the Page layout screen, if open, and applies what it changed:
-    /// one re-layout when margins or bars moved the text, otherwise only a
-    /// save and a redraw.
-    pub(super) fn leave_layout(&mut self) -> bool {
-        if !matches!(self.overlay, Overlay::Layout(_)) {
-            return false;
-        }
-        let Overlay::Layout(view) = std::mem::replace(&mut self.overlay, Overlay::None) else { unreachable!() };
-        self.apply_layout(view.layout);
-        true
-    }
-    fn apply_layout(&mut self, layout: PageLayout) {
-        if layout == self.settings.page_layout {
-            return;
-        }
+    /// The Layout panel changed the page layout from `before`. The book is
+    /// laid out again only for what moves the text; a bar's parts are drawn
+    /// with the next frame.
+    pub(super) fn layout_changed(&mut self, before: &PageLayout) {
+        let layout = &self.settings.page_layout;
         let moves = if self.pdf.is_some() {
-            layout.moves_fixed(&self.settings.page_layout)
+            layout.moves_fixed(before)
         } else {
-            layout.moves_text(&self.settings.page_layout, self.screen.w, self.screen.h, self.font_px(), self.book_rtl())
+            layout.moves_text(before, self.screen.w, self.screen.h, self.font_px(), self.book_rtl())
         };
-        self.settings.page_layout = layout;
         if moves {
-            self.changed();
-        } else {
-            self.save_text_settings();
+            self.relayout();
         }
+        self.save_text_later();
     }
-    /// Text settings and the page layout are saved together; a failure stays
-    /// pending, shows a message and is retried on the next change, sleep and exit.
-    fn save_text_settings(&mut self) {
-        self.settings_save_pending = true;
-        let _ = self.flush_text_settings();
-    }
-    pub(super) fn changed(&mut self) {
-        self.relayout();
-        self.save_text_settings();
-    }
-    /// The text sheet changed the text settings from `before`.
+    /// The Text panel changed the text settings from `before`.
     pub(super) fn text_changed(&mut self, before: &Typography) {
         let rest = Typography { contrast: before.contrast, ..self.settings.typography.clone() };
         if rest == *before {
@@ -290,6 +279,12 @@ impl Reader {
         } else {
             self.relayout();
         }
+        self.save_text_later();
+    }
+    /// Text settings and the page layout are saved together, once the panel's
+    /// buttons rest; a failure stays pending, shows a message and is retried
+    /// on the next change, sleep and exit.
+    fn save_text_later(&mut self) {
         self.settings_save_pending = true;
         self.settings_save_at = Some(Instant::now() + TEXT_SAVE_DELAY);
     }

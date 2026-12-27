@@ -201,12 +201,7 @@ fn detected_rtl_language_relayouts_in_full_and_defers_while_trying_text() {
     let (mut r, commands) = test_reader("rtl-relayout-trying");
     r.layout = LayoutState::Idle { trying: false };
     r.book_path = Some(epub_path);
-    r.overlay = Overlay::Text(Box::new(crate::screens::text_sheet::TextSheet::new(
-        &theme,
-        r.screen,
-        &r.settings.typography,
-        L10n::default(),
-    )));
+    r.text(&theme, Instant::now());
     assert!(r.trying_text());
     r.start_language_detection();
     wait(&mut r);
@@ -316,7 +311,7 @@ fn rtl_direction_precedence_and_live_updates() {
     }
     assert!(r.is_rtl());
     let Overlay::Menu(menu) = &r.overlay else { panic!("no menu") };
-    assert!(menu.bar.progress.rtl);
+    assert!(menu.bars.bar.progress.rtl);
 
     remove_store("rtl-precedence");
 }

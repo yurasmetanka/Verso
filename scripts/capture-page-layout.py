@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Simulator screenshots of the Page layout screen and the reader bars.
+"""Simulator screenshots of the reader's Text and Layout panels and its bars.
 
 Run cargo build first. Outputs live in gitignored screenshots/page-layout/.
 Coordinates assume the 1272 x 1696 simulator screen, turned for landscape.
-Between them, the layouts show every bar item somewhere: A and B in the
-sketch and on the page, the rest (and every item's value) in the picker.
+Between them, the layouts show every bar item somewhere: A and B on the
+page, the rest (and every item's value) in the list for a bar part.
 The state seeds a reading speed (20 characters a second) and the simulator
 reports an 82% battery, so time left and the battery show values.
-The stale scenes try a bigger size in the Text sheet of a multi-section
+The stale scenes try a bigger size in the Text panel over a multi-section
 book, which previews in partial layout: the bars hide page numbers and
 counts until the full layout after closing.
 The notes scene leaves a chapter's EPUB3 footnotes section out of progress:
@@ -73,10 +73,6 @@ LAYOUTS = {
     'line-top': {'top': bar(False), 'bottom': bar(False), 'progress': 'top', 'standalone_line': True},
 }
 
-# The bottom bar's centre slot in the sketch, for the picker.
-CENTRE_SLOT = {'portrait': '636,956', 'landscape': '848,691'}
-
-
 def main():
     only = sys.argv[1:]  # Optional: capture only names containing one of these.
     books = sim.books(OUT / 'books', 'search.epub')
@@ -86,16 +82,19 @@ def main():
         text = [*opened, *s['menu'], *s['text']]
         layout = [*opened, *s['menu'], *s['layout']]
         scenes = {
-            'sheet': (None, text),
-            'format': (None, [*text, *scr.text_sheet_tab(1)]),
-            'font': (None, [*text, *scr.text_sheet_font()]),
-            'picker': (None, [*layout, '--tap', CENTRE_SLOT[orientation]]),
+            'text': (None, text),
+            'text-left': (None, [*opened, *s['menu'], *scr.menu_tile('text', side='left')]),
+            'layout-left': (None, [*opened, *s['menu'], *scr.menu_tile('layout', side='left')]),
+            'more': (None, [*text, *scr.text_panel('more')]),
+            'font': (None, [*text, *scr.text_panel('font')]),
+            'part': (None, [*layout, *scr.layout_part('bottom', 1)]),
+            'part-top': (LAYOUTS['a'], [*layout, *scr.layout_part('top', 0)]),
         }
         for name, page_layout in LAYOUTS.items():
             scenes['layout-' + name] = (page_layout, layout)
             scenes['reader-' + name] = (page_layout, opened)
         if orientation == 'landscape':
-            # Two pages in landscape: the reading page and the Layout editor
+            # Two pages in landscape: the reading page and the Layout panel
             # with the switch on. Portrait is unchanged, so no portrait scenes.
             two_pages = {'two_pages': True}
             scenes['layout-two-pages'] = (two_pages, layout)
@@ -103,23 +102,24 @@ def main():
         for name, (page_layout, steps) in scenes.items():
             if only and not any(o in f'{orientation}-{name}' for o in only):
                 continue
-            capture(f'{orientation}-{name}', orientation, page_layout, steps, books)
-    # 6" Basic portrait: Text, Format, Font sheets and Page layout.
+            capture(f'{orientation}-{name}', orientation, page_layout, steps, books, left=name.endswith('-left'))
+    # 6" Basic portrait: Text, More, the font list and Layout.
     basic = _BASIC_PORTRAIT
     basic_opened = [*basic.open_book(), *basic.swipe(basic.w * 0.8, basic.h / 2, basic.w * 0.2, basic.h / 2)]
     basic_menu = [*basic_opened, *basic.tap(basic.w / 2, basic.h / 2)]
     basic_text = [*basic_menu, *basic.menu_tile('text')]
     basic_layout = [*basic_menu, *basic.menu_tile('layout')]
     for name, steps in {
-        'basic-portrait-sheet': basic_text,
-        'basic-portrait-format': [*basic_text, *basic.text_sheet_tab(1)],
-        'basic-portrait-font': [*basic_text, *basic.text_sheet_font()],
-        'basic-portrait-layout-default': basic_layout,
+        'basic-portrait-text': basic_text,
+        'basic-portrait-more': [*basic_text, *basic.text_panel('more')],
+        'basic-portrait-font': [*basic_text, *basic.text_panel('font')],
+        'basic-portrait-layout': basic_layout,
+        'basic-portrait-part': [*basic_layout, *basic.layout_part('bottom', 1)],
     }.items():
         if only and not any(o in name for o in only):
             continue
         capture(name, 'portrait', None, steps, books, device='basic-167')
-    # Portrait: the Text sheet open over a top bar of stale and kept items,
+    # Portrait: the Text panel open over a top bar of stale and kept items,
     # then after A+ previews.
     s = STEPS['portrait']
     stale_layout = {'top': bar(True, 'chapter_pages_left', 'page_total', 'battery'), 'bottom': bar(False)}
@@ -130,7 +130,7 @@ def main():
         sim.epub(stale_books / 'harbour.epub', 'The Harbour Lights', 'A. Verso', chars=6000, body=chapters, toc=toc)
         text = [*s['open'], '--swipe', '1000,700,300,700', *s['menu'], *s['text']]
         capture('portrait-stale-before', 'portrait', stale_layout, text, stale_books)
-        capture('portrait-stale', 'portrait', stale_layout, [*text, *s['screen'].text_sheet_size(), '--settle'],
+        capture('portrait-stale', 'portrait', stale_layout, [*text, *s['screen'].text_panel('size+'), '--settle'],
                 stale_books)
     # Portrait: a page in a hidden notes section (the third of eight).
     notes_layout = {'top': bar(False), 'bottom': bar(True, 'page_in_chapter', 'percent', 'page_total'),
@@ -158,9 +158,9 @@ def notes_book():
     return folder
 
 
-def capture(name, orientation, page_layout, steps, books, *, device=None, hide_notes=False):
+def capture(name, orientation, page_layout, steps, books, *, device=None, hide_notes=False, left=False):
     settings = {'orientation': orientation, **({'page_layout': page_layout} if page_layout else {}),
-                **({'hide_notes': True} if hide_notes else {})}
+                **({'hide_notes': True} if hide_notes else {}), **({'tap_zones': 'mirrored'} if left else {})}
     # A reading speed carried over from earlier books, so time left shows.
     state = sim.state(OUT / 'state' / name, books, settings,
                       {'reading-speed.json': {'chars_per_sec': 20.0, 'samples': 30}})

@@ -3,7 +3,8 @@
 //! Children: `replies` (engine replies and requests), `paging` (turns, jumps,
 //! links), `gesture` (touches), `screen` (`impl Screen`, `draw`), `marks`
 //! (highlights, notes, bookmarks), `reading_mark` (the marked word),
-//! `menu_sync` (menu and text sheets), `lookup`, `search`, `offer` (the card
+//! `menu_sync` (menu, text settings), `panels` (Text, View and Layout),
+//! `lookup`, `search`, `offer` (the card
 //! offering KOReader's or the server's newer position), `server_sync`
 //! (progress sync's triggers) and `lifecycle`; `rg -n '^//!'` lists the rest.
 mod annotations;
@@ -20,6 +21,7 @@ mod marks;
 mod menu_sync;
 mod offer;
 mod paging;
+mod panels;
 mod reading_mark;
 mod replies;
 mod screen;
@@ -48,9 +50,8 @@ use crate::screens::dictionary::{
 };
 use crate::screens::downloads::ModuleSheet;
 use crate::screens::footnote::{Footnote, FootnoteEvent};
-use crate::screens::page_view::{PageViewEvent, PageViewSheet};
-use crate::screens::reader_menu::{BookKind, MenuBook, MenuEvent, ReaderMenu};
-use crate::screens::text_sheet::{FirstFont, FontEvent, FontList, MoreFonts, TextEvent, TextSheet};
+use crate::screens::reader_menu::{BarSetup, BookBars, BookKind, MenuBook, MenuEvent, ReaderMenu};
+use crate::screens::text_sheet::MoreFonts;
 use crate::screens::update::UpdateScreen;
 use crate::screens::{Action, EventCx, Screen, TopDrawerBook, TopDrawerBookAction};
 use crate::stats::tracker::{Moment, ReadingTracker};
@@ -66,8 +67,8 @@ use crate::ui::widgets::{BusyDots, Toast};
 use book_language::BookLanguage;
 use end::{EndEvent, EndSheet};
 use image_viewer::ImageViewer;
-use layout::{LayoutEvent, LayoutView};
 use menu_sync::{notes_numbering_for, page_numbering_for, stable_pages};
+use panels::{PanelEvent, layout::LayoutPanel, text::TextPanel, view::ViewPanel};
 use search::{Origin, SearchBar, SearchView, Session};
 use selection::SelectionState;
 use std::rc::Rc;
@@ -147,7 +148,7 @@ pub struct Reader {
     persistence: Writer,
     save_error: Option<String>,
     settings_save_pending: bool,
-    /// When text sheet changes are saved, once its steppers rest.
+    /// When text and layout changes are saved, once its steppers rest.
     settings_save_at: Option<Instant>,
     /// `Store::settings_saves` when settings were last synced.
     settings_seen: u64,
@@ -190,6 +191,11 @@ pub struct Reader {
     next_jump: u64,
     jump_destination: Option<Position>,
     pending_position: Option<Position>,
+    /// The page picked on the reading bar while the book is laid out in full
+    /// after Text: how far through the main pages it is, from 0 to 1.
+    pending_share: Option<f32>,
+    /// A held finger shows the page bare, without the panel open over it.
+    peek: bool,
     annotations: annotations::State,
     /// The saved highlight being adjusted in the reader, by record id (its
     /// index can move); `adjust_pending` until its page is displayed.
@@ -343,9 +349,9 @@ impl BarState {
 /// Where the book's layout stands. The open starts one; new text or page
 /// settings start another, and its first page ends it. While one is under
 /// way or due (`busy`), page numbers are about to change, so turns, jumps
-/// and lookups wait. `trying`: text settings were previewed in the Text
-/// sheet or Font list since the last full layout, so closing them lays the
-/// book out in full.
+/// and lookups wait. `trying`: text settings were previewed in the Text or
+/// Layout panel since the last full layout, so closing it lays the book out
+/// in full.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum LayoutState {
     /// Laid out; nothing under way or due.
@@ -356,12 +362,12 @@ enum LayoutState {
     /// A layout is under way: the book opening, a relayout, or a preview of
     /// tried text settings.
     Running { trying: bool, notice: Notice },
-    /// The full layout after closing the Text sheet, under way without
+    /// The full layout after closing the Text panel, under way without
     /// "Laying out…" unless a page turn (1 or -1) waits for it, made once
     /// the layout lands.
     Finalizing { pending_step: Option<isize> },
 }
-/// "Laying out…" over the Text sheet, for a preview still under way at
+/// "Laying out…" over the Text panel, for a preview still under way at
 /// `LAYOUT_NOTICE_DELAY`; quick previews never show it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Notice {
@@ -436,19 +442,20 @@ const DICTIONARY_PREPARE_DELAY: std::time::Duration = std::time::Duration::from_
 /// Delay before showing `"Opening book…"` so cached books land directly on
 /// their first page without an intermediate white screen.
 const OPENING_NOTICE_DELAY: std::time::Duration = std::time::Duration::from_millis(150);
-/// How long text sheet changes wait to be saved: each save is a synced
+/// How long text and layout changes wait to be saved: each save is a synced
 /// write (up to most of a second on the Kindle), and steppers repeat.
 const TEXT_SAVE_DELAY: std::time::Duration = std::time::Duration::from_secs(1);
-/// How long a layout over the Text sheet runs before "Laying out…" shows:
+/// How long a layout over the Text panel runs before "Laying out…" shows:
 /// partial previews (55-145 ms on the Kindle) never show it, full layouts do.
 const LAYOUT_NOTICE_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
 enum Overlay {
     None,
     Menu(Box<ReaderMenu>),
-    Text(Box<TextSheet>),
-    PageView(Box<PageViewSheet>),
-    Layout(Box<LayoutView>),
-    Fonts(Box<FontList>),
+    /// Text, its font list and More.
+    Text(Box<TextPanel>),
+    /// A PDF's or comic's, in the place of Text.
+    View(Box<ViewPanel>),
+    Layout(Box<LayoutPanel>),
     Contents(Box<Contents>),
     Lookup(Box<Lookup>),
     SelectionActions(Box<SelectionActions>),
@@ -464,6 +471,17 @@ enum Overlay {
     ImageViewer(Box<ImageViewer>),
     /// Installing a module a lookup offered.
     Install(Box<ModuleSheet>),
+}
+impl Overlay {
+    /// The bars around the menu, Text or View.
+    fn book_bars(&mut self) -> Option<&mut BookBars> {
+        match self {
+            Overlay::Menu(menu) => Some(&mut menu.bars),
+            Overlay::Text(panel) => Some(&mut panel.bars),
+            Overlay::View(panel) => Some(&mut panel.bars),
+            _ => None,
+        }
+    }
 }
 impl Reader {
     pub fn book_id(&self) -> &str {
@@ -554,6 +572,8 @@ impl Reader {
             next_jump: 0,
             jump_destination: None,
             pending_position: None,
+            pending_share: None,
+            peek: false,
             annotations: annotations::State::new(l10n),
             adjusting: None,
             adjust_pending: false,
@@ -693,11 +713,11 @@ impl Reader {
             if let Overlay::Contents(contents) = &mut self.overlay {
                 let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
                 contents.refresh_labels(numbering, self.bars.text.as_deref());
-            } else if let Overlay::Menu(menu) = &mut self.overlay
-                && !menu.bar.progress.is_dragging()
+            } else if let Some(bars) = self.overlay.book_bars()
+                && !bars.bar.progress.is_dragging()
             {
-                menu.bar.progress.value = self.bars.hidden.main_index(self.target, self.pages) as f32;
-                menu.bar.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
+                bars.bar.progress.value = self.bars.hidden.main_index(self.target, self.pages) as f32;
+                bars.bar.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
             }
         }
         changed
@@ -859,6 +879,7 @@ pub(super) fn fit_samples(
     samples.extend(offer::fit_samples(t, screen, l10n));
     samples.extend(SearchBar::new(t, screen, l10n).fit_samples(t, text));
     samples.extend(layout::fit_samples(t, screen, text, l10n));
+    samples.extend(panels::fit_samples(t, screen, text, l10n));
     samples.extend(annotations::fit_samples(t, screen, text, l10n));
     samples
 }

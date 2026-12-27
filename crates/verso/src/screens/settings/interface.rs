@@ -301,7 +301,7 @@ impl Screen for InterfaceFontScreen {
                 self.env.waker.clone(),
             ))),
             // A page's list has no header to go back or close with.
-            Some(FontEvent::Back | FontEvent::Close) | None => Action::None,
+            Some(FontEvent::Back) | None => Action::None,
         }
     }
 

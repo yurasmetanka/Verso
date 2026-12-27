@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Simulator screenshots of PDFs and comics in the reader: each view, the
-Page view sheet and dark mode, on the PW6 in portrait.
+View panel and dark mode, on the PW6 in portrait.
 
 Run cargo build first. Outputs live in gitignored screenshots/pdf/. The view
-is picked through the Page view sheet, as a reader would.
+is picked in the View panel, as a reader would.
 """
 import sys
 
@@ -18,25 +18,13 @@ PAGE_VIEW = S.menu_tile('text', 'pdf')
 COMIC_VIEW = S.menu_tile('text', 'comic')
 
 
-def sheet_point(row, segment=None, segments=3, comic=False):
-    """Row `row` of the Page view sheet (View, Crop margins, Contrast, and
-    Right to left last for a comic); for the View row, `segment` is
-    0..segments-1 (Page, Width, Columns, and Grid and Panels last for a
-    comic).
-    Sizes from `screens/page_view.rs`."""
-    height = S.mm(13.0 + (4 if comic else 3) * 11.5 + 6.0)
-    y = S.h - height + S.mm(13.0) + row * S.mm(11.5) + S.mm(11.5) // 2
-    margin = S.mm(5.0)
-    x = max(margin + S.mm(32.0), S.w - margin - S.mm(72.0))
-    width = S.w - margin - x
-    if segment is None:
-        return S.tap(S.w - margin - S.mm(5.0), y)
-    return S.tap(x + width * (2 * segment + 1) / (2 * segments), y)
+# On the page beside the panel: closes it.
+PAGE = S.tap(S.w / 4, S.mm(30.0))
 
 
-def view(segment, segments=3, comic=False):
-    """Open the sheet, pick a view and close the sheet with a tap above it."""
-    return [*MENU, *(COMIC_VIEW if comic else PAGE_VIEW), *sheet_point(0, segment, segments, comic), *S.tap(S.w / 2, S.mm(30.0))]
+def view(name, comic=False):
+    """Open the panel, pick a view and close the panel."""
+    return [*MENU, *(COMIC_VIEW if comic else PAGE_VIEW), *S.view_panel(name, comic), *PAGE]
 
 
 NEXT = ['--key', 'next']
@@ -51,43 +39,43 @@ SCENES = {
     # name: (fixture, settings, steps)
     # A body page of a book with wide margins, cropped and not.
     'text-page': ('text.pdf', {}, [*NEXT, *NEXT]),
-    'text-uncropped': ('text.pdf', {}, [*NEXT, *NEXT, *MENU, *PAGE_VIEW, *sheet_point(1), *S.tap(S.w / 2, S.mm(30.0))]),
+    'text-uncropped': ('text.pdf', {}, [*NEXT, *NEXT, *MENU, *PAGE_VIEW, *S.view_panel('crop'), *PAGE]),
     'odd-even-page2': ('odd-even.pdf', {}, NEXT),
     # Untitled: the footer names it by its file.
     'columns-page': ('columns.pdf', {}, []),
-    'columns-width': ('columns.pdf', {}, view(1)),
-    'columns-width-part2': ('columns.pdf', {}, [*view(1), *NEXT]),
-    'columns-columns': ('columns.pdf', {}, view(2)),
-    'columns-columns-part2': ('columns.pdf', {}, [*view(2), *NEXT]),
-    'sheet': ('columns.pdf', {}, [*MENU, *PAGE_VIEW, *sheet_point(0, 2)]),
+    'columns-width': ('columns.pdf', {}, view('width')),
+    'columns-width-part2': ('columns.pdf', {}, [*view('width'), *NEXT]),
+    'columns-columns': ('columns.pdf', {}, view('columns')),
+    'columns-columns-part2': ('columns.pdf', {}, [*view('columns'), *NEXT]),
+    'panel': ('columns.pdf', {}, [*MENU, *PAGE_VIEW, *S.view_panel('columns')]),
     'menu': ('text.pdf', {}, MENU),
     'image': ('image.pdf', {}, []),
     'dark-text': ('text.pdf', {'dark_mode': True}, [*NEXT, *NEXT]),
     'dark-image': ('image.pdf', {'dark_mode': True}, []),
-    'dark-sheet': ('columns.pdf', {'dark_mode': True}, [*MENU, *PAGE_VIEW]),
+    'dark-panel': ('columns.pdf', {'dark_mode': True}, [*MENU, *PAGE_VIEW]),
     # Search in Width: page 7's number sits in its bottom part.
-    'search-results': ('text.pdf', {}, [*view(1), *MENU, *SEARCH]),
-    'search-hit': ('text.pdf', {}, [*view(1), *MENU, *SEARCH, *FIRST_RESULT]),
+    'search-results': ('text.pdf', {}, [*view('width'), *MENU, *SEARCH]),
+    'search-hit': ('text.pdf', {}, [*view('width'), *MENU, *SEARCH, *FIRST_RESULT]),
     # Page bookmarks: words on a text page, none on a scan.
     'bookmarks': ('text.pdf', {}, [*NEXT, *NEXT, *BOOKMARK, *NEXT, *BOOKMARK, *NOTES]),
     'bookmark-scan': ('image.pdf', {}, [*BOOKMARK, *NOTES]),
-    # Comics: Page view, the two-page spread (page 3) in Columns, left then
+    # Comics: Whole page, the two-page spread (page 3) in Columns, left then
     # right, dark mode leaving the page as it is, and the menu without
     # search and Contents.
     'comic-page': ('comic.cbz', {}, NEXT),
-    'comic-spread-columns': ('comic.cbz', {}, [*NEXT, *NEXT, *view(2, comic=True)]),
-    'comic-spread-columns-right': ('comic.cbz', {}, [*NEXT, *NEXT, *view(2, comic=True), *NEXT, *NEXT]),
+    'comic-spread-columns': ('comic.cbz', {}, [*NEXT, *NEXT, *view('columns', comic=True)]),
+    'comic-spread-columns-right': ('comic.cbz', {}, [*NEXT, *NEXT, *view('columns', comic=True), *NEXT, *NEXT]),
     'comic-dark': ('comic.cbz', {'dark_mode': True}, NEXT),
     'comic-menu': ('comic.cbz', {}, MENU),
     # Panels: a fixture page's first panel, then one stepped in (the second
-    # of the 3x3 grid) and the sheet with Panels selected.
-    'comic-panels': ('panels.cbz', {}, view(4, 5, comic=True)),
-    'comic-panel-zoom': ('panels.cbz', {}, [*view(4, 5, comic=True), *NEXT]),
-    'comic-panels-sheet': ('panels.cbz', {}, [*view(4, 5, comic=True), *MENU, *COMIC_VIEW]),
-    # Grid: page 2's first quarter, the next one across, and the sheet.
-    'comic-grid': ('comic.cbz', {}, [*NEXT, *view(3, 5, comic=True)]),
-    'comic-grid-step': ('comic.cbz', {}, [*NEXT, *view(3, 5, comic=True), *NEXT]),
-    'comic-grid-sheet': ('comic.cbz', {}, [*NEXT, *view(3, 5, comic=True), *MENU, *COMIC_VIEW]),
+    # of the 3x3 grid) and View with Panels chosen.
+    'comic-panels': ('panels.cbz', {}, view('panels', comic=True)),
+    'comic-panel-zoom': ('panels.cbz', {}, [*view('panels', comic=True), *NEXT]),
+    'comic-panels-view': ('panels.cbz', {}, [*view('panels', comic=True), *MENU, *COMIC_VIEW]),
+    # Grid: page 2's first quarter, the next one across, and View.
+    'comic-grid': ('comic.cbz', {}, [*NEXT, *view('grid', comic=True)]),
+    'comic-grid-step': ('comic.cbz', {}, [*NEXT, *view('grid', comic=True), *NEXT]),
+    'comic-grid-view': ('comic.cbz', {}, [*NEXT, *view('grid', comic=True), *MENU, *COMIC_VIEW]),
     # A long-press on the splash page (no panels) zooms into the pressed
     # quarter, bottom right, and a second one goes back to Page.
     'comic-grid-long-press': ('panels.cbz', {}, [*NEXT, *NEXT, *NEXT, *S.long_press(S.w * 0.8, S.h * 0.8)]),
@@ -96,8 +84,8 @@ SCENES = {
         {},
         [*NEXT, *NEXT, *NEXT, *S.long_press(S.w * 0.8, S.h * 0.8), *S.long_press(S.w / 2, S.h / 2)],
     ),
-    # The comic sheet's Right to left switch turned on.
-    'comic-rtl-sheet': ('panels.cbz', {}, [*MENU, *COMIC_VIEW, *sheet_point(3, comic=True)]),
+    # Right to left turned on in View.
+    'comic-rtl-view': ('panels.cbz', {}, [*MENU, *COMIC_VIEW, *S.view_panel('rtl', comic=True)]),
 }
 
 

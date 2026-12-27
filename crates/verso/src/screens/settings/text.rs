@@ -46,7 +46,7 @@ impl TextScreen {
         let pending = PendingSave::new(&env.store);
         let fonts = env.store.fonts();
         let fonts_pending = env.store.fonts_pending();
-        let sheet = TextSheet::embedded(t, screen, &typography, env.store.l10n());
+        let sheet = TextSheet::new(t, screen, &typography, env.store.l10n());
         Self { env, screen, top, typography, sheet, font_list: None, fonts, fonts_pending, pending }
     }
 
@@ -184,7 +184,7 @@ impl Screen for TextScreen {
                 cx.redraw();
             }
             match event {
-                Some(FontEvent::Back | FontEvent::Close) => self.font_list = None,
+                Some(FontEvent::Back) => self.font_list = None,
                 Some(FontEvent::Chosen(name)) => {
                     self.typography.font = name;
                     self.font_list = None;
@@ -223,7 +223,7 @@ impl Screen for TextScreen {
                     self.save_typography(cx);
                 }
             }
-            Some(TextEvent::Close) | None => {
+            None => {
                 if self.sheet.deadline().is_none() {
                     self.flush_save(cx);
                 }

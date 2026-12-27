@@ -223,7 +223,7 @@ fn positions_without_a_card_are_recorded() {
     let (mut r, commands) = koreader_reader("koreader-relayout", &theme);
     test_cx(&theme, |cx| r.koreader_checked(Ok(Some((crate::koreader::OnOpen::Offer, koreader_progress("/k")))), cx));
     let (request, _) = locate_sent(&commands).unwrap();
-    r.changed();
+    r.relayout();
     assert!(!r.offer.busy());
     test_cx(&theme, |cx| r.receive(Reply::Located { request, found: Some((9, 4500)) }, cx));
     assert!(r.offer.card().is_none());

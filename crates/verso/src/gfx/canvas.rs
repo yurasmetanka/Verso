@@ -343,6 +343,12 @@ impl Canvas {
             }
         }
     }
+    /// Whether row `y` has nothing on it: all of it is the paper's white.
+    pub fn row_is_paper(&self, y: i32) -> bool {
+        let len = self.width() as usize * self.bytes_per_pixel();
+        let start = usize::try_from(y).unwrap_or(usize::MAX).saturating_mul(len);
+        self.raw().get(start..start.saturating_add(len)).is_some_and(|row| row.iter().all(|&v| v == 0xff))
+    }
 
     /// The gray pixels of a `Gray8` canvas.
     #[cfg(test)]

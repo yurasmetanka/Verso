@@ -509,8 +509,8 @@ fn the_slider_runs_over_main_pages_and_lands_on_that_main_page() {
     place(&mut r, 2);
     test_cx(&t, |cx| r.menu(Side::Right, cx));
     let Overlay::Menu(menu) = &r.overlay else { panic!("expected the menu") };
-    assert_eq!((menu.bar.progress.value, menu.bar.progress.max), (1.0, 3.0));
-    let slider = menu.bar.progress.rect();
+    assert_eq!((menu.bars.bar.progress.value, menu.bars.bar.progress.max), (1.0, 3.0));
+    let slider = menu.bars.bar.progress.rect();
     // Main index 1, where the page on screen sits, stays on it, as its label
     // says; main index 2 is page 4; the end of the slider is the last main
     // page, 5.
@@ -702,7 +702,7 @@ fn a_left_out_chapter_is_out_of_the_counts_until_counted_in_again() {
     assert_eq!(r.store.book("book").progress, 4_000, "raw progress saved while Contents were pending");
     assert!(!r.save_pending);
     if let Overlay::Menu(menu) = &r.overlay {
-        assert_eq!((menu.bar.progress.value, menu.bar.progress.max), (4.0, 9.0));
+        assert_eq!((menu.bars.bar.progress.value, menu.bars.bar.progress.max), (4.0, 9.0));
     } else {
         panic!("expected the menu");
     }
@@ -711,7 +711,7 @@ fn a_left_out_chapter_is_out_of_the_counts_until_counted_in_again() {
     });
     assert!(r.save_pending, "Reply::Contents must re-save main progress");
     if let Overlay::Menu(menu) = &r.overlay {
-        assert_eq!((menu.bar.progress.value, menu.bar.progress.max), (4.0, 7.0));
+        assert_eq!((menu.bars.bar.progress.value, menu.bars.bar.progress.max), (4.0, 7.0));
     }
     r.overlay = Overlay::None;
     r.after_present();
