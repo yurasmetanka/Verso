@@ -87,8 +87,13 @@ impl ReadingBar {
     /// Whether there's a chapter to go to before and after this page.
     pub fn set_ways(&mut self, before: bool, after: bool) {
         let [left, right] = if self.progress.rtl { [after, before] } else { [before, after] };
-        self.arrows[0].dimmed = !left;
-        self.arrows[1].dimmed = !right;
+        for (arrow, on) in self.arrows.iter_mut().zip([left, right]) {
+            if !on && !arrow.dimmed {
+                // It takes no more touches: drop one it already has.
+                arrow.on_gesture(&Gesture::Cancel(arrow.rect().center()));
+            }
+            arrow.dimmed = !on;
+        }
     }
 
     fn look(&self) -> BarLook {

@@ -96,8 +96,9 @@ impl BarData<'_> {
     pub fn lines(&self, pieces: Pieces, page: Option<String>) -> Lines {
         let l = self.l10n;
         let time = self.time_left(false).map(|time| l.fmt("reading-bar-time-left", &[("time", time.into())]));
-        let lines =
-            Lines { percent: format!("{}%", self.percent()), time: time.unwrap_or_default(), ..Lines::default() };
+        // No pages yet: the book is still opening.
+        let percent = if self.pages == 0 { String::new() } else { format!("{}%", self.percent()) };
+        let lines = Lines { percent, time: time.unwrap_or_default(), ..Lines::default() };
         if pieces == Pieces::None {
             let Some(label) = page else { return Lines { title: self.book_title().into_owned(), ..lines } };
             // A hidden page's "[2 / 5]" counts within its section: no "of".
@@ -676,6 +677,7 @@ mod tests {
         assert_eq!(none(Some("[2 / 5]")), want("Page [2 / 5]", "", ""), "a hidden page");
         assert_eq!(none(Some("iv")), want("Page iv", "", ""));
         assert_eq!(none(None), want("Dune", "", ""));
+        assert_eq!(lines(BarData { pages: 0, ..data(&[], 0) }, Pieces::None, None).1, "", "still opening");
     }
 
     #[test]

@@ -142,6 +142,10 @@ fn the_arrows_go_by_chapter_and_the_knob_by_page() {
     menu.bar.set_ways(true, true);
     assert_eq!([tap(&mut menu, left), tap(&mut menu, right)], [-1, 1].map(|way| Some(MenuEvent::Chapter(way))));
     assert_eq!(tap(&mut menu, quarter), Some(MenuEvent::Page(25)));
+    // An arrow that runs out of chapters lets go of a finger on it.
+    menu.on_gesture(&Gesture::Down(right), true);
+    menu.bar.set_ways(true, false);
+    assert_eq!(menu.bar.visual_state().0, [false, false]);
     // Read from right to left, all of it is the other way round.
     menu.set_rtl(true);
     menu.bar.set_ways(true, false);
