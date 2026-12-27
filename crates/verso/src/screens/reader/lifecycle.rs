@@ -139,8 +139,9 @@ impl Reader {
             worker.cancel();
         }
     }
-    /// Sleep, close and quit: writes everything still pending. Every step runs even when one before it
-    /// fails (a settings error mustn't lose the place); the first error wins.
+    /// Sleep, close and quit: writes everything still pending. Every step runs
+    /// even when one before it fails (a settings error mustn't lose the place);
+    /// the first error wins.
     pub(super) fn save_all(&mut self) -> anyhow::Result<()> {
         let settings = self.flush_text_settings();
         let annotations = self.annotations.flush();

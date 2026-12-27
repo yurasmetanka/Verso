@@ -859,8 +859,8 @@ a remote may disconnect for a moment when Wi-Fi turns off.
     **Left-handed**, it opens on the left. To open it on the other side once,
     swipe up along that edge of the page.
   - **Contents**, **Notes** and **Search** open those screens. **Text** and
-    **Layout** open a panel in the menu's place. PDFs and comics have **View** in place of **Text**. Comics have no
-    **Contents** or **Search**.
+    **Layout** open a panel in the menu's place. PDFs and comics have **View**
+    in place of **Text**. Comics have no **Contents** or **Search**.
   - **Bookmark** adds a bookmark to the page or removes it. The button is black
     while the page has one.
   - **Library** closes the book and shows the Library.
@@ -1060,8 +1060,8 @@ layout**, with an example page.
     Steps between panels of the same page don't flash; the first panel of a
     new page does, as comic page turns always have.
   - **Long-press a panel** in any view, while the View panel is closed, to zoom
-    straight into it: the comic switches to *Panels* at that panel. Long-press again to go back to the view
-    you had before. When Verso finds no panels on the page, the long-press
+    straight into it: the comic switches to *Panels* at that panel. Long-press
+    again to go back to the view you had before. When Verso finds no panels on the page, the long-press
     zooms into the quarter you pressed instead, in *Grid*. Long-press again to
     go back. In *Grid* itself, a page without panels shows a message and
     nothing changes.

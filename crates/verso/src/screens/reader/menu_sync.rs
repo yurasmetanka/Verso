@@ -1,8 +1,9 @@
 //! The menu and the sheets that change how the book reads: `menu` and the side
 //! it opens on (`hand`, `swipe_side`), `kind`, `text`, `page_view`,
 //! `close_panel`, `saved_pdf_view`, `pdf_changed`, `layout_changed`; saving
-//! and applying text settings: `text_changed`, `save_text_later`, `apply_contrast`, `send_contrast`, `draw_pages_again`,
-//! `contrast`, `hinting`, `relayout`, `flush_text_settings`, `sync_settings`.
+//! and applying text settings: `text_changed`, `save_text_later`,
+//! `apply_contrast`, `send_contrast`, `draw_pages_again`, `contrast`,
+//! `hinting`, `relayout`, `flush_text_settings`, `sync_settings`.
 use super::*;
 use crate::screens::book_page::{self, Place};
 use crate::screens::contents;
