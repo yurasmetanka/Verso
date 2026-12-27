@@ -14,8 +14,9 @@ OUT = sim.out_dir('top-drawer')
 
 SMALL = {'VERSO_SIM_SIZE': '600x800', 'VERSO_SIM_DPI': '167'}
 
-# The new-install tiles (7 with Bluetooth, which the simulator has: 4 + 3
-# in portrait, one row in landscape) and the set from before they could be
+# The new-install tiles without Tap turns, so the taps below stay put (7 with
+# Bluetooth, which the simulator has: 4 + 3 in portrait, one row in
+# landscape), and the set from before they could be
 # chosen, which files without the key keep (SSH third: 4 + 4).
 TILES = ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'settings']
 OLD_TILES = ['wifi', 'bluetooth', 'ssh', 'dark_mode', 'orientation', 'refresh', 'transfer', 'settings']
@@ -31,6 +32,8 @@ PICTURES = {'drawer_tiles': [*TILES[:5], 'swipe_flashes', 'deep_blacks', *TILES[
 SYNC = {'drawer_tiles': [*TILES[:5], 'sync', *TILES[5:]],
         'progress_sync': {'on': True, 'check': 'manual', 'send': 'manual', 'preset': 'other',
                           'address': 'http://127.0.0.1:9', 'username': 'reader', 'key': '5f4dcc3b5aa765d61d8327deb882cf99'}}
+# What a new install has (4 + 4).
+TAP_TURNS = {'drawer_tiles': [*TILES[:-1], 'tap_turns', 'settings']}
 # With the About tile, opt-in, saved by its first name (4 + 4).
 ABOUT = {'drawer_tiles': [*TILES[:5], 'system_info', *TILES[5:]]}
 # With the Screenshot tile, opt-in, put before Transfer so every other tap
@@ -172,6 +175,9 @@ def main():
     # Sync, the same place: the tile, then its result.
     for name, steps in [('portrait-home-sync', P['swipe']), ('portrait-home-sync-tapped', [*P['swipe'], '--tap', '489,613'])]:
         states[name] = capture(name, SYNC, steps, books, {})
+    # Tap turns over a book: on, then switched off.
+    for name, steps in [('portrait-reader-tap-turns', in_drawer), ('portrait-reader-tap-turns-off', [*in_drawer, '--tap', '782,647'])]:
+        states[name] = capture(name, TAP_TURNS, steps, books, {})
     # About, the same place: the tile over a book, then the page it opens there.
     for name, steps in [('portrait-reader-about', in_drawer), ('portrait-reader-about-tapped', [*in_drawer, '--tap', '489,647'])]:
         states[name] = capture(name, ABOUT, steps, books, SYSINFO)
@@ -210,6 +216,7 @@ def check(states):
     taken = list((states['portrait-home-screenshot-taken'] / 'screenshots').glob('*.png'))
     assert len(taken) == 1, taken
     assert settings('oasis3-swap-on')['swap_page_buttons'] is True
+    assert settings('portrait-reader-tap-turns-off')['tap_turns'] is False
     assert settings('colorsoft-auto')['auto_brightness'] is True
 
 

@@ -242,6 +242,7 @@ mod tests {
             data.join("settings.json"),
             r#"{
                 "tap_zones": "halves",
+                "tap_turns": false,
                 "library_folders": ["/mnt/us/documents", "/mnt/us/Secret Shelf"],
                 "catalog_folder": "/mnt/us/Secret Shelf/Downloads",
                 "page_flash": 6,
@@ -548,6 +549,7 @@ mod tests {
         assert!(text.contains("Installed version: 0.1.0"));
         assert!(text.contains("Last session version: 0.1.0 (abc1234)"));
         assert!(text.contains("tap_zones: \"halves\""));
+        assert!(text.contains("tap_turns: false"));
         assert!(text.contains("page_flash: 6"));
         assert!(text.contains("sleep_show: \"pictures\""));
         // The sleep folder as counts, without its names.

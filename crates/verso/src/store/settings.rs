@@ -45,6 +45,10 @@ pub struct Settings {
     /// → Full refresh, with `page_flash`.
     pub screen_flash: u32,
     pub tap_zones: TapZones,
+    /// Taps outside the menu box turn pages, by `tap_zones`. Off, only swipes,
+    /// buttons and remotes do. Settings → Reading → Tap zones and the Top
+    /// Drawer's Tap turns tile.
+    pub tap_turns: bool,
     /// A tap in the top-right corner of a page toggles its bookmark.
     /// Settings → Reading.
     pub bookmark_corner: bool,
@@ -316,6 +320,7 @@ impl Default for Settings {
             page_flash: DEFAULT_PAGE_FLASH,
             screen_flash: 0,
             tap_zones: TapZones::Standard,
+            tap_turns: true,
             bookmark_corner: true,
             reading_mark: true,
             rtl_page_turns: true,
@@ -533,8 +538,16 @@ pub enum GoalKind {
 }
 pub const DEFAULT_PAGE_FLASH: u32 = 0;
 /// The Top Drawer's tiles on a new install.
-pub const DRAWER_TILES: [Tile; 7] =
-    [Tile::Wifi, Tile::Bluetooth, Tile::DarkMode, Tile::Orientation, Tile::Refresh, Tile::Transfer, Tile::Settings];
+pub const DRAWER_TILES: [Tile; 8] = [
+    Tile::Wifi,
+    Tile::Bluetooth,
+    Tile::DarkMode,
+    Tile::Orientation,
+    Tile::Refresh,
+    Tile::Transfer,
+    Tile::TapTurns,
+    Tile::Settings,
+];
 /// The tiles before they could be chosen, kept for settings files without
 /// the key.
 pub const LEGACY_DRAWER_TILES: [Tile; 8] = [
@@ -1024,6 +1037,7 @@ mod tests {
             "sleep_order",
             "sleep_fit",
             "tap_zones",
+            "tap_turns",
             "orientation",
             "auto_rotate",
             "auto_brightness",
@@ -1070,6 +1084,7 @@ mod tests {
                 "library_folders",
                 "page_flash",
                 "tap_zones",
+                "tap_turns",
                 "bookmark_corner",
                 "reading_mark",
                 "rtl_page_turns",
@@ -1204,11 +1219,20 @@ mod tests {
         let read = |json: &str| serde_json::from_str::<Settings>(json).map(|s| s.drawer_tiles);
         assert_eq!(read("{}")?, LEGACY_DRAWER_TILES, "existing users keep SSH");
         assert_eq!(Settings::default().drawer_tiles, DRAWER_TILES, "new installs");
-        assert_eq!(Settings::default().drawer_tiles.len(), 7);
+        assert_eq!(Settings::default().drawer_tiles.len(), 8);
         let json = serde_json::to_value(Settings::default())?;
         assert_eq!(
             json["drawer_tiles"],
-            serde_json::json!(["wifi", "bluetooth", "dark_mode", "orientation", "refresh", "transfer", "settings"])
+            serde_json::json!([
+                "wifi",
+                "bluetooth",
+                "dark_mode",
+                "orientation",
+                "refresh",
+                "transfer",
+                "tap_turns",
+                "settings"
+            ])
         );
         // Unknown names and repeats go, Settings moves (or is added) last.
         let wild = r#"{"drawer_tiles":["report","settings","shiny","wifi","report",7,"dark_mode"],"page_flash":3}"#;
@@ -1222,9 +1246,9 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"drawer_tiles":"wifi","page_flash":3}"#)?;
         assert_eq!((s.drawer_tiles.as_slice(), s.page_flash), (LEGACY_DRAWER_TILES.as_slice(), 3));
         // Every tile: the six only some devices show don't count toward
-        // the cap, and past it the last before Settings (About) gives way.
+        // the cap, and past it the last before Settings (Report, About) give way.
         let all = serde_json::to_string(&serde_json::json!({ "drawer_tiles": Tile::ALL }))?;
-        let capped: Vec<Tile> = Tile::ALL.into_iter().filter(|&k| k != Tile::About).collect();
+        let capped: Vec<Tile> = Tile::ALL.into_iter().filter(|k| ![Tile::Report, Tile::About].contains(k)).collect();
         assert_eq!(read(&all)?, capped);
         Ok(())
     }

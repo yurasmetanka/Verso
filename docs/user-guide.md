@@ -546,6 +546,13 @@ Library doesn't list a protected AZW3 at all.
     top and bottom go forward.
   - **Left-handed**: the right 30% goes back, and the rest goes forward.
   - **Halves**: the left half goes back, and the right half goes forward.
+- **Tap turns** (**Settings → Reading → Tap zones**, or the **Tap turns** tile
+  in the [Top Drawer](#top-drawer), on by default): turn it off if you turn
+  pages by swiping and taps turn them by accident. Tapping the sides of a page
+  then does nothing. Swipes, page-turn buttons and remotes still turn pages. A
+  tap in the middle still opens the **Reader Menu**, and links, highlights and
+  the bookmark corner still work. Verso keeps your tap zones, shown in gray,
+  for when you turn it on again.
 - **Swipes:** swipe left for the next page and right for the previous one.
   Swipe up anywhere on the page for the **Reader Menu**, and down from the top
   edge for the **Top Drawer**.
@@ -579,7 +586,8 @@ Library doesn't list a protected AZW3 at all.
   Enter and Space keys turn pages. To remap buttons, use the **Button Mapper**
   extension (1.6.0 or later), and map them to *Next page* and *Previous page*
   on its **Auto** tab. Mappings on its **Kindle** tab either don't reach Verso
-  or follow your tap zones.
+  or follow your tap zones. Those that follow your tap zones stop turning pages
+  while **Tap turns** is off.
 - **Fast page turns** (**Settings → Display → Full refresh**, off by default):
   when on, a page of text appears at once in plain black and white, so its
   letters look a little rougher at first. When you stop on a page for about
@@ -659,6 +667,9 @@ also tap the battery icon on Home, in Library or in the Reader Menu.
   - **Orientation**
   - **Refresh**, a full-screen flash that clears ghosting
   - **Transfer**
+  - **Tap turns**, which switches **Settings → Reading → Tap zones → Tap
+    turns** on or off. While it's off, only swipes, page-turn buttons and
+    remotes turn pages.
   - **Settings**
 - Other tiles you can add:
   - **SSH**
@@ -690,7 +701,8 @@ also tap the battery icon on Home, in Library or in the Reader Menu.
 Hold a tile for about half a second to open its settings instead of switching
 it. Dark mode opens **Dark mode**, and Wi-Fi, SSH and Transfer open **Wi-Fi &
 transfer**. Orientation and Animation open **Display**, Refresh and Swipe flash open **Full
-refresh**, Deep black opens **Interface**, Sleep opens **Sleep screen**, Swap keys opens **Reading**, Sync
+refresh**, Deep black opens **Interface**, Sleep opens **Sleep screen**, Swap keys opens **Reading**, Tap
+turns opens **Tap zones**, Sync
 opens **Progress sync** and Calibre opens **Calibre**. The settings open over
 the screen you are on, so Back returns you to it. You can lift your finger anywhere, and nothing on the
 settings page changes. The other tiles do nothing when held.
@@ -698,7 +710,8 @@ settings page changes. The other tiles do nothing when held.
 Choose and order the tiles in **Settings → Display → Interface → Top Drawer**. Tap a tile's
 number to turn it off, ▲ or ▼ to move it, or a tile under **More tiles** to add
 it. **Settings** always stays last. **Reset to default** brings back the tiles
-a new install has.
+a new install has. An update doesn't change your tiles: a tile it brings waits
+under **More tiles**.
 
 **Screenshot** isn't in the drawer on a new install: add it from **More
 tiles**. Tapping it closes the Top Drawer and shows "Screenshot in 3 seconds —
