@@ -231,19 +231,14 @@ fn returning_over_a_book_closes_it_only_when_its_file_was_removed() -> anyhow::R
         Books::with_library(&t, screen, Rc::new(Worker::stub()), store.clone(), Some(LibraryWorker::stub()));
     let mut toast = None;
     with_cx(&t, screen, |cx| {
-        assert!(books.top_drawer_book().is_none(), "Home has no open book");
         books.open(book.id.clone(), cx);
         assert!(books.reader.is_some());
         books.on_wake(std::time::Instant::now());
         assert!(books.reader.as_ref().unwrap().woke_for_sync(), "a wake reaches the open book");
         assert!(books.allows_top_drawer(), "plain reading allows the drawer");
-        assert!(books.top_drawer_book().is_some(), "open book exposes its header context");
-        // In-book drawer Search opens search; CloseBook closes the book back to Home.
-        assert!(matches!(books.on_top_drawer_book(TopDrawerBookAction::Search, cx), Action::None));
-        assert!(!books.allows_top_drawer(), "in-book search is open");
-        assert!(matches!(books.on_top_drawer_book(TopDrawerBookAction::CloseBook, cx), Action::None));
+        books.reader.as_mut().unwrap().close().unwrap();
+        books.returned(cx);
         assert!(books.reader.is_none() && books.is_home());
-        assert!(books.top_drawer_book().is_none());
         // The menu's Library shows the Library, though the book was opened
         // from Home.
         books.open(book.id.clone(), cx);

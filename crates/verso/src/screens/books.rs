@@ -36,9 +36,7 @@ use crate::platform::{RefreshMode, TextInput};
 use crate::screens::reader::{Leave, Reader};
 use crate::screens::styled_sheet::StyledSheet;
 use crate::screens::update::{OfferEvent, OfferSheet, UpdateScreen};
-use crate::screens::{
-    Action, EventCx, RelayoutState, SEARCH_DEBOUNCE, Screen, SleepArt, TopDrawerBook, TopDrawerBookAction,
-};
+use crate::screens::{Action, EventCx, RelayoutState, SEARCH_DEBOUNCE, Screen, SleepArt};
 use crate::store::{
     BookState, FolderPreview, LibraryView, SleepOrder, SleepShow, Store,
     navigation::{Choices, Writer as NavigationWriter},

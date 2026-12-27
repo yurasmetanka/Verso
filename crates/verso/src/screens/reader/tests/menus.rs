@@ -390,7 +390,6 @@ fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
     r.layout = LayoutState::Idle { trying: false };
     r.metadata.title = "Ender's Game".into();
     assert!(r.allows_top_drawer(), "plain reading");
-    assert_eq!(r.top_drawer_book(), Some(TopDrawerBook { title: "Ender's Game".into(), searchable: true }));
     test_cx(&theme, |cx| {
         // The battery closes the menu and asks for the drawer.
         r.menu(Side::Right, cx);
@@ -399,11 +398,15 @@ fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
         r.on_gesture(Gesture::Down(p), cx);
         assert!(matches!(r.on_gesture(Gesture::Tap(p), cx), Action::OpenTopDrawer));
         assert!(matches!(r.overlay, Overlay::None));
-        // In-book drawer actions open search and close the book.
-        assert!(matches!(r.on_top_drawer_book(TopDrawerBookAction::Search, cx), Action::None));
-        assert!(matches!(r.overlay, Overlay::Search(_)));
-        r.overlay = Overlay::None;
-        assert!(matches!(r.on_top_drawer_book(TopDrawerBookAction::CloseBook, cx), Action::Pop));
+        // The knob of the progress bar keeps a finger that slips down.
+        r.menu(Side::Right, cx);
+        let Overlay::Menu(menu) = &r.overlay else { panic!("the menu") };
+        let bar = menu.bar.progress.rect();
+        let knob = crate::geom::Point::new(bar.x + 60, bar.center().y);
+        r.on_gesture(Gesture::Down(knob), cx);
+        r.on_gesture(Gesture::Move(crate::geom::Point::new(knob.x + 100, knob.y)), cx);
+        assert!(!r.allows_top_drawer(), "the knob is dragged");
+        r.on_gesture(Gesture::Tap(crate::geom::Point::new(knob.x + 100, knob.y)), cx);
         // A swipe opening the drawer over the menu closes it too.
         r.menu(Side::Right, cx);
     });

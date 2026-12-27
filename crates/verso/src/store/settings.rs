@@ -171,15 +171,10 @@ pub struct Settings {
     /// closes; unset until the light is first changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub light: Option<KeptLight>,
-    /// The levels a tap on the Top Drawer's Light or Warmth label turns the
-    /// light back on to: the last nonzero levels, saved when the drawer
-    /// closes; unset until it first closes with the light on.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub light_on: Option<KeptLight>,
     /// Follow the ambient light sensor (`Platform::set_auto_brightness`),
-    /// on Kindles that have one; the Top Drawer's Auto button in the Light
-    /// row switches it. Off by default; older files read as off, and an
-    /// older Verso drops the key. A Light slider drag turns it off.
+    /// on Kindles that have one; the word Auto under the light's sun, in the
+    /// Top Drawer and the Reader Menu, switches it. Off by default; older
+    /// files read as off, and an older Verso drops the key.
     pub auto_brightness: bool,
     /// Translation service: Google Translate (default) or DeepL.
     pub translate_provider: TranslateProvider,
@@ -241,6 +236,10 @@ pub struct Settings {
     /// (`read_drawer_tiles`).
     #[serde(default = "legacy_drawer_tiles", deserialize_with = "read_drawer_tiles")]
     pub drawer_tiles: Vec<Tile>,
+    /// The Top Drawer was offered its Exit tile (`offer_exit_tile`), which
+    /// took over from Home's Exit button. False in files from before that.
+    #[serde(default)]
+    pub exit_tile_offered: bool,
     /// Minutes a day the reader means to read, for Reading Stats' goal bar
     /// and streaks; 0 is off, at most `MAX_DAILY_GOAL_MINS`. Set in Reading Stats
     /// in 15 minute steps; a value off that grid is kept.
@@ -360,7 +359,6 @@ impl Default for Settings {
             dictionary_size_pt: None,
             translate_language: None,
             light: None,
-            light_on: None,
             auto_brightness: false,
             translate_provider: TranslateProvider::default(),
             deepl_api_key: None,
@@ -382,6 +380,7 @@ impl Default for Settings {
             sleep_background: SleepBackground::default(),
             sleep_cover_background: SleepBackground::Black,
             drawer_tiles: DRAWER_TILES.to_vec(),
+            exit_tile_offered: true,
             daily_reading_goal_mins: 0,
             daily_goal_kind: GoalKind::default(),
             daily_reading_goal_pages: 0,
@@ -535,7 +534,7 @@ pub enum GoalKind {
 }
 pub const DEFAULT_PAGE_FLASH: u32 = 0;
 /// The Top Drawer's tiles on a new install.
-pub const DRAWER_TILES: [Tile; 8] = [
+pub const DRAWER_TILES: [Tile; 9] = [
     Tile::Wifi,
     Tile::Bluetooth,
     Tile::DarkMode,
@@ -543,6 +542,7 @@ pub const DRAWER_TILES: [Tile; 8] = [
     Tile::Refresh,
     Tile::Transfer,
     Tile::TapTurns,
+    Tile::Exit,
     Tile::Settings,
 ];
 /// The tiles before they could be chosen, kept for settings files without
@@ -557,8 +557,7 @@ pub const LEGACY_DRAWER_TILES: [Tile; 8] = [
     Tile::Transfer,
     Tile::Settings,
 ];
-/// Three rows upright, two in landscape (`top_drawer::layout`). The tiles
-/// only some devices show don't count (`fix_drawer_tiles`), so a saved list
+/// Four rows of three (`top_drawer::layout`). The tiles only some devices show don't count (`fix_drawer_tiles`), so a saved list
 /// can hold more.
 pub const MAX_DRAWER_TILES: usize = 12;
 fn legacy_drawer_tiles() -> Vec<Tile> {
@@ -571,6 +570,18 @@ fn read_drawer_tiles<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Res
     let Some(names) = value.as_array() else { return Ok(legacy_drawer_tiles()) };
     Ok(fix_drawer_tiles(names.iter().filter_map(|name| Tile::deserialize(name).ok())))
 }
+/// The tiles only some devices show (`TileSupport`).
+fn shown_on_some(tile: Tile) -> bool {
+    matches!(
+        tile,
+        Tile::Bluetooth
+            | Tile::PageAnimation
+            | Tile::SwipeFlashes
+            | Tile::SwapPageButtons
+            | Tile::DeepBlacks
+            | Tile::Sync
+    )
+}
 /// Drops repeats, puts Settings last (adding it when missing) and keeps at
 /// most `MAX_DRAWER_TILES`, Settings included and the tiles not always
 /// shown (`TileSupport`) not counted.
@@ -581,15 +592,7 @@ pub fn fix_drawer_tiles(tiles: impl IntoIterator<Item = Tile>) -> Vec<Tile> {
         if tile == Tile::Settings || fixed.contains(&tile) {
             continue;
         }
-        if !matches!(
-            tile,
-            Tile::Bluetooth
-                | Tile::PageAnimation
-                | Tile::SwipeFlashes
-                | Tile::SwapPageButtons
-                | Tile::DeepBlacks
-                | Tile::Sync
-        ) {
+        if !shown_on_some(tile) {
             if counted == MAX_DRAWER_TILES {
                 continue;
             }
@@ -806,7 +809,23 @@ pub(super) fn read_settings(path: &Path) -> anyhow::Result<Settings> {
     if let Some(legacy) = legacy {
         legacy.migrate(&mut settings);
     }
+    offer_exit_tile(&mut settings);
     Ok(settings)
+}
+
+/// Home's Exit button is gone, so a drawer from before that gets the Exit
+/// tile, before Settings: once, so removing it sticks, and only while there
+/// is room, so no tile of the user's own gives way.
+fn offer_exit_tile(settings: &mut Settings) {
+    if std::mem::replace(&mut settings.exit_tile_offered, true) {
+        return;
+    }
+    let tiles = &mut settings.drawer_tiles;
+    // All count here, also those this device may not show: which it shows
+    // isn't known yet.
+    if tiles.len() < MAX_DRAWER_TILES && !tiles.contains(&Tile::Exit) {
+        tiles.insert(tiles.len() - 1, Tile::Exit);
+    }
 }
 
 /// The five-way dark refresh picker that the `dark_*` settings replaced,
@@ -1121,7 +1140,6 @@ mod tests {
                 "dictionary_size_pt",
                 "translate_language",
                 "light",
-                "light_on",
                 "translate_provider",
                 "deepl_api_key",
                 "progress_sync",
@@ -1142,6 +1160,7 @@ mod tests {
                 "sleep_background",
                 "sleep_cover_background",
                 "drawer_tiles",
+                "exit_tile_offered",
                 "daily_reading_goal_mins",
                 "daily_goal_kind",
                 "daily_reading_goal_pages",
@@ -1215,7 +1234,6 @@ mod tests {
         let read = |json: &str| serde_json::from_str::<Settings>(json).map(|s| s.drawer_tiles);
         assert_eq!(read("{}")?, LEGACY_DRAWER_TILES, "existing users keep SSH");
         assert_eq!(Settings::default().drawer_tiles, DRAWER_TILES, "new installs");
-        assert_eq!(Settings::default().drawer_tiles.len(), 8);
         let json = serde_json::to_value(Settings::default())?;
         assert_eq!(
             json["drawer_tiles"],
@@ -1227,6 +1245,7 @@ mod tests {
                 "refresh",
                 "transfer",
                 "tap_turns",
+                "exit",
                 "settings"
             ])
         );
@@ -1247,6 +1266,30 @@ mod tests {
         let capped: Vec<Tile> = Tile::ALL.into_iter().filter(|k| ![Tile::Report, Tile::About].contains(k)).collect();
         assert_eq!(read(&all)?, capped);
         Ok(())
+    }
+    /// Home's Exit button became a tile: old files get it once, where there
+    /// is room, and one the user removed stays away.
+    #[test]
+    fn an_old_drawer_gets_the_exit_tile_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let read = |settings: &serde_json::Value| {
+            std::fs::write(&path, serde_json::to_vec(settings).unwrap()).unwrap();
+            read_settings(&path).unwrap()
+        };
+        let with_exit = |tiles: &[Tile]| [&tiles[..tiles.len() - 1], &[Tile::Exit, Tile::Settings]].concat();
+
+        let old = read(&serde_json::json!({}));
+        assert_eq!(old.drawer_tiles, with_exit(&LEGACY_DRAWER_TILES));
+        let own = [Tile::Sleep, Tile::Settings];
+        assert_eq!(read(&serde_json::json!({ "drawer_tiles": own })).drawer_tiles, with_exit(&own));
+        let has = [Tile::Exit, Tile::Wifi, Tile::Settings];
+        assert_eq!(read(&serde_json::json!({ "drawer_tiles": has })).drawer_tiles, has, "keeps its place");
+        let full = [&Tile::ALL[..MAX_DRAWER_TILES - 1], &[Tile::Settings]].concat();
+        assert_eq!(read(&serde_json::json!({ "drawer_tiles": full })).drawer_tiles, full, "no room");
+
+        let removed = Settings { drawer_tiles: own.to_vec(), ..old };
+        assert_eq!(read(&serde_json::to_value(&removed).unwrap()).drawer_tiles, own);
     }
     /// A language adds its layout once, in the keyboard's order, and never
     /// removes one; a language without a layout leaves the list alone.

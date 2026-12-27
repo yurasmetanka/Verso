@@ -4,140 +4,80 @@ use super::*;
 use crate::screens::settings::PageId;
 
 impl TopDrawer {
-    pub fn on_gesture(&mut self, g: &Gesture) -> Option<DrawerEvent> {
-        if let Gesture::Down(p) = *g {
-            self.outside = !self.layout.panel.contains(p);
-            self.press_net = Some(self.net.clone());
-        }
-        // A slider owns a drag that started on it, wherever it ends (a vertical
-        // swipe across it isn't a drag: that closes the drawer). Their touch
-        // areas can overlap a little: light takes the touch first.
-        let mut moved = false;
-        if let Some(s) = &mut self.light {
-            let event = s.on_gesture(g);
-            // A level the finger leaves above 0 is what Light's switch restores.
-            if let Some(SliderEvent::Released(v)) = event
-                && v > 0.0
-            {
-                self.light_on = Some(v as u8);
-            }
-            moved |= event.is_some();
-        }
-        if !self.light.as_ref().is_some_and(Slider::is_dragging)
-            && let Some(s) = &mut self.warmth
-        {
-            let event = s.on_gesture(g);
-            if let Some(SliderEvent::Released(v)) = event
-                && v > 0.0
-            {
-                self.warmth_on = Some(v as u8);
-            }
-            moved |= event.is_some();
-        }
-        if moved {
-            return Some(DrawerEvent::Light(self.light_levels()));
-        }
-        if self.light.as_ref().is_some_and(Slider::is_dragging) || self.warmth.as_ref().is_some_and(Slider::is_dragging)
-        {
+    /// The swipe that opened it was at `now`: touches count a moment later.
+    pub fn opened_by_swipe(&mut self, now: Instant) {
+        self.settle = Settle::from(now);
+    }
+
+    pub fn on_gesture(&mut self, g: &Gesture, t: &Theme, now: Instant) -> Option<DrawerEvent> {
+        if self.settle.ignores(g, now) {
             return None;
         }
-        // A tap on a row's icon or label switches it off, or back on.
-        let mut switched = None;
-        for (i, press) in self.switches.iter_mut().enumerate() {
-            if press.on_gesture(g, self.switch_hits[i]) == Some(PressEvent::Tap) {
-                switched = Some(i);
-            }
+        if let Gesture::Down(p) = *g {
+            // The status bar is the drawer's too, and nothing on it acts.
+            self.outside = !self.panel.contains(p) && !self.status.rect().contains(p);
+            self.press_net = Some(self.net.clone());
         }
-        if let Some(i) = switched {
-            return self.switch_light(i);
-        }
-        // The Light row's Auto button (after the sliders, so a drag that
-        // started on the slider still owns the touch).
-        if self.auto_button_rect().is_some()
-            && let Some((on, press)) = &mut self.auto_button
-            && press.on_gesture(g, self.auto_hit) == Some(PressEvent::Tap)
-        {
-            *on = !*on;
-            return Some(DrawerEvent::AutoBrightness(*on));
-        }
-        if self.outside {
-            return matches!(g, Gesture::Tap(_) | Gesture::Swipe { dir: Direction::Up, .. })
-                .then_some(DrawerEvent::Close);
-        }
-        if matches!(g, Gesture::Swipe { dir: Direction::Up, .. }) {
+        if matches!(g, Gesture::Swipe { dir: Direction::Up, .. }) || self.outside && matches!(g, Gesture::Tap(_)) {
             return Some(DrawerEvent::Close);
         }
-        if let Some(back) = &mut self.back
-            && back.on_gesture(g)
+        if self.outside {
+            return None;
+        }
+        if self.light_placed
+            && let Some(event) = self.light.on_gesture(g)
         {
-            return Some(DrawerEvent::CloseBook);
+            return Some(light_event(event));
         }
-        if let Some(search) = &mut self.search
-            && search.on_gesture(g)
-        {
-            return Some(DrawerEvent::Search);
-        }
-        if self.rotation_open {
-            if self.rotation.back.on_gesture(g) {
-                self.rotation_open = false;
-                self.layout.show_rotation(false, self.screen);
-                return None;
-            }
-            if let Some((modes, _)) = &mut self.rotation.auto
-                && let Some(i) = modes.on_gesture(g)
-            {
-                let mode = AutoRotate::ALL[i];
-                self.auto_rotate = Some(mode);
-                return Some(DrawerEvent::AutoRotate(mode));
-            }
-            return self.rotation.picker.on_gesture(g).map(DrawerEvent::Orientation);
-        }
-        let (mut tapped, mut held) = (None, None);
-        for (i, (tile, press)) in self.tiles.iter_mut().enumerate() {
-            let area = self.layout.tiles.get(i).copied().unwrap_or_default();
-            match press.on_gesture(g, area) {
-                Some(PressEvent::Tap) => tapped = Some(*tile),
-                Some(PressEvent::LongPress) => held = Some(*tile),
-                _ => {}
-            }
+        if self.rotation.is_some() {
+            return self.rotation_gesture(g, t);
         }
         // A long press opens the tile's page while the finger is still down,
         // as the library's long-press menu does; the Moves and lift that
         // follow reach that page, whose widgets saw no Down. Not through
-        // `activate`: it would open the rotation panel for Orientation.
-        if let Some(tile) = held {
-            return tile.settings_page().map(DrawerEvent::OpenSettings);
+        // `activate`: it would open the rotation panel for Orientation. A
+        // tile that is switching takes no taps but still has its page.
+        if let Gesture::LongPress(p) = g {
+            let held = self.tiles.iter_mut().find(|(_, tile)| tile.rect().contains(*p));
+            let (kind, tile) = held?;
+            // Holding it on does nothing more.
+            tile.on_gesture(&Gesture::Cancel(*p));
+            return kind.settings_page().map(DrawerEvent::OpenSettings);
         }
-        self.activate(tapped?)
+        let mut tapped = None;
+        for (kind, tile) in &mut self.tiles {
+            if tile.on_gesture(g) == Some(PressEvent::Tap) {
+                tapped = Some(*kind);
+            }
+        }
+        let event = self.activate(tapped?, t);
+        self.mark_states();
+        event
     }
 
-    fn light_levels(&self) -> Frontlight {
-        Frontlight {
-            brightness: self.light.as_ref().map_or(0, |s| s.value as u8),
-            warmth: self.warmth.as_ref().map(|s| s.value as u8),
+    fn rotation_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<DrawerEvent> {
+        let rotation = self.rotation.as_mut()?;
+        let taps = |event| matches!(event, Some(PressEvent::Tap | PressEvent::LongPressEnd));
+        if taps(rotation.back.on_gesture(g)) {
+            self.rotation = None;
+            self.place(t);
+            return None;
         }
+        let mut chosen = None;
+        for (mode, tile) in &mut rotation.modes {
+            if taps(tile.on_gesture(g)) {
+                chosen = Some(*mode);
+            }
+        }
+        if let Some(mode) = chosen {
+            self.auto_rotate = Some(mode);
+            self.mark_states();
+            return Some(DrawerEvent::AutoRotate(mode));
+        }
+        rotation.picker.on_gesture(g).map(DrawerEvent::Orientation)
     }
 
-    /// Light (`row` 0) or Warmth (1) to 0, remembering where it was, or
-    /// from 0 back to the remembered level (half the range if none is known).
-    fn switch_light(&mut self, row: usize) -> Option<DrawerEvent> {
-        let (slider, on, max) = if row == 0 {
-            (&mut self.light, &mut self.light_on, self.range.brightness)
-        } else {
-            (&mut self.warmth, &mut self.warmth_on, self.range.warmth)
-        };
-        let slider = slider.as_mut()?;
-        if slider.value > 0.0 {
-            *on = Some(slider.value as u8);
-            slider.value = 0.0;
-        } else {
-            slider.value = on.unwrap_or(max.div_ceil(2)).min(max) as f32;
-        }
-        let light = self.light_levels();
-        Some(if row == 0 { DrawerEvent::LightSwitch(light) } else { DrawerEvent::Light(light) })
-    }
-
-    fn activate(&mut self, tile: Tile) -> Option<DrawerEvent> {
+    fn activate(&mut self, tile: Tile, t: &Theme) -> Option<DrawerEvent> {
         let net = &self.press_net.take().unwrap_or_else(|| self.net.clone());
         match tile {
             Tile::Wifi if net.wifi_pending.is_some() => None,
@@ -158,8 +98,8 @@ impl TopDrawer {
             Tile::Ssh => Some(DrawerEvent::Ssh(!net.ssh.running)),
             Tile::DarkMode => Some(DrawerEvent::DarkMode(!self.dark)),
             Tile::Orientation => {
-                self.rotation_open = true;
-                self.layout.show_rotation(true, self.screen);
+                self.rotation = Some(RotationPanel::new(self.orientation, self.auto_rotate.is_some(), self.l10n));
+                self.place(t);
                 None
             }
             Tile::Refresh => Some(DrawerEvent::Refresh),
@@ -197,5 +137,12 @@ impl TopDrawer {
             Tile::Sync => Some(DrawerEvent::Sync),
             Tile::Screenshot => Some(DrawerEvent::Screenshot),
         }
+    }
+}
+
+pub(super) fn light_event(event: LightEvent) -> DrawerEvent {
+    match event {
+        LightEvent::Step(step) => DrawerEvent::Light(step),
+        LightEvent::Auto(on) => DrawerEvent::AutoBrightness(on),
     }
 }

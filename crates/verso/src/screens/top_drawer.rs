@@ -1,25 +1,30 @@
-//! The Top Drawer: quick settings pulled down from the top edge over Home,
-//! Library and the reader.
+//! The Top Drawer: quick settings in a side panel that hangs from the status
+//! bar, over Home, Library, Reading Stats, setup and the reader.
 //!
 //! The app owns the drawer (`App`), drawn above the screen stack and below
-//! its prompts and toasts. It shows the clock, battery, Light and Warmth (a
-//! tap on a row's icon or label switches it between 0 and its on level,
-//! `TopDrawer::switch_light`), and
-//! a grid of up to 12 tiles the reader chooses in Settings → Display → Interface →
-//! Top Drawer (`Settings::drawer_tiles`, read each time the drawer opens),
-//! Settings always last. A Bluetooth tile shows
-//! once a reading finds the device has it, Page turn animation and Swipe flash tiles
-//! where the display can animate, and a Swap page buttons tile on Kindles
-//! with page buttons; a Deep black tile on black and white screens; a Sync
-//! tile while progress sync isn't Off
-//! (`TileSupport`). The Orientation tile swaps the
-//! grid for the rotation panel (`RotationPicker`) in place, growing the drawer only where the tiles are
-//! shorter than the picker; on devices with a motion sensor a row below
-//! the picker chooses Auto-rotate's mode, and the tile reads Locked, Auto,
-//! Portrait or Landscape. Wi-Fi and SSH switch on [`DrawerWorker`]'s thread, so
-//! opening the drawer or tapping a tile never waits on `lipc` or the mDNS
-//! responder. Bluetooth switches on a thread of its own: it can take tens of
-//! seconds, and mustn't hold up the others.
+//! its prompts and toasts. A swipe down opens it, from anywhere on a page
+//! that allows it (`Screen::allows_top_drawer`), on the side of the hand
+//! (`Side::for_swipe`). It has the status bar, a grid of up to 12 tiles the
+//! reader chooses in Settings → Display → Interface → Top Drawer
+//! (`Settings::drawer_tiles`, read each time the drawer opens), and light and
+//! warmth under them (`LightColumns`, as in the Reader Menu; none without a
+//! light). Up to 8 tiles are in two columns and more in three; a wide screen
+//! always has three (`layout`).
+//!
+//! Some tiles show only where they do something (`TileSupport`): Bluetooth
+//! once a reading finds the device has it, Page turn animation and Swipe flash
+//! where the display can animate, Swap page buttons with page buttons, Deep
+//! black on black and white screens, and Sync while progress sync isn't Off.
+//! A tile is black while what it switches is on, dashed while it switches and
+//! gray while that isn't known (`TileState`). Settings has a dot while an
+//! update waits.
+//!
+//! The Orientation tile puts the rotation panel (`RotationPicker`) in the
+//! place of the tiles; on devices with a motion sensor it has Auto-rotate's
+//! modes too. Wi-Fi and SSH switch on [`DrawerWorker`]'s thread, so opening
+//! the drawer or tapping a tile never waits on `lipc` or the mDNS responder.
+//! Bluetooth switches on a thread of its own: it can take tens of seconds,
+//! and mustn't hold up the others.
 //!
 //! A long press on a tile (finger still down) opens the settings page behind
 //! it as `DrawerEvent::OpenSettings` (`Tile::settings_page`; Bluetooth, Screenshot,
@@ -36,26 +41,27 @@ mod state;
 mod tiles;
 mod worker;
 
-use layout::{row_parts_auto, slider_parts};
 pub use tiles::shown_tiles;
 
 use crate::lock::MutexExt;
-use std::borrow::Cow;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::geom::{Point, Rect};
-use crate::gfx::{HAlign, Icon, Weight};
+use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
-use crate::platform::{Edge, Frontlight, LightRange, NetError, Orientation, RefreshMode, Waker, bluetooth, ssh, wifi};
-use crate::screens::{TopDrawerBook, format};
-use crate::store::{AutoRotate, KeptLight, MAX_DRAWER_TILES};
+use crate::platform::{Edge, NetError, Orientation, Waker, bluetooth, ssh, wifi};
+use crate::screens::light_columns::{LightColumns, LightEvent};
+use crate::screens::{LightStep, format, nav};
+use crate::store::{AutoRotate, MAX_DRAWER_TILES};
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{FILL, INK, INK_FILL, INK2, LINE, PAPER, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
-use crate::ui::widgets::{IconButton, RotationPicker, Segmented, Slider, SliderEvent, rotation_picker};
+use crate::ui::theme::{INK, PAPER, Theme};
+use crate::ui::widget::{DrawCx, LightState, PressEvent};
+use crate::ui::widgets::level_column::{LevelColumn, LevelEvent};
+use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
+use crate::ui::widgets::{RotationPicker, StatusBar, Tile as TileButton, rotation_picker};
 
 /// While the server runs and Wi-Fi is on but the SSH address or name isn't
 /// there yet (Wi-Fi still connecting), the status is read again this often,
@@ -126,28 +132,24 @@ pub struct TileSupport {
 /// How a tile looks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TileState {
-    /// White, black outline: off, or an action.
+    /// White: off, or an action.
     Off,
-    /// Solid black: Wi-Fi or Bluetooth on, SSH running, Dark mode or
-    /// another setting's tile on.
+    /// Black: Wi-Fi or Bluetooth on, SSH running, Dark mode or another
+    /// setting's tile on.
     On,
-    /// Light gray with a dashed outline: switching; taps are ignored.
+    /// A dashed outline: switching; taps are ignored.
     Pending,
+    /// Gray: not read yet, or SSH that can't run here.
+    Unknown,
 }
 
 /// What a touch on the drawer asks the app to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DrawerEvent {
     Close,
-    /// Close the open book and return to Home/Library.
-    CloseBook,
-    /// Open in-book search.
-    Search,
-    /// Light or warmth moved: set the frontlight.
-    Light(Frontlight),
-    /// The Light row's icon or label switched the light off or back on.
-    LightSwitch(Frontlight),
-    /// The Light row's Auto button: follow the ambient light sensor on or off.
+    /// A step of the brightness or the warmth.
+    Light(LightStep),
+    /// The word Auto: follow the ambient light sensor or don't.
     AutoBrightness(bool),
     /// Turn Wi-Fi on or off.
     Wifi(bool),
@@ -197,52 +199,17 @@ pub enum DrawerEvent {
     OpenSettings(crate::screens::settings::PageId),
 }
 
-/// Where everything in the drawer goes, from the screen size alone.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DrawerLayout {
-    /// The visible panel, flush with the top, left and right edges.
-    pub panel: Rect,
-    /// Status strip (Home/Library) or book header (in a book).
-    pub status: Rect,
-    /// Compact SSH address line below the book header while SSH runs.
-    pub ssh_note: Option<Rect>,
-    /// Top edges of the hairlines below the status strip and the sliders.
-    pub dividers: Vec<i32>,
-    /// Whole slider rows (icon, label, slider, value): Light, then Warmth.
-    pub sliders: Vec<Rect>,
-    pub tiles: Vec<Rect>,
-    /// Where the rotation panel replaces the tiles: their area, made tall
-    /// enough for the picker (`show_rotation` makes room for it).
-    pub rotation: Rect,
-    /// The pill above the bottom edge.
-    pub handle: Rect,
-    /// How far `show_rotation` moved the handle down.
-    shifted: i32,
-}
-
-/// The rotation panel, in place of the tiles while open: a back arrow and
-/// title, the hint below them, and the picker. With a motion sensor, a row
-/// across the bottom has the Auto-rotate label and its four modes.
+/// The rotation panel, in place of the tiles while open: a tile that leads
+/// back to them, and the picker on a card with its hint. With a motion sensor,
+/// Auto-rotate's modes under it.
 struct RotationPanel {
-    back: IconButton,
-    title: Rect,
+    back: TileButton,
+    card: Rect,
     hint: Rect,
     picker: RotationPicker,
-    /// The modes and their label, on devices with the sensor.
-    auto: Option<(Segmented, Rect)>,
-}
-
-/// The parts of one slider row.
-#[derive(Clone, Copy)]
-struct RowParts {
-    icon: Rect,
-    label: Rect,
-    slider: Rect,
-    value: Rect,
-    /// The Light row's Auto button; `None` on the Warmth row, and on Light
-    /// without an ambient light sensor. A Warmth row under Light's leaves
-    /// its place empty, so the rows line up.
-    auto: Option<Rect>,
+    /// Empty without the sensor.
+    modes: Vec<(AutoRotate, TileButton)>,
+    modes_label: Rect,
 }
 
 /// Wi-Fi, Bluetooth and SSH as the drawer shows them.
@@ -321,45 +288,25 @@ pub struct DrawerWorker {
 /// The open drawer. Created when it opens and dropped when it closes.
 pub struct TopDrawer {
     screen: Rect,
+    side: Side,
     orientation: Orientation,
     dark: bool,
-    /// Open book context when pulled down inside a book; None on Home/Library.
-    book: Option<TopDrawerBook>,
-    back: Option<IconButton>,
-    search: Option<IconButton>,
-    /// Where the in-book search button sits, also without one (a comic):
-    /// the clock and title keep their places.
-    search_slot: Rect,
-    layout: DrawerLayout,
-    light: Option<Slider>,
-    warmth: Option<Slider>,
-    /// The Light row's Auto button: showing, pressed, and on or off.
-    /// `None` without an ambient light sensor (or a frontlight reading).
-    auto_button: Option<(bool, Press)>,
-    /// Where the Auto button sits (its rect in `place`).
-    auto_rect: Option<Rect>,
-    /// Its tap rect: `auto_rect` grown to at least a target (like a slider's).
-    auto_hit: Rect,
-    /// The sliders' top step on this model.
-    range: LightRange,
-    /// The levels a tap on the Light or Warmth label restores: the last
-    /// nonzero level the reader left (or the drawer opened at). `None` until
-    /// one is known; the tap then uses half the range.
-    light_on: Option<u8>,
-    warmth_on: Option<u8>,
-    /// `Settings::light_on` as the drawer opened, so closing saves only a change.
-    saved_on: Option<KeptLight>,
-    /// The Light and Warmth rows' icon and label: taps there switch the row
-    /// off and back on.
-    switches: [Press; 2],
-    switch_hits: [Rect; 2],
+    status: StatusBar,
+    /// The status bar's time is in 12 hours (`nav::twelve_hours`).
+    twelve_hours: bool,
+    /// The next minute, for the clock.
+    clock_due: Instant,
+    panel: SidePanel,
+    light: LightColumns,
+    /// The panel has room for the light: not on a low screen under the
+    /// rotation panel.
+    light_placed: bool,
     /// The saved tiles (`Settings::drawer_tiles`); `tiles` is what shows.
     chosen: Vec<Tile>,
-    tiles: Vec<(Tile, Press)>,
-    /// The rotation panel, placed with the rest and shown in place of the
-    /// tiles while `rotation_open`. The drawer always opens on the tiles.
-    rotation: RotationPanel,
-    rotation_open: bool,
+    tiles: Vec<(Tile, TileButton)>,
+    /// The rotation panel while it's open. The drawer always opens on the
+    /// tiles.
+    rotation: Option<RotationPanel>,
     /// Auto-rotate's mode; `None` without a motion sensor.
     auto_rotate: Option<AutoRotate>,
     /// Page turn animation on or off; `None` where the display can't.
@@ -374,11 +321,12 @@ pub struct TopDrawer {
     deep_blacks: Option<bool>,
     /// Progress sync isn't Off: the Sync tile shows.
     sync: bool,
+    /// An update waits: a dot on Settings.
+    update_ready: bool,
     net: NetState,
-    clock: Option<String>,
-    clock_due: Instant,
-    /// The current touch started below the drawer.
+    /// The current touch started beside or below the drawer.
     outside: bool,
+    settle: Settle,
     /// Active UI locale.
     l10n: L10n,
     /// The network state when the current touch went down: a tile acts on

@@ -53,31 +53,12 @@ impl Screen for Reader {
     }
 
     /// Plain reading (no selection, highlight extension or search bar) and
-    /// the Reader Menu, which the drawer replaces.
+    /// the Reader Menu, which the drawer replaces, unless the finger has the
+    /// reading bar's knob.
     fn allows_top_drawer(&self) -> bool {
-        match self.overlay {
-            Overlay::Menu(_) => true,
+        match &self.overlay {
+            Overlay::Menu(menu) => !menu.bar.progress.is_dragging(),
             _ => self.plain_reading(),
-        }
-    }
-
-    fn top_drawer_book(&self) -> Option<TopDrawerBook> {
-        Some(TopDrawerBook { title: self.metadata.title.clone(), searchable: self.kind() != BookKind::Comic })
-    }
-
-    fn on_top_drawer_book(&mut self, action: TopDrawerBookAction, cx: &mut EventCx) -> Action {
-        match action {
-            TopDrawerBookAction::CloseBook => match self.close() {
-                Ok(()) => Action::Pop,
-                Err(e) => {
-                    cx.toast(e.to_string(), None);
-                    Action::None
-                }
-            },
-            TopDrawerBookAction::Search => {
-                self.open_search(None, cx);
-                Action::None
-            }
         }
     }
 

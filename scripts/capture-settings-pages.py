@@ -4,7 +4,7 @@ opened with `--screen settings/<page>`, over the list and its parents), the
 list and Reading on a 6" Basic in landscape, where they stand in two
 columns, Dark mode in landscape and with a hand-made mix (Custom), Full refresh
 with both counts set on a 6" Basic, the
-Top Drawer editor with 8 tiles shown and paged on a 6" Basic in landscape, and
+Top Drawer editor with 9 tiles shown and paged on a 6" Basic in landscape, and
 Translate with DeepL without and with a key, and typing a key. Keyboard
 layouts with two on. Progress sync Off (in PAGES) and On with checking
 Manual, its Server page with a plain HTTP address and its warning, and Sync
@@ -32,8 +32,8 @@ ABOUT = {'VERSO_SIM_SYSINFO': 'mem_total=254828;mem_available=68920;mem_estimate
                               'cpu_system=8;cpu_verso=3;load=0.24 1.04 0.92;address=192.168.1.23'}
 # A new install's tiles; files without the key keep the old eight.
 NEW_DRAWER = {'drawer_tiles': ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'tap_turns',
-                               'settings']}
-# The Top Drawer editor at the limit: 8 shown with Bluetooth.
+                               'exit', 'settings']}
+# The old eight, with Sleep instead of Transfer.
 FULL_DRAWER = {'drawer_tiles': ['wifi', 'bluetooth', 'ssh', 'dark_mode', 'orientation', 'refresh', 'sleep',
                                 'settings']}
 # Translate's key field with DeepL and no key, on pw6 in portrait.

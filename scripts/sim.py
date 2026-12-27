@@ -136,6 +136,76 @@ class Screen:
         left = pad if side == 'left' else self.w - pad - width
         return self.tap(left + (index + 0.5) * width / counts[row], y)
 
+    def open_drawer(self, side='right'):
+        """The swipe down that opens the Top Drawer on `side`, from that
+        side's outer third (so whichever hand is set). It takes no touches
+        for a moment after that."""
+        x = self.w * (0.15 if side == 'left' else 0.85)
+        return [*self.swipe(x, self.h * 0.2, x, self.h * 0.7), '--settle']
+
+    def _drawer_rows(self, heights, width, side):
+        """The Top Drawer's rows of the given heights: their left edge, and
+        the top and height of each."""
+        gap, pad, status = self.mm(1.0), self.mm(2.2), self.mm(4.0)
+        gaps = len(heights) - 1
+        between = self.mm((1.4 if self.w > self.h else 1.3) * gaps)
+        inner = min(sum(heights) + between, self.h - status - 2 * pad)
+        scale = min(1.0, (inner - gaps * gap) / sum(heights))
+        heights = [h * scale for h in heights]
+        free = inner - sum(heights)
+        left = pad if side == 'left' else self.w - width + pad
+        return left, [(status + pad + sum(heights[:i]) + free * i / max(gaps, 1), h) for i, h in enumerate(heights)]
+
+    def _drawer_width(self, tiles):
+        """The Top Drawer's width and how many tiles are in a row."""
+        columns = 3 if self.w > self.h or len(tiles) > 8 else 2
+        if self.w > self.h:
+            return self.mm(50.8), columns
+        return 2 * self.mm(2.2) + columns * self.mm(13.2) + (columns - 1) * self.mm(1.0), columns
+
+    def _drawer_heights(self, tiles, light):
+        _, columns = self._drawer_width(tiles)
+        counts = [min(columns, len(tiles) - i) for i in range(0, len(tiles), columns)]
+        return counts, [self.mm(10.5 if n == 1 else 11.5) for n in counts] + [3 * self.mm(10.5)] * light
+
+    def drawer_tile(self, tiles, name, side='right', light=True, hold=False):
+        """A tile of the open Top Drawer, which shows `tiles` (the saved ones
+        this device has) over the light. `hold` long-presses it."""
+        width, _ = self._drawer_width(tiles)
+        counts, heights = self._drawer_heights(tiles, light)
+        left, rows = self._drawer_rows(heights, width, side)
+        index, row = tiles.index(name), 0
+        while index >= counts[row]:
+            index, row = index - counts[row], row + 1
+        top, height = rows[row]
+        cell = (width - 2 * self.mm(2.2)) / counts[row]
+        return (self.long_press if hold else self.tap)(left + (index + 0.5) * cell, top + height / 2)
+
+    def drawer_auto(self, tiles, side='right'):
+        """The word Auto under the open Top Drawer's sun."""
+        width, _ = self._drawer_width(tiles)
+        left, rows = self._drawer_rows(self._drawer_heights(tiles, True)[1], width, side)
+        top, height = rows[-1]
+        return self.tap(left + (width - 2 * self.mm(2.2)) / 4, top + height / 2)
+
+    def drawer_arrow(self, tiles, edge, side='right'):
+        """An arrow ('top', 'right', 'bottom' or 'left') of the rotation panel
+        in the open Top Drawer, on a device without a motion sensor whose
+        screen has room for the light under it."""
+        width, _ = self._drawer_width(tiles)
+        _, before = self._drawer_heights(tiles, True)
+        gap, target, line = self.mm(1.0), self.mm(9.0), math.ceil(self.dpi * 7.5 / 72 * 1.28)
+        picker = 2 * target + target // 2
+        card = 3 * gap + 3 * line + picker
+        between = lambda rows: sum(rows) + self.mm((1.4 if self.w > self.h else 1.3) * (len(rows) - 1))
+        card += max(0, between(before[:-1]) - between([self.mm(10.5), card]))
+        left, rows = self._drawer_rows([self.mm(10.5), card, before[-1]], width, side)
+        middle = left + (width - 2 * self.mm(2.2)) / 2
+        top = rows[1][0] + (rows[1][1] - 3 * line - gap - picker) / 2 + 3 * line + gap
+        dx, dy = {'top': (0, target / 2), 'right': (target, picker / 2), 'bottom': (0, picker - target / 2),
+                  'left': (-target, picker / 2)}[edge]
+        return self.tap(middle + dx, top + dy)
+
     def menu_battery(self):
         """The battery in the Reader Menu's status bar."""
         return self.tap(self.w - self.mm(8.0), self.mm(4.0) / 2)
@@ -657,13 +727,15 @@ def _padding(chars):
 def state(path, library=None, settings=None, files=None):
     """A fresh data folder. `library` (a folder or a list) goes into
     settings.json's library_folders; `files` maps file names to JSON.
-    First-time setup counts as done unless `settings` says otherwise.
+    First-time setup counts as done unless `settings` says otherwise, and
+    the Top Drawer shows the tiles it is given, without the Exit tile an old
+    file gets.
     The capture language (SIM_LANGUAGE) is applied on top of it;
     `run()` applies it again at launch."""
     shutil.rmtree(path, ignore_errors=True)
     path.mkdir(parents=True)
     folders = [str(f) for f in (library if isinstance(library, (list, tuple)) else [library]) if f]
-    write_json(path / 'settings.json', {'setup_done': True,
+    write_json(path / 'settings.json', {'setup_done': True, 'exit_tile_offered': True,
                                         **({'library_folders': folders} if library is not None else {}),
                                         **with_language(settings)})
     for name, value in (files or {}).items():

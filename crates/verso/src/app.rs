@@ -37,10 +37,10 @@ pub use drawer::Services;
 
 const DARK_SWITCH_WAIT: Duration = Duration::from_millis(500);
 
-/// How long after a brightness drag with auto brightness on the light's
+/// How long after a brightness step with auto brightness on the light's
 /// samples are skipped: one read before the level was written would move the
-/// slider back.
-const AUTO_DRAG_SETTLE: Duration = Duration::from_millis(500);
+/// level back. A held `+` or `−` steps faster than this.
+const AUTO_STEP_SETTLE: Duration = Duration::from_millis(500);
 
 /// A sheet shown once over whatever screen is open, until OK.
 pub enum Notice {
@@ -127,22 +127,22 @@ pub struct App {
     /// shows, the level is saved where the store keeps it
     /// (`Store::keeps_light`).
     light_changed: bool,
-    /// The light sliders' top step on this model.
+    /// The light's and the warmth's top step on this model.
     light_range: LightRange,
     /// Auto brightness is on (`Settings::auto_brightness`, off by default):
     /// the Kindle picks the brightness and `on_auto_light` follows it. A
-    /// brightness drag leaves it on.
+    /// step of the brightness leaves it on.
     auto_brightness: bool,
     /// Auto brightness switched on or off, for the platform.
     auto_brightness_request: Option<bool>,
-    /// The Auto button just turned it off: the level it left the light at is
+    /// The word Auto just turned it off: the level it left the light at is
     /// still to come (`on_light_level`).
     auto_settling: bool,
-    /// A brightness dragged with auto brightness on, for the platform.
+    /// A brightness stepped with auto brightness on, for the platform.
     auto_level_request: Option<u8>,
-    /// That drag, until a sample shows what the Kindle made of it: the level
-    /// before it, and when the slider last moved.
-    auto_dragged: Option<(u8, Instant)>,
+    /// Those steps, until a sample shows what the Kindle made of them: the
+    /// level before them, and when the last one was.
+    auto_stepped: Option<(u8, Instant)>,
     /// The samples for the next `ambient:` summary line, and when the last
     /// line went out.
     ambient: Window,
@@ -243,7 +243,7 @@ impl App {
             auto_brightness_request: None,
             auto_settling: false,
             auto_level_request: None,
-            auto_dragged: None,
+            auto_stepped: None,
             ambient: Window::default(),
             ambient_last_summary: None,
             battery: None,
@@ -1084,7 +1084,7 @@ impl App {
         }
         let screen = self.stack.last().and_then(|s| s.deadline());
         let idle = self.stack.last().filter(|s| s.has_idle_work()).map(|_| Instant::now());
-        let drawer = self.drawer.as_ref().and_then(TopDrawer::deadline);
+        let drawer = self.drawer.as_ref().map(TopDrawer::deadline);
         let dark = self.dark_pending.map(|(_, due)| due);
         let toast = self.toast.as_ref().map(|t| t.until);
         let turn = self.turn_clean_up_due();
@@ -1262,7 +1262,7 @@ impl App {
         self.auto_brightness_request.take()
     }
 
-    /// A brightness dragged with auto brightness on, for the platform
+    /// A brightness stepped with auto brightness on, for the platform
     /// (`Platform::set_auto_level`).
     pub fn auto_level_request(&mut self) -> Option<u8> {
         self.auto_level_request.take()
@@ -1280,7 +1280,7 @@ impl App {
     }
 
     /// The light for `DrawCx::light`.
-    fn light_state(&self) -> Option<LightState> {
+    pub(super) fn light_state(&self) -> Option<LightState> {
         let sensor = self.services.as_ref().is_some_and(|s| s.store.has_light_sensor());
         Some(LightState {
             light: self.frontlight?,
@@ -1301,12 +1301,12 @@ impl App {
         self.light_changed = true;
         self.needs_redraw = true;
         if from != light.brightness {
-            self.brightness_dragged(from, light.brightness);
+            self.brightness_stepped(from, light.brightness);
         }
     }
 
-    /// A screen's `+` or `−`, from the level the light has now.
-    fn step_light(&mut self, step: LightStep) {
+    /// The `+` or `−` of a screen or the drawer, from the level the light has now.
+    pub(super) fn step_light(&mut self, step: LightStep) {
         let Some(mut light) = self.frontlight else { return };
         let stepped = |level: u8, step: Step, max: u8| match step {
             Step::More => level.saturating_add(1).min(max),
@@ -1328,11 +1328,11 @@ impl App {
         self.auto_brightness = on;
     }
 
-    /// The Auto button of the drawer or the Reader Menu: save the choice and
-    /// tell the platform. A failed save puts the button back, like the
-    /// drawer's other two-state tiles.
+    /// The word Auto in the drawer or the Reader Menu: save the choice and
+    /// tell the platform. A failed save puts it back, like the drawer's
+    /// tiles.
     pub(super) fn choose_auto_brightness(&mut self, on: bool) {
-        log::info!("auto brightness {} (Auto button)", if on { "on" } else { "off" });
+        log::info!("auto brightness {} (chosen)", if on { "on" } else { "off" });
         self.needs_redraw = true;
         self.end_ambient_window();
         self.auto_brightness = on;
@@ -1346,11 +1346,7 @@ impl App {
             log::error!("saving auto brightness: {e:#}");
             self.toast = Some(Toast::new(self.l10n.t("toast-save-auto-brightness-failed"), None, Instant::now()));
             self.needs_redraw = true;
-            if let Some(drawer) = &mut self.drawer {
-                drawer.set_auto_brightness(!on);
-            }
-            // Keep the app's state where the button now is; the platform was
-            // told `on`, so tell it back.
+            // The platform was told `on`, so tell it back.
             self.auto_brightness = !on;
             self.auto_brightness_request = Some(!on);
             self.auto_settling = on;
@@ -1363,73 +1359,53 @@ impl App {
         self.auto_brightness
     }
 
-    /// A drag moved the brightness. With auto brightness on, the platform gets
+    /// A step moved the brightness. With auto brightness on, the platform gets
     /// the level apart from `light_request`, whose brightness it drops then.
-    fn brightness_dragged(&mut self, from: u8, to: u8) {
+    fn brightness_stepped(&mut self, from: u8, to: u8) {
         // A level of the user's own from here on.
         self.auto_settling = false;
         if self.auto_brightness {
             self.auto_level_request = Some(to);
-            let from = self.auto_dragged.map_or(from, |(first, _)| first);
-            self.auto_dragged = Some((from, Instant::now()));
+            let from = self.auto_stepped.map_or(from, |(first, _)| first);
+            self.auto_stepped = Some((from, Instant::now()));
         }
     }
 
-    /// Turns auto brightness off when the light is switched by its label, or
-    /// when the Kindle refused it: the setting is saved, the platform told,
-    /// and the button turned off in the open drawer.
-    fn switch_auto_brightness_off(&mut self, why: &str) {
-        // A level of the user's own from here on.
-        self.auto_settling = false;
-        if !self.auto_brightness {
-            return;
-        }
-        log::info!("auto brightness off ({why})");
-        self.end_ambient_window();
-        self.auto_brightness = false;
-        self.auto_brightness_request = Some(false);
-        self.needs_redraw |= self.stack.last().is_some_and(|s| s.shows_light());
-        if let Some(drawer) = &mut self.drawer
-            && drawer.set_auto_brightness(false)
-        {
-            self.needs_redraw = true;
-        }
-        if let Some(services) = &self.services
-            && let Err(e) = services.store.update_settings(|s| s.auto_brightness = false)
-        {
-            log::error!("saving auto brightness: {e:#}");
-            self.toast = Some(Toast::new(self.l10n.t("toast-save-auto-brightness-failed"), None, Instant::now()));
-            self.needs_redraw = true;
-        }
-    }
-
-    /// The Kindle didn't turn its auto brightness on: the button goes off
-    /// again, and a message says why.
+    /// The Kindle didn't turn its auto brightness on: the word goes off again,
+    /// saved so, and a message says why.
     pub fn on_auto_brightness_refused(&mut self) {
         if !self.auto_brightness {
             return;
         }
-        self.switch_auto_brightness_off("the Kindle refused it");
+        log::info!("auto brightness off (the Kindle refused it)");
+        self.auto_settling = false;
+        self.end_ambient_window();
+        self.auto_brightness = false;
+        self.auto_brightness_request = Some(false);
+        if let Some(services) = &self.services
+            && let Err(e) = services.store.update_settings(|s| s.auto_brightness = false)
+        {
+            log::error!("saving auto brightness: {e:#}");
+        }
         self.toast = Some(Toast::new(self.l10n.t("toast-auto-brightness-refused"), None, Instant::now()));
         self.needs_redraw = true;
     }
 
     /// The level auto brightness has the light at, every few seconds while
-    /// it's on. Asleep, off or while the Light slider is held it does nothing:
-    /// releasing the slider would report the old value as a drag. Just after
-    /// a drag it does nothing either: the sample may be from before the write.
+    /// it's on. Asleep or off it does nothing, nor just after a step: the
+    /// sample may be from before the write.
     /// (A queued sample after sleep is dropped here.)
     pub fn on_auto_light(&mut self, sample: Sample) {
-        if self.asleep || !self.auto_brightness || self.drawer.as_ref().is_some_and(|d| d.light_dragging()) {
+        if self.asleep || !self.auto_brightness {
             return;
         }
-        if self.auto_dragged.is_some_and(|(_, moved)| moved.elapsed() < AUTO_DRAG_SETTLE) {
+        if self.auto_stepped.is_some_and(|(_, last)| last.elapsed() < AUTO_STEP_SETTLE) {
             return;
         }
         self.ambient.add(sample);
-        if let Some((from, _)) = self.auto_dragged.take() {
+        if let Some((from, _)) = self.auto_stepped.take() {
             let to = self.frontlight.map_or(0, |light| light.brightness);
-            log::info!("ambient: dragged {from}→{to} with auto on; the Kindle has it at {}", sample.level);
+            log::info!("ambient: stepped {from}→{to} with auto on; the Kindle has it at {}", sample.level);
         }
         if let Some((from, to)) = self.follow_light(sample.level) {
             let lux = sample.lux.map_or_else(|| "?".into(), |lux| lux.to_string());
@@ -1453,9 +1429,8 @@ impl App {
         }
     }
 
-    /// Takes in a brightness the Kindle chose: `app.frontlight` (warmth kept),
-    /// an open drawer's Light slider and a screen that shows it. Never asks
-    /// for it back: a write would compete with the Kindle's auto brightness.
+    /// Takes in a brightness the Kindle chose (warmth kept), for the drawer or
+    /// a screen that shows it. Never asks for it back: a write would compete with the Kindle's auto brightness.
     /// Says what changed.
     fn follow_light(&mut self, level: u8) -> Option<(u8, u8)> {
         let light = self.frontlight.as_mut()?;
@@ -1464,10 +1439,7 @@ impl App {
         if from == level {
             return None;
         }
-        self.needs_redraw |= self.stack.last().is_some_and(|s| s.shows_light());
-        if self.drawer.as_mut().is_some_and(|drawer| drawer.set_light_level(level)) {
-            self.needs_redraw = true;
-        }
+        self.needs_redraw |= self.light_shown();
         Some((from, level))
     }
 
@@ -1475,7 +1447,7 @@ impl App {
     /// whose first sample is logged at once: a short use of Auto still shows
     /// in a problem report.
     fn end_ambient_window(&mut self) {
-        self.auto_dragged = None;
+        self.auto_stepped = None;
         if let Some(line) = self.ambient.take_line() {
             log::info!("{line}");
         }
@@ -1669,26 +1641,16 @@ impl App {
     /// a value already set by the user. The reading also says whether the
     /// device has an ambient light sensor, recorded in the store either way.
     pub fn set_initial_frontlight(&mut self, reading: StartupLight) {
-        self.needs_redraw |= self.stack.last().is_some_and(|s| s.shows_light());
+        self.needs_redraw |= self.light_shown();
         if reading.sensor
             && let Some(services) = &self.services
         {
             services.store.set_has_light_sensor();
-            // A drawer opened before the probe landed gets its Auto button.
-            if let Some(drawer) = self.drawer.take() {
-                self.drawer = Some(drawer.with_auto_brightness(&self.theme, Some(self.auto_brightness)));
-                self.needs_redraw = true;
-            }
         }
         if self.frontlight.is_none()
             && let Some(light) = reading.light
         {
             self.frontlight = Some(light);
-            if let Some(drawer) = &mut self.drawer
-                && drawer.set_frontlight(&self.theme, light)
-            {
-                self.needs_redraw = true;
-            }
             self.on_background();
         }
     }
@@ -1911,7 +1873,7 @@ impl App {
                 self.relayout_blocked = false;
                 self.language_request = true;
             }
-            Action::OpenTopDrawer => self.open_drawer(),
+            Action::OpenTopDrawer => self.open_drawer(None),
             Action::OpenSettings(page) => self.open_settings(page),
             Action::StepLight(step) => self.step_light(step),
             Action::AutoBrightness(on) => self.choose_auto_brightness(on),

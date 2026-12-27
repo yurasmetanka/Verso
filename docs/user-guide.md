@@ -150,7 +150,7 @@ ways:
   add some as Home.
 
 To leave Verso, open **Search** and tap **Exit** at its top right. You can also
-add an **Exit** tile to the [Top Drawer](#top-drawer).
+use the **Exit** tile in the [Top Drawer](#top-drawer).
 
 ### Reading stats
 
@@ -629,8 +629,8 @@ Library doesn't list a protected AZW3 at all.
   the bookmark corner still work. Verso keeps your tap zones, shown in gray,
   for when you turn it on again.
 - **Swipes:** swipe left for the next page and right for the previous one.
-  Swipe up anywhere on the page for the **Reader Menu**, and down from the top
-  edge for the **Top Drawer**.
+  Swipe up anywhere on the page for the **Reader Menu**, and down for the
+  **Top Drawer**.
 - **Right-to-left books:** books in Arabic, Hebrew, Persian, Urdu and other
   right-to-left languages turn pages the other way. The tap zones swap sides,
   so the left side of the screen goes forward. Swiping right goes to the next
@@ -726,35 +726,44 @@ Library doesn't list a protected AZW3 at all.
 
 ### Top Drawer
 
-To open the **Top Drawer**, pull down from the top edge on any screen. You can
-also tap the battery icon on Home, in Library or in the Reader Menu.
+The **Top Drawer** is a panel at the side of the screen with quick tiles and
+the light. To open it, swipe down anywhere on Home, in Library, in Stats or on a
+page of a book. You can also tap the battery on Home, in Library or in the
+Reader Menu.
 
-- **Light** and **Warmth** sliders, from 0 to 24. Kindles without warm LEDs have
-  no Warmth slider. Tap the word **Light** or **Warmth**, or the icon beside it,
-  to turn it down to 0. Tap it again to bring it back to the level it had. Each
-  works on its own.
-- **Auto**, at the end of the Light row, on Kindles with a light sensor (see
-  below).
-- Up to 12 quick tiles, the same on every screen. More than 8 take a third row
-  when the Kindle is upright. A new install has:
+It opens on the right. If your tap zones are **Left-handed**, it opens on the
+left. To open it on the other side, swipe down near that edge of the screen. To
+close it, tap beside it or swipe up.
+
+While you select text, look at a zoomed picture or drag something, a swipe down
+does what it always does there, and the Top Drawer stays closed.
+
+- Up to 12 quick tiles, the same on every screen. Up to 8 stand in two columns,
+  and more than 8 in three. When the Kindle is turned to landscape, they are
+  always in three columns. A black tile is on and a white one is off. A tile
+  with a dashed outline is still switching. A tile with a gray name can't be
+  used now. A dot on **Settings** means that a Verso update is waiting. A new
+  install has:
   - **Wi-Fi**
   - **Bluetooth**, on Kindles that have it. Pair devices in Amazon's Settings.
     When you switch Bluetooth off, the tile changes at once, but the Kindle may
     take about 20 seconds to finish.
-  - **Dark mode**. Covers, pictures and QR codes stay as they are, and coloured
-    text is adjusted so it stays readable.
-  - **Orientation**
+  - **Dark**, which switches dark mode. Covers, pictures and QR codes stay as
+    they are, and coloured text is adjusted so it stays readable.
+  - **Rotate**, which shows four arrows in place of the tiles. Tap the side that
+    should be the top of the screen. On Kindles with a motion sensor you also
+    choose **Auto-rotate** here.
   - **Refresh**, a full-screen flash that clears ghosting
   - **Transfer**
   - **Tap turns**, which switches **Settings → Reading → Tap zones → Tap
     turns** on or off. While it's off, only swipes, page-turn buttons and
     remotes turn pages.
+  - **Exit**, back to the Kindle's home screen
   - **Settings**
 - Other tiles you can add:
   - **SSH**
   - **Sleep**, which works like the power button. It doesn't work during an
     update download or while Keep awake is on.
-  - **Exit**, back to the Kindle's home screen
   - **Report**, which saves a [problem report](#problem-reports)
   - **Animation**, on Kindles that offer **Page turn animation** in
     **Settings → Display**. It switches that setting on or off.
@@ -776,10 +785,14 @@ also tap the battery icon on Home, in Library or in the Reader Menu.
     you tap it (see below).
   - **Calibre**, which connects to calibre on your computer (see [Sending
     books from calibre](#sending-books-from-calibre)).
+- **Light**, under the tiles: `+` and `−` change the brightness, from 0 to 24.
+  Hold one to keep going.
+- **Warmth**, beside it, on Kindles with warm LEDs. It works the same way.
+- **Auto**, the word under the sun, on Kindles with a light sensor (see below).
 
 Hold a tile for about half a second to open its settings instead of switching
-it. Dark mode opens **Dark mode**, and Wi-Fi, SSH and Transfer open **Wi-Fi &
-transfer**. Orientation and Animation open **Display**, Refresh and Swipe flash open **Full
+it. Dark opens **Dark mode**, and Wi-Fi, SSH and Transfer open **Wi-Fi &
+transfer**. Rotate and Animation open **Display**, Refresh and Swipe flash open **Full
 refresh**, Deep black opens **Interface**, Sleep opens **Sleep screen**, Swap keys opens **Reading**, Tap
 turns opens **Tap zones**, Sync
 opens **Progress sync** and Calibre opens **Calibre**. The settings open over
@@ -789,8 +802,13 @@ settings page changes. The other tiles do nothing when held.
 Choose and order the tiles in **Settings → Display → Interface → Top Drawer**. Tap a tile's
 number to turn it off, ▲ or ▼ to move it, or a tile under **More tiles** to add
 it. **Settings** always stays last. **Reset to default** brings back the tiles
-a new install has. An update doesn't change your tiles: a tile it brings waits
-under **More tiles**.
+a new install has. In the list some tiles have a longer name, such as
+**Orientation** for **Rotate**.
+
+An update doesn't change your tiles: a tile it brings waits under **More
+tiles**. The **Exit** tile is the one exception. If you didn't have it and had
+fewer than 12 tiles, it was added once, before **Settings**. If you turn it off,
+it stays off.
 
 **Screenshot** isn't in the drawer on a new install: add it from **More
 tiles**. Tapping it closes the Top Drawer and shows "Screenshot in 3 seconds —
@@ -803,24 +821,25 @@ date and time, such as `2026-12-08 14-03-21.png`, in the
 **Screenshots** tab of Wi-Fi transfer. Sleep cancels the countdown.
 
 **Auto** sets the brightness from the light around you. It is experimental and
-off by default. Only Kindles with a light sensor have the button, such as the
+off by default. Only Kindles with a light sensor have it, such as the
 Paperwhite Signature Edition, the Colorsoft, the Oasis, the Voyage and the
 Scribe. Auto uses the Kindle's own automatic brightness, so the light behaves
 as it does in Amazon's reader. The brightness changes when the light around you
 changes: the light goes down in the dark, and off in very bright light. The
-Light slider follows within a few seconds. Warmth stays where you set it.
+level under **Light** follows within a few seconds. Warmth stays where you set
+it.
 
 Auto starts from the Kindle's own level, so the brightness may change when you
-turn it on. If it's too bright or too dim, move the Light slider. Auto stays on
-and works from the level you chose. Tapping **Light** turns Auto off. When you
-turn Auto off with its button, the brightness stays where Auto left it.
+turn it on. If it's too bright or too dim, tap `+` or `−`. Auto stays on and
+works from the level you chose. When you turn Auto off, the brightness stays
+where Auto left it.
 
 Verso's Auto is separate from the automatic brightness in the Kindle's
 settings. While Verso is open, only Verso's Auto counts. The Kindle's setting
 comes back when you leave Verso.
 
-**Orientation** (also in **Settings → Display**) shows four arrows: tap the one
-on the side that should be the top. Oasis Kindles and the Kindle Scribe 2
+**Rotate** (**Orientation** in **Settings → Display**) shows four arrows: tap
+the one on the side that should be the top. Oasis Kindles and the Kindle Scribe 2
 also have **Auto-rotate**, which turns the screen to follow the way you hold
 the Kindle. It has four choices:
 

@@ -20,6 +20,7 @@ pub mod format;
 pub mod gallery;
 pub mod get_dictionaries;
 pub mod koreader_import;
+pub mod light_columns;
 pub mod nav;
 pub mod page_view;
 pub mod paged_text;
@@ -169,23 +170,6 @@ impl RelayoutState {
     }
 }
 
-/// The open book shown in the Top Drawer's header.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TopDrawerBook {
-    pub title: String,
-    /// False for a comic, which has no text to search.
-    pub searchable: bool,
-}
-
-/// Actions triggered from the Top Drawer's in-book header.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TopDrawerBookAction {
-    /// Close the book and return to Home/Library (saving position).
-    CloseBook,
-    /// Open in-book search.
-    Search,
-}
-
 pub trait Screen {
     /// The screen's name in the log: the type's, or a fixed word. Never
     /// anything about a book or folder.
@@ -232,16 +216,12 @@ pub trait Screen {
         false
     }
 
-    /// True in the states where a swipe down from the top edge opens the Top
-    /// Drawer (no sheet, menu, keyboard or selection open). The app then
-    /// cancels the touch this screen saw start.
+    /// True in the states where a swipe down, from anywhere, opens the Top
+    /// Drawer: no sheet, menu, keyboard or selection open, and nothing under
+    /// the finger that follows it. The app then cancels the touch this screen
+    /// saw start.
     fn allows_top_drawer(&self) -> bool {
         false
-    }
-
-    /// The open book to show in the Top Drawer's header, if a book is open.
-    fn top_drawer_book(&self) -> Option<TopDrawerBook> {
-        None
     }
 
     /// Leaves an open book the way closing it does and opens the user guide
@@ -260,11 +240,6 @@ pub trait Screen {
     /// screen opens no books; the app then shows the book as gone.
     fn open_book(&mut self, _book: &crate::library::Book, _cx: &mut EventCx) -> bool {
         false
-    }
-
-    /// Runs an action from the Top Drawer's in-book header.
-    fn on_top_drawer_book(&mut self, _action: TopDrawerBookAction, _cx: &mut EventCx) -> Action {
-        Action::None
     }
 
     /// The Top Drawer opened over this screen: close what it replaces (the

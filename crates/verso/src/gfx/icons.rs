@@ -84,7 +84,7 @@ pub enum Icon {
     Layout,
     /// Pin a book to Home (Lucide `pin`).
     Pin,
-    /// The Top Drawer's Sync tile (Lucide `refresh-cw`).
+    /// The Top Drawer's Refresh tile (Lucide `refresh-cw`).
     Sync,
     /// The Top Drawer's Screenshot tile (Lucide `camera`).
     Camera,

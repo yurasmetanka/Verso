@@ -52,7 +52,7 @@ use crate::screens::page_view::{PageViewEvent, PageViewSheet};
 use crate::screens::reader_menu::{BookKind, MenuBook, MenuEvent, ReaderMenu};
 use crate::screens::text_sheet::{FirstFont, FontEvent, FontList, MoreFonts, TextEvent, TextSheet};
 use crate::screens::update::UpdateScreen;
-use crate::screens::{Action, EventCx, Screen, TopDrawerBook, TopDrawerBookAction};
+use crate::screens::{Action, EventCx, Screen};
 use crate::stats::tracker::{Moment, ReadingTracker};
 use crate::store::{
     HiddenSection, Settings, Store,
