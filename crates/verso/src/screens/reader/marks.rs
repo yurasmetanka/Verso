@@ -63,7 +63,7 @@ impl Reader {
                 cx.redraw();
             }
             several => {
-                self.kept_notes = None;
+                (self.kept_contents, self.kept_notes) = (None, None);
                 self.open_highlights(Some(several.iter().map(|(index, _)| *index).collect()), cx);
             }
         }
