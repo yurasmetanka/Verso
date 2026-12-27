@@ -4,6 +4,7 @@ mod canvas;
 mod dither;
 mod icons;
 mod text;
+mod wrap;
 
 #[cfg(test)]
 pub use canvas::Color;
@@ -21,3 +22,4 @@ pub use text::{
     Family, HAlign, TextRenderer, TextStyle, Weight, is_rtl_char, is_rtl_script, is_traditional_chinese, isolate_bidi,
     script_for_language, starts_rtl,
 };
+pub use wrap::{Wrapped, WrappedLine, before_ellipsis};

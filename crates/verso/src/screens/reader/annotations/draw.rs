@@ -1,155 +1,42 @@
-//! Drawing the Notes overlay.
+//! Drawing the Notes page, its panels, the import and the note editor.
 
+use super::panel::{EntryText, Frame, place_and_date};
+use super::view::{one_line, page_with_book};
 use super::*;
+use crate::ui::theme::{INK, INK_SOFT};
 
 impl View {
-    pub fn draw(&mut self, cx: &mut DrawCx, state: &State, numbering: PageNumbering<'_>, layout_busy: bool) {
+    /// `way_back` is the number of the page being read.
+    pub fn draw(
+        &mut self,
+        cx: &mut DrawCx,
+        state: &State,
+        numbering: PageNumbering<'_>,
+        layout_busy: bool,
+        way_back: Option<&str>,
+    ) {
         let t = cx.theme;
+        if self.mode.is_list() {
+            if self.over_page.is_none() {
+                self.shell.header.menu = state.load_error.is_none();
+                self.lay_out(state, cx);
+                self.shell.draw(cx, way_back);
+                self.draw_list(cx, state);
+            }
+            self.sync_panel(state, numbering, layout_busy, cx);
+            if let Some(panel) = self.open.as_mut().and_then(|open| open.panel.as_mut()) {
+                panel.draw(cx);
+            }
+            if let Some(confirm) = &self.confirm {
+                confirm.draw(cx);
+            }
+            return;
+        }
         cx.canvas.fill(PAPER);
         self.top.title = cx.l10n.t(if self.editing_note() { "notes-note-title" } else { "notes-title" }).into_owned();
-        self.top.trailing = if matches!(self.mode, Mode::Detail(_)) { t.target } else { 0 };
         self.top.draw(cx);
         match &self.mode {
-            Mode::List => {
-                self.import.enabled = state.ready && !state.pending && !state.resolving;
-                if state.save_error.is_some() && state.ready {
-                    self.retry.draw(cx);
-                } else {
-                    self.import.draw(cx);
-                }
-                self.export.label =
-                    cx.l10n.t(if state.exporting { "notes-exporting" } else { "notes-export" }).into_owned();
-                self.export.enabled = state.can_export();
-                self.export.draw(cx);
-                if !self.subset {
-                    self.filter.draw(cx);
-                    if let Some(chips) = &mut self.chips {
-                        chips.selected =
-                            self.chip.and_then(|c| Color::ALL.iter().position(|&x| x == c)).unwrap_or(Color::ALL.len());
-                        chips.draw(cx);
-                    }
-                }
-                self.list.page = self.pager.page;
-                self.list.draw(cx);
-                self.pager.draw(cx);
-                if self.ids.is_empty() {
-                    let empty: Cow<'_, str> = match (self.chip, self.filter.selected) {
-                        (Some(c), _) => {
-                            let color = color_name(c, cx.l10n).to_lowercase();
-                            Cow::Owned(cx.l10n.fmt("notes-no-color-highlights", &[("color", color.into())]))
-                        }
-                        (None, 1) => cx.l10n.t("notes-empty-highlights"),
-                        (None, 2) => cx.l10n.t("notes-empty-bookmarks"),
-                        _ => cx.l10n.t("notes-empty-all"),
-                    };
-                    let msg: Cow<'_, str> = state
-                        .load_error
-                        .as_deref()
-                        .map(Cow::Borrowed)
-                        .unwrap_or_else(|| if state.ready { empty } else { cx.l10n.t("notes-loading") });
-                    cx.paragraph(&msg, t.body, self.list_rect, HAlign::Left);
-                }
-                // The latest export stays visible (with its full path) below
-                // the list, apart from saving and import messages.
-                let status = match &state.export_result {
-                    Some(Ok(path)) => {
-                        Some(cx.l10n.fmt("notes-exported-to", &[("path", path.display().to_string().into())]))
-                    }
-                    Some(Err(e)) => Some(cx.l10n.fmt("notes-export-error", &[("error", e.as_str().into())])),
-                    None => None,
-                };
-                if let Some(status) = status {
-                    let r = Rect::new(
-                        t.margin,
-                        self.list_rect.bottom() + t.mm(1.0),
-                        self.list_rect.w,
-                        self.pager.rect().y - self.list_rect.bottom() - t.mm(1.0),
-                    );
-                    cx.paragraph(&status, t.small.gray(INK2), r, HAlign::Left);
-                }
-            }
-            &Mode::Detail(index) => {
-                self.close.draw(cx);
-                if let Some(a) = state.collection.records.get(index) {
-                    if self.detail_pages.is_empty() {
-                        let page = state.pages().get(index).copied().flatten().map(|p| {
-                            let offset = state.offset_of(index);
-                            format_page_status(p, offset, numbering, cx.l10n)
-                        });
-                        let place: Vec<String> = [Some(a.chapter.trim()), page.as_deref()]
-                            .into_iter()
-                            .flatten()
-                            .filter(|s| !s.is_empty())
-                            .map(|s| crate::gfx::isolate_bidi(s).into_owned())
-                            .collect();
-                        let mut header = place.join(" · ");
-                        if !header.is_empty() {
-                            header.push('\n');
-                        }
-                        let note_section = a
-                            .note
-                            .as_deref()
-                            .map(|n| format!("\n\n{}\n{n}", cx.l10n.t("notes-note-title")))
-                            .unwrap_or_default();
-                        let text = format!(
-                            "{header}{}\n\n{}{note_section}",
-                            crate::annotations::created_local(&a.created),
-                            match a.kind {
-                                Kind::Highlight => a.quotation.clone(),
-                                Kind::Bookmark => {
-                                    let bm_lbl = cx.l10n.t("notes-bookmark-label");
-                                    format!(
-                                        "{bm_lbl} · {}",
-                                        crate::gfx::isolate_bidi(&bookmark_label(&a.quotation, cx.l10n))
-                                    )
-                                }
-                            },
-                        );
-                        let body = self.detail_body(a.kind);
-                        self.detail_pages = cx.text.pages(&text, t.body, body.w, body.h);
-                    }
-                    self.pager.set(self.pager.page, self.detail_pages.len());
-                    if let Some(text) = self.detail_pages.get(self.pager.page) {
-                        cx.paragraph(text, t.body, self.detail_body(a.kind), HAlign::Left);
-                    }
-                    if a.kind == Kind::Highlight {
-                        let style = Style::ALL.iter().position(|&s| s == a.style).unwrap_or(0);
-                        let color = Color::ALL.iter().position(|&c| c == a.color).unwrap_or(0);
-                        for (row, selected) in [(Some(&mut self.styles), style), (self.colors.as_mut(), color)] {
-                            let Some(row) = row else { continue };
-                            row.selected = selected;
-                            // Like notes, nothing saves while loading or saving.
-                            row.disabled = if state.can_save() {
-                                vec![]
-                            } else {
-                                (0..row.items.len()).filter(|&i| i != selected).collect()
-                            };
-                            row.draw(cx);
-                        }
-                    }
-                    self.primary.label = cx
-                        .l10n
-                        .t(if a.kind == Kind::Bookmark { "notes-jump-page" } else { "notes-jump-passage" })
-                        .into_owned();
-                    self.primary.enabled = state.resolved.iter().any(|e| e.index == index && e.page.is_some());
-                    self.primary.draw(cx);
-                    self.remove.enabled = !state.pending;
-                    self.remove.draw(cx);
-                    self.edit_note.label =
-                        cx.l10n.t(if a.note.is_some() { "notes-edit-note" } else { "notes-add-note" }).into_owned();
-                    self.edit_note.enabled = state.ready;
-                    self.edit_note.draw(cx);
-                    if a.kind == Kind::Highlight {
-                        self.adjust.enabled = state.can_adjust(index, layout_busy);
-                        self.adjust.draw(cx);
-                    }
-                    if a.note.is_some() {
-                        self.delete_note.enabled = state.can_save();
-                        self.delete_note.draw(cx);
-                    }
-                    self.pager.draw(cx);
-                }
-            }
+            Mode::List => {}
             Mode::Import => {
                 self.field.draw(cx);
                 let stale = self.preview_path.as_ref().is_none_or(|p| p != std::path::Path::new(self.field.value()));
@@ -199,9 +86,167 @@ impl View {
                 if !self.keyboard.visible {
                     self.save_note.draw(cx);
                     self.cancel_note.draw(cx);
+                    if self.can_delete {
+                        self.delete_note.enabled = state.can_save();
+                        self.delete_note.draw(cx);
+                    }
                 }
                 self.keyboard.draw(cx);
             }
         }
+    }
+
+    fn draw_list(&mut self, cx: &mut DrawCx, state: &State) {
+        let t = cx.theme;
+        if self.rows.is_empty() {
+            self.draw_empty(cx, state);
+        }
+        let picked = match &self.open {
+            Some(open) => match open.about {
+                About::Entry(index) => self.rows.iter().position(|row| row.index == index),
+                About::List => None,
+            },
+            None => self.held.filter(|_| self.press.is_down()),
+        };
+        if let Some(laid) = &self.laid {
+            laid.draw(cx, &self.rows, self.shell.header.page, picked);
+        }
+        let message = &self.message;
+        let mut line = Rect { h: t.text.detail.line, ..message.text };
+        for text in &message.lines {
+            cx.label(text, t.text.detail, INK_SOFT, line, HAlign::Left);
+            line.y += line.h;
+        }
+        if matches!(message.what, What::Retry(_)) {
+            self.retry.dimmed = state.pending;
+            self.retry.draw(cx);
+        }
+    }
+
+    /// What stands in the first row's place when there is none.
+    fn draw_empty(&self, cx: &mut DrawCx, state: &State) {
+        let t = cx.theme;
+        let l10n = cx.l10n;
+        let area = self.shell.list(t).inset_xy(t.sizes.margin_page, 0);
+        let title = Rect { y: area.y + t.mm(2.7), h: t.text.row_title.line, ..area };
+        let detail = Rect { y: title.bottom() + t.mm(0.7), w: area.w.min(t.mm(91.4)), h: area.h / 2, ..area };
+        let (text, hint) = if let Some(error) = &state.load_error {
+            let error = l10n.fmt("notes-load-error", &[("error", error.as_str().into())]);
+            cx.paragraph(&error, t.body, Rect { y: title.y, h: area.h / 2, ..area }, HAlign::Left);
+            return;
+        } else if !state.ready {
+            (l10n.t("notes-loading"), None)
+        } else if let Some(color) = self.chip {
+            let color = color_name(color, l10n).to_lowercase();
+            (Cow::Owned(l10n.fmt("notes-no-color-highlights", &[("color", color.into())])), None)
+        } else {
+            match self.show {
+                Show::Highlights => (l10n.t("notes-empty-highlights"), None),
+                Show::Bookmarks => (l10n.t("notes-empty-bookmarks"), None),
+                Show::All => (l10n.t("notes-empty-title"), Some(l10n.t("notes-empty-hint"))),
+            }
+        };
+        cx.label(&text, t.text.row_title, INK, title, HAlign::Left);
+        let Some(hint) = hint else { return };
+        let style = t.text.detail;
+        let mut line = Rect { h: style.line, ..detail };
+        for wrapped in cx.text.wrap(&hint, style.style, line.w, 4).lines {
+            cx.label(&wrapped.text, style, INK_SOFT, line, wrapped.align());
+            line.y += line.h;
+        }
+    }
+
+    /// Builds the open panel, or sets its tiles as the entries are now.
+    fn sync_panel(&mut self, state: &State, numbering: PageNumbering<'_>, layout_busy: bool, cx: &mut DrawCx) {
+        let (Some(about), t) = (self.open.as_ref().map(|open| open.about), cx.theme) else { return };
+        let entry = match about {
+            About::Entry(index) => match self.entry_text(index, state, numbering) {
+                Some(text) => Some((index, text)),
+                None => {
+                    self.open = None;
+                    return;
+                }
+            },
+            About::List => None,
+        };
+        let page = if self.over_page.is_some() { self.screen } else { self.shell.page() };
+        let frame = Frame {
+            side: self.shell.side(),
+            page,
+            beside: self.over_page.as_deref(),
+            color: self.color,
+            l10n: self.l10n,
+        };
+        let Some(open) = &mut self.open else { return };
+        let Some((index, text)) = entry else {
+            open.sync_list(self.subset.is_some(), &frame, t);
+            for show in [Show::All, Show::Highlights, Show::Bookmarks] {
+                open.mark(Tap::Show(show), show == self.show, false);
+            }
+            for color in Color::ALL {
+                open.mark(Tap::Color(color), self.chip == Some(color), false);
+            }
+            open.mark(Tap::Export, false, !state.can_export());
+            open.mark(Tap::Import, false, !state.can_import());
+            return;
+        };
+        open.sync_entry(text, &frame, t);
+        let a = &state.collection.records[index];
+        for style in Style::ALL {
+            open.mark(Tap::Style(style), a.style == style, false);
+        }
+        for color in Color::ALL {
+            open.mark(Tap::Color(color), a.color == color, false);
+        }
+        // Gray only for an entry without a page to go to; while saving or
+        // checking, a tap says that it isn't ready.
+        let lost = !state.checking() && state.pages_of(index).is_none();
+        open.mark(Tap::Adjust, false, lost || layout_busy);
+        open.mark(Tap::Open, false, lost);
+    }
+
+    /// What the panel about entry `index` says. None once it is gone.
+    fn entry_text(&self, index: usize, state: &State, numbering: PageNumbering<'_>) -> Option<EntryText> {
+        let l10n = self.l10n;
+        let a = state.collection.records.get(index)?;
+        let noted = a.note.is_some();
+        let full = |book: bool, text: &str| (book, text.trim().to_owned());
+        if self.over_page.is_some() {
+            let note = a.note.iter().map(|note| full(false, note)).collect();
+            return Some(EntryText { kind: a.kind, noted, heading: None, full: note, open: Vec::new() });
+        }
+        let row = self.rows.iter().position(|row| row.index == index);
+        let cut = row.and_then(|row| self.laid.as_ref().map(|laid| laid.lines(row)));
+        let mut long = Vec::new();
+        if cut.is_some_and(|lines| lines.quote.cut) {
+            let text = if a.kind == Kind::Bookmark { bookmark_label(&a.quotation, l10n) } else { a.quotation.clone() };
+            long.push(full(true, &text));
+        }
+        if let Some(note) = a.note.as_deref().filter(|_| cut.and_then(|l| l.note.as_ref()).is_some_and(|n| n.cut)) {
+            long.push(full(false, note));
+        }
+        let place = state.located().get(index).copied()?;
+        let number = place.page.map(|page| page_with_book(page, place.offset, numbering, l10n));
+        let named = |number: &str| l10n.fmt("reading-bar-page", &[("page", number.into())]);
+        let where_ = match &number {
+            Some(number) if !number.is_empty() => named(number),
+            Some(_) => String::new(),
+            None => l10n.t(if place.known { "notes-unresolved" } else { "notes-locating" }).into_owned(),
+        };
+        let mut title = one_line(&a.chapter);
+        if title.is_empty() {
+            let bookmark = a.kind == Kind::Bookmark;
+            title = l10n.t(if bookmark { "notes-bookmark-label" } else { "annotation-style-highlight" }).into_owned();
+        }
+        let label = row.and_then(|row| self.rows[row].label.as_deref());
+        let short = l10n.t("library-action-open").into_owned();
+        let open = label.map(|page| l10n.fmt("notes-open-page", &[("page", page.into())]));
+        Some(EntryText {
+            kind: a.kind,
+            noted,
+            heading: Some((title, place_and_date(&where_, &a.created, l10n))),
+            full: long,
+            open: open.into_iter().chain([short]).collect(),
+        })
     }
 }

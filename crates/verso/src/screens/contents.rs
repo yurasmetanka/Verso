@@ -1,44 +1,102 @@
-//! The table of contents: one row per entry, paged. Entries with entries
-//! under them fold: ▸ / ▾ in front opens or folds a section, and the title
-//! jumps there. A table longer than two pages opens folded to its top level,
-//! except along the path to the current entry (and through a lone root that
-//! wraps the whole book); a shorter one opens unfolded. Folding isn't saved.
-//! Each level indents one disclosure slot; top-level rows of a nested table
-//! are SemiBold, and the current entry (or its folded section) is marked.
-//! In crengine books a long press on an entry offers to leave it out of
-//! progress, or to count it in again; left-out entries are dimmed.
+//! The table of contents, a full page of the open book (`book_page`): one row
+//! per entry, in pages. An arrow in front of an entry with entries under it
+//! opens or closes that part, and the title goes there. A table longer than
+//! two pages starts closed to its top level, except along the path to the
+//! current entry (and through a lone root that wraps the whole book); a
+//! shorter one starts open. Which parts are open isn't saved.
+//!
+//! The current entry, or the closed part that hides it, has a mark at the edge
+//! of the screen and the pages left in it. A hold on an entry opens a panel
+//! about it, where a book of text can leave it out of progress; left-out
+//! entries are gray. Books that mark their notes have another panel, for
+//! leaving those out.
+//!
+//! What a row says of pages comes from `BarData` at each draw, as on the bars.
 
 use crate::document::{PageNumbering, Position, TocEntry};
 use crate::geom::Rect;
-use crate::gfx::HAlign;
+use crate::gfx::{HAlign, Icon, Weight, starts_rtl};
 use crate::i18n::L10n;
+use crate::platform::RefreshMode;
 use crate::reader::TextMap;
+use crate::reader::bars::BarData;
+use crate::screens::book_page::{PanelTouch, Place, Setup, Shell, ShellEvent, draw_ring, mirrored};
 use crate::store::HiddenSection;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK2, LINE, Theme};
-use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{List, ListEvent, MenuEvent, Pager, PopupMenu, Row, ToggleCell, TopBar};
+use crate::ui::theme::{INK, INK_FILL, INK_SOFT, INK2, INK3, LINE, LineStyle, PAPER, Theme};
+use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widgets::{ActionPanel, PanelRow, Tile};
 use std::sync::Arc;
+use std::time::Instant;
 
 /// Nesting deeper than this draws at this depth: deep tables would push
 /// titles off the screen.
 const MAX_INDENT_DEPTH: usize = 3;
 
 pub enum ContentsEvent {
-    Close,
+    Go(Place),
+    QuickSettings,
     Position(Position),
     HideNotes(bool),
     /// Leave this entry out of progress (true) or count it in again (false).
     LeaveOut(HiddenSection, bool),
 }
+
+/// The open book, for `Contents::new`.
+pub struct Book<'a> {
+    pub toc: Arc<[TocEntry]>,
+    pub numbering: PageNumbering<'a>,
+    pub text: Option<&'a TextMap>,
+    /// The page being read.
+    pub current: usize,
+    /// 0 while the book is still opening.
+    pub pages: usize,
+    /// The contents' pages are still being worked out (a huge book, just
+    /// opened or laid out again).
+    pub pending: bool,
+    /// Whether marked notes are left out of progress; None in a book that
+    /// doesn't mark them.
+    pub hide_notes: Option<bool>,
+    /// Per entry: left out of progress. None where entries can't be (PDF).
+    pub left_out: Option<Vec<bool>>,
+    /// The book reads right to left, and its rows with it.
+    pub rtl: bool,
+}
+
+/// The state that lasts while the reader looks at Notes and comes back.
+pub struct Kept {
+    open: Vec<bool>,
+    page: usize,
+    touched: bool,
+}
+impl Kept {
+    /// The reader turned the list or opened a part: a table that changes
+    /// under them stays there, not at the current chapter.
+    pub fn touched(&self) -> bool {
+        self.touched
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Action {
+    LeaveOut,
+    Open,
+    LeaveNotesOut(bool),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum About {
+    Entry(usize),
+    Notes,
+}
+
 pub struct Contents {
     screen: Rect,
     l10n: L10n,
-    top: TopBar,
-    hide_notes: Option<ToggleCell>,
-    divider: Rect,
-    list: List,
-    pager: Pager,
+    shell: Shell,
+    /// The rows' area, and a row's height.
+    list: Rect,
+    row_h: i32,
     entries: Arc<[TocEntry]>,
     /// Per entry: formatted page label (`None` before the first book-page marker).
     labels: Vec<Option<String>>,
@@ -47,75 +105,50 @@ pub struct Contents {
     has_children: Vec<bool>,
     /// Per entry: how many parents it has (0 at the top level).
     depths: Vec<usize>,
-    /// Per entry with children: shown unfolded.
+    /// Some entry has others under it.
+    nested: bool,
+    /// Per entry with children: shown open.
     open: Vec<bool>,
-    /// The entries shown, in order: one per list row.
+    /// The entries shown, in order: one per row.
     shown: Vec<usize>,
     /// The entry holding the current page.
     current: Option<usize>,
-    /// "p. 12 / 340", "p. 12–13 / 340", "p. iv", or empty while opening,
-    /// before the first marker, or while pages are stale.
-    position: String,
-    /// True while the book hasn't finished opening (`pages == 0`).
     loading: bool,
-    /// True while the book thread still works out the contents' pages (a
-    /// huge book, just opened or laid out again).
-    pending: bool,
-    /// Bumped by each fold or unfold, so the reader sees a visual change.
+    /// Bumped by each opened or closed part, so the reader sees a visual change.
     folds: usize,
-    /// Per entry: left out of progress. None where entries can't be left
-    /// out (PDF), which also means no long-press menu.
+    /// See `Kept::touched`.
+    touched: bool,
+    hide_notes: Option<bool>,
     left_out: Option<Vec<bool>>,
-    /// The long-press menu and the entry it is for.
-    popup: Option<(usize, PopupMenu)>,
+    rtl: bool,
+    press: Press,
+    /// The entry touched, and whether on its arrow.
+    held: Option<(usize, bool)>,
+    panel: Option<(About, ActionPanel<Action>)>,
 }
-impl Contents {
-    /// `current` is the reader's page and `pages` the book's count (0 while
-    /// it is still opening, when an empty table shows "Loading contents…").
-    /// `left_out` is per entry, or None where entries can't be left out.
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        t: &Theme,
-        screen: Rect,
-        toc: Arc<[TocEntry]>,
-        numbering: PageNumbering<'_>,
-        text: Option<&TextMap>,
-        current_offset: Option<u64>,
-        current: usize,
-        pages: usize,
-        pages_stale: bool,
-        hide_notes: Option<bool>,
-        left_out: Option<Vec<bool>>,
-        l10n: L10n,
-    ) -> Self {
-        let mut top = TopBar::new(l10n.t("contents-title"), true);
-        top.place(screen, t);
-        let mut pager = Pager::new(1);
-        // The position on the left, the pager on the right.
-        // A little inside the screen margin, to leave the titles room.
-        let pad = t.mm(4.5);
-        let bar = Rect::new(pad, screen.bottom() - t.mm(11.0), screen.w - 2 * pad, t.mm(11.0));
-        let pager_w = t.mm(42.0).min(bar.w * 3 / 5);
-        pager.place(Rect::new(bar.right() - pager_w, bar.y, pager_w, bar.h), t);
-        let mut list = List::new(Vec::new());
-        list.slot = t.mm(3.5);
-        let (hide_cell, divider, list_top) = match hide_notes {
-            Some(on) => {
-                let row = Rect::new(pad, t.top_bar + t.mm(1.0), screen.w - 2 * pad, t.row);
-                let cell = ToggleCell::new(l10n.t("contents-leave-notes-out"), on, row, t);
-                let div = Rect::new(pad, row.bottom(), screen.w - 2 * pad, t.border);
-                (Some(cell), div, div.bottom() + t.mm(1.0))
-            }
-            None => (None, Rect::default(), t.top_bar + t.mm(2.0)),
-        };
-        let area = Rect::new(0, list_top, screen.w, bar.y - list_top);
-        list.place(area, t.row, pad);
-        let per = (area.h / t.row).max(1) as usize;
 
+/// Where the parts of a row are.
+struct RowParts {
+    row: Rect,
+    /// The arrow's touch area, for an entry with others under it.
+    arrow: Option<Rect>,
+    title: Rect,
+    number: Rect,
+    rtl: bool,
+}
+
+impl Contents {
+    pub fn new(t: &Theme, screen: Rect, setup: Setup, book: Book, l10n: L10n) -> Self {
+        let mut shell = Shell::new(t, screen, l10n.t("contents-title"), Place::Contents, setup, l10n);
+        shell.header.menu = book.hide_notes.is_some();
+        let (list, row_h) = (shell.list(t), t.mm(10.15));
+        let per = (list.h / row_h).max(1) as usize;
+
+        let toc = book.toc;
         let (parent, has_children, depths) = tree(&toc);
         let mut open = vec![toc.len() <= 2 * per; toc.len()];
-        let current_entry = toc.iter().rposition(|e| e.page <= current);
-        let mut ancestor = current_entry.and_then(|i| parent[i]);
+        let current = crate::reader::chapter(&toc, book.current);
+        let mut ancestor = current.and_then(|i| parent[i]);
         while let Some(a) = ancestor {
             open[a] = true;
             ancestor = parent[a];
@@ -129,64 +162,67 @@ impl Contents {
             level = (only + 1..toc.len()).filter(|&i| parent[i] == Some(only)).collect();
         }
 
-        let labels = entry_labels(numbering, &toc, text);
-        let position = format_position(numbering, current, current_offset, pages, pages_stale, l10n);
         let mut contents = Self {
             screen,
             l10n,
-            top,
-            hide_notes: hide_cell,
-            divider,
+            shell,
             list,
-            pager,
+            row_h,
+            labels: entry_labels(book.numbering, &toc, book.text),
             entries: toc,
-            labels,
             parent,
+            nested: has_children.iter().any(|&c| c),
             has_children,
             depths,
             open,
             shown: Vec::new(),
-            current: current_entry,
-            position,
-            loading: pages == 0,
-            pending: false,
+            current,
+            loading: book.pages == 0 || book.pending,
             folds: 0,
-            left_out,
-            popup: None,
+            touched: false,
+            hide_notes: book.hide_notes,
+            left_out: book.left_out,
+            rtl: book.rtl,
+            press: Press::default(),
+            held: None,
+            panel: None,
         };
         contents.rebuild();
         let marked = contents.marked().and_then(|m| contents.shown.iter().position(|&i| i == m));
-        contents.list.page = contents.list.paging().clamp(marked.unwrap_or(0) / per);
-        contents.pager.set(contents.list.page, contents.list.paging().pages());
+        contents.shell.header.page = marked.unwrap_or(0) / per;
         contents
     }
 
-    /// Shows "Loading contents…" while the table is empty and its pages are
-    /// still being worked out.
-    pub fn set_pending(&mut self, pending: bool) {
-        self.pending = pending;
+    /// What to come back to (`restore`).
+    pub fn kept(&self) -> Kept {
+        Kept { open: self.open.clone(), page: self.shell.header.page, touched: self.touched }
+    }
+    /// Shows the parts and the page `kept` had, if this is the same table.
+    pub fn restore(&mut self, kept: &Kept) {
+        if kept.open.len() == self.open.len() && !kept.open.is_empty() {
+            self.open.clone_from(&kept.open);
+            self.shell.header.page = kept.page;
+            self.touched = kept.touched;
+            self.rebuild();
+        }
     }
 
-    /// Rebuilds the entry labels and position label for updated page-number
-    /// settings, keeping the current fold state and list page.
-    pub fn refresh_labels(
-        &mut self,
-        numbering: PageNumbering<'_>,
-        text: Option<&TextMap>,
-        current_offset: Option<u64>,
-        current: usize,
-        pages: usize,
-        pages_stale: bool,
-    ) {
+    /// Works the entries' page numbers out again, for other settings or a new
+    /// layout.
+    pub fn refresh_labels(&mut self, numbering: PageNumbering<'_>, text: Option<&TextMap>) {
         self.labels = entry_labels(numbering, &self.entries, text);
-        self.position = format_position(numbering, current, current_offset, pages, pages_stale, self.l10n);
-        self.loading = pages == 0;
-        self.rebuild();
     }
 
     pub fn set_hide_notes(&mut self, on: bool) {
-        if let Some(cell) = &mut self.hide_notes {
-            cell.toggle.on = on;
+        if self.hide_notes.is_some() {
+            self.hide_notes = Some(on);
+        }
+        if let Some((About::Notes, panel)) = &mut self.panel {
+            for out in [false, true] {
+                if let Some(tile) = panel.tile_mut(Action::LeaveNotesOut(out)) {
+                    tile.on = out == on;
+                }
+            }
         }
     }
 
@@ -198,62 +234,25 @@ impl Contents {
                 *flag = on;
             }
         }
-        self.rebuild();
     }
 
-    #[cfg(test)]
-    pub fn has_popup(&self) -> bool {
-        self.popup.is_some()
+    /// The side panels were last on.
+    pub fn side(&self) -> crate::ui::widgets::side_panel::Side {
+        self.shell.side()
+    }
+    pub fn close_panel(&mut self) {
+        self.panel = None;
+    }
+    /// When the clock in the status bar changes.
+    pub fn deadline(&self) -> Instant {
+        self.shell.deadline()
+    }
+    pub fn on_tick(&mut self, now: Instant) -> bool {
+        self.shell.on_tick(now)
     }
 
-    /// The long-press menu's items and where they are.
-    #[cfg(test)]
-    pub fn popup_items(&self, t: &Theme) -> Vec<(String, Rect)> {
-        let Some((_, menu)) = &self.popup else { return Vec::new() };
-        menu.items.iter().map(|(_, label)| label.clone()).zip(menu.item_rects(t)).collect()
-    }
-
-    /// Where the entry titled `title` is in the list, if it shows on this page.
-    #[cfg(test)]
-    pub fn entry_rect(&self, title: &str) -> Option<Rect> {
-        let row = self.shown.iter().position(|&i| self.entries[i].title == title)?;
-        let range = self.list.paging().range(self.list.page);
-        range.contains(&row).then(|| self.list.row_rect(row - range.start))
-    }
-
-    /// Whether the entry titled `title` shows as left out.
-    #[cfg(test)]
-    pub fn dimmed(&self, title: &str) -> bool {
-        let row = self.shown.iter().position(|&i| self.entries[i].title == title);
-        row.is_some_and(|row| self.list.rows[row].dim)
-    }
-
-    #[cfg(test)]
-    pub fn has_hide_notes(&self) -> bool {
-        self.hide_notes.is_some()
-    }
-
-    #[cfg(test)]
-    pub fn hide_notes_rect(&self) -> Option<Rect> {
-        self.hide_notes.as_ref().map(|c| c.cell)
-    }
-
-    #[cfg(test)]
-    pub fn labels(&self) -> &[Option<String>] {
-        &self.labels
-    }
-    #[cfg(test)]
-    pub fn position(&self) -> &str {
-        &self.position
-    }
-
-    #[cfg(test)]
-    pub fn row_values(&self) -> Vec<Option<&str>> {
-        self.list.rows.iter().map(|r| r.value.as_deref()).collect()
-    }
-
-    /// The entry the mark goes on: the current one, or the folded section
-    /// that hides it.
+    /// The entry the mark goes on: the current one, or the closed part that
+    /// hides it.
     fn marked(&self) -> Option<usize> {
         let mut m = self.current?;
         while !self.is_shown(m) {
@@ -273,160 +272,291 @@ impl Contents {
         true
     }
 
-    /// Recomputes the shown entries and their rows, keeping the page.
-    fn rebuild(&mut self) {
-        let step = self.list.slot;
-        self.shown = (0..self.entries.len()).filter(|&i| self.is_shown(i)).collect();
-        let nested = self.has_children.iter().any(|&c| c);
-        let marked = self.marked();
-        let rows = self
-            .shown
-            .iter()
-            .map(|&i| {
-                let e = &self.entries[i];
-                let depth = self.depths[i];
-                let indent = depth.min(MAX_INDENT_DEPTH) as i32 * step;
-                let mut row = Row::new(e.title.clone());
-                if let Some(label) = &self.labels[i] {
-                    row = row.value(label.clone());
-                }
-                row = if self.has_children[i] {
-                    row.disclosure(self.open[i]).indent(indent)
-                } else {
-                    // Leaves line up with their siblings' titles, past the triangles.
-                    row.indent(indent + if nested { step } else { 0 })
-                };
-                if nested && depth == 0 {
-                    row = row.bold();
-                }
-                if Some(i) == marked {
-                    row = row.mark();
-                }
-                if self.left_out.as_ref().is_some_and(|l| l[i]) {
-                    row = row.dim();
-                }
-                row
-            })
-            .collect();
-        self.list.rows = rows;
-        self.list.page = self.list.paging().clamp(self.list.page);
-        self.pager.set(self.list.page, self.list.paging().pages());
+    /// The first entry after `i` that isn't under it.
+    fn after(&self, i: usize) -> Option<usize> {
+        (i + 1..self.entries.len()).find(|&n| self.entries[n].level <= self.entries[i].level)
     }
 
-    pub fn draw(&mut self, cx: &mut DrawCx) {
-        cx.canvas.fill(crate::ui::theme::PAPER);
-        self.top.draw(cx);
-        if let Some(cell) = &self.hide_notes {
-            cell.draw(cx);
-            cx.fill(self.divider, LINE);
+    fn is_left_out(&self, i: usize) -> bool {
+        self.left_out.as_ref().is_some_and(|l| l[i])
+    }
+
+    /// Works out the entries shown, keeping the page.
+    fn rebuild(&mut self) {
+        self.shown = (0..self.entries.len()).filter(|&i| self.is_shown(i)).collect();
+        let header = &mut self.shell.header;
+        header.pages = self.shown.len().div_ceil((self.list.h / self.row_h).max(1) as usize).max(1);
+        header.page = header.page.min(header.pages - 1);
+    }
+
+    /// The entries on this page of the list.
+    fn on_page(&self) -> std::ops::Range<usize> {
+        let per = (self.list.h / self.row_h).max(1) as usize;
+        let from = (self.shell.header.page * per).min(self.shown.len());
+        from..(from + per).min(self.shown.len())
+    }
+
+    /// Where the parts of the `row`th row on the page are, showing entry `i`.
+    fn parts(&self, row: usize, i: usize, t: &Theme) -> RowParts {
+        let (margin, step) = (t.sizes.margin_page, t.mm(5.1));
+        let indent = self.depths[i].min(MAX_INDENT_DEPTH) as i32 * step;
+        let line = Rect::new(self.list.x, self.list.y + row as i32 * self.row_h, self.list.w, self.row_h);
+        // Leaves line up with their siblings' titles, past the arrows.
+        let x = margin + indent + if self.nested { step } else { 0 };
+        let number_w = t.mm(9.3);
+        let number = Rect::new(line.right() - margin - number_w, line.y, number_w, line.h);
+        let title = Rect::new(x, line.y, number.x - t.mm(1.7) - x, line.h);
+        let rtl = self.rtl || starts_rtl(&self.entries[i].title);
+        let place = |r: Rect| mirrored(r, self.screen.w, rtl);
+        RowParts {
+            row: line,
+            arrow: self.has_children[i].then(|| place(Rect::new(line.x, line.y, x, line.h))),
+            title: place(title),
+            number: place(number),
+            rtl,
         }
-        self.list.draw(cx);
-        self.pager.draw(cx);
+    }
+
+    /// `book` says how many pages are left and how long entries are;
+    /// `page_label` is the page to go back to.
+    pub fn draw(&mut self, cx: &mut DrawCx, book: &BarData, page_label: Option<&str>) {
+        self.shell.draw(cx, page_label);
         let t = cx.theme;
-        let bar = self.pager.rect();
-        let pad = cx.canvas.width() as i32 - bar.right();
-        cx.line(&self.position, t.small.gray(INK2), Rect::new(pad, bar.y, bar.x - pad, bar.h), HAlign::Left);
         if self.entries.is_empty() {
-            let empty_y = if self.hide_notes.is_some() { self.divider.bottom() + t.mm(1.0) } else { t.top_bar };
-            cx.line(
-                &if self.loading || self.pending { cx.l10n.t("contents-loading") } else { cx.l10n.t("contents-empty") },
-                t.body,
-                Rect::new(t.margin, empty_y, cx.canvas.width() as i32 - 2 * t.margin, t.row),
-                HAlign::Left,
-            );
+            let text = cx.l10n.t(if self.loading { "contents-loading" } else { "contents-empty" });
+            let line = Rect { h: self.row_h, ..self.list.inset_xy(t.sizes.margin_page, 0) };
+            cx.label(&text, title_style(t, false), INK, line, HAlign::Left);
         }
-        if let Some((_, menu)) = &self.popup {
-            menu.draw(cx);
+        let marked = self.marked();
+        for (row, k) in self.on_page().enumerate() {
+            let i = self.shown[k];
+            self.draw_row(cx, &self.parts(row, i, t), i, (Some(i) == marked).then_some(book));
+        }
+        // Out of `self` while its numbers are worked out.
+        if let Some((about, mut panel)) = self.panel.take() {
+            if let About::Entry(i) = about {
+                panel.set_detail(entry_detail(book, i, self.after(i), self.is_left_out(i), cx.l10n));
+            }
+            panel.draw(cx);
+            self.panel = Some((about, panel));
         }
     }
-    #[cfg(test)]
-    pub fn shows_loading(&self) -> bool {
-        self.entries.is_empty() && (self.loading || self.pending)
+
+    /// `current` is the book's numbers, for the row with the mark.
+    fn draw_row(&self, cx: &mut DrawCx, parts: &RowParts, i: usize, current: Option<&BarData>) {
+        let t = cx.theme;
+        let held = self.held.filter(|&(h, _)| h == i && self.press.is_down()).map(|(_, arrow)| arrow);
+        let radius = t.sizes.radius_tile as f32;
+        let margin = t.sizes.margin_page;
+        let line = Rect::new(margin, parts.row.bottom() - t.sizes.divider, parts.row.w - 2 * margin, t.sizes.divider);
+        cx.fill(line, LINE);
+        if held == Some(false) {
+            let fill = parts.row.inset_xy(t.mm(1.2), t.mm(0.4));
+            cx.canvas.fill_rounded_rect(fill, radius, INK_FILL);
+            cx.hint(fill, RefreshMode::Fast);
+        }
+        if let Some(arrow) = parts.arrow {
+            let (icon, ink) = match (self.open[i], parts.rtl) {
+                (true, _) => (Icon::ChevronDown, INK),
+                (false, false) => (Icon::ChevronRight, INK),
+                (false, true) => (Icon::ChevronLeft, INK),
+            };
+            // At the title's side of its area.
+            let size = t.sizes.icon_small;
+            let place = Rect::new(arrow.right() - t.mm(5.1), arrow.y, size, arrow.h);
+            let place = if parts.rtl { Rect { x: arrow.x + t.mm(5.1) - size, ..place } } else { place };
+            if held == Some(true) {
+                let fill = place.inset_xy(-t.mm(0.7), t.mm(1.2));
+                cx.canvas.fill_rounded_rect(fill, radius, INK_FILL);
+                cx.hint(fill, RefreshMode::Fast);
+            }
+            cx.icon(icon, place, size, if held.is_some() { PAPER } else { ink });
+        }
+        let dim = self.is_left_out(i);
+        let inks = match (held, dim) {
+            (Some(false), _) => (PAPER, PAPER, PAPER),
+            (_, true) => (INK2, INK2, INK3),
+            (_, false) => (INK, INK_SOFT, INK_SOFT),
+        };
+        let align = if parts.rtl { (HAlign::Right, HAlign::Left) } else { (HAlign::Left, HAlign::Right) };
+        let style = title_style(t, current.is_some());
+        let left = current.and_then(|book| {
+            let pages = book.entry_left(if self.current == Some(i) {
+                None
+            } else {
+                Some(self.after(i).map_or(book.pages, |n| self.entries[n].page))
+            })?;
+            Some(match pages {
+                0 => cx.l10n.t("reading-bar-chapter-last-page").into_owned(),
+                n => cx.l10n.count("reader-bar-pages-left", n),
+            })
+        });
+        let title = &self.entries[i].title;
+        if let Some(left) = left {
+            let detail = t.text.detail;
+            let first = Rect {
+                y: parts.title.y + (parts.title.h - style.line - detail.line) / 2,
+                h: style.line,
+                ..parts.title
+            };
+            cx.label(title, style, inks.0, first, align.0);
+            cx.label(&left, detail, inks.1, Rect { y: first.bottom(), h: detail.line, ..first }, align.0);
+        } else {
+            cx.label(title, style, inks.0, parts.title, align.0);
+        }
+        if let Some(label) = &self.labels[i] {
+            let (style, ink) = if current.is_some() && !dim { (style, inks.0) } else { (t.text.author, inks.2) };
+            cx.label(label, style, ink, parts.number, align.1);
+        }
+        if current.is_some() {
+            let mark = Rect::new(self.screen.x, parts.row.y, t.sizes.bar_line, parts.row.h).inset_xy(0, t.mm(1.85));
+            cx.fill(mirrored(mark, self.screen.w, parts.rtl), INK);
+        }
+        if self.panel.as_ref().is_some_and(|(about, _)| *about == About::Entry(i)) {
+            draw_ring(cx, parts.row.inset_xy(t.mm(1.2), t.mm(0.4)));
+        }
     }
+
     #[allow(clippy::type_complexity)]
     pub fn visual_state(
         &self,
     ) -> (
-        bool,
-        Option<bool>,
-        (usize, usize, bool, bool, bool),
-        (usize, Option<usize>, bool),
-        usize,
-        Option<(usize, Option<usize>)>,
+        (usize, usize, [bool; 4], Option<usize>),
+        (bool, Option<(usize, bool)>, usize),
+        Option<(usize, (Option<usize>, usize))>,
     ) {
-        (
-            self.top.is_pressed(),
-            self.hide_notes.as_ref().map(|c| c.toggle.on),
-            self.pager.visual_state(),
-            self.list.visual_state(),
-            self.folds,
-            self.popup.as_ref().map(|(i, menu)| (*i, menu.is_pressed())),
-        )
+        let panel = self.panel.as_ref().map(|(about, panel)| {
+            let about = if let About::Entry(i) = about { i + 1 } else { 0 };
+            (about, panel.visual_state())
+        });
+        (self.shell.visual_state(), (self.press.is_down(), self.held, self.folds), panel)
     }
 
     pub fn on_key(&mut self, key: crate::platform::KeyAction) -> bool {
-        if self.popup.is_some() {
-            return false;
-        }
-        let Some(page) = self.pager.on_key(key) else { return false };
-        self.list.page = page;
-        true
+        let turned = self.panel.is_none() && self.shell.on_key(key);
+        self.touched |= turned;
+        turned
     }
 
-    pub fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<ContentsEvent> {
-        if let Some((i, menu)) = &mut self.popup {
-            let i = *i;
-            // The long press that opened the menu ends on the row.
-            if g.ends_touch() {
-                self.list.on_gesture(g);
-            }
-            match menu.on_gesture(g, t) {
-                Some(MenuEvent::Chosen(_)) => {
-                    self.popup = None;
-                    let hide = !self.left_out.as_ref().is_some_and(|l| l[i]);
-                    let e = &self.entries[i];
-                    let section = HiddenSection { position: e.position.0.clone(), level: e.level };
-                    return Some(ContentsEvent::LeaveOut(section, hide));
+    pub fn on_gesture(&mut self, g: &Gesture, t: &Theme, now: Instant) -> Option<ContentsEvent> {
+        if let Some((about, panel)) = &mut self.panel {
+            let about = *about;
+            return match self.shell.touch_panel(panel, g, now) {
+                PanelTouch::Tapped(action) => self.act(action, about),
+                PanelTouch::Shell(event) => self.shell_event(event, t),
+                PanelTouch::Close => {
+                    self.panel = None;
+                    None
                 }
-                Some(MenuEvent::Dismissed) => self.popup = None,
-                Some(MenuEvent::Switched(_) | MenuEvent::Paged) | None => {}
-            }
-            return None;
+                PanelTouch::None => None,
+            };
         }
-        if self.top.on_gesture(g) {
-            return Some(ContentsEvent::Close);
+        if let Some(event) = self.shell.on_gesture(g, t, now) {
+            self.press = Press::default();
+            return self.shell_event(event, t);
         }
-        if let Some(cell) = &mut self.hide_notes
-            && let Some(on) = cell.on_gesture(g)
-        {
-            return Some(ContentsEvent::HideNotes(on));
-        }
-        self.pager.on_gesture(g);
-        if let Gesture::Swipe { dir, .. } = g {
-            self.pager.on_swipe(*dir);
-        }
-        self.list.page = self.pager.page;
-        match self.list.on_gesture(g) {
-            Some(ListEvent::Tapped(row)) => {
-                return Some(ContentsEvent::Position(self.entries[self.shown[row]].position.clone()));
-            }
-            Some(ListEvent::LongPressed(row)) => {
-                if let (Some(left_out), Gesture::LongPress(p)) = (&self.left_out, g) {
-                    let i = self.shown[row];
-                    let label = self.l10n.t(if left_out[i] { "contents-count-in" } else { "contents-leave-out" });
-                    self.popup = Some((i, PopupMenu::open(vec![(None, label.into_owned())], *p, self.screen, t)));
-                }
-            }
-            Some(ListEvent::Lead(row)) => {
-                // Only rows after the tapped one move, so it stays on this page.
-                let i = self.shown[row];
-                self.open[i] = !self.open[i];
-                self.folds += 1;
-                self.rebuild();
-            }
-            _ => {}
+        self.touch_rows(g, t)
+    }
+
+    fn shell_event(&mut self, event: ShellEvent, t: &Theme) -> Option<ContentsEvent> {
+        match event {
+            ShellEvent::Go(place) => return Some(ContentsEvent::Go(place)),
+            ShellEvent::QuickSettings => return Some(ContentsEvent::QuickSettings),
+            ShellEvent::Panel => self.open_notes_panel(t),
+            ShellEvent::Turned => self.touched = true,
         }
         None
+    }
+
+    fn touch_rows(&mut self, g: &Gesture, t: &Theme) -> Option<ContentsEvent> {
+        if let Gesture::Down(p) = g {
+            let row = (p.y - self.list.y).div_euclid(self.row_h);
+            let range = self.on_page();
+            let entry = usize::try_from(row).ok().and_then(|row| Some((row, *self.shown[range].get(row)?)));
+            self.held = entry.map(|(row, i)| (i, self.parts(row, i, t).arrow.is_some_and(|a| a.contains(*p))));
+        }
+        let (i, arrow) = self.held?;
+        match self.press.on_gesture(g, self.list)? {
+            PressEvent::Tap if arrow => {
+                // Only rows after this one move, so it stays on this page.
+                self.open[i] = !self.open[i];
+                self.folds += 1;
+                self.touched = true;
+                self.rebuild();
+            }
+            PressEvent::Tap => return Some(ContentsEvent::Position(self.entries[i].position.clone())),
+            PressEvent::LongPress => {
+                self.press = Press::default();
+                self.open_entry_panel(i, t);
+            }
+            PressEvent::LongPressEnd => {}
+        }
+        None
+    }
+
+    fn act(&mut self, action: Action, about: About) -> Option<ContentsEvent> {
+        match (action, about) {
+            (Action::LeaveNotesOut(on), _) => Some(ContentsEvent::HideNotes(on)),
+            (Action::Open, About::Entry(i)) => Some(ContentsEvent::Position(self.entries[i].position.clone())),
+            (Action::LeaveOut, About::Entry(i)) => {
+                self.panel = None;
+                let e = &self.entries[i];
+                let section = HiddenSection { position: e.position.0.clone(), level: e.level };
+                Some(ContentsEvent::LeaveOut(section, !self.is_left_out(i)))
+            }
+            (_, About::Notes) => None,
+        }
+    }
+
+    fn open_entry_panel(&mut self, i: usize, t: &Theme) {
+        let l10n = self.l10n;
+        let mut rows = vec![PanelRow::Heading { title: self.entries[i].title.clone(), detail: Vec::new() }];
+        if self.left_out.is_some() {
+            let (icon, key) = if self.is_left_out(i) {
+                (Icon::ZoomIn, "contents-count-in")
+            } else {
+                (Icon::ZoomOut, "contents-leave-out")
+            };
+            rows.push(PanelRow::wide(Action::LeaveOut, Tile::wide(icon, l10n.t(key)), t));
+        }
+        let open = Tile::wide(Icon::BookOpenLarge, l10n.t("library-action-open"));
+        rows.push(PanelRow::wide(Action::Open, open, t));
+        self.show_panel(About::Entry(i), t.mm(49.1), rows);
+    }
+
+    fn open_notes_panel(&mut self, t: &Theme) {
+        let Some(on) = self.hide_notes else { return };
+        let choice = |out: bool, key: &str| {
+            let tile = Tile::choice(self.l10n.t(key)).switched(on == out);
+            PanelRow::choices(vec![(Action::LeaveNotesOut(out), tile)], t)
+        };
+        let label = PanelRow::Label(self.l10n.t("contents-notes-label").into_owned());
+        let rows = vec![label, choice(false, "contents-count-in"), choice(true, "contents-notes-out")];
+        self.show_panel(About::Notes, t.mm(42.3), rows);
+    }
+
+    fn show_panel(&mut self, about: About, width: i32, rows: Vec<PanelRow<Action>>) {
+        self.shell.panel_opened();
+        self.panel = Some((about, ActionPanel::new(self.shell.side(), width, self.shell.page(), rows)));
+    }
+}
+
+/// A title is Regular, and SemiBold only in the current row.
+fn title_style(t: &Theme, current: bool) -> LineStyle {
+    let style = t.text.row_title;
+    if current { style } else { LineStyle { style: style.style.weight(Weight::Regular), ..style } }
+}
+
+/// "49 pages, 1 h 5 min": how long entry `i` is, up to entry `next`.
+fn entry_detail(book: &BarData, i: usize, next: Option<usize>, left_out: bool, l10n: L10n) -> Vec<String> {
+    let (pages, time) = book.entry_size(i, next, left_out);
+    let pages = pages.map(|n| l10n.count("contents-entry-pages", n));
+    match (pages, time) {
+        (Some(pages), Some(time)) => {
+            let both = l10n.fmt("contents-entry-size", &[("pages", pages.clone().into()), ("time", time.into())]);
+            vec![both, pages]
+        }
+        (pages, time) => pages.or(time).into_iter().collect(),
     }
 }
 
@@ -434,25 +564,6 @@ impl Contents {
 /// start (`TextMap::starts` by position) where generated pages apply.
 fn entry_labels(numbering: PageNumbering<'_>, toc: &[TocEntry], text: Option<&TextMap>) -> Vec<Option<String>> {
     toc.iter().map(|e| numbering.point_label(e.page, text.and_then(|t| t.starts.get(&e.position.0).copied()))).collect()
-}
-
-/// Formats the current position ("p. 12 / 340", "p. 12–13 / 340", "p. iv"),
-/// or empty while pages are stale in a non-generated mode or no label
-/// applies. Generated pages show during a preview, as in the bars.
-fn format_position(
-    numbering: PageNumbering<'_>,
-    current: usize,
-    current_offset: Option<u64>,
-    pages: usize,
-    pages_stale: bool,
-    l10n: L10n,
-) -> String {
-    if pages_stale && !numbering.uses_generated() {
-        return String::new();
-    }
-    numbering
-        .position_label(current, current_offset, pages)
-        .map_or_else(String::new, |label| l10n.fmt("contents-page-position", &[("label", label.into())]))
 }
 
 /// Each entry's parent (the nearest earlier entry with a lower level),
@@ -478,49 +589,155 @@ fn tree(toc: &[TocEntry]) -> (Vec<Option<usize>>, Vec<bool>, Vec<usize>) {
 }
 
 #[cfg(test)]
+impl Contents {
+    /// The page numbers beside every entry.
+    pub fn labels(&self) -> Vec<Option<&str>> {
+        self.labels.iter().map(Option::as_deref).collect()
+    }
+    pub fn shell(&self) -> &Shell {
+        &self.shell
+    }
+    /// The open panel's tiles, once drawn.
+    pub fn panel_tiles(&self) -> Option<Vec<(&str, Rect)>> {
+        self.panel.as_ref().map(|(_, panel)| panel.labels())
+    }
+    /// The row of the entry titled `title`, if it is on this page.
+    pub fn entry_rect(&self, title: &str) -> Option<Rect> {
+        let row = self.on_page().position(|k| self.entries[self.shown[k]].title == title)?;
+        Some(Rect::new(self.list.x, self.list.y + row as i32 * self.row_h, self.list.w, self.row_h))
+    }
+    /// The entry titled `title` shows as left out.
+    pub fn dimmed(&self, title: &str) -> bool {
+        self.entries.iter().position(|e| e.title == title).is_some_and(|i| self.is_left_out(i))
+    }
+    pub fn shows_loading(&self) -> bool {
+        self.entries.is_empty() && self.loading
+    }
+}
+
+/// The book's bar and both panels in this language, for
+/// `screens/fit_tests.rs`.
+#[cfg(test)]
+pub fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    text: &mut crate::gfx::TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Parts> {
+    use crate::screens::{book_page::places, reader_menu::BookKind};
+    use crate::ui::widgets::side_panel::Side;
+    let (now, map) = (Instant::now(), crate::document::PageMap::default());
+    let toc = [TocEntry { title: "One".into(), level: 1, page: 0, position: Position::default(), y: None }];
+    let numbering = PageNumbering {
+        stable: crate::document::GeneratedPages::Screen,
+        map: &map,
+        mode: crate::page_layout::PageNumbers::Screen,
+        hidden: crate::reader::hidden::Hidden::none(),
+    };
+    let places = places(BookKind::Text, true);
+    let setup = Setup { places, twelve_hours: false, hand: Side::Right, side: Side::Right, now };
+    let book = Book {
+        toc: toc.into(),
+        numbering,
+        text: None,
+        current: 0,
+        pages: 1,
+        pending: false,
+        hide_notes: Some(false),
+        left_out: Some(vec![false]),
+        rtl: false,
+    };
+    let mut contents = Contents::new(t, screen, setup, book, l10n);
+    let mut samples = contents.shell.fit_samples(t, text);
+    // Nothing is looked at: only the labels' widths count.
+    let (mut canvas, mut icons) = (crate::gfx::Canvas::new(1, 1), crate::gfx::IconRenderer::default());
+    let mut hints = Vec::new();
+    let mut cx = DrawCx::new(&mut canvas, text, &mut icons, t, l10n, &mut hints);
+    for left_out in [false, true] {
+        contents.left_out = Some(vec![left_out]);
+        contents.open_entry_panel(0, t);
+        samples.extend(contents.panel.iter_mut().flat_map(|(_, panel)| panel.fit_samples("Contents entry", &mut cx)));
+    }
+    contents.open_notes_panel(t);
+    samples.extend(contents.panel.iter_mut().flat_map(|(_, panel)| panel.fit_samples("Contents notes", &mut cx)));
+    samples
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::document::{GeneratedPages, PageMap, PageMapEntry};
     use crate::geom::Point;
+    use crate::gfx::{Canvas, IconRenderer, TextRenderer};
     use crate::page_layout::PageNumbers;
+    use crate::screens::book_page::places;
+    use crate::screens::reader_menu::BookKind;
+    use crate::ui::gesture::Direction;
+    use crate::ui::widgets::side_panel::Side;
 
     fn entry(title: &str, level: usize, page: usize) -> TocEntry {
         TocEntry { title: title.into(), level, page, position: Position(title.into()), y: None }
     }
 
+    fn numbering(map: &PageMap, mode: PageNumbers) -> PageNumbering<'_> {
+        PageNumbering { stable: GeneratedPages::Screen, map, mode, hidden: crate::reader::hidden::Hidden::none() }
+    }
+
+    /// Contents of `toc` on a PW5, opened from page `current` of 200.
+    fn open(toc: &[TocEntry], current: usize, hide_notes: Option<bool>) -> Contents {
+        let now = Instant::now();
+        let setup = Setup {
+            places: places(BookKind::Text, true),
+            twelve_hours: false,
+            hand: Side::Right,
+            side: Side::Right,
+            now,
+        };
+        let map = PageMap::default();
+        let book = Book {
+            toc: toc.into(),
+            numbering: numbering(&map, PageNumbers::Screen),
+            text: None,
+            current,
+            pages: 200,
+            pending: false,
+            hide_notes,
+            left_out: Some(vec![false; toc.len()]),
+            rtl: false,
+        };
+        Contents::new(&Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648), setup, book, L10n::default())
+    }
+
+    fn draw(c: &mut Contents) {
+        let (mut canvas, mut text) = (Canvas::new(1236, 1648), TextRenderer::new());
+        let (t, mut icons, mut hints) = (Theme::for_dpi(300), IconRenderer::default(), Vec::new());
+        let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints);
+        c.draw(&mut cx, &BarData::default(), Some("55"));
+    }
+
     fn tap(c: &mut Contents, p: Point) -> Option<ContentsEvent> {
-        c.on_gesture(&Gesture::Down(p), &Theme::for_dpi(300));
-        c.on_gesture(&Gesture::Tap(p), &Theme::for_dpi(300))
+        c.on_gesture(&Gesture::Down(p), &Theme::for_dpi(300), Instant::now());
+        c.on_gesture(&Gesture::Tap(p), &Theme::for_dpi(300), Instant::now())
     }
 
     fn titles(c: &Contents) -> Vec<&str> {
         c.shown.iter().map(|&i| c.entries[i].title.as_str()).collect()
     }
 
-    #[test]
-    fn long_tables_fold_to_the_current_entry_and_sections_toggle_in_place() {
-        let theme = Theme::for_dpi(300);
-        let screen = Rect::new(0, 0, 1072, 1448);
-        // A lone root wrapping 20 parts of 3 chapters each; levels skip 2 → 4.
+    /// A lone root wrapping 20 parts of 3 chapters each; levels skip 2 → 4.
+    fn long_table() -> Vec<TocEntry> {
         let mut toc = vec![entry("Book", 1, 0)];
         for p in 0..20 {
             toc.push(entry(&format!("Part {p}"), 2, p * 10));
-            for c in 0..3 {
-                toc.push(entry(&format!("Part {p} ch {c}"), 4, p * 10 + c * 3 + 1));
-            }
+            toc.extend((0..3).map(|c| entry(&format!("Part {p} ch {c}"), 4, p * 10 + c * 3 + 1)));
         }
-        let toc: Arc<[TocEntry]> = toc.into();
-        let empty = PageMap::default();
-        let l10n = L10n::default();
-        let screen_num = PageNumbering {
-            stable: GeneratedPages::Screen,
-            map: &empty,
-            mode: PageNumbers::Screen,
-            hidden: crate::reader::hidden::Hidden::none(),
-        };
-        let mut c =
-            Contents::new(&theme, screen, toc.clone(), screen_num, None, None, 54, 200, false, None, None, l10n);
-        assert_eq!(c.position, "p. 55 / 200");
+        toc
+    }
+
+    #[test]
+    fn long_tables_fold_to_the_current_entry_and_parts_toggle_in_place() {
+        let toc = long_table();
+        let mut c = open(&toc, 54, None);
         // The root opens by itself, and only the current part shows its chapters.
         let mut expected = vec!["Book".to_string()];
         for p in 0..20 {
@@ -530,96 +747,75 @@ mod tests {
             }
         }
         assert_eq!(titles(&c), expected);
-        let row = c.shown.iter().position(|&i| c.entries[i].title == "Part 5 ch 1").unwrap();
-        assert!(c.list.rows[row].mark);
-        let per = c.list.paging().range(0).len();
-        assert_eq!(c.list.page, row / per, "opens on the current entry's page");
-        assert!(c.list.rows[0].bold && !c.list.rows[1].bold, "only the top level is bold");
-        let step = c.list.slot;
-        assert_eq!((c.list.rows[1].indent, c.list.rows[row].indent), (step, 3 * step), "one slot per level, past ▸");
-        let mut expected_depths = vec![0];
-        for _ in 0..20 {
-            expected_depths.extend([1, 2, 2, 2]);
-        }
-        assert_eq!(c.depths, expected_depths);
+        let marked = |c: &Contents| c.marked().map(|i| c.entries[i].title.clone());
+        assert_eq!(marked(&c).as_deref(), Some("Part 5 ch 1"));
+        assert!(c.entry_rect("Part 5 ch 1").is_some(), "opens on the current entry's page");
+        // Titles move in by one step a level, past the arrows.
+        let t = Theme::for_dpi(300);
+        let x = |title: &str| c.parts(0, c.entries.iter().position(|e| e.title == title).unwrap(), &t).title.x;
+        assert_eq!([x("Book"), x("Part 5"), x("Part 5 ch 1")], [108, 168, 228]);
+        assert_eq!(open(&[entry("One", 1, 0), entry("Two", 1, 5)], 0, None).parts(0, 0, &t).title.x, 48, "no arrows");
 
-        // Folding Part 5 keeps it on this page and moves the mark onto it.
-        let part5 = c.shown.iter().position(|&i| c.entries[i].title == "Part 5").unwrap();
-        let page = part5 / per;
-        let pages = c.list.paging().pages();
-        c.pager.set(page, pages);
-        let y = c.list.row_rect(part5 % per).center().y;
-        assert!(tap(&mut c, Point::new(5, y)).is_none());
-        assert_eq!(c.shown.len(), 21);
-        assert_eq!(c.list.page, page);
-        assert!(c.list.rows[part5].mark);
-        // Unfolding another part; its title still jumps there.
-        let part6 = part5 + 1;
-        let y = c.list.row_rect(part6 % per).center().y;
+        // Closing Part 5 keeps it where it is and moves the mark onto it. Its
+        // arrow takes everything left of the title.
+        let row = c.entry_rect("Part 5").unwrap();
+        assert!(tap(&mut c, Point::new(160, row.center().y)).is_none());
+        assert_eq!((c.shown.len(), c.entry_rect("Part 5")), (21, Some(row)));
+        assert_eq!(marked(&c).as_deref(), Some("Part 5"));
+        // Opening another part; its title still goes there.
+        let y = c.entry_rect("Part 6").unwrap().center().y;
         tap(&mut c, Point::new(5, y));
-        assert_eq!(titles(&c)[part6 + 1], "Part 6 ch 0");
-        assert_eq!(c.list.rows[part6 + 1].indent, 3 * step, "unfolding a deep section indents as before");
-        let jump = tap(&mut c, Point::new(600, y));
+        assert!(titles(&c).contains(&"Part 6 ch 0"));
+        let jump = tap(&mut c, Point::new(200, y));
         assert!(matches!(jump, Some(ContentsEvent::Position(Position(p))) if p == "Part 6"));
 
-        // A table that fits on two pages opens unfolded.
-        let c = Contents::new(&theme, screen, toc[..5].into(), screen_num, None, None, 0, 200, false, None, None, l10n);
-        assert_eq!(c.shown.len(), 5);
+        // Coming back from Notes it is as it was left.
+        let kept = c.kept();
+        let mut back = open(&toc, 54, None);
+        back.restore(&kept);
+        assert_eq!((titles(&back), back.shell.header.page), (titles(&c), c.shell.header.page));
 
-        // Book pages: entries use the first label on their screen page (blank before
-        // the first marker); the header uses the bar's range + total form, and is
-        // hidden while pages are stale while rows keep their labels.
-        let map = PageMap {
-            entries: vec![
-                PageMapEntry { page: 2, label: "iv".into() },
-                PageMapEntry { page: 7, label: "12".into() },
-                PageMapEntry { page: 7, label: "13".into() },
-                PageMapEntry { page: 20, label: "340".into() },
-            ],
-        };
-        let short_toc: Arc<[TocEntry]> =
-            [entry("Cover", 1, 0), entry("Preface", 1, 2), entry("Chapter 1", 1, 7)].into();
-        let book_num = PageNumbering {
-            stable: GeneratedPages::Screen,
-            map: &map,
-            mode: PageNumbers::Book,
-            hidden: crate::reader::hidden::Hidden::none(),
-        };
-        let c = Contents::new(&theme, screen, short_toc.clone(), book_num, None, None, 7, 25, false, None, None, l10n);
-        assert_eq!(c.position(), "p. 12–13 / 340");
-        assert_eq!(c.row_values(), vec![None, Some("iv"), Some("12")]);
-        let front =
-            Contents::new(&theme, screen, short_toc.clone(), book_num, None, None, 0, 25, false, None, None, l10n);
-        assert_eq!(front.position(), "");
-        assert!(!front.loading);
-        let roman =
-            Contents::new(&theme, screen, short_toc.clone(), book_num, None, None, 2, 25, false, None, None, l10n);
-        assert_eq!(roman.position(), "p. iv");
-        // While pages are stale, the header is hidden in both modes; rows keep theirs.
-        let stale_book =
-            Contents::new(&theme, screen, short_toc.clone(), book_num, None, None, 7, 25, true, None, None, l10n);
-        assert_eq!(stale_book.position(), "");
-        assert_eq!(stale_book.row_values(), vec![None, Some("iv"), Some("12")]);
-        let stale_screen = Contents::new(
-            &theme,
-            screen,
-            short_toc,
-            PageNumbering {
-                stable: GeneratedPages::Screen,
-                map: &map,
-                mode: PageNumbers::Screen,
-                hidden: crate::reader::hidden::Hidden::none(),
-            },
-            None,
-            None,
-            7,
-            25,
-            true,
-            None,
-            None,
-            l10n,
-        );
-        assert_eq!(stale_screen.position(), "");
-        assert_eq!(stale_screen.row_values(), vec![Some("1"), Some("3"), Some("8")]);
+        // A table that fits on two pages opens in full.
+        assert_eq!(open(&toc[..5], 0, None).shown.len(), 5);
+    }
+
+    #[test]
+    fn a_hold_opens_the_entrys_panel_and_swiping_up_the_choice_about_notes() {
+        let toc = [entry("One", 1, 0), entry("Two", 1, 5)];
+        let mut c = open(&toc, 0, Some(false));
+        let p = c.entry_rect("Two").unwrap().center();
+        for g in [Gesture::Down(p), Gesture::LongPress(p), Gesture::End(p)] {
+            assert!(c.on_gesture(&g, &Theme::for_dpi(300), Instant::now()).is_none());
+        }
+        draw(&mut c);
+        let tile = |c: &Contents, k: usize| c.panel_tiles().unwrap()[k].1.center();
+        let open_tile = tile(&c, 1);
+        assert!(matches!(tap(&mut c, open_tile), Some(ContentsEvent::Position(Position(p))) if p == "Two"));
+        let leave_out = tile(&c, 0);
+        assert!(matches!(tap(&mut c, leave_out), Some(ContentsEvent::LeaveOut(_, true))));
+        assert!(c.panel.is_none());
+
+        let up = Gesture::Swipe { dir: Direction::Up, from: Point::new(200, 1200), to: Point::new(200, 700) };
+        assert!(c.on_gesture(&up, &Theme::for_dpi(300), Instant::now()).is_none());
+        assert_eq!(c.side(), Side::Left, "from the far third of the screen");
+        draw(&mut c);
+        let labels: Vec<_> = c.panel_tiles().unwrap().into_iter().map(|(label, _)| label).collect();
+        assert_eq!(labels, ["Count in progress", "Leave out"]);
+        // A book that doesn't mark its notes has nothing there.
+        let mut plain = open(&toc, 0, None);
+        plain.on_gesture(&up, &Theme::for_dpi(300), Instant::now());
+        assert!(plain.panel.is_none());
+    }
+
+    #[test]
+    fn entries_show_the_pages_the_reader_chose() {
+        let label = |page, label: &str| PageMapEntry { page, label: label.into() };
+        let map = PageMap { entries: vec![label(2, "iv"), label(7, "12"), label(7, "13"), label(20, "340")] };
+        let toc = [entry("Cover", 1, 0), entry("Preface", 1, 2), entry("Chapter 1", 1, 7)];
+        let mut c = open(&toc, 7, None);
+        assert_eq!(c.labels(), [Some("1"), Some("3"), Some("8")]);
+        // The first label on the entry's page; none before the first marker.
+        c.refresh_labels(numbering(&map, PageNumbers::Book), None);
+        assert_eq!(c.labels(), [None, Some("iv"), Some("12")]);
     }
 }

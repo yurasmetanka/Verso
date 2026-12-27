@@ -2,8 +2,9 @@
 //! out of a bar: up from the bottom one (the book menu, Library's browse
 //! panel) or down from the status bar (quick settings), and the corner where
 //! they meet curves inward, so the two read as one shape. A held book's panel
-//! touches neither bar. Its free corners are rounded; the sides on the screen
-//! edge and the bar stay square. No shadow, no outline.
+//! and one beside text on a page being read (`beside`) touch neither bar. Its
+//! free corners are rounded; the sides on the screen edge and the bar stay
+//! square. No shadow, no outline.
 //!
 //! The panel only draws its shape and says where its rows go; the screen
 //! draws the bar and the tiles. A tap outside (`contains`) closes it.
@@ -46,7 +47,8 @@ pub enum From {
     Top,
     /// The bottom bar or the reading bar.
     Bottom,
-    /// Neither: only the screen's edge, a little above the page's middle.
+    /// Neither: only the screen's edge, a little above the page's middle or
+    /// where `SidePanel::beside` puts it.
     Edge,
 }
 
@@ -78,19 +80,41 @@ impl SidePanel {
             From::Bottom => page.bottom() - h,
             From::Edge => (page.y + (page.h - h) / 2 - t.mm(1.1)).max(page.y),
         };
-        let rect = Rect::new(x, y, w, h);
+        let touches_both = h == page.h && from != From::Edge;
+        Self { touches_both, ..Self::at(side, from, Rect::new(x, y, w, h), t) }
+    }
+
+    /// A panel of `w` × `h` with its top at `y`, on no bar.
+    pub fn beside(side: Side, y: i32, w: i32, h: i32, page: Rect, t: &Theme) -> Self {
+        let place = Self::new(side, From::Edge, w, h, page, t).rect;
+        let y = y.min(page.bottom() - place.h).max(page.y);
+        Self::at(side, From::Edge, Rect { y, ..place }, t)
+    }
+
+    fn at(side: Side, from: From, rect: Rect, t: &Theme) -> Self {
+        let Rect { x, y, w, h } = rect;
         let pad = t.sizes.pad_panel;
-        // The last row sits a little nearer the bottom bar than the pad: the
-        // bar has room of its own above its buttons.
-        let below = if from == From::Bottom { t.mm(1.85) } else { pad };
+        let below = Self::pad_below(from, t);
         let content = Rect::new(x + pad, y + pad, w - 2 * pad, h - pad - below);
-        Self { side, from, rect, touches_both: h == page.h && from != From::Edge, join: t.sizes.radius_join, content }
+        Self { side, from, rect, touches_both: false, join: t.sizes.radius_join, content }
     }
 
     /// Leaves `below` under the last row instead.
     pub fn with_pad_below(mut self, below: i32) -> Self {
         self.content.h = self.rect.bottom() - below - self.content.y;
         self
+    }
+
+    /// Under the last row. It sits a little nearer the bottom bar than the
+    /// pad: the bar has room of its own above its buttons.
+    fn pad_below(from: From, t: &Theme) -> i32 {
+        if from == From::Bottom { t.mm(1.85) } else { t.sizes.pad_panel }
+    }
+
+    /// The height of a panel whose rows are exactly `heights`, a gap apart.
+    pub fn height(from: From, heights: &[i32], t: &Theme) -> i32 {
+        let gaps = (heights.len() as i32 - 1).max(0) * t.sizes.gap;
+        t.sizes.pad_panel + heights.iter().sum::<i32>() + gaps + Self::pad_below(from, t)
     }
 
     pub fn rect(&self) -> Rect {

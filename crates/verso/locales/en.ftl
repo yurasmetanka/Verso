@@ -532,13 +532,24 @@ pager-counter = { $current } of { $total }
 
 # A note, synopsis or release notes that couldn't be laid out; $error is technical.
 paged-text-error = Couldn't lay out this text: { $error }
+# The first button of the bar on Contents and Notes, when the page's number
+# isn't known. It is "Page 107" otherwise.
+book-page-back = Back
 contents-title = Contents
-contents-leave-notes-out = Leave notes out of progress
+# Over the choice between contents-count-in and contents-notes-out.
+contents-notes-label = Footnotes and endnotes
+contents-notes-out = Leave out
 contents-loading = Loading contents…
 contents-empty = This book has no table of contents
 contents-count-in = Count in progress
 contents-leave-out = Leave out of progress
-contents-page-position = p. { $label }
+contents-entry-pages =
+    { $count ->
+        [one] { $count } page
+       *[other] { $count } pages
+    }
+# How long a chapter is: "49 pages, 1 h 5 min".
+contents-entry-size = { $pages }, { $time }
 footnote-title = Note
 footnote-title-numbered = Note { $label }
 footnote-go-to = Go to note
@@ -2836,13 +2847,14 @@ notes-highlight-missing = This highlight is no longer here.
 notes-filter-all = All
 notes-filter-highlights = Highlights
 notes-filter-bookmarks = Bookmarks
-notes-import-button = Import from KOReader
+notes-import = Import
+# Over the choice between notes-filter-bookmarks, -highlights and -all.
+notes-show-label = Show
 notes-export = Export
 notes-exporting = Exporting…
 notes-exported-to = Exported to { $path }
 notes-export-error = Couldn't export: { $error }
-notes-jump-passage = Jump to passage
-notes-jump-page = Jump to page
+notes-open-page = Open page { $page }
 notes-remove = Remove
 notes-add-note = Add note
 notes-edit-note = Edit note
@@ -2853,14 +2865,24 @@ notes-koreader-path-placeholder = KOReader metadata path
 notes-write-placeholder = Write a note
 notes-locating = Locating…
 notes-unresolved = Unresolved
-notes-row-note = Note: { $note }
+notes-unresolved-count =
+    { $count ->
+        [one] { $count } note isn't found in the book
+       *[other] { $count } notes aren't found in the book
+    }
 notes-blank-page = A page without text
-notes-page-short = p. { $page }
-notes-page-with-book = p. { $screen } (book { $book })
+# A screen page with the printed book's page beside it, after "Page ".
+notes-page-and-book = { $screen } (book { $book })
+# In the panel about an entry: "Page 10, 24 December". $place is
+# reading-bar-page, notes-unresolved or notes-locating.
+notes-place-and-date = { $place }, { $date }
+# annotation-style-strikethrough where that is too long.
+notes-strike-short = Strike
 notes-no-color-highlights = No { $color } highlights
 notes-empty-highlights = No highlights yet
 notes-empty-bookmarks = No bookmarks yet
-notes-empty-all = No highlights or bookmarks yet
+notes-empty-title = No notes yet
+notes-empty-hint = Hold a word and drag to highlight. Tap the top right corner of a page to bookmark it.
 notes-loading = Loading notes…
 notes-load-error = Couldn't load highlights: { $error }
 notes-saved = Saved

@@ -1,4 +1,4 @@
-//! Touches, keys and text input on the Notes overlay.
+//! Touches, keys and text input on the Notes page and its panels.
 
 use super::*;
 
@@ -37,70 +37,46 @@ impl View {
             _ => (false, None),
         }
     }
-    /// Leaves the note editor: back to the entry's details, or (for a new
+    /// Leaves the note editor: back to where it was opened, or (for a new
     /// highlight) the caller closes the view.
     pub fn close_note(&mut self, t: &Theme) {
-        if let Mode::Note(NoteTarget::Existing(i)) = self.mode {
+        if let Mode::Note(NoteTarget::Existing(_)) = self.mode {
             self.focus_note(false, t);
-            self.detail(i);
+            self.mode = Mode::List;
         }
     }
-    /// Pages the list as a swipe would. Swipes don't page an entry's
-    /// details, so buttons don't either.
+    /// Leaves it without saving.
+    fn leave_note(&mut self, t: &Theme) -> Option<Event> {
+        self.close_note(t);
+        self.astray().then_some(Event::Close)
+    }
+    /// Pages the list as a swipe would, with no panel over it.
     pub fn on_key(&mut self, key: crate::platform::KeyAction) -> bool {
-        if self.keyboard.visible || !matches!(self.mode, Mode::List) {
+        if !self.on_list() || self.open.is_some() || !self.shell.on_key(key) {
             return false;
         }
-        let Some(page) = self.pager.on_key(key) else { return false };
-        self.list.page = page;
+        self.stay();
         true
     }
-    /// What shows pressed, picked or open: every control a touch can
-    /// hold, the filter and detail choices, and the editor's field and
-    /// keyboard. The list's contents follow from the filter, so they
-    /// aren't listed again.
-    #[allow(clippy::type_complexity)]
-    pub fn visual_state(
-        &self,
-    ) -> (
-        (
-            (bool, bool),
-            (usize, Option<usize>, bool),
-            (usize, usize, bool, bool, bool),
-            usize,
-            Option<usize>,
-            Option<Color>,
-        ),
-        (usize, Option<usize>, [bool; 10], bool, bool),
-        ((Rect, (bool, usize, bool, u8, Option<usize>)), (u8, Option<usize>)),
-    ) {
+    /// What shows pressed, picked or open: every control a touch can hold,
+    /// the filter, and the editor's field and keyboard. The list's rows
+    /// follow from the filter, so they aren't listed again.
+    pub fn visual_state(&self) -> impl PartialEq + use<> {
         let mode = match self.mode {
-            Mode::List => (0, None),
-            Mode::Detail(i) => (1, Some(i)),
-            Mode::Import => (2, None),
-            Mode::Note(_) => (3, None),
+            Mode::List => 0,
+            Mode::Import => 1,
+            Mode::Note(_) => 2,
         };
+        let open = self.open.as_ref().map(|open| (open.about, open.panel.as_ref().map(|panel| panel.visual_state())));
         (
+            (self.shell.visual_state(), self.held.filter(|_| self.press.is_down()), self.show, self.chip),
+            (open, self.confirm.as_ref().map(ConfirmDelete::visual_state)),
             (
-                (self.top.is_pressed(), self.close.is_pressed()),
-                self.list.visual_state(),
-                self.pager.visual_state(),
-                self.filter.selected,
-                self.chips.as_ref().map(|c| c.selected),
-                self.chip,
-            ),
-            (
-                self.styles.selected,
-                self.colors.as_ref().map(|c| c.selected),
                 [
-                    self.import.is_pressed(),
-                    self.export.is_pressed(),
-                    self.primary.is_pressed(),
-                    self.remove.is_pressed(),
+                    self.top.is_pressed(),
                     self.retry.is_pressed(),
-                    self.edit_note.is_pressed(),
+                    self.primary.is_pressed(),
                     self.delete_note.is_pressed(),
-                    self.adjust.is_pressed(),
                     self.save_note.is_pressed(),
                     self.cancel_note.is_pressed(),
                 ],
@@ -118,6 +94,7 @@ impl View {
         numbering: PageNumbering<'_>,
         t: &Theme,
         layout_busy: bool,
+        now: Instant,
     ) -> Option<Event> {
         if self.keyboard.visible {
             if let Some(i) = self.keyboard.on_gesture(g, t) {
@@ -125,109 +102,22 @@ impl View {
             }
             return None;
         }
+        if self.mode.is_list() {
+            return self.touch_list(g, state, numbering, t, layout_busy, now);
+        }
         if self.top.on_gesture(g) {
             return match &self.mode {
-                Mode::List => Some(Event::Close),
+                Mode::List => None,
                 Mode::Import => {
                     self.mode = Mode::List;
                     Some(Event::CancelImport)
                 }
-                Mode::Detail(_) => {
-                    // Back to the list page the entry was opened from.
-                    self.mode = Mode::List;
-                    self.pager.set(self.list.page, self.list.paging().pages());
-                    None
-                }
                 Mode::Note(NoteTarget::New(_)) => Some(Event::Close),
-                Mode::Note(NoteTarget::Existing(_)) => {
-                    self.close_note(t);
-                    None
-                }
+                Mode::Note(NoteTarget::Existing(_)) => self.leave_note(t),
             };
         }
         match &self.mode {
-            Mode::List => {
-                if state.save_error.is_some() && state.ready && self.retry.on_gesture(g) {
-                    return Some(Event::Retry);
-                }
-                if self.import.on_gesture(g) {
-                    self.mode = Mode::Import;
-                    self.preview_path = Some(self.field.value().into());
-                    return Some(Event::Preview(self.field.value().into()));
-                }
-                if self.export.on_gesture(g) {
-                    return Some(Event::Export);
-                }
-                if !self.subset && self.filter.on_gesture(g).is_some() {
-                    // A colour chip lists highlights: any other kind clears it.
-                    if self.filter.selected != 1 {
-                        self.chip = None;
-                    }
-                    self.refresh(state, numbering, None);
-                    self.show_here(state);
-                    return None;
-                }
-                if let Some(chips) = self.chips.as_mut().filter(|_| !self.subset)
-                    && let Some(i) = chips.tapped(g)
-                {
-                    let picked = Color::ALL[i];
-                    self.chip = (self.chip != Some(picked)).then_some(picked);
-                    if self.chip.is_some() {
-                        self.filter.selected = 1;
-                    }
-                    self.refresh(state, numbering, None);
-                    self.show_here(state);
-                    return None;
-                }
-                self.pager.on_gesture(g);
-                if let Gesture::Swipe { dir, .. } = g {
-                    self.pager.on_swipe(*dir);
-                }
-                self.list.page = self.pager.page;
-                if let Some(ListEvent::Tapped(i)) = self.list.on_gesture(g)
-                    && let Some(&index) = self.ids.get(i)
-                {
-                    self.detail(index);
-                }
-            }
-            &Mode::Detail(i) => {
-                if self.close.on_gesture(g) {
-                    return Some(Event::Close);
-                }
-                self.pager.on_gesture(g);
-                if self.primary.on_gesture(g) {
-                    return Some(Event::Jump(i));
-                }
-                if self.remove.on_gesture(g) {
-                    return Some(Event::Remove(i));
-                }
-                if self.edit_note.on_gesture(g) {
-                    self.edit_note(NoteTarget::Existing(i), state, t);
-                }
-                let noted = state.collection.records.get(i).is_some_and(|a| a.note.is_some());
-                let highlight = state.collection.records.get(i).is_some_and(|a| a.kind == Kind::Highlight);
-                if highlight && state.can_adjust(i, layout_busy) && self.adjust.on_gesture(g) {
-                    return Some(Event::Adjust(i));
-                }
-                if noted && self.delete_note.on_gesture(g) {
-                    return Some(Event::DeleteNote(i));
-                }
-                if let Some(a) =
-                    state.collection.records.get(i).filter(|a| a.kind == Kind::Highlight && state.can_save())
-                {
-                    // As drawn: tapping the current choice changes nothing.
-                    self.styles.selected = Style::ALL.iter().position(|&s| s == a.style).unwrap_or(0);
-                    if let Some(row) = &mut self.colors {
-                        row.selected = Color::ALL.iter().position(|&c| c == a.color).unwrap_or(0);
-                    }
-                    if let Some(s) = self.styles.on_gesture(g) {
-                        return Some(Event::Style(i, Style::ALL[s], a.color));
-                    }
-                    if let Some(c) = self.colors.as_mut().and_then(|row| row.on_gesture(g)) {
-                        return Some(Event::Style(i, a.style, Color::ALL[c]));
-                    }
-                }
-            }
+            Mode::List => {}
             Mode::Import => {
                 if self.field.on_gesture(g) {
                     self.field.focused = true;
@@ -254,17 +144,181 @@ impl View {
                 if self.save_note.on_gesture(g) {
                     return Some(Event::SaveNote(target, self.note.value().into()));
                 }
+                if self.can_delete
+                    && self.delete_note.on_gesture(g)
+                    && let NoteTarget::Existing(i) = target
+                {
+                    return Some(Event::DeleteNote(i));
+                }
                 if self.cancel_note.on_gesture(g) {
                     return match target {
                         NoteTarget::New(_) => Some(Event::Close),
-                        NoteTarget::Existing(_) => {
-                            self.close_note(t);
-                            None
-                        }
+                        NoteTarget::Existing(_) => self.leave_note(t),
                     };
                 }
             }
         }
         None
+    }
+
+    fn touch_list(
+        &mut self,
+        g: &Gesture,
+        state: &State,
+        numbering: PageNumbering<'_>,
+        t: &Theme,
+        layout_busy: bool,
+        now: Instant,
+    ) -> Option<Event> {
+        if let Some(confirm) = &mut self.confirm {
+            let index = confirm.target;
+            let remove = confirm.on_gesture(g)?;
+            self.confirm = None;
+            return remove.then_some(Event::Remove(index));
+        }
+        if let Some(open) = &mut self.open {
+            // Until its first draw it is nowhere to touch.
+            let about = open.about;
+            let panel = open.panel.as_mut()?;
+            return match self.shell.touch_panel(panel, g, now) {
+                PanelTouch::Tapped(tap) => self.act(tap, about, state, numbering, t, layout_busy),
+                PanelTouch::Shell(event) => self.shell_event(event),
+                PanelTouch::Close if self.over_page.is_some() => Some(Event::Close),
+                PanelTouch::Close => {
+                    self.open = None;
+                    None
+                }
+                PanelTouch::None => None,
+            };
+        }
+        if let Some(event) = self.shell.on_gesture(g, t, now) {
+            (self.press, self.held) = Default::default();
+            return self.shell_event(event);
+        }
+        if matches!(self.message.what, What::Retry(_))
+            && self.retry.on_gesture(g) == Some(PressEvent::Tap)
+            && !state.pending
+        {
+            return Some(Event::Retry);
+        }
+        self.touch_rows(g);
+        None
+    }
+
+    fn shell_event(&mut self, event: ShellEvent) -> Option<Event> {
+        match event {
+            ShellEvent::Go(place) => return Some(Event::Go(place)),
+            ShellEvent::QuickSettings => return Some(Event::QuickSettings),
+            ShellEvent::Panel => self.open_panel(About::List),
+            ShellEvent::Turned => self.stay(),
+        }
+        None
+    }
+
+    /// A tap or a hold on an entry opens its panel.
+    fn touch_rows(&mut self, g: &Gesture) {
+        let page = self.shell.header.page;
+        let Some(laid) = &self.laid else { return };
+        if let Gesture::Down(p) = g {
+            self.held = laid.row_at(page, *p);
+        }
+        let Some(row) = self.held else { return };
+        let Some(area) = laid.row_rect(page, row) else { return };
+        if let Some(PressEvent::Tap | PressEvent::LongPress) = self.press.on_gesture(g, area)
+            && let Some(row) = self.rows.get(row)
+        {
+            self.open_panel(About::Entry(row.index));
+        }
+    }
+
+    fn open_panel(&mut self, about: About) {
+        (self.press, self.held) = Default::default();
+        self.stay();
+        self.shell.panel_opened();
+        self.open = Some(panel::Open::new(about));
+    }
+
+    /// A tap on tile `tap` of the open panel.
+    fn act(
+        &mut self,
+        tap: Tap,
+        about: About,
+        state: &State,
+        numbering: PageNumbering<'_>,
+        t: &Theme,
+        layout_busy: bool,
+    ) -> Option<Event> {
+        let index = match about {
+            About::Entry(index) => index,
+            About::List => {
+                match tap {
+                    Tap::Show(show) => {
+                        self.show = show;
+                        // A colour lists highlights: any other kind clears it.
+                        self.chip = self.chip.filter(|_| show == Show::Highlights);
+                    }
+                    Tap::Color(color) => {
+                        self.chip = (self.chip != Some(color)).then_some(color);
+                        if self.chip.is_some() {
+                            self.show = Show::Highlights;
+                        }
+                    }
+                    Tap::Export => {
+                        if !state.can_export() {
+                            return None;
+                        }
+                        self.open = None;
+                        return Some(Event::Export);
+                    }
+                    Tap::Import => {
+                        if !state.can_import() {
+                            return Some(Event::NotReady);
+                        }
+                        self.open = None;
+                        self.mode = Mode::Import;
+                        self.preview_path = Some(self.field.value().into());
+                        return Some(Event::Preview(self.field.value().into()));
+                    }
+                    _ => return None,
+                }
+                self.anchor = Anchor::Here;
+                self.refresh(state, numbering);
+                return None;
+            }
+        };
+        let a = state.collection.records.get(index)?;
+        let lost = !state.checking() && state.pages_of(index).is_none();
+        match tap {
+            Tap::Remove if !state.can_save() => Some(Event::NotReady),
+            Tap::Remove if a.kind == Kind::Bookmark && a.note.is_some() => {
+                self.confirm = Some(ConfirmDelete::with_action(
+                    t,
+                    self.screen,
+                    index,
+                    self.l10n.t("bookmark-remove-title"),
+                    self.l10n.t("bookmark-remove-one-message").into_owned(),
+                    self.l10n.t("bookmark-remove-action"),
+                    Icon::Trash,
+                    self.l10n,
+                ));
+                None
+            }
+            Tap::Remove => Some(Event::Remove(index)),
+            Tap::Adjust if state.can_adjust(index, layout_busy) => Some(Event::Adjust(index)),
+            Tap::Open if state.pages_of(index).is_some() => Some(Event::Jump(index)),
+            Tap::Adjust | Tap::Open if lost => None,
+            Tap::Adjust | Tap::Open => Some(Event::NotReady),
+            Tap::EditNote if !state.ready => Some(Event::NotReady),
+            Tap::EditNote => {
+                self.edit_note(NoteTarget::Existing(index), state, t);
+                None
+            }
+            Tap::Style(style) if style == a.style => None,
+            Tap::Color(color) if color == a.color => None,
+            Tap::Style(_) | Tap::Color(_) if !state.can_save() => Some(Event::NotReady),
+            Tap::Style(style) => Some(Event::Style(index, style, a.color)),
+            Tap::Color(color) => Some(Event::Style(index, a.style, color)),
+            Tap::Show(_) | Tap::Export | Tap::Import => None,
+        }
     }
 }

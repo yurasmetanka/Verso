@@ -185,32 +185,32 @@ fn reopen_fast_path_first_page_is_not_converted_twice() {
 }
 
 #[test]
-fn contents_toggle_appears_only_with_marked_notes() {
+fn contents_offers_the_choice_about_notes_only_where_they_are_marked() {
     let name = "hidden-contents-visibility";
     remove_store(name);
     let mut r = open_reader(name, with_bars(false, true));
     let t = Theme::for_dpi(300);
 
-    // Without marked non-linear flows, Contents has no toggle.
+    // Without marked non-linear flows, Contents has no such panel.
     test_cx(&t, |cx| {
         r.receive(
             Reply::TextMap { generation: 1, map: Arc::new(TextMap { length: 10_000, ..Default::default() }) },
             cx,
         );
     });
-    r.open_contents(&t);
+    r.open_contents(&t, Instant::now());
     match &r.overlay {
-        Overlay::Contents(c) => assert!(!c.has_hide_notes()),
+        Overlay::Contents(c) => assert!(!c.shell().header.menu),
         _ => panic!("expected Contents overlay"),
     }
 
-    // With marked non-linear flows, Contents shows the toggle.
+    // With marked non-linear flows, it has.
     test_cx(&t, |cx| {
         r.receive(Reply::TextMap { generation: 1, map: notes_text_map() }, cx);
     });
-    r.open_contents(&t);
+    r.open_contents(&t, Instant::now());
     match &r.overlay {
-        Overlay::Contents(c) => assert!(c.has_hide_notes()),
+        Overlay::Contents(c) => assert!(c.shell().header.menu),
         _ => panic!("expected Contents overlay"),
     }
     drop(r);
@@ -245,16 +245,14 @@ fn toggling_in_contents_changes_percentage_and_saves_per_book_value() {
     );
 
     // Toggling on in Contents recounts immediately and marks save_pending.
-    r.open_contents(&t);
-    let toggle_pos = match &r.overlay {
-        Overlay::Contents(c) => c.hide_notes_rect().expect("toggle rect").center(),
-        _ => panic!("expected Contents overlay"),
-    };
+    r.open_contents(&t, Instant::now());
+    let title = crate::geom::Point::new(t.sizes.margin_page * 2, t.mm(8.0));
+    tap_at(&mut r, &t, title);
+    draw_reader(&mut r, &t);
+    let tiles = open_contents(&r).panel_tiles().expect("the choice about notes");
+    let [count_in, leave_out] = [0, 1].map(|k: usize| tiles[k].1.center());
     r.save_pending = false;
-    test_cx(&t, |cx| {
-        r.on_gesture(Gesture::Down(toggle_pos), cx);
-        r.on_gesture(Gesture::Tap(toggle_pos), cx);
-    });
+    tap_at(&mut r, &t, leave_out);
     assert!(r.save_pending);
     let d = bar_data(
         &r.toc,
@@ -275,10 +273,7 @@ fn toggling_in_contents_changes_percentage_and_saves_per_book_value() {
     assert_eq!((saved.hide_notes, saved.progress, saved.raw_progress), (Some(true), 5_000, Some(4_000)));
 
     // Toggling off restores raw progress and saves Some(false).
-    test_cx(&t, |cx| {
-        r.on_gesture(Gesture::Down(toggle_pos), cx);
-        r.on_gesture(Gesture::Tap(toggle_pos), cx);
-    });
+    tap_at(&mut r, &t, count_in);
     let d = bar_data(
         &r.toc,
         &r.metadata,
@@ -538,16 +533,15 @@ fn contents_the_way_back_and_the_koreader_card_show_main_page_numbers() {
         |title: &str, page| TocEntry { title: title.into(), level: 1, page, position: Position(title.into()), y: None };
     r.toc = vec![entry("One", 0), entry("Notes", 1), entry("Two", 3)].into();
     place(&mut r, 4);
-    r.open_contents(&t);
+    r.open_contents(&t, Instant::now());
     let contents = |r: &Reader| match &r.overlay {
-        Overlay::Contents(c) => (c.labels().to_vec(), c.position().to_owned()),
+        Overlay::Contents(c) => (c.labels().into_iter().flatten().collect::<Vec<_>>().join(" "), r.way_back()),
         _ => panic!("Contents closed"),
     };
-    let label = |s: &str| Some(s.to_owned());
-    assert_eq!(contents(&r), (vec![label("1"), label("[1]"), label("2")], "p. 3 / 4".into()));
+    assert_eq!(contents(&r), ("1 [1] 2".into(), Some("3".into())));
     // Counting the notes again renumbers the open Contents.
     r.set_hide_notes(false);
-    assert_eq!(contents(&r), (vec![label("1"), label("2"), label("4")], "p. 5 / 8".into()));
+    assert_eq!(contents(&r), ("1 2 4".into(), Some("5".into())));
     r.set_hide_notes(true);
     r.overlay = Overlay::None;
 
@@ -756,7 +750,7 @@ fn open_contents(r: &Reader) -> &crate::screens::contents::Contents {
     }
 }
 
-/// Long-presses the Contents entry `title` and chooses the menu's one item,
+/// Holds the Contents entry `title` and taps the first tile of its panel,
 /// which must read `item`.
 fn choose_on_entry(r: &mut Reader, t: &Theme, title: &str, item: &str) {
     let p = open_contents(r).entry_rect(title).expect("on this page").center();
@@ -765,43 +759,45 @@ fn choose_on_entry(r: &mut Reader, t: &Theme, title: &str, item: &str) {
             r.on_gesture(g, cx);
         }
     });
-    let items = open_contents(r).popup_items(t);
-    let [(label, rect)] = &items[..] else { panic!("one item, not {items:?}") };
+    draw_reader(r, t);
+    let tiles = open_contents(r).panel_tiles().expect("its panel");
+    let (label, rect) = tiles[0];
     assert_eq!(label, item);
     tap_at(r, t, rect.center());
-    assert!(!open_contents(r).has_popup());
+    assert!(open_contents(r).panel_tiles().is_none(), "the panel closes");
 }
 
 #[test]
-fn the_contents_menu_leaves_an_entry_out_and_counts_it_in_again_except_in_pdfs() {
+fn the_contents_panel_leaves_an_entry_out_and_counts_it_in_again_except_in_pdfs() {
     let name = "hidden-sections-menu";
     let t = Theme::for_dpi(150);
     let mut r = sections_reader(name, BookState::default());
-    r.open_contents(&t);
+    r.open_contents(&t, Instant::now());
     choose_on_entry(&mut r, &t, "appendix", "Leave out of progress");
     assert_eq!(counts(&r), (50, "5 / 8".into(), Some(4_000)));
     assert!(open_contents(&r).dimmed("appendix") && !open_contents(&r).dimmed("two"));
     // Reopened, the mark comes from the book's list.
-    r.open_contents(&t);
+    r.open_contents(&t, Instant::now());
     assert!(open_contents(&r).dimmed("appendix"));
     choose_on_entry(&mut r, &t, "appendix", "Count in progress");
     assert_eq!(counts(&r), (40, "5 / 10".into(), Some(6_000)));
     assert!(!open_contents(&r).dimmed("appendix"));
 
-    // A PDF's Contents offers no menu, and a PDF counts every page.
+    // In a PDF an entry can only be opened, and every page counts.
     assert!(r.set_section_hidden(&section("appendix"), true));
     r.pdf = Some(Default::default());
     r.rebuild_hidden();
     assert_eq!(r.bars.hidden.label(4, 10), "5 / 10");
     assert_eq!(r.hidden_sections, [section("appendix")], "kept for the book");
-    r.open_contents(&t);
+    r.open_contents(&t, Instant::now());
     let p = open_contents(&r).entry_rect("appendix").unwrap().center();
     test_cx(&t, |cx| {
         for g in [Gesture::Down(p), Gesture::LongPress(p), Gesture::End(p)] {
             r.on_gesture(g, cx);
         }
     });
-    assert!(!open_contents(&r).has_popup());
+    let tiles = open_contents(&r).panel_tiles().unwrap();
+    assert_eq!(tiles.iter().map(|tile| tile.0).collect::<Vec<_>>(), ["Open"]);
     drop(r);
     remove_store(name);
 }

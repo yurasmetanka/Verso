@@ -3,6 +3,10 @@
 use super::*;
 
 impl State {
+    /// True when an import can start.
+    pub fn can_import(&self) -> bool {
+        self.ready && !self.pending && !self.resolving
+    }
     /// True when there is something to export and no export is running.
     /// Never while a resolution runs: the entries' pages and reading order
     /// are known only after it.
@@ -73,7 +77,7 @@ impl State {
         }
     }
     pub fn start_import(&mut self, path: PathBuf) {
-        if !self.ready || self.pending || self.resolving {
+        if !self.can_import() {
             return;
         }
         self.import_id += 1;

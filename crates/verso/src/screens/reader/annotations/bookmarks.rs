@@ -65,8 +65,8 @@ impl State {
         Ok(Toggle::Removed)
     }
     /// Removes saved entries without a new resolution, keeping the resolved
-    /// table in step: later indices shift down. Only for entries that are
-    /// never painted (page bookmarks), so cached pages stay valid.
+    /// tables in step: later indices shift down. Cached pages stay valid only
+    /// for entries that are never painted (page bookmarks).
     pub(super) fn remove_resolved(&mut self, indices: &[usize]) {
         let mut indices = indices.to_vec();
         indices.sort_unstable_by(|a, b| b.cmp(a));
@@ -74,10 +74,12 @@ impl State {
         for i in indices {
             let id = self.collection.records[i].id.clone();
             self.collection.remove(&id);
-            self.resolved.retain(|e| e.index != i);
-            for e in &mut self.resolved {
-                if e.index > i {
-                    e.index -= 1;
+            for places in [&mut self.resolved, &mut self.before] {
+                places.retain(|e| e.index != i);
+                for e in places {
+                    if e.index > i {
+                        e.index -= 1;
+                    }
                 }
             }
         }

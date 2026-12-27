@@ -149,12 +149,12 @@ impl Reader {
             reader::tap_zone(r.screen, p, r.settings.tap_zones, r.bookmark_corner(cx.theme), r.is_rtl())
                 == Zone::Bookmark
         };
-        let highlights = page_tap.map(|p| self.highlights_at(p)).unwrap_or_default();
+        let on_highlight = page_tap.is_some_and(|p| !self.highlights_at(p).is_empty());
         // Links act at once; anything else a tap on a word does waits.
         if let Some(p) = page_tap
             && (corner(self, p)
                 || self.link_at(p, 0).is_none()
-                    && (!highlights.is_empty() || self.link_at(p, cx.theme.mm(NEAR_LINK_MM)).is_none()))
+                    && (on_highlight || self.link_at(p, cx.theme.mm(NEAR_LINK_MM)).is_none()))
             && self.wait_for_second_tap(p, cx)
         {
             return Action::None;
@@ -178,13 +178,7 @@ impl Reader {
             return Action::None;
         }
         if let Some(p) = page_tap {
-            if !highlights.is_empty() {
-                let single = (highlights.len() == 1).then_some(highlights[0]);
-                self.open_highlights(Some(highlights), cx);
-                if let (Some(i), Overlay::Highlights(view)) = (single, &mut self.overlay) {
-                    view.detail(i);
-                }
-                cx.redraw();
+            if self.tap_highlight(p, cx) {
                 return Action::None;
             }
             if self.follow_link(p, cx.theme.mm(NEAR_LINK_MM)) {
@@ -405,12 +399,17 @@ impl Reader {
             Overlay::Highlights(view) => {
                 let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
                 let before = view.visual_state();
-                let event = view.gesture(&g, &self.annotations, numbering, cx.theme, self.layout.busy());
+                let event = view.gesture(&g, &self.annotations, numbering, cx.theme, self.layout.busy(), cx.now);
+                self.menu_side = Some(view.side());
                 if event.is_some() || view.visual_state() != before {
                     cx.redraw();
                 }
                 if let Some(event) = event {
+                    let drawer = matches!(event, annotations::Event::QuickSettings);
                     self.annotation_event(event, cx);
+                    if drawer {
+                        return Action::OpenTopDrawer;
+                    }
                 }
             }
             Overlay::Search(view) => {
@@ -435,10 +434,16 @@ impl Reader {
                 match event {
                     Some(MenuEvent::Library) => return self.leave_book(Leave::Library, cx),
                     Some(MenuEvent::Close) => self.overlay = Overlay::None,
-                    Some(MenuEvent::Contents) => self.open_contents(cx.theme),
+                    Some(MenuEvent::Contents) => {
+                        (self.kept_contents, self.kept_notes) = (None, None);
+                        self.open_contents(cx.theme, cx.now);
+                    }
                     Some(MenuEvent::Search) => self.open_search(None, cx),
                     Some(MenuEvent::Bookmark) => self.toggle_bookmark(false, true, cx),
-                    Some(MenuEvent::Notes) => self.open_highlights(None, cx),
+                    Some(MenuEvent::Notes) => {
+                        (self.kept_contents, self.kept_notes) = (None, None);
+                        self.open_highlights(None, cx);
+                    }
                     Some(MenuEvent::Text) if self.pdf.is_some() => self.page_view(cx.theme),
                     Some(MenuEvent::Text) => self.text(cx.theme),
                     Some(MenuEvent::Layout) => self.open_layout(cx.theme, cx.l10n),
@@ -603,7 +608,7 @@ impl Reader {
                 if let Some(remove) = remove {
                     let from_menu = confirm.target;
                     if from_menu {
-                        self.menu(self.menu_side, cx);
+                        self.menu(self.last_side(), cx);
                     } else {
                         self.overlay = Overlay::None;
                     }
@@ -653,18 +658,23 @@ impl Reader {
             }
             Overlay::Contents(contents) => {
                 let before = contents.visual_state();
-                let event = contents.on_gesture(&g, cx.theme);
+                let event = contents.on_gesture(&g, cx.theme, cx.now);
+                self.menu_side = Some(contents.side());
                 if event.is_some() || contents.visual_state() != before {
                     cx.redraw();
                 }
                 match event {
-                    Some(ContentsEvent::Close) => self.menu(self.menu_side, cx),
+                    Some(ContentsEvent::Go(place)) => self.go_to_place(place, cx),
+                    Some(ContentsEvent::QuickSettings) => return Action::OpenTopDrawer,
                     Some(ContentsEvent::Position(position)) => {
                         self.overlay = Overlay::None;
                         self.jump_away(None, position, cx);
                     }
                     Some(ContentsEvent::HideNotes(on)) => {
                         self.set_hide_notes(on);
+                        if let Overlay::Contents(contents) = &mut self.overlay {
+                            contents.set_hide_notes(on);
+                        }
                     }
                     Some(ContentsEvent::LeaveOut(section, hide)) => {
                         if self.set_section_hidden(&section, hide)
@@ -742,18 +752,6 @@ impl Reader {
             }
         }
         Action::None
-    }
-    /// The highlights drawn under `p` on the page shown.
-    fn highlights_at(&self, p: crate::geom::Point) -> Vec<usize> {
-        let page = self.shown.as_ref().filter(|page| self.annotations.paints_current(page.annotation_revision));
-        page.map(|page| {
-            page.annotations
-                .iter()
-                .filter(|(_, rects)| rects.iter().any(|r| r.contains(p)))
-                .filter_map(|(number, _)| self.annotations.highlight(*number))
-                .collect()
-        })
-        .unwrap_or_default()
     }
     /// The footer's hit area: the whole band below the text, full width,
     /// when it holds the bottom bar or the progress line (the bar alone is
