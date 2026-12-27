@@ -1,7 +1,8 @@
 //! The widget gallery (the Phase 3 milestone): every widget, working, on three
-//! pages, then the redesign's shared parts on pages of their own (`parts`). Page 1 follows the design mockups; page 2 has the stepper,
-//! a settings-style list and the sheet; page 3 has the cover grid and its
-//! long-press menu. The Phase 2 engine spike opens from page 1.
+//! pages. Page 1 follows the design mockups; page 2 has the stepper, a
+//! settings-style list and the sheet; page 3 has the cover grid and its
+//! long-press menu. The Phase 2 engine spike opens from page 1. The redesign's
+//! shared parts follow on pages of their own (`parts`).
 
 mod parts;
 
