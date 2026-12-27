@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reading statistics: the Finished sheet's reading-time line and Book
 Details' Reading stats block (portrait, PW6 and a 6" screen), then Home's
-Reading stats card and the Reading Stats tabs over a seeded year and a half
+Stats button and the Reading Stats tabs over a seeded year and a half
 of sessions, in portrait and landscape: Overview (Week and Year), Calendar
 (November 2026, six rows, with a day's sessions: its sheet in portrait, the
 panel in landscape) and Books (the list and a Book Stats sheet).
