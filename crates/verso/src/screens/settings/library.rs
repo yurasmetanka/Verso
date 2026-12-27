@@ -13,7 +13,6 @@ use crate::platform::Waker;
 use crate::screens::books::ConfirmDelete;
 use crate::screens::folder_choice::{FolderChoice, chosen_folders};
 use crate::screens::folders::FolderPicker;
-use crate::screens::format;
 use crate::screens::stats::{reset_ended, start_reset};
 use crate::screens::{Action, EventCx, RelayoutState, Screen};
 use crate::store::{FolderPreview, ProgressStyle, Settings, Store};
@@ -214,29 +213,18 @@ impl Page for LibraryPage {
     }
 }
 
-/// "Recent books · reading stats", one of them, or "Continue reading only".
+/// "Recent books · reading stats", one of them, or "Current book only".
 pub(super) fn home_summary(s: &Settings, l10n: L10n) -> String {
     let parts = [
         s.home_recent_books.then(|| l10n.t("home-recent-books-summary").into_owned()),
         s.home_reading_stats.then(|| l10n.t("home-reading-stats-summary").into_owned()),
     ];
     let joined = join(&parts);
-    if joined.is_empty() { l10n.t("home-continue-only").into_owned() } else { joined }
+    if joined.is_empty() { l10n.t("home-current-only").into_owned() } else { joined }
 }
 
-/// The slots the Continue reading card shows, in reading order: the row
-/// that opens its page and search results.
-pub(super) fn home_card_summary(s: &Settings, l10n: L10n) -> String {
-    let items = std::iter::once(s.home_card.under_author)
-        .chain(s.home_card.rows.into_iter().flatten())
-        .flatten()
-        .map(|i| format::home_item_label(i, l10n).into_owned())
-        .collect::<Vec<_>>();
-    if items.is_empty() { l10n.t("layout-picker-nothing").into_owned() } else { items.join(" · ") }
-}
-
-/// Settings → Library → Home: what Home shows alongside Continue reading and
-/// the Library card. `Books` picks changes up when Settings closes.
+/// Settings → Library → Home: what Home shows besides the current book,
+/// and the Stats button's label. `Books` picks changes up when Settings closes.
 pub(super) struct HomePage {
     env: Env,
     /// "Reset all reading stats?"
@@ -265,18 +253,9 @@ impl Page for HomePage {
                     .note(l10n.t("home-recent-books-note"))
                     .keywords(l10n.keywords("home-kw-recent")),
                 Row::switch("home_reading_stats", l10n.t("home-reading-stats"), s.home_reading_stats)
-                    .note(l10n.t("home-reading-stats-note"))
+                    .note(l10n.t("home-stats-button-note"))
                     .keywords(l10n.keywords("home-kw-stats")),
             ]),
-            Section::labelled(
-                l10n.t("home-continue-reading"),
-                vec![
-                    Row::link("home_card", PageId::HomeCard.title(l10n))
-                        .value(PageId::HomeCard.summary(&self.env.store))
-                        .keywords(l10n.keywords("settings-kw-home-card"))
-                        .opens(PageId::HomeCard),
-                ],
-            ),
             Section::new(vec![
                 Row::button("reset_stats", l10n.t("library-reset-stats"), ButtonKind::Secondary)
                     .note(l10n.t("library-reset-stats-note"))
@@ -294,9 +273,6 @@ impl Page for HomePage {
             }
             ("home_reading_stats", RowEvent::Switch(on)) => {
                 save(store, cx, "settings-what-home", |s| s.home_reading_stats = on);
-            }
-            ("home_card", RowEvent::Tap) => {
-                return Action::Push(PageId::HomeCard.open(cx.theme, cx.screen, &self.env));
             }
             ("reset_stats", RowEvent::Tap) if self.resetting.is_none() => {
                 self.confirm_reset = Some(ConfirmDelete::with_action(

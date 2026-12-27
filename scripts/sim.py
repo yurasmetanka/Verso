@@ -6,7 +6,7 @@ data folder, so captures never touch real state:
     import sim
     out = sim.out_dir('home')
     data = sim.state(out / 'state/home', books, {'orientation': 'landscape'})
-    sim.run(out / 'home.png', sim.tap(sim.library_card_center((1696, 1272), 300)), data, books)
+    sim.run(out / 'home.png', sim.tap(sim.library_button_center((1696, 1272), 300)), data, books)
 
 Taps are worked out from the theme's millimetre sizes (`ui/theme.rs`), so a
 scene plays on every screen. When a layout changes, fix the position here
@@ -42,13 +42,14 @@ import threading
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSO = ROOT / 'target/debug/verso'
+VERSO = Path(os.environ.get('SIM_VERSO') or ROOT / 'target/debug/verso')
 FIXTURES = ROOT / 'crates/verso/tests/fixtures'
 
 # The simulator's `--device` presets: portrait width, height and dpi.
 DEVICES = {
     'basic-167': (600, 800, 167),
     'basic-300': (1072, 1448, 300),
+    'pw5': (1236, 1648, 300),
     'pw6': (1272, 1696, 300),
     'colorsoft': (1264, 1680, 300),
     'scribe': (1860, 2480, 300),
@@ -90,8 +91,8 @@ class Screen:
                 'rotate': self.tap(trim - gap - size, y), 'trim': self.tap(trim, y), 'close': self.tap(close, y)}
 
     def open_book(self):
-        """Home's Library card, then the first book in the grid."""
-        return [*tap(library_card_center(self.size, self.dpi)), *self.tap(self.mm(5) + self.mm(9), self.mm(42))]
+        """The bottom bar's Library, then the first book in the grid."""
+        return [*tap(library_button_center(self.size, self.dpi)), *self.tap(self.mm(5) + self.mm(9), self.mm(42))]
 
     def menu_button(self, index):
         """Reader Menu's 2+2 joined bottom row: 0=Contents, 1=Notes, 2=Aa, 3=Layout."""
@@ -241,19 +242,32 @@ def hold(point):
 
 # Positions on Home and in Library, by screen size (w, h) and dpi.
 
-def library_card_center(size, dpi):
-    """Home's Library card, the left of the two bottom cards."""
+NAV_BAR_MM = 13.9
+
+def nav_button_center(size, dpi, index):
+    """A button of the bottom bar on Home, Library and Stats, by `NAV`."""
     w, h = size
-    margin, target = mm(5.0, dpi), mm(9.0, dpi)
-    card_h = max(target, min(mm(13.2, dpi), h // 8))
-    card_w = (w - 2 * margin - mm(3.0, dpi)) // 2
-    return margin + card_w // 2, h - margin - card_h // 2
+    side, gap = mm(2.2, dpi), mm(1.0, dpi)
+    button_w = (w - 2 * side - 3 * gap) / 4
+    return side + index * (button_w + gap) + button_w / 2, h - mm(NAV_BAR_MM, dpi) / 2
 
 
-def stats_card_center(size, dpi):
-    """Home's Reading stats card, beside the Library card."""
-    x, y = library_card_center(size, dpi)
-    return size[0] - x, y
+def library_button_center(size, dpi):
+    return nav_button_center(size, dpi, 1)
+
+
+def search_button_center(size, dpi):
+    return nav_button_center(size, dpi, 2)
+
+
+def stats_button_center(size, dpi):
+    return nav_button_center(size, dpi, 3)
+
+
+def home_row_center(size, dpi, index):
+    """A row under Home's large book, upright."""
+    top = mm(4.0, dpi) + mm(3.45, dpi) + mm(38.6, dpi) + mm(4.05, dpi)
+    return size[0] / 2, top + index * mm(17.95, dpi) + mm(17.95, dpi) / 2
 
 
 def grid_cell_center(size, dpi, col, row, search=False):
@@ -270,7 +284,8 @@ def grid_cell_center(size, dpi, col, row, search=False):
     else:
         grid_top = top_bar + mm(2.2, dpi) + mm(11.0, dpi) + mm(2.9, dpi)
     cell_w = (w - 2 * margin - gap_x * (cols - 1)) // cols
-    cell_h = (max(target, h - margin - grid_top) - gap_y * (rows - 1)) // rows
+    bottom = margin if search else mm(NAV_BAR_MM, dpi) + mm(2.0, dpi)
+    cell_h = (max(target, h - bottom - grid_top) - gap_y * (rows - 1)) // rows
     return margin + col * (cell_w + gap_x) + cell_w // 2, grid_top + row * (cell_h + gap_y) + cell_h // 2
 
 
@@ -287,14 +302,14 @@ def _exit_cx(w, dpi):
 
 
 def settings_button_center(size, dpi):
+    """In Library's top bar; see `open_settings`."""
     exit_cx, exit_step = _exit_cx(size[0], dpi)
     return exit_cx - exit_step, mm(13.0, dpi) // 2
 
 
-def search_button_center(size, dpi):
-    exit_cx, exit_step = _exit_cx(size[0], dpi)
-    group_step = mm(10.0 if size[0] < mm(100.0, dpi) else 12.2, dpi)
-    return exit_cx - exit_step - mm(9.0, dpi) - group_step - mm(9.0, dpi), mm(13.0, dpi) // 2
+def open_settings(size, dpi):
+    """From Home: Library, then its Settings icon."""
+    return [*tap(library_button_center(size, dpi)), *tap(settings_button_center(size, dpi))]
 
 
 def settings_row_center(size, dpi, index):

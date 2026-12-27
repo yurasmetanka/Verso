@@ -22,7 +22,7 @@ pub const SMALL_HEIGHT: u32 = HEIGHT / 2;
 const VERSION: u8 = 1;
 const CACHE_LIMIT: u64 = 1024 * 1024;
 const HERO_CACHE_LIMIT: u64 = 4 * 1024 * 1024;
-/// Hero covers kept for the active Continue reading book (e.g. portrait and
+/// Hero covers kept for Home's large book (e.g. portrait and
 /// landscape). Switching books drops the previous book's files.
 const HERO_KEEP: usize = 2;
 /// Tile thumbnails kept per book: the browsing grid cover sizes the library
@@ -219,7 +219,7 @@ pub fn load_tile(store: &Store, key: &str, width: u32, height: u32) -> Result<Op
 pub fn tile_size(size: (u32, u32)) -> bool {
     (size.0 > SMALL_WIDTH || size.1 > SMALL_HEIGHT) && size != (WIDTH, HEIGHT) && size.0 <= 4096 && size.1 <= 4096
 }
-/// Whether a Continue reading slot exceeds the standard `288 × 432` thumbnail
+/// Whether Home's large cover exceeds the standard `288 × 432` thumbnail
 /// and benefits from a full-resolution hero cover.
 pub fn needs_hero(width: u32, height: u32) -> bool {
     (width > WIDTH || height > HEIGHT) && width > 0 && height > 0 && width <= 4096 && height <= 4096
@@ -1870,7 +1870,7 @@ mod tests {
         let count_a = std::fs::read_dir(store.hero_cover_dir())?.count();
         assert_eq!(count_a, HERO_KEEP);
 
-        // Switching to a different Continue reading book drops the previous book's hero files.
+        // Switching to a different large book drops the previous book's hero files.
         assert!(generate_hero(&book_b, &store, 500, 750, false)?);
         assert!(load_hero(&store, &key_a, 600, 900)?.is_none());
         assert!(load_hero(&store, &key_b, 500, 750)?.is_some());

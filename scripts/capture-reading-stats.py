@@ -89,29 +89,33 @@ def seed_history(state, book_id):
 
 def span_center(s, index):
     """The Overview's Week / Month / Year / All-time selector."""
-    compact = s.w < s.mm(100) or s.h < s.mm(100)
-    tabs_y = s.mm(13) + s.mm(2.0 if compact else 2.6)
-    y = tabs_y + s.mm(7.8 if compact else 8.5) + s.mm(1.8 if compact else 2.6)
+    _, _, y, _, compact = body(s)
     width = s.w - 2 * s.mm(5)
     if s.w > s.h:
         width = width * (53 if compact else 47) // 100
     return s.mm(5) + width * (2 * index + 1) // 8, y + s.mm(7.2 if compact else 7.8) // 2
 
 
+def beside_back(s):
+    return s.w > s.h or s.w < s.mm(100)
+
+
 def body(s):
     """Reading Stats' tabs and the area under them: (tabs y, tabs h, body y,
-    body bottom), and whether the screen is a 6" one."""
+    body bottom), and whether the screen is a 6" one. There and in landscape
+    the tabs are beside Back; else under the title."""
     compact = s.w < s.mm(100) or s.h < s.mm(100)
-    tabs_y = s.mm(13) + s.mm(2.0 if compact else 2.6)
+    tabs_y = s.mm(1.2) if beside_back(s) else s.mm(13) + s.mm(2.6)
     tabs_h = s.mm(7.8 if compact else 8.5)
     body_y = tabs_y + tabs_h + s.mm(1.8 if compact else 2.6)
-    return tabs_y, tabs_h, body_y, s.h - s.mm(3.2), compact
+    return tabs_y, tabs_h, body_y, s.h - s.mm(sim.NAV_BAR_MM) - s.mm(2.0), compact
 
 
 def tab_center(s, index):
     """Overview, Calendar or Books."""
     tabs_y, tabs_h, _, _, _ = body(s)
-    return s.mm(5) + (s.w - 2 * s.mm(5)) * (2 * index + 1) // 6, tabs_y + tabs_h // 2
+    left = s.mm(5) + (s.mm(9) if beside_back(s) else 0)
+    return left + (s.w - s.mm(5) - left) * (2 * index + 1) // 6, tabs_y + tabs_h // 2
 
 
 def line_h(s, points):
@@ -187,7 +191,7 @@ def overview(books):
         state = sim.state(OUT / 'state' / f'overview-{name}', books)
         sim.run(OUT / f'overview-{name}-opened.png', s.open_book(), state, books, size=(s.size, s.dpi))
         seed_history(state, sim.read_json(state / 'library.json')['books'][0]['id'])
-        stats = sim.tap(sim.stats_card_center(s.size, s.dpi))
+        stats = sim.tap(sim.stats_button_center(s.size, s.dpi))
         sim.run(OUT / f'home-{name}.png', [], state, books, size=(s.size, s.dpi))
         # Home with a page goal (portrait only, as planned).
         if orientation == 'portrait':
@@ -252,7 +256,7 @@ def main():
         s = sim.Screen(*sim.DEVICES[device])
         state = seeded(device, books, device)
         sim.run(OUT / f'finished-{device}.png', [*s.open_book(), *TO_THE_END], state, books, device=device)
-        library = sim.tap(sim.library_card_center(s.size, s.dpi))
+        library = sim.tap(sim.library_button_center(s.size, s.dpi))
         cell = sim.grid_cell_center(s.size, s.dpi, 0, 0)
         # Open, Details, Mark unfinished, Select, Move, Delete.
         details = sim.menu_point(s.size, s.dpi, cell, 6, 1)

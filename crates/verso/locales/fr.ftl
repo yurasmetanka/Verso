@@ -1234,11 +1234,9 @@ catalog-web-not-found = Ce catalogue n’est plus enregistré
 catalog-web-save-failed = Impossible d’enregistrer le catalogue.
 home-recent-books-summary = livres récents
 home-reading-stats-summary = statistiques de lecture
-home-continue-only = Lectures en cours uniquement
 home-recent-books = Livres récents
 home-recent-books-note = Affiche les livres ouverts récemment ou, si aucune lecture n’est en cours, les livres qui n’ont pas encore été ouverts.
 home-reading-stats = Statistiques de lecture
-home-reading-stats-note = Affiche la carte Statistiques de lecture en bas de l’accueil. Le temps de lecture est enregistré même si la carte est masquée.
 home-kw-recent = commencer à lire, étagère, couvertures
 home-kw-stats = statistiques, temps, jours consécutifs, carte
 covers-folder-previews = Aperçus des dossiers
@@ -2644,42 +2642,18 @@ book-status-finished = Terminé
 book-status-new = Nouveau
 book-status-rereading = relecture : { $percent } %
 home-card-library = Bibliothèque
-home-card-stats = Stats de lecture
 home-card-stats-short = Stats
 home-choose-folders = Choisir les dossiers
-home-continue-reading = Reprendre la lecture
 home-crash-details = Détails
 home-crash-help = Copiez le rapport via Transfert Wi-Fi → Fichiers → Rapports, ou via USB, puis joignez-le à un signalement de bug. Pour inclure les détails de l’appareil, utilisez Paramètres → Aide → Créer un rapport de problème.
 home-crash-notice = Verso s’est fermé de manière inattendue. Un rapport a été enregistré.
 home-crash-saved-to = Un rapport de problème a été enregistré dans :
 home-crash-title = Verso s’est fermé de manière inattendue
-home-finding-books = Recherche de vos livres
-home-finding-books-ellipsis = Recherche de vos livres…
 home-folder-missing = Verso ne trouve pas le dossier de votre bibliothèque. Il a peut-être été renommé, déplacé ou supprimé.
-home-no-books = Aucun livre pour l’instant. Verso lit les fichiers EPUB, PDF, FB2, les bandes dessinées et les fichiers Markdown et texte.
 home-open-library-prompt = Ouvrez un livre dans la bibliothèque pour commencer à lire
-home-recent-heading = Livres récents
 home-send-books = Envoyer des livres par Wi-Fi
 home-start-reading = Commencer à lire
-home-stats-goal-met = Objectif atteint · { $amount }
-home-stats-goal-met-short = Objectif atteint
-home-stats-goal-min = { $done } / { $goal } aujourd’hui
 home-stats-goal-min-short = { $done }/{ $goal }
-home-stats-goal-pages-short =
-    { $count ->
-        [one] { $done }/{ $goal } page
-       *[other] { $done }/{ $goal } pages
-    }
-home-stats-goal-pages-today =
-    { $count ->
-        [one] { $done } / { $goal } page aujourd’hui
-       *[other] { $done } / { $goal } pages aujourd’hui
-    }
-home-stats-none-week = Rien lu cette semaine
-home-stats-none-yet = Rien lu pour l’instant
-home-stats-pages-week = Semaine : { $amount }
-home-stats-today = { $duration } aujourd’hui
-home-stats-week = { $duration } cette semaine
 home-title = Accueil
 home-update-action = Mettre à jour
 home-update-available = Verso { $version } est disponible

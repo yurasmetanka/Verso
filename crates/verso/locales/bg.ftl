@@ -1210,11 +1210,9 @@ catalog-web-not-found = Този каталог вече не е запазен
 catalog-web-save-failed = Каталогът не може да се запази.
 home-recent-books-summary = скорошни книги
 home-reading-stats-summary = статистика за четене
-home-continue-only = Само „Продължаване на четенето“
 home-recent-books = Скорошни книги
 home-recent-books-note = Показва наскоро отваряни книги или неотваряни книги, когато няма нищо в процес на четене.
 home-reading-stats = Статистика за четене
-home-reading-stats-note = Показва картата „Статистика за четене“ в долната част на Начало. Времето за четене продължава да се записва.
 home-kw-recent = започване на четене, рафт, корици
 home-kw-stats = статистика, време, поредица, карта
 covers-folder-previews = Прегледи на папки
@@ -2581,42 +2579,18 @@ book-status-finished = Прочетена
 book-status-new = Нова
 book-status-rereading = препрочита се { $percent }%
 home-card-library = Библиотека
-home-card-stats = Статистика
 home-card-stats-short = Статистика
 home-choose-folders = Избор на папки
-home-continue-reading = Продължаване на четенето
 home-crash-details = Подробности
 home-crash-help = Копирайте го през Wi-Fi пренос → Файлове → Отчети (или през USB) и го приложете към доклад за грешка. За пълни данни за устройството използвайте Настройки → Помощ → Създаване на отчет за проблем.
 home-crash-notice = Verso се затвори неочаквано. Запазен е отчет.
 home-crash-saved-to = Отчет за проблем е запазен в:
 home-crash-title = Verso се затвори неочаквано
-home-finding-books = Търсене на книгите ви
-home-finding-books-ellipsis = Търсене на книгите ви…
 home-folder-missing = Verso не може да намери папката на вашата библиотека. Може да е преименувана, преместена или изтрита.
-home-no-books = Още няма книги. Verso чете файлове EPUB, PDF, FB2, комикси, Markdown и текст.
 home-open-library-prompt = Отворете книга от Библиотека, за да започнете да четете
-home-recent-heading = Скорошни книги
 home-send-books = Изпращане на книги през Wi-Fi
 home-start-reading = Започване на четенето
-home-stats-goal-met = Цел изпълнена · { $amount }
-home-stats-goal-met-short = Цел изпълнена
-home-stats-goal-min = { $done } / { $goal } днес
 home-stats-goal-min-short = { $done }/{ $goal }
-home-stats-goal-pages-short =
-    { $count ->
-        [one] { $done }/{ $goal } стр.
-       *[other] { $done }/{ $goal } стр.
-    }
-home-stats-goal-pages-today =
-    { $count ->
-        [one] { $done } / { $goal } страница днес
-       *[other] { $done } / { $goal } страници днес
-    }
-home-stats-none-week = Няма тази седмица
-home-stats-none-yet = Още няма четене
-home-stats-pages-week = { $amount } седмично
-home-stats-today = { $duration } днес
-home-stats-week = { $duration } седмично
 home-title = Начало
 home-update-action = Актуализиране
 home-update-available = Verso { $version } е наличен

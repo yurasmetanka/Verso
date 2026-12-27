@@ -14,7 +14,7 @@ OUT = sim.out_dir('highlights')
 
 def main():
     books = sim.books(OUT / 'books', 'selection.epub')
-    opening = ['--tap', '636,1560', '--tap', '165,500']  # Home → Library → book
+    opening = ['--tap', '482,1614', '--tap', '165,500']  # Home → Library → book
     passage = [*opening, '--hold-drag', '200,110,500,190']
     extend = [*passage, '--tap', '1125,340']  # the passage bar's Extend
     moved = [*extend, '--tap', '490,1600', '--tap', '500,200']

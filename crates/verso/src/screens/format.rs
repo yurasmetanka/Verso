@@ -15,7 +15,6 @@ use crate::annotations::{Color, Style};
 use crate::clock::LocalDateTime;
 use crate::dictionary::downloads::InstallError;
 use crate::dictionary::languages::normalize_language;
-use crate::home_card::HomeItem;
 use crate::i18n::L10n;
 use crate::library::Metadata;
 use crate::library::groups::{Browse, Group, ReadingStatus};
@@ -164,16 +163,6 @@ pub fn bar_item_label(item: BarItem, l10n: L10n) -> Cow<'static, str> {
     l10n.t(key)
 }
 
-/// Home card item name in Settings: the reader bar's own name where it has
-/// one, and Series and Synopsis their own.
-pub fn home_item_label(item: HomeItem, l10n: L10n) -> Cow<'static, str> {
-    match item.bar_item() {
-        Some(bar) => bar_item_label(bar, l10n),
-        None if item == HomeItem::Series => l10n.t("home-item-series"),
-        None => l10n.t("home-item-synopsis"),
-    }
-}
-
 /// Annotation style label.
 pub fn style_name(style: Style, l10n: L10n) -> Cow<'static, str> {
     let key = match style {
@@ -216,6 +205,13 @@ pub fn duration(seconds: f32, l10n: L10n) -> String {
         (h, 0) => l10n.fmt("duration-hours", &[("hours", FluentValue::from(h))]),
         (h, m) => l10n.fmt("duration-hours-min", &[("hours", FluentValue::from(h)), ("minutes", FluentValue::from(m))]),
     }
+}
+
+/// Reading time left, `duration`'s wording; "~" when it comes from a typical
+/// speed and not yet the reader's.
+pub fn minutes_left(minutes: u64, estimated: bool, l10n: L10n) -> String {
+    let left = duration(minutes as f32 * 60.0, l10n);
+    if estimated && minutes > 0 { format!("~{left}") } else { left }
 }
 
 /// `value` with `places` decimals and the language's decimal separator

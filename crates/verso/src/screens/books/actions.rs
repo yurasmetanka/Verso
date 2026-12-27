@@ -68,7 +68,7 @@ impl Books {
         let area = Rect { y: self.screen.y + t.top_bar, h: self.screen.h - t.top_bar, ..self.screen };
         let menu = PopupMenu::open(items, anchor, area, t);
         self.overlay = Some(Overlay::Menu(MenuTarget::Book(id, actions), menu));
-        self.home_view.continue_press = Press::default();
+        self.home_view.lead_press = Press::default();
         self.grid.on_gesture(&Gesture::Cancel(anchor));
     }
     pub(super) fn book_menu_chosen(&mut self, id: String, action: BookAction, cx: &mut EventCx) {
@@ -256,14 +256,14 @@ impl Books {
         )));
     }
     /// Takes in a book's stats reset once its thread is done: its state
-    /// and the Reading stats card are read again.
+    /// and today's reading are read again.
     pub(super) fn apply_stats_reset(&mut self, cx: &mut EventCx) {
         if !crate::screens::stats::reset_ended(&mut self.stats_reset, cx) {
             return;
         }
         let id = std::mem::take(&mut self.stats_reset_book);
         self.set_book_state(id.clone(), self.store.book(&id));
-        self.reload_stats_card();
+        self.reload_stats_label();
         self.state_changed(cx);
         cx.redraw();
     }

@@ -26,14 +26,14 @@ _BASIC_PORTRAIT = sim.Screen(*sim.DEVICES['basic-167'])
 STEPS = {
     'portrait': {
         'screen': _PW6_PORTRAIT,
-        'open': ['--tap', '636,1560', '--tap', '165,500'],
+        'open': ['--tap', '482,1614', '--tap', '165,500'],
         'menu': ['--tap', '636,848'],
         'text': _PW6_PORTRAIT.menu_button(2),
         'layout': _PW6_PORTRAIT.menu_button(3),
     },
     'landscape': {
         'screen': _PW6_LANDSCAPE,
-        'open': ['--tap', '848,1135', '--tap', '165,500'],
+        'open': ['--tap', '641,1190', '--tap', '165,500'],
         'menu': ['--tap', '848,636'],
         'text': _PW6_LANDSCAPE.menu_button(2),
         'layout': _PW6_LANDSCAPE.menu_button(3),

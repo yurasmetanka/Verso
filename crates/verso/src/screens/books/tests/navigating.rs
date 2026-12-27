@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::screens::books::opening::load_states;
+use crate::screens::nav::Place;
 
 #[test]
 fn top_drawer_opens_from_the_battery_only_in_normal_home_and_library_states() -> anyhow::Result<()> {
@@ -12,8 +13,9 @@ fn top_drawer_opens_from_the_battery_only_in_normal_home_and_library_states() ->
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
     books.navigation.folder = Some("/books/Fiction/Nested".into());
     books.refresh(&t);
-    let battery = books.battery_rect.center();
     let opens = |books: &mut Books| {
+        let home = Point::new(screen.right() - 10, books.home_view.status.rect().center().y);
+        let battery = if books.is_home() { home } else { books.battery_area().center() };
         let mut opened = false;
         with_cx(&t, screen, |cx| {
             books.on_gesture(Gesture::Down(battery), cx);
@@ -534,11 +536,11 @@ fn collections_share_state_and_restore_folder_pages_after_reader_and_restart() -
         let p = books.grid.cells()[0].1.center();
         tap(&mut books, p, cx);
         assert_eq!(books.pager.page, 1, "Back and reenter retain the folder page");
-        // Home icon returns to Home, and Library card reopens the exact folder and page.
-        let home_btn = books.home_action.rect().center();
+        // Home, then Library again: the exact folder and page.
+        let home_btn = books.nav.rect().columns(4, 0)[Place::Home.index()].center();
         tap(&mut books, home_btn, cx);
         assert!(books.is_home());
-        let card = books.home_view.library_card.center();
+        let card = books.nav.rect().columns(4, 0)[Place::Library.index()].center();
         tap(&mut books, card, cx);
         assert!(!books.is_home());
         assert_eq!(books.navigation.folder, Some("/books/Fiction/Nested".into()));
@@ -635,11 +637,9 @@ fn a_single_root_library_skips_the_chooser() -> anyhow::Result<()> {
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut books =
         Books::with_library(&t, screen, Rc::new(Worker::stub()), store.clone(), Some(LibraryWorker::stub()));
-    assert_eq!(books.library_card_subtitle(), "1 folder · 2 books");
-    let home_battery = books.battery_rect;
-    // Tapping the Library card skips the root chooser because only My Library has books.
+    // Library skips the root chooser because only My Library has books.
     with_cx(&t, screen, |cx| {
-        let card = books.home_view.library_card.center();
+        let card = books.nav.rect().columns(4, 0)[Place::Library.index()].center();
         tap(&mut books, card, cx);
         books.scanning = false;
         assert!(!books.is_home());
@@ -648,14 +648,12 @@ fn a_single_root_library_skips_the_chooser() -> anyhow::Result<()> {
         assert_eq!(books.library_subtitle(), "1 folder · 2 books");
         assert!(!books.back.enabled, "no Back arrow at single-root top level");
         assert!(books.new_folder.enabled, "New folder enabled at single-root top level");
-        assert_eq!(books.battery_rect, home_battery, "battery stays fixed across Home & Library");
         // Entering subfolder enables Back.
         books.navigate(Some(library.join("Tolkien")), cx);
         assert!(!books.is_top_level());
         assert_eq!(books.library_subtitle(), "1 book");
         assert!(books.back.enabled);
-        // Tapping Home icon returns to Home.
-        let home = books.home_action.rect().center();
+        let home = books.nav.rect().columns(4, 0)[Place::Home.index()].center();
         tap(&mut books, home, cx);
         assert!(books.is_home());
     });

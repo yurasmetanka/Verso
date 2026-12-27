@@ -22,7 +22,6 @@ mod dark_mode;
 mod display;
 mod drawer;
 mod help;
-mod home_card;
 mod import;
 mod input_panel;
 mod interface;
@@ -80,7 +79,6 @@ pub enum PageId {
     Translate,
     LibraryFolders,
     Home,
-    HomeCard,
     Covers,
     ProgressBars,
     TopDrawer,
@@ -124,7 +122,7 @@ impl PageId {
     /// `PageId` cannot carry (`SettingsScreen::Catalog` /
     /// `CatalogPreset`), so generic walks (search, the turn sweep) never
     /// meet them; the Catalogs list stays searchable instead.
-    pub const ALL: [PageId; 40] = [
+    pub const ALL: [PageId; 39] = [
         Self::Reading,
         Self::Display,
         Self::Library,
@@ -141,7 +139,6 @@ impl PageId {
         Self::Translate,
         Self::LibraryFolders,
         Self::Home,
-        Self::HomeCard,
         Self::Covers,
         Self::ProgressBars,
         Self::TopDrawer,
@@ -191,7 +188,6 @@ impl PageId {
             Self::Translate => "Translate",
             Self::LibraryFolders => "Library folders",
             Self::Home => "Home",
-            Self::HomeCard => "Continue reading",
             Self::Covers => "Covers",
             Self::ProgressBars => "Progress bars",
             Self::TopDrawer => "Top Drawer",
@@ -240,7 +236,6 @@ impl PageId {
             Self::Translate => "settings-page-translate",
             Self::LibraryFolders => "settings-page-library-folders",
             Self::Home => "settings-page-home",
-            Self::HomeCard => "settings-page-home-card",
             Self::Covers => "settings-page-covers",
             Self::ProgressBars => "settings-page-progress-bars",
             Self::TopDrawer => "settings-page-top-drawer",
@@ -297,7 +292,7 @@ impl PageId {
             | Self::Import => Icon::Folder,
             Self::Calibre => Icon::Library,
             Self::Catalogs => Icon::Globe,
-            Self::Home | Self::HomeCard => Icon::Home,
+            Self::Home => Icon::Home,
             Self::Lookup => Icon::TextSize,
             Self::Wifi => Icon::Wifi,
             Self::Updates => Icon::Refresh,
@@ -327,7 +322,6 @@ impl PageId {
             Self::LibraryFolders | Self::Home | Self::Covers | Self::ProgressBars | Self::TextFiles => {
                 Some(Self::Library)
             }
-            Self::HomeCard => Some(Self::Home),
             Self::Catalogs | Self::CatalogFolder => Some(Self::Library),
             Self::Calibre => Some(Self::Library),
             Self::Import => Some(Self::Library),
@@ -378,7 +372,6 @@ impl PageId {
             Self::Translate => "settings-kw-translate",
             Self::TopDrawer => "settings-kw-top-drawer",
             Self::Home => "settings-kw-home",
-            Self::HomeCard => "settings-kw-home-card",
             Self::Covers => "settings-kw-covers",
             Self::ProgressBars => "settings-kw-progress-bars",
             Self::KeyboardLayouts => "settings-kw-keyboard-layouts",
@@ -425,7 +418,6 @@ impl PageId {
             Self::Translate => "translate",
             Self::LibraryFolders => "library-folders",
             Self::Home => "home",
-            Self::HomeCard => "home-card",
             Self::Covers => "covers",
             Self::ProgressBars => "progress-bars",
             Self::TopDrawer => "top-drawer",
@@ -478,7 +470,6 @@ impl PageId {
             Self::Translate => translate::translate_summary(&s, l10n),
             Self::LibraryFolders => library::folders_summary(store.library_folders().len(), l10n),
             Self::Home => library::home_summary(&s, l10n),
-            Self::HomeCard => library::home_card_summary(&s, l10n),
             Self::Covers => library::covers_summary(&s, l10n),
             Self::ProgressBars => library::progress_summary(&s, l10n),
             Self::TopDrawer => drawer::summary(store),
@@ -539,7 +530,6 @@ impl PageId {
             Self::Translate => page!(translate::TranslatePage::new(t, screen, store, env.waker.clone())),
             Self::LibraryFolders => Box::new(library::FoldersScreen::new(t, screen, store, env.waker.clone())),
             Self::Home => page!(library::HomePage::new(env.clone())),
-            Self::HomeCard => page!(home_card::HomeCardPage::new(env.clone())),
             Self::Covers => page!(library::CoversPage::new(store)),
             Self::ProgressBars => page!(library::ProgressBarsPage::new(store)),
             Self::TopDrawer => Box::new(drawer::DrawerScreen::new(t, screen, store)),
@@ -586,7 +576,6 @@ impl PageId {
             Self::SleepOptions => sleep::SleepOptionsPage::new(env.clone()).sections(),
             Self::Translate => translate::TranslatePage::new(t, screen, store, env.waker.clone()).sections(),
             Self::Home => library::HomePage::new(env.clone()).sections(),
-            Self::HomeCard => home_card::HomeCardPage::new(env.clone()).sections(),
             Self::Covers => library::CoversPage::new(store).sections(),
             Self::ProgressBars => library::ProgressBarsPage::new(store).sections(),
             Self::KeyboardLayouts => interface::KeyboardLayoutsPage::new(store).sections(),

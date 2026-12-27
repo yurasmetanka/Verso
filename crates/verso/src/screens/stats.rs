@@ -1,5 +1,5 @@
 //! Reading Stats: the statistics files summed up for reading, in three tabs
-//! under one top bar: Overview (a period's totals, the streaks, the daily
+//! between a top bar and the bottom bar: Overview (a period's totals, the streaks, the daily
 //! goal and a bar chart), Calendar (a month of days shaded by time read — or
 //! by pages, under a page goal — and a day's sessions) and Books (every book
 //! read or finished, and one book's sessions).
@@ -35,6 +35,7 @@ use crate::gfx::{HAlign, Icon, TextStyle, Weight};
 use crate::i18n::L10n;
 use crate::platform::Waker;
 use crate::screens::books::ConfirmDelete;
+use crate::screens::nav::{self, Place};
 use crate::screens::{Action, EventCx, RelayoutState, Screen, format};
 use crate::stats::Day;
 use crate::stats::aggregate::{Entry, Filter, History, Period, Span, mins};
@@ -43,7 +44,7 @@ use crate::store::{BookStateIds, GoalKind, Store};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, INK3, LINE, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Segmented, TopBar};
+use crate::ui::widgets::{BottomBar, Segmented, TopBar};
 use books::BooksTab;
 use calendar::Calendar;
 use overview::{GoalPick, Overview};
@@ -109,8 +110,9 @@ pub struct StatsScreen {
     top_bar: TopBar,
     tabs: Segmented,
     tab: Tab,
-    /// Everything under the tabs.
+    /// Everything between the tabs and the bottom bar.
     body: Rect,
+    nav: BottomBar,
     overview: Overview,
     calendar: Calendar,
     books: BooksTab,
@@ -278,6 +280,7 @@ impl StatsScreen {
         let tab_labels = Tab::labels(l10n);
         let tab_refs = tab_labels.each_ref().map(Cow::as_ref);
         let mut s = Self {
+            nav: nav::bar(Place::Stats, &store),
             overview: Overview::new(t, history.period(Span::Week), &settings, l10n),
             calendar: Calendar::new(history.period(Span::Month), group_by_book),
             books: BooksTab::new(kept, l10n),
@@ -317,13 +320,27 @@ impl StatsScreen {
     }
 
     fn place(&mut self, t: &Theme, screen: Rect) {
-        self.top_bar.place(screen, t);
         let compact = compact(t, screen);
-        let top = t.top_bar + t.mm(if compact { 2.0 } else { 2.6 });
-        let tabs = Rect::new(screen.x + t.margin, top, screen.w - 2 * t.margin, t.mm(if compact { 7.8 } else { 8.5 }));
+        let tabs_h = t.mm(if compact { 7.8 } else { 8.5 });
+        // A 6" or a turned screen has no room for a title above the bottom
+        // bar: the tabs go on its line, beside Back.
+        let titled = !compact && screen.w < screen.h;
+        self.top_bar.title = if titled { self.l10n.t("stats-title").into_owned() } else { String::new() };
+        self.top_bar.border = titled;
+        let tabs = if titled {
+            self.top_bar.place(screen, t);
+            Rect::new(screen.x + t.margin, t.top_bar + t.mm(2.6), screen.w - 2 * t.margin, tabs_h)
+        } else {
+            let (x, y) = (screen.x + t.margin + t.target, screen.y + t.mm(1.2));
+            // Back is in the middle of its bar, which starts above the screen.
+            self.top_bar.place(screen.moved(0, t.mm(1.2) + tabs_h / 2 - t.top_bar / 2), t);
+            Rect::new(x, y, screen.right() - t.margin - x, tabs_h)
+        };
         self.tabs.place(tabs);
         let body_y = tabs.bottom() + t.mm(if compact { 1.8 } else { 2.6 });
-        self.body = Rect::new(tabs.x, body_y, tabs.w, screen.bottom() - t.mm(3.2) - body_y);
+        self.nav.place(screen, false, t);
+        let (x, w) = (screen.x + t.margin, screen.w - 2 * t.margin);
+        self.body = Rect::new(x, body_y, w, self.nav.rect().y - t.mm(2.0) - body_y);
         self.overview.place(t, self.body, screen);
         self.calendar.place(t, self.body, screen);
         self.books.place(t, self.body, screen);
@@ -346,6 +363,7 @@ impl StatsScreen {
     /// back to the current periods: "today" moved.
     fn reloaded(&mut self, (history, kept): Loaded, today: Option<Day>) {
         self.history = history;
+        nav::reload_stats(&mut self.nav, &self.store);
         let settings = self.store.settings();
         self.overview.set_goal(&settings, self.l10n);
         self.calendar.sync_group_by_book(settings.stats_group_by_book);
@@ -371,6 +389,7 @@ impl StatsScreen {
             log::error!("saving the daily reading goal: {e:#}");
             cx.toast(cx.l10n.t("stats-save-goal-error"), None);
         }
+        nav::reload_stats(&mut self.nav, &self.store);
     }
 
     /// Asks before resetting the statistics of book `id`.
@@ -424,6 +443,7 @@ impl Screen for StatsScreen {
     fn draw(&mut self, cx: &mut DrawCx) {
         self.top_bar.draw(cx);
         self.tabs.draw(cx);
+        self.nav.draw(cx);
         if self.opening() {
             return;
         }
@@ -491,6 +511,7 @@ impl Screen for StatsScreen {
     }
 
     fn on_wake(&mut self, _now: std::time::Instant) {
+        nav::reload_stats(&mut self.nav, &self.store);
         if Day::today() != self.today {
             self.reload();
         }
@@ -507,13 +528,14 @@ impl Screen for StatsScreen {
 }
 
 impl StatsScreen {
-    /// What shows pressed or open: the back arrow, the tabs, the reset
+    /// What shows pressed or open: the back arrow, the bottom bar, the tabs, the reset
     /// confirmation and each tab's controls.
     #[allow(clippy::type_complexity)]
     fn visual_state(
         &self,
     ) -> (
         bool,
+        Option<usize>,
         usize,
         Option<([bool; 3], bool)>,
         (usize, bool, bool, bool, usize, Option<crate::ui::widgets::Step>, bool, bool),
@@ -528,6 +550,7 @@ impl StatsScreen {
     ) {
         (
             self.top_bar.is_pressed(),
+            self.nav.pressed(),
             self.tabs.visual_state(),
             self.confirm.as_ref().map(|c| c.visual_state()),
             self.overview.visual_state(),
@@ -568,6 +591,12 @@ impl StatsScreen {
         }
         if self.top_bar.on_gesture(&g) {
             return Action::Pop;
+        }
+        if let Some(i) = self.nav.on_gesture(&g) {
+            return match Place::ALL[i] {
+                Place::Stats => Action::None,
+                place => Action::OpenPlace(place),
+            };
         }
         // The tap that picks a tab is only that.
         if let Some(i) = self.tabs.on_gesture(&g) {
@@ -762,6 +791,15 @@ fn draw_sessions(cx: &mut DrawCx, r: Rect, sessions: &[Entry], title: impl Fn(&E
         let sub = format!("{} – {}", start.h24(), end.h24());
         draw_session_row(cx, row, i > 0, &title(entry), &sub, entry.session.secs, entry.session.pages);
     }
+}
+
+/// What the tabs' pages share: between the title, where there is one, and the
+/// bottom bar.
+#[cfg(test)]
+fn fit_panel(s: &StatsScreen, t: &Theme) -> Rect {
+    let nav = s.nav.rect();
+    let top = if s.top_bar.title.is_empty() { 0 } else { t.top_bar };
+    Rect::new(nav.x + t.margin, top, nav.w - 2 * t.margin, nav.y - top)
 }
 
 #[cfg(test)]

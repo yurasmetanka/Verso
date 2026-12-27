@@ -1,7 +1,7 @@
 //! Paginated library, engine-independent discovery, and the existing reader flow.
 //!
 //! Library and Search show cover tiles or, in List, text rows (`rows`) in the
-//! same grid; Home always shows covers. Grid changes refresh with `Clean` in
+//! same grid; Home has its own rows. Grid changes refresh with `Clean` in
 //! Tiles, which has pictures to clean, and with `Ui` in List.
 //!
 //! Children: `refreshing` (what Library and Search show), `navigation`,
@@ -46,8 +46,8 @@ use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_FILL, INK2, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::{
-    BusyDots, Button, ButtonKind, Grid, GridEvent, IconButton, Keyboard, KeyboardLayout, MenuEvent, Pager, PagerEvent,
-    PopupMenu, Segmented, Sheet, Slider, SliderEvent, TextField,
+    BottomBar, BusyDots, Button, ButtonKind, Grid, GridEvent, IconButton, Keyboard, KeyboardLayout, MenuEvent, Pager,
+    PagerEvent, PopupMenu, Segmented, Sheet, Slider, SliderEvent, TextField,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -58,7 +58,6 @@ use verso_update::check::Offer;
 mod actions;
 pub mod amazon;
 mod browse;
-pub(crate) mod continue_card;
 mod cover_draw;
 mod folder_tile;
 mod gesture;
@@ -81,9 +80,9 @@ pub(crate) use cover_draw::cover_title_style;
 use cover_draw::{
     FINISHED_TITLE, LIBRARY_HEADER_GAP_MM, LIBRARY_HEADER_H_MM, LIBRARY_HEADER_TOP_MM, cover_outline, draw_cover,
     draw_finished_badge, draw_number_badge, draw_pinned_badge, folder_title_style, format_tag, grid_cover_rect,
-    grid_folder_rect, top_title_style,
+    grid_folder_rect, library_grid_bottom, top_title_style,
 };
-use home::{CrashSheet, HomeMessage, HomeView, home_recent_cover_rect};
+use home::{CrashSheet, HomeView, Way};
 use moving::{Carry, ClashSheet, PasteEnd};
 pub use navigation::relayout_stack;
 pub use opening::KeptReader;
@@ -143,9 +142,10 @@ impl SearchSession {
 #[derive(PartialEq)]
 struct NormalVisual {
     /// The top bar's and Library header's icon buttons, pressed.
-    header: [bool; 10],
+    header: [bool; 9],
     browse: bool,
-    home: [bool; 6],
+    home: (bool, bool, Option<usize>),
+    nav: Option<usize>,
     scanning: bool,
     overlay: bool,
     selection: Option<(bool, usize, [bool; 5])>,
@@ -299,16 +299,14 @@ pub struct Books {
     format_tags: bool,
     /// How progress bars look (Settings → Library → Progress bars).
     progress: progress::Look,
-    /// Show Recent books / Start reading on Home (Settings → Library → Home).
+    /// Show other books under the current one on Home (Settings → Library → Home).
     home_recent_books: bool,
-    /// What the Continue reading card shows (Settings → Library → Home).
-    home_card: crate::home_card::HomeCard,
-    /// The saved synopsis excerpt for the card (`home-synopsis.json`),
+    /// The saved synopsis excerpt for Home's large book (`home-synopsis.json`),
     /// loaded at startup so Home's first frame can show it.
     home_synopsis: Option<crate::store::Synopsis>,
     /// The synopsis read running on its thread; one at a time.
     synopsis_read: Option<synopsis::Read>,
-    /// Show the Reading stats card on Home (Settings → Library → Home).
+    /// Today's reading on the Stats button (Settings → Library → Home).
     home_reading_stats: bool,
     /// Tiles or rows in Library and Search, chosen in the sort menu.
     view: LibraryView,
@@ -344,7 +342,6 @@ pub struct Books {
     choices_unsaved: bool,
     navigation_writer: NavigationWriter,
     navigation_error: Option<(std::time::Instant, String)>,
-    home_action: IconButton,
     back: IconButton,
     new_folder: IconButton,
     /// Opens the sort menu, in the Library folder header and the Search header.
@@ -365,11 +362,13 @@ pub struct Books {
     /// KOReader import in Settings writes many states at once.
     bulk_saves_seen: u64,
     fonts: Vec<FontFace>,
+    /// Search's title.
     title_rect: Rect,
     battery_rect: Rect,
     /// Tapping the battery opens the Top Drawer.
     battery_press: Press,
     exit: IconButton,
+    /// Closes Search; shown only there.
     search_action: IconButton,
     rescan_action: IconButton,
     settings_action: IconButton,
@@ -387,6 +386,10 @@ pub struct Books {
     pager: Pager,
     header: Rect,
     home_view: HomeView,
+    /// The bottom bar, on Home and in Library.
+    nav: BottomBar,
+    /// Opens the library folders while one is missing (`missing_shown`).
+    choose_folders: Button,
     /// The one menu or sheet open over Home, Library or Search.
     overlay: Option<Overlay>,
     selection: Option<Selection>,
@@ -403,11 +406,11 @@ pub struct Books {
     /// `opened.json` changed in the background while browsing; consumed in `apply_pending`.
     pending_opened: bool,
     scanning: bool,
-    /// Delayed animated dots for `"Finding books…"` / `"Finding your books…"`.
+    /// Delayed animated dots for Library's `"Finding books…"`.
     scanning_dots: BusyDots,
     working: bool,
-    /// Library folders, text-file rules, or a manual rescan invalidated Home's
-    /// cached Library card counts until the new scan finishes.
+    /// Library folders, text-file rules, or a manual rescan invalidated the
+    /// summary's Library counts until the new scan finishes.
     library_counts_scanning: bool,
     /// The folders of the last finished scan (`LibraryWorker::scanned`).
     scanned: Option<Vec<PathBuf>>,
@@ -433,7 +436,7 @@ pub struct Books {
     reader_path: Option<PathBuf>,
     generation: u64,
     engine_error: Option<String>,
-    // The update notice on Home and the dot on the Settings icon.
+    // The update notice on Home and the dot on Library's Settings icon.
     updates: Arc<crate::update::Updates>,
     /// `Updates::revision` when the notice and dot were last taken.
     update_revision: u64,
@@ -509,8 +512,7 @@ impl Books {
         let library = library.unwrap_or_else(|| store.library_worker(worker.waker()));
         let worker_us = t_lib.elapsed().as_micros();
         let navigation_writer = NavigationWriter::new(store.clone(), worker.waker());
-        // Loaded before the first layout: the stacked card reserves the
-        // excerpt's lines from the first frame.
+        // Loaded before the first draw, so Home's first frame has it.
         let home_synopsis = store.home_synopsis();
         let cy = t.top_bar / 2;
         let narrow = screen.w < t.mm(100.0);
@@ -538,7 +540,7 @@ impl Books {
         let mut rescan_action = IconButton::new(Icon::Refresh);
         let refresh_cx = transfer_cx - group_step;
         rescan_action.place_at(Point::new(refresh_cx, cy), t);
-        let mut search_action = IconButton::new(Icon::Search);
+        let mut search_action = IconButton::new(Icon::Close);
         let search_cx = refresh_cx - t.target;
         search_action.place_at(Point::new(search_cx, cy), t);
         // The Catalogs icon sits just left of Wi-Fi transfer, under the same
@@ -566,8 +568,6 @@ impl Books {
             rescan_action.place_at(Point::new(catalogs_cx - t.target, cy), t);
             search_action.place_at(Point::new(catalogs_cx - 2 * t.target, cy), t);
         }
-        let mut home_action = IconButton::new(Icon::Home);
-        home_action.place_at(Point::new(t.margin + t.icon / 2, cy), t);
         let battery_rect = navigation::battery_slot(t, narrow, has_catalogs, search_action.rect());
         let title_rect = Rect::new(t.margin, 0, (battery_rect.x - t.margin - t.mm(2.0)).max(0), t.top_bar);
         let mut pager = Pager::new(1);
@@ -584,6 +584,7 @@ impl Books {
         let crash_notice = crate::report::newest_unseen_crash(&store.root());
         let crash_us = t_crash.elapsed().as_micros();
         let thumbnails = Thumbnails::new(store.clone());
+        let nav = crate::screens::nav::bar(crate::screens::nav::Place::Home, &store);
         let mut s = Self {
             screen,
             worker,
@@ -607,7 +608,6 @@ impl Books {
             format_tags: settings.format_tags,
             progress: progress::Look::of(&settings),
             home_recent_books: settings.home_recent_books,
-            home_card: settings.home_card,
             home_synopsis,
             synopsis_read: None,
             home_reading_stats: settings.home_reading_stats,
@@ -626,7 +626,6 @@ impl Books {
             choices_unsaved: false,
             navigation_writer,
             navigation_error: None,
-            home_action,
             back: IconButton::new(Icon::ArrowLeft),
             new_folder: IconButton::new(Icon::FolderPlus),
             sort_button: IconButton::new(Icon::Sort),
@@ -654,7 +653,9 @@ impl Books {
             grid: Grid::new(0, 4, 3),
             pager,
             header: Rect::default(),
-            home_view: HomeView::new(l10n),
+            home_view: HomeView::default(),
+            nav,
+            choose_folders: Button::new(l10n.t("home-choose-folders"), ButtonKind::Secondary).with_icon(Icon::Folder),
             overlay: None,
             selection: None,
             carry: None,
@@ -701,7 +702,6 @@ impl Books {
             opened_touched: false,
         };
         s.pager.page = s.navigation.page();
-        s.reload_stats_card();
         let t_ref = std::time::Instant::now();
         s.refresh(t);
         s.sync_scanning_dots(std::time::Instant::now());
@@ -721,15 +721,13 @@ impl Books {
     fn is_home(&self) -> bool {
         self.home_active && self.search.is_none()
     }
-    /// True when the active view is displaying a `"Finding books…"` or
-    /// `"Finding your books…"` notice whose dots animate after 5 seconds.
+    /// True when Library shows its `"Finding books…"` notice, whose dots
+    /// animate after 5 seconds.
     pub(super) fn showing_finding_notice(&self) -> bool {
-        if self.reader.is_some() || self.search.is_some() || self.overlay.is_some() {
+        if self.reader.is_some() || self.search.is_some() || self.overlay.is_some() || self.is_home() {
             return false;
         }
-        if self.is_home() {
-            self.home_message() == Some(HomeMessage::Finding)
-        } else if self.books.is_empty() && self.folders.is_empty() && self.tiles.is_empty() {
+        if self.books.is_empty() && self.folders.is_empty() && self.tiles.is_empty() {
             if self.in_groups() { self.scanning } else { self.is_top_level() && !self.missing_shown() && self.scanning }
         } else {
             false
@@ -752,7 +750,7 @@ impl Books {
         self.navigation.folder.as_deref() == self.collections.single_root(&self.roots)
     }
     /// Library's top level is empty and a library folder is missing: it says
-    /// so and offers Choose folders (Home's button) in place of an empty grid.
+    /// so and offers Choose folders in place of an empty grid.
     pub(super) fn missing_shown(&self) -> bool {
         !self.is_home()
             && self.search.is_none()

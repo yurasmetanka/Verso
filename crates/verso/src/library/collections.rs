@@ -311,7 +311,7 @@ impl Collections {
         }
     }
 
-    /// Top-level Library counts for Home's Library card:
+    /// Top-level Library counts for the Home summary:
     /// `(root_count, folders, books)`, where `books` includes all subfolders.
     pub fn top_level_counts(&self, configured_roots: &[PathBuf]) -> (usize, usize, usize) {
         if let Some(root) = self.single_root(configured_roots) {

@@ -9,12 +9,19 @@ const LIBRARY_BOOK_LABELS_MM: f32 = 8.0;
 pub(super) const LIBRARY_HEADER_TOP_MM: f32 = 2.2;
 pub(super) const LIBRARY_HEADER_H_MM: f32 = 11.0;
 pub(super) const LIBRARY_HEADER_GAP_MM: f32 = 2.9;
+/// Between the last row and the bottom bar.
+const LIBRARY_BOTTOM_MM: f32 = 2.0;
+
+/// Where Library's grid ends, above the bottom bar.
+pub(super) fn library_grid_bottom(screen: Rect, t: &Theme) -> i32 {
+    screen.bottom() - t.sizes.nav_bar_h - t.mm(LIBRARY_BOTTOM_MM)
+}
 
 /// Grid dimensions for Library and Search: 4 × 3 on Paperwhite portrait,
 /// 6 × 2 in landscape, and 3 × 3 on narrow 6" portrait screens (< 100 mm).
 /// Larger screens (10.2" Scribe) get more columns of about the same cover
-/// width and as many rows as fit at about the same cover height.
-pub(super) fn library_grid_dims(screen: Rect, t: &Theme) -> (usize, usize) {
+/// width and as many rows as fit above `bottom` at about the same cover height.
+pub(super) fn library_grid_dims(screen: Rect, bottom: i32, t: &Theme) -> (usize, usize) {
     let landscape = screen.w > screen.h;
     let content_w = screen.w - 2 * t.margin;
     let (cols, min_rows) = if landscape {
@@ -28,7 +35,7 @@ pub(super) fn library_grid_dims(screen: Rect, t: &Theme) -> (usize, usize) {
     let cell_w = (content_w - gap_x * (cols as i32 - 1)) / cols as i32;
     let cell_h = cell_w * 3 / 2 + t.mm(LIBRARY_BOOK_LABELS_MM) + gap_y;
     let top = t.top_bar + t.mm(LIBRARY_HEADER_TOP_MM) + t.mm(LIBRARY_HEADER_H_MM) + t.mm(LIBRARY_HEADER_GAP_MM);
-    let grid_h = screen.h - top - t.margin + gap_y;
+    let grid_h = bottom - top + gap_y;
     let rows = ((grid_h + cell_h / 2) / cell_h.max(1)).max(min_rows) as usize;
     (cols, rows)
 }
@@ -45,32 +52,37 @@ pub(super) fn library_grid_gaps(cols: usize, t: &Theme) -> (i32, i32) {
 /// A finished book's title, a shade lighter than unread and in-progress ones.
 pub(super) const FINISHED_TITLE: u8 = 0x30;
 
+/// A round badge's size on `cover`: smaller on the covers of Home's rows.
+fn badge_size(cover: Rect, t: &Theme) -> i32 {
+    t.mm(4.0).min(cover.w * 3 / 10)
+}
+
 /// A solid check circle in the bottom-right corner of a finished book's
 /// cover, with a paper ring so it shows on dark covers.
 pub(super) fn draw_finished_badge(cx: &mut DrawCx, cover: Rect) {
     let t = cx.theme;
-    let size = t.mm(4.0);
-    let inset = t.mm(1.0);
+    let size = badge_size(cover, t);
+    let inset = size / 4;
     let badge = Rect::new(cover.right() - inset - size, cover.bottom() - inset - size, size, size);
     let r = size as f32 / 2.0;
     let (x, y) = (badge.x as f32 + r, badge.y as f32 + r);
     cx.canvas.fill_circle(x, y, r + (2 * t.border) as f32, PAPER);
     cx.canvas.fill_circle(x, y, r, INK_FILL);
-    cx.icon(Icon::Check, badge, t.mm(2.4), PAPER);
+    cx.icon(Icon::Check, badge, size * 3 / 5, PAPER);
 }
 
 /// A solid pin circle in the top-right corner of a pinned book's cover on Home,
 /// with a paper ring so it shows on dark covers.
 pub(super) fn draw_pinned_badge(cx: &mut DrawCx, cover: Rect) {
     let t = cx.theme;
-    let size = t.mm(4.0);
-    let inset = t.mm(1.0);
+    let size = badge_size(cover, t);
+    let inset = size / 4;
     let badge = Rect::new(cover.right() - inset - size, cover.y + inset, size, size);
     let r = size as f32 / 2.0;
     let (x, y) = (badge.x as f32 + r, badge.y as f32 + r);
     cx.canvas.fill_circle(x, y, r + (2 * t.border) as f32, PAPER);
     cx.canvas.fill_circle(x, y, r, INK_FILL);
-    cx.icon(Icon::Pin, badge, t.mm(2.4), PAPER);
+    cx.icon(Icon::Pin, badge, size * 3 / 5, PAPER);
 }
 
 /// A series number in a rounded ink label at the cover's top-right, clear
@@ -224,13 +236,24 @@ fn draw_any_cover(
 /// on what is already under `rect`, with a rounded `outline`. With
 /// `above`, the rule and author move up to end above that y, clear of a
 /// format tag or a count badge. Folder and series tiles draw it too, on
-/// paper, for a book they can't show the cover of.
+/// paper, for a book they can't show the cover of. A small one has only the
+/// title.
 pub(super) fn draw_title_card(cx: &mut DrawCx, book: &Book, rect: Rect, above: Option<i32>, outline: bool) {
     let t = cx.theme;
     if outline {
         cx.canvas.stroke_rounded_rect(rect, t.radius, t.border as f32, INK);
     }
     let inset = t.mm(2.0).min(rect.w / 12);
+    if rect.w < t.mm(12.0) {
+        // Home's rows and small previews: room for the title alone.
+        let mut title = rect.inset_xy(inset, rect.h / 12);
+        if let Some(above) = above {
+            title.h = (above - title.y).clamp(0, title.h);
+        }
+        let style = cover_title_style(cx.text, &book.metadata.title, title.w, t);
+        cx.paragraph(&book.metadata.title, style, title, HAlign::Center);
+        return;
+    }
     let title_y = rect.y + rect.h / 8;
     let author_h = rect.h / 8;
     let (title_h, rule_y, author_y) = if let Some(above) = above {

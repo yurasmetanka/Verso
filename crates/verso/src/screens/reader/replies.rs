@@ -148,6 +148,7 @@ impl Reader {
                 self.toc = toc;
                 self.contents_pending = contents_pending;
                 self.bars.ticks = None;
+                self.bars.marks = None;
                 self.page_map = page_map;
                 self.pages = pages.max(1);
                 self.columns = columns;
@@ -188,6 +189,7 @@ impl Reader {
                 self.toc = toc;
                 self.contents_pending = false;
                 self.bars.ticks = None;
+                self.bars.marks = None;
                 // Left-out sections resolve against the Contents: after a
                 // relayout no text map follows to rebuild them, so a page
                 // already presented with an empty Contents must re-save.
@@ -204,6 +206,7 @@ impl Reader {
                 self.bars.text = Some(map);
                 self.latch_stable_screen();
                 self.bars.ticks = None;
+                self.bars.marks = None;
                 self.rebuild_hidden();
                 let shown_off = self.shown_offset();
                 if matches!(self.overlay, Overlay::Contents(_))

@@ -58,7 +58,7 @@ def main():
         def tap(x, y, label):
             x, y = panel_point(args.orientation, x, y)
             return f'{probe} {x} {y} {label}'
-        home = tap(848 if landscape else 636, 1135 if landscape else 1559, 'library')
+        home = tap(641 if landscape else 482, 1190 if landscape else 1614, 'library')
         remote(f'{tap(1, 1, "prime")}; sleep 2; {home}; sleep 2; : > {APP}/verso.log; '
                f'VERSO_BENCH_TRACE={trace} {APP}/bin/probe mark open_start; {tap(200, 550, "open")}; sleep 6')
         wait_for(f'grep -q "rendered in" {APP}/verso.log', 120)

@@ -129,10 +129,9 @@ def env(root, key):
 
 
 def home_notice(s):
-    """Home's update notice bar, above the Library card (portrait)."""
-    x, y = sim.library_card_center(s.size, s.dpi)
-    card_h = max(s.mm(9), min(s.mm(13.2), s.h // 8))
-    return s.tap(s.w / 2, y - card_h / 2 - s.mm(1.5) - s.mm(8.2) / 2)
+    """Home's update notice, in the last row: books fill the ones above it."""
+    rows = min(4, int((s.h - s.mm(sim.NAV_BAR_MM) - s.mm(50.1)) / s.mm(17.95)))
+    return sim.tap(sim.home_row_center(s.size, s.dpi, rows - 1))
 
 
 def sheet_update(s):

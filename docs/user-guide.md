@@ -104,43 +104,44 @@ asleep.
 
 ## 2. Home and Library
 
-Verso opens on **Home**:
+Four buttons at the bottom of the screen take you to **Home**, **Library**,
+**Search** and **Stats**. The button of the page you're on is white. Verso
+opens on **Home**:
 
-- **Top bar:** the battery (tap it to open the Top Drawer), **Search**,
-  **Rescan** (picks up books you've added, moved or changed), **Wi-Fi
-  transfer**, **Settings** (a dot on it means an update is available) and
-  **Exit**.
-- **Continue reading** shows the book in progress (or being re-read) that you
-  opened last. **Recent books** shows up to four more (three in landscape). You
-  can pin up to four books from any book's action menu; pinned books come first
-  in **Recent books** (most recently pinned first), and unpinned recent books
-  fill any slots left. While a pinned book is in **Continue reading**, it shows
-  only there. In landscape, where **Recent books** has room for three, a fourth
-  pin waits until you rotate back or unpin another book. Did-not-finish books
-  can't be pinned, and pinning isn't offered while **Recent books** is off.
-  When nothing is in progress and no books are pinned, **Start
-  reading** offers up to eight books you haven't opened yet, newest first. You
-  can turn **Recent books** or **Reading stats** off in **Settings → Library →
-  Home**; your reading time is still recorded.
-  You can also choose which details the **Continue reading** card shows, in
-  **Settings → Library → Home → Continue reading**. The page shows a sketch of
-  the card with five places: one under the author, and two rows of two above
-  the progress bar. Tap a place to choose what it shows, or **Nothing** to
-  leave it empty. The card starts with the chapter title and the time left in
-  the book. A place stays hidden when the book has nothing to show there.
-  Chapter, page and time details appear once you have opened the book.
-  **Synopsis** can only go under the author. It fills the free space on the
-  card, and stays hidden when fewer than two lines fit.
-- **No books yet:** when the first scan finds no books, Home offers **Send
-  books over Wi-Fi** and **Choose folders**.
-- **Notice bar:** a bar above the bottom cards tells you when an update is
-  available, or when Verso saved a crash report after an unexpected exit.
-- **Library card:** opens the folder browser.
+- **Status bar:** the time, and the battery. Tap the battery to open the Top
+  Drawer.
+- **Current book:** the book in progress (or being re-read) that you opened
+  last is shown large. Beside its cover are the title and author, the start of
+  its synopsis when there is room for it, the chapter you're in, and how much
+  is left. A comic, or another book without chapters, shows its page instead.
+  Tap it to go on reading.
+- **Recent books:** up to four more books follow in a list, or three on a 6"
+  screen. You can pin up to four books from any book's action menu. Pinned
+  books come first (most recently pinned first), and unpinned recent books
+  fill any rows left. While a pinned book is the current one, it shows only
+  there. When there is room for only three books, a fourth pin waits until you
+  unpin another. Did-not-finish books can't be pinned.
+- **Nothing in progress:** the first of your pinned or recent books is shown
+  large. If you haven't opened any book yet, Home shows the newest one large,
+  with **Start reading** and when it was added, and more new books under it.
+- **No books yet:** Home offers **Send books over Wi-Fi** and **Choose
+  folders**, and your catalogues if you have added any. While Verso is still
+  looking through your folders, Home says so.
+- **Notices:** the last row tells you when an update is available, or when
+  Verso saved a crash report after an unexpected exit. Tap it for more.
+
+In **Settings → Library → Home** you can turn **Recent books** off, to see only
+the current book. Pinning isn't offered then.
+
+**Library** opens the folder browser. The icons at its top right are **Rescan**
+(picks up books you've added, moved or changed), your catalogues if you have
+any, **Wi-Fi transfer**, **Settings** (a dot on it means an update is
+available) and **Exit**.
 
 ### Reading stats
 
-The **Reading stats** card shows how long you've read today or this week. Time
-counts only while a page is on screen with no menu or card over it, and only
+Tap **Stats** at the bottom of Home or Library to see how much you've read.
+Time counts only while a page is on screen with no menu or card over it, and only
 for pages you stay on for between 2 seconds and 5 minutes; a page left longer
 than that means you stepped away, so it doesn't count at all.
 
@@ -168,10 +169,10 @@ The stats have three tabs:
   pages; otherwise days show time.
 - **Books:** **All** or **Finished** books, including books you've deleted.
 
-With any goal set, the Home card shows today against it (*20 / 30 min today*,
-*32 / 50 pages today*), or *Goal met* once you've reached it. On a day nothing
-has been read yet it shows this week's total instead. With no goal, the card
-shows today's time, or this week's when nothing was read today.
+With a goal set, the **Stats** button shows today's reading against it, such as
+*24 of 30 min* or *32 of 50 pages*. Once you've reached the goal it says *Goal
+met*. With no goal, or with **Settings → Library → Home → Reading stats** off,
+the button just says *Stats*. Your reading time is still recorded.
 
 A book's *Details* also show its stats, and the **Finished** sheet shows how
 long you spent reading the book.
@@ -306,8 +307,7 @@ seconds of opening it, you may see the Kindle's Home for a moment.
     PDF, CBZ or FB2, in the bottom-left corner of its cover. In List view the
     format follows the author. EPUB books show no format, since most books are
     EPUBs. A book's **Details** always name its format.
-- **Progress bars** appear under covers, and under rows in List view. **Recent
-  books** on Home show them too. In
+- **Progress bars** appear under covers, and under rows in List view. In
   **Settings → Library → Progress bars**, choose a **Style**: *Solid* (default)
   or *Dotted*, where the read part shows as larger dots. **Bar length follows
   book length** (off by default) gives longer books longer bars, with about a
@@ -315,7 +315,7 @@ seconds of opening it, you may see the Kindle's Home for a moment.
   books you haven't opened.
 - **Finished books** show a dark check badge and a full progress bar. If you
   open a finished book and turn a page forward, Verso treats it as
-  **re-reading**: it returns to Continue reading with its real progress. The
+  **re-reading**: it becomes Home's current book again, with its real progress. The
   book still counts as finished. To clear that, choose **Mark unfinished**.
 - **Did-not-finish books** leave Home and the **Reading** group, but keep your
   place. Turning a page forward in one, or choosing **Mark unfinished**, brings
@@ -348,7 +348,7 @@ place in it.
 
 ### Search and touch keyboard
 
-Tap **Search** (`🔍`) to find books by title, author, series, genre or file
+Tap **Search** at the bottom of Home or Library to find books by title, author, series, genre or file
 name. Search looks either through **All books** or through the folder or group
 you opened it from (**This folder**, **This author**, **This series** and so
 on), including everything inside it. It defaults to that folder or group, or to
@@ -412,7 +412,7 @@ Verso stores catalogue passwords in plain text on the Kindle. Use HTTPS
 when the server offers it. Only enter credentials over HTTP or in the
 Wi-Fi transfer web app on a network you trust.
 
-Tap the books icon next to Wi-Fi transfer on Home or Library. If you have
+Tap the books icon next to Wi-Fi transfer in Library. If you have
 several catalogues, choose one. Tap a section to browse it. Use the pager
 to move through a long list. **Previous** and **Next** fetch more pages
 from the server. If the catalogue offers search, tap the magnifying glass,
@@ -1226,7 +1226,7 @@ when Wi-Fi is already on.
 
 ## 7. Wi-Fi transfer web app
 
-Start it from the **Transfer** (`⇄`) icon on Home or Library, from **Top
+Start it from the **Transfer** (`⇄`) icon in Library, from **Top
 Drawer → Wi-Fi transfer**, or from **Settings → Wi-Fi & transfer → Wi-Fi
 transfer**.
 
@@ -1761,7 +1761,7 @@ prepared in the background may take longer to open the first time.
 
 ## 11. Settings, sleep screen and problem reports
 
-**Settings** (the gear on Home and Library, or in the Top Drawer) groups
+**Settings** (the gear in Library, or in the Top Drawer) groups
 everything into eight pages, each showing a summary of its current settings:
 **Reading**, **Display**, **Library**, **Dictionaries & translation**, **Wi-Fi
 & transfer**, **Updates & downloads** (marked with a dot when an update is
