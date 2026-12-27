@@ -178,7 +178,6 @@ fn multi_select_hides_new_folder_and_keeps_header_and_pager() -> anyhow::Result<
         assert!(books.show_new_folder() && books.pager.visible());
         let normal_path = books.path_rect;
         let new_folder_pt = books.new_folder.rect().center();
-        let home_pt = books.home_action.rect().center();
 
         // Entering multi-select hides New folder and expands the folder title slot.
         books.start_selection(Target::Book(books.shown_book(0).unwrap().id.clone()), cx);
@@ -188,12 +187,10 @@ fn multi_select_hides_new_folder_and_keeps_header_and_pager() -> anyhow::Result<
         assert_eq!(books.library_subtitle(), "20 books");
 
         // Tapping where New folder used to be does not open NameSheet.
+        // The wider title has taken the place: its path opens.
         tap(&mut books, new_folder_pt, cx);
-        assert!(books.name_sheet().is_none());
-
-        // Tapping the top-left Home icon position does not leave Library while selecting.
-        tap(&mut books, home_pt, cx);
-        assert!(!books.is_home() && books.selection.is_some());
+        assert!(matches!(books.overlay, Some(Overlay::Details(_))));
+        books.overlay = None;
 
         // Compact pager stays active for cross-page selection.
         let next = books.pager.rect().split_right(t.target).0.center();

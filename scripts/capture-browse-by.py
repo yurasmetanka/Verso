@@ -12,7 +12,7 @@ screenshots/browse-by.
 import shutil
 
 import sim
-from sim import library_card_center
+from sim import library_button_center
 
 OUT = sim.out_dir('browse-by')
 SIZE = (1272, 1696)
@@ -48,7 +48,7 @@ def capture(name, navigation, steps=(), view='tiles', size=SIZE, dpi=DPI, settin
     root = OUT / 'Library'
     case = sim.state(OUT / 'state' / name, root, {'library_view': view, **(settings or {})},
                      {'library-navigation.json': navigation})
-    sim.run(OUT / f'{name}.png', [*sim.tap(library_card_center(size, dpi)), *steps], case, size=(size, dpi),
+    sim.run(OUT / f'{name}.png', [*sim.tap(library_button_center(size, dpi)), *steps], case, size=(size, dpi),
             quiet=False)
 
 

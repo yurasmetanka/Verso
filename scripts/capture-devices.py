@@ -26,7 +26,7 @@ NO_NETWORK = {'wikipedia-connecting'}
 def scenes(s):
     """Per screen: (books folder, settings, steps, start screen)."""
     cx, cy = s.w / 2, s.h / 2
-    library = sim.tap(sim.library_card_center(s.size, s.dpi))
+    library = sim.tap(sim.library_button_center(s.size, s.dpi))
     search = sim.tap(sim.search_button_center(s.size, s.dpi))
     book = s.open_book()
     page2 = [*book, *s.swipe(s.w * 0.8, cy, s.w * 0.2, cy)]

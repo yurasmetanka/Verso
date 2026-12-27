@@ -25,10 +25,14 @@ pub enum Icon {
     Close,
     Check,
     BookOpen,
+    /// `BookOpen` with thinner lines, for the size of a cover.
+    BookOpenLarge,
     Info,
     Menu,
     Exit,
     Folder,
+    /// `Folder` with lines as thick as the other icons', for a small tile.
+    FolderTile,
     FolderPlus,
     Pencil,
     SquareCheck,
@@ -67,7 +71,7 @@ pub enum Icon {
     Power,
     /// The Top Drawer's Report tile (Lucide `triangle-alert`).
     Report,
-    /// Home's Reading stats card (Lucide `bar-chart-2`).
+    /// The bottom bar's Stats (Lucide `bar-chart-2`).
     BarChart,
     /// The image viewer's zoom steps (Lucide `minus` and `plus`).
     ZoomOut,
@@ -78,7 +82,7 @@ pub enum Icon {
     Crop,
     /// Page layout: a page with top and bottom bars.
     Layout,
-    /// Pin / unpin a book in Home's Recent books row (Lucide `pin` / `pin-off`).
+    /// Pin / unpin a book in Home (Lucide `pin` / `pin-off`).
     Pin,
     PinOff,
     /// The Top Drawer's Sync tile (Lucide `refresh-cw`).
@@ -95,7 +99,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 61] = [
+    pub const ALL: [Icon; 63] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -109,10 +113,12 @@ impl Icon {
         Icon::Close,
         Icon::Check,
         Icon::BookOpen,
+        Icon::BookOpenLarge,
         Icon::Info,
         Icon::Menu,
         Icon::Exit,
         Icon::Folder,
+        Icon::FolderTile,
         Icon::FolderPlus,
         Icon::Pencil,
         Icon::SquareCheck,
@@ -174,11 +180,13 @@ impl Icon {
             Icon::Close => include_str!("../../../../assets/icons/x.svg"),
             Icon::Check => include_str!("../../../../assets/icons/check.svg"),
             Icon::BookOpen => include_str!("../../../../assets/icons/book-open.svg"),
+            Icon::BookOpenLarge => include_str!("../../../../assets/icons/book-open-large.svg"),
             Icon::Info => include_str!("../../../../assets/icons/info.svg"),
             Icon::Menu => include_str!("../../../../assets/icons/menu.svg"),
             Icon::Exit => include_str!("../../../../assets/icons/log-out.svg"),
             Icon::Search => include_str!("../../../../assets/icons/search.svg"),
             Icon::Folder => include_str!("../../../../assets/icons/folder.svg"),
+            Icon::FolderTile => include_str!("../../../../assets/icons/folder-tile.svg"),
             Icon::FolderPlus => include_str!("../../../../assets/icons/folder-plus.svg"),
             Icon::SquareCheck => include_str!("../../../../assets/icons/square-check.svg"),
             Icon::FolderInput => include_str!("../../../../assets/icons/folder-input.svg"),

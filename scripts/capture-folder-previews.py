@@ -13,7 +13,7 @@ import zlib
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import sim
-from sim import grid_cell_center, library_card_center, menu_point, settings_button_center, settings_row_center
+from sim import grid_cell_center, library_button_center, menu_point, settings_row_center
 
 OUT = sim.out_dir('folder-previews')
 SIZE = (1272, 1696)
@@ -97,7 +97,7 @@ def capture(name, mode, orientation, steps=(), size=SIZE, dpi=DPI, open_library=
     case = sim.state(OUT / 'state' / name, root, {'orientation': orientation, 'folder_preview': mode},
                      {'library-navigation.json': {'folder': str(root)}})
     eff = (size[1], size[0]) if orientation == 'landscape' else size
-    prefix = sim.tap(library_card_center(eff, dpi)) if open_library else []
+    prefix = sim.tap(library_button_center(eff, dpi)) if open_library else []
     sim.run(OUT / f'{name}.png', [*prefix, *steps], case, size=(size, dpi), quiet=False)
 
 
@@ -116,7 +116,7 @@ if __name__ == '__main__':
                 ['--long-press', f'{tile[0]},{tile[1]}', '--tap', f'{sel[0]},{sel[1]}'])
     # Settings → Library, where the choice lives.
     def library_page(size, dpi):
-        return [*sim.tap(settings_button_center(size, dpi)), *sim.tap(settings_row_center(size, dpi, 2))]
+        return [*sim.open_settings(size, dpi), *sim.tap(settings_row_center(size, dpi, 2))]
 
     capture('portrait-settings', 'stack', 'portrait', library_page(SIZE, DPI), open_library=False)
     capture('landscape-settings', 'stack', 'landscape', library_page((SIZE[1], SIZE[0]), DPI), open_library=False)

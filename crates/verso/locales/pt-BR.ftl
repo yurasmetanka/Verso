@@ -1211,11 +1211,9 @@ catalog-web-not-found = Este catálogo não está mais salvo
 catalog-web-save-failed = Não foi possível salvar o catálogo.
 home-recent-books-summary = livros recentes
 home-reading-stats-summary = estatísticas de leitura
-home-continue-only = Só continuar lendo
 home-recent-books = Livros recentes
 home-recent-books-note = Mostra os livros abertos recentemente ou, se não houver leituras em andamento, os livros que você ainda não abriu.
 home-reading-stats = Estatísticas de leitura
-home-reading-stats-note = Mostra o cartão de estatísticas de leitura no fundo da tela inicial. O tempo de leitura continua registrado.
 home-kw-recent = começar a ler, estante, capas
 home-kw-stats = estatísticas, tempo, dias consecutivos, cartão
 covers-folder-previews = Pré-visualizações de pastas
@@ -2619,43 +2617,19 @@ book-status-finished = Lido
 book-status-new = Novo
 book-status-rereading = Em releitura: { $percent }%
 home-card-library = Biblioteca
-home-card-stats = Estatísticas
 home-card-stats-short = Estatísticas
 home-choose-folders = Escolher pastas
-home-continue-reading = Continuar lendo
 home-crash-details = Detalhes
 home-crash-help = Copie o relatório através de Transferência por Wi-Fi → Arquivos → Relatórios (ou por USB) e anexe-o a um relatório de erro. Para incluir todos os detalhes do dispositivo, use Configurações → Ajuda → Criar relatório de problema.
 home-crash-notice = O Verso fechou inesperadamente. Foi salvo um relatório.
 home-crash-saved-to = Foi salvo um relatório de problema em:
 home-crash-title = O Verso fechou inesperadamente
-home-finding-books = Procurando seus livros
-home-finding-books-ellipsis = Procurando seus livros…
 home-folder-missing = O Verso não encontra a pasta da biblioteca. A pasta pode ter sido movida, apagada ou ter mudado de nome.
-home-no-books = Ainda não há livros. O Verso lê arquivos EPUB, PDF, FB2, de quadrinhos, Markdown e de texto.
 home-open-library-prompt = Abra um livro na Biblioteca para começar a ler
-home-recent-heading = Livros recentes
 home-send-books = Enviar livros por Wi-Fi
 home-start-reading = Começar a ler
-home-stats-goal-met = Meta · { $amount } hoje
-home-stats-goal-met-short = Meta atingida hoje
-home-stats-goal-min = { $done } / { $goal } hoje
 home-stats-goal-min-short = { $done }/{ $goal }
 
-home-stats-goal-pages-short =
-    { $count ->
-        [one] { $done }/{ $goal } página
-       *[other] { $done }/{ $goal } páginas
-    }
-home-stats-goal-pages-today =
-    { $count ->
-        [one] { $done } / { $goal } página hoje
-       *[other] { $done } / { $goal } páginas hoje
-    }
-home-stats-none-week = Nada na semana
-home-stats-none-yet = Ainda sem leitura
-home-stats-pages-week = { $amount }/sem.
-home-stats-today = { $duration } hoje
-home-stats-week = { $duration }/sem.
 home-title = Início
 home-update-action = Atualizar
 home-update-available = Verso { $version } disponível

@@ -220,7 +220,7 @@ pub(super) struct Shared {
     pub(super) sleep_cover_request: Option<SleepCoverRequest>,
     /// The latest sleep pictures pass.
     pub(super) sleep_pictures: Arc<sleep::Pictures>,
-    /// High-res hero cover requested for Home's Continue reading card: `(book_id, w, h)`.
+    /// High-res hero cover requested for Home's large book: `(book_id, w, h)`.
     pub(super) hero_request: Option<(String, u32, u32)>,
     /// Finished hero covers ready to replace their upscaled thumbnail: `(key, w, h)`.
     pub(super) hero_ready: Vec<(String, u32, u32)>,

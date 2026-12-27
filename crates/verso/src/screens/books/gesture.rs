@@ -15,7 +15,6 @@ impl Books {
             &self.search_action,
             &self.exit,
             &self.rescan_action,
-            &self.home_action,
             &self.new_folder,
             &self.sort_button,
             &self.back,
@@ -24,6 +23,7 @@ impl Books {
             header: header.map(IconButton::is_pressed),
             browse: self.browse_press.is_down(),
             home: self.home_view.visual_state(),
+            nav: self.nav.pressed(),
             scanning: self.scanning,
             overlay: self.overlay_open(),
             selection: self.selection.as_ref().map(Selection::visual_state),
@@ -33,7 +33,7 @@ impl Books {
         }
     }
 
-    /// The Catalogs icon tapped: one catalogue opens it directly, several
+    /// Catalogs tapped, the icon or Home's row: one catalogue opens it directly, several
     /// open the chooser naming each (its address where it has no name).
     fn open_catalogs(&mut self, cx: &mut EventCx) -> Action {
         self.sync_catalogs_action(cx);
@@ -57,7 +57,8 @@ impl Books {
                     })
                     .collect();
                 let area = Rect { y: self.screen.y + t.top_bar, h: self.screen.h - t.top_bar, ..self.screen };
-                let rect = self.catalogs_action.rect();
+                let row = self.home_view.ways.iter().find(|w| w.way == Way::Catalogs).filter(|_| self.is_home());
+                let rect = row.map_or(self.catalogs_action.rect(), |w| w.rect);
                 let anchor = Point::new(rect.center().x, rect.bottom());
                 // 50 catalogues at touch-target rows: the chooser pages
                 // rather than shrinking its rows below target.
@@ -82,9 +83,87 @@ impl Books {
         )))
     }
 
+    fn open_transfer(&mut self, cx: &mut EventCx) -> Action {
+        self.flush_navigation();
+        Action::Push(Box::new(crate::screens::transfer::TransferScreen::new(
+            cx.theme,
+            self.screen,
+            self.store.clone(),
+            self.worker.waker(),
+        )))
+    }
+
+    fn open_library_folders(&mut self) -> Action {
+        self.flush_navigation();
+        Action::OpenSettings(Some(crate::screens::settings::PageId::Library))
+    }
+
+    /// Home between its bars: a book, the notice, or a way to get books.
+    fn home_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
+        let view = &mut self.home_view;
+        if let Some(rect) = view.notice
+            && matches!(view.notice_press.on_gesture(g, rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        {
+            if let Some(crash) = self.crash_notice.clone() {
+                self.overlay = Some(Overlay::Crash(CrashSheet::new(cx.theme, self.screen, crash, cx.l10n)));
+            } else if let Some((offer, file)) = &self.notice {
+                let sheet = OfferSheet::new(cx.theme, self.screen, offer.clone(), file.clone(), cx.l10n);
+                self.overlay = Some(Overlay::Offer(sheet));
+            }
+            return Action::None;
+        }
+        let mut way = None;
+        for row in &mut view.ways {
+            let on = row.way != Way::Folders || !Store::library_folders_overridden();
+            if on && matches!(row.press.on_gesture(g, row.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+                way = Some(row.way);
+            }
+        }
+        match way {
+            Some(Way::Transfer) => return self.open_transfer(cx),
+            Some(Way::Folders) => return self.open_library_folders(),
+            Some(Way::Catalogs) => return self.open_catalogs(cx),
+            None => {}
+        }
+        let lead = match view.lead_press.on_gesture(g, view.lead) {
+            Some(PressEvent::Tap) => Some(false),
+            Some(PressEvent::LongPress) => Some(true),
+            _ => None,
+        };
+        let selected = if let Some(long) = lead {
+            view.lead_id.clone().map(|id| (id, long))
+        } else {
+            let (i, long) = match self.grid.on_gesture(g) {
+                Some(GridEvent::Tapped(i)) => (i, false),
+                Some(GridEvent::LongPressed(i)) => (i, true),
+                None => return Action::None,
+            };
+            self.grid_book(i).map(|b| (b.id.clone(), long))
+        };
+        match selected {
+            Some((id, true)) => self.open_menu(id, g.pos(), cx.theme),
+            Some((id, false)) => self.open(id, cx),
+            None => {}
+        }
+        Action::None
+    }
+
     fn normal_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        if self.allows_top_drawer() && self.battery_press.on_gesture(g, self.battery_rect) == Some(PressEvent::Tap) {
+        let battery = if self.is_home() {
+            self.home_view.status.on_gesture(g)
+        } else {
+            self.battery_press.on_gesture(g, self.battery_area()) == Some(PressEvent::Tap)
+        };
+        if battery && self.allows_top_drawer() {
             return Action::OpenTopDrawer;
+        }
+        if self.search.is_none()
+            && let Some(i) = self.nav.on_gesture(g)
+        {
+            return self.go_to(crate::screens::nav::Place::ALL[i], cx);
+        }
+        if self.is_home() {
+            return self.home_gesture(g, cx);
         }
         if self.selection_controls(g, cx) {
             return Action::None;
@@ -97,30 +176,11 @@ impl Books {
             return self.open_catalogs(cx);
         }
         if self.selection.is_none() && self.transfer_action.on_gesture(g) {
-            self.flush_navigation();
-            return Action::Push(Box::new(crate::screens::transfer::TransferScreen::new(
-                cx.theme,
-                self.screen,
-                self.store.clone(),
-                self.worker.waker(),
-            )));
+            return self.open_transfer(cx);
         }
-        if self.selection.is_none() && self.search_action.on_gesture(g) {
+        if self.search.is_some() && self.selection.is_none() && self.search_action.on_gesture(g) {
             self.toggle_search(cx);
             self.apply_pending(cx);
-            return Action::None;
-        }
-        if self.is_home()
-            && self.selection.is_none()
-            && (self.crash_notice.is_some() || self.notice.is_some())
-            && let Some(PressEvent::Tap) = self.home_view.notice_press.on_gesture(g, self.home_view.notice_rect)
-        {
-            if let Some(crash) = self.crash_notice.clone() {
-                self.overlay = Some(Overlay::Crash(CrashSheet::new(cx.theme, self.screen, crash, cx.l10n)));
-            } else if let Some((offer, file)) = &self.notice {
-                let sheet = OfferSheet::new(cx.theme, self.screen, offer.clone(), file.clone(), cx.l10n);
-                self.overlay = Some(Overlay::Offer(sheet));
-            }
             return Action::None;
         }
         if let Some(search) = &mut self.search {
@@ -161,48 +221,10 @@ impl Books {
             self.library_counts_scanning = true;
             return Action::None;
         }
-        if !self.is_home() && self.search.is_none() && self.selection.is_none() && self.home_action.on_gesture(g) {
-            self.open_home(cx);
-            self.apply_pending(cx);
-            return Action::None;
-        }
-        if self.is_home()
-            && self.selection.is_none()
-            && let Some(PressEvent::Tap) = self.home_view.library_card_press.on_gesture(g, self.home_view.library_card)
-        {
-            self.open_library(cx);
-            self.apply_pending(cx);
-            return Action::None;
-        }
-        if self.is_home()
-            && self.home_reading_stats
-            && self.selection.is_none()
-            && let Some(PressEvent::Tap) = self.home_view.stats_card_press.on_gesture(g, self.home_view.stats_card)
-        {
-            self.flush_navigation();
-            let stats =
-                crate::screens::stats::StatsScreen::new(cx.theme, self.screen, self.store.clone(), self.worker.waker());
-            return Action::Push(Box::new(stats));
-        }
-        let message = if self.is_home() && self.selection.is_none() { self.home_message() } else { None };
-        let no_books = message == Some(HomeMessage::NoBooks);
-        let choose = no_books
-            || message == Some(HomeMessage::FolderMissing)
-            || (self.selection.is_none() && self.missing_shown());
-        self.home_view.transfer.enabled = no_books;
-        self.home_view.folders.enabled = choose && !Store::library_folders_overridden();
-        if self.home_view.transfer.on_gesture(g) {
-            self.flush_navigation();
-            return Action::Push(Box::new(crate::screens::transfer::TransferScreen::new(
-                cx.theme,
-                self.screen,
-                self.store.clone(),
-                self.worker.waker(),
-            )));
-        }
-        if self.home_view.folders.on_gesture(g) {
-            self.flush_navigation();
-            return Action::OpenSettings(Some(crate::screens::settings::PageId::Library));
+        self.choose_folders.enabled =
+            self.selection.is_none() && self.missing_shown() && !Store::library_folders_overridden();
+        if self.choose_folders.on_gesture(g) {
+            return self.open_library_folders();
         }
         if self.show_browse() && self.browse_press.on_gesture(g, self.browse_rect) == Some(PressEvent::Tap) {
             self.open_browse_menu(cx.theme);
@@ -212,7 +234,7 @@ impl Books {
             self.open_sort_menu(cx.theme);
             return Action::None;
         }
-        if !self.is_home() && self.search.is_none() {
+        if self.search.is_none() {
             if self.show_new_folder()
                 && let Some(path) = self.navigation.folder.clone()
                 && self.new_folder.on_gesture(g)
@@ -260,26 +282,24 @@ impl Books {
                 return Action::None;
             }
         }
-        if !self.is_home() {
-            let old_page = self.pager.page;
-            if self.pager.on_gesture(g) == Some(PagerEvent::Jump) {
-                let markers = self.jump_markers_for_listing();
-                self.overlay = Some(Overlay::Jump(PageJump::new(
-                    cx.theme,
-                    self.screen,
-                    self.pager.page,
-                    self.pager.pages,
-                    cx.l10n,
-                    markers,
-                )));
-                return Action::None;
-            }
-            if let Gesture::Swipe { dir, .. } = *g {
-                self.pager.on_swipe(dir);
-            }
-            if old_page != self.pager.page {
-                self.go_to_page(self.pager.page, cx);
-            }
+        let old_page = self.pager.page;
+        if self.pager.on_gesture(g) == Some(PagerEvent::Jump) {
+            let markers = self.jump_markers_for_listing();
+            self.overlay = Some(Overlay::Jump(PageJump::new(
+                cx.theme,
+                self.screen,
+                self.pager.page,
+                self.pager.pages,
+                cx.l10n,
+                markers,
+            )));
+            return Action::None;
+        }
+        if let Gesture::Swipe { dir, .. } = *g {
+            self.pager.on_swipe(dir);
+        }
+        if old_page != self.pager.page {
+            self.go_to_page(self.pager.page, cx);
         }
         let mut selected = None;
         if let Some(event) = self.grid.on_gesture(g) {
@@ -326,15 +346,6 @@ impl Books {
             }
             selected = self.grid_book(i).map(|b| (b.id.clone(), long));
         }
-        if let Some(event) = self.home_view.continue_press.on_gesture(g, self.home_view.continue_rect)
-            && let Some(id) = &self.home_view.continue_id
-        {
-            match event {
-                PressEvent::Tap => selected = Some((id.clone(), false)),
-                PressEvent::LongPress => selected = Some((id.clone(), true)),
-                _ => {}
-            }
-        }
         if let Some((id, long)) = selected {
             if long {
                 self.open_menu(id, g.pos(), cx.theme);
@@ -371,6 +382,9 @@ impl Books {
                     log::warn!("dismissing crash notice: {e:#}");
                 }
                 self.crash_notice = None;
+                if self.is_home() {
+                    self.refresh(cx.theme);
+                }
                 cx.redraw();
             } else if (sheet.sheet.is_pressed(), sheet.ok.is_pressed()) != before {
                 cx.redraw();

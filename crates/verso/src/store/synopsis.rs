@@ -1,4 +1,4 @@
-//! The Continue reading card's synopsis excerpt: one derived record in the
+//! The synopsis excerpt of Home's large book: one derived record in the
 //! store root, keyed by the book's id and file stamp. The read thread writes
 //! it through `atomic_bytes`; Home reads it without touching the book file.
 use super::{Store, atomic_bytes, read};

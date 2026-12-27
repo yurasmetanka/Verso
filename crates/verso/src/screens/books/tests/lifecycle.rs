@@ -278,7 +278,7 @@ fn home_reader_uses_authoritative_position_and_returns_to_home() -> anyhow::Resu
     assert!(books.home.books.iter().any(|entry| entry.book.id == book.id && entry.book.metadata.language == "ru"));
     assert_eq!(books.reading_book(&book.id).unwrap().metadata.language, "ru");
     with_cx(&t, screen, |cx| {
-        let point = Point::new(t.margin + 10, books.home_view.continue_rect.y + 10);
+        let point = books.home_view.lead.center();
         tap(&mut books, point, cx);
         assert!(books.reader.is_some());
         // Reader-owned overlays can push management through the outer
@@ -334,7 +334,7 @@ fn failed_open_from_home_returns_home_and_leaves_history_unchanged() -> anyhow::
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut books = Books::with_store(&t, screen, Rc::new(Worker::stub()), store.clone());
-    assert_eq!(books.home_view.continue_id.as_deref(), Some("2"));
+    assert_eq!(books.home_view.lead_id.as_deref(), Some("2"));
     with_cx(&t, screen, |cx| {
         // Open the oldest recent book, then fail before any page is shown.
         books.open("0".into(), cx);
@@ -588,7 +588,7 @@ fn sleep_art_follows_the_last_book_when_search_or_collections_hide_continue() ->
     index.books[0].path = root.join("source-book-removed.epub");
     books.index = Arc::new(index);
     books.set_book_state(id, BookState { last_opened: 10, ..Default::default() });
-    books.home_view.continue_id = None;
+    books.home_view.lead_id = None;
     let cover = |books: &mut Books| matches!(books.sleep_art(600, 800), Some(SleepArt::Cover(_)));
     assert!(cover(&mut books));
     with_cx(&t, screen, |cx| books.toggle_search(cx));
@@ -663,7 +663,7 @@ fn sleep_shows_pictures_by_setting_and_falls_back_to_the_cover() -> anyhow::Resu
     let book = books.index.books[0].clone();
     covers::prepare_sleep(&book, &store, 600, 800, false, crate::store::SleepBackground::Black)?;
     books.set_book_state(book.id.clone(), BookState { last_opened: 10, ..Default::default() });
-    books.home_view.continue_id = None;
+    books.home_view.lead_id = None;
     // Prepared pictures: uniform grays, one that doesn't decode.
     let cache = store.sleep_cache_dir();
     std::fs::create_dir_all(&cache)?;
@@ -830,7 +830,7 @@ fn a_check_finishing_waits_for_the_finger_and_moves_nothing() -> anyhow::Result<
     let mut books = Books::with_store(&t, screen, Rc::new(Worker::stub()), Store::at(root.clone()));
     books.refresh(&t);
     assert!(books.notice.is_some() && books.update_dot, "the notice is there from the first frame");
-    let layout = (books.home_view.continue_rect, books.home_view.notice_rect);
+    assert!(books.home_view.notice.is_some());
     // The library worker reports its first scan whenever it ends, which
     // redraws the status line; let it finish so only the check changes.
     wait_while(&mut books, &t, screen, |b| b.scanning || b.working);
@@ -849,7 +849,7 @@ fn a_check_finishing_waits_for_the_finger_and_moves_nothing() -> anyhow::Result<
     });
     assert!(books.notice.is_none(), "the notice goes once the finger lifts");
     assert!(books.update_dot, "the Settings dot stays while an update exists");
-    assert_eq!((books.home_view.continue_rect, books.home_view.notice_rect), layout, "its spot stays reserved");
+    assert!(books.home_view.notice.is_none(), "and its row with it");
     std::fs::remove_dir_all(root).ok();
     Ok(())
 }
@@ -869,6 +869,7 @@ fn manual_refresh_triggers_rescan_and_toasts_on_completion() -> anyhow::Result<(
     assert!(toasts.is_empty(), "startup scan never toasts: {toasts:?}");
     // Tapping Refresh triggers a rescan and toasts once it finishes.
     // An earlier pass ending meanwhile (held here) doesn't count.
+    with_cx(&t, screen, |cx| books.open_library(cx));
     books.library.pause(true);
     let btn = books.rescan_action.rect().center();
     with_cx(&t, screen, |cx| tap(&mut books, btn, cx));
@@ -925,7 +926,7 @@ fn a_missing_library_folder_offers_choose_folders_until_it_returns() -> anyhow::
     assert!(books.missing_shown() && !books.new_folder.enabled);
     let (mut canvas, mut text, mut icons) = renderers(screen.w, screen.h);
     books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
-    let choose = books.home_view.folders.rect();
+    let choose = books.choose_folders.rect();
     assert!(choose.y > books.grid.rect().y, "Choose folders sits under the message");
     with_cx(&t, screen, |cx| {
         books.on_gesture(Gesture::Down(choose.center()), cx);
@@ -1024,7 +1025,7 @@ fn a_store_books_change_asks_the_worker() -> anyhow::Result<()> {
 }
 
 #[test]
-fn finding_notices_animate_dots_after_five_seconds_and_stop_when_done() -> anyhow::Result<()> {
+fn librarys_finding_notice_animates_dots_after_five_seconds_and_stops_when_done() -> anyhow::Result<()> {
     let root = temp_root("finding-dots");
     let library = root.join("books");
     std::fs::create_dir_all(&library)?;
@@ -1052,42 +1053,31 @@ fn finding_notices_animate_dots_after_five_seconds_and_stop_when_done() -> anyho
         needs_redraw
     };
 
-    // On Home while scanning with no books yet: Finding notice schedules a 5s wakeup.
-    assert!(books.is_home());
+    // Home's "Looking for books" stands still: only the clock wakes it.
+    assert!(books.is_home() && !books.showing_finding_notice());
+    assert_eq!(books.deadline(), books.home_view.clock_due);
+    // Empty Library while scanning: the notice schedules a 5s wakeup.
+    with_cx(&t, screen, |cx| books.open_library(cx));
     assert!(books.showing_finding_notice());
-    let anim_start = books.deadline().expect("Home finding notice schedules 5s wakeup");
+    let anim_start = books.deadline().expect("Library's finding notice schedules 5s wakeup");
     assert!(!tick(&mut books, anim_start - std::time::Duration::from_millis(1)));
     assert!(tick(&mut books, anim_start));
     assert_eq!(books.scanning_dots.dots(), ".");
     assert_eq!(books.deadline(), Some(anim_start + std::time::Duration::from_secs(1)));
 
-    // Drawing Home's Finding notice hints RefreshMode::Fast on the dot slot.
+    // Drawing the notice hints RefreshMode::Fast on the dot slot.
     let (mut canvas, mut text, mut icons) = renderers(screen.w, screen.h);
     let mut hints = Vec::new();
     books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints));
     assert!(hints.iter().any(|h| h.mode == RefreshMode::Fast));
 
-    // Switching to empty Library while still scanning keeps animating dots and draws Fast hint.
-    with_cx(&t, screen, |cx| books.open_library(cx));
-    assert!(!books.is_home() && books.showing_finding_notice());
     assert!(tick(&mut books, anim_start + std::time::Duration::from_secs(1)));
     assert_eq!(books.scanning_dots.dots(), "..");
-    hints.clear();
-    books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints));
-    assert!(hints.iter().any(|h| h.mode == RefreshMode::Fast));
 
     // Once scanning finishes, the finding notice and its timer stop.
     books.scanning = false;
     books.working = false;
     books.scanned = Some(vec![library]);
-    with_cx(&t, screen, |cx| books.sync_scanning_dots(cx.now));
-    assert!(!books.showing_finding_notice());
-    assert_eq!(books.deadline(), None);
-
-    // Also stops when books appear on Home even if scanning is still running.
-    books.scanning = true;
-    books.home_active = true;
-    books.books = ShownBooks::Home(vec![book(1)]);
     with_cx(&t, screen, |cx| books.sync_scanning_dots(cx.now));
     assert!(!books.showing_finding_notice());
     assert_eq!(books.deadline(), None);

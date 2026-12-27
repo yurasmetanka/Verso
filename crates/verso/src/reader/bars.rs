@@ -2,10 +2,9 @@
 //! bar's width. Drawing lives in `screens::reader::bars`.
 use super::TextMap;
 use super::hidden::{Hidden, PageNumber};
-use super::reading_info::ReadingInfo;
+use super::reading_info::{ChapterMark, ReadingInfo};
 use crate::clock::LocalTime;
 use crate::document::{GeneratedPages, PageMap, TocEntry};
-use crate::home_card::HomeItem;
 use crate::i18n::L10n;
 use crate::page_layout::BarItem;
 use crate::platform::Battery;
@@ -36,6 +35,8 @@ pub struct BarData<'a> {
     /// `chapter_starts` as the reader keeps it between draws; None works
     /// them out.
     pub ticks: Option<&'a [f32]>,
+    /// `chapter_marks` kept the same way.
+    pub marks: Option<&'a [ChapterMark]>,
     /// Reading speed in characters per second; None hides time left.
     pub speed: Option<f32>,
     /// `speed` is a typical one, not yet the reader's: time left shows "~".
@@ -89,47 +90,10 @@ impl BarData<'_> {
             chapter_minutes: self.minutes_left(true),
             book_minutes: self.minutes_left(false),
             estimated: self.speed_estimated,
+            main_page: self.hidden().main_before(self.page + 1),
+            main_pages: self.hidden().main_before(self.pages),
+            marks: self.marks.map_or_else(|| self.chapter_marks(), <[_]>::to_vec),
         }
-    }
-
-    /// The text for `item` on Home, where the bars have only the interface
-    /// language to work with: everything about the book comes from `info`,
-    /// saved with its last presented position. Series and Synopsis have no
-    /// bar wording, so Home words them in the screens layer
-    /// (`screens::books::continue_card`).
-    pub fn home_text(&self, item: HomeItem, info: Option<&ReadingInfo>) -> Option<ItemText> {
-        Some(match item.bar_item()? {
-            BarItem::ChapterTitle => {
-                ItemText { head: info?.chapter_head.clone(), tail: info?.chapter_tail.clone(), battery: None }
-            }
-            BarItem::ChapterPagesLeft => ItemText {
-                head: info?.chapter_head.clone(),
-                tail: format!(
-                    "{} · {}",
-                    info?.chapter_tail,
-                    self.l10n.count("reader-bar-chapter-pages-left", info?.left)
-                ),
-                battery: None,
-            },
-            BarItem::PagesLeft => ItemText::short(self.l10n.count("reader-bar-pages-left", info?.left)),
-            BarItem::PageInChapter => ItemText::short(info?.chapter_page.clone()),
-            BarItem::PageTotal => ItemText::short(info?.page_total.clone()),
-            BarItem::BookPage => ItemText::short(info?.book_page.clone()?),
-            BarItem::TimeLeftChapter | BarItem::TimeLeftBook => {
-                let info = info?;
-                let (minutes, key) = if item == HomeItem::TimeLeftChapter {
-                    (info.chapter_minutes?, "reader-bar-time-left-chapter")
-                } else {
-                    (info.book_minutes?, "reader-bar-time-left-book")
-                };
-                let time = self.duration(minutes, info.estimated);
-                ItemText::short(self.l10n.fmt(key, &[("time", time.into())]))
-            }
-            // The other bar items (titles, percent, clocks, battery) are not
-            // offered on Home, and `bar_item` above never maps to them.
-            _ => return None,
-        })
-        .filter(|t| !t.head.is_empty() || !t.tail.is_empty())
     }
 
     /// The chapter around the page: (name, first page, end page). Before the
@@ -284,17 +248,24 @@ impl BarData<'_> {
         Some((seconds / 60.0).round() as u64)
     }
     fn time_left(&self, chapter: bool) -> Option<String> {
-        Some(self.duration(self.minutes_left(chapter)?, self.speed_estimated))
-    }
-    fn duration(&self, minutes: u64, estimated: bool) -> String {
-        let left = format::duration(minutes as f32 * 60.0, self.l10n);
-        if estimated && minutes > 0 { format!("~{left}") } else { left }
+        Some(format::minutes_left(self.minutes_left(chapter)?, self.speed_estimated, self.l10n))
     }
 
     /// Where chapters start along the book, as fractions 0..1 for the
     /// progress line's ticks: by text offset once known, else by page. The
     /// first page gets no tick.
     pub fn chapter_starts(&self) -> Vec<f32> {
+        let mut starts: Vec<f32> = self.starts().into_iter().map(|(at, _)| at).collect();
+        starts.dedup();
+        starts
+    }
+    /// The same starts with their levels, for Home's chapter bar.
+    pub fn chapter_marks(&self) -> Vec<ChapterMark> {
+        let mark = |(at, level): (f32, usize)| ((at * 10_000.0).round() as u16, level.clamp(1, 255) as u8);
+        ReadingInfo::capped_marks(self.starts().into_iter().map(mark).collect())
+    }
+    /// Each Contents entry's start, as a fraction of the book, and its level.
+    fn starts(&self) -> Vec<(f32, usize)> {
         if let Some(text) = self.text.filter(|t| t.length > 0) {
             let hidden = self.hidden.filter(|h| !h.is_empty());
             let main_len = hidden.map_or(text.length, |h| h.main_length(text.length));
@@ -302,29 +273,23 @@ impl BarData<'_> {
                 return Vec::new();
             }
             let map = |raw: u64| hidden.map_or(raw, |h| h.main_offset(raw));
-            let mut starts: Vec<f32> = self
+            return self
                 .toc
                 .iter()
                 .filter(|c| c.page > 0)
-                .filter_map(|c| text.starts.get(&c.position.0))
-                .map(|&o| map(o))
-                .filter(|&o| o > 0 && o < main_len)
-                .map(|o| o as f32 / main_len as f32)
+                .filter_map(|c| Some((map(*text.starts.get(&c.position.0)?), c.level)))
+                .filter(|&(o, _)| o > 0 && o < main_len)
+                .map(|(o, level)| (o as f32 / main_len as f32, level))
                 .collect();
-            starts.dedup();
-            return starts;
         }
         if self.pages < 2 {
             return Vec::new();
         }
-        let mut starts: Vec<f32> = self
-            .toc
+        self.toc
             .iter()
             .filter(|c| c.page > 0 && c.page < self.pages)
-            .map(|c| c.page as f32 / self.pages as f32)
-            .collect();
-        starts.dedup();
-        starts
+            .map(|c| (c.page as f32 / self.pages as f32, c.level))
+            .collect()
     }
 }
 
@@ -638,24 +603,21 @@ mod tests {
     }
 
     #[test]
-    fn home_matches_the_reader_without_the_open_book() {
+    fn home_keeps_what_the_page_says() {
         let (mut toc, map) = (toc_with_positions(), text_map());
         // Numbered, so its part leads the name and gives way first.
         toc[1].title = "IV".into();
         let d =
             BarData { offset: Some(7000), text: Some(&map), speed: Some(20.0), speed_estimated: true, ..data(&toc, 7) };
         let info = d.reading_info();
-        let home = BarData::default();
-        for item in HomeItem::ALL {
-            let reader = item.bar_item().and_then(|i| d.text(i));
-            assert_eq!(home.home_text(item, Some(&info)), reader, "{item:?}");
-        }
-        assert_eq!(home.home_text(HomeItem::ChapterPagesLeft, None), None);
-        // Home words Series and Synopsis itself; the bars have no text for them.
-        assert_eq!(home.home_text(HomeItem::Series, Some(&info)), None);
-        assert_eq!(home.home_text(HomeItem::Synopsis, Some(&info)), None);
-        // An empty name takes no line.
-        assert_eq!(home.home_text(HomeItem::ChapterTitle, Some(&ReadingInfo::default())), None);
+        assert_eq!(info.chapter(d.title), Some(("One", " · IV")));
+        assert_eq!((info.pages(), info.left), (Some((8, 20)), 2));
+        assert_eq!((info.book_minutes, info.estimated), (Some(11), true));
+        assert_eq!(info.marks, [(1000, 1), (2000, 3), (5000, 2), (7500, 1)]);
+        // Outside every chapter the bars name the book, which Home already does.
+        assert_eq!(data(&toc, 0).reading_info().chapter(d.title), None);
+        // Marks the reader worked out before are taken as they are.
+        assert_eq!(BarData { marks: Some(&[(1, 1)]), ..data(&toc, 7) }.reading_info().marks, [(1, 1)]);
         toc[1].title = "x".repeat(5_000);
         assert_eq!(data(&toc, 7).reading_info().chapter_head.len(), ReadingInfo::MAX_CHARS);
     }

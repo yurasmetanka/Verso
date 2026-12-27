@@ -231,7 +231,7 @@ impl Books {
         let guide = crate::guide::is(&id);
         if !guide {
             self.store.select_home_book(&book);
-            // The card's synopsis is read while the book opens, so it is
+            // Home's synopsis is read while the book opens, so it is
             // there on return (nothing is read on the UI thread).
             self.start_synopsis_read(&book);
         }
@@ -565,7 +565,7 @@ impl Books {
         }
         // The reader is dropped, which joined its writer: the summary is current.
         if !guide {
-            self.reload_stats_card();
+            self.reload_stats_label();
         }
         if !self.apply_pending(cx) {
             self.refresh(cx.theme);

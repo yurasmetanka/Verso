@@ -817,7 +817,6 @@ settings-page-language = Llengua
 settings-page-translate = Traducció
 settings-page-library-folders = Carpetes
 settings-page-home = Inici
-settings-page-home-card = Continua llegint
 settings-page-covers = Cobertes
 settings-page-progress-bars = Barres de progrés
 settings-page-top-drawer = Tauler superior
@@ -859,7 +858,6 @@ settings-kw-language = llengua, idioma, anglès, rus, català, interfície
 settings-kw-translate = deepl, google, traducció
 settings-kw-top-drawer = botons, configuració ràpida, tauler
 settings-kw-home = recents, estadístiques, estadístiques de lectura, comença a llegir
-settings-kw-home-card = continua llegint, targeta, espais, línies, sinopsi, sèrie
 settings-kw-covers = miniatures, distintius, estira, proporció, marges
 settings-kw-progress-bars = lectura, percentatge, punts
 settings-kw-keyboard-layouts = escriptura, llengua, teclat, disposició
@@ -895,7 +893,6 @@ settings-what-hanging = la puntuació penjant
 settings-what-highlight-colour = el color del ressaltat
 settings-what-highlight-style = l’estil del ressaltat
 settings-what-home = la configuració d’inici
-settings-what-home-card = la targeta «Continua llegint»
 settings-what-interface-font = el tipus de lletra de la interfície
 settings-what-keyboard-layouts = les disposicions de teclat
 settings-what-kindle-store = l’opció de la botiga Kindle
@@ -1248,19 +1245,9 @@ catalog-web-not-found = Aquest catàleg ja no està desat
 catalog-web-save-failed = No s’ha pogut desar el catàleg.
 home-recent-books-summary = llibres recents
 home-reading-stats-summary = estadístiques de lectura
-home-continue-only = Només «Continua llegint»
-home-card-hint = Toca un espai per triar què hi vols veure. Algunes dades només apareixen un cop has obert el llibre per primera vegada.
-home-item-series = Sèrie
-home-item-synopsis = Sinopsi
-home-card-sample-title = Un estiu vora el mar
-home-card-sample-author = Ada Lovelace
-home-card-sample-series = La trilogia del mar
-home-card-sample-chapter = El port a l’hivern
-home-card-sample-synopsis = Un relat tranquil sobre un estiu vora el mar i la gent que hi torna cada any.
 home-recent-books = Llibres recents
 home-recent-books-note = Mostra els últims llibres oberts o, si no n’hi ha cap de començat, llibres que encara no has obert.
 home-reading-stats = Estadístiques de lectura
-home-reading-stats-note = Mostra la targeta «Estadístiques de lectura» al final de la pantalla d’inici. El temps de lectura es continua registrant.
 home-kw-recent = comença a llegir, prestatgeria, cobertes
 home-kw-stats = estadístiques, temps, ratxa, targeta
 covers-folder-previews = Previsualització de carpetes
@@ -2770,42 +2757,18 @@ book-status-finished = Acabat
 book-status-new = Nou
 book-status-rereading = relectura al { $percent } %
 home-card-library = Biblioteca
-home-card-stats = Estadístiques
 home-card-stats-short = Estadístiques
 home-choose-folders = Tria les carpetes
-home-continue-reading = Continua llegint
 home-crash-details = Detalls
 home-crash-help = Copia’l des de Transferència per Wi-Fi → Fitxers → Informes (o per USB) i adjunta’l a un informe d’error. Per obtenir tota la informació del dispositiu, ves a Configuració → Ajuda → Crea un informe de problemes.
 home-crash-notice = Verso s’ha tancat inesperadament. S’ha desat un informe.
 home-crash-saved-to = S’ha desat un informe de problemes a:
 home-crash-title = Verso s’ha tancat inesperadament
-home-finding-books = S’estan cercant els llibres
-home-finding-books-ellipsis = S’estan cercant els llibres…
 home-folder-missing = Verso no troba la carpeta de la biblioteca. Pot ser que s’hagi mogut, suprimit o que se n’hagi canviat el nom.
-home-no-books = Encara no hi ha llibres. Verso llegeix fitxers EPUB, PDF, FB2, Markdown, de text i còmics.
 home-open-library-prompt = Obre un llibre des de la biblioteca per començar a llegir
-home-recent-heading = Llibres recents
 home-send-books = Envia llibres per Wi-Fi
 home-start-reading = Comença a llegir
-home-stats-goal-met = Objectiu assolit · { $amount }
-home-stats-goal-met-short = Objectiu assolit
-home-stats-goal-min = Avui: { $done } / { $goal }
 home-stats-goal-min-short = { $done }/{ $goal }
-home-stats-goal-pages-short =
-    { $count ->
-        [one] { $done }/{ $goal } pàgina
-       *[other] { $done }/{ $goal } pàgines
-    }
-home-stats-goal-pages-today =
-    { $count ->
-        [one] Avui: { $done } / { $goal } pàgina
-       *[other] Avui: { $done } / { $goal } pàgines
-    }
-home-stats-none-week = Res aquesta setmana
-home-stats-none-yet = Encara cap lectura
-home-stats-pages-week = Setmana: { $amount }
-home-stats-today = Avui: { $duration }
-home-stats-week = Setmana: { $duration }
 home-title = Inici
 home-update-action = Actualitza
 home-update-available = Verso { $version } disponible

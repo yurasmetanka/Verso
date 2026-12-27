@@ -710,7 +710,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, l10n: L10n) -> Vec<crate::ui:
     let november = s.history.around(crate::stats::aggregate::Span::Month, Day::parse("2026-11-01").unwrap());
     s.calendar.show(november, None);
     let c = &s.calendar;
-    let panel = Rect::new(screen.x + t.margin, t.top_bar, screen.w - 2 * t.margin, screen.h - t.top_bar);
+    let panel = super::fit_panel(&s, t);
     let cells = c.cells(t, 6);
     let september = Period {
         span: crate::stats::aggregate::Span::Month,

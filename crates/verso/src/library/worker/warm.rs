@@ -138,7 +138,7 @@ impl Background {
         });
     }
 
-    /// Renders Home's single high-resolution Continue reading cover off the UI thread.
+    /// Renders Home's single high-resolution cover off the UI thread.
     pub(super) fn render_hero(&self, id: &str, width: u32, height: u32) {
         let Some(book) = self.index.books.iter().find(|b| b.id == id && b.available) else { return };
         let key = covers::key(book, self.store.color_mode(), self.stretch_covers);

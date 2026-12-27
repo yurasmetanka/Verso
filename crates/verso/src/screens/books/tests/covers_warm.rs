@@ -149,7 +149,8 @@ fn home_prepares_the_remembered_library_page_and_stays_as_it_was() -> anyhow::Re
         let mut hints = Vec::new();
         canvas.fill(255);
         books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints));
-        canvas.gray_data().to_vec()
+        // Not the status bar: its minute may pass.
+        canvas.gray_data()[1272 * t.sizes.status_h as usize..].to_vec()
     };
     // Not before the worker's index is in, the scan is done and Home was
     // left alone for a moment.
@@ -176,7 +177,7 @@ fn home_prepares_the_remembered_library_page_and_stays_as_it_was() -> anyhow::Re
     // The first visit draws from memory: with the files gone, nothing fails.
     let covers = store.covers_dir();
     std::fs::rename(&covers, root.join("covers-away"))?;
-    let card = books.home_view.library_card.center();
+    let card = books.nav.rect().columns(4, 0)[crate::screens::nav::Place::Library.index()].center();
     with_cx(&t, screen, |cx| tap(&mut books, card, cx));
     assert_eq!(books.navigation.folder, Some("/books/F0".into()));
     draw(&mut books);

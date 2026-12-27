@@ -13,7 +13,7 @@ import json
 import shutil
 
 import sim
-from sim import library_card_center, library_sort_center, menu_point
+from sim import library_button_center, library_sort_center, menu_point
 
 OUT = sim.out_dir('list-view')
 SIZE = (1272, 1696)
@@ -54,7 +54,7 @@ def capture(name, orientation, folder, steps=(), size=SIZE, dpi=DPI):
     case = sim.state(OUT / 'state' / name, root, {'orientation': orientation, 'library_view': 'list'},
                      {'library-navigation.json': {'folder': str(folder)}})
     eff = (size[1], size[0]) if orientation == 'landscape' else size
-    sim.run(OUT / f'{name}.png', [*sim.tap(library_card_center(eff, dpi)), *steps], case, size=(size, dpi),
+    sim.run(OUT / f'{name}.png', [*sim.tap(library_button_center(eff, dpi)), *steps], case, size=(size, dpi),
             quiet=False)
 
 
@@ -103,7 +103,7 @@ def progress_capture(base, device, view, style, by_length, press=None):
     sim.write_json(case / 'settings.json', sim.with_language(settings))
     w, h, dpi = sim.DEVICES[device]
     press = ['--press', f'{press[0]},{press[1]}'] if press else []
-    sim.run(OUT / f'{name}.png', [*sim.tap(library_card_center((w, h), dpi)), *press], case, device=device)
+    sim.run(OUT / f'{name}.png', [*sim.tap(library_button_center((w, h), dpi)), *press], case, device=device)
 
 
 def progress_captures():

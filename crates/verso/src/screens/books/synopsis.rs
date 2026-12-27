@@ -1,4 +1,4 @@
-//! The Continue reading card's synopsis excerpt. Reading a book file never
+//! The synopsis excerpt of Home's large book. Reading a book file never
 //! runs on the UI thread, so a named thread reads the synopsis, cleans it to
 //! plain text and saves it in the store; it wakes the UI with the text and
 //! `Books::on_background` takes it in.

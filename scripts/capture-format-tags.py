@@ -18,7 +18,7 @@ def main():
         shutil.copyfile(sim.FIXTURES / name, books / name)
     for device in ('pw6', 'basic-167'):
         s = sim.Screen(*sim.DEVICES[device])
-        open_library = sim.tap(sim.library_card_center(s.size, s.dpi))
+        open_library = sim.tap(sim.library_button_center(s.size, s.dpi))
         # Title cards make room for the tag on small covers too.
         views = ('tiles', 'list') if device == 'pw6' else ('tiles',)
         for view in views:

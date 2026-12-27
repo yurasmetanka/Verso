@@ -594,8 +594,8 @@ impl Worker {
     pub fn take_repaired(&self) -> Vec<String> {
         std::mem::take(&mut self.state().repaired)
     }
-    /// Requests a high-resolution hero cover for Home's Continue reading card.
-    /// Keeps only the latest request (there is only one Continue reading slot).
+    /// Requests a high-resolution hero cover for Home's large book.
+    /// Keeps only the latest request (there is only one large book).
     pub fn request_hero(&self, id: String, width: u32, height: u32) {
         if !covers::needs_hero(width, height) {
             return;

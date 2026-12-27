@@ -103,7 +103,7 @@ def mixed_library_scene():
     for i, (lang, title, author) in enumerate(titles):
         sim.epub(library / f'{i:02d}-{lang}.epub', title, author, language=lang)
     data = sim.state(folder / 'data', library, {'library_view': 'list'})
-    steps = [*sim.tap(sim.library_card_center((W, H), DPI)), '--settle']
+    steps = [*sim.tap(sim.library_button_center((W, H), DPI)), '--settle']
     sim.run(OUT / 'portrait-library-mixed-scripts.png', steps, data, library, device=DEVICE, screen='home')
 
 

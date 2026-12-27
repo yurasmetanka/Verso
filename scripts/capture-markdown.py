@@ -25,7 +25,7 @@ def main():
     )
 
     s = sim.Screen(*sim.DEVICES['pw6'])
-    open_library = sim.tap(sim.library_card_center(s.size, s.dpi))
+    open_library = sim.tap(sim.library_button_center(s.size, s.dpi))
     # Library defaults to Title sort, so cell (0, 0) is rich.md ("Field Notes on E-Ink Typography").
     cell0 = sim.grid_cell_center(s.size, s.dpi, 0, 0)
     details = sim.menu_point(s.size, s.dpi, cell0, 7, 1)
