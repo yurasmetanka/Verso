@@ -45,6 +45,11 @@ impl View {
             self.mode = Mode::List;
         }
     }
+    /// Leaves it without saving.
+    fn leave_note(&mut self, t: &Theme) -> Option<Event> {
+        self.close_note(t);
+        self.astray().then_some(Event::Close)
+    }
     /// Pages the list as a swipe would, with no panel over it.
     pub fn on_key(&mut self, key: crate::platform::KeyAction) -> bool {
         if !self.on_list() || self.open.is_some() || !self.shell.on_key(key) {
@@ -108,10 +113,7 @@ impl View {
                     Some(Event::CancelImport)
                 }
                 Mode::Note(NoteTarget::New(_)) => Some(Event::Close),
-                Mode::Note(NoteTarget::Existing(_)) => {
-                    self.close_note(t);
-                    None
-                }
+                Mode::Note(NoteTarget::Existing(_)) => self.leave_note(t),
             };
         }
         match &self.mode {
@@ -151,10 +153,7 @@ impl View {
                 if self.cancel_note.on_gesture(g) {
                     return match target {
                         NoteTarget::New(_) => Some(Event::Close),
-                        NoteTarget::Existing(_) => {
-                            self.close_note(t);
-                            None
-                        }
+                        NoteTarget::Existing(_) => self.leave_note(t),
                     };
                 }
             }

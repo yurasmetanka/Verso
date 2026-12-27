@@ -112,20 +112,22 @@ impl View {
         self.open = Some(panel::Open::new(About::Entry(index)));
         self
     }
-    /// The page was laid out again: its highlight isn't where it was. False
-    /// when the panel over it has to go.
-    pub fn page_changed(&mut self) -> bool {
-        match &mut self.over_page {
-            Some(rects) if self.mode.is_list() => {
-                rects.clear();
-                false
-            }
-            Some(rects) => {
-                rects.clear();
-                true
-            }
-            None => true,
+    /// The book was laid out again and is read at page `here`: a highlight
+    /// isn't where it was.
+    pub fn page_changed(&mut self, here: usize) {
+        self.here = Some(here);
+        if let Some(rects) = &mut self.over_page {
+            rects.clear();
         }
+    }
+    /// A panel over the page that has to go: its highlight was removed, or
+    /// moved with the text (`page_changed`).
+    pub fn astray(&self) -> bool {
+        self.shows_page() && (self.open.is_none() || self.over_page.as_ref().is_some_and(Vec::is_empty))
+    }
+    /// The buttons of the bar, when the book turns out to have others.
+    pub fn set_places(&mut self, places: Vec<Place>, t: &Theme) {
+        self.shell.set_places(places, t);
     }
     /// What to come back to from Contents. None for a tapped subset.
     pub fn kept(self) -> Option<Kept> {
@@ -407,6 +409,10 @@ impl View {
     /// The saved indices listed, in order.
     pub fn entries(&self) -> Vec<usize> {
         self.rows.iter().map(|row| row.index).collect()
+    }
+    /// The buttons of its bar.
+    pub fn places(&self) -> &[Place] {
+        self.shell.places()
     }
     /// The page numbers beside the entries.
     pub fn page_labels(&self) -> Vec<Option<&str>> {

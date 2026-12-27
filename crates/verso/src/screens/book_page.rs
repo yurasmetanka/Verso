@@ -91,9 +91,27 @@ pub enum PanelTouch<E> {
     None,
 }
 
+fn book_bar(places: &[Place], open: Place, screen: Rect, t: &Theme, l10n: L10n) -> BottomBar {
+    let button = |&place: &Place| {
+        let (icon, key) = match place {
+            Place::Page => (Icon::BookOpen, "book-page-back"),
+            Place::Contents => (Icon::List, "contents-title"),
+            Place::Notes => (Icon::Highlighter, "notes-title"),
+            Place::Search => (Icon::Search, "lookup-bar-search"),
+        };
+        NavButton::new(icon, vec![l10n.t(key).into_owned()])
+    };
+    let buttons: Vec<NavButton> = places.iter().map(button).collect();
+    let mut bar = BottomBar::new(buttons, places.iter().position(|&p| p == open));
+    bar.place(screen, false, t);
+    bar
+}
+
 pub struct Shell {
     screen: Rect,
     setup: Setup,
+    /// The page this is.
+    open: Place,
     l10n: L10n,
     status: StatusBar,
     clock_due: Instant,
@@ -113,22 +131,12 @@ impl Shell {
         status.place(screen, t);
         let mut header = PageHeader::new(title).without_jump();
         header.place(screen, t);
-        let button = |&place: &Place| {
-            let (icon, key) = match place {
-                Place::Page => (Icon::BookOpen, "book-page-back"),
-                Place::Contents => (Icon::List, "contents-title"),
-                Place::Notes => (Icon::Highlighter, "notes-title"),
-                Place::Search => (Icon::Search, "lookup-bar-search"),
-            };
-            NavButton::new(icon, vec![l10n.t(key).into_owned()])
-        };
-        let buttons: Vec<NavButton> = setup.places.iter().map(button).collect();
-        let mut bar = BottomBar::new(buttons, setup.places.iter().position(|&p| p == open));
-        bar.place(screen, false, t);
+        let bar = book_bar(&setup.places, open, screen, t, l10n);
         let clock_due = setup.now;
         let mut shell = Self {
             screen,
             setup,
+            open,
             l10n,
             status,
             clock_due,
@@ -159,6 +167,19 @@ impl Shell {
     /// where they would be is beside the panel.
     pub fn hide_bars(&mut self) {
         self.bars_hidden = true;
+    }
+
+    #[cfg(test)]
+    pub fn places(&self) -> &[Place] {
+        &self.setup.places
+    }
+
+    /// Other buttons in the bar.
+    pub fn set_places(&mut self, places: Vec<Place>, t: &Theme) {
+        if places != self.setup.places {
+            self.bar = book_bar(&places, self.open, self.screen, t, self.l10n);
+            self.setup.places = places;
+        }
     }
 
     /// The side panels open on now.

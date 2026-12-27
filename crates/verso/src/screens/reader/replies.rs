@@ -48,6 +48,7 @@ impl Reader {
                         view.records_removed(&removed, cx.theme);
                         view.refresh(&self.annotations, numbering);
                     }
+                    self.close_astray_panel();
                     self.redraw_for_annotations(bookmarked, cx);
                 }
             }
@@ -170,19 +171,18 @@ impl Reader {
                 }
                 self.offer_locate(cx);
                 self.annotations.resolve(generation, &self.worker);
+                let places = self.bar_places();
                 self.target = current.min(self.pages - 1);
                 self.target_part = part;
                 if matches!(self.overlay, Overlay::Contents(_)) {
                     self.reopen_contents(cx.theme, cx.now);
                     cx.redraw();
                 } else if let Overlay::Highlights(view) = &mut self.overlay {
-                    if view.page_changed() {
-                        let numbering =
-                            notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                        view.refresh(&self.annotations, numbering);
-                    } else {
-                        self.overlay = Overlay::None;
-                    }
+                    let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
+                    view.page_changed(self.target);
+                    view.set_places(places, cx.theme);
+                    view.refresh(&self.annotations, numbering);
+                    self.close_astray_panel();
                     cx.redraw();
                 } else if matches!(self.overlay, Overlay::Menu(_)) {
                     cx.redraw();
@@ -203,6 +203,10 @@ impl Reader {
                 }
                 if matches!(self.overlay, Overlay::Contents(_)) {
                     self.reopen_contents(cx.theme, cx.now);
+                }
+                let places = self.bar_places();
+                if let Overlay::Highlights(view) = &mut self.overlay {
+                    view.set_places(places, cx.theme);
                 }
                 cx.redraw();
             }

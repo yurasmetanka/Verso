@@ -66,6 +66,12 @@ impl Reader {
         }
         true
     }
+    /// Back to reading when the panel over the page has nothing to be about.
+    pub(super) fn close_astray_panel(&mut self) {
+        if matches!(&self.overlay, Overlay::Highlights(view) if view.astray()) {
+            self.overlay = Overlay::None;
+        }
+    }
     /// Hides one highlight from painted pages (while adjusting its range) or
     /// clears the hide when `id` is None. Takes a fresh revision, sets
     /// `painted`, sends `Command::Hide` and evicts every cached page holding
@@ -362,6 +368,7 @@ impl Reader {
                             view.refresh(&self.annotations, numbering);
                             view.close_note(cx.theme);
                         }
+                        self.close_astray_panel();
                     }),
                 };
                 if let Err(message) = result {
@@ -376,6 +383,7 @@ impl Reader {
                         view.refresh(&self.annotations, numbering);
                         view.close_note(cx.theme);
                     }
+                    self.close_astray_panel();
                 }
                 Err(message) => cx.toast(message, None),
             },

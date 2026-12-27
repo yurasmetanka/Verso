@@ -161,8 +161,12 @@ fn entries_stand_in_reading_order_and_the_list_opens_on_the_one_nearest_the_page
     let ids: Vec<String> = (0..60).map(|i| format!("n{i}")).collect();
     let mut long = ready(&ids.iter().map(String::as_str).collect::<Vec<_>>());
     long.resolved = (0..60).map(|i| Resolved { index: i, page: Some(i), last: i, offset: None }).collect();
-    let page = Page::new(&long, PW5, Opened { here: Some(41), ..Default::default() });
+    let mut page = Page::new(&long, PW5, Opened { here: Some(41), ..Default::default() });
     assert!(page.view.row_rect(41).is_some() && page.view.shell.header.page > 0);
+    // Opened while the book was laid out again: it follows the page then.
+    page.view.page_changed(55);
+    page.refresh(&long);
+    assert!(page.view.row_rect(55).is_some());
 }
 
 #[test]
@@ -418,6 +422,33 @@ fn a_panel_over_the_page_shows_the_note_keeps_off_the_highlight_and_closes_besid
         assert!(matches!(event, Some(Event::Style(0, ..))) && page.view.open.is_some(), "it stays open");
         assert!(matches!(page.tap(line.center(), &state), Some(Event::Close)));
     }
+}
+
+#[test]
+fn a_panel_over_the_page_goes_when_its_highlight_does_or_moves() {
+    let state = with_bookmarks();
+    let over = || {
+        let mut page = Page::pw5(&state);
+        page.view = page.view.over_page(0, vec![Rect::new(400, 700, 700, 74)]);
+        page.draw(&state);
+        assert!(!page.view.astray());
+        page
+    };
+    let mut page = over();
+    page.view.records_removed(&[0], &page.t);
+    assert!(page.view.astray());
+    let mut page = over();
+    page.view.page_changed(4);
+    assert!(page.view.astray());
+    // The note being typed stays; the panel under it isn't gone back to.
+    let mut page = over();
+    page.view.edit_note(NoteTarget::Existing(0), &state, &page.t);
+    page.view.page_changed(4);
+    assert!(!page.view.astray());
+    page.view.input(&TextInput::Dismiss);
+    page.draw(&state);
+    let cancel = page.view.cancel_note.rect().center();
+    assert!(matches!(page.tap(cancel, &state), Some(Event::Close)));
 }
 
 #[test]

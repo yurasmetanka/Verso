@@ -585,6 +585,8 @@ fn settings_saved_over_the_book_apply_without_reopening_it() -> anyhow::Result<(
     assert!(opened_redraw);
     let Overlay::Highlights(view) = &r.overlay else { unreachable!() };
     assert_eq!(view.page_labels(), [None]);
+    use crate::screens::book_page::Place;
+    assert_eq!(view.places(), [Place::Page, Place::Notes, Place::Search], "the book has no contents after all");
     // The new refresh interval applies to the next turns.
     let start = Instant::now();
     let modes: Vec<_> =

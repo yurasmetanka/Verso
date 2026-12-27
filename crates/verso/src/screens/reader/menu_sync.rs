@@ -85,13 +85,17 @@ impl Reader {
             self.open_contents(theme, now);
         }
     }
-    /// The bars and panel side of Contents and Notes.
-    pub(super) fn page_setup(&self, now: Instant) -> book_page::Setup {
+    /// The buttons of the bar on Contents and Notes.
+    pub(super) fn bar_places(&self) -> Vec<Place> {
         let kind = self.kind();
         // Until the table is there, a book of text or a PDF may have one.
         let coming = kind != BookKind::Comic && (self.contents_pending || self.pages == 0);
+        book_page::places(kind, !self.toc.is_empty() || coming)
+    }
+    /// The bars and panel side of Contents and Notes.
+    pub(super) fn page_setup(&self, now: Instant) -> book_page::Setup {
         book_page::Setup {
-            places: book_page::places(kind, !self.toc.is_empty() || coming),
+            places: self.bar_places(),
             twelve_hours: crate::screens::nav::twelve_hours(&self.settings.page_layout),
             hand: self.hand(),
             side: self.last_side(),
