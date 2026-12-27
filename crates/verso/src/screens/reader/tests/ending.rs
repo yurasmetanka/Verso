@@ -253,6 +253,7 @@ fn failed_opens_keep_state_successful_presentation_unhides_keeps_finished_and_sa
             painted: vec![],
             links: vec![],
             image_rects: vec![],
+            mark: None,
         })
     };
     r.receive(

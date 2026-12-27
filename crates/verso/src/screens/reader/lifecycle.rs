@@ -134,7 +134,7 @@ impl Reader {
         self.image_pending = None;
         self.panel_pending = None;
         self.panel_touch = false;
-        self.reading_mark.stop_pending(&self.persistence);
+        self.reading_mark.drop_waiting();
         if let Some(worker) = &self.dictionary {
             worker.cancel();
         }

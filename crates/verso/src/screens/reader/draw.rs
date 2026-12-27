@@ -56,6 +56,11 @@ impl Reader {
             let line = if cx.canvas.mode() == crate::gfx::ColorMode::Color32 { line * 3 / 2 } else { line };
             crate::document::thread::Paint::draw(&page.painted, cx.canvas, line);
         }
+        // Under a search hit's and the selection's inversion, so both show on
+        // the marked word.
+        if matching_page {
+            self.draw_reading_mark(cx);
+        }
         if matching_page && let Some((_, rects)) = &self.highlight {
             for rect in rects {
                 cx.canvas.invert_rect(*rect);
@@ -65,12 +70,6 @@ impl Reader {
         let mark = self.mark_in(t, &geometry);
         if self.page_bookmarked() {
             cx.icons.draw(cx.canvas, Icon::BookmarkRibbon, mark, INK);
-        }
-        if let Some(page) = &self.shown
-            && page.dark == self.dark
-            && self.settings.reading_mark
-        {
-            self.reading_mark.draw(cx, self.screen, &geometry, &page.position);
         }
         if let Some(bar) = &mut self.extension {
             bar.draw(cx, self.target, self.pages, self.selection.busy() || self.layout.running());

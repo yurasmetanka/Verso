@@ -410,6 +410,45 @@ impl Canvas {
         );
     }
 
+    /// Draws `page` (laid out like this canvas) in reverse inside `rect`, with
+    /// corners of `radius`: paper becomes `fill` and ink becomes paper. What
+    /// the canvas had there, such as a highlight, is covered.
+    pub fn reverse_rounded_rect(&mut self, rect: Rect, radius: f32, fill: u8, page: &[u8]) {
+        let Some(r) = rect.intersect(&self.bounds()) else { return };
+        let (width, bytes) = (self.width as usize, self.bytes_per_pixel());
+        if page.len() != width * self.height as usize * bytes {
+            return;
+        }
+        let radius = radius.min(rect.w as f32 / 2.0).min(rect.h as f32 / 2.0);
+        // How much of the pixel at `at` is inside, along an edge and its opposite.
+        let past = |at: i32, from: i32, to: i32| {
+            let at = at as f32 + 0.5;
+            (from as f32 + radius - at).max(at - (to as f32 - radius)).max(0.0)
+        };
+        let mix = |old: u8, page: u8, x: i32, y: i32| {
+            let (dx, dy) = (past(x, rect.x, rect.right()), past(y, rect.y, rect.bottom()));
+            let inside = if dx > 0.0 && dy > 0.0 { (radius + 0.5 - dx.hypot(dy)).clamp(0.0, 1.0) } else { 1.0 };
+            let new = 255.0 - f32::from(page) * f32::from(255 - fill) / 255.0;
+            (f32::from(old) + (new - f32::from(old)) * inside).round() as u8
+        };
+        let start = |i: usize| (r.y as usize + i) * width + r.x as usize;
+        self.rows_mut(
+            r,
+            |i, row| {
+                for ((x, v), &p) in (r.x..).zip(row).zip(&page[start(i)..]) {
+                    *v = mix(*v, p, x, r.y + i as i32);
+                }
+            },
+            |i, row| {
+                for ((x, px), p) in (r.x..).zip(row).zip(&page.as_chunks::<4>().0[start(i)..]) {
+                    let p = luma(p[0], p[1], p[2]);
+                    let y = r.y + i as i32;
+                    *px = [mix(px[0], p, x, y), mix(px[1], p, x, y), mix(px[2], p, x, y), 255];
+                }
+            },
+        );
+    }
+
     /// Turns the pixels in `rect` that differ from `prev` (a frame laid out
     /// like this canvas) pure black or white, split at luma 128, and returns
     /// whether any still differ. For `RefreshMode::Fast` (`WFM_DU`): see

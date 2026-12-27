@@ -34,6 +34,9 @@
 //! - **Search:** a hit's position names the part that shows it (valid for
 //!   the view it was found in); its rects come back through
 //!   `SelectionQuery::Boxes`, mapped through crop, scale and part.
+//! - **Words:** the reading mark finds the word under a tap in the page's
+//!   characters ([`page_words`], kept for the last page asked about) and saves
+//!   where it is on the page (`WordPlace::Page`), mapped as a search hit's is.
 //! - **Library:** [`info`], [`cover`] and [`sample_text`] open the file
 //!   with a context of their own on the calling thread (the library worker,
 //!   the upload check, language detection), dropped before they return.
@@ -48,8 +51,8 @@ use anyhow::{Context, Result, bail, ensure};
 use mupdf_sys as sys;
 
 use super::{
-    Document, Metadata, Opening, PageInfo, Position, SearchBatch, SearchHit, SearchStatus, Selection, SelectionQuery,
-    Steps, TextRange, TocEntry, Typography,
+    Document, FoundWord, Metadata, Opening, PageInfo, Position, SearchBatch, SearchHit, SearchStatus, Selection,
+    SelectionQuery, Steps, TextRange, TocEntry, Typography, WordPlace,
 };
 mod panels;
 
@@ -111,6 +114,9 @@ const METADATA_BYTES: usize = 1024;
 /// whole, several times, on the book thread. Above any real book's outline
 /// (verse-level Bibles reach about 31,000).
 const OUTLINE_ENTRIES: usize = 50_000;
+
+/// `WordPlace::Page` boxes keep this many steps per point.
+const WORD_STEPS: f32 = 100.0;
 
 /// How a page is fit to the screen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -846,6 +852,19 @@ impl Pdf {
         Ok(take_text(text, len))
     }
 
+    /// The page's words (`page_words`).
+    fn words(&self, page: usize) -> Result<Vec<Vec<[f32; 4]>>> {
+        let (mut chars, mut count) = (std::ptr::null_mut(), 0usize);
+        self.check(unsafe { sys::vm_page_chars(self.ctx, self.doc, c_int::try_from(page)?, &mut chars, &mut count) })?;
+        if chars.is_null() {
+            return Ok(Vec::new());
+        }
+        // SAFETY: a non-null `chars` holds `count` entries, malloc'ed by the shim.
+        let words = page_words(unsafe { std::slice::from_raw_parts(chars, count) });
+        unsafe { sys::vm_free(chars.cast()) };
+        Ok(words)
+    }
+
     /// The hits of `needle` on the page, each as its rectangles in points
     /// (`[x0, y0, x1, y1]`, one per line it spans), and the page's text
     /// when there are any (from the same pass, so hyphenated line ends are
@@ -1024,6 +1043,67 @@ struct SearchScratch {
 /// Panels on a comic, the direction and the viewport's size.
 type PartsKey = (usize, Option<CropBox>, View, bool, bool, (i32, i32));
 
+/// Scripts written without spaces: each character counts as a word, as a
+/// long-press in a book takes one (`verso_cre.cpp`'s `no_space_letter`).
+fn unspaced(c: char) -> bool {
+    matches!(u32::from(c),
+        0x0e00..=0x0eff | 0x1000..=0x109f | 0x1780..=0x17ff | 0x3005 | 0x3040..=0x30ff | 0x3400..=0x9fff
+        | 0xf900..=0xfaff | 0xff66..=0xff9f | 0x20000..=0x3134f)
+}
+
+/// The words of a page's characters, each as its rectangles in points, one
+/// per line. As in books, hyphens and apostrophes inside a word belong to it
+/// and other punctuation doesn't; a word hyphenated across lines is one.
+fn page_words(chars: &[sys::VmChar]) -> Vec<Vec<[f32; 4]>> {
+    let at = |i: usize| chars.get(i).and_then(|c| char::from_u32(c.c as u32));
+    let letter = |i: usize| {
+        at(i).is_some_and(|c| c.is_alphanumeric() || unspaced(c) || unicode_normalization::char::is_combining_mark(c))
+    };
+    let hyphen = |i: usize| at(i).is_some_and(|c| matches!(c, '-' | '\u{ad}' | '\u{2010}' | '\u{2011}'));
+    let same_line = |i: usize, j: usize| chars.get(i).zip(chars.get(j)).is_some_and(|(a, b)| a.line == b.line);
+    let in_word = |i: usize| {
+        letter(i)
+            || hyphen(i)
+            || matches!(at(i), Some('\'' | '\u{2019}'))
+                && i > 0
+                && letter(i - 1)
+                && letter(i + 1)
+                && same_line(i - 1, i + 1)
+    };
+    let alone = |i: usize| at(i).is_some_and(unspaced);
+    let mut words = Vec::new();
+    let mut start = 0;
+    while start < chars.len() {
+        if !in_word(start) {
+            start += 1;
+            continue;
+        }
+        let mut end = start + 1;
+        while end < chars.len()
+            && in_word(end)
+            && !alone(end - 1)
+            && !alone(end)
+            && (same_line(end - 1, end) || at(end - 1) == Some('\u{ad}'))
+        {
+            end += 1;
+        }
+        if (start..end).any(letter) {
+            let mut boxes: Vec<[f32; 4]> = Vec::new();
+            for (i, c) in chars[start..end].iter().enumerate() {
+                match boxes.last_mut() {
+                    Some(b) if i > 0 && same_line(start + i - 1, start + i) => {
+                        *b = [b[0].min(c.x0), b[1].min(c.y0), b[2].max(c.x1), b[3].max(c.y1)];
+                    }
+                    _ => boxes.push([c.x0, c.y0, c.x1, c.y1]),
+                }
+            }
+            words.push(boxes);
+        }
+        start = end;
+    }
+    words
+}
+
 /// An open PDF on `verso-book`: the view it is shown in and the page and
 /// part on screen.
 pub struct PdfDocument {
@@ -1052,6 +1132,8 @@ pub struct PdfDocument {
     /// `Document::set_deep_blacks`.
     deep_blacks: bool,
     search: Option<Search>,
+    /// The words of the last page `word_at` looked at (`page_words`).
+    words: Option<(usize, Vec<Vec<[f32; 4]>>)>,
     /// A comic: its pages are pictures, which dark mode leaves as they are.
     comic: bool,
     /// The contents of a picture book; MuPDF gives any other file's.
@@ -1125,6 +1207,7 @@ impl PdfDocument {
             gamma: None,
             deep_blacks: false,
             search: None,
+            words: None,
             comic,
             contents,
             path: path.to_owned(),
@@ -1493,6 +1576,41 @@ impl Document for PdfDocument {
         }))
     }
 
+    fn word_at(&mut self, page: usize, part: usize, at: Point) -> Result<Option<FoundWord>> {
+        if self.comic || page >= self.pages {
+            return Ok(None);
+        }
+        if self.words.as_ref().is_none_or(|(p, _)| *p != page) {
+            self.words = Some((page, self.pdf.words(page)?));
+        }
+        let words = self.words.take().context("filled above")?;
+        let shown = position(page, part);
+        let mut found = None;
+        for boxes in &words.1 {
+            let rects = self.hit_rects(&shown, boxes)?;
+            if rects.iter().any(|r| r.contains(at)) {
+                let steps = |b: &[f32; 4]| b.map(|v| (v * WORD_STEPS).round() as i32);
+                found = Some(FoundWord {
+                    place: WordPlace::Page { page, boxes: boxes.iter().map(steps).collect() },
+                    rects,
+                });
+                break;
+            }
+        }
+        self.words = Some(words);
+        Ok(found)
+    }
+
+    fn word_rects(&mut self, word: &WordPlace) -> Result<Vec<Rect>> {
+        let WordPlace::Page { page, boxes } = word else { return Ok(Vec::new()) };
+        let (here, part) = self.here();
+        if *page != here {
+            return Ok(Vec::new());
+        }
+        let boxes: Vec<_> = boxes.iter().map(|b| b.map(|v| v as f32 / WORD_STEPS)).collect();
+        self.hit_rects(&position(here, part), &boxes)
+    }
+
     fn search_start(&mut self, query: &str) -> Result<()> {
         let query = query.trim().to_string();
         let needle = CString::new(query.as_str())?;
@@ -1725,6 +1843,50 @@ mod tests {
         let info = info(&path, "PDF").unwrap();
         assert_eq!(info.title, "é".repeat((METADATA_BYTES - 1) / 2));
         assert_eq!(info.authors, "A. Writer");
+    }
+
+    #[test]
+    fn a_pdf_word_is_marked_in_points_and_follows_the_view() {
+        let line = |text: &str, line: c_int| {
+            text.chars()
+                .enumerate()
+                .map(move |(i, c)| {
+                    let (x, y) = (i as f32 * 10.0, line as f32 * 20.0);
+                    sys::VmChar { c: u32::from(c) as c_int, line, x0: x, y0: y, x1: x + 10.0, y1: y + 12.0 }
+                })
+                .collect::<Vec<_>>()
+        };
+        // `|` separates the words expected of each pair of lines.
+        for (first, second, expected) in [
+            ("“Don’t” go.", "", "1-5 8-9"),
+            ("a well-known", "word", "0-0 2-11 | 0-3"),
+            // MuPDF turns the hyphen it joined at a line's end into a soft one.
+            ("so extra\u{ad}", "ordinary, no", "0-1 3-8+0-7 | 10-11"),
+            ("— 12", "漢字 e\u{301}t", "2-3 | 0-0 1-1 3-5"),
+        ] {
+            let chars = [line(first, 0), line(second, 1)].concat();
+            let span = |b: &[f32; 4]| format!("{}-{}", b[0] / 10.0, b[2] / 10.0 - 1.0);
+            let found: Vec<_> =
+                page_words(&chars).iter().map(|w| w.iter().map(span).collect::<Vec<_>>().join("+")).collect();
+            assert_eq!(found.join(" "), expected.replace("| ", ""), "{first:?} {second:?}");
+        }
+
+        let mut d = open("text.pdf", View::Page, (600, 800));
+        d.go_to_page(1);
+        let tap = (0..800).step_by(4).flat_map(|y| (0..600).step_by(4).map(move |x| Point::new(x, y)));
+        let word = tap.clone().find_map(|p| d.word_at(1, 0, p).unwrap()).expect("a word on the page");
+        assert_eq!(d.word_rects(&word.place).unwrap(), word.rects);
+        assert!(d.word_at(1, 0, Point::new(2, 2)).unwrap().is_none(), "nothing in the corner");
+        d.go_to_page(2);
+        assert!(d.word_rects(&word.place).unwrap().is_empty(), "on its own page only");
+        let mut wide = open("text.pdf", View::Width, (600, 800));
+        wide.go_to_page(1);
+        let rects = wide.word_rects(&word.place).unwrap();
+        assert!(rects[0].w > word.rects[0].w, "{rects:?} {word:?}");
+        assert_eq!(wide.word_at(1, 0, rects[0].center()).unwrap().map(|w| w.place), Some(word.place));
+
+        let mut scan = open("image.pdf", View::Page, (600, 800));
+        assert!(tap.clone().all(|p| scan.word_at(0, 0, p).unwrap().is_none()), "a page without text has no words");
     }
 
     #[test]

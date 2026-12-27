@@ -32,7 +32,10 @@ fn page_numbers_index(mode: PageNumbers) -> usize {
 }
 
 /// The note beside the tap-zones picture.
-fn zones_note(zones: TapZones, l10n: L10n) -> String {
+fn zones_note(zones: TapZones, turns: bool, l10n: L10n) -> String {
+    if !turns {
+        return l10n.t("zones-tap-turns-off-note").into_owned();
+    }
     let key = match zones {
         TapZones::Standard => "zones-standard-note",
         TapZones::Mirrored => "zones-left-handed-note",
@@ -47,12 +50,13 @@ fn zones_index(zones: TapZones) -> usize {
     TapZones::ALL.iter().position(|&z| z == zones).unwrap_or(0)
 }
 
-/// The zones, and each of the page's three switches that is off, named:
+/// The zones, and each of the page's switches that is off, named:
 /// with them on (the defaults) the line is the zones alone, and an off
 /// switch is the only thing that hides a setting here.
 pub(super) fn tap_zones_summary(s: &Settings, l10n: L10n) -> String {
     join(&[
         Some(zone_names(l10n)[zones_index(s.tap_zones)].clone().into_owned()),
+        (!s.tap_turns).then(|| l10n.t("zones-summary-tap-turns").into_owned()),
         (!s.bookmark_corner).then(|| l10n.t("zones-summary-corner").into_owned()),
         (!s.reading_mark).then(|| l10n.t("zones-summary-mark").into_owned()),
         (!s.rtl_page_turns).then(|| l10n.t("zones-rtl-turned-off").into_owned()),
@@ -76,6 +80,7 @@ pub(super) fn summary(s: &Settings, l10n: L10n) -> String {
             &[("font", s.typography.font.as_str().into()), ("size", (s.typography.size_pt.round() as i32).into())],
         )),
         Some(zones_str),
+        (!s.tap_turns).then(|| l10n.t("zones-summary-tap-turns").into_owned()),
         (!s.bookmark_corner).then(|| l10n.t("zones-summary-corner").into_owned()),
         (!s.reading_mark).then(|| l10n.t("zones-summary-mark").into_owned()),
         (!s.rtl_page_turns).then(|| l10n.t("zones-rtl-turned-off").into_owned()),
@@ -350,8 +355,9 @@ impl Page for PagesPage {
     }
 }
 
-/// Settings → Reading → Tap zones: tap zone layout with a live picture of the
-/// page and the top-right bookmark corner switch.
+/// Settings → Reading → Tap zones: whether taps turn pages, the tap zone
+/// layout with a live picture of the page, and the switches for the bookmark
+/// corner, the reading mark and right-to-left turns.
 pub(super) struct TapZonesPage {
     store: Store,
     /// The whole screen, whose shape the picture takes.
@@ -363,11 +369,12 @@ impl TapZonesPage {
         Self { store, screen }
     }
 
-    /// The picture's size: a page shaped like the screen, a quarter of the
-    /// screen's height (20–32 mm), and no wider than `w`.
+    /// The picture's size: a page shaped like the screen, a fifth of the screen's
+    /// height (20–32 mm; more, and the rows don't fit 6" screens), and no
+    /// wider than `w`.
     fn picture(&self, t: &Theme, w: i32) -> (i32, i32) {
         let s = self.screen;
-        let h = (s.h / 4).clamp(t.mm(20.0), t.mm(32.0));
+        let h = (s.h / 5).clamp(t.mm(20.0), t.mm(32.0));
         let pw = (h * s.w / s.h.max(1)).min(w);
         (pw, pw * s.h / s.w.max(1))
     }
@@ -379,7 +386,9 @@ impl TapZonesPage {
         let picture = Rect::new(rect.x, rect.y, pw, ph);
         let gap = t.mm(5.0);
         let note_h = |text: &mut TextRenderer, w: i32| {
-            TapZones::ALL.iter().map(|&z| note_height(t, text, &zones_note(z, l10n), w)).max().unwrap_or(0)
+            let notes = TapZones::ALL.map(|z| zones_note(z, true, l10n)).into_iter();
+            let notes = notes.chain([zones_note(TapZones::Standard, false, l10n)]);
+            notes.map(|note| note_height(t, text, &note, w)).max().unwrap_or(0)
         };
         let beside = rect.w - pw - gap;
         if beside >= t.mm(40.0) {
@@ -401,15 +410,19 @@ impl Page for TapZonesPage {
         let l10n = self.store.l10n();
         vec![
             Section::new(vec![
+                Row::switch("tap_turns", l10n.t("zones-tap-turns"), s.tap_turns)
+                    .keywords(l10n.keywords("zones-kw-tap-turns")),
+                // Off, the layout is kept for when taps turn pages again.
                 Row::choice("zones", l10n.t("zones-label"), zone_names(l10n), Some(zones_index(s.tap_zones)))
+                    .enabled(s.tap_turns)
                     .keywords(l10n.keywords("zones-kw-label")),
                 Row::custom("zones_picture", ""),
             ]),
             Section::new(vec![
                 Row::switch("corner", l10n.t("zones-corner"), s.bookmark_corner)
                     .keywords(l10n.keywords("zones-kw-corner")),
-                Row::switch("reading_mark", l10n.t("zones-reading-mark"), s.reading_mark)
-                    .keywords(l10n.keywords("zones-kw-reading-mark")),
+                Row::switch("reading_mark", l10n.t("zones-word-mark"), s.reading_mark)
+                    .keywords(l10n.keywords("zones-kw-word-mark")),
                 Row::switch("rtl_page_turns", l10n.t("zones-rtl"), s.rtl_page_turns)
                     .note(l10n.t("zones-rtl-note"))
                     .keywords(l10n.keywords("zones-kw-rtl")),
@@ -421,6 +434,9 @@ impl Page for TapZonesPage {
         match (id, event) {
             ("zones", RowEvent::Choose(i)) => {
                 save(&self.store, cx, "settings-what-tap-zones", |s| s.tap_zones = TapZones::ALL[i])
+            }
+            ("tap_turns", RowEvent::Switch(on)) => {
+                save(&self.store, cx, "settings-what-tap-turns", |s| s.tap_turns = on)
             }
             ("corner", RowEvent::Switch(on)) => {
                 save(&self.store, cx, "settings-what-corner-tap", |s| s.bookmark_corner = on)
@@ -447,8 +463,8 @@ impl Page for TapZonesPage {
         let (picture, note) = self.zones_layout(t, cx.text, rect, cx.l10n);
         // The corner square at the picture's scale.
         let corner = s.bookmark_corner.then(|| t.mm(crate::reader::BOOKMARK_CORNER_MM) * picture.w / self.screen.w);
-        draw_zones(cx, picture, s.tap_zones, corner, None);
-        cx.paragraph(&zones_note(s.tap_zones, cx.l10n), t.small.gray(INK2), note, HAlign::Left);
+        draw_zones(cx, picture, s.tap_zones, s.tap_turns, corner, None);
+        cx.paragraph(&zones_note(s.tap_zones, s.tap_turns, cx.l10n), t.small.gray(INK2), note, HAlign::Left);
     }
 }
 
@@ -664,6 +680,18 @@ mod tests {
         let left_handed = zones.control("zones").columns(3, 0)[1];
         tap(&mut zones, &t, screen, left_handed);
         assert_eq!(store.settings().tap_zones, TapZones::Mirrored);
+        // Tap turns off: the layout is kept but can't be changed.
+        for on in [false, true] {
+            draw(&mut zones, &t, screen);
+            let turns = zones.control("tap_turns");
+            tap(&mut zones, &t, screen, turns);
+            draw(&mut zones, &t, screen);
+            let halves = zones.control("zones").columns(3, 0)[2];
+            tap(&mut zones, &t, screen, halves);
+            let s = store.settings();
+            assert_eq!((s.tap_turns, s.tap_zones), (on, if on { TapZones::Halves } else { TapZones::Mirrored }));
+        }
+        draw(&mut zones, &t, screen);
         let corner = zones.control("corner");
         tap(&mut zones, &t, screen, corner);
         assert!(!store.settings().bookmark_corner);

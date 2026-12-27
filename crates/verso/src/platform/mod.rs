@@ -714,6 +714,7 @@ pub enum ScriptStep {
     /// A page-turn button press.
     Key(KeyAction),
     Tap(Point),
+    DoubleTap(Point),
     LongPress(Point),
     HoldDrag(Point, Point),
     /// Finger down, never lifted (to capture pressed states).

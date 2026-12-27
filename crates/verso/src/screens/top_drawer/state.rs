@@ -45,6 +45,7 @@ impl TopDrawer {
             auto_rotate: None,
             page_animation: None,
             swap_page_buttons: None,
+            tap_turns: true,
             swipe_flashes: None,
             deep_blacks: None,
             sync: false,
@@ -120,6 +121,17 @@ impl TopDrawer {
         self.swap_page_buttons = swapped;
         self.place(t);
         self
+    }
+
+    /// Whether taps turn pages.
+    pub fn with_tap_turns(mut self, on: bool) -> Self {
+        self.tap_turns = on;
+        self
+    }
+
+    /// Puts the tile back after a failed save.
+    pub fn set_tap_turns(&mut self, on: bool) {
+        self.tap_turns = on;
     }
 
     /// Where the display can animate: whether full refreshes swipe too.

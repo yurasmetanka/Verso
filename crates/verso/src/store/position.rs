@@ -3,11 +3,11 @@
 //! Reading statistics ride the same FIFO, best effort: a failed write is
 //! logged and retried at the next barrier, never reported. Their derived
 //! files wait until the queue is idle, after the barrier's acknowledgement.
-use super::{BookState, BookWrite, HiddenSection, ReadingMark, Store};
+use super::{BookState, BookWrite, HiddenSection, Store};
 use crate::stats::{Sitting, Title, store::Finish, store::Recorder};
 use crate::{
-    document::Position, document::pdf::PdfView, library::language::DetectedLanguage, platform::Waker,
-    reader::speed::ReadingSpeed,
+    document::Position, document::WordPlace, document::pdf::PdfView, library::language::DetectedLanguage,
+    platform::Waker, reader::speed::ReadingSpeed,
 };
 use anyhow::{Context, Result};
 use std::sync::mpsc;
@@ -81,8 +81,8 @@ enum Command {
     HideNotes(bool),
     /// The Contents entries left out of progress, in order with positions.
     HiddenSections(Vec<HiddenSection>),
-    /// The temporary mid-page reading mark, in order with positions.
-    ReadingMark(Option<ReadingMark>),
+    /// The reading mark, in order with positions.
+    ReadingMark(Option<WordPlace>),
     Flush(mpsc::Sender<Result<()>>),
     Stop,
 }
@@ -125,7 +125,7 @@ trait Backend: Send + 'static {
     fn hidden_sections(&mut self, _sections: &[HiddenSection]) -> Result<()> {
         Ok(())
     }
-    fn reading_mark(&mut self, _mark: Option<&ReadingMark>) -> Result<()> {
+    fn reading_mark(&mut self, _mark: Option<&WordPlace>) -> Result<()> {
         Ok(())
     }
 }
@@ -269,7 +269,7 @@ impl Backend for StoreBackend {
     fn hidden_sections(&mut self, sections: &[HiddenSection]) -> Result<()> {
         self.edit_state(|state| state.hidden_sections = sections.to_vec())
     }
-    fn reading_mark(&mut self, mark: Option<&ReadingMark>) -> Result<()> {
+    fn reading_mark(&mut self, mark: Option<&WordPlace>) -> Result<()> {
         self.edit_state(|state| state.reading_mark = mark.cloned())
     }
     fn status(&mut self, status: Status) -> Result<()> {
@@ -494,7 +494,7 @@ impl Writer {
                             }
                             best_effort("the sections left out of progress", backend.hidden_sections(&sections));
                         }
-                        // Best effort: temporary mid-page reading mark.
+                        // Best effort: the reading mark.
                         Command::ReadingMark(mark) => {
                             best_effort("the reading mark", backend.reading_mark(mark.as_ref()));
                         }
@@ -571,8 +571,8 @@ impl Writer {
     pub fn save_hidden_sections(&self, sections: Vec<HiddenSection>) {
         let _ = self.tx.send(Command::HiddenSections(sections));
     }
-    /// Queues the book's temporary mid-page reading mark; nothing waits for it.
-    pub fn save_reading_mark(&self, mark: Option<ReadingMark>) {
+    /// Queues the book's reading mark; nothing waits for it.
+    pub fn save_reading_mark(&self, mark: Option<WordPlace>) {
         let _ = self.tx.send(Command::ReadingMark(mark));
     }
     pub fn drain(&self) -> impl Iterator<Item = Result<()>> + '_ {
@@ -1159,7 +1159,7 @@ mod tests {
         PdfView(PdfView),
         HideNotes(bool),
         HiddenSections(Vec<HiddenSection>),
-        ReadingMark(Option<ReadingMark>),
+        ReadingMark(Option<WordPlace>),
         Seed(ReadingSpeed),
         Stats(Sitting),
         Title(Title),
@@ -1240,10 +1240,10 @@ mod tests {
     fn fmt_sections_cmd(ss: &[HiddenSection]) -> String {
         format!("sections:[{}]", fmt_sections(ss))
     }
-    fn fmt_mark(m: Option<&ReadingMark>) -> String {
+    fn fmt_mark(m: Option<&WordPlace>) -> String {
         match m {
             None => "mark:none".to_string(),
-            Some(m) => format!("mark:{:?}:{}:{}", m.side, m.y_bp, m.page_position.0),
+            Some(m) => format!("mark:{m:?}"),
         }
     }
     fn fmt_seed(s: &ReadingSpeed) -> String {
@@ -1350,7 +1350,7 @@ mod tests {
         fn hidden_sections(&mut self, ss: &[HiddenSection]) -> Result<()> {
             self.gated(fmt_sections_cmd(ss))
         }
-        fn reading_mark(&mut self, m: Option<&ReadingMark>) -> Result<()> {
+        fn reading_mark(&mut self, m: Option<&WordPlace>) -> Result<()> {
             self.gated(fmt_mark(m))
         }
         fn title(&mut self, t: Title) {
@@ -1772,16 +1772,11 @@ mod tests {
             r#gen::constant_from([vec![], vec![a.clone()], vec![a, b], vec![c]]).map(Shape::HiddenSections);
         let mark = r#gen::constant_from([
             None,
-            Some(ReadingMark {
-                side: super::super::MarginSide::Left,
-                y_bp: 5000,
-                page_position: Position("page-1".into()),
-            }),
-            Some(ReadingMark {
-                side: super::super::MarginSide::Right,
-                y_bp: 2500,
-                page_position: Position("page-2".into()),
-            }),
+            Some(WordPlace::Text(crate::document::TextRange {
+                start: Position("word-1".into()),
+                end: Position("word-2".into()),
+            })),
+            Some(WordPlace::Page { page: 2, boxes: vec![[7200, 7200, 9000, 8400]] }),
         ])
         .map(Shape::ReadingMark);
         let seed = r#gen::constant_from([

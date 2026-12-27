@@ -7,7 +7,7 @@ use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextRenderer};
 use crate::reader::Zone;
 use crate::store::TapZones;
-use crate::ui::theme::{INK, INK_FILL, INK2, PAPER, Theme};
+use crate::ui::theme::{INK, INK_FILL, INK2, INK3, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Toggle;
 
@@ -311,11 +311,13 @@ pub(in crate::screens) fn switch_row(
 
 /// A miniature page: the back zone shaded, the menu box outlined, and the
 /// bookmark corner (`corner` pixels a side, when on) outlined with a ribbon.
-/// `tried`, the zone last tapped on it (setup), is drawn black.
+/// `tried`, the zone last tapped on it (setup), is drawn black. With `turns`
+/// off (`Settings::tap_turns`) what turns pages is gray.
 pub(in crate::screens) fn draw_zones(
     cx: &mut DrawCx,
     page: Rect,
     zones: TapZones,
+    turns: bool,
     corner: Option<i32>,
     tried: Option<Zone>,
 ) {
@@ -324,7 +326,11 @@ pub(in crate::screens) fn draw_zones(
     let inner = page.inset(t.border);
     let back = zones.back(inner, false);
     let menu = TapZones::menu(page);
-    let ink = |zone: Zone| if tried == Some(zone) { PAPER } else { INK };
+    let ink = |zone: Zone| match zone {
+        _ if tried == Some(zone) => PAPER,
+        Zone::Back | Zone::Forward if !turns => INK3,
+        _ => INK,
+    };
     let page_fill = if tried == Some(Zone::Forward) { INK_FILL } else { PAPER };
     let back_fill = if tried == Some(Zone::Back) { INK_FILL } else { FILL_ZONE };
     cx.canvas.fill_rounded_rect(page, t.radius, page_fill);

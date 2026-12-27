@@ -351,6 +351,8 @@ def main():
     typography = {'font': 'Literata', 'size_pt': args.font_size_pt, 'spacing': 0, 'alignment': 'book'}
     settings = {'typography': typography, 'library_folders': [APP + '/books'], 'library_sort': 'title',
                 'orientation': args.orientation, 'page_flash': args.page_flash, 'setup_done': True,
+                # On, a tap on a word waits for a second one before it turns the page.
+                'reading_mark': False,
                 'page_numbers': 'book' if args.page_numbers == 'book' else 'screen'}
     if args.dark_mode:
         settings['dark_mode'] = True

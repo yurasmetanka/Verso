@@ -19,6 +19,18 @@ pub struct VmDoc {
     _private: [u8; 0],
 }
 
+/// `vm_char`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VmChar {
+    pub c: c_int,
+    pub line: c_int,
+    pub x0: c_float,
+    pub y0: c_float,
+    pub x1: c_float,
+    pub y1: c_float,
+}
+
 pub const VM_OK: c_int = 0;
 pub const VM_ERROR: c_int = 1;
 pub const VM_PASSWORD: c_int = 2;
@@ -71,6 +83,13 @@ unsafe extern "C" {
         page: c_int,
         text: *mut *mut c_char,
         len: *mut usize,
+    ) -> c_int;
+    pub fn vm_page_chars(
+        ctx: *mut VmCtx,
+        doc: *mut VmDoc,
+        page: c_int,
+        chars: *mut *mut VmChar,
+        count: *mut usize,
     ) -> c_int;
     pub fn vm_free(p: *mut c_void);
     pub fn vm_archive_entry(
