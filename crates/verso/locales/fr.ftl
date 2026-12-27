@@ -2546,7 +2546,6 @@ book-stats-heading = Statistiques de lecture
 book-stats-pace = Vitesse de lecture : { $pace } mots/min
 book-stats-pages-read = Pages lues : { $pages }
 book-stats-time-read = Temps de lecture : { $duration }
-book-status-did-not-finish = Abandonné
 book-status-finished = Terminé
 book-status-new = Nouveau
 book-status-rereading = relecture : { $percent } %
@@ -2568,28 +2567,13 @@ home-update-action = Mettre à jour
 home-update-available = Verso { $version } est disponible
 home-update-from-file = Verso { $version } (fichier)
 library-action-delete = Effacer
-library-action-delete-dots = Supprimer…
 library-action-details = Détails
-library-action-folder-details = Détails
-library-action-mark-all-finished = Tout marquer comme terminé
-library-action-mark-all-unfinished = Tout marquer comme non terminé
-library-action-mark-dnf = Marquer comme abandonné
-library-action-mark-finished = Marquer comme terminé
-library-action-mark-unfinished = Marquer comme non terminé
 library-action-move = Placer
-library-action-new-folder = Nouveau dossier…
 library-action-open = Ouvrir
 library-action-paste = Coller
-library-action-pin = Épingler à l’accueil
-library-action-remove-home = Retirer de l’accueil
-library-action-rename = Renommer…
-library-action-search-folder = Rechercher dans ce dossier
-library-action-search-group = Rechercher dans ce groupe
 library-action-select = Sélectionner
 library-action-select-all = Tout
 library-action-synopsis = Résumé
-library-action-unpin = Désépingler de l’accueil
-library-add-books-hint = Ajoutez des livres, puis touchez Actualiser.
 library-clash-apply-all = Appliquer au reste
 library-clash-book = « { $name } » ou ses données KOReader existent déjà ici.
 library-clash-file = « { $name } » existe déjà ici.
@@ -2645,18 +2629,15 @@ library-deleting = Suppression…
 library-deleting-items = Suppression : { $items }…
 library-deletion-incomplete-title = Suppression incomplète
 library-empty = Vide
-library-empty-books = Aucun livre pour l’instant
 library-empty-folder = Ce dossier est vide
 library-empty-genres = Aucun genre. Les genres proviennent des étiquettes des livres : sujets EPUB, étiquettes calibre et Markdown.
 library-empty-group = Ce groupe est vide
 library-empty-series = Aucune série. Les séries proviennent des métadonnées EPUB, FB2 et calibre.
 library-finding-books = Recherche de livres
-library-finding-books-ellipsis = Recherche de livres…
 library-folder-books-including-subfolders = { $books }, sous-dossiers compris
 library-folder-created = Dossier créé
 library-folder-details-title = Détails du dossier
 library-folder-name-placeholder = Nom du dossier
-library-folder-path = Chemin du dossier
 library-folder-renamed = Dossier renommé
 library-go-to-page = Aller à la page
 library-loading-states = Chargement des statuts de lecture…
@@ -2690,7 +2671,6 @@ library-mark-group-unfinished-body =
     }
 library-mark-group-unfinished-title = Tout marquer comme non terminé ?
 library-mark-group-unfinished-unknown-body = Marquer comme non terminés les livres dans « { $name } » ? Vous pourrez les reprendre là où vous vous êtes arrêté.
-library-marked-dnf = Marqué comme abandonné
 library-marked-finished = Marqué comme terminé
 library-marked-group-finished = { $books } dans « { $name } » avec le statut Terminé
 library-marked-group-partial = Impossible d’enregistrer le statut du livre : { $error }. Statut modifié pour { $books }.
@@ -2701,11 +2681,6 @@ library-missing-folders-line1 =
     { $count ->
         [1] Verso ne trouve pas le dossier de bibliothèque { $paths }. Il a peut-être été renommé, déplacé ou supprimé.
        *[other] Verso ne trouve pas les dossiers de bibliothèque { $paths }. Ils ont peut-être été renommés, déplacés ou supprimés.
-    }
-library-missing-folders-line2 =
-    { $count ->
-        [1] Choisissez de nouveau vos dossiers ou touchez Actualiser si le dossier est de nouveau accessible.
-       *[other] Choisissez de nouveau vos dossiers ou touchez Actualiser s’ils sont de nouveau accessibles.
     }
 library-move-cancelled =
     { $skipped ->
@@ -2727,8 +2702,7 @@ library-moved-items =
         [one] Éléments déplacés : { $items } · { $skipped } ignoré
        *[other] Éléments déplacés : { $items } · { $skipped } ignorés
     }
-library-new-folder-title = Nouveau dossier
-library-no-books-found-in = Aucun livre trouvé dans { $paths }.
+library-new-folder-title = Créer dossier
 library-no-books-short = Aucun livre
 library-open-book-removed = Le livre a été retiré
 library-open-state-unreadable = Impossible de lire la position enregistrée pour ce livre. Réessayez dans un instant.
@@ -2740,9 +2714,9 @@ library-paste-or-cancel-first = Collez ou annulez d’abord
 library-pin-limit = Vous pouvez épingler jusqu’à { $max } livres. Désépinglez-en d’abord un.
 library-pinned = Épinglé à l’accueil
 library-removed-from-home = Retiré de l’accueil
+library-rename = Renommer
 library-rename-button = Renommer
 library-rename-folder-title = Renommer le dossier
-library-row-dnf = Aband.
 library-save-choices-error = Impossible d’enregistrer le tri et l’affichage : { $error }
 library-save-nav-error = Impossible d’enregistrer la navigation dans la bibliothèque : { $error }
 library-save-status-error = Impossible d’enregistrer le statut du livre : { $error }

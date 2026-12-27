@@ -2939,7 +2939,6 @@ book-stats-heading = Reading stats
 book-stats-pace = Reading pace: { $pace } words/min
 book-stats-pages-read = Pages read: { $pages }
 book-stats-time-read = Time read: { $duration }
-book-status-did-not-finish = Did not finish
 book-status-finished = Finished
 book-status-new = New
 book-status-rereading = re-reading { $percent }%
@@ -2980,28 +2979,18 @@ nav-goal-pages =
        *[other] { $done } of { $goal } pages
     }
 library-action-delete = Delete
-library-action-delete-dots = Delete…
 library-action-details = Details
-library-action-folder-details = Details
-library-action-mark-all-finished = Mark all finished
-library-action-mark-all-unfinished = Mark all unfinished
-library-action-mark-dnf = Mark did not finish
-library-action-mark-finished = Mark finished
-library-action-mark-unfinished = Mark unfinished
 library-action-move = Move
-library-action-new-folder = New folder…
 library-action-open = Open
 library-action-paste = Paste
-library-action-pin = Pin to Home
-library-action-remove-home = Remove from Home
-library-action-rename = Rename…
-library-action-search-folder = Search in this folder
-library-action-search-group = Search in this group
 library-action-select = Select
 library-action-select-all = Select all
 library-action-synopsis = Synopsis
-library-action-unpin = Unpin from Home
-library-add-books-hint = Add books, then tap Refresh.
+library-back = Back
+library-browse-by = Browse by
+library-browse-files = Folders and files
+library-browse-show = Show
+library-browse-sort = Sort
 library-clash-apply-all = Apply to remaining
 library-clash-book = “{ $name }” or its KOReader data already exists here.
 library-clash-file = “{ $name }” already exists here.
@@ -3057,19 +3046,19 @@ library-deleting = Deleting…
 library-deleting-items = Deleting { $items }…
 library-deletion-incomplete-title = Deletion incomplete
 library-empty = Empty
-library-empty-books = No books yet
 library-empty-folder = This folder is empty
+library-empty-folder-line = To move a book here, hold it in the library and choose Move.
 library-empty-genres = No genres. They come from the books' own tags: EPUB subjects, calibre tags, Markdown tags.
 library-empty-group = This group is empty
 library-empty-series = No series. They come from EPUB, FB2 and calibre metadata.
 library-finding-books = Finding books
-library-finding-books-ellipsis = Finding books…
 library-folder-books-including-subfolders = { $books }, including subfolders
 library-folder-created = Folder created
 library-folder-details-title = Folder details
 library-folder-name-placeholder = Folder name
-library-folder-path = Folder path
 library-folder-renamed = Folder renamed
+# On a held book: stopped reading without finishing it.
+library-gave-up = Gave up
 library-go-to-page = Go to page
 library-loading-states = Loading reading states…
 library-mark-confirm-finished = Mark finished
@@ -3102,22 +3091,22 @@ library-mark-group-unfinished-body =
     }
 library-mark-group-unfinished-title = Mark all unfinished?
 library-mark-group-unfinished-unknown-body = Mark the books in “{ $name }” as unfinished? They return to where you stopped reading.
-library-marked-dnf = Marked did not finish
+library-marked-gave-up = Marked as given up
 library-marked-finished = Marked finished
 library-marked-group-finished = Marked { $books } in “{ $name }” finished
 library-marked-group-partial = Couldn't save book status: { $error }. { $books } marked.
 library-marked-group-unfinished = Marked { $books } in “{ $name }” unfinished
 library-marked-unfinished = Marked unfinished
 library-marking-progress = Marking “{ $name }”…
+library-missing-folders-hint =
+    { $count ->
+        [1] Choose your folders again, or rescan if it's back.
+       *[other] Choose your folders again, or rescan if they're back.
+    }
 library-missing-folders-line1 =
     { $count ->
         [1] Verso can't find the library folder { $paths }. It may have been renamed, moved or deleted.
        *[other] Verso can't find the library folders { $paths }. They may have been renamed, moved or deleted.
-    }
-library-missing-folders-line2 =
-    { $count ->
-        [1] Choose your folders again, or tap Refresh if it's back.
-       *[other] Choose your folders again, or tap Refresh if they're back.
     }
 library-move-cancelled =
     { $skipped ->
@@ -3137,8 +3126,9 @@ library-moved-items =
        *[other] Moved { $items } · { $skipped } skipped
     }
 library-new-folder-title = New folder
-library-no-books-found-in = No books found in { $paths }.
 library-no-books-short = No books
+# A button on a held book: take it off Home. Two short words at most.
+library-off-home = Off Home
 library-open-book-removed = Book was removed
 library-open-state-unreadable = Couldn't read this book's saved place. Try again in a moment.
 library-page-of = Page { $page } of { $pages }
@@ -3146,12 +3136,16 @@ library-paste-choose-dest = Choose a destination folder
 library-paste-choose-other = Choose a different folder
 library-paste-inside-moving = Cannot paste inside a moving folder
 library-paste-or-cancel-first = Paste or cancel first
+# A button on a held book: keep it on Home.
+library-pin = Pin
 library-pin-limit = Up to { $max } books can be pinned. Unpin one first.
 library-pinned = Pinned to Home
 library-removed-from-home = Removed from Home
+# A button on a held folder: one short word.
+library-rename = Rename
 library-rename-button = Rename
 library-rename-folder-title = Rename folder
-library-row-dnf = DNF
+library-rescan = Rescan
 library-save-choices-error = Couldn't save the sort and view: { $error }
 library-save-nav-error = Couldn't save library navigation: { $error }
 library-save-status-error = Couldn't save book status: { $error }
@@ -3181,6 +3175,7 @@ library-synopsis-title = Synopsis
 library-title = Library
 library-unpinned = Unpinned from Home
 library-updated = Library updated
+library-view-covers = Covers
 library-view-label = View
 library-view-list = List
 library-view-tiles = Tiles

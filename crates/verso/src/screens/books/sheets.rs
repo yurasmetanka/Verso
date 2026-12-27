@@ -613,5 +613,6 @@ pub(in crate::screens) fn fit_samples(
             .body(jump.marker_rects[0], line(t.caption)),
     ];
     samples.extend(moving::fit_samples(t, screen, text, l10n));
+    samples.extend(panels::fit_samples(t, screen, text, l10n));
     samples
 }

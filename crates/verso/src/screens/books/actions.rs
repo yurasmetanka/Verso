@@ -1,7 +1,12 @@
-//! Book, folder and group menus, marking finished, naming folders, and
+//! What held books and folders offer, marking finished, naming folders, and
 //! deleting books and folders.
 use super::selection::selection_delete_message;
 use super::*;
+
+/// A held item's action, neither on nor off.
+pub(super) fn held(icon: Icon, label: &str) -> HeldTile {
+    HeldTile { icon, label: label.to_owned(), on: false, off: false }
+}
 
 impl Books {
     pub(super) fn open_menu(&mut self, id: String, anchor: Point, t: &Theme) {
@@ -12,36 +17,39 @@ impl Books {
             None if self.states_loaded => BookState::default(),
             None => self.store.book(&id),
         };
+        let Some(book) = self.book(&id) else { return };
+        let title = book.metadata.title.clone();
+        let synopsis = book.metadata.synopsis == Some(true);
+        // Store books are read-only: no Select, Move or Delete.
+        let store_book = library::format::is_store_book(&book.path);
         let mut actions = Vec::new();
-        let mut items = Vec::new();
-        let mut push = |action: BookAction, icon: Icon, key: &str| {
+        let mut tiles = Vec::new();
+        let mut push = |action: BookAction, icon: Icon, key: &str, on: bool| {
             actions.push(action);
-            items.push((Some(icon), self.l10n.t(key).into_owned()));
+            tiles.push(HeldTile { on, ..held(icon, &self.l10n.t(key)) });
         };
-        push(BookAction::Open, Icon::BookOpen, "library-action-open");
-        push(BookAction::Details, Icon::Info, "library-action-details");
-        if self.book(&id).is_some_and(|b| b.metadata.synopsis == Some(true)) {
-            push(BookAction::Synopsis, Icon::List, "library-action-synopsis");
+        push(BookAction::Details, Icon::Info, "library-action-details", false);
+        if synopsis {
+            push(BookAction::Synopsis, Icon::List, "library-action-synopsis", false);
         }
-        if amazon {
-        } else if state.finished {
-            push(BookAction::MarkUnfinished, Icon::Close, "library-action-mark-unfinished");
-        } else if state.did_not_finish {
-            push(BookAction::MarkFinished, Icon::Check, "library-action-mark-finished");
-            push(BookAction::MarkUnfinished, Icon::Close, "library-action-mark-unfinished");
-        } else {
-            push(BookAction::MarkFinished, Icon::Check, "library-action-mark-finished");
-            if !state.position.0.is_empty() || state.last_opened > 0 {
-                push(BookAction::MarkDidNotFinish, Icon::Close, "library-action-mark-dnf");
+        if !amazon {
+            // Black when it is so; another tap takes the mark back.
+            let done = if state.finished { BookAction::MarkUnfinished } else { BookAction::MarkFinished };
+            push(done, Icon::Check, "book-status-finished", state.finished);
+            let started = !state.position.0.is_empty() || state.last_opened > 0;
+            if state.did_not_finish {
+                push(BookAction::MarkUnfinished, Icon::Close, "library-gave-up", true);
+            } else if !state.finished && started {
+                push(BookAction::MarkDidNotFinish, Icon::Close, "library-gave-up", false);
             }
         }
-        // Pinning never changes a reading status: did-not-finish books can't be
+        // Pinning never changes a reading status: books given up can't be
         // pinned, and with Recent books off a pin would show nowhere.
         if amazon {
         } else if state.pinned() {
-            push(BookAction::UnpinFromHome, Icon::PinOff, "library-action-unpin");
+            push(BookAction::UnpinFromHome, Icon::Pin, "library-pin", true);
         } else if !state.did_not_finish && self.home_recent_books {
-            push(BookAction::PinToHome, Icon::Pin, "library-action-pin");
+            push(BookAction::PinToHome, Icon::Pin, "library-pin", false);
         }
         if self.is_home()
             && (state.continues()
@@ -50,30 +58,21 @@ impl Books {
                     && !state.did_not_finish
                     && (!state.finished || state.rereading)))
         {
-            push(BookAction::RemoveFromHome, Icon::Close, "library-action-remove-home");
+            push(BookAction::RemoveFromHome, Icon::Home, "library-off-home", false);
         }
-        // Store books are read-only: no Select, Move or Delete.
-        let store_book = self.book(&id).is_some_and(|b| crate::library::format::is_store_book(&b.path));
         if !self.is_home() && !store_book {
-            push(BookAction::Select, Icon::SquareCheck, "library-action-select");
+            push(BookAction::Select, Icon::SquareCheck, "library-action-select", false);
         }
-        // Moving is about folders: not in Search's or Browse by's groups.
-        if !store_book && !self.is_home() && !(self.search.is_none() && self.in_groups()) {
-            push(BookAction::Move, Icon::FolderInput, "library-action-move");
+        if !store_book && !self.is_home() && self.can_move() {
+            push(BookAction::Move, Icon::FolderInput, "library-action-move", false);
         }
         if !store_book {
-            push(BookAction::Delete, Icon::Trash, "library-action-delete-dots");
+            push(BookAction::Delete, Icon::Trash, "library-action-delete", false);
         }
-        // Keep the top bar readable; on a short screen the menu opens beside the book.
-        let area = Rect { y: self.screen.y + t.top_bar, h: self.screen.h - t.top_bar, ..self.screen };
-        let menu = PopupMenu::open(items, anchor, area, t);
-        self.overlay = Some(Overlay::Menu(MenuTarget::Book(id, actions), menu));
-        self.home_view.lead_press = Press::default();
-        self.grid.on_gesture(&Gesture::Cancel(anchor));
+        self.open_held(MenuTarget::Book(id, actions), title, tiles, anchor, t);
     }
     pub(super) fn book_menu_chosen(&mut self, id: String, action: BookAction, cx: &mut EventCx) {
         match action {
-            BookAction::Open => self.open(id, cx),
             BookAction::Details => {
                 // Home entries are stripped summaries; show the full record,
                 // reading library.json if no index is in memory yet (rare).
@@ -161,58 +160,40 @@ impl Books {
     pub(super) fn is_finished(&self, id: &str) -> bool {
         self.states.get(id).is_some_and(|state| state.finished)
     }
-    /// A folder or group menu's "Mark all" action flag and item for its books
-    /// `ids`. Until their states are known it offers Mark all finished.
-    pub(super) fn mark_all_item(&mut self, ids: &[String], l10n: L10n) -> (bool, (Option<Icon>, String)) {
-        if self.ensure_states(ids) && !ids.is_empty() && ids.iter().all(|id| self.is_finished(id)) {
-            (false, (Some(Icon::Close), l10n.t("library-action-mark-all-unfinished").into_owned()))
-        } else {
-            (true, (Some(Icon::Check), l10n.t("library-action-mark-all-finished").into_owned()))
-        }
+    /// The tile that marks every book of a held folder or group, `ids`, and
+    /// whether as finished. Black when all are, once their states are known.
+    pub(super) fn mark_all_tile(&mut self, ids: &[String]) -> (bool, HeldTile) {
+        let all = self.ensure_states(ids) && !ids.is_empty() && ids.iter().all(|id| self.is_finished(id));
+        (!all, HeldTile { on: all, off: ids.is_empty(), ..held(Icon::Check, &self.l10n.t("book-status-finished")) })
     }
-    /// Corrects an open folder or group menu's "Mark all" item once every
-    /// state is loaded; true when it changed.
+    /// Corrects the open panel's `mark_all_tile` once every state is loaded;
+    /// true when it changed.
     pub(super) fn relabel_mark_all(&mut self) -> bool {
         if !self.states_loaded {
             return false;
         }
-        let Some(Overlay::Menu(target, _)) = &self.overlay else { return false };
-        let (i, ids) = match target {
-            MenuTarget::Folder(path, actions) => {
-                let Some(i) = actions.iter().position(|a| matches!(a, FolderAction::MarkAll(_))) else {
-                    return false;
-                };
-                (i, self.folder_book_ids(path))
+        let ids = match &self.overlay {
+            Some(Overlay::Menu(MenuTarget::Folder(path, _), _)) => self.folder_book_ids(path),
+            Some(Overlay::Menu(MenuTarget::Group(group, series, _), _)) => {
+                let tile = self.tiles.iter().find(|t| &t.group == group && &t.series == series);
+                tile.map(|tile| self.tile_ids(tile)).unwrap_or_default()
             }
-            MenuTarget::Group(group, series, actions) => {
-                let Some(i) = actions.iter().position(|a| matches!(a, GroupAction::MarkAll(_))) else {
-                    return false;
-                };
-                let Some(tile) = self.tiles.iter().find(|t| &t.group == group && &t.series == series) else {
-                    return false;
-                };
-                (i, self.tile_ids(tile))
-            }
-            MenuTarget::Book(..) => return false,
+            _ => return false,
         };
-        let (finished, item) = self.mark_all_item(&ids, self.l10n);
-        let Some(Overlay::Menu(target, menu)) = &mut self.overlay else { return false };
-        let changed = match target {
+        let (finished, tile) = self.mark_all_tile(&ids);
+        let Some(Overlay::Menu(target, panel)) = &mut self.overlay else { return false };
+        let slot = match target {
             MenuTarget::Folder(_, actions) => {
-                let prev = std::mem::replace(&mut actions[i], FolderAction::MarkAll(finished));
-                prev != FolderAction::MarkAll(finished)
+                let slot = actions.iter().position(|a| matches!(a, FolderAction::MarkAll(_)));
+                slot.inspect(|&i| actions[i] = FolderAction::MarkAll(finished))
             }
             MenuTarget::Group(_, _, actions) => {
-                let prev = std::mem::replace(&mut actions[i], GroupAction::MarkAll(finished));
-                prev != GroupAction::MarkAll(finished)
+                let slot = actions.iter().position(|a| matches!(a, GroupAction::MarkAll(_)));
+                slot.inspect(|&i| actions[i] = GroupAction::MarkAll(finished))
             }
-            MenuTarget::Book(..) => false,
+            MenuTarget::Book(..) => None,
         };
-        if menu.items[i] == item && !changed {
-            return false;
-        }
-        menu.items[i] = item;
-        true
+        slot.is_some_and(|i| std::mem::replace(&mut panel.tiles[i].on, tile.on) != tile.on)
     }
     pub(super) fn mark_book(&mut self, id: &str, finished: bool, cx: &mut EventCx) {
         if let Some(book) = self.book(id) {
@@ -283,7 +264,7 @@ impl Books {
             Ok(()) => {
                 self.set_book_state(id.to_owned(), state);
                 self.state_changed(cx);
-                cx.toast(cx.l10n.t("library-marked-dnf"), None);
+                cx.toast(cx.l10n.t("library-marked-gave-up"), None);
             }
             Err(e) => toast_save_status_error(cx, &e.to_string()),
         }
@@ -536,44 +517,27 @@ impl Books {
     }
     pub(super) fn open_folder_menu(&mut self, path: PathBuf, anchor: Point, t: &Theme) {
         let ids = self.folder_book_ids(&path);
-        let (mark_finished, mark_all) = self.mark_all_item(&ids, self.l10n);
-        let actions = vec![
-            FolderAction::Open,
-            FolderAction::Details,
-            FolderAction::Search,
-            FolderAction::MarkAll(mark_finished),
-            FolderAction::Select,
-            FolderAction::Move,
-            FolderAction::NewFolder,
-            FolderAction::Rename,
-            FolderAction::Delete,
-        ];
-        let items = vec![
-            (Some(Icon::Folder), self.l10n.t("library-action-open").into_owned()),
-            (Some(Icon::Info), self.l10n.t("library-action-folder-details").into_owned()),
-            (Some(Icon::Search), self.l10n.t("library-action-search-folder").into_owned()),
-            mark_all,
-            (Some(Icon::SquareCheck), self.l10n.t("library-action-select").into_owned()),
-            (Some(Icon::FolderInput), self.l10n.t("library-action-move").into_owned()),
-            (Some(Icon::FolderPlus), self.l10n.t("library-action-new-folder").into_owned()),
-            (Some(Icon::Pencil), self.l10n.t("library-action-rename").into_owned()),
-            (Some(Icon::Trash), self.l10n.t("library-action-delete-dots").into_owned()),
-        ];
-        let area = Rect { y: self.screen.y + t.top_bar, h: self.screen.h - t.top_bar, ..self.screen };
-        let mut menu = PopupMenu::open(items, anchor, area, t);
-        let protected = self.folder_protected(&path);
-        menu.set_enabled(3, !ids.is_empty());
-        menu.set_enabled(4, !protected);
-        menu.set_enabled(5, !protected);
-        menu.set_enabled(6, self.folder_creatable(&path));
-        menu.set_enabled(7, !protected);
-        menu.set_enabled(8, !protected);
-        self.overlay = Some(Overlay::Menu(MenuTarget::Folder(path, actions), menu));
-        self.grid.on_gesture(&Gesture::Cancel(anchor));
+        let (finished, mark_all) = self.mark_all_tile(&ids);
+        let fixed = self.folder_protected(&path);
+        let creatable = self.folder_creatable(&path);
+        let tile = |icon, key: &str, off| HeldTile { off, ..held(icon, &self.l10n.t(key)) };
+        let (actions, tiles) = [
+            (FolderAction::Details, tile(Icon::Info, "library-action-details", false)),
+            (FolderAction::Search, tile(Icon::Search, "library-search-title", false)),
+            (FolderAction::MarkAll(finished), mark_all),
+            (FolderAction::Select, tile(Icon::SquareCheck, "library-action-select", fixed)),
+            (FolderAction::Move, tile(Icon::FolderInput, "library-action-move", fixed)),
+            (FolderAction::NewFolder, tile(Icon::FolderPlus, "library-new-folder-title", !creatable)),
+            (FolderAction::Rename, tile(Icon::Pencil, "library-rename", fixed)),
+            (FolderAction::Delete, tile(Icon::Trash, "library-action-delete", fixed)),
+        ]
+        .into_iter()
+        .unzip();
+        let title = folder_name(&path, self.l10n);
+        self.open_held(MenuTarget::Folder(path, actions), title, tiles, anchor, t);
     }
     pub(super) fn folder_menu_chosen(&mut self, path: PathBuf, action: FolderAction, cx: &mut EventCx) {
         match action {
-            FolderAction::Open => self.navigate(Some(path), cx),
             FolderAction::Details => self.folder_details(&path, cx.theme),
             FolderAction::Search => {
                 self.navigate(Some(path), cx);
@@ -642,7 +606,16 @@ impl Books {
             }
             Ok(path) => {
                 let (changes, key) = match operation {
-                    NameOperation::Create(_) => (self.library.add_empty_folder(path), "library-folder-created"),
+                    NameOperation::Create(parent) => {
+                        if self.in_groups() {
+                            // From a view without folders: show where it is.
+                            self.navigation.set_page(self.pager.page);
+                            self.navigation.browse = Browse::Folders;
+                            self.navigation.folder = Some(parent);
+                            self.pager.page = self.navigation.page();
+                        }
+                        (self.library.add_empty_folder(path), "library-folder-created")
+                    }
                     NameOperation::Rename(from) => {
                         (self.library.move_paths(vec![(from, path)]), "library-folder-renamed")
                     }

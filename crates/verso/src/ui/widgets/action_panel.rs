@@ -176,7 +176,7 @@ impl<E: Copy + PartialEq> ActionPanel<E> {
         let t = cx.theme;
         let s = &t.sizes;
         let inner = self.width.min(self.page.w) - 2 * s.pad_panel;
-        let from = if matches!(self.place, Place::Bar) { From::Bottom } else { From::Nothing };
+        let from = if matches!(self.place, Place::Bar) { From::Bottom } else { From::Edge };
         let (pad_x, pad_y) = text_pads(t);
         let mut heights = Vec::new();
         for row in &self.rows {

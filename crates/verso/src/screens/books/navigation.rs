@@ -69,7 +69,7 @@ impl Books {
         self.refresh(cx.theme);
         self.sync_scanning_dots(cx.now);
         self.save_navigation();
-        self.page_changed |= self.list();
+        self.page_changed |= !self.has_pictures();
         self.refresh_grid(cx, old_grid);
         log::info!("collection switch {:?}: prepared in {:?}", self.navigation.folder, started.elapsed());
     }
@@ -136,6 +136,8 @@ impl Books {
         self.layout_catalogs_action(cx.theme);
         if self.is_home() {
             self.refresh(cx.theme);
+        } else if self.search.is_none() {
+            self.place_ways(cx.theme);
         }
         cx.redraw();
     }
@@ -329,6 +331,10 @@ impl Books {
                 self.refresh(cx.theme);
                 refreshed = true;
                 cx.redraw();
+            } else if self.search.is_none() {
+                // Another current book, or another place in it.
+                self.place_frame(cx.theme);
+                cx.redraw();
             }
         }
         if !self.scanning && self.pending_home.is_none() && self.scanned.as_ref() == Some(&self.roots) {
@@ -505,7 +511,7 @@ impl Books {
                     search.debounce_at = Some(cx.now + SEARCH_DEBOUNCE);
                 }
                 if had_selection {
-                    self.update_header_rect(cx.theme);
+                    self.place_controls(cx.theme);
                 }
             }
         }
@@ -566,8 +572,7 @@ impl Books {
     }
 }
 
-/// Search's battery slot, between its title and Close (Library's is moved by
-/// the button it lacks, see `Books::battery_area`). On a narrow screen with the Catalogs icon the title keeps
+/// Search's battery slot, between its title and Close. On a narrow screen with the Catalogs icon the title keeps
 /// its width by starting the slot 1.5 mm later, and the slot runs on into
 /// the empty part of the button's touch target, up to a hair before its glyph,
 /// so the percentage still fits beside a (smaller) battery glyph. The

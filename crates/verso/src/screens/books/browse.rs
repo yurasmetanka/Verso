@@ -1,8 +1,9 @@
 //! Browse by: Library's Folders, All books, Authors, Series, Genres and Status
 //! views. Authors, Series, Genres and Status list the worker's `Groups` as virtual folders
 //! (`GroupTile`s, ahead of any books in the grid, where folders go in
-//! Folders) and is browsed like folders: back, path, pages, Sort, Search in
-//! a group. Folder-only actions (Move, Paste, New folder, Rename) are absent.
+//! Folders) and is browsed like folders: Back, pages, Sort, Search in a
+//! group. Folder-only actions (Move, except in All books, and Rename) are
+//! absent.
 //! All books is a view of groups with no groups: its top lists every book of
 //! `groups::members` (available, beneath a library folder) in Sort order.
 //!
@@ -20,20 +21,12 @@
 //! view), a few missing ones are read here. Until then the view shows the
 //! loading message. A state change drops them, so a book marked finished
 //! moves at the next refresh.
+use super::actions::held;
 use super::opening::load_states;
 use super::*;
 use crate::i18n::L10n;
 use crate::library::groups::{self, Group, ReadingStatus};
 use crate::screens::format;
-
-/// A view name's letters at most, in the button's style (Inter SemiBold,
-/// `small`): its slot is sized without text measurement, which layout
-/// doesn't have, and the outline drawn inside it fits the text.
-const BROWSE_LETTER_MM: f32 = 1.5;
-/// Inside the outline, at either side.
-const BROWSE_PAD_MM: f32 = 1.5;
-/// The button's outline, inside its touch target.
-const BROWSE_H_MM: f32 = 7.0;
 
 /// A group or series sub-folder shown as a tile or row.
 pub(super) struct GroupTile {
@@ -79,6 +72,11 @@ impl Books {
     /// Library shows a view of groups rather than folders (Search aside).
     pub(super) fn in_groups(&self) -> bool {
         self.navigation.browse != Browse::Folders
+    }
+    /// Books shown here can be moved: in Folders, All books and Search. Moving
+    /// goes on in Folders.
+    pub(super) fn can_move(&self) -> bool {
+        self.search.is_some() || matches!(self.navigation.browse, Browse::Folders | Browse::Books)
     }
     /// The groups of the index shown, built here only when the worker's
     /// couldn't be used (edits replayed over its index, another folder list).
@@ -243,23 +241,13 @@ impl Books {
             ),
         }
     }
-    /// Shown when a view of groups has nothing in it.
-    #[cfg(test)]
-    pub(super) fn groups_empty_message(&self) -> String {
-        self.groups_empty_message_with(self.l10n)
-    }
-    pub(super) fn groups_empty_message_with(&self, l10n: L10n) -> String {
-        if self.scanning {
-            return l10n.t("library-finding-books-ellipsis").into_owned();
-        }
-        if self.status_waiting() {
-            return l10n.t("library-loading-states").into_owned();
-        }
+    /// Shown when a view of groups has nothing in it though there are books.
+    pub(super) fn groups_empty_message(&self, l10n: L10n) -> String {
         let key = match (self.navigation.browse, self.navigation.group.is_some()) {
             (_, true) => "library-empty-group",
             (Browse::Series, _) => "library-empty-series",
             (Browse::Genres, _) => "library-empty-genres",
-            _ => "library-empty-books",
+            _ => "home-empty-title",
         };
         l10n.t(key).into_owned()
     }
@@ -282,7 +270,6 @@ impl Books {
         self.sync_scanning_dots(cx.now);
         self.save_navigation();
         self.refresh_grid(cx, old_grid);
-        cx.redraw();
     }
     /// Opens a place in the current view of groups: `None` is its top.
     pub(super) fn open_group(&mut self, group: Option<String>, series: Option<String>, cx: &mut EventCx) {
@@ -339,17 +326,11 @@ impl Books {
         let ids = self.tile_ids(tile);
         let group = tile.group.clone();
         let series = tile.series.clone();
-        let (mark_finished, mark_item) = self.mark_all_item(&ids, self.l10n);
-        let actions = vec![GroupAction::Open, GroupAction::MarkAll(mark_finished), GroupAction::Search];
-        let items = vec![
-            (Some(Icon::Folder), self.l10n.t("library-action-open").into_owned()),
-            mark_item,
-            (Some(Icon::Search), self.l10n.t("library-action-search-group").into_owned()),
-        ];
-        let area = Rect { y: self.screen.y + t.top_bar, h: self.screen.h - t.top_bar, ..self.screen };
-        let menu = PopupMenu::open(items, anchor, area, t);
-        self.overlay = Some(Overlay::Menu(MenuTarget::Group(group, series, actions), menu));
-        self.grid.on_gesture(&Gesture::Cancel(anchor));
+        let title = tile.name.clone();
+        let (action, mark_all) = self.mark_all_tile(&ids);
+        let tiles = vec![held(Icon::Search, &self.l10n.t("library-search-title")), mark_all];
+        let actions = vec![GroupAction::Search, GroupAction::MarkAll(action)];
+        self.open_held(MenuTarget::Group(group, series, actions), title, tiles, anchor, t);
     }
     /// A group's menu choice; the tile is found again by where it leads.
     pub(super) fn group_menu_chosen(
@@ -361,7 +342,6 @@ impl Books {
     ) {
         let Some(tile) = self.tiles.iter().find(|t| t.group == group && t.series == series) else { return };
         match action {
-            GroupAction::Open => self.open_group(Some(group), series, cx),
             GroupAction::MarkAll(finished) => {
                 let ids = self.tile_ids(tile);
                 let name = tile.name.clone();
@@ -372,75 +352,6 @@ impl Books {
                 self.toggle_search(cx);
             }
         }
-    }
-
-    /// Browse by shows in the Library at every level, outside Search and
-    /// selection.
-    pub(super) fn show_browse(&self) -> bool {
-        !self.is_home() && self.search.is_none() && self.selection.is_none()
-    }
-    /// Right of the path, left of Sort, New folder or the pager, whichever
-    /// comes first; returns the room it leaves the path.
-    pub(super) fn place_browse(&mut self, controls_right: i32, t: &Theme) -> i32 {
-        if !self.show_browse() {
-            self.browse_rect = Rect::default();
-            return controls_right;
-        }
-        let letters = format::browse_label(self.navigation.browse, self.l10n).chars().count() as f32;
-        let w = t.mm(letters * BROWSE_LETTER_MM + 1.0 + 2.0 * BROWSE_PAD_MM) + t.icon_small;
-        let cy = self.sort_button.rect().center().y;
-        self.browse_rect = Rect::new(controls_right - w, cy - t.target / 2, w, t.target);
-        self.browse_rect.x - t.mm(1.0)
-    }
-    pub(super) fn draw_browse(&self, cx: &mut DrawCx) {
-        if !self.show_browse() || self.browse_rect.w == 0 {
-            return;
-        }
-        let t = cx.theme;
-        let label = format::browse_label(self.navigation.browse, cx.l10n);
-        let style = t.small.weight(Weight::SemiBold);
-        let chevron = t.icon_small;
-        let pad = t.mm(BROWSE_PAD_MM);
-        let (outline, text_w) = self.browse_outline(cx.text, t, cx.l10n);
-        let h = outline.h;
-        let fg = if self.browse_press.is_down() {
-            cx.canvas.fill_rounded_rect(outline, t.radius, INK_FILL);
-            cx.hint(outline, RefreshMode::Fast);
-            PAPER
-        } else {
-            cx.canvas.stroke_rounded_rect(outline, t.radius, t.border as f32, INK);
-            INK
-        };
-        let text = Rect::new(outline.x + pad, outline.y, text_w, h);
-        cx.line(&label, style.gray(fg), text, HAlign::Left);
-        let icon = Rect::new(outline.right() - pad - chevron, outline.y, chevron, h);
-        cx.icon(Icon::ChevronDown, icon, chevron, fg);
-    }
-    /// The button's outline at the right of its slot, and its label's width.
-    fn browse_outline(&self, text: &mut crate::gfx::TextRenderer, t: &Theme, l10n: L10n) -> (Rect, i32) {
-        let style = t.small.weight(Weight::SemiBold);
-        let label = format::browse_label(self.navigation.browse, l10n);
-        let text_w = text.width(&label, style).ceil() as i32 + 1;
-        let w = (text_w + t.mm(1.0) + t.icon_small + 2 * t.mm(BROWSE_PAD_MM)).min(self.browse_rect.w);
-        let (r, h) = (self.browse_rect, t.mm(BROWSE_H_MM));
-        (Rect::new(r.right() - w, r.center().y - h / 2, w, h), text_w)
-    }
-    /// The path's drawn width: up to the outline, which is often narrower
-    /// than the slot sized by letter count (`All books` on a 6" screen).
-    pub(super) fn path_text_width(&self, text: &mut crate::gfx::TextRenderer, t: &Theme, l10n: L10n) -> i32 {
-        if !self.show_browse() || self.browse_rect.w == 0 {
-            return self.path_rect.w;
-        }
-        let outline = self.browse_outline(text, t, l10n).0;
-        (outline.x - t.mm(1.0) - self.path_rect.x).max(self.path_rect.w)
-    }
-    pub(super) fn open_browse_menu(&mut self, t: &Theme) {
-        let items = Browse::ALL.iter().map(|&b| (None, format::browse_label(b, self.l10n).into_owned())).collect();
-        let area = Rect { y: self.screen.y + t.top_bar, h: self.screen.h - t.top_bar, ..self.screen };
-        let anchor = Point::new(self.browse_rect.center().x, self.browse_rect.bottom());
-        let mut menu = PopupMenu::open_with_row(items, anchor, area, t, t.mm(SORT_ROW_MM));
-        menu.set_checked(Browse::ALL.iter().position(|&b| b == self.navigation.browse));
-        self.overlay = Some(Overlay::Browse(menu));
     }
 
     /// A group's tile: its preview or the folder icon, its name below.
@@ -471,25 +382,4 @@ impl Books {
         };
         folder_tile::draw_tile(cx, tile, &self.store, &mut self.thumbnails);
     }
-}
-
-/// `parts` joined by › in `width`; too wide, the middle goes, then the
-/// view's name (Browse by shows it), so the place itself stays readable.
-pub(super) fn fit_breadcrumb(
-    text: &mut crate::gfx::TextRenderer,
-    parts: &[String],
-    style: TextStyle,
-    width: i32,
-) -> String {
-    if parts.len() <= 1 {
-        return parts.first().cloned().unwrap_or_default();
-    }
-    let isolated: Vec<String> = parts.iter().map(|p| crate::gfx::isolate_bidi(p).into_owned()).collect();
-    let joined = isolated.join(" › ");
-    let [first, .., last] = isolated.as_slice() else { return joined };
-    if text.width(&joined, style) <= width as f32 {
-        return joined;
-    }
-    let middle = format!("{first} › … › {last}");
-    if parts.len() > 2 && text.width(&middle, style) <= width as f32 { middle } else { parts.last().unwrap().clone() }
 }

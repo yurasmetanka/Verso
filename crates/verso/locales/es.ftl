@@ -237,7 +237,7 @@ language-name-zu = Zulú
 sort-title = Título
 sort-author = Autor
 sort-series = Serie
-sort-recently-read = Leídos recientemente
+sort-recently-read = Leídos hace poco
 sort-recently-added = Añadidos recientemente
 bar-item-chapter-title = Título del capítulo
 bar-item-chapter-pages-left = Cap. y pág. restantes
@@ -2670,7 +2670,6 @@ book-stats-heading = Estadísticas de lectura
 book-stats-pace = Ritmo: { $pace } palabras/min
 book-stats-pages-read = Páginas leídas: { $pages }
 book-stats-time-read = Tiempo leído: { $duration }
-book-status-did-not-finish = Abandonado
 book-status-finished = Terminado
 book-status-new = Nuevo
 book-status-rereading = releyendo { $percent }%
@@ -2692,28 +2691,13 @@ home-update-action = Actualizar
 home-update-available = Verso { $version } disponible
 home-update-from-file = Verso { $version } desde archivo
 library-action-delete = Eliminar
-library-action-delete-dots = Eliminar…
 library-action-details = Detalles
-library-action-folder-details = Detalles
-library-action-mark-all-finished = Marcar todo terminado
-library-action-mark-all-unfinished = Marcar todo sin terminar
-library-action-mark-dnf = Marcar abandonado
-library-action-mark-finished = Marcar terminado
-library-action-mark-unfinished = Marcar sin terminar
 library-action-move = Mover
-library-action-new-folder = Nueva carpeta…
 library-action-open = Abrir
 library-action-paste = Pegar
-library-action-pin = Fijar en Inicio
-library-action-remove-home = Quitar de Inicio
-library-action-rename = Renombrar…
-library-action-search-folder = Buscar en esta carpeta
-library-action-search-group = Buscar en este grupo
 library-action-select = Seleccionar
 library-action-select-all = Todo
 library-action-synopsis = Sinopsis
-library-action-unpin = Desfijar de Inicio
-library-add-books-hint = Añade libros y toca Refrescar.
 library-clash-apply-all = Aplicar al resto
 library-clash-book = «{ $name }» o sus datos de KOReader ya existen aquí.
 library-clash-file = «{ $name }» ya existe aquí.
@@ -2769,18 +2753,15 @@ library-deleting = Eliminando…
 library-deleting-items = Eliminando { $items }…
 library-deletion-incomplete-title = Eliminación incompleta
 library-empty = Vacío
-library-empty-books = Aún sin libros
 library-empty-folder = Esta carpeta está vacía
 library-empty-genres = Sin géneros. Vienen de las etiquetas del libro: temas EPUB, calibre o Markdown.
 library-empty-group = Este grupo está vacío
 library-empty-series = Sin series. Vienen de los metadatos EPUB, FB2 y calibre.
 library-finding-books = Buscando libros
-library-finding-books-ellipsis = Buscando libros…
 library-folder-books-including-subfolders = { $books }, incluidas subcarpetas
 library-folder-created = Carpeta creada
 library-folder-details-title = Detalles de carpeta
 library-folder-name-placeholder = Nombre de carpeta
-library-folder-path = Ruta de carpeta
 library-folder-renamed = Carpeta renombrada
 library-go-to-page = Ir a página
 library-loading-states = Cargando estados de lectura…
@@ -2814,7 +2795,6 @@ library-mark-group-unfinished-body =
     }
 library-mark-group-unfinished-title = ¿Marcar todo sin terminar?
 library-mark-group-unfinished-unknown-body = ¿Marcar los libros en «{ $name }» como sin terminar? Volverán adonde los dejaste.
-library-marked-dnf = Marcado abandonado
 library-marked-finished = Marcado terminado
 library-marked-group-finished = Marcados como terminados en «{ $name }»: { $books }
 library-marked-group-partial = Error al guardar estado: { $error }. Marcados: { $books }.
@@ -2825,11 +2805,6 @@ library-missing-folders-line1 =
     { $count ->
         [1] Verso no halla la carpeta { $paths }. Pudo renombrarse, moverse o borrarse.
        *[other] Verso no halla las carpetas { $paths }. Pudieron renombrarse, moverse o borrarse.
-    }
-library-missing-folders-line2 =
-    { $count ->
-        [1] Elige de nuevo tus carpetas o toca Refrescar si ya volvió.
-       *[other] Elige de nuevo tus carpetas o toca Refrescar si ya volvieron.
     }
 library-move-cancelled =
     { $skipped ->
@@ -2848,8 +2823,7 @@ library-moved-items =
         [0] Movido: { $items }
        *[other] Movido: { $items } · omitidos: { $skipped }
     }
-library-new-folder-title = Nueva carpeta
-library-no-books-found-in = No se hallaron libros en { $paths }.
+library-new-folder-title = Crear carpeta
 library-no-books-short = Sin libros
 library-open-book-removed = El libro fue eliminado
 library-open-state-unreadable = No se pudo leer la posición guardada. Reintenta luego.
@@ -2861,9 +2835,9 @@ library-paste-or-cancel-first = Pega o cancela primero
 library-pin-limit = Máximo { $max } libros fijados. Desfija uno antes.
 library-pinned = Fijado en Inicio
 library-removed-from-home = Quitado de Inicio
+library-rename = Renombrar
 library-rename-button = Renombrar
 library-rename-folder-title = Renombrar carpeta
-library-row-dnf = Aband.
 library-save-choices-error = Error al guardar orden y vista: { $error }
 library-save-nav-error = Error al guardar navegación: { $error }
 library-save-status-error = Error al guardar estado del libro: { $error }

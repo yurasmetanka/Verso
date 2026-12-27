@@ -39,6 +39,7 @@ import struct
 import subprocess
 import sys
 import threading
+import zlib
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,7 +96,8 @@ class Screen:
 
     def open_book(self):
         """The bottom bar's Library, then the first book in the grid."""
-        return [*tap(library_button_center(self.size, self.dpi)), *self.tap(self.mm(5) + self.mm(9), self.mm(42))]
+        return [*tap(library_button_center(self.size, self.dpi)),
+                *tap(grid_cell_center(self.size, self.dpi, 0, 0))]
 
     def menu_tile(self, name, kind='text', side='right'):
         """A tile of the Reader Menu's panel: 'text' (View in a PDF or a
@@ -323,45 +325,57 @@ def home_row_center(size, dpi, index):
 
 
 def grid_cell_center(size, dpi, col, row, search=False):
-    """A Library grid cell; `search` for the grid under the search bar."""
+    """A cell of covers in Library; `search` for the grid under the search bar."""
     w, h = size
-    margin, top_bar, target = mm(5.0, dpi), mm(13.0, dpi), mm(9.0, dpi)
-    cols, rows = (6, 2) if w > h else ((3, 3) if w < mm(100.0, dpi) else (4, 3))
-    gap_x = mm(2.6 if cols == 6 else (2.8 if cols == 3 else 3.4), dpi)
-    gap_y = mm(2.0, dpi)
+    pt = lambda v: round(v * dpi / 72)
+    labels, gap_y = mm(0.68, dpi) + max(1, mm(0.7, dpi)) + pt(9.6), mm(1.02, dpi)
+    least, cover = mm(3.05, dpi), mm(18.8, dpi)
+
+    def rows_of(area_h):
+        rows = max((area_h + gap_y) // (cover * 3 // 2 + labels + gap_y), 2 if w > h else 3)
+        return rows, min(cover, ((area_h - (rows - 1) * gap_y) // rows - labels) * 2 // 3)
+
+    margin, top = mm(4.1, dpi), mm(13.9, dpi)
+    area_w, area_h = w - 2 * margin, h - mm(23.4, dpi) - top
+    cols = max(2, (area_w + least) // (rows_of(area_h)[1] + least))
     if search:
-        y, gap = top_bar + mm(2.0, dpi), mm(2.0, dpi)
+        margin, target = mm(5.0, dpi), mm(9.0, dpi)
+        y, gap = mm(13.0, dpi) + mm(2.0, dpi), mm(2.0, dpi)
         header_y = y + target + mm(1.8, dpi) if w > h else y + 2 * target + gap + mm(1.7, dpi)
-        grid_top = header_y + mm(7.0, dpi) + mm(1.8, dpi)
-    else:
-        grid_top = top_bar + mm(2.2, dpi) + mm(11.0, dpi) + mm(2.9, dpi)
-    cell_w = (w - 2 * margin - gap_x * (cols - 1)) // cols
-    bottom = margin if search else mm(NAV_BAR_MM, dpi) + mm(2.0, dpi)
-    cell_h = (max(target, h - bottom - grid_top) - gap_y * (rows - 1)) // rows
-    return margin + col * (cell_w + gap_x) + cell_w // 2, grid_top + row * (cell_h + gap_y) + cell_h // 2
+        top = header_y + mm(7.0, dpi) + mm(1.8, dpi)
+        area_w, area_h = w - 2 * margin, h - margin - top
+    cell_w = min(rows_of(area_h)[1], (area_w - (cols - 1) * least) // cols)
+    gap_x = (area_w - cols * cell_w) // (cols - 1)
+    cover_h = cell_w * 3 // 2
+    return (margin + col * (cell_w + gap_x) + cell_w // 2,
+            top + row * (cover_h + labels + gap_y) + cover_h // 2)
 
 
-def library_sort_center(size, dpi):
-    """The sort button in the header of a Library folder that fits one page
-    (with more, the pager pushes it and New folder left)."""
-    w, _ = size
-    margin, target, icon = mm(5.0, dpi), mm(9.0, dpi), mm(5.0, dpi)
-    return w - margin - icon // 2 - target, mm(13.0, dpi) + mm(2.2, dpi) + mm(5.7, dpi)
+def list_row_center(size, dpi, row):
+    """A row of List in Library, upright."""
+    top, row_h = mm(13.9, dpi) - mm(0.34, dpi), mm(12.7, dpi)
+    return size[0] // 2, top + row * row_h + row_h // 2
+
+
+def library_page_buttons(size, dpi):
+    """‹ and › in Library's title row."""
+    y, right = library_title_center(size, dpi)[1], size[0] - mm(4.1, dpi) - mm(9.0, dpi) / 2
+    return (right - mm(9.0, dpi) - mm(10.5, dpi), y), (right, y)
+
+
+def library_title_center(size, dpi):
+    """The start of Library's title, which opens the browse panel."""
+    return mm(4.1, dpi) + mm(4.0, dpi), mm(4.25, dpi) + mm(9.0, dpi) // 2
 
 
 def _exit_cx(w, dpi):
     return w - mm(5.0, dpi) - mm(5.0, dpi) // 2, mm(10.0 if w < mm(100.0, dpi) else 10.5, dpi)
 
 
-def settings_button_center(size, dpi):
-    """In Library's top bar; see `open_settings`."""
-    exit_cx, exit_step = _exit_cx(size[0], dpi)
-    return exit_cx - exit_step, mm(13.0, dpi) // 2
-
-
 def open_settings(size, dpi):
-    """From Home: Library, then its Settings icon."""
-    return [*tap(library_button_center(size, dpi)), *tap(settings_button_center(size, dpi))]
+    """From Home: Search, then the Settings icon in its top bar."""
+    exit_cx, exit_step = _exit_cx(size[0], dpi)
+    return [*tap(search_button_center(size, dpi)), '--edit', 'dismiss', *tap((exit_cx - exit_step, mm(13.0, dpi) // 2))]
 
 
 def settings_row_center(size, dpi, index):
@@ -378,29 +392,90 @@ def settings_row_center(size, dpi, index):
     return x, top + (index % per) * row_h + row_h // 2
 
 
-def menu_point(size, dpi, anchor, count, index):
-    """Item `index` of a `count`-item PopupMenu opened at `anchor` (column-major)."""
+# What a held book's and folder's panels hold in Library, in order. A book
+# with a synopsis has Synopsis after Details, one opened before Gave up after
+# Finished.
+BOOK_ACTIONS = ('Details', 'Finished', 'Pin', 'Select', 'Move', 'Delete')
+FOLDER_ACTIONS = ('Details', 'Search', 'Finished', 'Select', 'Move', 'New folder', 'Rename', 'Delete')
+
+
+def held_tile(size, dpi, name, names, search=False):
+    """Tile `name` of the panel of a held book, folder or group with `names`."""
     w, h = size
-    margin, top = mm(5.0, dpi), mm(13.0, dpi)
-    available = h - top - 2 * margin - 2 * mm(1.0, dpi)
-    columns = 2 if available // count < mm(9.0, dpi) else 1
-    rows = (count + columns - 1) // columns
-    row = min(mm(12.0, dpi), available // rows)
-    height = row * rows + 2 * mm(1.0, dpi)
-    width = min(mm(70.0 * columns, dpi), w - 2 * margin)
-    x, y = anchor
-    centered = max(margin, min(x - width // 2, w - margin - width))
-    below, above = y + mm(2.0, dpi), y - mm(2.0, dpi) - height
-    if below + height <= h - margin:
-        mx, my = centered, below
-    elif above >= top + margin:
-        mx, my = centered, above
-    else:
-        right = x + mm(2.0, dpi)
-        mx = max(margin, min(right if right + width <= w - margin else x - mm(2.0, dpi) - width, w - margin - width))
-        my = max(top + margin, min(y - height // 2, max(top + margin, h - margin - height)))
-    col_w = (width - 2 * mm(0.35, dpi)) // columns
-    return mx + mm(0.35, dpi) + (index // rows) * col_w + col_w // 2, my + mm(1.0, dpi) + (index % rows) * row + row // 2
+    pad, gap, inner = mm(2.2, dpi), mm(1.2, dpi), mm(1.0, dpi)
+    top, bottom = (mm(13.0, dpi), h) if search else (mm(4.0, dpi), h - mm(23.4, dpi))
+    rows = (len(names) + 1) // 2
+    fixed = 2 * pad + 2 * round(10.1 * dpi / 72) + rows * gap
+    tile_h = min(mm(12.2, dpi), (bottom - top - fixed) // rows)
+    y = max(top, top + (bottom - top - fixed - rows * tile_h) // 2 - mm(1.1, dpi)) + fixed - pad - rows * gap
+    row, column = divmod(names.index(name), 2)
+    x = w - pad - mm(13.2, dpi) / 2 - (1 - column) * (mm(13.2, dpi) + inner)
+    return round(x), round(y + row * (tile_h + gap) + gap + tile_h / 2)
+
+
+def browse_tile(size, dpi, name, catalogs=False):
+    """Tile `name` of Library's browse panel, open on the right. The sorts are
+    'By title' and so on here, as the panel has two tiles called Series."""
+    w, h = size
+    pad, gap, below, heading = mm(2.2, dpi), mm(1.0, dpi), mm(1.02, dpi), round(8.2 * dpi / 72)
+    sections = [('All books', 'Folders', 'Authors', 'Series', 'Genres', 'Status'),
+                ('By title', 'By author', 'By series', 'Recently read', 'Recently added'),
+                ('Covers', 'List'), ('New folder', 'Rescan', *(['Catalogs'] if catalogs else []))]
+    bottom, room = h - mm(23.4, dpi), h - mm(23.4, dpi) - mm(4.0, dpi)
+    for columns in (2, 3):
+        lines = [section[i:i + columns] for section in sections for i in range(0, len(section), columns)]
+        gaps = len(lines) + 3
+        fixed = pad + below + 4 * heading
+        tile_h = min(mm(9.0, dpi), (room - fixed - gaps * gap) // len(lines))
+        if tile_h * 100 >= mm(9.0, dpi) * 85:
+            break
+    height = min(room, fixed + len(lines) * tile_h + gaps * mm(1.54, dpi))
+    between = (height - fixed - len(lines) * tile_h) / gaps
+    tile_w = (mm(42.3, dpi) - 2 * pad - gap) // 2
+    width = columns * tile_w + (columns - 1) * gap
+    y = bottom - height + pad
+    for section in sections:
+        y += heading + between
+        for i in range(0, len(section), columns):
+            line = section[i:i + columns]
+            if name in line:
+                return w - pad - width + (line.index(name) + 0.5) * width / len(line), y + tile_h / 2
+            y += tile_h + between
+    raise ValueError(name)
+
+
+def library_strip(size, dpi):
+    """Library's strip in the bottom bar: x, y, width and height."""
+    w, h = size
+    x = mm(2.2, dpi)
+    return x, h - mm(23.4, dpi) + mm(1.2, dpi), w - 2 * x, mm(9.5, dpi)
+
+
+def library_back(size, dpi):
+    """Back, at the strip's right end inside a folder or group."""
+    x, y, w, h = library_strip(size, dpi)
+    return x + w - mm(8.0, dpi), y + h / 2
+
+
+def selection_buttons(size, dpi, carrying=False, search=False):
+    """The controls while selecting ('all', 'move', 'delete', 'cancel') or
+    moving ('paste', 'cancel'), in the strip's place or Search's top bar.
+    While moving inside a folder, Back keeps its place beside them."""
+    x, y, w, h = library_strip(size, dpi)
+    x, w = x + mm(1.2, dpi), w - 2 * mm(1.2, dpi)
+    if search:
+        x, y, w, h = mm(5.0, dpi), 0, size[0] - 2 * mm(5.0, dpi), mm(13.0, dpi)
+    elif carrying:
+        w -= mm(16.6, dpi) + mm(1.0, dpi)
+    gap = mm(1.4 if w < mm(90.0, dpi) else 1.7, dpi)
+    widths = {'cancel': 18.0, 'paste': 18.0} if carrying else {'cancel': 18.0, 'delete': 17.5, 'move': 13.5, 'all': 17.5}
+    widths = {name: mm(v, dpi) for name, v in widths.items()}
+    scale = min(1, (w - mm(10.5, dpi)) / (sum(widths.values()) + (len(widths) - 1) * gap))
+    right, places = x + w, {}
+    for name, width in widths.items():
+        places[name] = right - width * scale / 2, y + h / 2
+        right -= width * scale + gap
+    return places
 
 
 # Folders, state and running.
@@ -511,7 +586,7 @@ def books(folder, *fixtures):
 
 def epub(path, title, author='Verso', series=None, index=None, subjects=(), chars=0, language='en', body=None,
          toc=None, cover=None):
-    """A small original text-only EPUB with the given metadata (Calibre's
+    """A small original EPUB with the given metadata (Calibre's
     series fields when `series` is set, a dc:subject for each of `subjects`),
     padded to about `chars` characters of text for its length. `toc` is a
     list of (level, title, id) for a nested NCX pointing at ids in `body`.
@@ -519,7 +594,7 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
     …; a toc id may name its file as 'text1.xhtml#id'), each padded to
     `chars` and stored uncompressed: crengine caches, and so lays out in
     part, only multi-section files of 30 KB or more. `cover` is a JPEG or PNG
-    file."""
+    file, or the number of one of `cover_png`'s."""
     from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
     from xml.sax.saxutils import escape
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -530,9 +605,9 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
         meta += f'<meta name="calibre:series" content="{escape(series)}"/>'
         if index is not None:
             meta += f'<meta name="calibre:series_index" content="{index}"/>'
-    if cover:
+    if cover is not None:
         meta += '<meta name="cover" content="cover"/>'
-        cover_type = 'image/png' if Path(cover).suffix == '.png' else 'image/jpeg'
+        art, ext = (cover_png(cover), '.png') if isinstance(cover, int) else (Path(cover).read_bytes(), Path(cover).suffix)
     content = body if body is not None else f'<h1>{escape(title)}</h1><p>An original little book for captures.</p>'
     sections = content if isinstance(content, list) else [content]
     files = ['text.xhtml', *(f'text{i}.xhtml' for i in range(1, len(sections)))]
@@ -548,8 +623,8 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
                          f'<manifest>'
                          + ''.join(f'<item id="s{i}" href="{f}" media-type="application/xhtml+xml"/>'
                                    for i, f in enumerate(files))
-                         + (f'<item id="cover" href="cover{Path(cover).suffix}" media-type="{cover_type}"/>'
-                            if cover else '')
+                         + (f'<item id="cover" href="cover{ext}" media-type="image/{"png" if ext == ".png" else "jpeg"}"/>'
+                            if cover is not None else '')
                          + ('<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>' if toc else '')
                          + f'</manifest><spine{spine_toc}>'
                          + ''.join(f'<itemref idref="s{i}"/>' for i in range(len(files)))
@@ -559,8 +634,8 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
     for f, section in zip(files, sections):
         entries[f'OPS/{f}'] = (f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{escape(title)}</title></head>'
                                f'<body>{section}{_padding(chars)}</body></html>').encode()
-    if cover:
-        entries[f'OPS/cover{Path(cover).suffix}'] = Path(cover).read_bytes()
+    if cover is not None:
+        entries[f'OPS/cover{ext}'] = art
     if toc:
         points, depth = '', 0
         for n, (level, label, anchor) in enumerate(toc):
@@ -577,6 +652,26 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
             info.compress_type = 0 if name == 'mimetype' or len(files) > 1 else ZIP_DEFLATED
             archive.writestr(info, data)
     return path
+
+
+def cover_png(n, w=200, h=300):
+    """A plain grayscale cover: a tone, a band and a block that vary with n."""
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+
+    background = 0xee - (n * 37) % 0x88
+    band = (n * 53) % h
+    block = (20 + (n * 29) % (w - 80), 40 + (n * 71) % (h - 120))
+    rows = []
+    for y in range(h):
+        row = bytearray([background]) * w
+        if band <= y < band + 24:
+            row = bytearray([0x33]) * w
+        if block[1] <= y < block[1] + 60:
+            row[block[0]:block[0] + 60] = bytes([0x00 if n % 2 else 0xff]) * 60
+        rows.append(b'\0' + bytes(row))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 0, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(b''.join(rows))) + chunk(b'IEND', b''))
 
 
 def _padding(chars):

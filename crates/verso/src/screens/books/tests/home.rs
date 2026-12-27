@@ -189,7 +189,7 @@ fn the_stats_button_follows_a_book_a_goal_a_wake_and_the_clock() -> anyhow::Resu
     // With the clock too: at midnight the day starts over.
     read(0)?;
     with_cx(&t, screen, |cx| {
-        books.home_view.clock_due = Some(cx.now);
+        books.clock_due = Some(cx.now);
         books.on_tick(cx);
         assert!(*cx.needs_redraw);
     });

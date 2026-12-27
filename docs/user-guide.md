@@ -116,11 +116,11 @@ opens on **Home**:
   is left. A comic, or another book without chapters, shows its page instead.
   Tap it to go on reading.
 - **Recent books:** up to four more books follow in a list, or three on a 6"
-  screen. You can pin up to four books from any book's action menu. Pinned
+  screen. You can pin up to four books: hold a book and tap **Pin**. Pinned
   books come first (most recently pinned first), and unpinned recent books
   fill any rows left. While a pinned book is the current one, it shows only
   there. When there is room for only three books, a fourth pin waits until you
-  unpin another. Did-not-finish books can't be pinned.
+  unpin another. Books you gave up can't be pinned.
 - **Nothing in progress:** the first of your pinned or recent books is shown
   large. If you haven't opened any book yet, Home shows the newest one large,
   with **Start reading** and when it was added, and more new books under it.
@@ -133,10 +133,24 @@ opens on **Home**:
 In **Settings → Library → Home** you can turn **Recent books** off, to see only
 the current book. Pinning isn't offered then.
 
-**Library** opens the folder browser. The icons at its top right are **Rescan**
-(picks up books you've added, moved or changed), your catalogues if you have
-any, **Wi-Fi transfer**, **Settings** (a dot on it means an update is
-available) and **Exit**.
+**Library** shows all your books, either in your folders or grouped in other
+ways:
+
+- **Title:** at the top left, it says what you're looking at, such as
+  **Folders** or an author's name. Tap it to open the [browse
+  panel](#browse-panel), where you choose what Library shows and how.
+- **Page buttons:** at the top right, beside the number of books. You can also
+  swipe left or right to turn pages. The buttons turn gray on the first and the
+  last page. Tap the page number (`1 of 5`) for a **Go to page** slider.
+- **Current book:** the book you're reading stays above the bottom buttons.
+  Tap it to go on reading.
+- **Back:** inside a folder or a group, **Back** beside the current book takes
+  you up one level.
+- **No books:** if Verso finds no books at all, Library offers the same ways to
+  add some as Home.
+
+To leave Verso, open **Search** and tap **Exit** at its top right. You can also
+add an **Exit** tile to the [Top Drawer](#top-drawer).
 
 ### Reading stats
 
@@ -243,12 +257,12 @@ that was set to the whole Kindle storage. Books sitting loose at the top of the
 Kindle's storage, outside any folder, aren't shown; setup and Library folders
 tell you when there are some.
 
-If a library folder is renamed, moved or deleted, for example from a
-computer, Verso can no longer find it. When that leaves your library empty,
-Home and Library say so and show **Choose folders**, so you can pick your
-library folders again. You can't make new folders inside the missing one. If
-the folder comes back, tap **Refresh**. Verso also looks for it again each
-time the Kindle wakes.
+If a library folder is renamed, moved or deleted, for example from a computer,
+Verso can no longer find it. When that leaves your library empty, Home and
+Library say so and show **Choose folders**, so you can pick your library
+folders again. You can't make new folders inside the missing one. If the
+folder comes back, tap **Rescan** in the browse panel. Verso also looks for it
+again each time the Kindle wakes.
 
 A library folder without any books in it still shows in Library, marked
 **No books**. This happens when it's empty or holds only files Verso doesn't
@@ -299,34 +313,17 @@ seconds of opening it, you may see the Kindle's Home for a moment.
 - You can't mark, pin, move, rename or delete these books in Verso. Highlights,
   dictionaries, reading statistics and progress sync are Amazon's too. Verso
   reads the list of books again each time it starts, and when you tap
-  **Refresh** in Library.
+  **Rescan** in Library's browse panel.
 
 - **Ordering:** subfolders come first, by name, including empty ones. Books
-  follow. The **Sort** button, here and in Search, offers:
-  - **Title** (default). When a book has a sort title in its metadata, Verso
-    uses it, so *The Hobbit* is filed under H.
-  - **Author**
-  - **Series**
-  - **Recently read**
-  - **Recently added** (the newest files first)
-- **View:** at the bottom of the Sort menu, choose **Tiles** to see covers, or
-  **List** to see each book's title, author, series and progress. List view
-  doesn't flash the screen when you turn pages. Sort and View apply to both
-  Library and Search, and Verso remembers them. Home always shows covers.
-- **Series order:** books whose metadata names a series (calibre or EPUB 3
-  metadata) come first, ordered by series and then by number in the series.
-  The rest follow, ordered by the first number in their file name or title.
-  When only some books of a series have this metadata, check that the order
-  looks right. To show series numbers on covers, turn on **Settings → Library →
-  Covers → Series numbers on covers**.
-- **Navigation:** tap a folder to open it, and the back arrow to go up. Tap the
-  current path to see the folder's full location. Swipe, or tap the pager
-  arrows, to turn pages. They wrap around: ‹ on the first page goes to the
-  last. Tap the outlined page counter (`1 / N`) for a **Go to page** slider.
-  When the list is in alphabetical order, such as sorted by title or author,
-  letters under the slider mark the pages where they start. Tap a letter to
-  go to its page. Accented letters count as plain ones, and every digit shows
-  as `#`. Letters that would overlap are left out.
+  follow, in the order you chose under **Sort**.
+- **Going to a page:** when the list is in alphabetical order, such as sorted
+  by title or author, letters under the **Go to page** slider mark the pages
+  where they start. Tap a letter to go to its page. Accented letters count as
+  plain ones, and every digit shows as `#`. Letters that would overlap are left
+  out.
+- **Full location:** to see where a folder is on the device, hold it and tap
+  **Details**.
 - **Covers** (**Settings → Library → Covers**):
   - **Folder previews**: **Stack** (default, three covers with the book you read
     last in front), **Latest** (the cover of the book you read last under a
@@ -342,29 +339,63 @@ seconds of opening it, you may see the Kindle's Home for a moment.
     PDF, CBZ or FB2, in the bottom-left corner of its cover. In List view the
     format follows the author. EPUB books show no format, since most books are
     EPUBs. A book's **Details** always name its format.
-- **Progress bars** appear under covers, and under rows in List view. In
+- **Progress bars** appear under the covers of books you've started, and in
+  their rows in a list. In
   **Settings → Library → Progress bars**, choose a **Style**: *Solid* (default)
   or *Dotted*, where the read part shows as larger dots. **Bar length follows
   book length** (off by default) gives longer books longer bars, with about a
   million characters filling the full width. It also shows empty bars under
   books you haven't opened.
-- **Finished books** show a dark check badge and a full progress bar. If you
+- **Finished books** show a check mark on their cover. If you
   open a finished book and turn a page forward, Verso treats it as
   **re-reading**: it becomes Home's current book again, with its real progress. The
-  book still counts as finished. To clear that, choose **Mark unfinished**.
-- **Did-not-finish books** leave Home and the **Reading** group, but keep your
-  place. Turning a page forward in one, or choosing **Mark unfinished**, brings
-  it back.
+  book still counts as finished. To clear that, hold the book and tap
+  **Finished**.
+- **Books you gave up** leave Home and the **Reading** group, but keep your
+  place. To mark a book, hold it and tap **Gave up**. Turning a page forward in
+  it, or tapping **Gave up** again, brings it back.
 
-### Browse by
+### Browse panel
 
-**Browse by**, the button beside Sort, shows your library in different ways:
+Tap the title at the top of Library, or swipe up on the page, to open the
+browse panel. It opens on the right. A swipe near the left edge opens it on the
+left. If you swapped the tap zones for your left hand, the sides are swapped
+too. What you've chosen is black. The panel stays open while you choose, so you
+can see the result behind it. Tap outside to close it.
 
-- **Folders:** your folders, as they are on the Kindle.
+**Browse by** shows your library in different ways:
+
 - **All books:** every book in one list, without folders.
+- **Folders:** your folders, as they are on the Kindle.
 - **Authors**, **Series**, **Genres** or **Status:** the whole library in
   groups. The Status groups are **Reading**, **Unread**, **Finished** and **Did
   not finish**.
+
+**Sort** puts the books in order. Search has the same choices behind its sort
+button:
+
+- **Title** (default). When a book has a sort title in its metadata, Verso uses
+  it, so *The Hobbit* is filed under H.
+- **Author**
+- **Series:** books whose metadata names a series (calibre or EPUB 3 metadata)
+  come first, ordered by series and then by number in the series. The rest
+  follow, ordered by the first number in their file name or title. When only
+  some books of a series have this metadata, check that the order looks right.
+  To show series numbers on covers, turn on **Settings → Library → Covers →
+  Series numbers on covers**.
+- **Recently read**
+- **Recently added** (the newest files first)
+
+**Show** switches between **Covers** and a **List** with each book's title,
+author, series and progress. Sort and Show apply to Search too, and Verso
+remembers them.
+
+**Folders and files** has the rest:
+
+- **New folder** makes a folder inside the one you're in. From a view without
+  folders, it goes into your first library folder.
+- **Rescan** picks up books you've added, moved or changed.
+- **Catalogs** opens your catalogues, if you have added any.
 
 Groups work like folders, and Verso remembers which view you chose and your
 place in it.
@@ -377,9 +408,8 @@ place in it.
 - Genres come from the tags inside the books. Verso merges different spellings
   of the same genre and drops labels such as *Retail*. A genre appears only
   when at least two books have it.
-- You can move books, and make or rename folders, only in **Folders**.
-  Long-press a group for **Open**, **Mark all finished**, **Mark all
-  unfinished** or **Search in this group**.
+- Hold a group to search in it, or to mark all its books finished or
+  unfinished.
 
 ### Search and touch keyboard
 
@@ -401,25 +431,35 @@ cursor arrows (`←` and `→`) and a submit key.
 
 ### Book actions, multi-select and moving
 
-Long-press a book or folder for its action menu:
+Hold a book, a folder or a group to open a panel with what you can do with it.
+Tap outside the panel to close it.
 
-- **Books:** view *Details* (metadata, series, language, file path, status and
-  date) or the *Synopsis* when the book has one, change its status (*Mark
-  finished*, *Mark unfinished* or *Mark did not finish*), *Pin to Home* /
-  *Unpin from Home* (up to four books; *Mark finished* keeps a pin, while *Mark
-  did not finish* and *Remove from Home* clear it), *Remove from Home*,
-  *Select*, *Move* or *Delete…*. Deleting a book removes the file along with
-  its reading state, cached cover and KOReader `.sdr` folder.
-- **Folders:** view *Details*, search inside the folder, mark all its books
-  finished or unfinished, create or rename folders, *Select*, *Move* or
-  *Delete…*. Before deleting a folder, Verso tells you how many folders and
+- **Books:**
+  - **Details** shows the author, series, language, status, format and file of
+    the book, and your reading stats for it. **Synopsis** is there when the
+    book has one.
+  - **Finished** marks the book as finished, and **Gave up** as one you won't
+    finish. **Gave up** is offered once you've started the book. The button is
+    black while the mark is on. Tap it again to take the mark off.
+  - **Pin** keeps the book on Home, for up to four books. It's black while the
+    book is pinned. A finished book stays pinned, but giving a book up unpins
+    it.
+  - **Off Home** takes the book off Home until you open it again. It's there
+    when you hold a book on Home.
+  - **Select**, **Move** and **Delete**. Deleting a book removes the file along
+    with its reading state, cached cover and KOReader `.sdr` folder.
+- **Folders:** **Details**, **Search** inside the folder, **Finished** for all
+  its books, **Select**, **Move**, **New folder** inside it, **Rename** and
+  **Delete**. Before deleting a folder, Verso tells you how many folders and
   books are inside. Your library's top-level folders can't be selected, moved,
   renamed or deleted.
 
 **Select** lets you tick several items, even on different pages, and then
-**Move** or **Delete…** them. **Select all** ticks everything.
+**Move** or **Delete** them with the buttons above the bottom bar. **Select
+all** ticks everything.
 
 **Move** carries items to another folder: go to that folder and tap **Paste**.
+From **All books**, Move takes you to your folders first.
 If an item has the same name as one already there, choose **Skip** or **Keep
 both**; **Apply to all** uses the same answer for the rest. Moving keeps each
 book's reading position and its `.sdr` folder.
@@ -447,7 +487,7 @@ Verso stores catalogue passwords in plain text on the Kindle. Use HTTPS
 when the server offers it. Only enter credentials over HTTP or in the
 Wi-Fi transfer web app on a network you trust.
 
-Tap the books icon next to Wi-Fi transfer in Library. If you have
+Open Library's [browse panel](#browse-panel) and tap **Catalogs**. If you have
 several catalogues, choose one. Tap a section to browse it. Use the pager
 to move through a long list. **Previous** and **Next** fetch more pages
 from the server. If the catalogue offers search, tap the magnifying glass,
@@ -1321,8 +1361,8 @@ when Wi-Fi is already on.
 
 ## 7. Wi-Fi transfer web app
 
-Start it from the **Transfer** (`⇄`) icon in Library, from **Top
-Drawer → Wi-Fi transfer**, or from **Settings → Wi-Fi & transfer → Wi-Fi
+Start it from the **Transfer** (`⇄`) icon in Search, from **Top
+Drawer → Transfer**, or from **Settings → Wi-Fi & transfer → Wi-Fi
 transfer**.
 
 On a phone or computer on the same Wi-Fi network, scan the **QR code** on the
@@ -1856,7 +1896,7 @@ prepared in the background may take longer to open the first time.
 
 ## 11. Settings, sleep screen and problem reports
 
-**Settings** (the gear in Library, or in the Top Drawer) groups
+**Settings** (in the Top Drawer, or the gear in Search) groups
 everything into eight pages, each showing a summary of its current settings:
 **Reading**, **Display**, **Library**, **Dictionaries & translation**, **Wi-Fi
 & transfer**, **Updates & downloads** (marked with a dot when an update is

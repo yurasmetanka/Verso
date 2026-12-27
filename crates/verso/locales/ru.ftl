@@ -246,7 +246,7 @@ language-name-zu = зулу
 sort-title = Название
 sort-author = Автор
 sort-series = Серии
-sort-recently-read = Недавно прочитанные
+sort-recently-read = Недавно читали
 sort-recently-added = Недавно добавленные
 bar-item-chapter-title = Название главы
 bar-item-chapter-pages-left = Глава и остаток
@@ -2430,7 +2430,6 @@ book-stats-heading = Статистика чтения
 book-stats-pace = Скорость чтения: { $pace } сл/мин
 book-stats-pages-read = Прочитано страниц: { $pages }
 book-stats-time-read = Время чтения: { $duration }
-book-status-did-not-finish = Брошена
 book-status-finished = Прочитана
 book-status-new = Новая
 book-status-rereading = перечитывается { $percent }%
@@ -2451,28 +2450,13 @@ home-title = Главная
 home-update-action = Обновить
 home-update-available = Доступна Verso { $version }
 library-action-delete = Удалить
-library-action-delete-dots = Удалить…
 library-action-details = О книге
-library-action-folder-details = Сведения
-library-action-mark-all-finished = Отметить все прочитанными
-library-action-mark-all-unfinished = Отметить все непрочитанными
-library-action-mark-dnf = Отметить брошенной
-library-action-mark-finished = Отметить прочитанной
-library-action-mark-unfinished = Отметить непрочитанной
 library-action-move = Куда
-library-action-new-folder = Новая папка…
 library-action-open = Открыть
 library-action-paste = Сюда
-library-action-pin = Закрепить на главной
-library-action-remove-home = Убрать с главной
-library-action-rename = Переименовать…
-library-action-search-folder = Искать в этой папке
-library-action-search-group = Искать в этой группе
 library-action-select = Выбрать
 library-action-select-all = Все
 library-action-synopsis = Аннотация
-library-action-unpin = Открепить с главной
-library-add-books-hint = Добавьте книги и нажмите «Обновить».
 library-clash-apply-all = Применить к остальным
 library-clash-book = Книга «{ $name }» или её данные KOReader уже есть здесь.
 library-clash-file = «{ $name }» уже есть здесь.
@@ -2534,18 +2518,15 @@ library-deleting = Удаление…
 library-deleting-items = Удаление ({ $items })…
 library-deletion-incomplete-title = Удаление не завершено
 library-empty = Пусто
-library-empty-books = Книг пока нет
 library-empty-folder = Эта папка пуста
 library-empty-genres = Нет жанров. Они берутся из тегов самих книг (EPUB, calibre, Markdown).
 library-empty-group = Эта группа пуста
 library-empty-series = Нет серий. Они берутся из метаданных EPUB, FB2 и calibre.
 library-finding-books = Поиск книг
-library-finding-books-ellipsis = Поиск книг…
 library-folder-books-including-subfolders = { $books }, включая подпапки
 library-folder-created = Папка создана
 library-folder-details-title = Сведения о папке
 library-folder-name-placeholder = Имя папки
-library-folder-path = Путь к папке
 library-folder-renamed = Папка переименована
 library-go-to-page = Перейти к странице
 library-loading-states = Загрузка статусов…
@@ -2583,7 +2564,6 @@ library-mark-group-unfinished-body =
     }
 library-mark-group-unfinished-title = Отметить все непрочитанными?
 library-mark-group-unfinished-unknown-body = Отметить книги в «{ $name }» как непрочитанные? Чтение продолжится с места остановки.
-library-marked-dnf = Отмечена брошенной
 library-marked-finished = Отмечена прочитанной
 library-marked-group-finished = Отмечено в «{ $name }» (прочитанными): { $books }
 library-marked-group-partial = Ошибка сохранения: { $error }. Отмечено: { $books }.
@@ -2594,11 +2574,6 @@ library-missing-folders-line1 =
     { $count ->
         [1] Verso не может найти папку библиотеки { $paths }. Возможно, её переименовали, переместили или удалили.
        *[other] Verso не может найти папки библиотеки { $paths }. Возможно, их переименовали, переместили или удалили.
-    }
-library-missing-folders-line2 =
-    { $count ->
-        [1] Выберите папки заново или нажмите «Обновить», если папка вернулась.
-       *[other] Выберите папки заново или нажмите «Обновить», если папки вернулись.
     }
 library-move-cancelled =
     { $skipped ->
@@ -2618,7 +2593,6 @@ library-moved-items =
        *[other] Перемещено: { $items } · пропущено: { $skipped }
     }
 library-new-folder-title = Новая папка
-library-no-books-found-in = Книг в { $paths } не найдено.
 library-no-books-short = Книг нет
 library-open-book-removed = Книга удалена
 library-open-state-unreadable = Не удалось прочитать сохранённое место в книге. Попробуйте ещё раз чуть позже.
@@ -2630,9 +2604,9 @@ library-paste-or-cancel-first = Сначала вставьте или отме�
 library-pin-limit = Можно закрепить до { $max } книг. Сначала открепите одну.
 library-pinned = Закреплено на главной
 library-removed-from-home = Убрано с главной
+library-rename = Назвать
 library-rename-button = Переименовать
 library-rename-folder-title = Переименовать папку
-library-row-dnf = Брошена
 library-save-choices-error = Не удалось сохранить сортировку и вид: { $error }
 library-save-nav-error = Не удалось сохранить навигацию библиотеки: { $error }
 library-save-status-error = Не удалось сохранить статус книги: { $error }
