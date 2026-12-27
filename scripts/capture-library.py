@@ -131,6 +131,7 @@ def main():
     shutil.rmtree(unread / 'books')
     inside = {'folder': str(root / 'Short stories')}
     author = {'browse': 'authors', 'group': 'mara ellison'}
+    scene('folders-list', base, folders, settings={'library_view': 'list'})
     scene('inside-folder', base, inside)
     scene('inside-folder-nothing-read', unread, inside)
     scene('inside-group', base, author)

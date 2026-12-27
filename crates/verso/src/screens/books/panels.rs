@@ -181,10 +181,13 @@ impl HeldText {
     fn height(&self, w: i32, t: &Theme) -> i32 {
         let detail = t.text.detail;
         let Self::Place { lines, within, .. } = self else { return 2 * t.text.strip_title.line };
-        // Nothing measures text here: a letter is about half as wide as it
-        // is high, and a line that turns out longer is cut from the left.
-        let chars: usize = within.iter().map(|name| name.chars().count() + 3).sum();
-        let within = match chars as f32 * detail.style.size / 2.0 {
+        // Nothing measures text here: a letter is a little over half as wide
+        // as it is high, a Chinese or Japanese one all of it. A line that
+        // turns out longer is cut from the left.
+        let em = |c: char| if c >= '\u{1100}' { 1.0 } else { 0.55 };
+        // "In " or the first folders' "… › ", and " › ".
+        let ems: f32 = within.iter().map(|name| name.chars().map(em).sum::<f32>() + 3.0 * em(' ')).sum();
+        let within = match ems * detail.style.size {
             0.0 => 0,
             long if long > w as f32 => 2,
             _ => 1,
@@ -485,7 +488,10 @@ impl Books {
         }
         sections.push(Section { heading: text("library-browse-files"), tiles });
         let folder = self.navigation.folder.as_deref().filter(|_| !self.in_groups() && !self.is_top_level());
-        let path = folder.map(|folder| self.folder_trail(folder).join(" › "));
+        let path = folder.map(|folder| {
+            let trail = self.folder_trail(folder);
+            trail.iter().map(|name| crate::gfx::isolate_bidi(name)).collect::<Vec<_>>().join(" › ")
+        });
         self.overlay = Some(Overlay::Browse(BrowsePanel::new(side, self.page_area(t), path, sections, t)));
         self.grid.on_gesture(&Gesture::Cancel(Point::default()));
     }

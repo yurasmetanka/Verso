@@ -217,7 +217,7 @@ impl Collections {
     }
 
     /// The name `path` sorts by: its own, or the store books' one.
-    fn sort_name(&self, path: &Path) -> String {
+    pub fn sort_name(&self, path: &Path) -> String {
         if self.store_books.as_deref() != Some(path) {
             name(path)
         } else if path == Path::new(super::amazon::FOLDER) {

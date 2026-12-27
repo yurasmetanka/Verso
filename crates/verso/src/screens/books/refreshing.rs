@@ -499,7 +499,8 @@ impl Books {
         let letters = if books >= lead {
             Self::letters(self.shown_books().map(|b| self.sort.page_label(b)))
         } else {
-            let folders: Vec<String> = self.folders.iter().map(|p| folder_name(p, self.l10n)).collect();
+            // Not the name shown: the store's folder is in its English place.
+            let folders: Vec<String> = self.folders.iter().map(|p| self.collections.sort_name(p)).collect();
             Self::letters(folders.iter().map(String::as_str).chain(self.tiles.iter().map(|t| t.sort.as_str())))
         };
         let before = if books >= lead { lead } else { 0 };
