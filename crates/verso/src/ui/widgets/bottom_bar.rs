@@ -1,5 +1,6 @@
-//! The bottom bar of the redesign: four buttons a quarter of the width each,
-//! the open one white, and room for a strip (the current book) above them.
+//! The bottom bar of the redesign: buttons that share its width, the open one
+//! white, and room for a strip (the current book) above them. Home's has four;
+//! an open book's (`screens::book_page`) leaves out what the book doesn't have.
 //!
 //! A button never changes size and its label never shrinks: give a label that
 //! varies (today's reading) its shorter forms, and the first that fits shows.
@@ -27,7 +28,7 @@ impl NavButton {
 }
 
 pub struct BottomBar {
-    pub buttons: [NavButton; 4],
+    pub buttons: Vec<NavButton>,
     /// The page the bar is on.
     pub open: Option<usize>,
     rect: Rect,
@@ -35,8 +36,8 @@ pub struct BottomBar {
 }
 
 impl BottomBar {
-    pub fn new(buttons: [NavButton; 4], open: Option<usize>) -> Self {
-        Self { buttons, open, rect: Rect::default(), strip: None }
+    pub fn new(buttons: impl Into<Vec<NavButton>>, open: Option<usize>) -> Self {
+        Self { buttons: buttons.into(), open, rect: Rect::default(), strip: None }
     }
 
     /// Places the bar across the bottom of `screen`, taller when it also
@@ -64,6 +65,12 @@ impl BottomBar {
     /// Where the strip goes, when the bar has one.
     pub fn strip(&self) -> Option<Rect> {
         self.strip
+    }
+
+    /// Where button `index` is.
+    #[cfg(test)]
+    pub fn button_rect(&self, index: usize) -> Rect {
+        self.buttons[index].rect
     }
 
     /// The button held down.

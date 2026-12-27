@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Page bookmarks, Phases 2 to 4: the mark, the menu's
-Bookmark tile, the corner tap and its setting, the remove-with-note question, the
-Notes list (filter, details, a note, jumping back and removing), and KOReader
-import and Markdown export.
+"""Page bookmarks, Phases 2 to 4: the mark, the menu's Bookmark tile, the
+corner tap and its setting, the remove-with-note question, the Notes page (what
+it shows, an entry's panel, a note, opening its page and removing), and
+KOReader import and Markdown export.
 
 Run cargo build first. Outputs go to gitignored screenshots/bookmarks/, each
 scene with isolated state. Taps come from the theme's millimetre sizes, through
@@ -25,22 +25,6 @@ def steps(s):
     corner = s.tap(s.w - s.mm(4), s.mm(4))
     menu = s.tap(s.w / 2, s.h / 2)
     return page2, corner, menu, s.menu_tile('bookmark')
-
-
-def notes_taps(s):
-    """The menu's Notes button and, in the Notes list: the filter's
-    segments, the first row, and the details' buttons."""
-    margin, target, gap = s.mm(5), s.mm(9), s.mm(3)
-    notes = s.menu_tile('notes')
-    filter_y = s.mm(13) + s.mm(2) + target + gap + target / 2
-    segment = lambda i: s.tap(margin + (i + 0.5) * (s.w - 2 * margin) / 3, filter_y)
-    row = s.tap(s.w / 2, filter_y + target / 2 + gap + s.mm(15) / 2)
-    width = (s.w - 2 * margin - gap) / 2
-    left, right = margin + width / 2, s.w - margin - width / 2
-    buttons_y = s.h - s.mm(11) - gap - target / 2
-    note_y = buttons_y - target - gap
-    return {'notes': notes, 'segment': segment, 'row': row, 'jump': s.tap(left, buttons_y),
-            'remove': s.tap(right, buttons_y), 'note': s.tap(left, note_y)}
 
 
 def run(name, device, settings, script, state=None, screen=None):
@@ -102,7 +86,7 @@ def main():
     text = path.read_text()
     assert '"note":null' in text
     path.write_text(text.replace('"note":null', '"note":"Opening image"'))
-    resume = portrait.tap(200, 550)
+    resume = portrait.tap(200, 300)
     run('confirm', 'pw6', {}, [*resume, *corner], state=state)
     assert len(records(state)) == 1, 'nothing removed before confirming'
     margin, button_h = portrait.mm(5), portrait.mm(10)
@@ -117,31 +101,33 @@ def main():
 
 
 def notes(s, page2, corner, menu):
-    """Phase 3: the Notes list, its filter, a bookmark's details and note,
-    jumping to the bookmark and back, and removing it from the list."""
-    n = notes_taps(s)
+    """Phase 3: the Notes page, what it shows, a bookmark's panel and note,
+    opening its page, and removing it from the list."""
+    notes_tile, first = s.menu_tile('notes'), s.notes_first()
+    show = lambda name: [*s.page_title(), *s.notes_panel(name)]
+    tile = lambda name: s.entry_panel(name, 'bookmark')
     cy = s.h / 2
     page3 = [*page2, *corner, *s.swipe(s.w * 0.8, cy, s.w * 0.2, cy)]
-    listing = [*page3, *menu, *n['notes']]
+    listing = [*page3, *menu, *notes_tile]
     state = run('notes-list', 'pw6', {}, listing)
     assert len(records(state)) == 1
-    run('notes-bookmarks', 'pw6', {}, [*listing, *n['segment'](2)])
-    run('notes-highlights', 'pw6', {}, [*listing, *n['segment'](1)])
-    details = [*listing, *n['row']]
+    run('notes-bookmarks', 'pw6', {}, [*listing, *show('bookmarks')])
+    run('notes-highlights', 'pw6', {}, [*listing, *show('highlights')])
+    details = [*listing, *first]
     run('notes-details', 'pw6', {}, details)
-    state = run('notes-note', 'pw6', {}, [*details, *n['note'], '--text', 'Opening image', '--edit', 'submit'])
+    state = run('notes-note', 'pw6', {}, [*details, *tile('note'), '--text', 'Opening image', '--edit', 'submit'])
     saved = records(state)
     assert len(saved) == 1 and saved[0]['kind'] == 'bookmark' and saved[0]['note'] == 'Opening image', saved
     # Jumping shows page 2 with the way back to page 3.
-    run('notes-jump', 'pw6', {}, [*details, *n['jump']])
-    state = run('notes-removed', 'pw6', {}, [*details, *n['remove']])
+    run('notes-jump', 'pw6', {}, [*details, *tile('open')])
+    state = run('notes-removed', 'pw6', {}, [*details, *tile('remove')])
     assert records(state) == []
     # The list on a 6" screen in both orientations.
     for name, screen, settings in [('notes-basic-167', sim.Screen(600, 800, 167), {}),
                                    ('notes-landscape-basic-167', sim.Screen(800, 600, 167),
                                     {'orientation': 'landscape'})]:
         p2, c, m, _ = steps(screen)
-        run(name, 'basic-167', settings, [*p2, *c, *m, *notes_taps(screen)['notes']])
+        run(name, 'basic-167', settings, [*p2, *c, *m, *screen.menu_tile('notes')])
 
 
 
@@ -149,7 +135,8 @@ def koreader(s, page2, corner, menu):
     """Phase 4: importing KOReader page bookmarks (a resolved one, one whose
     place isn't in the book and a PDF one, next to a highlight that doesn't
     resolve), exporting them, and importing the same file again."""
-    n = notes_taps(s)
+    notes_tile = s.menu_tile('notes')
+    panel = lambda name: [*s.page_title(), *s.notes_panel(name)]
     # A real page start: where Verso's own bookmark on page 2 starts.
     own = records(run('koreader-own', 'pw6', {}, [*page2, *corner]))[0]
     sidecar = OUT / 'book/selection.sdr'
@@ -165,9 +152,7 @@ def koreader(s, page2, corner, menu):
                       'pos1="/body/DocFragment[99]/body/p[1]/text().5",text="Lost",chapter="Nowhere"}}}')
     before = source.read_bytes()
     try:
-        listing = [*page2, *menu, *n['notes']]
-        top = s.mm(13) + s.mm(2) + s.mm(9) / 2
-        importing = [*listing, *s.tap(s.w * 0.27, top)]
+        importing = [*page2, *menu, *notes_tile, *panel('import')]
         confirm = s.tap(300, 1500)
         state = run('koreader-preview', 'pw6', {}, importing)
         assert records(state) == []
@@ -179,10 +164,10 @@ def koreader(s, page2, corner, menu):
         assert b['kind'] == 'bookmark' and b['id'].startswith('import-'), b
         assert b['quotation'] == own['quotation'] and b['range'] == own['range'], (b, own)
         assert (b['note'], b['chapter'], b['created']) == ('From KOReader', 'Fixture', '2026-11-20 08:00:00'), b
-        resume = s.tap(200, 550)
-        relisting = [*resume, *menu, *n['notes']]
+        resume = s.tap(200, 300)
+        relisting = [*resume, *menu, *notes_tile]
         run('koreader-list', 'pw6', {}, relisting, state=state)
-        run('koreader-exported', 'pw6', {}, [*relisting, *s.tap(s.w * 0.73, top)], state=state)
+        run('koreader-exported', 'pw6', {}, [*relisting, *panel('export')], state=state)
         exports = list((state / 'exports').glob('*.md'))
         assert len(exports) == 1, exports
         md = exports[0].read_text(encoding='utf-8')
@@ -192,16 +177,15 @@ def koreader(s, page2, corner, menu):
         assert re.search(r'\*\*Bookmark\*\* · p\. 2 of \d+ — "' + re.escape(words) + '…"', md), md
         # Again: the resolved bookmark is already imported; the lost one is
         # still left out.
-        run('koreader-again', 'pw6', {}, [*relisting, *s.tap(s.w * 0.27, top)], state=state)
-        run('koreader-again-confirmed', 'pw6', {}, [*relisting, *s.tap(s.w * 0.27, top), *confirm], state=state)
+        run('koreader-again', 'pw6', {}, [*relisting, *panel('import')], state=state)
+        run('koreader-again-confirmed', 'pw6', {}, [*relisting, *panel('import'), *confirm], state=state)
         assert len(records(state)) == 2
         assert source.read_bytes() == before, 'KOReader files stay untouched'
         # The preview's text on a 6" screen in landscape.
         small = sim.Screen(800, 600, 167)
         p2, _, m, _ = steps(small)
-        small_top = small.mm(13) + small.mm(2) + small.mm(9) / 2
         run('koreader-preview-landscape-basic-167', 'basic-167', {'orientation': 'landscape'},
-            [*p2, *m, *notes_taps(small)['notes'], *small.tap(small.w * 0.27, small_top)])
+            [*p2, *m, *small.menu_tile('notes'), *small.page_title(), *small.notes_panel('import')])
     finally:
         shutil.rmtree(sidecar)
 

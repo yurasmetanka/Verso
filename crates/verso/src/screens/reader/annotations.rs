@@ -1,6 +1,7 @@
 //! The reader's highlights, notes and bookmarks. `State` holds the book's
 //! annotation collection, its saves, imports and page resolutions; `View` is
-//! the Notes overlay (the list, an entry's details and the note editor);
+//! the Notes page (`list`, with its panels in `panel`), the import, the note
+//! editor, and the panel over a highlight tapped while reading;
 //! `ExtendBar` is the Previous/Next/Done/Cancel bar while a selection is
 //! extended across pages.
 
@@ -10,12 +11,18 @@ mod edits;
 mod extend_bar;
 mod import_export;
 mod input;
+mod list;
+mod panel;
 mod replies;
 mod state;
 mod view;
 
 use import_export::import_summary;
-use view::{bookmark_label, format_page_status};
+use list::{Layout, LineCache, Row};
+#[cfg(test)]
+pub(super) use panel::fit_samples;
+use panel::{About, Show, Tap};
+use view::{Message, What, bookmark_label};
 
 use crate::{
     annotations::{Annotation, Collection, Color, Kind, NOTE_LIMIT, Style, export::Export, import::Preview, worker},
@@ -28,20 +35,24 @@ use crate::{
     i18n::L10n,
     page_layout::PageNumbers,
     platform::TextInput,
-    screens::{EventCx, dictionary::style_icon, format::color_name},
+    screens::{
+        EventCx,
+        book_page::{PanelTouch, Place, Setup, Shell, ShellEvent},
+        books::ConfirmDelete,
+        dictionary::style_icon,
+        format::color_name,
+    },
     ui::{
         gesture::Gesture,
         theme::{INK2, PAPER, Theme},
-        widget::DrawCx,
-        widgets::{
-            Button, ButtonKind, IconButton, Keyboard, KeyboardLayout, List, ListEvent, Pager, Row, Segment, Segmented,
-            TextArea, TextField, TopBar,
-        },
+        widget::{DrawCx, Press, PressEvent},
+        widgets::{Button, ButtonKind, Keyboard, KeyboardLayout, TextArea, TextField, Tile, TopBar},
     },
 };
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::time::Instant;
 #[derive(Default)]
 pub(super) struct State {
     pub l10n: L10n,
@@ -54,6 +65,11 @@ pub(super) struct State {
     /// Highlight id currently hidden from painted pages (while adjusting).
     pub hidden: Option<String>,
     pub resolved: Vec<Resolved>,
+    /// The layout `resolved` is of, or will be.
+    placed_in: u64,
+    /// The last resolution, while the next one runs, and its layout.
+    before: Vec<Resolved>,
+    before_in: u64,
     /// Text offsets of saved annotations' starts, by start position, from
     /// the text map's batch: the fallback for entries whose resolution ran
     /// before the offsets were collected. Kept across relayouts.
@@ -107,6 +123,16 @@ impl State {
         Self { l10n, ..Default::default() }
     }
 }
+/// Where a saved entry is (`State::located`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Located {
+    /// Its page in the current layout.
+    pub page: Option<usize>,
+    /// Its start's text offset, for generated page numbers.
+    pub offset: Option<u64>,
+    /// It was looked for in this layout: without a page it is unresolved.
+    pub known: bool,
+}
 /// What a KOReader import preview found (`State::preview_counts`).
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct ImportCounts {
@@ -135,7 +161,13 @@ pub(super) fn not_ready(l10n: L10n) -> Cow<'static, str> {
     l10n.t("notes-not-ready")
 }
 pub(super) enum Event {
+    /// Back to the page being read.
     Close,
+    /// A button of the bottom bar.
+    Go(Place),
+    QuickSettings,
+    /// Say that this can't be done just now.
+    NotReady,
     Jump(usize),
     Remove(usize),
     Preview(PathBuf),
@@ -145,7 +177,7 @@ pub(super) enum Event {
     /// Save the editor's note (raw text; blank means no note).
     SaveNote(NoteTarget, String),
     DeleteNote(usize),
-    /// Restyle highlight `.0`: what the details sheet now shows picked.
+    /// Restyle highlight `.0`: what the panel now shows picked.
     Style(usize, Style, Color),
     /// Adjust highlight `.0`'s range in the reader.
     Adjust(usize),
@@ -160,58 +192,89 @@ pub(super) enum NoteTarget {
     Existing(usize),
 }
 enum Mode {
+    /// The list with its panels, or a panel over the page being read.
     List,
-    Detail(usize),
     Import,
     Note(NoteTarget),
 }
-/// The Notes list's filter segments, in order.
-fn filters(l10n: L10n) -> [Cow<'static, str>; 3] {
-    [l10n.t("notes-filter-all"), l10n.t("notes-filter-highlights"), l10n.t("notes-filter-bookmarks")]
+impl Mode {
+    fn is_list(&self) -> bool {
+        matches!(self, Mode::List)
+    }
+}
+/// Which page of the list shows once its rows are laid out.
+#[derive(Clone, Copy)]
+enum Anchor {
+    /// The one with the entry nearest the page being read.
+    Here,
+    /// The one with this entry, else this page: the reader turned here.
+    Entry(Option<usize>, usize),
+}
+/// What `View::new` needs besides the entries.
+pub(super) struct ViewSetup<'a> {
+    pub screen: Rect,
+    /// Just the highlights under a tap, by index.
+    pub ids: Option<Vec<usize>>,
+    /// The page being read: the list opens near it.
+    pub here: Option<usize>,
+    /// The list as the reader left it for Contents.
+    pub kept: Option<Kept>,
+    pub layouts: &'a [KeyboardLayout],
+    /// A colour screen also picks and filters by colour.
+    pub color: bool,
+    /// The book reads right to left, and its rows with it.
+    pub rtl: bool,
+}
+/// The state that lasts while the reader looks at Contents and comes back.
+pub(super) struct Kept {
+    show: Show,
+    chip: Option<Color>,
+    anchor: Anchor,
+    lines: LineCache,
 }
 pub(super) struct View {
     l10n: L10n,
-    top: TopBar,
-    close: IconButton,
-    list: List,
-    pager: Pager,
-    /// All · Highlights · Bookmarks; hidden for a tapped overlap subset.
-    filter: Segmented,
-    /// Colour screens: one chip per colour below the filter, hidden with it.
-    chips: Option<Segmented>,
-    /// The picked chip: only highlights of this colour are listed.
+    shell: Shell,
+    /// The entries listed.
+    rows: Vec<Row>,
+    /// Where they are; None until a draw works it out again.
+    laid: Option<Layout>,
+    lines: LineCache,
+    anchor: Anchor,
+    here: Option<usize>,
+    show: Show,
+    /// Only highlights of this colour are listed.
     chip: Option<Color>,
-    /// A highlight's details: its style, and (colour screens) its colour.
-    styles: Segmented,
-    colors: Option<Segmented>,
-    ids: Vec<usize>,
-    /// True when opened for a tapped overlap subset rather than the full list.
-    subset: bool,
+    color: bool,
+    rtl: bool,
+    /// The entries of a tapped overlap, by index, rather than the full list.
+    subset: Option<Vec<usize>>,
+    /// The highlight's place on the page being read, when the view is only
+    /// its panel over that page.
+    over_page: Option<Vec<Rect>>,
+    message: Message,
+    press: Press,
+    /// The row touched.
+    held: Option<usize>,
+    open: Option<panel::Open>,
+    /// "Remove bookmark and its note?", for the entry.
+    confirm: Option<ConfirmDelete<usize>>,
     mode: Mode,
-    import: Button,
-    export: Button,
+    /// The import's and the editor's title bar, with its way back.
+    top: TopBar,
+    retry: Tile,
     primary: Button,
-    remove: Button,
-    retry: Button,
-    edit_note: Button,
-    delete_note: Button,
-    adjust: Button,
     save_note: Button,
     cancel_note: Button,
+    delete_note: Button,
+    /// The note in the editor is a saved one.
+    can_delete: bool,
     field: TextField,
     note: TextArea,
     keyboard: Keyboard,
     screen: Rect,
+    /// The import's text.
     body: Rect,
-    /// The list's rows: below the filter, down to the export status line.
-    list_rect: Rect,
-    row_h: i32,
-    /// The page shown when the list opened: the list starts near it.
-    here: Option<usize>,
-    /// A bookmark's details text; a highlight's ends above its style rows.
-    detail_body: Rect,
-    highlight_body: Rect,
-    detail_pages: Vec<String>,
     preview_path: Option<PathBuf>,
 }
 pub(super) struct ExtendBar {

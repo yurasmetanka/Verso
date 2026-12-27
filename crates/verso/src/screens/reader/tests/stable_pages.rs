@@ -253,15 +253,15 @@ fn contents_labels_use_chapter_starts_and_menu_slider_interpolates() {
         if menu {
             test_cx(&t, |cx| r.menu(Side::Right, cx));
         } else {
-            r.open_contents(&t);
+            r.open_contents(&t, Instant::now());
         }
         let (_, redraw) = refreshes(&t, |cx| r.receive(Reply::TextMap { generation: 1, map: map.clone() }, cx));
         assert!(redraw, "labels arrived with menu={menu}");
     }
-    // Contents header and entries use generated pages.
+    // Contents' entries and its way back use generated pages.
     let Overlay::Contents(contents) = &r.overlay else { panic!("contents") };
-    assert_eq!(contents.row_values(), vec![Some("1"), Some("11")], "chapter starts at 0 and 18 000");
-    assert_eq!(contents.position(), "p. 5 / 23");
+    assert_eq!(contents.labels(), [Some("1"), Some("11")], "chapter starts at 0 and 18 000");
+    assert_eq!(r.way_back().as_deref(), Some("5"));
     // Slider estimate: exact on shown page, interpolated between
     // (0,0) -> (7,7200) -> (10,18000) -> (19,40000).
     let text = r.bars.text.as_deref();
@@ -281,11 +281,9 @@ fn contents_labels_use_chapter_starts_and_menu_slider_interpolates() {
 #[test]
 fn notes_list_labels_use_the_saved_annotations_offsets() {
     use crate::document::thread::Resolved;
-    use crate::document::{GeneratedPages, StablePages};
     use crate::page_layout::PageNumbers;
-    use crate::screens::reader::annotations::{State, View};
+    use crate::screens::reader::annotations::State;
     let t = Theme::for_dpi(300);
-    let screen = Rect::new(0, 0, 1072, 1448);
     let mut state = State::default();
     state.ready = true;
     let ann = |id: &str, start: &str| crate::annotations::Annotation {
@@ -308,26 +306,12 @@ fn notes_list_labels_use_the_saved_annotations_offsets() {
     };
     state.collection.add(ann("h0", "/a"));
     state.collection.add(ann("h1", "/b"));
-    // Resolved on pages 2 and 6, at generated pages 1 (offset 0) and 5
-    // (offset 7 200 at 1 800 chars/page).
+    // On generated pages 1 (offset 0) and, with an offset of 7 200 at 1 800
+    // characters a page, 5. The second resolved without its offset.
     state.resolved = vec![
         Resolved { index: 0, page: Some(2), last: 2, offset: Some(0) },
-        Resolved { index: 1, page: Some(6), last: 6, offset: Some(7_200) },
+        Resolved { index: 1, page: Some(6), last: 6, offset: None },
     ];
-    let empty_map = crate::document::PageMap::default();
-    let numbering = crate::document::PageNumbering {
-        map: &empty_map,
-        mode: PageNumbers::Book,
-        hidden: crate::reader::hidden::Hidden::none(),
-        stable: GeneratedPages::Generated(StablePages { length: 40_000, chars: 1_800 }),
-    };
-    let view = View::new(&t, screen, &state, numbering, None, None, &[], false, crate::i18n::L10n::default());
-    assert_eq!(view.row_subs(), vec![Some("Chapter · p. 1"), Some("Chapter · p. 5")]);
-    // A resolved entry with no known offset shows no page, as front
-    // matter before the first publisher page already does.
-    state.resolved[1].offset = None;
-    let view = View::new(&t, screen, &state, numbering, None, None, &[], false, crate::i18n::L10n::default());
-    assert_eq!(view.row_subs(), vec![Some("Chapter · p. 1"), Some("Chapter")]);
     // When the resolution ran before the offsets were collected, the text
     // map's batch (by start position) labels the entry instead.
     let name = "stable-pages-late-map";
@@ -341,7 +325,7 @@ fn notes_list_labels_use_the_saved_annotations_offsets() {
         Arc::new(TextMap { length: 40_000, annotations: [("/b".to_owned(), 7_200)].into(), ..Default::default() });
     test_cx(&t, |cx| r.receive(Reply::TextMap { generation: 1, map }, cx));
     let Overlay::Highlights(view) = &r.overlay else { panic!("notes") };
-    assert_eq!(view.row_subs(), vec![Some("Chapter · p. 1"), Some("Chapter · p. 5")]);
+    assert_eq!(view.page_labels(), [Some("1"), Some("5")]);
     drop(r);
     remove_store(name);
 }

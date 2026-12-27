@@ -1,9 +1,10 @@
 //! The widgets. Each is a plain struct: place it, draw it, feed it gestures.
 //!
 //! The redesign's shared parts are `status_bar`, `bottom_bar`, `side_panel`,
-//! `tile`, `level_column`, `page_header` and `progress`: pages move to them
-//! one by one. They take their looks from `Theme::text` and `Theme::sizes`.
+//! `action_panel`, `tile`, `level_column`, `page_header` and `progress`: pages
+//! move to them one by one. They take their looks from `Theme::text` and `Theme::sizes`.
 
+pub mod action_panel;
 pub mod bottom_bar;
 pub mod busy;
 pub mod button;
@@ -30,11 +31,13 @@ pub mod toast;
 pub mod toggle;
 pub mod top_bar;
 
+pub use action_panel::{ActionPanel, PanelRow};
 pub use bottom_bar::{BottomBar, NavButton};
 pub use busy::BusyDots;
 pub use button::{Button, ButtonKind, IconButton};
 pub use grid::{Grid, GridEvent};
 pub use list::{List, ListEvent, Row};
+pub use page_header::PageHeader;
 pub use pager::{Pager, PagerEvent};
 pub use popup_menu::{MenuEvent, PopupMenu};
 pub use progress::{BarLook, Mark, draw_chapter_bar, draw_progress};

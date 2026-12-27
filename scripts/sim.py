@@ -144,42 +144,68 @@ class Screen:
         width = min(self.w - 2 * self.mm(5), self.mm(115))
         return (self.long_press if hold else self.tap)(self.mm(5) + width / 14, y + h / 2)
 
-    def notes_row(self, index, chips=False):
-        """Row `index` (15 mm each) of the Notes list, under the filter and,
-        on colour screens (`chips`), the colour chips."""
-        top = self.mm(13) + self.mm(2) + self.mm(9) + self.mm(3) + self.mm(9)
-        if chips:
-            top += self.mm(2) + self.mm(9)
-        return self.tap(self.w / 2, top + self.mm(3) + self.mm(15) * index + self.mm(15) / 2)
+    def book_bar(self, index, count=4):
+        """Button `index` of the bottom bar on Contents and Notes: the page,
+        Contents, Notes and Search, without the ones the book hasn't got."""
+        pad, gap = self.mm(2.2), self.mm(1.0)
+        width = (self.w - 2 * pad - (count - 1) * gap) / count
+        return self.tap(pad + index * (width + gap) + width / 2, self.h - self.mm(13.9) / 2)
 
-    def notes_chip(self, index):
-        """Notes' colour chip `index` (yellow, orange, blue, pink, green)."""
-        y = self.mm(13) + self.mm(2) + self.mm(9) + self.mm(3) + self.mm(9) + self.mm(2) + self.mm(9) / 2
-        return self._columns(index, 5, y)
+    def page_title(self):
+        """The title of Contents or Notes, which opens the page's panel."""
+        return self.tap(self.mm(10), self.mm(8.8))
 
-    def detail_row(self, row, index):
-        """A highlight's details: `row` 0 is the style row (fill, underline,
-        strikethrough, in the row's left half), 1 the colour row on colour
-        screens."""
-        pager = self.h - self.mm(11)
-        gap, target = self.mm(3), self.mm(9)
-        styles = pager - 3 * (target + gap)
-        y = styles - row * (target + gap) + target / 2
-        if row:
-            return self._columns(index, 5, y)
-        half = (self.w - 2 * self.mm(5) - gap) / 2
-        return self.tap(self.mm(5) + half * (2 * index + 1) / 6, y)
+    def contents_row(self, row):
+        """The middle of row `row` on a page of Contents, as a point."""
+        return self.w / 2, self.mm(13.9) + (row + 0.5) * self.mm(10.15)
 
-    def detail_adjust(self):
-        """A highlight's details: the Adjust button, right of the styles."""
-        pager = self.h - self.mm(11)
-        gap, target = self.mm(3), self.mm(9)
-        y = pager - 3 * (target + gap) + target / 2
-        return self.tap(self.w - self.mm(5) - (self.w - 2 * self.mm(5) - gap) / 4, y)
+    def contents_arrow(self, row):
+        """The arrow of a part in row `row` of Contents."""
+        return self.tap(self.mm(6), self.contents_row(row)[1])
 
-    def _columns(self, index, count, y):
-        m = self.mm(5)
-        return self.tap(m + (self.w - 2 * m) * (2 * index + 1) / (2 * count), y)
+    def notes_first(self):
+        """The first entry of a page of Notes, under its chapter's name."""
+        return self.tap(self.w / 3, self.mm(13.9) + self.mm(9.0))
+
+    def panel_tile(self, width, heights, index=0, count=1, side='right'):
+        """Tile `index` of the `count` in a row of a panel that is `width` mm
+        wide and stands on the bottom bar. `heights` are the rows' from that
+        row down, in mm."""
+        gap, pad = self.mm(1.0), self.mm(2.2)
+        y = self.h - self.mm(13.9) - self.mm(1.85)
+        y -= sum(map(self.mm, heights)) + (len(heights) - 1) * gap - self.mm(heights[0]) / 2
+        left = 0 if side == 'left' else self.w - self.mm(width)
+        tile = (self.mm(width) - 2 * pad - (count - 1) * gap) / count
+        return self.tap(left + pad + index * (tile + gap) + tile / 2, y)
+
+    def contents_panel(self, name, side='right'):
+        """A held chapter's panel: 'progress' (leave out or count in) or
+        'open'."""
+        return self.panel_tile(49.1, [10.5, 10.5] if name == 'progress' else [10.5], side=side)
+
+    def entry_panel(self, name, kind='highlight', colors=False, side='right'):
+        """The panel of an entry of Notes: 'remove', 'adjust', 'note',
+        'highlight', 'underline', 'strikethrough' or 'open'; a `kind`
+        'bookmark' has no 'adjust' and no styles."""
+        if name == 'open':
+            return self.panel_tile(49.1, [10.5], side=side)
+        styles = ['highlight', 'underline', 'strikethrough']
+        if name in styles:
+            return self.panel_tile(49.1, [11.5, 10.5], styles.index(name), 3, side)
+        actions = ['remove', 'adjust', 'note'] if kind == 'highlight' else ['remove', 'note']
+        below = [*([9.0] if colors else []), 11.5] if kind == 'highlight' else []
+        return self.panel_tile(49.1, [11.5, *below, 10.5], actions.index(name), len(actions), side)
+
+    def notes_panel(self, name, colors=False, side='right'):
+        """The panel of Notes itself: 'import', 'export', 'bookmarks',
+        'highlights', 'all', or a colour (0 to 4) on colour screens."""
+        swatches = [9.0, 9.0] if colors else []
+        if isinstance(name, int):
+            row, index = divmod(name, 3)
+            return self.panel_tile(31.8, swatches[row:], index, 2 if row else 3, side)
+        rows = ['import', 'export', 'label', 'bookmarks', 'highlights', 'all']
+        heights = [10.5, 10.5, 8.2 * 25.4 / 72, 9.0, 9.0, 9.0, *swatches]
+        return self.panel_tile(31.8, heights[rows.index(name):], side=side)
 
     def _text_sheet_top(self):
         wide = self.w > self.h

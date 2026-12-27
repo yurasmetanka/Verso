@@ -3,17 +3,18 @@
 //! - an action or quick setting: the icon above its label;
 //! - one alone in its row: full width, the icon beside its label;
 //! - a choice: only its label;
-//! - an arrow: only its icon.
+//! - an arrow: only its icon;
+//! - a highlight colour: only a square of it.
 //!
 //! A press inverts the tile, as it does every button. A tile that waits (Wi-Fi
 //! turning on) has a dashed outline and takes no touches. Switching a tile
 //! changes its colour, never its size, its place or the weight of its label.
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle};
+use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle, Tint};
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER};
+use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to;
 
@@ -23,6 +24,7 @@ enum Shape {
     Wide(Icon),
     Choice,
     Bare(Icon),
+    Swatch(Tint),
 }
 
 pub struct Tile {
@@ -41,6 +43,32 @@ pub struct Tile {
 }
 
 impl Tile {
+    /// The width its shortest label needs and the one it has, for
+    /// `screens/fit_tests.rs`.
+    #[cfg(test)]
+    pub fn label_fit(&self, t: &Theme, text: &mut TextRenderer) -> (i32, i32) {
+        let label = self.labels.last().map_or("", String::as_str);
+        let (s, style) = (&t.sizes, &t.text);
+        let (style, room) = match self.shape {
+            Shape::Stacked(_) => (stacked_style(text, label, style.tile_label.style, self.rect.w, s.gap), self.rect.w),
+            Shape::Wide(_) => (style.tile_wide.style, self.rect.w - 2 * s.gap - s.icon - t.mm(1.7)),
+            _ => (style.option.style, self.rect.w),
+        };
+        (text.width(label, style).ceil() as i32, room)
+    }
+
+    /// How wide a choice that isn't in a panel is, with room beside its label.
+    pub fn choice_width(&self, text: &mut TextRenderer, t: &Theme) -> i32 {
+        let label = self.labels.first().map_or("", String::as_str);
+        text.width(label, t.text.option.style).ceil() as i32 + 2 * t.mm(3.0)
+    }
+
+    /// Its longest label.
+    #[cfg(test)]
+    pub fn label(&self) -> &str {
+        &self.labels[0]
+    }
+
     fn with_shape(shape: Shape, label: impl Into<String>) -> Self {
         Self {
             shape,
@@ -72,8 +100,12 @@ impl Tile {
         Self::with_shape(Shape::Bare(icon), "")
     }
 
+    /// A highlight colour.
+    pub fn swatch(tint: Tint) -> Self {
+        Self::with_shape(Shape::Swatch(tint), "")
+    }
+
     /// A shorter label for where the ones before it don't fit.
-    #[allow(dead_code)] // for quick settings' translated tiles
     pub fn or_short(mut self, label: impl Into<String>) -> Self {
         self.labels.push(label.into());
         self
@@ -125,6 +157,7 @@ impl Tile {
             }
             Shape::Wide(icon) => self.draw_wide(cx, icon, ink),
             Shape::Bare(icon) => cx.icon(icon, self.rect, t.sizes.icon, ink),
+            Shape::Swatch(tint) => cx.swatch(self.rect.center_box(t.sizes.icon, t.sizes.icon), tint, ink),
             Shape::Choice => {
                 let label = first_fitting(cx.text, &self.labels, t.text.option.style, self.rect.w);
                 cx.label(label, t.text.option, ink, self.rect, HAlign::Center);
@@ -185,7 +218,6 @@ pub fn first_fitting<'a>(text: &mut TextRenderer, forms: &'a [String], style: Te
 mod tests {
     use super::*;
     use crate::geom::Point;
-    use crate::ui::theme::Theme;
 
     #[test]
     fn a_waiting_tile_takes_no_touches_and_drops_a_held_one() {

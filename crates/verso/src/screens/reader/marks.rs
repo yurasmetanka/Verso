@@ -13,22 +13,58 @@
 use super::*;
 
 impl Reader {
+    /// Opens Notes: every entry, as the reader left it for Contents or near
+    /// the page being read, or only the ones of `ids`.
     pub(super) fn open_highlights(&mut self, ids: Option<Vec<usize>>, cx: &mut EventCx) {
+        let kept = self.kept_notes.take();
+        let view = self.notes_view(ids, kept, cx);
+        self.overlay = Overlay::Highlights(Box::new(view));
+        cx.redraw();
+    }
+    fn notes_view(
+        &mut self,
+        ids: Option<Vec<usize>>,
+        kept: Option<annotations::Kept>,
+        cx: &EventCx,
+    ) -> annotations::View {
         self.selection.clear();
         self.extension = None;
-        let here = self.shown.as_ref().filter(|p| p.generation == self.cache.generation).map(|p| p.number);
-        self.overlay = Overlay::Highlights(Box::new(annotations::View::new(
-            cx.theme,
-            self.screen,
-            &self.annotations,
-            self.notes_numbering(),
+        let settings = self.store.settings();
+        let open = annotations::ViewSetup {
+            screen: self.screen,
             ids,
-            here,
-            &self.store.settings().keyboard_layouts,
-            self.store.color_mode() == crate::gfx::ColorMode::Color32,
-            cx.l10n,
-        )));
-        cx.redraw();
+            here: self.shown.as_ref().filter(|p| p.generation == self.cache.generation).map(|p| p.number),
+            kept,
+            layouts: &settings.keyboard_layouts,
+            color: self.store.color_mode() == crate::gfx::ColorMode::Color32,
+            rtl: self.book_rtl(),
+        };
+        annotations::View::new(cx.theme, self.page_setup(cx.now), open, &self.annotations, self.notes_numbering())
+    }
+    /// A tap at `p` on the page being read: opens the panel of the highlight
+    /// there, or Notes with only those there when there are several. False
+    /// when there is none.
+    pub(super) fn tap_highlight(&mut self, p: crate::geom::Point, cx: &mut EventCx) -> bool {
+        let Some(page) = &self.shown else { return false };
+        if !self.annotations.paints_current(page.annotation_revision) {
+            return false;
+        }
+        let under = page.annotations.iter().filter(|(_, rects)| rects.iter().any(|r| r.contains(p)));
+        let found: Vec<(usize, Vec<Rect>)> =
+            under.filter_map(|(number, rects)| Some((self.annotations.highlight(*number)?, rects.clone()))).collect();
+        match &found[..] {
+            [] => return false,
+            [(index, rects)] => {
+                let view = self.notes_view(None, None, cx).over_page(*index, rects.clone());
+                self.overlay = Overlay::Highlights(Box::new(view));
+                cx.redraw();
+            }
+            several => {
+                self.kept_notes = None;
+                self.open_highlights(Some(several.iter().map(|(index, _)| *index).collect()), cx);
+            }
+        }
+        true
     }
     /// Hides one highlight from painted pages (while adjusting its range) or
     /// clears the hide when `id` is None. Takes a fresh revision, sets
@@ -270,6 +306,10 @@ impl Reader {
                 self.annotations.cancel_import();
                 self.overlay = Overlay::None;
             }
+            Event::Go(place) => self.go_to_place(place, cx),
+            // The gesture's caller opens the Top Drawer.
+            Event::QuickSettings => {}
+            Event::NotReady => cx.toast(annotations::not_ready(cx.l10n), None),
             Event::Jump(i) => {
                 if let Some(a) = self.annotations.collection.records.get(i) {
                     let p = a.range.start.clone();
@@ -285,7 +325,12 @@ impl Reader {
                     if let Overlay::Highlights(view) = &mut self.overlay {
                         let numbering =
                             notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                        view.after_remove(&self.annotations, numbering, cx.theme);
+                        if view.shows_page() {
+                            // The panel was about it: back to reading.
+                            self.overlay = Overlay::None;
+                        } else {
+                            view.after_remove(i, &self.annotations, numbering, cx.theme);
+                        }
                     }
                 }
             }
@@ -314,7 +359,7 @@ impl Reader {
                         if let Overlay::Highlights(view) = &mut self.overlay {
                             let numbering =
                                 notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                            view.refresh_keep(&self.annotations, numbering);
+                            view.refresh(&self.annotations, numbering);
                             view.close_note(cx.theme);
                         }
                     }),
@@ -328,8 +373,8 @@ impl Reader {
                     if let Overlay::Highlights(view) = &mut self.overlay {
                         let numbering =
                             notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                        view.refresh_keep(&self.annotations, numbering);
-                        view.detail(i);
+                        view.refresh(&self.annotations, numbering);
+                        view.close_note(cx.theme);
                     }
                 }
                 Err(message) => cx.toast(message, None),
@@ -357,7 +402,7 @@ impl Reader {
                         if let Overlay::Highlights(view) = &mut self.overlay {
                             let numbering =
                                 notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                            view.refresh_keep(&self.annotations, numbering);
+                            view.refresh(&self.annotations, numbering);
                         }
                     }
                     Err(message) => cx.toast(message, None),

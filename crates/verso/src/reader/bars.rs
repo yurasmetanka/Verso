@@ -210,6 +210,40 @@ impl BarData<'_> {
         let h = self.hidden();
         h.main_before(end).saturating_sub(h.main_before(self.page + 1))
     }
+    /// The pages left in the contents entry being read, counted as the page's
+    /// own number is: within its section on a page left out of progress. `end`
+    /// is the page after the entry's last; None is the next entry's. None when
+    /// the pages aren't known.
+    pub fn entry_left(&self, end: Option<usize>) -> Option<usize> {
+        if self.pages_stale || self.pages == 0 {
+            return None;
+        }
+        Some(match self.hidden().page_number(self.page) {
+            PageNumber::Hidden { index, run } => run - index,
+            PageNumber::Main(_) => self.remaining_pages(end.unwrap_or_else(|| self.chapter().2)),
+        })
+    }
+    /// How many pages contents entry `i` has up to entry `next` (None: to the
+    /// end of the book), and the time to read them where that can be told.
+    /// `raw` counts what is left out of progress too, for an entry that is.
+    pub fn entry_size(&self, i: usize, next: Option<usize>, raw: bool) -> (Option<usize>, Option<String>) {
+        let none = Hidden::none();
+        let hidden = if raw { none } else { self.hidden() };
+        let Some(start) = self.toc.get(i) else { return (None, None) };
+        let pages = (!self.pages_stale && self.pages > 0).then(|| {
+            let end = next.and_then(|n| self.toc.get(n)).map_or(self.pages, |e| e.page);
+            hidden.main_before(end).saturating_sub(hidden.main_before(start.page)).max(1)
+        });
+        let time = || {
+            let text = self.text.filter(|t| t.length > 0)?;
+            let speed = self.speed.filter(|s| *s > 0.0)?;
+            let at = |entry: &TocEntry| text.starts.get(&entry.position.0).copied();
+            let end = next.and_then(|n| self.toc.get(n)).map_or(Some(text.length), at)?;
+            let chars = hidden.main_offset(end).saturating_sub(hidden.main_offset(at(start)?));
+            Some(format::minutes_left((chars as f32 / speed / 60.0).round() as u64, self.speed_estimated, self.l10n))
+        };
+        (pages, time())
+    }
     fn pages_left(&self, end: usize, id: &str) -> String {
         let left = self.remaining_pages(end);
         self.l10n.count(id, left)

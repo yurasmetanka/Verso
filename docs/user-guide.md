@@ -494,7 +494,8 @@ Books must be free of DRM. A DRM-protected EPUB, MOBI or KFX shows a
 notice instead of opening. Most books bought from Amazon are protected. The
 Library doesn't list a protected AZW3 at all.
 
-- **PDFs** support **Contents**, **Search** and page **Bookmarks**. You can't
+- **PDFs** support **Contents**, **Search** and page **Bookmarks**. Search is in
+  the Reader Menu, and not in the bar below Contents and Notes. You can't
   select text or look words up in a PDF yet. A PDF or comic that is
   password-protected or can't be read shows a notice instead of opening.
 - **Comics:** a comic is a `.cbz` (ZIP) or `.cbt` (TAR) file of page images.
@@ -816,15 +817,29 @@ a remote may disconnect for a moment when Wi-Fi turns off.
     when the book has too many chapters to show. A book without chapters has a
     plain bar, and no `‹` and `›`.
   - Tap the battery in the top corner for the **Top Drawer**.
-- **Contents:** the table of contents is indented by level and spread over
-  pages. It opens at the entry you're reading, which is marked with a bar, and
-  shows your current page. Entry numbers and your current page follow
-  **Settings → Reading → Pages**. A table longer than two pages opens
-  folded to the top level, except around the entry you're reading. Tap `▸` or
-  `▾` to open or fold a section, and tap a title to go there. In a very large
-  book, the contents can arrive a few seconds after the first page, when the
-  book opens or after you change the text. Until then, Contents shows
-  "Loading contents…" and the bars show no chapter.
+- **Contents:** the table of contents fills the screen. It opens at the chapter
+  you're reading. That chapter is bold, has a black mark at the edge of the
+  screen, and shows how many pages of it are left. If the chapter is inside a
+  closed part, the part has the mark. Tap a title to go there. Page numbers
+  follow **Settings → Reading → Pages**.
+  - **Parts:** a part has an arrow at its left. Tap the arrow to open or close
+    the part. A table longer than two pages opens with its parts closed, except
+    the one you're reading.
+  - **Holding a chapter** opens a panel with its name, its number of pages and
+    the time it takes to read. **Open** goes there. **Leave out of progress** is
+    explained below. PDFs and comics have only **Open**.
+  - **Very large books:** the contents can arrive a few seconds after the first
+    page, when the book opens or after you change the text. Until then, Contents
+    shows "Loading contents…" and the bars show no chapter.
+- **The bar below Contents and Notes** has four buttons. The first shows the
+  page you were on, and takes you back to it. The others open **Contents**,
+  **Notes** and **Search**. Contents and Notes keep their place in the list while
+  you change between them. PDFs and comics have no **Search** in this bar, and a
+  book without a table of contents has no **Contents**.
+- **Pages of a list:** when Contents or Notes has more than one page, turn them
+  with the buttons at the top right or by swiping sideways.
+- **Panels on Contents and Notes** open on the side where a panel last opened.
+  Tap beside a panel to close it.
 - **Search in book:** matches appear as they're found, each with its chapter,
   page (following **Page numbers**) and surrounding text. Tap a match to jump
   to it and step between results from the bar at the bottom. A search typed
@@ -859,20 +874,21 @@ Footnotes and endnotes often sit at the end of a chapter or of the book. They
 count as ordinary pages, so the book looks longer than what you have left to
 read. Verso can leave them out.
 
-- **The switch:** open **Contents** and turn on **Leave notes out of progress**.
-  It is remembered for that book.
+- **The choice:** open **Contents**, then tap its title or swipe up. Under
+  **Footnotes and endnotes**, choose **Count in progress** or **Leave out**. It
+  is remembered for that book.
 - **The default:** **Settings → Reading → Pages → Leave notes out of progress**
-  sets the switch for books where you never changed it. It is off at first.
+  sets the choice for books where you never changed it. It is off at first.
   Home shows a book's new percentage after you next open it.
-- **Which books have the switch:** Verso finds only notes that the book marks as
+- **Which books have the choice:** Verso finds only notes that the book marks as
   notes. These are the marked footnotes and side sections of an EPUB, the notes
   at the end of an FB2 book, and Markdown footnotes. Books without such marks
-  have no switch.
-- **Leaving out anything else:** long-press an entry in **Contents** and tap
+  have no choice, and no arrow beside the title of Contents.
+- **Leaving out anything else:** hold a chapter in **Contents** and tap
   **Leave out of progress**. This leaves out everything up to the next entry at
   the same level or higher, so a part takes its chapters with it. The entry
-  turns gray. Long-press it again and tap **Count in progress** to undo. This
-  works whether the switch is on or off. PDFs and comics don't have it.
+  turns gray. Hold it again and tap **Count in progress** to undo. This works
+  whichever choice you made for footnotes. PDFs and comics don't have it.
 - **What changes:** the percentage, the progress line, the time left, and the
   page numbers and totals count only the rest of the book. The book is marked
   **Finished** when you reach the last page that counts. A page that also has
@@ -1031,7 +1047,7 @@ books reopen instantly.
     page doesn't follow its line when the layout changes, such as when you
     rotate the Kindle or switch this off, so it may sit beside other text.
 - **Page numbers** (**Settings → Reading → Pages**) chooses whether
-  Contents, the Reader Menu, the Notes list, Search results and the Back pill
+  Contents, the Reader Menu, the Notes page, Search results and the Back pill
   show *Screen pages* (default) or *Book pages*. *Book pages* uses the
   publisher's page numbers when the book has them. A book without them gets
   generated pages instead: one generated page per **Characters per page**
@@ -1101,36 +1117,40 @@ books reopen instantly.
   **Search**, **Dict**, **Wiki**, **Translate** and **Extend**. To select
   across pages, tap **Extend**, turn pages, tap where the passage ends, then tap
   **Done**.
-- **Editing:** tap a highlight to view it, add, edit or delete its note, or
-  remove the highlight. Tap **×** at the top right to return directly to
-  the book. The back arrow at the top left takes you to the Notes list.
+- **Changing a highlight:** tap it on the page. A panel opens beside the text,
+  and does not cover the highlight if there is room elsewhere. Your note is at
+  the top of the panel. **Remove** deletes the highlight, and **Add note** or
+  **Edit note** opens the note. Tap beside the panel to close it. If several
+  highlights are under your finger, the Notes page opens with only those.
+- **Deleting a note:** open it with **Edit note** and tap outside the keyboard to
+  hide it. Then tap **Delete note**. The highlight or bookmark stays.
 - **Adjusting a highlight:** to change where a highlight starts or ends, tap
-  it and then tap **Adjust** in its details. Adjust is also in a highlight's
-  details on the Notes screen. The highlight becomes a selection with two
+  it and then tap **Adjust**. You can also start from the highlight's panel on
+  the Notes page. The highlight becomes a selection with two
   handles, on the page where it starts. Its shading is hidden while you
   adjust, so you see only the new range. Drag a handle to make the highlight
   longer or shorter. To carry it onto another page, tap **Next**, then tap
   where it should end. Tap **Save** to keep the change. The highlight keeps
   its note, style, colour and creation date, and its place on the Notes
-  screen. Tap **Cancel** to leave it as it was. If the Kindle goes to sleep
+  page. Tap **Cancel** to leave it as it was. If the Kindle goes to sleep
   while you adjust, nothing is saved. Adjust is greyed out while Verso is
   still finding the book's highlights or laying the book out again.
 - **Styles:** a highlight can be a **Highlight** (a shaded background), an
   **Underline** or a **Strikethrough**. To change a highlight's style, tap it
-  and pick one of the three style buttons in its details. The change is saved
-  at once.
+  and pick one of the three styles in its panel. The page changes at once, and
+  the panel stays open so that you can try another.
 - **Colours:** on a colour Kindle, such as the Kindle Colorsoft, a highlight can
   also be yellow, orange, blue, pink or green. The colour applies to every
   style, so underlines and strikethroughs can be coloured too. Pick a colour in
-  the row of swatches below the style buttons.
-- **Gray screens:** on a Kindle without a colour screen, the colour swatches
-  don't appear. Every highlight is drawn in the same gray, and underlines and
+  the row of colours above the styles.
+- **Gray screens:** on a Kindle without a colour screen, the colours don't
+  appear. Every highlight is drawn in the same gray, and underlines and
   strikethroughs are black (white in dark mode). A highlight that has a
   colour, such as one imported from KOReader, keeps it. The colour shows in
   the export and on a colour Kindle.
 - **Your last choice is remembered:** **Highlight** in the floating bar and on
   the dictionary card saves with the style and colour you last picked, either
-  in a highlight's details, by long-pressing **Highlight** (see below) or in
+  in a highlight's panel, by long-pressing **Highlight** (see below) or in
   **Settings → Reading → Highlights**. On a Kindle without a colour screen,
   that page has only the style. A new highlight still takes one tap. New
   highlights start as yellow shaded highlights until you pick something else.
@@ -1143,15 +1163,25 @@ books reopen instantly.
   without highlighting, tap anywhere outside the styles.
 - **Bookmarks:** tap the top-right corner of the page, or **Bookmark** in the
   Reader Menu, to add or remove a bookmark.
-- **Notes screen** (Reader Menu → **Notes**): your highlights and bookmarks in
-  reading order. Filter them with **All**, **Highlights** or **Bookmarks**. The
-  screen also has **Import from KOReader** and **Export**. Each highlight's icon
-  shows its style.
-- **Filtering by colour:** on a colour Kindle, the Notes screen also shows each
-  highlight's colour, and a row of colour chips below the filter. Tap a chip to
-  list only highlights of that colour, whatever their style. Tap it again, or
-  tap **All** or **Bookmarks**, to see everything again. The chip is cleared
-  when you leave the Notes screen.
+- **Notes page** (Reader Menu → **Notes**): your highlights and bookmarks in
+  reading order, under the names of their chapters. It opens near the page
+  you're reading. A highlight looks as it does in the book, with your note
+  below it. A bookmark shows the first words of its page. The page number at the
+  right counts every page, also those left out of progress.
+  - **Tap an entry** to open its panel. It has the same buttons as a highlight on
+    the page, and **Open page** to go there. It also shows the whole text when
+    the list has room for only part of it. A bookmark has **Remove**,
+    **Add note** and **Open page**.
+  - **Tap the title or swipe up** to choose what the page shows: **All**,
+    **Highlights** or **Bookmarks**. **Import** and **Export** are there too.
+  - **Entries without a page number:** Verso looks for each entry's place after
+    the book opens, and the number appears when it is found. A line at the bottom
+    says how many entries aren't found in the book. You can still read, edit and
+    remove them.
+- **Showing one colour:** on a colour Kindle, tap the title of the Notes page and
+  then a colour to see only highlights of that colour, whatever their style. Tap
+  the colour again to see all highlights. The page shows everything again the
+  next time you open it from the book.
 - **Export** writes a Markdown file to
   `/mnt/us/verso/data/exports/<Title> (<id>).md`, grouped by chapter. Each
   entry includes its page number in the current layout (*p. 57 of 412*), plus
@@ -1425,8 +1455,8 @@ KOReader's files.
   never re-marks a book you unmarked yourself. Highlights are placed in each
   book the next time you open it, and any bookmark past the end of the book is
   skipped.
-- **One book:** open it and choose **Reader Menu → Notes → Import from
-  KOReader** to preview and import its highlights and bookmarks.
+- **One book:** open it and choose **Reader Menu → Notes**, tap the title
+  and then **Import** to preview and import its highlights and bookmarks.
 
 Importing is safe to run more than once: it won't duplicate anything already
 imported, or bring back items you removed in Verso.
