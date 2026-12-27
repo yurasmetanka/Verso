@@ -3,6 +3,7 @@
 //! Children: `replies` (engine replies and requests), `paging` (turns, jumps,
 //! links), `gesture` (touches), `screen` (`impl Screen`, `draw`), `marks`
 //! (highlights, notes, bookmarks), `reading_mark` (the marked word),
+//! `edge_light` (the light, by sliding along the page's edge),
 //! `menu_sync` (menu, text settings), `panels` (Text, View and Layout),
 //! `lookup`, `search`, `offer` (the card
 //! offering KOReader's or the server's newer position), `server_sync`
@@ -11,6 +12,7 @@ mod annotations;
 pub(super) mod bars;
 mod book_language;
 mod draw;
+mod edge_light;
 mod end;
 mod gesture;
 mod image_viewer;
@@ -229,6 +231,8 @@ pub struct Reader {
     grid_return: Option<crate::document::pdf::View>,
     /// The word marked where the reader stopped, cleared on a page turn.
     reading_mark: reading_mark::ReadingMarkState,
+    /// The light's pop-up and the touch that slides it.
+    edge_light: edge_light::EdgeLight,
     /// The bookmark mark changed over the bare page: the next draw updates
     /// just its corner, with the fast black-and-white waveform.
     /// A newer position for this book from KOReader or the server, offered
@@ -592,6 +596,7 @@ impl Reader {
             panel_touch: false,
             grid_return: None,
             reading_mark: reading_mark::ReadingMarkState::default(),
+            edge_light: edge_light::EdgeLight::default(),
             offer: offer::Check::default(),
             sync: server_sync::State::default(),
             finished: false,

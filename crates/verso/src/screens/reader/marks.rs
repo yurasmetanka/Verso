@@ -1,7 +1,8 @@
 //! Highlights, notes and bookmarks: `open_highlights`, `draft`,
 //! `save_highlight`, `note_selection`, `export_names`, `annotation_event`;
 //! `bookmark_page`, `page_bookmarked`, `redraw_for_annotations`,
-//! `toggle_bookmark`, `mark_rect`, `bookmark_corner`.
+//! `toggle_bookmark`, `mark_rect`, `bookmark_corner`,
+//! `on_bookmark_corner`.
 //!
 //! Adjusting a saved highlight (`adjust` to `save_adjustment` or
 //! `end_adjustment`): `adjusting` holds the record's id for the whole edit,
@@ -495,5 +496,9 @@ impl Reader {
     /// The bookmark corner's side in pixels, when the corner tap is on.
     pub(super) fn bookmark_corner(&self, t: &Theme) -> Option<i32> {
         self.settings.bookmark_corner.then(|| t.mm(reader::BOOKMARK_CORNER_MM))
+    }
+    pub(super) fn on_bookmark_corner(&self, p: crate::geom::Point, t: &Theme) -> bool {
+        reader::tap_zone(self.screen, p, self.settings.tap_zones, self.bookmark_corner(t), self.is_rtl())
+            == Zone::Bookmark
     }
 }

@@ -135,6 +135,7 @@ impl Reader {
         self.panel_pending = None;
         self.panel_touch = false;
         self.reading_mark.drop_waiting();
+        self.edge_light.close();
         if let Some(worker) = &self.dictionary {
             worker.cancel();
         }
