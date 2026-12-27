@@ -17,7 +17,7 @@ pub mod navigation;
 pub mod position;
 mod settings;
 mod synopsis;
-use crate::document::Position;
+use crate::document::{Position, WordPlace};
 use crate::library::LibraryIndex;
 use crate::library::collections::{Navigation, distinct_roots, normalize};
 use crate::lock::MutexExt;
@@ -127,28 +127,11 @@ pub struct BookState {
     /// position save; a malformed list or item reads as nothing.
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "lenient_sections")]
     pub hidden_sections: Vec<HiddenSection>,
-    /// Temporary mid-page reading mark (margin dot), cleared on page turn.
-    /// A malformed value reads as none rather than failing the whole file.
+    /// The word marked where the reader stopped, cleared on a page turn.
+    /// Anything else reads as none rather than failing the whole file, such as
+    /// the dot in the margin that versions up to 0.6 saved here.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient_mark")]
-    pub reading_mark: Option<ReadingMark>,
-}
-/// Which side margin holds a temporary reading mark.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MarginSide {
-    Left,
-    Right,
-}
-/// Temporary mid-page reading mark (a dot in the left or right margin),
-/// persisted with the book so it survives sleep/reopen and auto-cleared on
-/// page turn.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ReadingMark {
-    pub side: MarginSide,
-    /// Vertical position inside the page's text band, in basis points (`0..=10_000`).
-    pub y_bp: u16,
-    /// Start position of the page where the mark was placed (`Page::position`).
-    pub page_position: Position,
+    pub reading_mark: Option<WordPlace>,
 }
 /// `BookState::reading_info` as read: anything but valid details reads as none.
 fn lenient_info<'de, D: serde::Deserializer<'de>>(
@@ -166,11 +149,11 @@ fn lenient_info<'de, D: serde::Deserializer<'de>>(
     })
 }
 /// `BookState::reading_mark` as read: anything but a valid mark reads as none.
-fn lenient_mark<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<ReadingMark>, D::Error> {
+fn lenient_mark<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<WordPlace>, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Mark {
-        Mark(ReadingMark),
+        Mark(WordPlace),
         Other(serde::de::IgnoredAny),
     }
     Ok(match Mark::deserialize(d)? {
@@ -1684,13 +1667,22 @@ mod tests {
         let state = BookState { koreader_seen: Some(seen.clone()), ..Default::default() };
         let restored: BookState = serde_json::from_str(&serde_json::to_string(&state)?)?;
         assert_eq!(restored.koreader_seen, Some(seen));
-        let mark = ReadingMark { side: MarginSide::Left, y_bp: 4250, page_position: Position("/body/p[5]".into()) };
-        let state = BookState { reading_mark: Some(mark.clone()), ..Default::default() };
-        let restored: BookState = serde_json::from_str(&serde_json::to_string(&state)?)?;
-        assert_eq!(restored.reading_mark, Some(mark));
-        // A malformed mark is dropped without losing the place.
-        let bad: BookState = serde_json::from_str(r#"{"page":3,"reading_mark":{"side":"top","y_bp":-1}}"#)?;
-        assert_eq!((bad.page, bad.reading_mark), (3, None));
+        let at = |p: &str| Position(p.into());
+        for mark in [
+            WordPlace::Text(crate::document::TextRange {
+                start: at("/body/p[5]/text().3"),
+                end: at("/body/p[5]/text().8"),
+            }),
+            WordPlace::Page { page: 4, boxes: vec![[7200, 7210, 9050, 8400]] },
+        ] {
+            let state = BookState { reading_mark: Some(mark.clone()), ..Default::default() };
+            let restored: BookState = serde_json::from_str(&serde_json::to_string(&state)?)?;
+            assert_eq!(restored.reading_mark, Some(mark));
+        }
+        // A dot in the margin from an older version is dropped without losing the place.
+        let dot = r#"{"page":3,"reading_mark":{"side":"left","y_bp":4250,"page_position":"/body/p[5]"}}"#;
+        let old: BookState = serde_json::from_str(dot)?;
+        assert_eq!((old.page, old.reading_mark), (3, None));
         // So are malformed Home details; ones from another version keep what they have.
         let bad: BookState = serde_json::from_str(r#"{"page":3,"reading_info":{"left":"x"}}"#)?;
         assert_eq!((bad.page, bad.reading_info), (3, None));

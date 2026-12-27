@@ -167,6 +167,7 @@ fn opening_the_guide_leaves_the_book_under_settings() {
                 painted: vec![],
                 links: vec![],
                 image_rects: vec![],
+                mark: None,
             })),
             &mut cx,
         );

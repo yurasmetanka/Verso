@@ -39,6 +39,8 @@ def main():
     remote(f'mkdir -p {state}; chmod 755 {APP}/bin/probe {APP}/bin/{args.variant}/verso')
     settings = {'library_folders': [APP + '/books'], 'library_sort': 'title', 'page_flash': 6,
                 'orientation': args.orientation, 'setup_done': True, 'dark_mode': args.dark_mode,
+                # On, a tap on a word waits for a second one before it turns the page.
+                'reading_mark': False,
                 'typography': {'font': 'Literata', 'size_pt': 10.0, 'spacing': 0, 'alignment': 'book', 'margins': 0}}
     upload(state + '/settings.json', json.dumps(settings).encode())
     wrapper = (f'#!/bin/sh\nexport VERSO_DATA={state}\nexport VERSO_CACHE={APP}/cache\n'

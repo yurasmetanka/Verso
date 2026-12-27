@@ -61,6 +61,7 @@ pub(super) fn render(
     revision: u64,
     annotations: &Painted,
     hidden: Option<&str>,
+    marked: Option<&WordPlace>,
     dark: bool,
 ) -> Result<Arc<Page>> {
     let started = std::time::Instant::now();
@@ -133,6 +134,14 @@ pub(super) fn render(
             (geometry, painted)
         }
     };
+    let mark = marked.and_then(|place| {
+        let rects = d.doc().word_rects(place).unwrap_or_else(|e| {
+            // The book's text changed under it: there is no such word now.
+            log::debug!("reading mark: {e:#}");
+            Vec::new()
+        });
+        (!rects.is_empty()).then(|| FoundWord { place: place.clone(), rects })
+    });
     let page = Page {
         generation,
         number: info.page,
@@ -156,6 +165,7 @@ pub(super) fn render(
         annotations: geometry,
         links: info.links,
         image_rects: info.images,
+        mark,
     };
     if parts > 1 {
         log::info!("page {} part {}/{} rendered in {:?}", page.number + 1, part + 1, parts, started.elapsed());

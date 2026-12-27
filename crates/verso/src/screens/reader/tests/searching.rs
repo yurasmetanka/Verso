@@ -45,6 +45,7 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
             painted: vec![],
             links: vec![],
             image_rects: vec![],
+            mark: None,
         })
     };
     r.pages = 10;

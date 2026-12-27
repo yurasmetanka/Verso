@@ -1118,6 +1118,7 @@ fn selection_composes_on_canvas_and_dismissal_or_sleep_restores_cached_pixels() 
             painted: vec![],
             links: vec![],
             image_rects: vec![],
+            mark: None,
         });
         let mut r = Reader::new(
             screen,

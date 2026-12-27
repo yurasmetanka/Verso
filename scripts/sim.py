@@ -73,6 +73,9 @@ class Screen:
     def tap(self, x, y):
         return ['--tap', f'{round(x)},{round(y)}']
 
+    def double_tap(self, x, y):
+        return ['--double-tap', f'{round(x)},{round(y)}']
+
     def long_press(self, x, y):
         return ['--long-press', f'{round(x)},{round(y)}']
 
