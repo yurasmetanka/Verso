@@ -57,8 +57,8 @@ pub(super) fn start(store: &Store, book: &Book, waker: &Waker) -> Option<Read> {
     }
 }
 
-/// The synopsis as plain text: markup and entities gone (the synopsis
-/// sheet's HTML through the dictionary's forgiving reader), whitespace
+/// The synopsis as plain text: markup and entities gone (its page's
+/// HTML through the dictionary's forgiving reader), whitespace
 /// collapsed, capped at [`MAX_CHARS`] on a char boundary.
 pub(super) fn plain(text: &str) -> String {
     let html = crate::screens::about_book::synopsis_html(text);

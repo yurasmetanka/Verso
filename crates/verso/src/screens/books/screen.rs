@@ -544,8 +544,8 @@ impl Screen for Books {
     fn open_user_guide(&mut self, cx: &mut EventCx) -> bool {
         self.leave_for_guide(cx)
     }
-    fn open_place(&mut self, place: crate::screens::nav::Place, cx: &mut EventCx) {
-        self.go_to(place, cx);
+    fn open_place(&mut self, place: crate::screens::nav::Place, cx: &mut EventCx) -> Action {
+        self.go_to(place, cx)
     }
     fn open_book(&mut self, book: &crate::library::Book, cx: &mut EventCx) -> bool {
         self.open_downloaded(book, cx)

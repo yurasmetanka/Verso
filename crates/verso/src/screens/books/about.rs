@@ -63,9 +63,7 @@ impl About {
         let (store, screen) = (books.store.clone(), books.screen);
         let place = books.nav.open.map_or(Place::Library, |i| Place::ALL[i]);
         let layout = Layout::new(screen, true, t);
-        let (w, h) = (layout.cover.w, layout.cover.h);
-        let fit = super::home::lead_cover_fit(layout.cover);
-        let cover = books.thumbnails.load(&store, &book, w, h, fit).and_then(|cover| cover.whole().cloned());
+        let cover = super::thumbnails::single_cover(&store, &book, layout.cover);
         let author = match book.metadata.authors.as_str() {
             "" => store.l10n().t("book-author-unknown").into_owned(),
             authors => authors.to_owned(),
@@ -401,6 +399,9 @@ pub(super) fn fit_samples(
 
 #[cfg(test)]
 impl About {
+    pub(super) fn cover(&self) -> Option<&CoverImage> {
+        self.cover.as_ref()
+    }
     /// What Details knows.
     pub(super) fn known(&self) -> &Known {
         let Body::Details { known, .. } = &self.body else { panic!("a synopsis") };

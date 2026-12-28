@@ -398,7 +398,12 @@ impl Books {
                 cx.redraw();
                 if let PanelEvent::Chosen(i) = event {
                     match target {
-                        MenuTarget::Book(id, actions) => return self.book_menu_chosen(id, actions[i], cx),
+                        MenuTarget::Book(id, actions) => {
+                            let action = self.book_menu_chosen(id, actions[i], cx);
+                            if !matches!(action, Action::None) {
+                                return action;
+                            }
+                        }
                         MenuTarget::Folder(path, actions) => self.folder_menu_chosen(path, actions[i], cx),
                         MenuTarget::Group(group, series, actions) => {
                             self.group_menu_chosen(group, series, actions[i], cx)

@@ -242,8 +242,10 @@ pub trait Screen {
     }
 
     /// Shows `place` (`Action::OpenPlace`): the app has popped back to this
-    /// screen.
-    fn open_place(&mut self, _place: nav::Place, _cx: &mut EventCx) {}
+    /// screen, and does what it returns.
+    fn open_place(&mut self, _place: nav::Place, _cx: &mut EventCx) -> Action {
+        Action::None
+    }
 
     /// Opens `book` (`Action::OpenBook`): the app has popped back to this
     /// screen, so Books opens the book the normal way. False where this
