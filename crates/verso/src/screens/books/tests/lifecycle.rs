@@ -172,6 +172,7 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     let (recording, commands) = Worker::recording_stub();
     let mut books = rebuilt(&state, Rc::new(recording));
     assert_eq!(books.open_book_id(), Some(id.as_str()));
+    assert_eq!(books.first_before_turn, Some(12), "for turning back while the book is open");
     let open = commands.try_iter().find_map(|c| match c {
         Command::Open { generation, layout, position, progress, .. } => {
             Some((generation, layout.width, position, progress))

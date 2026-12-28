@@ -276,7 +276,10 @@ impl Books {
             // there on return (nothing is read on the UI thread).
             self.start_synopsis_read(&book);
         }
+        // Library's page stays as it is under the book, turned or not.
+        let first = self.first_before_turn;
         self.save_navigation();
+        self.first_before_turn = first;
         self.warm_seq = self.warm_seq.wrapping_add(1);
         self.warm_touched.insert(id.clone());
         if !guide {
