@@ -633,6 +633,7 @@ pub fn install_error_plain(error: &InstallError, l10n: L10n) -> String {
         InstallError::Download(_) => l10n.t("dict-dl-err-download").into_owned(),
         InstallError::Damaged(_) => l10n.t("dict-dl-err-damaged").into_owned(),
         InstallError::Storage(e) => l10n.fmt("dict-dl-err-storage", &[("error", e.as_str().into())]),
+        InstallError::Remove(e) => l10n.fmt("dicts-err-delete-failed", &[("error", e.as_str().into())]),
         InstallError::NotInstalled => l10n.t("dict-dl-err-not-installed").into_owned(),
         InstallError::Cancelled => l10n.t("dict-dl-err-cancelled").into_owned(),
     }
