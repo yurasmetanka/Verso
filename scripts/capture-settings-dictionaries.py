@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Captures of the pages behind Settings, Reading, Dictionaries on pw5: the list
 of the Default set, dragging one, one's panel (from Get more, from a folder,
-missing), Translate with, The small card, Sets for languages with one set and its
+missing), Translate with, Text size (the book's, and one of its own), Sets for languages with one set and its
 languages, Word forms and Folders; no dictionary, 20 and one that is missing;
 and the panels with the left hand and sideways.
 
@@ -79,7 +79,8 @@ def main():
         ('27-translate', dict(page='translate', settings={'translate_provider': 'deepl'})),
         ('translate-google', dict(page='translate')),
         ('translate-key', dict(page='translate', settings=KEY)),
-        ('28-small-card', dict(page='small-card', settings={'dictionary_at_bottom': False})),
+        ('28-text-size', dict(page='lookup-size')),
+        ('text-size-own', dict(page='lookup-size', settings={'dictionary_size_pt': 14})),
         ('29-sets', dict(page='dictionary-sets', **in_set)),
         ('set', dict(page='dictionary-sets', steps=SCREEN.tap(400, TOP + 150 + 75), **in_set)),
         ('set-languages', dict(page='dictionary-sets',

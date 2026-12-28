@@ -113,7 +113,7 @@ pub enum PageId {
     Lookup,
     GetMore,
     Translate,
-    SmallCard,
+    LookupSize,
     DictionarySets,
     WordForms,
     DictionaryFolders,
@@ -187,7 +187,7 @@ impl PageId {
         Self::Lookup,
         Self::GetMore,
         Self::Translate,
-        Self::SmallCard,
+        Self::LookupSize,
         Self::DictionarySets,
         Self::WordForms,
         Self::DictionaryFolders,
@@ -238,7 +238,7 @@ impl PageId {
             | Self::Shaping
             | Self::Prelayout
             | Self::Translate
-            | Self::SmallCard
+            | Self::LookupSize
             | Self::SleepShow
             | Self::SleepCover
             | Self::SleepPictures
@@ -295,7 +295,7 @@ impl PageId {
             Self::Lookup => "Dictionaries",
             Self::GetMore => "Get more dictionaries",
             Self::Translate => "Translate with",
-            Self::SmallCard => "Small card",
+            Self::LookupSize => "Lookup text size",
             Self::DictionarySets => "Dictionary sets",
             Self::WordForms => "Word forms",
             Self::DictionaryFolders => "Dictionary folders",
@@ -355,7 +355,7 @@ impl PageId {
             Self::Lookup => "dicts-title",
             Self::GetMore => "dicts-title-get-more",
             Self::Translate => "translate-title-with",
-            Self::SmallCard => "dicts-small-card",
+            Self::LookupSize => "dicts-card-text-size",
             Self::DictionarySets => "dicts-title-sets",
             Self::WordForms => "dicts-wordforms",
             Self::DictionaryFolders => "dict-folders-title",
@@ -411,6 +411,7 @@ impl PageId {
     /// without the page around it.
     fn found_name(self, l10n: L10n) -> Cow<'static, str> {
         match self {
+            Self::LookupSize => l10n.t("dicts-lookup-size-search"),
             Self::SleepShow => l10n.t("sleep-show-search"),
             Self::SleepCover => l10n.t("sleep-cover-search"),
             Self::SleepPictures => l10n.t("sleep-pictures-search"),
@@ -441,7 +442,7 @@ impl PageId {
             }
             Self::GetMore
             | Self::Translate
-            | Self::SmallCard
+            | Self::LookupSize
             | Self::DictionarySets
             | Self::WordForms
             | Self::DictionaryFolders => Some(Self::Lookup),
@@ -514,7 +515,7 @@ impl PageId {
             Self::Lookup => "settings-kw-lookup",
             Self::GetMore => "dicts-kw-get-more",
             Self::Translate => "settings-kw-translate",
-            Self::SmallCard => "dicts-kw-small-card",
+            Self::LookupSize => "dicts-kw-lookup-size",
             Self::DictionarySets => "dicts-kw-sets",
             Self::WordForms => "dicts-kw-wordforms",
             Self::DictionaryFolders => "dicts-kw-folders",
@@ -571,7 +572,7 @@ impl PageId {
             Self::Lookup => "dictionaries",
             Self::GetMore => "get-more",
             Self::Translate => "translate",
-            Self::SmallCard => "small-card",
+            Self::LookupSize => "lookup-size",
             Self::DictionarySets => "dictionary-sets",
             Self::WordForms => "word-forms",
             Self::DictionaryFolders => "dictionary-folders",
@@ -637,7 +638,7 @@ impl PageId {
             Self::PageLayout => page_panels::layout_summary(&s, l10n),
             Self::Lookup => dictionaries::summary(store),
             Self::Translate => translate::translate_summary(&s),
-            Self::SmallCard => dictionaries::card_summary(&s, l10n),
+            Self::LookupSize => dictionaries::text_size_summary(&s, l10n),
             Self::LibraryFolders => store.library_folders().len().to_string(),
             Self::Transfer => l10n.t("settings-value-transfer").into_owned(),
             Self::Calibre => l10n.t("settings-value-calibre").into_owned(),
@@ -718,7 +719,7 @@ impl PageId {
             Self::Lookup => Box::new(dictionaries::SetPage::main(env.clone(), opened)),
             Self::GetMore => Box::new(get_more::GetMorePage::new(t, screen, env.clone(), opened)),
             Self::Translate => Box::new(translate::TranslatePage::new(env.clone())),
-            Self::SmallCard => Box::new(dictionaries::CardPage::new(store)),
+            Self::LookupSize => Box::new(dictionaries::TextSizePage::new(store)),
             Self::DictionarySets => Box::new(dictionaries::SetsPage::new(env.clone(), opened)),
             Self::WordForms => Box::new(dictionaries::FormsPage::new(env.clone(), opened)),
             Self::DictionaryFolders => Box::new(dictionaries::FoldersPage::new(env.clone(), opened)),

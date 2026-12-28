@@ -1247,7 +1247,6 @@ dicts-wordforms-unused-own = { $language } usa as suas próprias formas das pala
 
 ## Consulta, tradução, Wikipédia e erros de ligação
 
-lookup-action-extend = Alargar
 lookup-action-highlight = Realçar
 lookup-action-note = Nota
 lookup-action-search = Pesquisar
@@ -1272,10 +1271,8 @@ lookup-choice-chosen = Selecionado
 lookup-choice-this-book = Este livro
 lookup-choose-language = Escolher idioma
 lookup-connecting-wifi = A ligar ao Wi-Fi…
-lookup-dict-current = Atual
 lookup-download = Descarregar
 lookup-download-size = Descarregar ({ $size })
-lookup-empty-query = Consultar uma palavra
 lookup-entry-count =
     { $count ->
         [one] { $count } entrada
@@ -1287,36 +1284,22 @@ lookup-layout-error = Não foi possível compor este texto: { $error }
 lookup-looking-up = A consultar…
 lookup-entry-no-text = Esta entrada não tem uma definição de texto num formato suportado.
 lookup-entries-omitted = [Outras entradas omitidas]
-lookup-manage = Gerir dicionários
 lookup-match-base-form = { $headwords } (forma de base)
-lookup-match-current = Atual
 lookup-match-parts = { $headwords } (partes)
 lookup-msg-disabled = Todos os dicionários estão desativados. Abra Dicionários para ativar um.
-lookup-msg-incomplete = Pesquisa incompleta: não foi possível ler alguns dicionários. Abra Gerir dicionários para ver os detalhes.
-lookup-msg-no-result = Não foi encontrada nenhuma definição. Edite a palavra acima ou mude de conjunto de dicionários.
-lookup-msg-no-result-long = Não foi encontrada nenhuma definição. Experimente outro conjunto de dicionários.
-lookup-msg-read-error = Não foi possível ler esta entrada. Abra Gerir dicionários para ver os detalhes ou escolha outro resultado.
 lookup-parts-of = Partes de «{ $query }»
-lookup-picker-back = Voltar
 lookup-picker-choose-set = Escolher um conjunto para este livro
 lookup-picker-no-languages = Sem idiomas atribuídos
-lookup-picker-set-change = Conjunto: { $set } · Alterar
-lookup-preparing = A preparar…
 lookup-provider-deepl-api-key = Com a sua chave da API
 lookup-provider-deepl-no-from = O DeepL não traduz a partir de { $language }, por isso é usado o Google Tradutor
 lookup-provider-deepl-no-into = O DeepL não traduz para { $language }, por isso é usado o Google Tradutor
 lookup-provider-google = Google Tradutor
 lookup-provider-google-sub = Não requer configuração
-lookup-retry = Tentar novamente
 lookup-save-prefs-error = Não foi possível guardar as preferências dos dicionários
-lookup-searching = A pesquisar…
 lookup-submit = Consultar
 lookup-tab-dictionary = Dicionário
 lookup-tab-translate = Traduzir
 lookup-tab-wikipedia = Wikipédia
-lookup-title-dictionary = Consultar palavra
-lookup-title-translate = Traduzir texto
-lookup-title-wikipedia = Pesquisar na Wikipédia
 lookup-translate-already-in = O texto já está em { $language }
 lookup-translate-already-in-body = O texto já está no idioma de destino. Escolha outro idioma para a tradução.
 lookup-translate-auto = Auto
@@ -1326,11 +1309,8 @@ lookup-translate-fallback-from = { $service } · O DeepL não traduz a partir de
 lookup-translate-fallback-into = { $service } · O DeepL não traduz para { $language }
 lookup-translate-fallback-no-key = { $service } · Não há nenhuma chave do DeepL guardada
 lookup-translate-into-which = Para que idioma quer traduzir?
-lookup-translate-unasked = Edite o texto acima para o traduzir.
 lookup-translate-waiting = A traduzir…
 lookup-wiki-empty-article = Este artigo não tem texto para apresentar.
-lookup-wiki-no-article-edit = Edite o texto acima ou escolha outro idioma.
-lookup-wiki-no-exact = Sem correspondência exata · { $count }
 lookup-wiki-opening = A abrir «{ $title }»…
 lookup-wiki-other-matches = Outras correspondências
 lookup-wiki-redirected = Redirecionado de «{ $from }»
@@ -1340,8 +1320,6 @@ lookup-wiki-result-count =
        *[other] { $count } resultados
     }
 lookup-wiki-searching = A pesquisar na Wikipédia em { $language }…
-lookup-wiki-unasked = Edite o texto acima para o pesquisar.
-lookup-word-placeholder = Palavra
 online-err-busy = Foram enviados demasiados pedidos a partir desta rede. Aguarde um minuto e tente novamente.
 online-err-choose-another-language = Escolha outro idioma.
 online-err-connecting = Tente novamente dentro de instantes.

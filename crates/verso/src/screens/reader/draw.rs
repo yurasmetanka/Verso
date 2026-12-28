@@ -1,6 +1,8 @@
-//! The page beneath the overlays (`draw_page`), what the bars show
+//! The page beneath the overlays (`draw_page`), the lookup over it
+//! (`draw_lookup`), what the bars show
 //! (`bar_data`) and whether a page draws as the one shown (`same_pixels`).
 use super::*;
+use crate::ui::theme::PAPER;
 
 impl Reader {
     pub(super) fn draw_page(&mut self, cx: &mut DrawCx) {
@@ -82,9 +84,10 @@ impl Reader {
         if let Some(bar) = &mut self.extension {
             bar.draw(cx, self.target, self.pages, self.selection.busy() || self.layout.running());
         }
-        // After the bar, so a handle over its buttons stays visible.
-        if matching_page {
-            self.selection.draw(cx, self.handle_cover(t));
+        // After the bar, so a handle over its buttons stays visible. A lookup
+        // says first how much of the page it hides (`draw_lookup`).
+        if matching_page && !matches!(self.overlay, Overlay::Lookup(_)) {
+            self.selection.draw(cx, &self.handle_covers(t), false);
         }
         // Small, the search bar stands under the text, in the place of the
         // page's bottom bar, or is a line on the bottom edge; with no page
@@ -96,6 +99,26 @@ impl Reader {
         {
             bar.place_folded(&geometry, t);
             bar.draw(cx, &self.search, search_began.as_deref());
+        }
+        // Where a lookup left the page, for the handle taken there.
+        if matching_page && matches!(self.overlay, Overlay::None) {
+            cx.canvas.shift_up(self.page_lift(t), PAPER);
+        }
+    }
+    /// The lookup over the page, which it moves up when it would hide the word.
+    pub(super) fn draw_lookup(&mut self, cx: &mut DrawCx) {
+        self.follow_selection();
+        let geometry = self.page_geometry(cx.theme.dpi);
+        let bars = [geometry.top_bar, geometry.bottom_bar, geometry.progress_line];
+        let bars: Vec<_> = bars.into_iter().flatten().collect();
+        let Overlay::Lookup(lookup) = &mut self.overlay else { return };
+        lookup.prepare(cx);
+        if self.shown.as_ref().is_some_and(|page| page.dark == self.dark) {
+            lookup.clear_cut_lines(&bars, cx);
+            self.selection.draw(cx, &self.handle_covers(cx.theme), true);
+        }
+        if let Overlay::Lookup(lookup) = &mut self.overlay {
+            lookup.draw(cx);
         }
     }
 }

@@ -149,6 +149,7 @@ impl Reader {
             Overlay::Contents(contents) => contents.follow_hand(hand, places, cx.theme),
             Overlay::Highlights(view) => view.follow_hand(hand, places, cx.theme),
             Overlay::Search(view) => view.follow_hand(hand, places, cx.theme),
+            Overlay::Lookup(lookup) => lookup.follow_hand(hand, cx.theme),
             _ => false,
         };
         if moved {

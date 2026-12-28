@@ -263,7 +263,8 @@ impl Row {
         self
     }
 
-    /// Its name in search results, for a label that says too little alone.
+    /// Its name in search results, for a label that says too little alone;
+    /// "" when its panel's name already finds it.
     pub(super) fn search(mut self, name: impl Into<Cow<'static, str>>) -> Self {
         self.search = Some(name.into());
         self
@@ -286,7 +287,7 @@ impl Row {
         match (&self.search, &self.kind) {
             (_, Kind::Note) => None,
             _ if self.look.fact => None,
-            (Some(name), _) => Some(name.as_ref()),
+            (Some(name), _) => Some(name.as_ref()).filter(|n| !n.is_empty()),
             (None, _) => Some(self.label.as_str()).filter(|l| !l.is_empty()),
         }
     }

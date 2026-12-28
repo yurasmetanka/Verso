@@ -255,6 +255,44 @@ class Screen:
         width = (self.w - 2 * pad - (count - 1) * gap) / count
         return self.tap(pad + index * (width + gap) + width / 2, self.h - self.mm(13.9) / 2)
 
+    def lookup(self, part, side='right', tall=False, wide=False):
+        """A part of the lookup over the page: 'dictionary', 'wikipedia',
+        'translate' or 'close' on its bar; the tiles 'highlight' (the way back
+        to an earlier word), 'note', 'search' and 'more'; the 'title', the
+        short 'line' at the top, the first 'row' of a list in the field; and at
+        its foot the 'first' button and the arrows 'back' and 'next'. `tall`:
+        pulled up, or an article. `wide`: Wikipedia, without the tiles. In
+        landscape the block is on the hand's side. `side`: the hand."""
+        landscape, right = self.w > self.h, side == 'right'
+        tabs = ['dictionary', 'wikipedia', 'translate']
+        tabs = [*tabs, 'close'] if right else ['close', *tabs]
+        if part in tabs:
+            return self.tap(*nav_button_center(self.size, self.dpi, tabs.index(part)))
+        bar = self.h - self.mm(NAV_BAR_MM)
+        width = self.mm(69.8) if landscape else self.w
+        left = self.w - width if landscape and right else 0
+        if landscape:
+            top = max(bar - self.mm(68.6), self.mm(8))
+        else:
+            top = max(bar - self.mm(109.7 if tall else 65.87), self.mm(12))
+        pad, gap, tile = self.mm(2.2), self.mm(1.0), self.mm(16.1 if landscape else 16.6)
+        tiles = ['highlight', 'note', 'search', 'more']
+        if part in tiles:
+            up = 4 - tiles.index(part)
+            x = left + width - pad - tile / 2 if right else left + pad + tile / 2
+            return self.tap(x, bar - up * self.mm(11.5) - (up - 1) * gap + self.mm(5.75))
+        if part == 'line':
+            return self.tap(left + width / 2, top + self.mm(0.5))
+        inner = pad + self.mm(2.2 if landscape else 3.05)
+        start = left + inner + (0 if right or wide else tile + gap)
+        end = left + width - inner - (tile + gap if right and not wide else 0)
+        if part in ('title', 'row'):
+            return self.tap(start + self.mm(4), top + self.mm(7 if part == 'title' else 15.2))
+        target, y = self.mm(9), bar - self.mm(5.35)
+        count = self.mm(1.35 if landscape else 9.3)
+        x = {'first': start + self.mm(5), 'next': end - target / 2, 'back': end - target * 1.5 - count}[part]
+        return self.tap(x, y)
+
     def search_bar(self, name):
         """A part of the bar over the page of a search result: 'page',
         'results', 'stay', 'previous', 'next', or the 'line' that makes it

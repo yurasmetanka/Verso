@@ -1,15 +1,15 @@
 //! The dictionary pages: the list of a set in the order used (`SetPage`; the
 //! Default set's is Dictionaries, which has the settings for looking up under
-//! it), the panel of one dictionary (`panel`), the sets (`sets`), the small
-//! card (`card`), word forms (`forms`) and the folders (`folders`). What they
+//! it), the panel of one dictionary (`panel`), the sets (`sets`), the
+//! lookup's text size (`text_size`), word forms (`forms`) and the folders (`folders`). What they
 //! know comes from the dictionary worker (`shelf`).
 
-mod card;
 mod folders;
 mod forms;
 mod panel;
 mod sets;
 mod shelf;
+mod text_size;
 
 use std::borrow::Cow;
 
@@ -24,13 +24,13 @@ use super::model::{End, Next, Page, Row, RowEvent, RowId, Section, row_for, row_
 use super::overlay::{Answer, Overlay};
 use super::{Env, PageId, SettingsScreen};
 
-pub(super) use card::{CardPage, summary as card_summary};
 pub(super) use folders::{FolderPanel, FoldersPage};
 pub(super) use forms::FormsPage;
 pub(super) use panel::DictionaryPanel;
 pub(super) use sets::{LanguagesPage, SetsPage};
 pub(in crate::screens) use shelf::set_display_name;
 use shelf::{Shared, Shelf};
+pub(super) use text_size::{TextSizePage, summary as text_size_summary};
 
 /// A dictionary's row.
 const DICTIONARY: &str = "dictionary";
@@ -132,7 +132,7 @@ impl SetPage {
             l10n.t("dicts-looking-up"),
             vec![
                 link("translate", PageId::Translate),
-                link("small_card", PageId::SmallCard),
+                link("text_size", PageId::LookupSize),
                 link("sets", PageId::DictionarySets).value(count(sets)),
                 word_forms,
                 link("folders", PageId::DictionaryFolders).value(count(shelf.sources.len())),

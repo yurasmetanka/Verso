@@ -1,5 +1,4 @@
-//! The small card that opens over a page with a word's definition: where it
-//! opens, and the size of its text.
+//! The size of the text in a lookup: the book's, or one of its own.
 
 use crate::i18n::L10n;
 use crate::screens::dictionary::TextSize;
@@ -9,16 +8,15 @@ use crate::screens::{Action, EventCx};
 use crate::store::{Settings, Store};
 use crate::ui::widgets::Step;
 
-fn place_name(at_bottom: bool, l10n: L10n) -> std::borrow::Cow<'static, str> {
-    l10n.t(if at_bottom { "dicts-card-bottom" } else { "dicts-card-by-word" })
-}
-
-/// Its row's value: where it opens.
+/// Its row's value: the size chosen, if one is.
 pub(in crate::screens::settings) fn summary(s: &Settings, l10n: L10n) -> String {
-    place_name(s.dictionary_at_bottom, l10n).into_owned()
+    match s.dictionary_size_pt {
+        Some(pt) => l10n.fmt("text-sheet-pt", &[("value", pt.into())]),
+        None => l10n.t("dicts-lookup-same-size").into_owned(),
+    }
 }
 
-pub(in crate::screens::settings) struct CardPage {
+pub(in crate::screens::settings) struct TextSizePage {
     store: Store,
     /// The size stepped to while − or + is held.
     size: PendingSave<i32>,
@@ -28,7 +26,7 @@ fn save_size(pt: i32, s: &mut Settings) {
     s.dictionary_size_pt = Some(pt);
 }
 
-impl CardPage {
+impl TextSizePage {
     pub(in crate::screens::settings) fn new(store: Store) -> Self {
         Self { size: PendingSave::new(&store), store }
     }
@@ -40,53 +38,35 @@ impl CardPage {
     }
 }
 
-impl Page for CardPage {
+impl Page for TextSizePage {
     fn id(&self) -> PageId {
-        PageId::SmallCard
+        PageId::LookupSize
     }
 
     fn sections(&self) -> Vec<Section> {
         let l10n = self.store.l10n();
-        let at_bottom = self.store.settings().dictionary_at_bottom;
         let (size, range) = (self.size(), Settings::DICTIONARY_SIZE);
         let value = l10n.fmt("text-sheet-pt", &[("value", size.pt().into())]);
-        let places = [false, true].map(|bottom| place_name(bottom, l10n));
-        vec![
-            Section::new(vec![
-                Row::choice("place", l10n.t("dicts-small-card"), places, Some(usize::from(at_bottom)))
-                    .search(l10n.t("dicts-card-place-search")),
-            ]),
-            Section::labelled(
-                l10n.t("dicts-card-text-size"),
-                vec![
-                    Row::switch("same_size", l10n.t("dicts-card-same-size"), size.fixed.is_none())
-                        .search(l10n.t("dicts-card-same-search")),
-                    Row::stepper(
-                        "size",
-                        l10n.t("dicts-card-text-size"),
-                        value,
-                        (size.pt() > range.min, size.pt() < range.max),
-                    )
-                    .search(l10n.t("dicts-card-size-search")),
-                ],
-            ),
-        ]
+        let can = (size.pt() > range.min, size.pt() < range.max);
+        vec![Section::new(vec![
+            Row::switch("same_size", l10n.t("dicts-lookup-same-size"), size.fixed.is_none())
+                .search(l10n.t("dicts-lookup-same-search")),
+            // The panel itself is found by this name.
+            Row::stepper("size", l10n.t("dicts-card-text-size"), value, can).search(""),
+        ])]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         match (id, event) {
-            ("place", RowEvent::Choose(i)) => {
-                save(&self.store, cx, "settings-what-small-card", |s| s.dictionary_at_bottom = i == 1);
-            }
             ("same_size", RowEvent::Switch(same)) => {
                 let fixed = (!same).then(|| self.size().pt());
-                save(&self.store, cx, "settings-what-small-card", |s| s.dictionary_size_pt = fixed);
+                save(&self.store, cx, "settings-what-lookup-size", |s| s.dictionary_size_pt = fixed);
             }
             ("size", RowEvent::Step(step)) => {
                 self.size.mark(Settings::DICTIONARY_SIZE.next(self.size().pt(), step == Step::More));
             }
             ("size", RowEvent::Release) => {
-                self.size.flush(&self.store, cx, "settings-what-small-card", save_size);
+                self.size.flush(&self.store, cx, "settings-what-lookup-size", save_size);
             }
             _ => {}
         }
@@ -94,13 +74,13 @@ impl Page for CardPage {
     }
 
     fn on_sleep(&mut self) {
-        self.size.flush_on_sleep(&self.store, "small card text size", save_size);
+        self.size.flush_on_sleep(&self.store, "lookup text size", save_size);
     }
 
     fn flush(&mut self, cx: Option<&mut EventCx>) -> anyhow::Result<()> {
         match cx {
             Some(cx) => {
-                self.size.flush(&self.store, cx, "settings-what-small-card", save_size);
+                self.size.flush(&self.store, cx, "settings-what-lookup-size", save_size);
                 Ok(())
             }
             None => self.size.flush_on_quit(&self.store, save_size),

@@ -1,7 +1,7 @@
 //! The Wikipedia tab for one word: what the search found, and the article
 //! open. A clear best match opens at once; otherwise the matches are a list.
 use super::{
-    content::plain,
+    content::{plain, say, spaced},
     tabs::{Slot, error_message, message},
 };
 use crate::{
@@ -115,6 +115,12 @@ impl Wikipedia {
         self.open.as_ref().map(|o| o.index)
     }
 
+    /// The open article's title, once it's here.
+    pub fn title(&self) -> Option<&str> {
+        let open = self.open.as_ref()?;
+        self.articles.iter().find(|(i, _)| *i == open.index).map(|(_, article)| article.title.as_str())
+    }
+
     pub fn matches(&self) -> &[Hit] {
         &self.matches
     }
@@ -157,27 +163,26 @@ impl Wikipedia {
         self
     }
 
-    /// What shows under the tab's row, except the list of matches.
+    /// What shows under the title, except the list of matches.
     pub fn content(&self, edition: Edition, t: &Theme, l10n: L10n) -> Vec<StyledBlock> {
-        let line = |s: String| vec![plain(s, t.body, true)];
+        let line = |s: String| vec![say(s, false, t)];
         if let Some(e) = self.error() {
             return error_message(e, &l10n.t("lookup-tab-wikipedia"), t, l10n);
         }
         match &self.lookup {
-            Slot::Unasked => line(l10n.t("lookup-wiki-unasked").into_owned()),
-            Slot::Waiting(_) => line(l10n.fmt(
+            Slot::Unasked | Slot::Waiting(_) => line(l10n.fmt(
                 "lookup-wiki-searching",
                 &[("language", crate::screens::format::language_name(edition.code(), l10n).into_owned().into())],
             )),
             Slot::Done(_) => match &self.open {
                 Some(open) => match self.articles.iter().find(|(i, _)| *i == open.index) {
-                    Some((_, article)) => article_blocks(article, t, l10n),
+                    Some((_, article)) => article_blocks(article, t, l10n).into_iter().map(spaced).collect(),
                     None => line(
                         l10n.fmt("lookup-wiki-opening", &[("title", self.matches[open.index].title.as_str().into())]),
                     ),
                 },
                 None if self.matches.is_empty() => {
-                    message(&l10n.t("online-err-title-no-article"), &l10n.t("lookup-wiki-no-article-edit"), t)
+                    message(&l10n.t("online-err-title-no-article"), &l10n.t("lookup-wiki-nothing-hint"), t)
                 }
                 None => Vec::new(),
             },
@@ -207,10 +212,13 @@ fn kept(text: String, base: TextStyle) -> StyledBlock {
     })
 }
 
+/// Between paragraphs.
+const PARAGRAPH_MM: f32 = 2.2;
+
 fn article_blocks(article: &Article, t: &Theme, l10n: L10n) -> Vec<StyledBlock> {
-    let gap = || StyledBlock::Gap(t.dictionary_body.line_height() / 2.0);
+    let gap = || StyledBlock::Gap(t.mm(PARAGRAPH_MM) as f32);
     let quiet = |text: String| plain(text, t.small.gray(INK2), true);
-    let mut blocks = vec![plain(article.title.clone(), t.dictionary_headword, true)];
+    let mut blocks = Vec::new();
     if let Some(from) = &article.redirected_from {
         let msg = l10n.fmt("lookup-wiki-redirected", &[("from", from.as_str().into())]);
         blocks.push(quiet(msg));
@@ -230,7 +238,7 @@ fn article_blocks(article: &Article, t: &Theme, l10n: L10n) -> Vec<StyledBlock> 
         });
     }
     if article.blocks.is_empty() {
-        blocks.extend([gap(), plain(l10n.t("lookup-wiki-empty-article").into_owned(), t.body, true)]);
+        blocks.extend([gap(), say(l10n.t("lookup-wiki-empty-article").into_owned(), false, t)]);
     }
     let space = t.dictionary_body.line_height() / 2.0;
     blocks.push(StyledBlock::Rule { space, thickness: t.hairline, gray: LINE });

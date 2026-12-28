@@ -380,14 +380,11 @@ fn a_reply_that_moves_rows_drops_a_held_press() {
 }
 
 #[test]
-fn the_small_card_saves_where_it_opens_and_its_size() {
+fn the_lookup_text_size_is_the_books_or_its_own() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir, &[]);
     let mut b = Bench::new(&store, PageId::Lookup);
-    b.press("small_card");
-    assert_eq!(b.chosen("place"), Some(1), "at the bottom");
-    b.choose("place", 0);
-    assert!(!store.settings().dictionary_at_bottom);
+    b.press("text_size");
     let more = b.frame.panel().unwrap().steps("size").unwrap().2;
     b.tap(more);
     let size = store.settings().dictionary_size_pt;
