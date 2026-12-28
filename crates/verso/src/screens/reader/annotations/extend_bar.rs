@@ -32,6 +32,7 @@ impl ExtendBar {
     }
     pub fn draw(&mut self, cx: &mut DrawCx, page: usize, pages: usize, busy: bool) {
         cx.fill(self.rect, PAPER);
+        cx.page_ends(self.rect.y);
         self.buttons[0].enabled = page > 0 && !busy;
         self.buttons[1].enabled = page + 1 < pages && !busy;
         // Done/Save waits for the selection's text, which the next step acts on.

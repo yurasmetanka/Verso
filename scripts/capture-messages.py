@@ -4,7 +4,7 @@ open panel, one on two lines, one that is under way, one that can be stopped,
 Exit (with SSH on too), a computer on the cable, a bookmark with a note,
 Restart after Wi-Fi transfer, another device's place, the ways back and on, and
 the end of a book. All of it for either hand, then some in landscape, on a 6"
-screen, in dark mode, and after sleep.
+screen, and in dark mode.
 
 Run cargo build first. Outputs go to gitignored screenshots/messages/, each
 scene with isolated state; a name as the argument takes only the scenes whose

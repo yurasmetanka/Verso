@@ -28,7 +28,7 @@ use crate::store::{AutoRotate, SleepBackground};
 use crate::ui::damage::{self, FrameDiff};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, PAPER, Theme};
-use crate::ui::widget::{DrawCx, LightState};
+use crate::ui::widget::{DrawCx, Ground, LightState};
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{LightPart, Step, Toast};
 
@@ -90,6 +90,9 @@ pub struct App {
     toast: Option<Toast>,
     /// Where the toast was drawn last.
     toast_rect: Rect,
+    /// What the screen on top drew that messages keep clear of: a kept canvas
+    /// still shows it.
+    ground: Option<Ground>,
     /// The current touch started on the toast.
     toast_touch: bool,
     /// The countdown whose message that touch started on: a finish that replaces
@@ -220,6 +223,7 @@ impl App {
             stack: vec![screen],
             toast: None,
             toast_rect: Rect::default(),
+            ground: None,
             toast_touch: false,
             toast_touch_countdown: None,
             forced: Vec::new(),
@@ -598,6 +602,9 @@ impl App {
         if self.usb_prompt.is_some() {
             self.usb_prompt = Some(UsbPrompt::new(self.l10n));
         }
+        // Its screen is gone, and with it who would say that it is done.
+        self.end_working_toast();
+        self.ground = None;
         self.toast_touch = false;
         self.touch_down = false;
         self.refresh_all(RefreshMode::Full);
@@ -784,6 +791,10 @@ impl App {
             cx.bare = self.usb_prompt.is_some() || self.exit_prompt.is_some();
             if let Some(screen) = self.stack.last_mut() {
                 screen.draw(&mut cx);
+            }
+            match self.ground {
+                Some(ground) if keeps => cx.ground = ground,
+                _ => self.ground = Some(cx.ground),
             }
             if !std::mem::take(&mut cx.bare) {
                 if let Some(drawer) = &mut self.drawer {

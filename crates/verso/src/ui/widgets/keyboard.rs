@@ -685,7 +685,8 @@ impl Keyboard {
     }
 
     pub fn draw(&self, cx: &mut DrawCx) {
-        if !self.visible {
+        // Without its keys the page is whole again under a question over it.
+        if !self.visible || cx.bare {
             return;
         }
         cx.fill(self.rect, BAR);

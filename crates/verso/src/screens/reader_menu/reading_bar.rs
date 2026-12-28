@@ -148,6 +148,7 @@ impl ReadingBar {
     pub fn draw(&mut self, cx: &mut DrawCx, lines: &Lines, waiting: Option<&str>) {
         let t = cx.theme;
         cx.fill(self.rect, BAR);
+        cx.page_ends(self.rect.y);
         let (title, detail) = (t.text.bar_title, t.text.detail);
         let first = self.lines.split_top(title.line).0;
         let second = Rect::new(first.x, first.bottom() + t.mm(0.5), first.w, detail.line);

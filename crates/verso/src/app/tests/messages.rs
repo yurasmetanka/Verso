@@ -71,7 +71,10 @@ fn a_change_of_hand_moves_every_message_and_question_at_once() {
 }
 
 /// A page with a bar or keys at its end, `bar` px high, and a panel.
+#[derive(Default)]
 struct Page {
+    /// Like a book opening, it leaves what was there before.
+    kept: Rc<Cell<bool>>,
     bar: i32,
     panel: Option<(Side, i32)>,
     taps: Rc<Cell<usize>>,
@@ -85,7 +88,13 @@ impl Page {
 }
 
 impl Screen for Page {
+    fn keeps_canvas(&self) -> bool {
+        self.kept.get()
+    }
     fn draw(&mut self, cx: &mut DrawCx) {
+        if self.kept.get() {
+            return;
+        }
         cx.canvas.fill(PAPER);
         if self.bar > 0 {
             cx.page_ends(SCREEN.h - self.bar);
@@ -111,7 +120,7 @@ fn a_message_is_clear_of_an_open_panel_the_bar_and_the_keys() {
         for panel in [None, Some(250), Some(330), Some(590)] {
             for side in [Side::Left, Side::Right] {
                 for (hand, text) in [Hand::Left, Hand::Right].into_iter().flat_map(|h| messages.map(|m| (h, m))) {
-                    let page = Page { bar, panel: panel.map(|w| (side, w)), taps: Rc::default() };
+                    let page = Page { bar, panel: panel.map(|w| (side, w)), ..Page::default() };
                     let covers = page.panel(&theme).map(|p| p.rect());
                     d.app.stack = vec![Box::new(page)];
                     d.store.update_settings(|s| s.set_hand(hand)).unwrap();
@@ -134,10 +143,23 @@ fn a_message_is_clear_of_an_open_panel_the_bar_and_the_keys() {
 }
 
 #[test]
+fn a_message_keeps_its_place_while_a_book_opens_over_the_kept_page() {
+    let mut d = drawer_app(true, false);
+    let kept: Rc<Cell<bool>> = Rc::default();
+    d.app.stack = vec![Box::new(Page { bar: 100, kept: kept.clone(), ..Page::default() })];
+    d.app.toast = Some(Toast::new("Pinned to Home", None, Instant::now()));
+    redraw(&mut d.app);
+    let before = d.app.toast_rect;
+    kept.set(true);
+    redraw(&mut d.app);
+    assert_eq!(d.app.toast_rect, before);
+}
+
+#[test]
 fn a_touch_that_starts_on_a_message_never_reaches_the_page() {
     let mut d = drawer_app(true, false);
     let touches: Rc<Cell<usize>> = Rc::default();
-    d.app.stack = vec![Box::new(Page { bar: 0, panel: None, taps: touches.clone() })];
+    d.app.stack = vec![Box::new(Page { taps: touches.clone(), ..Page::default() })];
     let far = Point::new(300, 200);
     let ends: [fn(Point, Point) -> Vec<Gesture>; 3] = [
         |p, _| vec![Gesture::Tap(p)],
@@ -174,9 +196,15 @@ fn an_error_stays_longer_and_what_is_under_way_until_it_is_done() {
     assert!(shown_at(&mut d.app, Toast::error("Couldn’t save", now), 5.9));
     assert!(!shown_at(&mut d.app, Toast::error("Couldn’t save", now), 6.1));
     assert!(shown_at(&mut d.app, Toast::working("Looking for books…"), 600.0));
+    // Nobody is left to say that it is done after the screen turned.
+    let size =
+        DeviceInfo { name: "test".into(), width: 800, height: 600, dpi: 150, color: crate::gfx::ColorMode::Gray8 };
+    d.app.relayout(&size, Orientation::Landscape, |_, _| vec![Box::new(Page::default())]);
+    assert!(d.app.toast.is_none());
+    d.app.toast = Some(Toast::working("Looking for books…"));
     // It is about the page it was asked for on, so it doesn't follow the
     // reader onto another.
-    d.app.apply(Action::Push(Box::new(Page { bar: 0, panel: None, taps: Rc::default() })));
+    d.app.apply(Action::Push(Box::new(Page::default())));
     assert!(d.app.toast.is_none());
     assert_eq!(SCREENSHOT_DELAY, Duration::from_secs(5), "as the message says");
 }

@@ -833,9 +833,9 @@ Library doesn't list a protected AZW3 at all.
   screen, on the side where your hand isn't. It goes away by itself after a few
   seconds, or when you tap it. A message about something that went wrong stays a
   little longer. Questions, and messages with buttons, open on the side of your
-  hand, so that your thumb reaches them. The last button of a question changes
-  nothing, and so does a tap beside the question. **Settings → General → Your
-  hand** sets which hand you hold the device with.
+  hand, so that your thumb reaches them. The last button of a question is the
+  way out, and a tap beside the question leaves things as they are.
+  **Settings → General → Your hand** sets which hand you hold the device with.
 
 ### Top Drawer
 

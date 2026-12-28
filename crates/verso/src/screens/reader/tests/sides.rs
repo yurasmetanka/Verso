@@ -8,13 +8,17 @@ use crate::ui::widgets::side_panel::Side;
 
 /// Draws the reader for `hand` and returns what its frame knows of its panels.
 fn draw_for(r: &mut Reader, theme: &Theme, hand: Side) -> Option<(Side, Rect)> {
+    ground(r, theme, hand).panel
+}
+
+fn ground(r: &mut Reader, theme: &Theme, hand: Side) -> crate::ui::widget::Ground {
     use crate::gfx::{Canvas, IconRenderer, TextRenderer};
     let (mut canvas, mut text, mut icons) = (Canvas::new(600, 800), TextRenderer::new(), IconRenderer::default());
     let mut hints = vec![];
     let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, theme, &mut hints);
     cx.hand = hand;
     r.draw(&mut cx);
-    cx.ground.panel
+    cx.ground
 }
 
 #[test]
@@ -67,6 +71,30 @@ fn what_a_book_shows_at_the_bottom_follows_the_hand() {
     draw_for(&mut r, &theme, Side::Left);
     let [go, close] = r.ways.tiles(way_tab::Way::Back);
     assert!(close.right() < go.x);
+    drop(r);
+    remove_store(name);
+}
+
+/// A message stands on them, not over their buttons.
+#[test]
+fn the_page_ends_at_the_bars_of_the_reader() {
+    let theme = Theme::for_dpi(150);
+    let name = "reader-bars-ground";
+    let (mut r, _commands) = searching::searching(name, 3);
+    let ends = |r: &mut Reader| ground(r, &theme, Side::Right).bottom;
+    assert_eq!(ends(&mut r), 800, "reading");
+    test_cx(&theme, |cx| r.menu(Side::Right, cx));
+    let Overlay::Menu(menu) = &r.overlay else { unreachable!() };
+    let bar = menu.bars.bar.rect();
+    assert_eq!((ends(&mut r), bar.bottom()), (bar.y, 800), "the menu");
+    r.overlay = Overlay::None;
+    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, L10n::default(), false));
+    assert!(ends(&mut r) < 800 - theme.target, "extending");
+    r.extension = None;
+    test_cx(&theme, |cx| r.open_hit(1, true, cx));
+    r.shown = Some(test_page(1, 1));
+    let bar = r.search_bar.as_ref().expect("the search bar").rect();
+    assert_eq!(ends(&mut r), bar.y, "searching");
     drop(r);
     remove_store(name);
 }
