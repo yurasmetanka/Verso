@@ -62,7 +62,7 @@ impl PackPanel {
         let size = l10n.fmt("pack-panel-installed", &[("unpacked", unpacked.into()), ("device", device_name().into())]);
         let with = |place: String| format!("{size} {place}");
         let last = || l10n.t("pack-panel-last").into_owned();
-        let place = match self.places.as_ref().map(|places| places.of(&self.id)) {
+        let place = match self.places.as_ref().map(|places| places.of(&self.id, &pack.languages.from)) {
             None => return (size, None),
             Some(Place::Unknown) => {
                 let longest = with(last());
@@ -177,8 +177,12 @@ impl Page for PackPanel {
             "stop" => self.downloads.cancel(&self.id),
             "remove" => self.downloads.remove(&self.id, &self.env.waker),
             "dictionaries" => {
-                let row = self.places.as_ref().and_then(|places| places.of(&self.id).row());
-                self.next = Some(Next::To(PageId::Lookup, row));
+                let language = self.pack().map(|pack| pack.languages.from).unwrap_or_default();
+                let (list, row) = match &self.places {
+                    Some(places) => (places.list_for(&language), places.of(&self.id, &language).row()),
+                    None => (PageId::Lookup.into(), None),
+                };
+                self.next = Some(Next::To(list, row));
                 return Action::None;
             }
             _ => return Action::None,

@@ -1,9 +1,11 @@
 //! Where the dictionaries of a pack from Get more are in Dictionaries, for the
-//! pack's panel.
-use crate::dictionary::sets::DEFAULT;
+//! pack's panel: in the list of the set for the pack's language, where it was
+//! turned on, else in the Default one.
+use crate::dictionary::languages::normalize_language;
+use crate::dictionary::sets::{DEFAULT, Set};
 use crate::screens::EventCx;
-use crate::screens::settings::Env;
 use crate::screens::settings::model::RowId;
+use crate::screens::settings::{Env, SettingsScreen, dictionaries_of};
 
 use super::row_of;
 use super::shelf::{Item, Shared, Shelf};
@@ -39,7 +41,8 @@ impl Places {
         Self(Shelf::new(env, DEFAULT, true))
     }
 
-    pub(in crate::screens::settings) fn of(&self, pack: &str) -> Place {
+    /// Where the dictionary of `pack`, with words in `language`, is.
+    pub(in crate::screens::settings) fn of(&self, pack: &str, language: &str) -> Place {
         let shelf = self.0.borrow();
         if !shelf.loaded {
             return Place::Unknown;
@@ -50,10 +53,23 @@ impl Places {
             return if shelf.is_pending() { Place::Unknown } else { Place::Missing };
         };
         let row = row_of(item.id());
-        match shelf.rank(item.id()) {
+        let rank = match set_for(&shelf.sets, language) {
+            Some(set) => {
+                let mut on = set.dictionaries.iter().filter(|d| !d.disabled);
+                let count = on.clone().count();
+                on.position(|d| d.id == item.id()).map(|at| (at, count))
+            }
+            None => shelf.rank(item.id()),
+        };
+        match rank {
             Some((at, count)) => Place::On { row, at, count },
             None => Place::Off(row),
         }
+    }
+
+    /// The list it is in.
+    pub(in crate::screens::settings) fn list_for(&self, language: &str) -> SettingsScreen {
+        dictionaries_of(set_for(&self.0.borrow().sets, language).map(|set| set.id.as_str()))
     }
 
     pub(in crate::screens::settings) fn is_pending(&self) -> bool {
@@ -72,4 +88,11 @@ impl Places {
         shelf.on_background(cx);
         pending && !shelf.is_pending()
     }
+}
+
+/// The set for the books in `language`, as `Preferences::assign` takes it;
+/// None is the Default one.
+fn set_for<'a>(sets: &'a [Set], language: &str) -> Option<&'a Set> {
+    let language = normalize_language(language);
+    sets.iter().find(|set| set.languages.contains(&language))
 }

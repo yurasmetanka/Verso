@@ -1517,7 +1517,8 @@ dictionaries straight from Verso or add your own **StarDict** files.
 - **A pack you have:** a new version shows as **Update**. The panel of an
   installed pack says where it is in your list of dictionaries. **Dictionaries**
   there opens that list, where you can put them in order. **Remove** deletes the
-  pack at once, without a question; you can get it again.
+  pack at once, without a question; you can get it again. To remove a pack that
+  shows **Update**, open it in **Dictionaries**.
 - **Your own StarDict files:** Verso reads `.ifo`, `.idx` and `.dict` files
   (with an optional `.syn`), plain or gzipped, with plain-text, HTML, XDXF or
   Pango entries. Put unpacked dictionary folders in

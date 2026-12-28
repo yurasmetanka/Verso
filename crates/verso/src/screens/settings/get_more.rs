@@ -370,10 +370,12 @@ impl GetMorePage {
             return;
         };
         let installed = self.status.installed.pack(id).is_some();
+        // An update that was stopped leaves the one there was.
+        let current = row_state(id, Some(pack), &self.status) == RowState::Installed;
         let text = match step {
             Step::Removing if !installed => "get-dicts-toast-removed",
             Step::Removing => return,
-            _ if installed => "get-dicts-toast-ready",
+            _ if current => "get-dicts-toast-ready",
             _ => return,
         };
         cx.toast(cx.l10n.fmt(text, &[("name", pack.name.as_str().into())]), None);

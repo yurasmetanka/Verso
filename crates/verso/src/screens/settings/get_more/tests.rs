@@ -166,6 +166,10 @@ fn panel(b: &Bench) -> Vec<(RowId, String)> {
     rows.map(|r| (r.id, [r.note, r.small_print].into_iter().flatten().collect::<Vec<_>>().join(" "))).collect()
 }
 
+fn no_space() -> InstallError {
+    InstallError::NotEnoughSpace { needed: 600_000_000, free: 200_000_000 }
+}
+
 /// The page in each state it has: with packs of both headings, a panel in each
 /// state of its pack with the longest texts there are, and the field over the
 /// keys and in the bar.
@@ -200,8 +204,7 @@ fn states(t: &Theme, screen: Rect, hand: Hand, l10n: L10n) -> Vec<(&'static str,
     };
     let panel = |change: &dyn Fn(&mut Status)| page(change, SettingsScreen::DictionaryPack("en-gcide".into()));
     let working = |step: Step| panel(&move |s| s.working = Some(("en-gcide".into(), step.clone())));
-    let no_space = InstallError::NotEnoughSpace { needed: 600_000_000, free: 200_000_000 };
-    let failed = |s: &mut Status| s.failed = vec![("en-gcide".into(), no_space.clone())];
+    let failed = |s: &mut Status| s.failed = vec![("en-gcide".into(), no_space())];
     let all = |s: &mut Status| {
         failed(s);
         s.installed.packs = vec![pack("fr-en", "fr", "en", 1)];
@@ -262,6 +265,17 @@ fn every_state_fits_every_screen() {
             let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
             for (name, mut frame) in states(&t, screen, Hand::Right, l10n) {
                 errors.extend(frame.fit_errors(&mut text, &t).into_iter().map(|e| format!("{name}: {e}")));
+                // The small print may go, not what stands in the way.
+                let newer = l10n.fmt("pack-sheet-needs-newer-place", &[("version", "99.0.0".into())]);
+                let must = match name {
+                    "failed" => install_error_plain(&no_space(), l10n),
+                    "needs a newer Verso" => newer,
+                    _ => continue,
+                };
+                let says = frame.panel().unwrap().says();
+                if !says.contains(&must.split_whitespace().collect::<String>()) {
+                    errors.push(format!("{name}: [{}] at {w}x{h} it doesn't say why", l10n.code()));
+                }
             }
         }
     }
@@ -366,6 +380,15 @@ fn two_wait_in_line_and_stop_ends_them() {
     b.press(row_of("fr-en"));
     b.press("stop");
     assert!(downloads.is_stopping());
+    // An update that was stopped leaves the old one, and isn't "ready".
+    pretend(&store, |s| {
+        s.working = None;
+        s.installed.packs = vec![Pack { version: "v0".into(), ..pack("fr-en", "fr", "en", 1) }];
+    });
+    assert_eq!(b.settle(), None);
+    assert_eq!(row_end(&b, "fr-en").0.as_deref(), Some("Update"));
+    pretend(&store, |s| s.working = Some(("fr-en".into(), Step::Installing)));
+    b.settle();
     // It says so once one is ready.
     pretend(&store, |s| {
         s.working = None;
@@ -374,13 +397,9 @@ fn two_wait_in_line_and_stop_ends_them() {
     assert_eq!(b.settle().as_deref(), Some("fr-en pack is ready"));
 }
 
-/// The panel of an installed pack says where it is in the list, and leads
-/// there: back to the page it was opened from, or a step deeper from elsewhere.
-/// Remove asks nothing.
-#[test]
-fn an_installed_pack_leads_to_the_list_or_is_removed() {
+/// Dictionaries with one of the reader's own and the pack "fr-en" installed.
+fn with_french(dir: &tempfile::TempDir) -> (Bench, Store) {
     use crate::screens::settings::dictionaries::tests::install;
-    let dir = tempfile::tempdir().unwrap();
     let store = Store::at(dir.path().join("data"));
     store.save_dictionary_folders(&[]).unwrap();
     install(&store.dictionary_dir(), &["Oxford"]);
@@ -391,9 +410,19 @@ fn an_installed_pack_leads_to_the_list_or_is_removed() {
     std::fs::write(store.dictionary_downloads_dir().join("fr-en/pack.json"), itself).unwrap();
     let file = store.dictionary_downloads_dir().join("installed.json");
     std::fs::write(file, serde_json::to_vec(&installed).unwrap()).unwrap();
-    let (mut b, store) = open(&dir, catalog(), PageId::Lookup);
+    let (mut b, store) = open(dir, catalog(), PageId::Lookup);
     pretend(&store, |s| s.installed = installed);
     b.settle();
+    (b, store)
+}
+
+/// The panel of an installed pack says where it is in the list, and leads
+/// there: back to the page it was opened from, or a step deeper from elsewhere.
+/// Remove asks nothing.
+#[test]
+fn an_installed_pack_leads_to_the_list_or_is_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut b, store) = with_french(&dir);
     let names: Vec<_> = b.rows().into_iter().map(|(name, ..)| name).collect();
     let last = names.iter().position(|n| n == "French").unwrap() == 1;
     b.press("get_more");
@@ -418,6 +447,30 @@ fn an_installed_pack_leads_to_the_list_or_is_removed() {
     b.press(row_of("fr-en"));
     b.press("remove");
     assert_eq!(store.dictionary_downloads().status().queued, [Job::Remove("fr-en".into())]);
+}
+
+/// With a set for its language, a pack was turned on there and not in the
+/// Default list: that is the place the panel speaks of and leads to.
+#[test]
+fn a_pack_of_a_language_with_its_own_set_leads_to_that_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let id = Store::at(dir.path().join("data")).dictionary_downloads_dir().join("fr-en/French.ifo");
+    let sets = |of: &str, languages: &[&str], disabled: bool| {
+        let dictionaries = serde_json::json!([{ "id": id, "disabled": disabled }]);
+        serde_json::json!({ "id": of, "name": of, "languages": languages, "dictionaries": dictionaries })
+    };
+    let saved = serde_json::json!({ "sets": [sets("default", &[], true), sets("french", &["fr"], false)] });
+    std::fs::create_dir_all(dir.path().join("data")).unwrap();
+    std::fs::write(dir.path().join("data/dictionaries.json"), saved.to_string()).unwrap();
+    let (mut b, _store) = with_french(&dir);
+    b.press("get_more");
+    b.settle();
+    b.press(row_of("fr-en"));
+    b.settle();
+    assert_eq!(panel(&b)[0].1, "45 MB on the Kindle. It’s first in your list of dictionaries.");
+    b.press("dictionaries");
+    let list = b.frame.page::<crate::screens::settings::dictionaries::SetPage>().unwrap().relayout_screen();
+    assert_eq!(list, SettingsScreen::DictionarySet("french".into()));
 }
 
 /// The field above the keys finds as it is typed in, and says how many; its ×
@@ -454,6 +507,9 @@ fn a_field_finds_packs_and_closes_again() {
     assert_eq!(count(&b), ("0 dictionaries".into(), Some("No dictionaries match".into())));
     b.tap(clear(&b));
     assert!(b.frame.finder_shown().is_some());
+    // Backspace held on nothing.
+    crate::screens::settings::testing::type_text(&mut b.frame, &b.t, b.screen, crate::platform::TextInput::Clear);
+    assert!(b.frame.finder_shown().is_some_and(Finder::is_typing));
     b.tap(clear(&b));
     assert!(b.frame.finder_shown().is_none());
 

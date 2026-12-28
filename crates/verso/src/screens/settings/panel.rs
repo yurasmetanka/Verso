@@ -404,8 +404,15 @@ fn place(
     if one > area.h && blocks.len() == 1 {
         // One choice parts between its tiles.
         blocks = by_tiles(blocks.remove(0));
-        if blocks.len() == 1 {
-            drop_notes(&mut blocks);
+        for drop_all in [false, true] {
+            if one <= area.h || blocks.len() > 1 {
+                break;
+            }
+            if drop_all {
+                drop_notes(&mut blocks)
+            } else {
+                drop_small_print(&mut blocks)
+            }
             one = 2 * pad + head(inner, text) + column(&blocks, inner, text);
         }
     }
@@ -478,7 +485,11 @@ fn drop_small_print(blocks: &mut [Vec<Part>]) {
     }
 }
 
+/// Not where there is nothing else.
 fn drop_notes(blocks: &mut Vec<Vec<Part>>) {
+    if blocks.iter().flatten().all(|part| matches!(part, Part::Note(..))) {
+        return;
+    }
     blocks.iter_mut().for_each(|block| block.retain(|part| !matches!(part, Part::Note(..) | Part::Picture(..))));
     blocks.retain(|block| !block.is_empty());
 }
@@ -828,6 +839,15 @@ impl PanelView {
             Shown::Words { rect, lines, style, .. } => Some(Rect { h: lines.len() as i32 * style.line, ..*rect }),
             _ => None,
         })
+    }
+
+    /// What it says, without spaces: a line can break at one.
+    pub(super) fn says(&self) -> String {
+        let lines = self.shown.iter().filter_map(|shown| match shown {
+            Shown::Words { lines, .. } => Some(lines),
+            _ => None,
+        });
+        lines.flatten().flat_map(|line| line.text.split_whitespace()).collect()
     }
 
     /// Where `row`'s −, value and + are.

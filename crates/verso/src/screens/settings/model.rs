@@ -523,9 +523,9 @@ pub(super) enum Next {
     Page(Box<dyn Page>),
     /// A panel over the page.
     Panel(Box<dyn Page>),
-    /// The page `id`, on the part with this row: back to it where it is the
+    /// This page, on the part with this row: back to it where it is the
     /// one before, else one step deeper.
-    To(PageId, Option<RowId>),
+    To(SettingsScreen, Option<RowId>),
     /// The part of the list with this row, which a panel moved.
     Show(RowId),
     /// The page, or the panel, is done.

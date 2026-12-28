@@ -24,6 +24,8 @@ pub(super) enum FinderEvent {
     /// It was the keyboard's or the field's, and typed this. Another language
     /// can add a row of keys: then `moved`.
     Taken { input: Option<TextInput>, moved: bool },
+    /// The × at the field's end.
+    Cross,
 }
 
 pub(super) struct Finder {
@@ -121,14 +123,16 @@ impl Finder {
     pub(super) fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<FinderEvent> {
         if !self.is_typing() {
             return Some(match self.field.on_gesture(g, t)? {
-                SearchFieldEvent::Clear => FinderEvent::Taken { input: Some(TextInput::Clear), moved: false },
+                SearchFieldEvent::Clear => FinderEvent::Cross,
                 SearchFieldEvent::Type => FinderEvent::Type,
             });
         }
         let clear = !self.keyboard.is_listing() && self.field.on_gesture(g, t) == Some(SearchFieldEvent::Clear);
         let before = self.keyboard.rect();
         let input = self.keyboard.on_gesture_inside(g, t)?;
-        let input = input.or(clear.then_some(TextInput::Clear));
+        if clear && input.is_none() {
+            return Some(FinderEvent::Cross);
+        }
         Some(FinderEvent::Taken { input, moved: self.keyboard.rect() != before })
     }
 

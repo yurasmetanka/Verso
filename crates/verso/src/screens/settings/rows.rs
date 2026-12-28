@@ -286,11 +286,12 @@ impl RowList {
     }
 
     /// Goes to the page with the row that opens `opened`, or is `row`.
-    pub(super) fn reveal(&mut self, found: impl Fn(&RowItem) -> bool) {
+    pub(super) fn reveal(&mut self, found: impl Fn(&RowItem) -> bool) -> bool {
         let at = self.placed.iter().find(|p| matches!(&self.items[p.item], Item::Row(row) if found(row)));
         if let Some(at) = at {
             self.page = at.page;
         }
+        at.is_some()
     }
 
     /// Places the items from the top of the area, over as many pages as they

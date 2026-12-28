@@ -374,10 +374,14 @@ impl SettingsFrame {
             View::Page(page) => self.list.lay_out(text, t, &|id, w, text| page.custom_height(id, w, t, text)),
             View::Search(_) => self.list.lay_out(text, t, &|_, _, _| 0),
         }
-        match self.reveal.take() {
+        let revealed = match self.reveal {
             Some(Reveal::Opens(id)) => self.list.reveal(|row| row.opens == Some(id)),
             Some(Reveal::Row(id)) => self.list.reveal(|row| row.id == Some(id)),
-            None => {}
+            None => true,
+        };
+        // A list that is still being read can have it yet.
+        if revealed || !matches!(&self.view, View::Page(page) if page.busy()) {
+            self.reveal = None;
         }
         (self.header.page, self.header.pages) = match &self.view {
             View::Page(page) if page.fill().is_some() => page.parts(),
@@ -514,17 +518,17 @@ impl SettingsFrame {
         }
     }
 
-    /// Goes back to page `id`, or a step deeper to it.
-    fn go_to_page(&mut self, id: PageId, row: Option<RowId>, cx: &mut EventCx) {
+    /// Goes back to page `at`, or a step deeper to it.
+    fn go_to_page(&mut self, at: &SettingsScreen, row: Option<RowId>, cx: &mut EventCx) {
         self.close_panel(cx);
         let before = match (self.under.last(), &self.view) {
             (Some((page, _)), _) => Some(page.relayout_screen()),
             (None, View::Page(page)) if !self.alone => page.up(),
             _ => None,
         };
-        if before == Some(SettingsScreen::Page(id)) {
+        if before.as_ref() == Some(at) {
             self.back(cx);
-        } else if let Some(page) = id.frame_page(cx.theme, self.screen, &self.env, true) {
+        } else if let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) {
             self.go_deeper(page, cx);
         }
         self.reveal = row.map(Reveal::Row);
@@ -542,7 +546,7 @@ impl SettingsFrame {
                 }
             }
             Some(Next::Page(page)) => self.go_deeper(page, cx),
-            Some(Next::To(id, row)) => self.go_to_page(id, row, cx),
+            Some(Next::To(page, row)) => self.go_to_page(&page, row, cx),
             Some(Next::Show(row)) => self.reveal = Some(Reveal::Row(row)),
             Some(Next::Panel(page)) => {
                 self.close_panel(cx);
@@ -556,7 +560,7 @@ impl SettingsFrame {
                 match asked {
                     None => return,
                     Some(Next::Page(page)) => self.go_deeper(page, cx),
-                    Some(Next::To(id, row)) => self.go_to_page(id, row, cx),
+                    Some(Next::To(page, row)) => self.go_to_page(&page, row, cx),
                     Some(Next::Show(row)) => self.reveal = Some(Reveal::Row(row)),
                     Some(Next::Panel(page)) => {
                         self.put_keyboard_away(cx.theme);
@@ -709,6 +713,7 @@ impl SettingsFrame {
     fn turn(&mut self, page: Option<usize>, cx: &mut EventCx) {
         if let Some(page) = page {
             self.page_changed |= self.list.page != page;
+            self.reveal = None;
             self.list.page = page;
             cx.redraw();
         }
@@ -771,10 +776,6 @@ impl SettingsFrame {
     /// Words typed in the search field.
     fn edit(&mut self, input: &TextInput, cx: &mut EventCx) {
         let Some(finder) = self.finder_mut() else { return };
-        // The × of an empty field closes it.
-        if matches!(input, TextInput::Clear) && finder.value().is_empty() {
-            return self.stop_finding(cx);
-        }
         if finder.edit(input, cx.now) {
             self.find();
             self.new_results(cx.theme);
@@ -807,6 +808,8 @@ impl SettingsFrame {
                     self.edit(&input, cx);
                 }
             }
+            FinderEvent::Cross if finder.value().is_empty() => self.stop_finding(cx),
+            FinderEvent::Cross => self.edit(&TextInput::Clear, cx),
         }
         Some(Action::None)
     }
