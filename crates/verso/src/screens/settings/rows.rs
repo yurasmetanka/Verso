@@ -116,6 +116,8 @@ pub(super) struct RowItem {
     pub(super) split: bool,
     /// Its name starts where those of the rows with a grip do.
     pub(super) indent: bool,
+    /// It takes no touches.
+    pub(super) still: bool,
     pub(super) end: End,
     /// The settings page it opens.
     pub(super) opens: Option<PageId>,
@@ -148,6 +150,7 @@ impl RowItem {
             grip: row.look.grip,
             split: row.look.split,
             indent: row.look.indent,
+            still: row.look.still,
             end: row.look.end,
             opens: row.opens,
         }
@@ -287,8 +290,9 @@ impl RowList {
                 (page, y) = (page + 1, self.area.y);
             }
             let before = i.checked_sub(1).map(|before| self.form(Some(before)));
-            // Under a heading, and between two buttons.
-            let joined = before == Some(None) || self.is_button(i) && before == Some(Some(Form::Button));
+            // Under a heading, between two buttons, and under what a button is for.
+            let joined = before == Some(None)
+                || self.is_button(i) && matches!(before, Some(Some(Form::Button | Form::Custom | Form::Note)));
             let lined = !matches!(&self.items[i], Item::Row(row) if matches!(row.form, Form::Note | Form::Custom));
             let rect = Rect::new(self.area.x, y, self.area.w, h);
             self.placed.push(Placed { item: i, page, rect, line: lined && y > self.area.y && !joined });
@@ -383,7 +387,7 @@ impl RowList {
     pub(super) fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<ListEvent> {
         if let Gesture::Down(p) = g {
             self.drag = None;
-            let live = |at: &&Placed| matches!(&self.items[at.item], Item::Row(row) if row.enabled);
+            let live = |at: &&Placed| matches!(&self.items[at.item], Item::Row(row) if row.enabled && !row.still);
             let held = self.shown().filter(live).find(|at| self.touch_rect(at, t).contains(*p)).copied();
             self.held = held.map(|at| at.item);
             let switch_x = self.area.right() - t.mm(SWITCH_W_MM) - t.mm(GAP_MM);

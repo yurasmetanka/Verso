@@ -5,9 +5,10 @@
 with what it finds; a page and panels in dark mode, on a colour screen, on the
 10" Scribe, whose panels keep their size, and sideways. Then the pages that are
 screens of their own, on pw6: the quick settings editor (9 tiles, and paged on a
-6" Basic in landscape), Translate with DeepL without and with a key and typing
-one, a server with a plain HTTP address, Sync options, and About this Kindle
-with fixed readings.
+6" Basic in landscape), a server with a plain HTTP address, Sync options, and About this Kindle
+with fixed readings. The pages behind Reading and Library have scripts of their
+own (`capture-settings-library.py`, `-dictionaries.py`, `capture-transfer.py`,
+`capture-calibre.py`).
 
 Run `cargo build` first. Output and disposable state stay under
 screenshots/settings-pages.
@@ -19,7 +20,6 @@ import sim
 OUT = sim.out_dir('settings-pages', clean=True)
 
 TWO_FOLDERS = ['/mnt/us/documents', '/mnt/us/books']
-FOLDERS = [*TWO_FOLDERS, '/mnt/us/comics', '/mnt/us/documents/Calibre', '/mnt/us/papers']
 # About's readings, fixed so captures match on any machine: a 256 MB Kindle
 # on a kernel with no MemAvailable (hence the `(est.)` suffix), the longest
 # firmware shape a Kindle reports, and a 3.2 GB card. The value goes in
@@ -42,10 +42,6 @@ DESIGN = {'page_flash': 6, 'screen_flash': 0, 'fast_page_turns': True, 'format_t
 # A new install's tiles; files without the key keep the old eight.
 NEW_DRAWER = {'drawer_tiles': ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'tap_turns',
                                'exit', 'settings']}
-DEEPL = {'translate_provider': 'deepl'}
-KEY = {**DEEPL, 'deepl_api_key': '12345678-1234-1234-1234-1234567890ab:fx'}
-# Translate's key field with DeepL and no key, on pw6 in portrait.
-KEY_FIELD = (636, 645)
 
 # The design's screens, by number: what is different from DESIGN.
 SCREENS = {
@@ -62,8 +58,7 @@ LEFT = ['covers', 'highlights', 'clear-the-page', 'wifi']
 
 def capture(name, page, device='pw6', orientation='portrait', settings=None, steps=(), env=None):
     """`page` with `settings`, then `steps`."""
-    folders = FOLDERS if page == 'library-folders' else TWO_FOLDERS
-    data = sim.state(OUT / 'state' / name, folders,
+    data = sim.state(OUT / 'state' / name, TWO_FOLDERS,
                      {'orientation': orientation, 'developer': True, **(settings or {})})
     sim.run(OUT / f'{name}.png', steps, data, device=device, screen=f'settings/{page}', env=env)
 
@@ -97,15 +92,12 @@ if __name__ == '__main__':
         shoot(framed, 'basic-167-dark-mode', 'dark-mode', device='basic-167')
         shoot(framed, 'basic-167-general', 'general', device='basic-167')
 
-        for page in ('dictionaries', 'transfer', 'library-folders', 'catalogs', 'calibre', 'sleep-screen', 'updates', 'help'):
+        for page in ('sleep-screen', 'updates', 'help'):
             shoot(capture, page, page)
         shoot(capture, 'about', 'about', env=ABOUT)
         shoot(capture, 'about-basic-167-landscape', 'about', 'basic-167', 'landscape', env=ABOUT)
         shoot(capture, 'top-drawer', 'top-drawer', settings=NEW_DRAWER)
         shoot(capture, 'top-drawer-basic-167-landscape', 'top-drawer', 'basic-167', 'landscape', NEW_DRAWER)
-        shoot(capture, 'translate-deepl', 'translate', settings=DEEPL)
-        shoot(capture, 'translate-key', 'translate', settings=KEY)
-        shoot(capture, 'translate-typing', 'translate', settings=DEEPL, steps=[*sim.tap(KEY_FIELD), '--text', 'abc-123'])
         shoot(capture, 'server-settings', 'server-settings', settings=SYNC_HTTP)
         shoot(capture, 'server-settings-off', 'server-settings')
         shoot(capture, 'sync-server-http', 'sync-server', settings=SYNC_HTTP)

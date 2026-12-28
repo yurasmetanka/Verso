@@ -378,7 +378,7 @@ fn place(
 
     let mut one = 2 * pad + head(inner, text) + column(&blocks, inner, text);
     if one > area.h && blocks.len() == 1 {
-        // One choice with explanations parts between its tiles.
+        // One choice parts between its tiles.
         blocks = by_tiles(blocks.remove(0));
         if blocks.len() == 1 {
             drop_notes(&mut blocks);
@@ -423,8 +423,15 @@ fn place(
 
 /// `block` as one block for each line of tiles, with what is under it.
 fn by_tiles(block: Vec<Part>) -> Vec<Vec<Part>> {
+    let lines = block.into_iter().flat_map(|part| match part {
+        Part::Tiles { slots, columns: 1, fills, first_mm } => {
+            let line = |slot| Part::Tiles { slots: vec![slot], columns: 1, fills, first_mm };
+            slots.into_iter().map(line).collect()
+        }
+        part => vec![part],
+    });
     let mut blocks: Vec<Vec<Part>> = Vec::new();
-    for part in block {
+    for part in lines {
         let tiles = |part: &Part| matches!(part, Part::Tiles { .. });
         match blocks.last_mut() {
             Some(block) if !(tiles(&part) && block.iter().any(tiles)) => block.push(part),

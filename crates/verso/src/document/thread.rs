@@ -69,7 +69,7 @@ pub(in crate::document) use placement::{holds, place};
 use pool::{PixelPool, pixel_bytes};
 pub(in crate::document) use render::image_reply;
 use render::{Book, render};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::ops::Deref;
 use std::path::PathBuf;
@@ -368,10 +368,54 @@ pub enum Reply {
         message: String,
     },
 }
+impl Reply {
+    /// The generation of a reply about the open book's layout or a page of it.
+    fn about_page(&self) -> Option<u64> {
+        match self {
+            Reply::Opened { generation, .. }
+            | Reply::Contents { generation, .. }
+            | Reply::TextMap { generation, .. }
+            | Reply::PageFailed { generation, .. }
+            | Reply::Error { generation, .. } => Some(*generation),
+            Reply::Page(page) | Reply::Preview(page) => Some(page.generation),
+            _ => None,
+        }
+    }
+}
+/// What a reader knows of its open book, for a screen over it that shows a
+/// page of it (`Worker::borrow`).
+#[derive(Clone, Default)]
+pub struct OpenBook {
+    /// A PDF or a comic: no text to lay out.
+    pub fixed: bool,
+    pub metadata: Metadata,
+    pub language: String,
+    pub toc: Arc<[TocEntry]>,
+    pub page_map: PageMap,
+    /// 0 until the book has opened.
+    pub pages: usize,
+    pub current: usize,
+    pub text: Option<Arc<crate::reader::TextMap>>,
+    pub page: Option<Arc<Page>>,
+}
+/// The book thread under a screen, with the book a reader has open in it.
+#[derive(Clone)]
+pub struct BookThread {
+    pub engine: std::rc::Rc<Worker>,
+    pub open: Option<OpenBook>,
+}
+/// Generations of borrowers start here, past any a reader gets to.
+const FIRST_BORROWER: u64 = 1 << 62;
 pub struct Worker {
     waker: Waker,
     tx: mpsc::Sender<Command>,
     rx: RefCell<mpsc::Receiver<Reply>>,
+    /// Replies taken off `rx` that are for the next `drain`.
+    kept: RefCell<Vec<Reply>>,
+    /// The generation of the last `borrow`.
+    borrower: Cell<u64>,
+    /// `take_borrowed`.
+    borrowed: Cell<bool>,
     join: Option<JoinHandle<()>>,
     fonts: RefCell<Vec<FontFace>>,
     shared_fonts: SharedFonts,
@@ -467,6 +511,9 @@ impl Worker {
             waker,
             tx,
             rx: RefCell::new(rx),
+            kept: RefCell::default(),
+            borrower: Cell::new(FIRST_BORROWER),
+            borrowed: Cell::new(false),
             join: Some(join),
             fonts: RefCell::new(Vec::new()),
             shared_fonts,
@@ -487,6 +534,9 @@ impl Worker {
                 waker: Waker::new(|| {}),
                 tx,
                 rx: RefCell::new(rx),
+                kept: RefCell::default(),
+                borrower: Cell::new(FIRST_BORROWER),
+                borrowed: Cell::new(false),
                 join: None,
                 fonts: RefCell::new(Vec::new()),
                 shared_fonts: Arc::new(Mutex::new(Some(Vec::new()))),
@@ -530,8 +580,48 @@ impl Worker {
         }
         self.shared_fonts.lock_unpoisoned().clone().unwrap_or_default()
     }
+    /// The generation for a screen over the books that shows a page itself
+    /// (Settings' Text and Layout). `open`: a reader has the book open, and
+    /// is told by `take_borrowed` that its layout is gone.
+    pub fn borrow(&self, open: bool) -> u64 {
+        self.borrower.set(self.borrower.get() + 1);
+        self.borrowed.set(self.borrowed.get() || open);
+        self.borrower.get()
+    }
+    /// The last generation `borrow` gave.
+    pub fn borrower(&self) -> u64 {
+        self.borrower.get()
+    }
+    /// True once after the open book was laid out for another screen: the
+    /// reader has to lay it out again.
+    pub fn take_borrowed(&self) -> bool {
+        self.borrowed.replace(false)
+    }
+    /// The replies about a page of the borrower `generation`; the others wait
+    /// for `drain`. A failed engine is news to both.
+    pub fn drain_for(&self, generation: u64) -> Vec<Reply> {
+        let (mut own, mut others) = (Vec::new(), Vec::new());
+        for reply in self.drain() {
+            match reply.about_page() {
+                Some(about) if about == generation => own.push(reply),
+                _ => {
+                    if let Reply::Error { generation: 0, message } = &reply {
+                        own.push(Reply::Error { generation: 0, message: message.clone() });
+                    }
+                    others.push(reply);
+                }
+            }
+        }
+        *self.kept.borrow_mut() = others;
+        own
+    }
+    /// Leaves `reply` to the next `drain`.
+    pub fn put_back(&self, reply: Reply) {
+        self.kept.borrow_mut().push(reply);
+    }
     pub fn drain(&self) -> Vec<Reply> {
-        let replies: Vec<_> = self.rx.borrow_mut().try_iter().collect();
+        let mut replies = self.kept.take();
+        replies.extend(self.rx.borrow_mut().try_iter());
         for reply in &replies {
             if let Reply::Fonts(fonts) = reply {
                 *self.fonts.borrow_mut() = fonts.clone();

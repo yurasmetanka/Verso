@@ -198,6 +198,20 @@ impl Reader {
             Some(_) => BookKind::Pdf,
         }
     }
+    /// What a screen over the book needs to show a page of it.
+    pub fn open_book(&self) -> crate::document::thread::OpenBook {
+        crate::document::thread::OpenBook {
+            fixed: self.pdf.is_some(),
+            metadata: self.metadata.clone(),
+            language: self.book_language(),
+            toc: self.toc.clone(),
+            page_map: self.page_map.clone(),
+            pages: self.pages,
+            current: self.target,
+            text: self.bars.text.clone(),
+            page: self.shown.clone(),
+        }
+    }
     /// Opens Text in the place of the menu.
     pub(super) fn text(&mut self, t: &Theme, now: Instant) {
         let (side, l10n) = (self.last_side(), self.store.l10n());
@@ -205,11 +219,19 @@ impl Reader {
             fonts: self.fonts.clone(),
             publisher: self.metadata.publisher_fonts,
             language: self.book_language(),
-            more: MoreFonts::new(&self.store.updates().offers(), l10n).is_some(),
+            more: more_fonts(&self.store.updates().offers()),
         };
         let bars = BookBars::new(t, self.screen, side, self.bar_setup(), l10n, now);
         let part = panels::text::Part::at(self.store.text_part());
-        let panel = TextPanel::new(t, side, bars, book, part, &self.settings.typography, l10n);
+        let panel = TextPanel::new(
+            t,
+            side,
+            panels::text::Around::Book(Box::new(bars)),
+            book,
+            part,
+            &self.settings.typography,
+            l10n,
+        );
         self.overlay = Overlay::Text(Box::new(panel));
     }
     /// The engine's fonts are known, or changed.

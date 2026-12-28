@@ -68,7 +68,7 @@ impl Screen for Reader {
         match &self.overlay {
             _ if self.peek => false,
             Overlay::Menu(menu) => !knob_held(&menu.bars),
-            Overlay::Text(panel) => !knob_held(&panel.bars),
+            Overlay::Text(panel) => !panel.bars.as_ref().is_some_and(knob_held),
             Overlay::View(panel) => !knob_held(&panel.bars),
             Overlay::Layout(_) | Overlay::Contents(_) => true,
             Overlay::Highlights(view) => view.on_list(),
@@ -308,7 +308,7 @@ impl Screen for Reader {
             Overlay::Contents(contents) => Some(contents.deadline()),
             Overlay::Highlights(view) => view.deadline(),
             Overlay::Search(view) => Some(view.deadline()),
-            Overlay::Text(panel) => Some(panel.deadline()),
+            Overlay::Text(panel) => panel.deadline(),
             Overlay::View(panel) => Some(panel.deadline()),
             Overlay::Layout(panel) => panel.deadline(),
             Overlay::Lookup(lookup) => lookup.deadline(),
@@ -447,6 +447,10 @@ impl Screen for Reader {
             self.sync_settings(&saved);
             self.sync_lookup_size(&saved, cx);
             cx.redraw();
+        }
+        // Settings showed a page of the book in the look it was changing.
+        if self.worker.take_borrowed() {
+            self.relayout();
         }
         self.follow_hand(cx);
         // A pull *Sync now* asked for while Settings was on top.
@@ -660,7 +664,7 @@ impl Reader {
             }
             // The page itself shows each change: the bar never waits.
             Overlay::Text(panel) => {
-                panel.draw(cx, &MenuBook { pages_ready: true, ..book });
+                panel.draw(cx, Some(&MenuBook { pages_ready: true, ..book }));
             }
             Overlay::View(panel) => panel.draw(cx, &book),
             _ => {}

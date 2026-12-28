@@ -1,39 +1,28 @@
-//! The Page layout screen: a sketch of the page with the bars' real values,
-//! and compact controls for the bars (2-up), progress line (`Chapter marks`
-//! beside the heading), and 3-column margins with `Reset` and the
-//! `Two pages in landscape` switch in their header and `Extend text to the
-//! footer` below them. It edits a copy of
-//! the layout, which Settings saves. A book being read has its own panel
-//! (`panels/layout.rs`).
-//!
-//! First-time setup shows the same editor [embedded](LayoutView::embedded)
-//! in its own page: no top bar, only the bar rows (margins need the real
-//! page; Reader Menu → Layout has them), with [sample values](sample_data).
+//! First-time setup's page editor: a sketch of the page with the bars' real
+//! values, and compact controls for the bars (2-up) and the progress line
+//! (`Chapter marks` beside the heading). It edits a copy of the layout, which
+//! setup saves, over [sample values](sample_data). An open book and Settings
+//! have the panel instead (`panels/layout.rs`), with the margins, which need
+//! the real page.
 use super::bars::{self, BarStyle};
 use crate::clock::LocalTime;
 use crate::document::{Alignment, PageMap, PageMapEntry, Position, TocEntry, Typography};
 use crate::geom::{Point, Rect};
-use crate::gfx::{HAlign, Weight};
+use crate::gfx::HAlign;
 use crate::i18n::L10n;
-use crate::page_layout::{
-    BAR_MM, Bar, BarItem, MAX_MARGIN_MM, MIN_MARGIN_MM, Margins, PageGeometry, PageLayout, ProgressLine, TICK_MM,
-};
+use crate::page_layout::{BAR_MM, Bar, BarItem, MAX_MARGIN_MM, PageGeometry, PageLayout, ProgressLine, TICK_MM};
 use crate::platform::{Battery, RefreshMode};
 use crate::reader::bars::{BarData, ItemText};
 use crate::screens::format::bar_item_label;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_FILL, INK2, INK3, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
-use crate::ui::widgets::{MenuEvent, PopupMenu, Segmented, SideLabel, Step, Stepper, Toggle, TopBar};
+use crate::ui::widgets::{MenuEvent, PopupMenu, Segmented, Toggle};
 use std::borrow::Cow;
 use std::sync::OnceLock;
-use std::time::Instant;
 
 fn bar_labels(l10n: L10n) -> [Cow<'static, str>; 2] {
     [l10n.t("layout-bar-top"), l10n.t("layout-bar-bottom")]
-}
-fn margin_labels(l10n: L10n) -> [Cow<'static, str>; 3] {
-    [l10n.t("layout-margin-side"), l10n.t("layout-margin-top"), l10n.t("layout-margin-bottom")]
 }
 const LINES: [ProgressLine; 3] = [ProgressLine::Off, ProgressLine::Top, ProgressLine::Bottom];
 /// Page left showing past the bar and the progress line in each sketch piece.
@@ -42,12 +31,6 @@ const SKETCH_SPARE_MM: f32 = 2.0;
 const SKETCH_GAP_MM: f32 = 5.0;
 /// The same in landscape, where the controls leave the sketch little height.
 const SKETCH_GAP_WIDE_MM: f32 = 4.2;
-/// Margin cell width from which steppers show `" mm"` instead of `(MM)` in the header.
-const MARGIN_UNIT_MIN_MM: f32 = 35.0;
-/// Width reserved for the `MARGINS` heading in its header row, beside the
-/// two-pages switch: enough for `MARGINS (MM)` in every language.
-const MARGINS_HEADING_MM: f32 = 22.0;
-const RESET_W_MM: f32 = 14.5;
 
 /// Bar values for the editor when no book is open.
 pub(crate) fn sample_toc() -> Vec<TocEntry> {
@@ -88,10 +71,6 @@ pub(crate) fn sample_data(toc: &[TocEntry], l10n: L10n) -> BarData<'_> {
     }
 }
 
-pub(crate) enum LayoutEvent {
-    Close,
-}
-
 /// An open slot picker: which bar (0 top, 1 bottom) and slot it fills.
 struct Picker {
     bar: usize,
@@ -105,15 +84,13 @@ pub(crate) struct LayoutView {
     pub layout: PageLayout,
     /// The page the sketch shows.
     screen: Rect,
-    /// Where the view draws: below the top bar, or setup's page body.
+    /// Where the view draws: setup's page body.
     frame: Rect,
     /// Distance between text lines on the page, in pixels.
     line_pitch: f32,
     /// The font size in pixels, for the two-page decision the sketch shows.
     font_px: i32,
     justify: bool,
-    /// None when embedded.
-    top_bar: Option<TopBar>,
     /// The sketch: the top and bottom of the page, `half` tall each, with
     /// the middle left out. `scale` maps page pixels to sketch pixels;
     /// `blank` further shortens the top and bottom margins.
@@ -138,82 +115,16 @@ pub(crate) struct LayoutView {
     marks_press: Press,
     marks: Toggle,
     progress: Segmented,
-    /// Present only in full-screen mode (omitted when embedded).
-    margins_hdr: Option<Rect>,
-    reset_pill: Rect,
-    reset_hit: Rect,
-    reset_press: Press,
-    margin_labels: Vec<Rect>,
-    show_unit: bool,
-    /// Empty when embedded.
-    margins: Vec<Stepper>,
-    /// The `Two pages in landscape` switch in the margins header: shown
-    /// exactly when the margins are (full-screen text pages only, not
-    /// embedded, not fixed pages). Its label sits beside it, like
-    /// `Chapter marks`.
-    show_two_pages: bool,
-    two_label: Rect,
-    two_hit: Rect,
-    two_toggle: Toggle,
-    two_press: Press,
-    /// `Extend text to the footer`, the row under the margins. Empty
-    /// without them; greyed out when the page has no footer.
-    footer_row: Rect,
-    footer_toggle: Toggle,
-    footer_press: Press,
     press: Press,
     pressed: Option<(usize, usize)>,
     picker: Option<Picker>,
 }
 
 impl LayoutView {
-    /// The Page layout screen over the whole of `screen`.
-    pub fn new(t: &Theme, screen: Rect, layout: &PageLayout, typography: &Typography, l10n: L10n) -> Self {
-        let mut top_bar = TopBar::new(l10n.t("layout-title"), true);
-        top_bar.place(screen, t);
-        let body_y = top_bar.rect().bottom();
-        let frame = Rect::new(screen.x, body_y, screen.w, screen.bottom() - body_y);
-        Self::build(t, screen, frame, Some(top_bar), layout, typography, l10n)
-    }
-
-    /// Shows the battery icon in the top bar (for Settings → Reading → Layout).
-    pub fn with_battery(mut self) -> Self {
-        if let Some(bar) = &mut self.top_bar {
-            bar.show_battery = true;
-        }
-        self
-    }
-
-    /// The editor inside `frame` (already clear of the screen's margins),
-    /// with no top bar and only the bar rows: setup's Your page.
-    pub fn embedded(
-        t: &Theme,
-        screen: Rect,
-        frame: Rect,
-        layout: &PageLayout,
-        typography: &Typography,
-        l10n: L10n,
-    ) -> Self {
-        Self::build(t, screen, frame, None, layout, typography, l10n)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn build(
-        t: &Theme,
-        screen: Rect,
-        frame: Rect,
-        top_bar: Option<TopBar>,
-        layout: &PageLayout,
-        typography: &Typography,
-        l10n: L10n,
-    ) -> Self {
-        let full = top_bar.is_some();
-        let show_margins = full;
+    /// The editor inside `frame`, already clear of the screen's margins and edges.
+    pub fn new(t: &Theme, screen: Rect, frame: Rect, layout: &PageLayout, typography: &Typography, l10n: L10n) -> Self {
         let wide = screen.w > screen.h;
         let pad = t.mm(3.5);
-        // Embedded, the frame already keeps clear of the margins and edges.
-        let (edge, inset) = if full { (t.mm(4.0), t.margin) } else { (0, 0) };
-        let inner_w = frame.w - 2 * inset;
 
         let ctl_h = t.button_h;
         let (_, toggle_h) = Toggle::size(t);
@@ -224,56 +135,36 @@ impl LayoutView {
         let prog_block_h = prog_hdr_h + prog_hdr_gap + ctl_h;
         let bars_h = ctl_h;
         let gap_above_prog = t.mm(2.5);
-        let gap_above_margins = t.mm(3.5);
-        let row_gap = t.mm(2.5);
 
-        let margins_hdr_h = t.mm(5.5);
-        let margins_hdr_gap = t.mm(1.0);
-        let margin_lbl_h = (t.small.size * 1.2).ceil() as i32;
-        let margin_lbl_gap = t.mm(0.7);
-        let footer_gap = if wide { 0 } else { t.mm(1.0) };
-        let footer_row_h = t.target;
-        let margins_block_h =
-            margins_hdr_h + margins_hdr_gap + margin_lbl_h + margin_lbl_gap + ctl_h + footer_gap + footer_row_h;
-
-        let controls_h = if wide {
-            prog_block_h + if show_margins { row_gap + margins_block_h } else { 0 }
-        } else {
-            bars_h + gap_above_prog + prog_block_h + if show_margins { gap_above_margins + margins_block_h } else { 0 }
-        };
-
-        // The footer row is a touch target, taller than its toggle: let its
-        // blank part use some of the edge.
-        let bottom_edge = if show_margins { edge - t.mm(3.0) } else { edge };
-        let controls = Rect::new(frame.x + inset, frame.bottom() - bottom_edge - controls_h, inner_w, controls_h);
-        let area_y = frame.y + edge;
-        let area = Rect::new(controls.x, area_y, inner_w, controls.y - pad - area_y);
+        let controls_h = if wide { prog_block_h } else { bars_h + gap_above_prog + prog_block_h };
+        let controls = Rect::new(frame.x, frame.bottom() - controls_h, frame.w, controls_h);
+        let area = Rect::new(controls.x, frame.y, frame.w, controls.y - pad - frame.y);
 
         // The sketch takes the full width, so its bar text is as large as the
         // screen allows. Each half would ideally hold the largest top or
         // bottom margin to scale, with its bar.
-        let scale = (inner_w as f32 / screen.w as f32).min(1.0);
+        let scale = (frame.w as f32 / screen.w as f32).min(1.0);
         let around_bar = t.mm(BAR_MM + TICK_MM + SKETCH_SPARE_MM) as f32;
         let outer_margin = t.mm(MAX_MARGIN_MM as f32 / 2.0) as f32;
         let half = (area.h - t.mm(if wide { SKETCH_GAP_WIDE_MM } else { SKETCH_GAP_MM })) / 2;
-        let caption = Rect::new(area.x, area.y + half, inner_w, area.h - 2 * half);
+        let caption = Rect::new(area.x, area.y + half, frame.w, area.h - 2 * half);
         // Where a half is too short for that, margins are drawn shorter, all by
         // the same factor, so stepping a margin still moves the bar.
         let blank = ((half as f32 / scale - around_bar) / outer_margin).clamp(0.0, 1.0);
         let sketch_w = (screen.w as f32 * scale) as i32;
         let sketch = Rect::new(area.center().x - sketch_w / 2, area.y, sketch_w, area.h);
 
-        let narrow_land = wide && inner_w < t.mm(125.0);
-        let (bars_hdr, bars_row, prog_col, next_y) = if wide {
+        let narrow_land = wide && frame.w < t.mm(125.0);
+        let (bars_hdr, bars_row, prog_col) = if wide {
             let col_gap = t.mm(if narrow_land { 4.5 } else { 7.0 });
             let cols = Rect::new(controls.x, controls.y, controls.w, prog_block_h).columns(2, col_gap);
             let bh = Rect::new(cols[0].x, cols[0].y, cols[0].w, prog_hdr_h);
             let br = Rect::new(cols[0].x, bh.bottom() + prog_hdr_gap, cols[0].w, bars_h);
-            (Some(bh), br, cols[1], cols[0].bottom() + row_gap)
+            (Some(bh), br, cols[1])
         } else {
             let br = Rect::new(controls.x, controls.y, controls.w, bars_h);
             let pc = Rect::new(controls.x, br.bottom() + gap_above_prog, controls.w, prog_block_h);
-            (None, br, pc, pc.bottom() + gap_above_margins)
+            (None, br, pc)
         };
 
         let bar_cols = bars_row.columns(2, 0);
@@ -298,61 +189,6 @@ impl LayoutView {
         let marks_hit_w = t.mm(30.0).min((prog_col.w - t.mm(23.5)).max(t.target));
         let marks_hit = Rect::new(prog_col.right() - marks_hit_w, progress_rect.y - t.target, marks_hit_w, t.target);
 
-        let (margins_hdr, reset_pill, reset_hit, margin_labels, show_unit, margins, two_label, two_hit, two_toggle) =
-            if show_margins {
-                let mhdr = Rect::new(controls.x, next_y, controls.w, margins_hdr_h);
-                let reset_w = t.mm(RESET_W_MM);
-                let rpill = Rect::new(mhdr.right() - reset_w, mhdr.y, reset_w, mhdr.h);
-                let rhit = rpill.at_least(t.target, t.target);
-                // The two-pages switch, between the heading and Reset.
-                let seg_x = mhdr.x + t.mm(MARGINS_HEADING_MM) + t.mm(2.0);
-                let (toggle_w, _) = Toggle::size(t);
-                let mut two_toggle = Toggle::new(layout.two_pages);
-                let toggle_r = rpill.x - t.mm(3.0);
-                two_toggle.place(toggle_r, mhdr.center().y, t);
-                let two_label = Rect::new(seg_x, mhdr.y, (toggle_r - toggle_w - t.mm(1.6) - seg_x).max(0), mhdr.h);
-                let two_hit = two_toggle.rect().at_least(t.target, t.target);
-                let gap3 = t.mm(if inner_w < t.mm(85.0) { 2.0 } else { 3.0 });
-                let lbl_y = mhdr.bottom() + margins_hdr_gap;
-                let stp_y = lbl_y + margin_lbl_h + margin_lbl_gap;
-                let mcols = Rect::new(controls.x, stp_y, controls.w, ctl_h).columns(3, gap3);
-                let cell_w = mcols[0].w;
-                let show_unit = cell_w >= t.mm(MARGIN_UNIT_MIN_MM);
-                let min_mid = t.mm(if show_unit { 12.0 } else { 7.0 });
-                let side_w = t.mm(10.0).min((cell_w - min_mid) / 2).max(t.target);
-                let labels = mcols.iter().map(|c| Rect::new(c.x, lbl_y, c.w, margin_lbl_h)).collect();
-                let steppers = mcols
-                    .into_iter()
-                    .map(|r| {
-                        let label = |text: &str| SideLabel { text: text.into(), style: t.heading };
-                        let mut stepper = Stepper::new(label("−"), label("+"), "");
-                        stepper.place(r, side_w);
-                        stepper
-                    })
-                    .collect();
-                (Some(mhdr), rpill, rhit, labels, show_unit, steppers, two_label, two_hit, two_toggle)
-            } else {
-                (
-                    None,
-                    Rect::default(),
-                    Rect::default(),
-                    Vec::new(),
-                    false,
-                    Vec::new(),
-                    Rect::default(),
-                    Rect::default(),
-                    Toggle::new(false),
-                )
-            };
-
-        let footer_row = if show_margins {
-            Rect::new(controls.x, controls.bottom() - footer_row_h, controls.w, footer_row_h)
-        } else {
-            Rect::default()
-        };
-        let mut footer_toggle = Toggle::new(layout.text_to_footer);
-        footer_toggle.place(footer_row.right(), footer_row.center().y, t);
-
         let spacing = typography.line_spacing as f32 / 100.0;
         let font_px = typography.font_px(t.dpi);
         let mut view = Self {
@@ -363,7 +199,6 @@ impl LayoutView {
             line_pitch: font_px as f32 * 1.2 * spacing,
             font_px,
             justify: typography.alignment != Alignment::Left,
-            top_bar,
             sketch,
             half,
             scale,
@@ -382,36 +217,12 @@ impl LayoutView {
             marks_press: Press::default(),
             marks,
             progress,
-            margins_hdr,
-            reset_pill,
-            reset_hit,
-            reset_press: Press::default(),
-            margin_labels,
-            show_unit,
-            margins,
-            show_two_pages: show_margins,
-            two_label,
-            two_hit,
-            two_toggle,
-            two_press: Press::default(),
-            footer_row,
-            footer_toggle,
-            footer_press: Press::default(),
             press: Press::default(),
             pressed: None,
             picker: None,
         };
         view.sync();
         view
-    }
-
-    fn can_reset(&self) -> bool {
-        !self.margins.is_empty() && self.layout.margins != Margins::default()
-    }
-
-    fn margin(&mut self, k: usize) -> &mut u32 {
-        let m = &mut self.layout.margins;
-        [&mut m.sides, &mut m.top, &mut m.bottom].into_iter().nth(k).expect("three margins")
     }
 
     fn bar(&mut self, k: usize) -> &mut Bar {
@@ -424,28 +235,7 @@ impl LayoutView {
         self.bars[1].on = self.layout.bottom.on;
         self.marks.on = self.layout.chapter_marks;
         self.marks.enabled = self.layout.progress != ProgressLine::Off;
-        self.two_toggle.on = self.layout.two_pages;
-        self.footer_toggle.on = self.layout.text_to_footer;
-        self.footer_toggle.enabled = self.layout.has_footer();
         self.progress.selected = line_index(self.layout.progress);
-        let show_unit = self.show_unit;
-        for k in 0..self.margins.len() {
-            let value = *self.margin(k);
-            let stepper = &mut self.margins[k];
-            stepper.value = if show_unit {
-                self.l10n.fmt("layout-margin-mm", &[("value", value.into())])
-            } else {
-                value.to_string()
-            };
-            stepper.can_less = value > MIN_MARGIN_MM;
-            stepper.can_more = value < MAX_MARGIN_MM;
-        }
-    }
-
-    fn step(&mut self, k: usize, step: Step) {
-        let m = self.margin(k);
-        *m = Margins::step(*m, step == Step::More);
-        self.sync();
     }
 
     /// Bars and the progress line are independent: a line whose bar is off
@@ -547,21 +337,11 @@ impl LayoutView {
     }
 
     #[allow(clippy::type_complexity)]
-    pub fn visual_state(
-        &self,
-    ) -> (Option<(usize, usize, Option<usize>)>, bool, Option<(usize, usize)>, bool, PageLayout, Vec<Option<Step>>)
-    {
-        (
-            self.picker.as_ref().map(|p| (p.bar, p.slot, p.menu.is_pressed())),
-            self.top_bar.as_ref().is_some_and(TopBar::is_pressed),
-            self.pressed,
-            self.can_reset() && self.reset_press.is_down(),
-            self.layout.clone(),
-            self.margins.iter().map(Stepper::pressed).collect(),
-        )
+    pub fn visual_state(&self) -> (Option<(usize, usize, Option<usize>)>, Option<(usize, usize)>, PageLayout) {
+        (self.picker.as_ref().map(|p| (p.bar, p.slot, p.menu.is_pressed())), self.pressed, self.layout.clone())
     }
 
-    pub fn on_gesture(&mut self, g: &Gesture, t: &Theme, data: &BarData) -> Option<LayoutEvent> {
+    pub fn on_gesture(&mut self, g: &Gesture, t: &Theme, data: &BarData) {
         if let Some(picker) = &mut self.picker {
             match picker.menu.on_gesture(g, t) {
                 Some(MenuEvent::Chosen(i)) => {
@@ -572,12 +352,7 @@ impl LayoutView {
                 Some(MenuEvent::Dismissed) => self.picker = None,
                 Some(MenuEvent::Switched(_) | MenuEvent::Paged) | None => {}
             }
-            return None;
-        }
-        if let Some(top_bar) = &mut self.top_bar
-            && top_bar.on_gesture(g)
-        {
-            return Some(LayoutEvent::Close);
+            return;
         }
         let slots = self.slot_rects(t.dpi);
         if let Gesture::Down(p) = *g {
@@ -593,7 +368,7 @@ impl LayoutView {
             if let Some(PressEvent::Tap | PressEvent::LongPressEnd) = event {
                 self.open_picker(bar, slot, rect.center(), t, data);
             }
-            return None;
+            return;
         }
         for k in 0..2 {
             if matches!(
@@ -617,66 +392,11 @@ impl LayoutView {
         if let Some(i) = self.progress.on_gesture(g) {
             self.set_line(LINES[i.min(2)]);
         }
-        if self.show_two_pages {
-            if matches!(self.two_press.on_gesture(g, self.two_hit), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
-                self.layout.two_pages = !self.layout.two_pages;
-                self.sync();
-            }
-        } else {
-            self.two_press = Press::default();
-        }
-        if !self.footer_row.is_empty() && self.footer_toggle.enabled {
-            if matches!(
-                self.footer_press.on_gesture(g, self.footer_row),
-                Some(PressEvent::Tap | PressEvent::LongPressEnd)
-            ) {
-                self.layout.text_to_footer = !self.layout.text_to_footer;
-                self.sync();
-            }
-        } else {
-            self.footer_press = Press::default();
-        }
-        if self.can_reset() {
-            if matches!(
-                self.reset_press.on_gesture(g, self.reset_hit),
-                Some(PressEvent::Tap | PressEvent::LongPressEnd)
-            ) {
-                self.layout.margins = Margins::default();
-                self.sync();
-            }
-        } else {
-            self.reset_press = Press::default();
-        }
-        for k in 0..self.margins.len() {
-            if let Some(step) = self.margins[k].on_gesture(g) {
-                self.step(k, step);
-            }
-        }
-        None
-    }
-
-    /// When a held stepper repeats next.
-    pub fn deadline(&self) -> Option<Instant> {
-        self.margins.iter().filter_map(Stepper::deadline).min()
-    }
-    /// Repeats held steppers; true when a value changed.
-    pub fn on_tick(&mut self, now: Instant) -> bool {
-        let mut changed = false;
-        for k in 0..self.margins.len() {
-            if let Some(step) = self.margins[k].on_tick(now) {
-                self.step(k, step);
-                changed = true;
-            }
-        }
-        changed
     }
 
     pub fn draw(&self, cx: &mut DrawCx, data: &BarData) {
         let t = cx.theme;
-        cx.fill(if self.top_bar.is_some() { self.screen } else { self.frame }, PAPER);
-        if let Some(top_bar) = &self.top_bar {
-            top_bar.draw(cx);
-        }
+        cx.fill(self.frame, PAPER);
         self.draw_sketch(cx, data);
 
         // Bars row: optional BARS heading (landscape), 2-up Top bar | Bottom bar.
@@ -719,51 +439,6 @@ impl LayoutView {
         );
         self.marks.draw(cx);
         self.progress.draw(cx);
-
-        // Margins block (full-screen only): MARGINS[(MM)], the two-pages switch
-        // and the Reset pill in the header, then the 3-col steppers.
-        if let Some(hdr) = self.margins_hdr {
-            let heading =
-                if self.show_unit { cx.l10n.t("layout-margins-cap") } else { cx.l10n.t("layout-margins-mm-cap") };
-            let reset_lbl = cx.l10n.t("layout-reset");
-            let label_r = Rect::new(hdr.x, hdr.y, (self.two_label.x - hdr.x - t.mm(2.0)).max(0), hdr.h);
-            cx.line(&heading, t.section, label_r, HAlign::Left);
-            if self.show_two_pages {
-                let two_lbl = cx.l10n.t("layout-two-pages");
-                let two_style =
-                    if cx.text.width(&two_lbl, t.small) <= self.two_label.w as f32 { t.small } else { t.caption };
-                cx.line(&two_lbl, two_style, self.two_label, HAlign::Right);
-                self.two_toggle.draw(cx);
-            }
-            let can_reset = self.can_reset();
-            let radius = self.reset_pill.h as f32 / 2.0;
-            let pressed = can_reset && self.reset_press.is_down();
-            let reset_style = t.caption.weight(Weight::SemiBold);
-            if pressed {
-                cx.canvas.fill_rounded_rect(self.reset_pill, radius, INK_FILL);
-                cx.hint(self.reset_pill, RefreshMode::Fast);
-                cx.line(&reset_lbl, reset_style.gray(PAPER), self.reset_pill, HAlign::Center);
-            } else if can_reset {
-                cx.canvas.fill_rounded_rect(self.reset_pill, radius, PAPER);
-                cx.canvas.stroke_rounded_rect(self.reset_pill, radius, t.border as f32, INK);
-                cx.line(&reset_lbl, reset_style.gray(INK), self.reset_pill, HAlign::Center);
-            } else {
-                cx.canvas.fill_rounded_rect(self.reset_pill, radius, PAPER);
-                cx.canvas.stroke_rounded_rect(self.reset_pill, radius, t.hairline as f32, LINE);
-                cx.line(&reset_lbl, reset_style.gray(INK3), self.reset_pill, HAlign::Center);
-            }
-            for (rect, label) in self.margin_labels.iter().zip(margin_labels(cx.l10n)) {
-                cx.line(label.as_ref(), t.small.gray(INK2), *rect, HAlign::Center);
-            }
-            self.margins.iter().for_each(|stepper| stepper.draw(cx));
-            let label = cx.l10n.t("layout-text-to-footer");
-            let row = self.footer_row;
-            let label_rect = Rect::new(row.x, row.y, (self.footer_toggle.rect().x - row.x - t.mm(1.6)).max(0), row.h);
-            let style = if cx.text.width(&label, t.body) <= label_rect.w as f32 { t.body } else { t.small };
-            let gray = if self.footer_toggle.enabled { INK } else { INK3 };
-            cx.line(&label, style.gray(gray), label_rect, HAlign::Left);
-            self.footer_toggle.draw(cx);
-        }
 
         if let Some(picker) = &self.picker {
             if let Some(&(_, _, rect)) = self.slot_rects(t.dpi).iter().find(|s| (s.0, s.1) == (picker.bar, picker.slot))
@@ -915,12 +590,6 @@ impl LayoutView {
         let i = BarItem::ALL.iter().position(|&b| b == item).unwrap() + 1;
         self.picker.as_ref().expect("a picker is open").menu.item_rects(t)[i]
     }
-    pub(crate) fn margin_more(&self, k: usize) -> Rect {
-        self.margins[k].parts().2
-    }
-    pub(crate) fn reset_rect(&self) -> Rect {
-        self.reset_pill
-    }
 }
 
 /// The slot picker on the bottom bar's centre: each item's name fits its
@@ -935,7 +604,14 @@ pub(super) fn fit_samples(
     use crate::ui::fit::Parts;
     let toc = sample_toc();
     let data = sample_data(&toc, l10n);
-    let mut view = LayoutView::new(t, screen, &PageLayout::default(), &Typography::default(), l10n);
+    let mut view = LayoutView::new(
+        t,
+        screen,
+        crate::screens::setup::body_rect(t, screen),
+        &PageLayout::default(),
+        &Typography::default(),
+        l10n,
+    );
     let (_, _, centre) = view.slot_rects(t.dpi).into_iter().find(|s| (s.0, s.1) == (1, 1)).unwrap();
     view.open_picker(1, 1, centre.center(), t, &data);
     let menu = &view.picker.as_ref().unwrap().menu;
@@ -958,6 +634,7 @@ fn line_index(line: ProgressLine) -> usize {
 mod tests {
     use super::*;
     use crate::document::{Position, TocEntry};
+    use crate::page_layout::MIN_MARGIN_MM;
 
     fn data(toc: &[TocEntry]) -> BarData<'_> {
         BarData {
@@ -970,11 +647,11 @@ mod tests {
             ..BarData::default()
         }
     }
-    fn tap(view: &mut LayoutView, p: Point, t: &Theme, data: &BarData) -> Option<LayoutEvent> {
+    fn tap(view: &mut LayoutView, p: Point, t: &Theme, data: &BarData) {
         view.on_gesture(&Gesture::Down(p), t, data);
-        view.on_gesture(&Gesture::Tap(p), t, data)
+        view.on_gesture(&Gesture::Tap(p), t, data);
     }
-    /// The Page layout screen and setup's embedded editor on each screen.
+    /// The editor in setup's page on each screen.
     fn views() -> Vec<(Theme, LayoutView)> {
         [
             (1272, 1696, 300),
@@ -986,25 +663,16 @@ mod tests {
             (2480, 1860, 300),
         ]
         .into_iter()
-        .flat_map(|(w, h, dpi)| {
-            let screen = Rect::new(0, 0, w, h);
+        .map(|(w, h, dpi)| {
             let t = Theme::for_dpi(dpi);
-            let full = like(None, &t, screen, &PageLayout::default());
-            let embedded = like(Some(&full), &t, screen, &PageLayout::default());
-            [(t.clone(), full), (t, embedded)]
+            let view = with(&t, Rect::new(0, 0, w, h), &PageLayout::default());
+            (t, view)
         })
         .collect()
     }
-    /// A full view, or with `embedded_like` an embedded one in setup's body.
-    fn like(embedded_like: Option<&LayoutView>, t: &Theme, screen: Rect, layout: &PageLayout) -> LayoutView {
-        let l10n = L10n::default();
-        match embedded_like {
-            None => LayoutView::new(t, screen, layout, &Typography::default(), l10n),
-            Some(_) => {
-                let body = crate::screens::setup::body_rect(t, screen);
-                LayoutView::embedded(t, screen, body, layout, &Typography::default(), l10n)
-            }
-        }
+    fn with(t: &Theme, screen: Rect, layout: &PageLayout) -> LayoutView {
+        let body = crate::screens::setup::body_rect(t, screen);
+        LayoutView::new(t, screen, body, layout, &Typography::default(), L10n::default())
     }
 
     #[test]
@@ -1038,33 +706,6 @@ mod tests {
                 "{size:?}: progress {segment}"
             );
             assert!(view.progress.rect().right() <= view.controls.right());
-            // The two-pages switch shows exactly with the margins: never embedded.
-            assert_eq!(view.show_two_pages, view.margins_hdr.is_some(), "{size:?}");
-            // Margins (full-screen only): 3-col steppers and Reset pill.
-            if let Some(hdr) = view.margins_hdr {
-                let avail = view.two_label.x - hdr.x - t.mm(2.0);
-                for lang in crate::i18n::locales() {
-                    let heading =
-                        if view.show_unit { lang.t("layout-margins-cap") } else { lang.t("layout-margins-mm-cap") };
-                    assert!(text.width(&heading, t.section) <= avail as f32, "{size:?}: {heading} cut short");
-                    // Two-pages label, at its smallest style.
-                    let two_lbl = lang.t("layout-two-pages");
-                    assert!(
-                        text.width(&two_lbl, t.caption) <= view.two_label.w as f32,
-                        "{size:?}: {two_lbl} cut short ({})",
-                        view.two_label.w
-                    );
-                }
-                let reset_w = text.width(&l10n.t("layout-reset"), t.caption.weight(Weight::SemiBold));
-                assert!(reset_w + t.mm(3.0) as f32 <= view.reset_pill.w as f32, "{size:?}: Reset pill too narrow");
-                let sample_val =
-                    if view.show_unit { l10n.fmt("layout-margin-mm", &[("value", 20.into())]) } else { "20".into() };
-                for stepper in &view.margins {
-                    let (less, value, more) = stepper.parts();
-                    assert!(less.w >= t.target && more.w >= t.target, "{size:?}: stepper sides {less:?} {more:?}");
-                    assert!(text.width(&sample_val, t.button) <= value.w as f32, "{size:?}: value {value:?}");
-                }
-            }
         }
     }
 
@@ -1088,36 +729,17 @@ mod tests {
             assert!(view.marks_hit.intersect(&view.progress.rect()).is_none(), "{size:?}: marks hits progress");
             assert!(view.marks_hit.intersect(&view.bars_row).is_none(), "{size:?}: marks hits bars");
             assert!(view.marks_hit.intersect(&view.sketch).is_none(), "{size:?}: marks hits sketch");
-            if view.margins_hdr.is_some() {
-                assert!(view.reset_hit.h >= t.target && view.reset_hit.w >= t.target, "{size:?}: reset hit");
-                assert!(view.reset_hit.intersect(&view.progress.rect()).is_none(), "{size:?}: reset hits progress");
-                for stepper in &view.margins {
-                    assert!(view.reset_hit.intersect(&stepper.rect()).is_none(), "{size:?}: reset hits stepper");
-                }
-                // The footer row: a full touch target below the steppers.
-                assert!(view.footer_row.h >= t.target, "{size:?}: footer row");
-                assert!(view.margins.iter().all(|s| s.rect().bottom() <= view.footer_row.y), "{size:?}: footer row");
-                // The two-pages switch in the header: a full touch target clear
-                // of its neighbours.
-                assert!(view.two_hit.h >= t.target && view.two_hit.w >= t.target, "{size:?}: two-pages hit");
-                assert!(view.two_hit.intersect(&view.progress.rect()).is_none(), "{size:?}: two-pages hits progress");
-                assert!(view.two_hit.intersect(&view.reset_hit).is_none(), "{size:?}: two-pages hits Reset");
-                for stepper in &view.margins {
-                    assert!(view.two_hit.intersect(&stepper.rect()).is_none(), "{size:?}: two-pages hits stepper");
-                }
-            }
             let [top, bottom] = view.pieces();
             assert!(view.caption.y >= top.bottom() && view.caption.bottom() <= bottom.y, "{size:?}");
             // At any margin each half holds its bar and line, and a larger
             // margin draws the bar further in.
-            let embedded = view.top_bar.is_none().then_some(&view);
             let mut inward: Vec<[i32; 2]> = Vec::new();
             for margin in MIN_MARGIN_MM..=MAX_MARGIN_MM {
                 let mut layout = PageLayout::default();
                 layout.top.on = true;
                 layout.progress = ProgressLine::Top;
                 (layout.margins.top, layout.margins.bottom) = (margin, margin);
-                let view = like(embedded, &t, screen, &layout);
+                let view = with(&t, screen, &layout);
                 let [top, bottom] = view.pieces();
                 let bars = view.sketch_bars(t.dpi);
                 let line = view.map(view.sketch_geometry(t.dpi).progress_line.unwrap());
@@ -1138,10 +760,9 @@ mod tests {
             // Slot taps are full targets and stay off the top bar and the controls.
             let mut layout = PageLayout::default();
             layout.top.on = true;
-            let embedded = view.top_bar.is_none().then_some(&view);
-            let view = like(embedded, &t, screen, &layout);
-            // Embedded, a slot may reach into the gap under setup's top bar.
-            let top_limit = if embedded.is_some() { screen.y + t.top_bar } else { frame.y };
+            let view = with(&t, screen, &layout);
+            // A slot may reach into the gap under setup's top bar.
+            let top_limit = screen.y + t.top_bar;
             let slots = view.slot_rects(t.dpi);
             assert_eq!(slots.len(), 6);
             for (_, _, r) in &slots {
@@ -1180,7 +801,7 @@ mod tests {
         for (t, mut view) in views() {
             // The bottom bar's centre slot.
             let (_, _, centre) = view.slot_rects(t.dpi).into_iter().find(|s| (s.0, s.1) == (1, 1)).unwrap();
-            assert!(tap(&mut view, centre.center(), &t, &data).is_none());
+            tap(&mut view, centre.center(), &t, &data);
             let picker = view.picker.as_ref().expect("a tap opens the picker");
             assert_eq!(picker.menu.items.len(), BarItem::ALL.len() + 1);
             assert_eq!(picker.menu.items[0].1, "Nothing");
@@ -1227,64 +848,9 @@ mod tests {
     }
 
     #[test]
-    fn steppers_toggles_and_the_line_edit_the_copy() {
+    fn toggles_and_the_line_edit_the_copy() {
         let (t, mut view) = views().remove(0);
         let d = data(&[]);
-        assert!(!view.can_reset(), "Reset is disabled at default margins");
-        let less = |v: &LayoutView, k: usize| {
-            let r = v.margins[k].rect();
-            Point::new(r.x + t.mm(3.0), r.center().y)
-        };
-        let more = |v: &LayoutView, k: usize| {
-            let r = v.margins[k].rect();
-            Point::new(r.right() - t.mm(3.0), r.center().y)
-        };
-        let p = more(&view, 0);
-        tap(&mut view, p, &t, &d);
-        let p = more(&view, 1);
-        tap(&mut view, p, &t, &d);
-        let p = more(&view, 2);
-        tap(&mut view, p, &t, &d);
-        assert_eq!((view.layout.margins.sides, view.layout.margins.top, view.layout.margins.bottom), (4, 3, 3));
-        assert_eq!(view.margins[0].value, if view.show_unit { "4 mm" } else { "4" });
-        assert!(view.can_reset());
-        // The two-pages switch flips on its touch rect, like Chapter marks.
-        let two_pt = view.two_hit.center();
-        tap(&mut view, two_pt, &t, &d);
-        assert!(view.layout.two_pages && view.two_toggle.on);
-        // Pressing Reset updates visual_state and tapping restores the default
-        // margins; the two-pages switch stays as it was.
-        let reset_pt = view.reset_hit.center();
-        let before = view.visual_state();
-        view.on_gesture(&Gesture::Down(reset_pt), &t, &d);
-        assert_ne!(view.visual_state(), before);
-        view.on_gesture(&Gesture::Tap(reset_pt), &t, &d);
-        assert_eq!(view.layout.margins, Margins::default());
-        assert!(view.layout.two_pages && view.two_toggle.on, "Reset is for the margins only");
-        assert!(!view.can_reset(), "Reset disables once back at defaults");
-        tap(&mut view, two_pt, &t, &d);
-        assert!(!view.layout.two_pages && !view.two_toggle.on);
-        // The footer switch flips anywhere on its row, and only with a footer.
-        let footer_pt = Point::new(view.footer_row.x + t.mm(2.0), view.footer_row.center().y);
-        tap(&mut view, footer_pt, &t, &d);
-        assert!(view.layout.text_to_footer && view.footer_toggle.on);
-        let (bar_on, line) = (view.layout.bottom.on, view.layout.progress);
-        view.set_bar(1, false);
-        assert!(view.footer_toggle.enabled, "the progress line alone is a footer");
-        view.set_line(ProgressLine::Off);
-        tap(&mut view, footer_pt, &t, &d);
-        assert!(view.layout.text_to_footer && !view.footer_toggle.enabled);
-        view.set_bar(1, bar_on);
-        view.set_line(line);
-        tap(&mut view, footer_pt, &t, &d);
-        assert!(!view.layout.text_to_footer && !view.footer_toggle.on);
-        // Limits hold, and the stepper side greys out there.
-        for _ in 0..30 {
-            let p = less(&view, 1);
-            tap(&mut view, p, &t, &d);
-        }
-        assert_eq!(view.layout.margins.top, MIN_MARGIN_MM);
-        assert!(!view.margins[1].can_less);
         // The line and the bars are independent: a line on a bar that is off
         // stays, with no slots of its own.
         let seg = view.progress.rect().columns(3, 0);
@@ -1307,25 +873,6 @@ mod tests {
         assert!(!view.marks.enabled);
         tap(&mut view, marks, &t, &d);
         assert!(!view.layout.chapter_marks, "Chapter marks ignores taps when Progress line is Off");
-        // The back arrow closes.
-        let back = Point::new(t.margin + t.target / 2 - t.mm(2.0), view.top_bar.as_ref().unwrap().rect().center().y);
-        assert!(matches!(tap(&mut view, back, &t, &d), Some(LayoutEvent::Close)));
-    }
-
-    #[test]
-    fn holding_a_stepper_repeats() {
-        let (t, mut view) = views().remove(0);
-        let d = data(&[]);
-        let r = view.margins[0].rect();
-        let p = Point::new(r.right() - t.mm(3.0), r.center().y);
-        view.on_gesture(&Gesture::Down(p), &t, &d);
-        view.on_gesture(&Gesture::LongPress(p), &t, &d);
-        assert_eq!(view.layout.margins.sides, 4);
-        let at = view.deadline().expect("repeating");
-        assert!(view.on_tick(at));
-        assert_eq!(view.layout.margins.sides, 5);
-        view.on_gesture(&Gesture::End(p), &t, &d);
-        assert!(view.deadline().is_none());
     }
 
     #[test]
@@ -1334,7 +881,8 @@ mod tests {
         let on = PageLayout { two_pages: true, ..PageLayout::default() };
         let landscape = Rect::new(0, 0, 1696, 1272);
         let view = |screen: Rect, layout: &PageLayout, typography: &Typography| {
-            LayoutView::new(&t, screen, layout, typography, L10n::default())
+            let body = crate::screens::setup::body_rect(&t, screen);
+            LayoutView::new(&t, screen, body, layout, typography, L10n::default())
         };
         // Landscape, switch on: two columns at the side margins, split by the gutter.
         let v = view(landscape, &on, &Typography::default());

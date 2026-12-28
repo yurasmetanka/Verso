@@ -48,6 +48,14 @@ impl Bench {
         this
     }
 
+    /// The frame with `page`, which a test made.
+    pub(super) fn of_page(store: &Store, page: impl Page + 'static) -> Self {
+        let mut this = Self::new(store, PageId::Reading);
+        this.frame = SettingsFrame::of_page(&this.t, this.screen, env(store), Box::new(page));
+        this.draw();
+        this
+    }
+
     fn searching(store: &Store, query: &str) -> Self {
         let mut this = Self::new(store, PageId::Reading);
         this.frame = SettingsFrame::searching(&this.t, this.screen, env(store), PageId::Reading, query, None);
@@ -328,7 +336,8 @@ fn settings_screens_turn_with_the_screen() {
         search(None),
         search(Some(PageId::Refresh)),
         SettingsScreen::Catalog("cat-1".into()),
-        SettingsScreen::CatalogPreset("cat-1".into()),
+        SettingsScreen::CatalogKind(Some("cat-1".into())),
+        SettingsScreen::CatalogKind(None),
     ];
     stack.extend(PageId::ALL.map(SettingsScreen::Page));
     let screens = rebuild(&stack, &t, screen, &env);
@@ -345,7 +354,7 @@ fn settings_screens_turn_with_the_screen() {
     assert_eq!(simulator_stack("settings"), pages(&[Reading]));
     assert_eq!(simulator_stack("settings/dark-mode"), pages(&[DarkMode]));
     assert_eq!(simulator_stack("settings/text-shaping"), pages(&[Shaping]));
-    assert_eq!(simulator_stack("settings/text"), pages(&[Reading, Text]));
+    assert_eq!(simulator_stack("settings/text"), pages(&[Text]));
     assert_eq!(simulator_stack("settings/sleep-picture"), pages(&[Screen, SleepScreen, SleepOptions, SleepPicture]));
     let search = SettingsScreen::Search { query: String::new(), tab: Reading, panel: None };
     assert_eq!(simulator_stack("settings/search"), Some(vec![search]));
@@ -462,7 +471,22 @@ fn every_page_and_panel_fits_every_screen() {
     std::fs::write(store.dictionary_preferences(), sets).unwrap();
     let dictionary = SettingsScreen::Dictionary { set: "default".into(), dictionary: "Oxford.ifo".into() };
     let folder = SettingsScreen::DictionaryFolder("verso".into());
-    let of_one = [SettingsScreen::DictionarySet("x".into()), dictionary, folder];
+    let catalog = crate::store::Catalog {
+        id: "home".into(),
+        name: "Home server".into(),
+        url: "http://192.168.100.200:8083/opds".into(),
+        username: "reader".into(),
+        password: "test-only".into(),
+        preset: "calibre".into(),
+    };
+    store.update_catalogs(|catalogs| catalogs.push(catalog)).unwrap();
+    let of_one = [
+        SettingsScreen::DictionarySet("x".into()),
+        dictionary,
+        folder,
+        SettingsScreen::Catalog("home".into()),
+        SettingsScreen::CatalogKind(None),
+    ];
     let pages = PageId::ALL.into_iter().filter(|id| id.in_frame()).map(SettingsScreen::from).chain(of_one);
     let pages: Vec<_> = pages.collect();
     let mut errors = Vec::new();
@@ -533,7 +557,6 @@ fn every_old_page_fits_every_screen() {
         for (w, h, dpi) in SCREENS {
             let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
             let env = env(&store);
-            errors.extend(fit(&t, screen, &store, transfer::TransferPage::new(env.clone())));
             let mut status = store.updates().status();
             let go_back = Some(("0.2.0".parse().unwrap(), "0.1.0".parse().unwrap()));
             for available in [Some(offer()), None] {
@@ -684,7 +707,6 @@ fn back_on_pickers_shows_pressed_and_pops_on_lift() {
 
     let mut pickers: Vec<(&str, Box<dyn Screen>)> = vec![
         ("SleepPicture", Box::new(sleep::SleepPictureScreen::new(&t, screen, env.clone()))),
-        ("CatalogPreset", Box::new(catalogs::CatalogPresetScreen::new(&t, screen, env.clone(), String::new()))),
         (
             "CatalogFolder",
             Box::new(catalogs::CatalogFolderScreen::new(PageId::CatalogFolder, &t, screen, store.clone(), None)),

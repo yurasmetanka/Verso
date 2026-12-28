@@ -786,7 +786,8 @@ impl Reader {
     /// does nothing for a PDF or comic. `from_menu`: Back returns to the menu.
     pub(super) fn open_layout(&mut self, from_menu: bool, t: &Theme, l10n: crate::i18n::L10n) {
         let (side, fixed) = (self.last_side(), self.pdf.is_some());
-        let panel = LayoutPanel::new(t, self.screen, side, fixed, from_menu, &self.settings.page_layout, l10n);
+        let way = if from_menu { Way::Menu } else { Way::Page };
+        let panel = LayoutPanel::new(t, self.screen, side, fixed, way, &self.settings.page_layout, l10n);
         self.overlay = Overlay::Layout(Box::new(panel));
     }
     /// True while a book is opening within the brief grace period before

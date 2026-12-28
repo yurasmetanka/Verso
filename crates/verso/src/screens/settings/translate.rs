@@ -4,14 +4,14 @@
 use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::online::translate::{deepl_tier, parse_deepl_key};
-use crate::screens::transfer::TransferScreen;
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, TranslateProvider};
 use crate::ui::widgets::ButtonKind;
 
 use super::input_panel::InputPanel;
-use super::model::{Page, Row, RowEvent, RowId, Section};
+use super::model::{Next, Page, Row, RowEvent, RowId, Section};
 use super::overlay::{Answer, Overlay};
+use super::transfer::TransferPage;
 use super::{Env, PageId};
 
 /// The longest key the field takes.
@@ -44,11 +44,12 @@ fn note(settings: &Settings, l10n: L10n) -> String {
 pub(super) struct TranslatePage {
     env: Env,
     over: Overlay,
+    next: Option<Next>,
 }
 
 impl TranslatePage {
     pub(super) fn new(env: Env) -> Self {
-        Self { env, over: Overlay::default() }
+        Self { env, over: Overlay::default(), next: None }
     }
 
     /// Saves a typed key and switches to DeepL; a key that isn't one stays
@@ -128,12 +129,15 @@ impl Page for TranslatePage {
                 }
             }
             ("send_key", _) => {
-                let screen = TransferScreen::new(cx.theme, cx.screen, store.clone(), self.env.waker.clone());
-                return Action::Push(Box::new(screen));
+                self.next = Some(Next::Page(Box::new(TransferPage::new(self.env.clone(), true))));
             }
             _ => {}
         }
         Action::None
+    }
+
+    fn next(&mut self) -> Option<Next> {
+        self.next.take()
     }
 
     fn over(&self) -> Option<&Overlay> {

@@ -79,7 +79,12 @@ impl Device {
             device(store.root(), store.wifi())
         }
         #[cfg(not(any(feature = "kindle", feature = "kobo")))]
-        simulator(store.root(), &std::env::var("VERSO_SIM_TRANSFER").unwrap_or_default())
+        {
+            // Tests that serve bring their own (`fake::device`); a page they
+            // only pass through opens no port.
+            let options = if cfg!(test) { Ok("phase=idle".into()) } else { std::env::var("VERSO_SIM_TRANSFER") };
+            simulator(store.root(), &options.unwrap_or_default())
+        }
     }
 }
 
@@ -199,12 +204,17 @@ mod sim {
 /// What a few minutes of use look like, for captures.
 #[cfg(not(any(feature = "kindle", feature = "kobo")))]
 fn sample_activity() -> Vec<Activity> {
-    let received = |name: &str, folder: &str| Activity::Received { name: name.into(), folder: folder.into() };
+    let received = |name: &str, folder: &str, size| Activity::Received {
+        name: name.into(),
+        folder: folder.into(),
+        format: Some("EPUB"),
+        size,
+    };
     vec![
-        Activity::Receiving { name: "The Idiot".into() },
-        received("Anna Karenina", "Russian"),
+        Activity::Receiving { name: "The Idiot".into(), percent: 40 },
+        received("Anna Karenina", "", 1_200_000),
         Activity::Dictionary { name: "Ozhegov".into() },
-        received("Middlemarch", "Literature"),
+        received("Middlemarch", "Literature", 2_400_000),
         Activity::Deleted { name: "Old Book".into() },
     ]
 }

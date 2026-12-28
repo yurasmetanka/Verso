@@ -55,7 +55,7 @@ pub use status_bar::StatusBar;
 pub use stepper::{SideLabel, Step, Stepper};
 pub use tile::{Tile, first_fitting};
 pub use toast::Toast;
-pub use toggle::{Toggle, ToggleCell};
+pub use toggle::Toggle;
 pub use top_bar::TopBar;
 
 pub use keyboard::{Keyboard, KeyboardLayout, KeyboardState, fix_keyboard_layouts, with_layout};

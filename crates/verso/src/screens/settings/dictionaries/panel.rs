@@ -195,9 +195,8 @@ impl Page for DictionaryPanel {
             }
             ("delete", _) => self.ask_delete(cx),
             ("forget", _) => {
-                if self.shelf.borrow_mut().edit(Edit::Forget { set, dictionary }, cx) {
-                    self.next = Some(Next::Back);
-                }
+                let forgotten = self.shelf.borrow_mut().edit(Edit::Forget { set, dictionary }, cx);
+                self.next = forgotten.then_some(Next::Back);
             }
             _ => {}
         }

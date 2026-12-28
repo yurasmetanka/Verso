@@ -62,11 +62,13 @@ pub fn loose_text(books: usize, l10n: L10n) -> String {
 
 /// A row.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Listed {
-    path: PathBuf,
+pub struct Listed {
+    pub path: PathBuf,
     /// None until counted.
-    books: Option<usize>,
-    koreader_home: bool,
+    pub books: Option<usize>,
+    pub koreader_home: bool,
+    /// Chosen, and not there.
+    pub missing: bool,
 }
 
 pub struct FolderChoice {
@@ -154,7 +156,9 @@ impl FolderChoice {
         // again if it is found.
         self.rows.retain(|r| !sources.fixed.iter().any(|f| f != &r.path && f.starts_with(&r.path)));
         for path in &sources.fixed {
-            self.merge(Folder { path: path.clone(), books: 0, koreader_home: false, discovered: false }, false);
+            let folder =
+                Folder { path: path.clone(), books: 0, koreader_home: false, discovered: false, missing: false };
+            self.merge(folder, false);
         }
         self.discovery = Some(Discovery::start(sources, self.waker.clone()));
         self.refresh(t);
@@ -171,6 +175,7 @@ impl FolderChoice {
             if counted {
                 row.books = Some(folder.books);
                 row.koreader_home |= folder.koreader_home;
+                row.missing = folder.missing;
             }
         } else if !self.rows.iter().any(|r| path.starts_with(&r.path)) {
             if !folder.discovered {
@@ -178,7 +183,12 @@ impl FolderChoice {
                 self.rows.retain(|r| !r.path.starts_with(&path) || chosen.contains(&r.path));
             }
             let books = counted.then_some(folder.books);
-            self.rows.push(Listed { path: path.clone(), books, koreader_home: folder.koreader_home });
+            self.rows.push(Listed {
+                path: path.clone(),
+                books,
+                koreader_home: folder.koreader_home,
+                missing: folder.missing,
+            });
         } else {
             return;
         }
@@ -196,7 +206,11 @@ impl FolderChoice {
         }
     }
 
-    fn ticked(&self, path: &Path) -> bool {
+    pub fn rows(&self) -> &[Listed] {
+        &self.rows
+    }
+
+    pub fn ticked(&self, path: &Path) -> bool {
         self.folders.iter().any(|f| path.starts_with(f))
     }
 
@@ -253,7 +267,7 @@ impl FolderChoice {
 
     /// The line under the rows: what the walk is doing, books it can't
     /// show, or why there is nothing to choose.
-    fn status_text(&self) -> Option<String> {
+    pub fn status_text(&self) -> Option<String> {
         let root_chosen = self.root.as_ref().is_some_and(|root| self.ticked(root));
         if Store::library_folders_overridden() {
             Some(self.l10n.t("folder-overridden").into_owned())
@@ -275,11 +289,6 @@ impl FolderChoice {
         Rect { y: self.area.y + shown * t.row2 + t.mm(3.0), ..self.status }
     }
 
-    /// The bottom of what is drawn: the status line, or the last row.
-    pub fn bottom(&self, t: &Theme) -> i32 {
-        if self.status_text().is_some() { self.status_rect(t).bottom() } else { self.status_rect(t).y - t.mm(3.0) }
-    }
-
     /// Saves the ticked folders if they changed.
     pub fn save(&mut self, cx: &mut EventCx) {
         if !std::mem::take(&mut self.unsaved) || Store::library_folders_overridden() {
@@ -292,7 +301,8 @@ impl FolderChoice {
         }
     }
 
-    fn toggle(&mut self, i: usize, cx: &mut EventCx) {
+    /// Switches row `i`.
+    pub fn toggle(&mut self, i: usize, cx: &mut EventCx) {
         let path = self.rows[i].path.clone();
         let folders = if let Some(outer) = self.folders.iter().find(|f| **f != path && path.starts_with(f)).cloned() {
             // Ticked as part of a wider chosen folder: narrow that one to
@@ -386,16 +396,6 @@ impl FolderChoice {
         let Some(page) = self.pager.on_key(key) else { return false };
         self.list.page = page;
         true
-    }
-
-    #[cfg(test)]
-    pub fn row_rect(&self, i: usize) -> Rect {
-        self.list.row_rect(i)
-    }
-
-    #[cfg(test)]
-    pub fn pager(&self) -> &Pager {
-        &self.pager
     }
 
     pub fn draw(&mut self, cx: &mut DrawCx) {

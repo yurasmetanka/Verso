@@ -282,9 +282,8 @@ impl Page for SetPage {
                 }
             }
             (Asking::Delete, Answer::Yes) => {
-                if self.shelf.borrow_mut().edit(Edit::Delete { set }, cx) {
-                    self.next = Some(Next::Back);
-                }
+                let deleted = self.shelf.borrow_mut().edit(Edit::Delete { set }, cx);
+                self.next = deleted.then_some(Next::Back);
             }
             _ => {}
         }

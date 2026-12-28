@@ -4,7 +4,6 @@
 
 pub mod book_page;
 pub mod books;
-pub mod calibre;
 pub mod catalog;
 pub mod contents;
 pub mod developer;
@@ -30,9 +29,8 @@ pub mod settings;
 pub mod setup;
 pub mod stats;
 pub mod styled_sheet;
-pub mod text_sheet;
+pub mod text_choices;
 pub mod top_drawer;
-pub mod transfer;
 pub mod untested;
 pub mod update;
 
@@ -269,6 +267,12 @@ pub trait Screen {
     /// never waited on: `None` where no index is held yet, so the caller
     /// falls back to the library folders alone.
     fn library_snapshot(&self) -> Option<std::sync::Arc<crate::library::LibraryIndex>> {
+        None
+    }
+
+    /// The book thread, and the book open in it, for a screen opened over
+    /// this one that shows a page (Settings' Text and Layout).
+    fn book_thread(&self) -> Option<crate::document::thread::BookThread> {
         None
     }
 

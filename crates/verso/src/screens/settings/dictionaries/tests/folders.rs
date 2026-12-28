@@ -162,7 +162,7 @@ fn failed_saves_say_so_and_keep_what_is_on_disk() {
     let other = f.root.join("other");
     std::fs::create_dir_all(&other).unwrap();
     assert_eq!(places.target().add(&other, L10n::default()), Err(error.into()));
-    assert_eq!(f.on_disk(), [kept.clone()]);
+    assert_eq!(f.on_disk(), std::slice::from_ref(&kept));
     assert_eq!(places.keys(), ["verso".to_owned(), "downloads".into(), kept.to_string_lossy().into_owned()]);
 }
 

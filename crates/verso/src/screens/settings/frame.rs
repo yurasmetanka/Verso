@@ -839,6 +839,10 @@ impl Screen for SettingsFrame {
     }
 
     fn relayout_state(&self, state: &mut RelayoutState) {
+        // Setup comes back, without what was opened over it.
+        if self.only_back {
+            return;
+        }
         let panel = self.panel.as_ref().map(|panel| panel.page.id());
         state.settings.push(match &self.view {
             View::Page(page) => self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen(),
@@ -867,8 +871,15 @@ impl Screen for SettingsFrame {
 
         self.status.time = nav::clock(&self.env.store);
         self.clock_due = Some(nav::next_minute(Instant::now()));
-        self.status.draw(cx);
         let fills = self.fills();
+        // It draws the whole screen, and the bars go over it.
+        if let View::Page(page) = &mut self.view
+            && fills == Some(Fill::All)
+            && !page.covers_bar()
+        {
+            page.draw_fill(cx);
+        }
+        self.status.draw(cx);
         if fills != Some(Fill::All) {
             self.header.draw(cx);
         }
@@ -884,7 +895,7 @@ impl Screen for SettingsFrame {
             covered = page.covers_bar();
             if fills.is_none() {
                 customs.into_iter().for_each(|(id, rect)| page.draw_custom(id, rect, cx));
-            } else if !covered {
+            } else if !covered && fills == Some(Fill::BelowTitle) {
                 page.draw_fill(cx);
             }
         }
@@ -1116,6 +1127,12 @@ impl SettingsFrame {
     /// The frame with `at` showing.
     pub(super) fn at(t: &Theme, screen: Rect, env: Env, at: impl Into<SettingsScreen>) -> Self {
         Self::new(t, screen, env, &at.into()).expect("a page of the frame")
+    }
+
+    /// The frame with `page`, which a test made.
+    pub(super) fn of_page(t: &Theme, screen: Rect, env: Env, page: Box<dyn Page>) -> Self {
+        let tab = page.id().tab();
+        Self::with_view(t, screen, env, tab, View::Page(page))
     }
 
     pub(super) fn find_button(&self, t: &Theme) -> Rect {

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::screens::book_page::Place;
-use crate::screens::text_sheet::Setting;
+use crate::screens::text_choices::Setting;
 use crate::store::TapZones;
 use crate::ui::widgets::side_panel::SidePanel;
 

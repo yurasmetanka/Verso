@@ -7,7 +7,7 @@ highlight grows to the phrase). Uses lookup.epub; run `cargo build` first.
     scripts/capture-lookup.py
 
 Then Aa on the English card, with the text at Automatic and after three steps
-up, and the same setting in Dictionaries → Lookup card.
+up, and the same setting in Dictionaries → The small card.
 
 Writes screenshots/lookup/{page,chinese,english,size,size-larger,
 size-settings}.png on the PW6. The presses are at 中 and at "in" of the fixture's page in the default text
@@ -38,10 +38,12 @@ lookup = [*screen.open_book(), *screen.long_press(785, 372), '--settle']
 aa = screen.tap(screen.w - mm(25.5), card_y + mm(6))
 larger = screen.tap(mm(5) + (screen.w - mm(11.5)) * 3 / 5 - mm(6), screen.h - mm(6.8))
 manage = screen.long_press(screen.w / 2, card_y + mm(24.2))
-back, card_row = screen.tap(mm(7), mm(6.5)), screen.tap(screen.w / 2, mm(83.5))
+# The Dictionaries page over it: two dictionaries, Get more and Translate with
+# are above The small card.
+card_row = sim.tap(sim.settings_row(screen.size, screen.dpi, ['row', 'row', 'note', 'heading', 'row']))
 for name, steps in (
     ('size', [*lookup, *aa]),
     ('size-larger', [*lookup, *aa, *larger * 3]),
-    ('size-settings', [*lookup, *manage, '--settle', *back, *card_row]),
+    ('size-settings', [*lookup, *manage, '--settle', *card_row]),
 ):
     sim.run(out / f'{name}.png', [*steps, '--settle'], data, library, device='pw6')

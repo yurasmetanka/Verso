@@ -277,7 +277,9 @@ impl Search {
         let at = match self.live.iter().position(|page| page.id() == id) {
             Some(at) => at,
             None => {
-                self.live.push(id.frame_page(t, screen, env, true)?);
+                // Its server runs only while the page itself shows.
+                let opened = id != PageId::Transfer;
+                self.live.push(id.frame_page(t, screen, env, opened)?);
                 self.live.len() - 1
             }
         };
@@ -329,6 +331,7 @@ impl Search {
                     grip: false,
                     split: false,
                     indent: false,
+                    still: false,
                     end: End::Arrow,
                     opens: (row.is_none() || page.shape() == Shape::Panel).then_some(page),
                 },

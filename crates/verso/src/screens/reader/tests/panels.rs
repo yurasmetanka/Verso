@@ -3,7 +3,7 @@
 use super::*;
 use crate::geom::Point;
 use crate::screens::reader::panels::{layout, text, view};
-use crate::screens::text_sheet::Setting;
+use crate::screens::text_choices::Setting;
 
 /// The page with a gray square under each panel, so what is drawn over it shows.
 fn inked_page(generation: u64, number: usize) -> Arc<Page> {

@@ -1,8 +1,18 @@
-//! The text's numbers and choices, whoever shows them, and the Text sheet's
-//! stepped number control.
+//! What can be chosen for the text, for whoever shows it: the numbers with
+//! their ranges (`Setting`), the paragraph choices, and the fonts to list
+//! (`fonts.rs`). An open book and Settings show them in one panel
+//! (`screens/reader/panels/text.rs`); the interface font has its own page.
 
-use super::*;
+mod fonts;
+
+use std::borrow::Cow;
+
+use crate::document::{Paragraphs, Steps, Typography};
+use crate::i18n::L10n;
 use crate::screens::format::signed;
+use crate::ui::widgets::Step;
+
+pub(crate) use fonts::{FirstFont, INTER, listed_fonts, more_fonts};
 
 /// A number of the typography: its range, and how to read, set and word it.
 #[derive(Clone, Copy)]
@@ -88,21 +98,4 @@ pub(crate) fn paragraph_choice(t: &Typography) -> usize {
 }
 pub(crate) fn choose_paragraphs(t: &mut Typography, i: usize) {
     (t.paragraphs, t.spaced_indent) = PARAGRAPHS[i];
-}
-
-impl Number {
-    pub(super) fn sync(&mut self, t: &Typography, l10n: L10n) {
-        let v = (self.setting.get)(t);
-        let value = (self.setting.show)(v);
-        // Points are the one unit that is a word.
-        let points = self.setting.steps == Typography::SIZE;
-        self.stepper.value = if points { l10n.fmt("text-sheet-pt", &[("value", value.into())]) } else { value };
-        self.stepper.can_less = v > self.setting.steps.min;
-        self.stepper.can_more = v < self.setting.steps.max;
-        self.stepper.enabled = (self.setting.enabled)(t);
-    }
-    pub(super) fn step(&mut self, step: Step, t: &mut Typography, l10n: L10n) {
-        self.setting.step(step, t);
-        self.sync(t, l10n);
-    }
 }

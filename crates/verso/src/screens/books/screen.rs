@@ -186,6 +186,10 @@ impl Screen for Books {
     /// partial pass must not hide the library folders a scan found, so
     /// only a finished snapshot
     /// displaces the applied index, which starts empty.
+    fn book_thread(&self) -> Option<crate::document::thread::BookThread> {
+        let open = self.reader.as_ref().map(Reader::open_book);
+        Some(crate::document::thread::BookThread { engine: self.worker.clone(), open })
+    }
     fn library_snapshot(&self) -> Option<Arc<LibraryIndex>> {
         if let Some(snapshot) = &self.pending
             && !snapshot.partial

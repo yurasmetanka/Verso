@@ -73,6 +73,7 @@ mod moving;
 mod name_field;
 mod navigation;
 mod opening;
+pub(in crate::screens) use opening::book_layout;
 mod panels;
 mod progress;
 mod question;
@@ -113,7 +114,7 @@ use selection::Selection;
 #[cfg(test)]
 pub(super) use sheets::fit_samples;
 use sheets::refresh_sheet_page;
-pub(crate) use sheets::{ConfirmDelete, Details, synopsis_html};
+pub(crate) use sheets::{Choice, ConfirmDelete, Details, synopsis_html};
 use text::{
     CountNoun, counted, folder_delete_message, folder_name, folder_subtitle, listed, missing_message, path_tail,
     smart_counts, status,

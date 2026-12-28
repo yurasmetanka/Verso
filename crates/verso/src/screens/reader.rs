@@ -24,7 +24,7 @@ mod marks;
 mod menu_sync;
 mod offer;
 mod paging;
-mod panels;
+pub(in crate::screens) mod panels;
 mod reading_mark;
 mod replies;
 mod screen;
@@ -54,7 +54,7 @@ use crate::screens::dictionary::{
 use crate::screens::downloads::ModuleSheet;
 use crate::screens::footnote::{Footnote, FootnoteEvent};
 use crate::screens::reader_menu::{BarSetup, BookBars, BookKind, MenuBook, MenuEvent, ReaderMenu};
-use crate::screens::text_sheet::MoreFonts;
+use crate::screens::text_choices::more_fonts;
 use crate::screens::update::UpdateScreen;
 use crate::screens::{Action, EventCx, Screen};
 use crate::stats::tracker::{Moment, ReadingTracker};
@@ -71,7 +71,12 @@ use book_language::BookLanguage;
 use end::{EndEvent, EndSheet};
 use image_viewer::ImageViewer;
 use menu_sync::{notes_numbering_for, page_numbering_for, stable_pages};
-use panels::{PanelEvent, layout::LayoutPanel, text::TextPanel, view::ViewPanel};
+use panels::{
+    PanelEvent,
+    layout::{LayoutPanel, Way},
+    text::TextPanel,
+    view::ViewPanel,
+};
 use search::{Origin, SearchBar, SearchEvent, SearchView, Session};
 use selection::SelectionState;
 use std::rc::Rc;
@@ -482,7 +487,7 @@ impl Overlay {
     fn book_bars(&mut self) -> Option<&mut BookBars> {
         match self {
             Overlay::Menu(menu) => Some(&mut menu.bars),
-            Overlay::Text(panel) => Some(&mut panel.bars),
+            Overlay::Text(panel) => panel.bars.as_mut(),
             Overlay::View(panel) => Some(&mut panel.bars),
             _ => None,
         }

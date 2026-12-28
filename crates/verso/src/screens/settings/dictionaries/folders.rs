@@ -348,7 +348,7 @@ impl Page for FoldersPage {
                 .map(|key| Row::link(row_for(FOLDER, key), places.label(key, l10n)).sub(places.status(key, l10n))),
         );
         let button = |id, name: &str| Row::button(id, l10n.t(name), ButtonKind::Secondary);
-        rows.push(button("add", "folder-picker-title").search(l10n.t("dict-folders-add-search")));
+        rows.push(button("add", "folders-add").search(l10n.t("dict-folders-add-search")));
         if places.preset_offered() {
             rows.push(button("add_koreader", "dict-folders-add-koreader"));
         }

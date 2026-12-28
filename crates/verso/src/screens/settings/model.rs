@@ -123,6 +123,8 @@ pub(super) struct Look {
     pub(super) split: bool,
     /// On a page, its name starts where those of the rows with a grip do.
     pub(super) indent: bool,
+    /// On a page it takes no touches, but looks as the others do.
+    pub(super) still: bool,
     /// What a page shows after a link's value.
     pub(super) end: End,
 }
@@ -387,6 +389,11 @@ impl Row {
         self
     }
 
+    pub(super) fn still(mut self) -> Self {
+        self.look.still = true;
+        self
+    }
+
     pub(super) fn end(mut self, end: End) -> Self {
         self.look.end = end;
         self
@@ -536,13 +543,6 @@ pub(super) trait Page {
         false
     }
 
-    /// `sections` as shown in `content` (for a paging page, its window's
-    /// slice); the default is `sections`. Search uses `sections`, so it
-    /// indexes every row however long the page.
-    fn shown(&self, _t: &Theme, _content: Rect, _screen: Rect) -> Vec<Section> {
-        self.sections()
-    }
-
     /// A row was changed or tapped. Save through `settings::save`; the next
     /// draw shows what was stored.
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action;
@@ -671,21 +671,4 @@ pub(super) trait Page {
 
     /// The app refused to exit: drop any exit the page asked for.
     fn exit_refused(&mut self) {}
-
-    /// A long page's visible window: the pager `SettingsPage` draws under
-    /// the rows. `None` (the default) is the whole page, unpaged. The page
-    /// reports the same count on every call so the pager can be placed
-    /// before the rows are built.
-    fn window(&self, _t: &Theme, _content: Rect) -> Option<Window> {
-        None
-    }
-}
-
-/// A paged page's window, as `SettingsPage` draws it: how many of each
-/// section's rows show per page, how many pages there are in all, and
-/// the page shown. Sections are never split between pages.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Window {
-    pub(super) page: usize,
-    pub(super) pages: usize,
 }

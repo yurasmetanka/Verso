@@ -26,6 +26,7 @@
 
 use std::borrow::Cow;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::document::TocEntry;
 use crate::geom::{Point, Rect};
@@ -39,8 +40,8 @@ use crate::screens::folder_choice::FolderChoice;
 use crate::screens::folders::FolderPicker;
 use crate::screens::koreader_import::{self, Flow};
 use crate::screens::reader::layout::{LayoutView, sample_data, sample_toc};
-use crate::screens::settings::{draw_zones, switch_row};
-use crate::screens::transfer::TransferScreen;
+use crate::screens::settings::{self, PageId, draw_zones, switch_row};
+use crate::screens::top_drawer::{DeviceNet, DrawerWorker};
 use crate::screens::{Action, EventCx, RelayoutState, Screen, untested};
 use crate::store::{Hand, Settings, Store, TapZones};
 use crate::ui::gesture::Gesture;
@@ -289,7 +290,7 @@ impl SetupScreen {
         finish.place(nav.split_right(nav_w).0, t);
         let count = Rect { x: nav.x + nav_w, w: nav.w - 2 * nav_w, ..nav };
         let body = body_rect(t, screen);
-        let layout = LayoutView::embedded(t, screen, body, &settings.page_layout, &settings.typography, l10n);
+        let layout = LayoutView::new(t, screen, body, &settings.page_layout, &settings.typography, l10n);
 
         // Welcome: globe language selector top-right; Start + Skip setup stacked
         // in portrait (capture compat) or side-by-side at nav.y in landscape.
@@ -517,12 +518,10 @@ impl SetupScreen {
         }
         if self.folders.no_books() && self.transfer.on_gesture(g) {
             self.folders.save(cx);
-            return Action::Push(Box::new(TransferScreen::new(
-                cx.theme,
-                self.screen,
-                self.store.clone(),
-                self.waker.clone(),
-            )));
+            let (store, waker) = (self.store.clone(), self.waker.clone());
+            let net = Arc::new(DrawerWorker::new(Arc::new(DeviceNet), store.wifi(), waker.clone()));
+            let env = settings::Env { store, waker, net, open_book: None, library: None, book: None };
+            return Action::Push(settings::open_in_setup(PageId::Transfer, cx.theme, self.screen, &env));
         }
         if self.add_folder.on_gesture(g) {
             self.folders.save(cx);
@@ -822,14 +821,7 @@ impl SetupScreen {
         usize,
         bool,
         bool,
-        (
-            Option<(usize, usize, Option<usize>)>,
-            bool,
-            Option<(usize, usize)>,
-            bool,
-            crate::page_layout::PageLayout,
-            Vec<Option<crate::ui::widgets::Step>>,
-        ),
+        (Option<(usize, usize, Option<usize>)>, Option<(usize, usize)>, crate::page_layout::PageLayout),
         bool,
         bool,
     ) {

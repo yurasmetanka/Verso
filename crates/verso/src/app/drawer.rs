@@ -87,7 +87,8 @@ impl App {
         // Books' index snapshot, for *Save books to*: read here, once,
         // shared as-is, never cloned or waited on.
         let library = self.stack.first().and_then(|s| s.library_snapshot());
-        let env = crate::screens::settings::Env { store, waker, net, open_book, library };
+        let book = self.stack.first().and_then(|s| s.book_thread());
+        let env = crate::screens::settings::Env { store, waker, net, open_book, library, book };
         let bounds = self.canvas.bounds();
         let screen = match at {
             None => crate::screens::settings::open_last(&self.theme, bounds, &env),
@@ -240,7 +241,6 @@ impl App {
         let Some(drawer) = &self.drawer else { return };
         // Tiles that close the drawer but stay on this screen flash it.
         let area = drawer.rect();
-        let bounds = self.canvas.bounds();
         match event {
             DrawerEvent::Close => self.close_drawer(),
             DrawerEvent::Light(step) => self.step_light(step),
@@ -395,17 +395,11 @@ impl App {
             }
             DrawerEvent::Transfer => {
                 self.drop_drawer();
-                let Some(services) = &self.services else { return };
-                let (store, waker) = (services.store.clone(), services.waker.clone());
-                let screen = Box::new(crate::screens::transfer::TransferScreen::new(&self.theme, bounds, store, waker));
-                self.apply(crate::screens::Action::Push(screen));
+                self.open_settings(Some(crate::screens::settings::PageId::Transfer.into()));
             }
             DrawerEvent::Calibre => {
                 self.drop_drawer();
-                let Some(services) = &self.services else { return };
-                let (store, waker) = (services.store.clone(), services.waker.clone());
-                let screen = Box::new(crate::screens::calibre::CalibreScreen::new(&self.theme, bounds, store, waker));
-                self.apply(crate::screens::Action::Push(screen));
+                self.open_settings(Some(crate::screens::settings::SettingsScreen::ConnectCalibre));
             }
         }
     }

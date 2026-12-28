@@ -217,11 +217,34 @@ impl<T> ConfirmDelete<T> {
 
     /// Some(true) to delete, Some(false) to close without deleting.
     pub(crate) fn on_gesture(&mut self, g: &Gesture) -> Option<bool> {
-        if self.sheet.on_gesture(g) || self.cancel.on_gesture(g) {
-            return Some(false);
-        }
-        self.delete.on_gesture(g).then_some(true)
+        self.choose(g).map(|choice| choice == Choice::Yes)
     }
+
+    /// The same, where Cancel means something else than closing it.
+    pub(crate) fn choose(&mut self, g: &Gesture) -> Option<Choice> {
+        if self.sheet.on_gesture(g) {
+            return Some(Choice::Closed);
+        }
+        if self.cancel.on_gesture(g) {
+            return Some(Choice::No);
+        }
+        self.delete.on_gesture(g).then_some(Choice::Yes)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fit_parts(&self, t: &Theme, text: &mut crate::gfx::TextRenderer) -> crate::ui::fit::Parts {
+        let needed = crate::ui::fit::text_h(text, &self.message, t.body, self.text.w);
+        crate::ui::fit::Parts::new("ConfirmDelete", self.sheet.rect(), [self.cancel.rect(), self.delete.rect()])
+            .body(self.text, needed)
+    }
+}
+
+/// What was tapped on a question.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Choice {
+    Yes,
+    No,
+    Closed,
 }
 pub(super) fn detail_pages(
     renderer: &mut crate::gfx::TextRenderer,
@@ -279,8 +302,7 @@ pub(in crate::screens) fn fit_samples(
         Parts::new("Details", details.sheet.rect(), [details.pager.rect()]).body(details.text, line(t.body)),
         Parts::new("Book Details", book_details.sheet.rect(), [book_details.pager.rect(), reset])
             .body(book_details.text, line(t.body)),
-        Parts::new("ConfirmDelete", confirm.sheet.rect(), [confirm.cancel.rect(), confirm.delete.rect()])
-            .body(confirm.text, text_h(text, &confirm.message, t.body, confirm.text.w)),
+        confirm.fit_parts(t, text),
     ];
     samples.extend(name_field::fit_samples(t, screen, text, l10n));
     samples.extend(selection::fit_samples(t, screen, text, l10n));

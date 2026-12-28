@@ -54,7 +54,7 @@ pub struct DevicePaths {
     /// set up and lay every book out again.
     pub font_packs: Option<PathBuf>,
     /// The device's own font folder in `font_dirs`: the font menus list
-    /// only the fonts from it they know (`screens::text_sheet`).
+    /// only the fonts from it they know (`screens::text_choices`).
     pub system_fonts: Option<PathBuf>,
     /// The Scripts download's folder (`fonts-scripts`): the interface falls
     /// back to it for scripts the Kindle lacks, and the font menus list its
