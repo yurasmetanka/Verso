@@ -148,10 +148,8 @@ impl Test {
 
     /// Taps ‹ or ›.
     fn arrow(&mut self, later: bool) {
-        let r = self.s.header.rect();
-        let next = r.right() - self.t.target / 2;
-        let prev = next - self.t.target - crate::ui::widgets::page_header::dates_w(&self.t);
-        self.tap(Point::new(if later { next } else { prev }, r.center().y));
+        let arrows = self.s.header.arrow_rects(&self.t);
+        self.tap(arrows[usize::from(later)].center());
     }
 
     fn targets(&self) -> Vec<(Rect, Hit)> {
