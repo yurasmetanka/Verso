@@ -680,3 +680,5 @@ impl Books {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::wide_fills;

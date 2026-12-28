@@ -17,6 +17,7 @@ fn library_grid_columns_follow_the_screen_size() {
         ((1072, 1448, 300), (4, 3)),
         ((1448, 1072, 300), (6, 2)),
         ((1236, 1648, 300), (4, 3)),
+        ((1648, 1236, 300), (6, 2)),
         ((1272, 1696, 300), (4, 3)),
         ((1696, 1272, 300), (6, 2)),
         ((1860, 2480, 300), (6, 5)),
@@ -37,9 +38,13 @@ fn library_grid_columns_follow_the_screen_size() {
         assert!((14.0..=19.0).contains(&cover_mm), "{w}x{h}: cover {cover_mm} mm wide");
         let last = grid_cover_rect(&grid, cells[cells.len() - 1].1, &t);
         assert!(area.contains_rect(&last.union(&cover_labels(last, &t).1)), "{w}x{h}: {last:?} in {area:?}");
+        // The design's covers.
+        let covers: Vec<Rect> = cells.iter().map(|(_, c)| grid_cover_rect(&grid, *c, &t)).collect();
+        if (w, h) == (1648, 1236) {
+            assert_eq!(covers[..6].iter().map(|c| c.x).collect::<Vec<_>>(), [48, 317, 586, 855, 1124, 1393]);
+            assert!(covers.iter().all(|c| (c.w, c.h) == (207, 310)));
+        }
         if (w, h) == (1236, 1648) {
-            // The design's covers.
-            let covers: Vec<Rect> = cells.iter().map(|(_, c)| grid_cover_rect(&grid, *c, &t)).collect();
             assert_eq!(covers[..4].iter().map(|c| c.x).collect::<Vec<_>>(), [48, 354, 660, 966]);
             assert_eq!([0, 4, 8].map(|i| covers[i].y), [164, 565, 966]);
             assert!(covers.iter().all(|c| (c.w, c.h) == (222, 333)));
@@ -228,22 +233,20 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
             books.refresh(&t);
             let view = &books.home_view;
             let (lead, cover, notice) = (view.lead, view.lead_cover, view.news.unwrap());
-            assert!(view.lead_id.is_some() && !books.books.is_empty(), "{w}x{h}");
+            assert!(view.lead_id.is_some(), "{w}x{h}");
             assert!(lead.y >= books.status.rect().bottom() && lead.contains_rect(&cover), "{w}x{h}");
-            assert!(lead.bottom() <= books.nav.rect().y && notice.bottom() <= books.nav.rect().y, "{w}x{h}");
-            let first = books.grid.cells()[0].1;
-            if landscape {
-                assert!(lead.right() < first.x, "{w}x{h}: rows beside the large book");
-                assert!((home_row_cover(first, &t).y - cover.y).abs() <= t.sizes.divider, "{w}x{h}: covers level");
-            } else {
-                assert!(cover.bottom() < first.y, "{w}x{h}: rows under the large book");
-            }
-            assert_eq!(
-                notice,
-                first.moved(0, books.books.len() as i32 * first.h),
-                "{w}x{h}: the notice is the next row"
+            let rows: Vec<_> = books.grid.cells().iter().map(|c| c.1).chain([notice]).collect();
+            let first = rows[0];
+            assert!(
+                (first.x, first.w) == (lead.x, lead.w) && cover.bottom() < first.y,
+                "{w}x{h}: under the large book"
             );
-            // A one-line title leaves room for a synopsis everywhere; three
+            for (i, row) in rows.iter().enumerate() {
+                assert!(row.bottom() <= books.nav.rect().y && row.right() < w, "{w}x{h}: row {i}");
+                assert!(rows[..i].iter().chain([&lead]).all(|r| r.intersect(row).is_none()), "{w}x{h}: row {i}");
+            }
+            // A one-line title leaves room for a synopsis everywhere, though a
+            // second column has a better place for it; three
             // lines and the author still clear the chapter.
             let area = Rect { x: cover.right() + t.sizes.margin_page, w: lead.right() - cover.right(), ..lead };
             assert!(!LeadText::at(area, 1, true, true, &t).synopsis.is_empty(), "{w}x{h}");

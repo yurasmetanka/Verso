@@ -2,7 +2,7 @@
 //! which book. Each form is a whole message, so a language can order it its
 //! own way; the time and the book are in SemiBold.
 //!
-//! It has two lines. A longer one first shortens the book's title, then
+//! It has two lines, or more beside the chart. A longer one first shortens the book's title, then
 //! leaves out the part of the day, and last the book. The time always stays.
 
 use super::words::duration;
@@ -14,6 +14,8 @@ use crate::ui::theme::{INK, Theme};
 use crate::ui::widget::DrawCx;
 
 pub const LINES: usize = 2;
+/// Its lines where the chart is beside it.
+pub const LINES_BESIDE: usize = 5;
 /// Characters of a title worth showing before its "…".
 const MIN_TITLE: usize = 12;
 /// Around what is in SemiBold, from the message's arguments to its spans.
@@ -87,13 +89,13 @@ fn styled(message: &str, t: &Theme) -> StyledParagraph {
     }
 }
 
-fn fits(text: &mut TextRenderer, p: &StyledParagraph, width: i32) -> bool {
-    text.layout_styled_paragraph(p, width as f32).is_ok_and(|l| l.lines.len() <= LINES)
+fn fits(text: &mut TextRenderer, p: &StyledParagraph, (width, lines): (i32, usize)) -> bool {
+    text.layout_styled_paragraph(p, width as f32).is_ok_and(|l| l.lines.len() <= lines)
 }
 
 /// How many of its lines the sentence takes at `width`.
 pub fn lines(text: &mut TextRenderer, sentence: &StyledParagraph, width: i32) -> usize {
-    text.layout_styled_paragraph(sentence, width as f32).map_or(LINES, |l| l.lines.len().clamp(1, LINES))
+    text.layout_styled_paragraph(sentence, width as f32).map_or(LINES, |l| l.lines.len().max(1))
 }
 
 /// `title` cut to `chars` characters.
@@ -102,18 +104,19 @@ fn cut(title: &str, chars: usize) -> String {
     format!("{}…", kept.trim_end_matches(|c: char| c.is_whitespace() || ",.;:-–—".contains(c)))
 }
 
-/// The fullest form of the sentence that fits two lines of `width`.
-pub fn compose(text: &mut TextRenderer, week: Week, width: i32, t: &Theme, l10n: L10n) -> StyledParagraph {
+/// The fullest form of the sentence that fits `room`: a width, and how many
+/// lines of it.
+pub fn compose(text: &mut TextRenderer, week: Week, room: (i32, usize), t: &Theme, l10n: L10n) -> StyledParagraph {
     for part in [week.part, None] {
         let week = Week { part, ..week };
         let full = styled(&message(week, l10n), t);
-        if fits(text, &full, width) {
+        if fits(text, &full, room) {
             return full;
         }
         let Some(title) = week.book else { continue };
         let mut shortened = |chars| {
             let p = styled(&message(Week { book: Some(&cut(title, chars)), ..week }, l10n), t);
-            fits(text, &p, width).then_some(p)
+            fits(text, &p, room).then_some(p)
         };
         // The most characters that fit, by halving: the shortest is known to.
         let (mut low, mut high) = (MIN_TITLE, title.chars().count());
@@ -152,7 +155,7 @@ mod tests {
     fn a_long_title_is_shortened_before_anything_is_left_out() {
         let (t, mut text) = (Theme::for_dpi(300), TextRenderer::new());
         let mut of = |week, width| {
-            let p = compose(&mut text, week, width, &t, L10n::default());
+            let p = compose(&mut text, week, (width, LINES), &t, L10n::default());
             let bold = p.spans.iter().map(|s| p.text[s.bytes.clone()].to_owned()).collect::<Vec<_>>();
             (p.text.replace('\u{a0}', " "), bold)
         };
@@ -172,18 +175,22 @@ mod tests {
     }
 
     #[test]
-    fn every_language_fits_two_lines_on_every_screen() {
+    fn every_language_fits_its_lines_on_every_screen() {
         let mut text = TextRenderer::new();
         let long = "The Strange and Surprising Adventures of Robinson Crusoe, of York, Mariner: Who Lived";
         for &l10n in crate::i18n::locales() {
-            for (w, _, dpi) in SCREENS {
+            for (w, h, dpi) in SCREENS {
                 let t = Theme::for_dpi(dpi);
-                let width = w - 2 * t.sizes.margin_page;
+                let body = Rect::new(0, 0, w - 2 * t.sizes.margin_page, h);
+                let room = match w > h {
+                    true => (crate::screens::stats::page::beside_chart(&t, body).1.w, LINES_BESIDE),
+                    false => (body.w, LINES),
+                };
                 for (part, current) in DayPart::ALL.into_iter().flat_map(|p| [(p, true), (p, false)]) {
                     let week = Week { current, secs: 99 * 3600 + 59 * 60, part: Some(part), book: Some(long) };
-                    let p = compose(&mut text, week, width, &t, l10n);
+                    let p = compose(&mut text, week, room, &t, l10n);
                     let what = format!("{} at {w}: {}", l10n.code(), p.text);
-                    assert!(fits(&mut text, &p, width), "{what}");
+                    assert!(fits(&mut text, &p, room), "{what}");
                     assert_eq!(p.spans.len(), 2, "the time and the book: {what}");
                 }
             }

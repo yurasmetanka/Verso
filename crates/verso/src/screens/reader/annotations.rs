@@ -291,6 +291,8 @@ pub(super) struct ExtendBar {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::notes_page::wide_fills;
 
 /// The panels of the Notes page, and the note editor's question and tile.
 #[cfg(test)]

@@ -291,8 +291,9 @@ impl View {
         }
         let area = self.shell.list(t);
         self.message = Message::new(message, area, &mut self.retry, cx);
-        let list = Rect { h: self.message.rect.y - area.y, ..area };
-        let laid = Layout::new(&self.rows, list, self.rtl, &mut self.lines, cx.text, t);
+        let columns = self.shell.columns(self.rtl, t).into_iter();
+        let columns = columns.map(|c| Rect { h: self.message.rect.y - c.y, ..c }).collect();
+        let laid = Layout::new(&self.rows, columns, self.rtl, &mut self.lines, cx.text, t);
         let pages = laid.pages();
         let page = match self.anchor {
             Anchor::Here => laid.page_of(self.nearest().unwrap_or(0)),

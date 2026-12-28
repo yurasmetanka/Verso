@@ -85,7 +85,7 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
         assert_eq!(books.pager.page, 1);
     });
     let state = snapshot(&[&books]);
-    assert_eq!(state, RelayoutState { library_open: true, ..Default::default() });
+    assert_eq!(state, RelayoutState { library_open: true, library_first: Some(12), ..Default::default() });
     books.on_quit()?;
     let id = books.grid_book(books.grid.cells()[0].0).unwrap().id.clone();
     let books = rebuilt(&state, worker.clone());
@@ -93,6 +93,25 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     assert_eq!(books.navigation.folder.as_ref(), Some(&nested));
     assert_eq!(books.pager.page, 1, "the same folder page");
     drop(books);
+
+    // In List a page holds more on its side: it turns to the one with the book
+    // that was first.
+    store.update_settings(|s| s.library_view = LibraryView::List)?;
+    let mut books = browsing_books(&t, portrait, worker.clone(), store.clone());
+    with_cx(&t, portrait, |cx| {
+        books.navigate(Some(nested.clone()), cx);
+        let next = books.next_button(&t);
+        tap(&mut books, next, cx);
+        tap(&mut books, next, cx);
+    });
+    let state = snapshot(&[&books]);
+    assert_eq!((books.pager.page, state.library_first), (2, Some(16)));
+    books.on_quit()?;
+    let books = rebuilt(&state, worker.clone());
+    assert_eq!(books.pager.page, 1);
+    assert!(books.grid.cells().iter().any(|(i, _)| *i == 16));
+    drop(books);
+    store.update_settings(|s| s.library_view = LibraryView::Tiles)?;
 
     // A book opened from that page reopens at its saved place, over the
     // same Library page, with a new generation.
@@ -120,6 +139,7 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
             open_book: Some(id.clone()),
             next_book: expected_next,
             library_open: true,
+            library_first: Some(12),
             settings: Vec::new(),
             in_stats: None,
             setup: None,

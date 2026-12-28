@@ -190,14 +190,14 @@ def capture(name, script, news=None, titles=TITLES, hand='right', device='pw5', 
 
 def row(s, at=3):
     """Home's row of news, after the books."""
-    if s.w > s.h:
-        return s.tap(s.w * 0.78, s.mm(68.5))
     return s.tap(*sim.home_row_center(s.size, s.dpi, at))
 
 
-def bring(s, row_at=('heading', 'row', 'note', 'heading')):
-    """From KOReader, on the Sync page."""
-    return s.tap(*sim.settings_row(s.size, s.dpi, row_at, noted=True))
+def bring(s):
+    """From KOReader, on the Sync page. Its group is the second column's."""
+    wide = len(sim.list_columns(s.size, s.dpi)) > 1
+    above = ('heading',) if wide else ('heading', 'row', 'note', 'heading')
+    return s.tap(*sim.settings_row(s.size, s.dpi, above, noted=True, column=int(wide)))
 
 
 def main():
@@ -256,7 +256,8 @@ def main():
 
     for kind, kinds in [('left', {'hand': 'left'}), ('landscape', {'wide': True}), ('basic-167', {'device': 'basic-167'}),
                         ('dark', {'settings': {'dark_mode': True}})]:
-        at = 2 if kind == 'basic-167' else 3
+        # The last row: the third beside the large book on a wide screen.
+        at = {'basic-167': 2, 'landscape': 4}.get(kind, 3)
         for name, news in [('crash', crashed), ('back', went_back)]:
             scene(f'{name}-{kind}-row', nothing, news, **kinds)
             scene(f'{name}-{kind}', lambda s, hand, at=at: row(s, at), news, **kinds)

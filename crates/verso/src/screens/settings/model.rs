@@ -50,8 +50,8 @@ pub(super) fn row_key(id: RowId, kind: &str) -> Option<&'static str> {
     id.strip_prefix(kind)?.strip_prefix(':')
 }
 
-/// Rows that stay together: in landscape a section is never split between
-/// the two columns.
+/// Rows that stay together: on a wide screen those under a heading are in one
+/// column, if it has room for them (`rows::Columns`).
 pub(super) struct Section {
     /// A section label above the rows.
     pub(super) label: Option<Cow<'static, str>>,

@@ -535,7 +535,11 @@ impl Books {
             return;
         }
         self.refresh(t);
-        self.pager.set(self.grid.page_of(first), self.pager.pages);
+        self.show_item(first);
+    }
+    /// Turns Library to the page with item `i`.
+    pub(super) fn show_item(&mut self, i: usize) {
+        self.pager.set(self.grid.page_of(i), self.pager.pages);
         self.grid.page = self.pager.page;
         self.sync_pages();
         self.load_page_states();

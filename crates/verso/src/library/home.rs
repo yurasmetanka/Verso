@@ -8,9 +8,10 @@ use std::path::PathBuf;
 
 /// Maximum number of books a reader can pin to Home's Recent books row.
 pub const MAX_PINNED: usize = 4;
-/// Five recent candidates allow four recents even when the featured book is one
-/// of them. One additional eligible resume candidate handles older unfinished books.
-pub const RECENT_CANDIDATES: usize = 5;
+/// Seven recent candidates allow the six rows of a wide Home even when the
+/// featured book is one of them. One additional eligible resume candidate
+/// handles older unfinished books.
+pub const RECENT_CANDIDATES: usize = 7;
 /// Never-opened books kept while Home has no recents: two rows of four.
 pub const SHELF: usize = 8;
 /// One resume book plus either the recents or the shelf.

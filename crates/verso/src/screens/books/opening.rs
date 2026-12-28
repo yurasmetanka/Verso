@@ -116,6 +116,9 @@ impl Books {
             self.prepare_browsing();
             self.pager.page = self.navigation.page();
             self.refresh(t);
+            if let Some(first) = state.library_first {
+                self.show_item(first);
+            }
         }
         let Some(id) = &state.open_book else { return };
         if let Some(KeptReader { mut reader, path }) = kept.filter(|k| k.reader.book_id() == id) {

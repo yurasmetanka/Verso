@@ -59,15 +59,15 @@ fn it_is_where_the_design_has_it() {
 #[test]
 fn every_tile_fits_between_the_bars_on_every_screen() {
     let screens = [
-        (1236, 1648, 300, 2),
-        (1648, 1236, 300, 3),
-        (1072, 1448, 300, 2),
-        (1448, 1072, 300, 4),
-        (600, 800, 167, 2),
-        (800, 600, 167, 4),
-        (2480, 1860, 300, 3),
+        (1236, 1648, 300, 376),
+        (1648, 1236, 300, 600),
+        (1072, 1448, 300, 376),
+        (1448, 1072, 300, 712),
+        (600, 800, 167, 209),
+        (800, 600, 167, 397),
+        (2480, 1860, 300, 600),
     ];
-    for (w, h, dpi, columns) in screens {
+    for (w, h, dpi, width) in screens {
         let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
         for kind in [BookKind::Text, BookKind::Pdf, BookKind::Comic] {
             for state in [None, Some(light(None, None)), Some(light(Some(4), Some(false)))] {
@@ -77,7 +77,7 @@ fn every_tile_fits_between_the_bars_on_every_screen() {
                 assert_eq!(panel.bottom(), menu.bars.bar.rect().y, "{what}");
                 assert!(panel.y >= menu.bars.status_rect().bottom(), "{what}");
                 if kind == BookKind::Text && state.is_some() {
-                    assert_eq!(panel.w, SidePanel::width(columns, &t), "{what}");
+                    assert_eq!(panel.w, width, "{what}");
                 }
                 for (i, r) in targets.iter().enumerate() {
                     assert!(panel.contains_rect(r) && r.w >= t.target && r.h >= t.target, "{what}: {r:?}");
@@ -185,4 +185,20 @@ fn the_dragged_bar_is_black_and_white() {
     assert_eq!(grays(&mut menu), (true, false));
     menu.on_gesture(&Gesture::Down(Point::new(300, strip.center().y)), true);
     assert_eq!(grays(&mut menu), (false, true));
+}
+
+/// The menu of each kind of book, with a light and without.
+pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store::Hand) -> Vec<crate::ui::fit::Fills> {
+    let mut all = Vec::new();
+    for kind in [BookKind::Text, BookKind::Pdf, BookKind::Comic] {
+        for light in [None, Some(light(Some(4), Some(true)))] {
+            let mut menu = menu(t, screen, Side::of_hand(hand), kind, light);
+            let book = MenuBook { lines: Lines::default(), pages_ready: true, ways: (true, true) };
+            all.push(crate::ui::fit::drawn("Book menu", t, screen, |cx| {
+                cx.light = light;
+                menu.draw(cx, &book);
+            }));
+        }
+    }
+    all
 }

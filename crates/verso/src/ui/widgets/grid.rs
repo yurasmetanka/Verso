@@ -1,9 +1,11 @@
-//! A paged grid of cells (book covers). The screen draws each cell; the grid
-//! does the layout, paging and touch handling.
+//! A paged grid of cells (book covers, or a list's rows in columns). The
+//! screen draws each cell; the grid does the layout, paging and touch
+//! handling. Cells go along the lines, or down the columns (`down_first`).
 //!
 //! Its items can come in parts with a heading over each (`place_parts`): a
 //! part starts on a new line, a heading never stands alone at the bottom of a
-//! page, and a part that goes on over a page repeats it. Pages then hold
+//! page, and a part that goes on over a page repeats it. Down the columns each
+//! column does the same. Pages then hold
 //! different numbers of items: ask `pages`, `page_of` and `first_item`, not
 //! `paging`, which is only for grids without parts.
 
@@ -27,11 +29,11 @@ pub enum GridEvent {
 pub struct Headings {
     /// The heading, down to the cells.
     pub h: i32,
-    /// More above it where another part ends on the same page.
+    /// More above it where another part ends on the same page, or column.
     pub gap: i32,
 }
 
-/// The pages of a grid in parts, laid out by `place_parts`.
+/// The pages of a grid laid out by `place_parts` or `place_cells`.
 #[derive(Default)]
 struct Parted {
     cell_h: i32,
@@ -52,6 +54,7 @@ pub struct Grid {
     pub page: usize,
     cols: usize,
     rows: usize,
+    down: bool,
     rect: Rect,
     gap_x: i32,
     gap_y: i32,
@@ -70,6 +73,7 @@ impl Grid {
             page: 0,
             cols: cols.max(1),
             rows: rows.max(1),
+            down: false,
             rect: Rect::default(),
             gap_x: 0,
             gap_y: 0,
@@ -79,6 +83,11 @@ impl Grid {
             held: None,
             held_press: Press::default(),
         }
+    }
+
+    /// Fills the first column before the next one, as lists do.
+    pub fn down_first(self) -> Self {
+        Self { down: true, ..self }
     }
 
     pub fn place(&mut self, rect: Rect, gap_x: i32, gap_y: i32) {
@@ -102,24 +111,33 @@ impl Grid {
     ) {
         (self.rect, self.gap_x, self.gap_y) = (rect, gap_x, gap_y);
         let columns = Rect { h: cell_h, ..rect }.columns(self.cols, gap_x);
+        // What fills up from the top before the next: each column, or the page.
+        let lanes = if self.down { rect.columns(self.cols, gap_x) } else { vec![rect] };
+        let cells = |lane: usize| if self.down { &columns[lane..=lane] } else { &columns[..] };
         let mut pages = vec![PartedPage::default()];
-        let (mut y, mut item) = (rect.y, 0);
+        let (mut lane, mut y, mut item) = (0, rect.y, 0);
+        let next = |pages: &mut Vec<PartedPage>, lane: &mut usize, item: usize| {
+            *lane = (*lane + 1) % lanes.len();
+            if *lane == 0 {
+                pages.push(PartedPage { start: item, ..PartedPage::default() });
+            }
+            rect.y
+        };
         for (part, mut left) in parts.into_iter().enumerate().filter(|&(_, len)| len > 0) {
             while left > 0 {
-                let started = pages.last().is_some_and(|page| !page.cells.is_empty());
+                let started = y > rect.y;
                 let over = headings.h + if started { headings.gap } else { 0 };
                 if started && y + over + cell_h > rect.bottom() {
-                    pages.push(PartedPage { start: item, ..PartedPage::default() });
-                    y = rect.y;
+                    y = next(&mut pages, &mut lane, item);
                     continue;
                 }
                 let Some(page) = pages.last_mut() else { break };
-                page.headings.push((part, Rect { y, h: over, ..rect }));
+                page.headings.push((part, Rect { y, h: over, ..lanes[lane] }));
                 y += over;
                 // At least one line, even on a screen too low for it.
                 loop {
-                    let line = left.min(self.cols);
-                    page.cells.extend(columns.iter().take(line).map(|cell| Rect { y, ..*cell }));
+                    let line = left.min(cells(lane).len());
+                    page.cells.extend(cells(lane).iter().take(line).map(|cell| Rect { y, ..*cell }));
                     (item, left) = (item + line, left - line);
                     y += cell_h;
                     if left == 0 || y + gap_y + cell_h > rect.bottom() {
@@ -128,14 +146,22 @@ impl Grid {
                     y += gap_y;
                 }
                 if left > 0 {
-                    pages.push(PartedPage { start: item, ..PartedPage::default() });
-                    y = rect.y;
+                    y = next(&mut pages, &mut lane, item);
                 }
             }
         }
         self.count = item;
         self.page = self.page.min(pages.len() - 1);
         self.parted = Some(Parted { cell_h, pages });
+    }
+
+    /// Places the items in `cells`, on one page: rows that don't make a
+    /// regular grid.
+    pub fn place_cells(&mut self, cells: Vec<Rect>) {
+        (self.count, self.page) = (cells.len(), 0);
+        self.rect = cells.iter().fold(Rect::default(), |all, cell| all.union(cell));
+        let cell_h = cells.first().map_or(0, |cell| cell.h);
+        self.parted = Some(Parted { cell_h, pages: vec![PartedPage { cells, ..PartedPage::default() }] });
     }
 
     /// How many pages there are, at least one.
@@ -196,7 +222,10 @@ impl Grid {
     fn slot(&self, page: usize, slot: usize) -> Rect {
         match &self.parted {
             Some(parted) => parted.pages[page].cells[slot],
-            None => self.rect.grid_cell(self.cols, self.rows, self.gap_x, self.gap_y, slot),
+            None => {
+                let slot = if self.down { slot % self.rows * self.cols + slot / self.rows } else { slot };
+                self.rect.grid_cell(self.cols, self.rows, self.gap_x, self.gap_y, slot)
+            }
         }
     }
 
@@ -345,6 +374,25 @@ mod tests {
         assert_eq!(g.headings(), [(0, Rect::new(48, 164, 1140, 72)), (1, Rect::new(48, 636, 1140, 92))]);
         assert_eq!(g.cells().iter().map(|(_, r)| (r.x, r.y)).collect::<Vec<_>>()[2..4], [(660, 236), (48, 728)]);
         assert_eq!(g.base_cell_size(), (222, 400));
+    }
+
+    #[test]
+    fn down_first_fills_a_column_before_the_next() {
+        let mut g = Grid::new(9, 2, 3).down_first();
+        let area = Rect::new(48, 164, 1552, 450);
+        g.place(area, 48, 0);
+        let at = |g: &Grid| g.cells().iter().map(|&(i, r)| (i, r.x, r.y)).collect::<Vec<_>>();
+        assert_eq!(at(&g)[1..4], [(1, 48, 314), (2, 48, 464), (3, 848, 164)]);
+        // Two parts of four rows and one: the first goes on in the second
+        // column under its heading again, and the next part follows there.
+        g.place_parts(area, 48, 0, 100, [4, 1, 3], Headings { h: 72, gap: 20 });
+        assert_eq!(
+            g.headings(),
+            [(0, Rect::new(48, 164, 752, 72)), (0, Rect::new(848, 164, 752, 72)), (1, Rect::new(848, 336, 752, 92))]
+        );
+        assert_eq!(at(&g), [(0, 48, 236), (1, 48, 336), (2, 48, 436), (3, 848, 236), (4, 848, 428)]);
+        g.page = g.page_of(5);
+        assert_eq!((g.page, g.headings().len(), g.cells().len()), (1, 1, 3));
     }
 
     #[test]

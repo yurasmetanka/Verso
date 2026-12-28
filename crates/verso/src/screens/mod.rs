@@ -140,6 +140,8 @@ pub struct RelayoutState {
     pub next_book: Option<crate::library::Book>,
     /// Library (its saved folder and page) rather than Home.
     pub library_open: bool,
+    /// The first item on Library's page: another layout has other pages.
+    pub library_first: Option<usize>,
     /// The settings screens open over the other screens, bottom first.
     pub settings: Vec<settings::SettingsScreen>,
     /// Reading Stats was open over Home, showing this.

@@ -3,7 +3,7 @@
 //! share, the most read at the bottom.
 
 use super::covers::Covers;
-use super::page::{Hit, View, px, spaces};
+use super::page::{Hit, View, beside_chart, is_wide, px, spaces};
 use super::sentence;
 use super::shelf::{Named, draw_cover, round_top};
 use super::words::{bar_amount, days_in_a_row, pages, short_weekday, weekday};
@@ -23,7 +23,11 @@ const FULL_PAGES: u64 = 20;
 
 pub struct Layout {
     pub sentence: Rect,
-    pub line: Rect,
+    /// The lines the sentence may have.
+    lines: usize,
+    /// Under a sentence of that many lines: the days in a row and the pages,
+    /// or with the chart beside it one under the other.
+    small: Vec<Rect>,
     /// The black line the bars stand on.
     base: Rect,
     /// The days' columns, Monday first.
@@ -35,7 +39,17 @@ pub struct Layout {
 
 impl Layout {
     pub fn new(t: &Theme, body: Rect) -> Self {
-        let (text, line) = (t.text.sentence.line * sentence::LINES as i32, t.text.author.line);
+        let line = t.text.author.line;
+        if is_wide(body) {
+            let (left, right) = beside_chart(t, body);
+            let text = t.text.sentence.line * sentence::LINES_BESIDE as i32;
+            let sentence = Rect::new(right.x, right.y + px(t, 16), right.w, text);
+            let small = Rect::new(right.x, sentence.bottom() + px(t, 18), right.w, line);
+            let base_y = left.bottom() - line - 2 * px(t, 16);
+            let small = vec![small, small.moved(0, line)];
+            return Self::bars(t, left, (sentence, sentence::LINES_BESIDE, small), left.y, base_y);
+        }
+        let text = t.text.sentence.line * sentence::LINES as i32;
         // The bars give way before the spaces do, down to this.
         let bars = px(t, 600);
         let labels = px(t, 4) + t.text.row_title.line + px(t, 16) + line;
@@ -44,11 +58,18 @@ impl Layout {
         let sentence = Rect::new(body.x, body.y + above, body.w, text);
         let small = Rect::new(body.x, sentence.bottom() + before_line, body.w, line);
         let base_y = body.bottom() - line - px(t, 16) - below;
-        let base = Rect::new(body.x, base_y, body.w, t.hairline);
-        let top = small.bottom() + before_bars + t.text.row_title.line + px(t, 4);
-        let columns = Rect::new(body.x, small.bottom(), body.w, body.bottom() - small.bottom()).columns(7, 0);
+        let columns = Rect::new(body.x, small.bottom(), body.w, body.bottom() - small.bottom());
+        Self::bars(t, columns, (sentence, sentence::LINES, vec![small]), small.bottom() + before_bars, base_y)
+    }
+
+    /// The days' bars in `area`, standing at `base_y`, the highest with its
+    /// amount under `top`.
+    fn bars(t: &Theme, area: Rect, (sentence, lines, small): (Rect, usize, Vec<Rect>), top: i32, base_y: i32) -> Self {
+        let base = Rect::new(area.x, base_y, area.w, t.hairline);
+        let top = top + t.text.row_title.line + px(t, 4);
+        let columns = area.columns(7, 0);
         let bar_w = px(t, 144).min(columns[0].w - t.sizes.gap);
-        Self { sentence, line: small, base, columns, bar_h: (base_y - top).clamp(1, px(t, 740)), bar_w }
+        Self { sentence, lines, small, base, columns, bar_h: (base_y - top).clamp(1, px(t, 740)), bar_w }
     }
 
     fn bar(&self, weekday: usize, h: i32) -> Rect {
@@ -106,18 +127,22 @@ pub fn sentence(text: &mut TextRenderer, t: &Theme, v: &View, week: Period, l10n
     let current = week.contains(v.history.today());
     let title = found.book.map(|b| super::words::title_or_untitled(b.title, l10n));
     let what = sentence::Week { current, secs, part: found.part, book: title.as_deref() };
-    (secs > 0).then(|| sentence::compose(text, what, v.body.w, t, l10n))
+    let l = Layout::new(t, v.body);
+    (secs > 0).then(|| sentence::compose(text, what, (l.sentence.w, l.lines), t, l10n))
 }
 
-/// `8 days in a row, 115 pages`: the days only for this week, from two.
-fn small_line(v: &View, week: Period, l10n: L10n) -> String {
+/// `8 days in a row, 115 pages`, on as many `lines`: the days only for this
+/// week, from two.
+fn small_lines(v: &View, week: Period, lines: usize, l10n: L10n) -> Vec<String> {
     let read = v.history.summary(week).totals.pages;
     let current = week.contains(v.history.today());
     let row = Some(v.history.streaks(v.goal).current).filter(|&n| current && n > 1).map(|n| days_in_a_row(n, l10n));
     let read = (read > 0).then(|| pages(read, l10n));
     match (row, read) {
-        (Some(row), Some(read)) => l10n.fmt("stats-week-line", &[("streak", row.into()), ("pages", read.into())]),
-        (row, read) => row.or(read).unwrap_or_default(),
+        (Some(row), Some(read)) if lines == 1 => {
+            vec![l10n.fmt("stats-week-line", &[("streak", row.into()), ("pages", read.into())])]
+        }
+        (row, read) => row.into_iter().chain(read).collect(),
     }
 }
 
@@ -125,18 +150,27 @@ pub fn draw(cx: &mut DrawCx, v: &View, covers: &mut Covers, week: Period, said: 
     let (t, l10n) = (cx.theme, cx.l10n);
     let l = Layout::new(t, v.body);
     let current = week.contains(v.history.today());
-    match said {
-        Some(said) => sentence::draw(cx, said, l.sentence),
+    let style = t.text.sentence;
+    let lines = match said {
+        Some(said) => {
+            sentence::draw(cx, said, l.sentence);
+            sentence::lines(cx.text, said, l.sentence.w).min(l.lines)
+        }
         None => {
             let nothing = l10n.t(if current { "stats-week-nothing" } else { "stats-week-nothing-past" });
-            let style = t.text.sentence;
-            cx.label(&nothing, style, INK, Rect { h: style.line, ..l.sentence }, HAlign::Left);
+            let lines = cx.text.wrap(&nothing, style.style, l.sentence.w, l.lines).lines;
+            for (i, line) in (0..).zip(&lines) {
+                let rect = Rect { y: l.sentence.y + i * style.line, h: style.line, ..l.sentence };
+                cx.label(&line.text, style, INK, rect, HAlign::Left);
+            }
+            lines.len()
         }
+    };
+    // Right under a shorter sentence too.
+    let up = (l.lines - lines) as i32 * style.line;
+    for (line, rect) in small_lines(v, week, l.small.len(), l10n).iter().zip(&l.small) {
+        cx.label(line, t.text.author, INK_SOFT, rect.moved(0, -up), HAlign::Left);
     }
-    // Right under a sentence of one line too.
-    let line = said.map_or(1, |said| sentence::lines(cx.text, said, l.sentence.w));
-    let up = (sentence::LINES as i32 - line as i32) * t.text.sentence.line;
-    cx.label(&small_line(v, week, l10n), t.text.author, INK_SOFT, l.line.moved(0, -up), HAlign::Left);
     let heights = heights(v, week, l.bar_h);
     for (i, h) in heights.into_iter().enumerate() {
         let day = Day(week.first.0 + i as i64);

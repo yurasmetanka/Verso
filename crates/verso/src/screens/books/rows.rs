@@ -1,5 +1,5 @@
 //! Library's grid (`library_grid`): covers with their titles, or in List rows
-//! of one height, one column of them (two in landscape), which Search always
+//! of one height, in one column or two on a wide screen, which Search always
 //! has (`list_grid`). A row has a small cover, title over author · series ·
 //! format tag, and at the right how far the book is read; a folder's or
 //! group's has its picture (`folder_tile`) small, its name and count, and a ›.
@@ -21,12 +21,15 @@ use crate::i18n::L10n;
 use crate::library::{self, Book, collections};
 use crate::platform::RefreshMode;
 use crate::store::LibraryView;
+use crate::ui::layout::list_columns;
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::{Grid, Headings};
 
 /// A cover's width where there is room for it: 222 px at 300 dpi.
 const COVER_W_MM: f32 = 18.8;
+/// And on a screen on its side.
+const COVER_W_WIDE_MM: f32 = 17.53;
 /// Between covers, at least, and between their rows.
 const COLUMN_GAP_MM: f32 = 3.05;
 const ROW_GAP_MM: f32 = 1.02;
@@ -59,11 +62,11 @@ pub(super) fn library_area(screen: Rect, t: &Theme) -> Rect {
 }
 
 /// The rows of covers that fit `h`, and a cover's width in them: smaller than
-/// `COVER_W_MM` where three rows (two in landscape) wouldn't fit otherwise.
+/// the design's where three rows (two in landscape) wouldn't fit otherwise.
 fn cover_rows(screen: Rect, h: i32, t: &Theme) -> (i32, i32) {
     let (labels, gap) = (labels_h(t), t.mm(ROW_GAP_MM));
-    let w = t.mm(COVER_W_MM);
-    let least = if screen.w > screen.h { 2 } else { 3 };
+    let wide = screen.w > screen.h;
+    let (w, least) = if wide { (t.mm(COVER_W_WIDE_MM), 2) } else { (t.mm(COVER_W_MM), 3) };
     let rows = ((h + gap) / (w * 3 / 2 + labels + gap)).max(least);
     let cover_h = (h - (rows - 1) * gap) / rows - labels;
     (rows, w.min(cover_h * 2 / 3).max(1))
@@ -117,12 +120,11 @@ pub(super) fn library_grid(screen: Rect, area: Rect, items: Items, view: Library
     }
 }
 
-/// Rows of `row_h`, as many as fit `area`, from its top.
+/// Rows of `row_h`, as many as fit `area`, from its top, in the columns of a
+/// list (`list_columns`), one after the other.
 pub(in crate::screens) fn list_grid(screen: Rect, area: Rect, count: usize, row_h: i32, t: &Theme) -> Grid {
-    // One column of 120+ mm rows would waste a landscape screen.
-    let cols = if screen.w > screen.h { 2 } else { 1 };
     let rows = (area.h / row_h).max(1);
-    let mut grid = Grid::new(count, cols, rows as usize);
+    let mut grid = Grid::new(count, list_columns(screen, area.w, t), rows as usize).down_first();
     grid.place(Rect { h: rows * row_h, ..area }, t.sizes.margin_page, 0);
     grid
 }
@@ -201,7 +203,7 @@ impl Books {
     /// as in the grid; so does a folder's picture.
     pub(super) fn draw_row(&mut self, cx: &mut DrawCx, i: usize, cell: Rect) {
         let t = cx.theme;
-        let under_heading = self.grid.headings().iter().any(|(_, room)| room.bottom() == cell.y);
+        let under_heading = self.grid.headings().iter().any(|(_, room)| (room.x, room.bottom()) == (cell.x, cell.y));
         if cell.y > self.grid.rect().y && !under_heading {
             draw_divider(cx, cell);
         }

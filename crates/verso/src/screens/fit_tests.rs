@@ -63,3 +63,33 @@ fn buttons_never_touch_on_any_screen() {
     }
     assert!(errors.is_empty(), "{}", errors.join("\n"));
 }
+
+/// The pages as they are drawn on a screen on its side, where a second column
+/// brings buttons next to each other that upright are one above the other.
+/// A module's `wide_fills` gives the states its pages have. The catalogs have
+/// a test of their own (`catalog/tests/room.rs`).
+#[test]
+fn buttons_never_touch_on_any_wide_page() {
+    let mut errors = Vec::new();
+    for (w, h, dpi) in [(1648, 1236, 300), (1448, 1072, 300), (2480, 1860, 300), (800, 600, 167)] {
+        let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
+        for hand in [Hand::Right, Hand::Left] {
+            let pages = [
+                super::books::wide_fills(&t, screen, hand),
+                super::contents::wide_fills(&t, screen, hand),
+                super::reader::wide_fills(&t, screen, hand),
+                super::reader_menu::wide_fills(&t, screen, hand),
+                super::top_drawer::wide_fills(&t, screen, hand),
+                super::stats::wide_fills(&t, screen, hand),
+                super::prompts::wide_fills(&t, screen, hand),
+                super::settings::wide_fills(&t, screen, hand),
+            ];
+            for all in &pages {
+                assert!(all.iter().any(|fills| fills.buttons.len() > 1), "{} has no buttons", all[0].name);
+                let wrong = all.iter().flat_map(|fills| crowded(&t, screen, fills));
+                errors.extend(wrong.map(|e| format!("{hand:?}: {e}")));
+            }
+        }
+    }
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+}

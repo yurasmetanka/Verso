@@ -132,6 +132,8 @@ class Screen:
         line = row + (row > 0)  # past the light
         y = self.h - self.mm(23.4) - height + pad + sum(heights[:line]) + line * between + heights[line] / 2
         width = columns * self.mm(13.2) + (columns - 1) * gap
+        if self.w > self.h:
+            width = max(width, self.mm(50.8) - 2 * pad)
         left = pad if side == 'left' else self.w - pad - width
         return self.tap(left + (index + 0.5) * width / counts[row], y)
 
@@ -232,7 +234,7 @@ class Screen:
         """An earlier search, on Search's empty page: the library's or a
         book's."""
         y = self.mm(18.8) + (row + 0.5) * self.mm(9.5)
-        return (self.long_press if hold else self.tap)(self.w / 3, y)
+        return (self.long_press if hold else self.tap)(self.w / 4, y)
 
     def menu_battery(self):
         """The battery in the Reader Menu's status bar."""
@@ -344,15 +346,19 @@ class Screen:
 
     def contents_row(self, row):
         """The middle of row `row` on a page of Contents, as a point."""
-        return self.w / 2, self.mm(13.9) + (row + 0.5) * self.mm(10.15)
+        return list_cell_center(self.size, self.dpi, row, self.mm(13.9), self.mm(10.15), self._contents_rows())
+
+    def _contents_rows(self):
+        return (self.h - self.mm(13.9) - self.mm(13.9)) // self.mm(10.15)
 
     def contents_arrow(self, row):
         """The arrow of a part in row `row` of Contents."""
-        return self.tap(self.mm(6), self.contents_row(row)[1])
+        x, _ = list_columns(self.size, self.dpi)[row // self._contents_rows()]
+        return self.tap(x + self.mm(2), self.contents_row(row)[1])
 
     def notes_first(self):
         """The first entry of a page of Notes, under its chapter's name."""
-        return self.tap(self.w / 3, self.mm(13.9) + self.mm(9.0))
+        return self.tap(self.w / 4, self.mm(13.9) + self.mm(9.0))
 
     def panel_tile(self, width, heights, index=0, count=1, side='right', bar=13.9, below=1.85):
         """Tile `index` of the `count` in a row of a panel that is `width` mm
@@ -502,10 +508,31 @@ def stats_button_center(size, dpi):
     return nav_button_center(size, dpi, 3)
 
 
+def list_columns(size, dpi):
+    """The columns of a list of rows: (x, width) of each, in reading order."""
+    margin = mm(4.1, dpi)
+    inner = size[0] - 2 * margin
+    if size[0] <= size[1] or inner < 2 * mm(60, dpi) + margin:
+        return [(margin, inner)]
+    w = (inner - margin) // 2
+    return [(margin, w), (margin + w + margin, w)]
+
+
+def list_cell_center(size, dpi, index, top, row_h, rows):
+    """The `index`th row of a list with `rows` rows of `row_h` in a column."""
+    x, w = list_columns(size, dpi)[index // rows]
+    return round(x + w / 2), round(top + index % rows * row_h + row_h / 2)
+
+
 def home_row_center(size, dpi, index):
-    """A row under Home's large book, upright."""
+    """A row of Home: under the large book, then beside it on a wide screen."""
     top = mm(4.0, dpi) + mm(3.45, dpi) + mm(38.6, dpi) + mm(4.05, dpi)
-    return size[0] / 2, top + index * mm(17.95, dpi) + mm(17.95, dpi) / 2
+    columns = list_columns(size, dpi)
+    if len(columns) > 1 and index >= 2:
+        x, w = columns[1]
+        return x + w / 2, mm(4.0, dpi) + mm(3.45, dpi) - mm(1.2, dpi) + (index - 2) * mm(17.95, dpi) + mm(17.95, dpi) / 2
+    x, w = columns[0]
+    return x + w / 2, top + index * mm(17.95, dpi) + mm(17.95, dpi) / 2
 
 
 def grid_cell_center(size, dpi, col, row):
@@ -513,7 +540,7 @@ def grid_cell_center(size, dpi, col, row):
     w, h = size
     pt = lambda v: round(v * dpi / 72)
     labels, gap_y = mm(0.68, dpi) + max(1, mm(0.7, dpi)) + pt(9.6), mm(1.02, dpi)
-    least, cover = mm(3.05, dpi), mm(18.8, dpi)
+    least, cover = mm(3.05, dpi), mm(17.53 if w > h else 18.8, dpi)
 
     def rows_of(area_h):
         rows = max((area_h + gap_y) // (cover * 3 // 2 + labels + gap_y), 2 if w > h else 3)
@@ -530,9 +557,10 @@ def grid_cell_center(size, dpi, col, row):
 
 
 def list_row_center(size, dpi, row):
-    """A row of List in Library, or of the books Search found, upright."""
+    """A row of List in Library, or of the books found away from the keyboard."""
     top, row_h = mm(13.9, dpi), mm(12.7, dpi)
-    return size[0] // 2, top + row * row_h + row_h // 2
+    rows = max(1, (size[1] - mm(23.4, dpi) - top) // row_h)
+    return list_cell_center(size, dpi, row, top, row_h, rows)
 
 
 def library_page_buttons(size, dpi):
@@ -580,14 +608,16 @@ def update_button(size, dpi, news):
     return mm(18, dpi), mm(32.1 + 4.23 * news, dpi)
 
 
-def settings_row(size, dpi, above, noted=False):
+def settings_row(size, dpi, above, noted=False, column=0):
     """The row of a page of Settings under those in `above`: each 'row',
-    'note' (a row with an explanation) or 'heading'. `noted` has one too."""
+    'note' (a row with an explanation) or 'heading'. `noted` has one too. On a
+    wide screen `above` are those in its `column`."""
     heights = {'row': 9.5, 'note': 12.7, 'heading': 7.1}
     y = mm(13.9, dpi) + sum(mm(heights[kind], dpi) for kind in above)
     if above[:1] == ('heading',):
         y -= mm(1.7, dpi)
-    return size[0] / 2, y + mm(heights['note' if noted else 'row'], dpi) / 2
+    x, w = list_columns(size, dpi)[column]
+    return x + w / 2, y + mm(heights['note' if noted else 'row'], dpi) / 2
 
 
 # What a held book's and folder's panels hold in Library, in order. A book

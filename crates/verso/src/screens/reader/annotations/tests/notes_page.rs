@@ -108,6 +108,32 @@ fn numbering(map: &PageMap, mode: PageNumbers, stable: GeneratedPages) -> PageNu
     PageNumbering { stable, map, mode, hidden: crate::reader::hidden::Hidden::none() }
 }
 
+/// The list, and the panels of an entry and of the list.
+pub(in crate::screens::reader) fn wide_fills(t: &Theme, screen: Rect, hand: Side) -> Vec<crate::ui::fit::Fills> {
+    let ids: Vec<String> = (0..30).map(|i| format!("{i}")).collect();
+    let state = ready(&ids.iter().map(String::as_str).collect::<Vec<_>>());
+    let map = PageMap::default();
+    let pages = || numbering(&map, PageNumbers::Screen, GeneratedPages::Screen);
+    let places = crate::screens::book_page::places(BookKind::Text, true, hand);
+    let setup = Setup { places, twelve_hours: false, hand, side: hand, now: Instant::now() };
+    let store = crate::store::Store::at(std::env::temp_dir().join("verso-no-store"));
+    let open = ViewSetup { screen, ids: None, here: None, kept: None, store: &store, color: true, rtl: false };
+    let mut view = View::new(t, setup, open, &state, pages());
+    let shown = |view: &mut View| {
+        crate::ui::fit::drawn("Notes", t, screen, |cx| view.draw(cx, &state, pages(), false, Some("7")))
+    };
+    let mut all = vec![shown(&mut view)];
+    let title = Point::new(t.sizes.margin_page * 2, t.mm(8.0));
+    for at in [view.row_rect(0).unwrap().center(), title] {
+        for g in [Gesture::Down(at), Gesture::Tap(at)] {
+            view.gesture(&g, &state, pages(), t, false, Instant::now());
+        }
+        all.push(shown(&mut view));
+        view.close_panel();
+    }
+    all
+}
+
 #[test]
 fn an_open_entry_follows_its_record_past_a_removal_and_a_removed_one_closes() {
     let state = ready(&["a", "lost", "b", "c"]);

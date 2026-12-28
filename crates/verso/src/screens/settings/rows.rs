@@ -9,8 +9,10 @@
 //! name (`Look::grip`) can be put in another order: held, or by those lines,
 //! a row is dragged to its new place, which a black line shows; the rows move
 //! when the finger lifts. Rows that don't fit go on the next page
-//! (the frame's page buttons), never a heading without a row under it. A long
-//! value is cut short; a name never is: it gets smaller, then a second line.
+//! (the frame's page buttons), never a heading without a row under it. On a
+//! wide screen a page has two columns, and what is under a heading stays in one
+//! of them (`Columns`). A long value is cut short. A name isn't: it gets
+//! smaller, then a second line. Only in two columns it is cut too, at its size.
 
 use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, TextRenderer, Weight, WrappedLine};
@@ -29,6 +31,8 @@ const HEADING_MM: f32 = 7.1;
 const HEADING_TOP_MM: f32 = 2.85;
 /// What a heading at the top of a page has less above it.
 const HEADING_FIRST_MM: f32 = 1.7;
+/// The one column of a list on a wide screen.
+const LONE_COLUMN_MM: f32 = 96.52;
 /// A low row with a second line (`Look::low`).
 const LOW_MM: f32 = 11.18;
 /// Between a name, its value and its switch.
@@ -211,6 +215,19 @@ struct Drag {
     to: Option<usize>,
 }
 
+/// The columns a list may have.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) enum Columns {
+    #[default]
+    One,
+    /// Two for rows under several headings, or for more than one column holds.
+    /// A short list in one piece, or one to put in order, is one column in the
+    /// middle.
+    AsNeeded,
+    /// Always two: for a list that changes with every letter typed.
+    Two,
+}
+
 /// What a page says about the parts it draws itself.
 pub(super) type CustomHeight<'a> = &'a dyn Fn(RowId, i32, &mut TextRenderer) -> i32;
 
@@ -228,6 +245,9 @@ struct Placed {
 pub(super) struct RowList {
     items: Vec<Item>,
     area: Rect,
+    may_have: Columns,
+    /// The columns it has, all as wide.
+    columns: Vec<Rect>,
     placed: Vec<Placed>,
     pub(super) page: usize,
     pages: usize,
@@ -258,9 +278,9 @@ impl RowList {
         true
     }
 
-    pub(super) fn place(&mut self, area: Rect) {
-        if self.area != area {
-            self.area = area;
+    pub(super) fn place(&mut self, area: Rect, may_have: Columns) {
+        if (self.area, self.may_have) != (area, may_have) {
+            (self.area, self.may_have) = (area, may_have);
             self.stale = true;
         }
     }
@@ -297,7 +317,48 @@ impl RowList {
         at.is_some()
     }
 
-    /// Places the items from the top of the area, over as many pages as they
+    /// Works out the columns for these items, and the items' heights there.
+    fn columns(&mut self, text: &mut TextRenderer, t: &Theme, custom: CustomHeight) -> Vec<i32> {
+        let two = || self.area.columns(2, t.sizes.margin_page);
+        let lone = || {
+            let w = self.area.w.min(t.mm(LONE_COLUMN_MM));
+            vec![Rect { x: self.area.x + (self.area.w - w) / 2, w, ..self.area }]
+        };
+        let apart = self.items.iter().skip(1).any(|item| matches!(item, Item::Heading(_)));
+        let ordered = self.items.iter().any(|item| matches!(item, Item::Row(row) if row.grip));
+        self.columns = match self.may_have {
+            Columns::One => vec![self.area],
+            Columns::AsNeeded if ordered || !apart => lone(),
+            Columns::AsNeeded | Columns::Two => two(),
+        };
+        let heights = self.heights(text, t, custom);
+        if self.may_have != Columns::AsNeeded || ordered || heights.iter().sum::<i32>() <= self.area.h {
+            return heights;
+        }
+        self.columns = self.area.columns(2, t.sizes.margin_page);
+        self.heights(text, t, custom)
+    }
+
+    fn heights(&self, text: &mut TextRenderer, t: &Theme, custom: CustomHeight) -> Vec<i32> {
+        (0..self.items.len()).map(|i| self.height(i, text, t, custom)).collect()
+    }
+
+    fn two_columns(&self) -> bool {
+        self.columns.len() > 1
+    }
+
+    /// The heading that starts the second column when all fits on one page:
+    /// the one that leaves the columns nearest to each other. `heights` are the
+    /// items', `first` what a heading at the top has less.
+    fn second_column(&self, heights: &[i32], first: i32) -> Option<usize> {
+        let less = |i: usize| if matches!(self.items[i], Item::Heading(_)) { first } else { 0 };
+        let height = |from: usize, to: usize| heights[from..to].iter().sum::<i32>() - less(from);
+        let headings = (1..self.items.len()).filter(|&i| matches!(self.items[i], Item::Heading(_)));
+        let taller = |i: &usize| height(0, *i).max(height(*i, heights.len()));
+        headings.min_by_key(taller).filter(|i| taller(i) <= self.area.h)
+    }
+
+    /// Places the items from the top of the columns, over as many pages as they
     /// take.
     pub(super) fn lay_out(&mut self, text: &mut TextRenderer, t: &Theme, custom: CustomHeight) {
         if self.items.iter().any(|item| matches!(item, Item::Row(row) if row.form == Form::Custom)) {
@@ -307,16 +368,31 @@ impl RowList {
             return;
         }
         self.placed.clear();
-        let (mut page, mut y) = (0, self.area.y);
+        let heights = self.columns(text, t, custom);
+        let (two, less) = (self.two_columns(), t.mm(HEADING_FIRST_MM));
+        let second = two.then(|| self.second_column(&heights, less)).flatten();
+        let (mut page, mut column, mut y) = (0, 0, self.area.y);
         for i in 0..self.items.len() {
-            let first = if y == self.area.y { t.mm(HEADING_FIRST_MM) } else { 0 };
             let heading = matches!(self.items[i], Item::Heading(_));
-            let h = self.height(i, text, t, custom) - if heading { first } else { 0 };
-            // A heading needs room for the row under it too.
-            let needs = if heading && i + 1 < self.items.len() { h + self.height(i + 1, text, t, custom) } else { h };
-            if y + needs > self.area.bottom() && y > self.area.y {
-                (page, y) = (page + 1, self.area.y);
+            let at_top = |y: i32| if heading && y == self.area.y { heights[i] - less } else { heights[i] };
+            let h = at_top(y);
+            // A heading needs room for the row under it too, and between two
+            // columns for all of them where a column has it.
+            let under = heights[i + 1..].iter().zip(&self.items[i + 1..]);
+            let group: i32 = under.take_while(|(_, item)| matches!(item, Item::Row(_))).map(|(h, _)| h).sum();
+            let needs = match heading {
+                true if two && at_top(self.area.y) + group <= self.area.h => h + group,
+                true => h + heights.get(i + 1).unwrap_or(&0),
+                false => h,
+            };
+            let next = second.map_or(y + needs > self.area.bottom(), |second| second == i);
+            if next && y > self.area.y {
+                (column, y) = (column + 1, self.area.y);
+                if column == self.columns.len() {
+                    (page, column) = (page + 1, 0);
+                }
             }
+            let h = at_top(y);
             let before = i.checked_sub(1).map(|before| self.form(Some(before)));
             // As the page asks, under a heading, between two buttons, and under
             // what a button is for.
@@ -325,7 +401,7 @@ impl RowList {
                 || self.is_button(i) && matches!(before, Some(Some(Form::Button | Form::Custom | Form::Note)));
             let lined =
                 !matches!(&self.items[i], Item::Row(row) if matches!(row.form, Form::Note | Form::Custom | Form::Fact));
-            let rect = Rect::new(self.area.x, y, self.area.w, h);
+            let rect = Rect { y, h, ..self.columns[column] };
             self.placed.push(Placed { item: i, page, rect, line: lined && y > self.area.y && !joined });
             y += h;
         }
@@ -364,12 +440,13 @@ impl RowList {
     }
 
     fn height(&self, i: usize, text: &mut TextRenderer, t: &Theme, custom: CustomHeight) -> i32 {
+        let w = self.columns[0].w;
         let (above, below) = self.around(i, t);
         match &self.items[i] {
             Item::Heading(_) => t.mm(HEADING_MM),
-            Item::Row(RowItem { form: Form::Custom, id, .. }) => id.map_or(0, |id| custom(id, self.area.w, text)),
+            Item::Row(RowItem { form: Form::Custom, id, .. }) => id.map_or(0, |id| custom(id, w, text)),
             Item::Row(row @ RowItem { form: Form::Button, .. }) => {
-                let (lines, _) = beside(row, self.area.w, text, t);
+                let (lines, _) = beside(row, w, text, t);
                 above + t.mm(BUTTON_MM).max(lines.len() as i32 * t.text.author.line) + below
             }
             Item::Row(RowItem { form: Form::Fact, .. }) => {
@@ -377,11 +454,11 @@ impl RowList {
                 top + t.mm(FACT_MM) + bottom
             }
             Item::Row(RowItem { form: Form::Note, name, .. }) => {
-                let lines = text.wrap(name, t.text.detail.style, self.area.w, usize::MAX).lines.len() as i32;
+                let lines = text.wrap(name, t.text.detail.style, w, usize::MAX).lines.len() as i32;
                 above + lines * t.text.detail.line + below
             }
             Item::Row(row) => {
-                let parts = parts(row, self.area.w, text, t);
+                let parts = parts(row, w, self.two_columns(), text, t);
                 let names = (parts.name.len() as i32 - 1).max(0) * parts.name_line;
                 let base = match (parts.sub.is_empty(), row.low) {
                     (true, _) => t.sizes.strip_h,
@@ -444,15 +521,16 @@ impl RowList {
             let live = |at: &&Placed| matches!(&self.items[at.item], Item::Row(row) if row.enabled);
             let held = self.shown().filter(live).find(|at| self.touch_rect(at, t).contains(*p)).copied();
             self.held = held.map(|at| at.item);
-            let switch_x = self.area.right() - t.mm(SWITCH_W_MM) - t.mm(GAP_MM);
             let row = held.and_then(|at| match &self.items[at.item] {
                 Item::Row(row) => Some((at, row)),
                 Item::Heading(_) => None,
             });
-            self.on_switch = row.is_some_and(|(_, row)| row.split && row.switch.is_some() && p.x >= switch_x);
+            self.on_switch = row.is_some_and(|(at, row)| {
+                row.split && row.switch.is_some() && p.x >= at.rect.right() - t.mm(SWITCH_W_MM) - t.mm(GAP_MM)
+            });
             if let Some((at, row)) = row
                 && row.grip
-                && p.x < self.area.x + grip_w(t)
+                && p.x < at.rect.x + grip_w(t)
             {
                 self.drag = Some(Drag { item: at.item, to: None });
             }
@@ -515,7 +593,7 @@ impl RowList {
                     Form::Row => {
                         let held = self.down() == Some(at.item) && !self.on_switch;
                         let dragged = self.drag.is_some_and(|drag| drag.item == at.item);
-                        draw_row(cx, row, at.rect, held || dragged);
+                        draw_row(cx, row, at.rect, self.two_columns(), held || dragged);
                     }
                     Form::Button => {
                         let rect = self.touch_rect(at, t);
@@ -544,10 +622,11 @@ impl RowList {
     fn draw_drop(&self, cx: &mut DrawCx) {
         let Some(Drag { to: Some(to), .. }) = self.drag else { return };
         let grips = self.grips();
-        let before = grips.iter().find(|(i, _)| *i == to).map(|(_, at)| at.rect.y);
-        let Some(y) = before.or_else(|| grips.last().map(|(_, at)| at.rect.bottom())) else { return };
+        let before = grips.iter().find(|(i, _)| *i == to).map(|(_, at)| Rect { h: 0, ..at.rect });
+        let after = || grips.last().map(|(_, at)| Rect { y: at.rect.bottom(), h: 0, ..at.rect });
+        let Some(at) = before.or_else(after) else { return };
         let h = cx.theme.mm(DROP_MM);
-        let line = Rect::new(self.area.x, y - h / 2, self.area.w, h);
+        let line = Rect { y: at.y - h / 2, h, ..at };
         cx.fill(line, INK_FILL);
         cx.hint(line, RefreshMode::Fast);
     }
@@ -584,7 +663,7 @@ impl RowList {
             };
             let middle = |w, h, x| Rect::new(x, at.rect.y + (at.rect.h - h) / 2, w, h);
             buttons.extend(end.map(|(w, h)| middle(w, h, at.rect.right() - w)));
-            texts.push(Rect { w: parts(row, at.rect.w, text, t).words, ..at.rect });
+            texts.push(Rect { w: parts(row, at.rect.w, self.two_columns(), text, t).words, ..at.rect });
         }
         (buttons, texts)
     }
@@ -613,13 +692,13 @@ impl RowList {
                     }
                 }
                 Item::Row(row) if row.form == Form::Button => {
-                    let room = self.area.w - 2 * t.mm(BUTTON_PAD_MM);
+                    let room = at.rect.w - 2 * t.mm(BUTTON_PAD_MM);
                     if text.width(&row.name, t.text.tile_wide.style) > room as f32 {
                         errors.push(format!("the button {:?} is cut", row.name));
                     }
                 }
                 Item::Row(row) if row.form == Form::Fact => {
-                    let (name, value) = fact_widths(row, self.area.w, text, t);
+                    let (name, value) = fact_widths(row, at.rect.w, text, t);
                     if text.width(&row.name, fact_style(t).style) > name as f32 {
                         errors.push(format!("{:?} is cut", row.name));
                     }
@@ -627,9 +706,9 @@ impl RowList {
                         errors.push(format!("{:?} of {:?} is cut", row.value, row.name));
                     }
                 }
-                Item::Row(row) if row.form != Form::Row => {}
+                Item::Row(row) if row.form != Form::Row || self.two_columns() => {}
                 Item::Row(row) => {
-                    let parts = parts(row, self.area.w, text, t);
+                    let parts = parts(row, at.rect.w, false, text, t);
                     if parts.name.iter().any(|line| text.width(line, parts.name_style.style) > parts.words as f32) {
                         errors.push(format!("the name {:?} is cut", row.name));
                     }
@@ -652,7 +731,8 @@ struct Parts<'a> {
     value: i32,
 }
 
-fn parts<'a>(row: &'a RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> Parts<'a> {
+/// `cut`: a long name is, and never smaller.
+fn parts<'a>(row: &'a RowItem, w: i32, cut: bool, text: &mut TextRenderer, t: &Theme) -> Parts<'a> {
     let style = quiet_words(t);
     let gap = t.mm(GAP_MM);
     let dot = if row.dot { dot_w(t) } else { 0 };
@@ -676,7 +756,10 @@ fn parts<'a>(row: &'a RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> Pa
             wants.min(left.max(t.mm(VALUE_LEAST_MM)))
         });
     let words = if value > 0 { room - value - gap - t.mm(VALUE_GAP_MM) } else { room.min(w) };
-    let (fitted, name) = choice_lines(text, &row.name, style.style, words - dot, t);
+    let (fitted, name) = match cut {
+        true => (style.style, vec![row.name.as_str()]),
+        false => choice_lines(text, &row.name, style.style, words - dot, t),
+    };
     let name_line = if name.len() > 1 { style.line * 9 / 10 } else { style.line };
     let sub = match row.sub.as_deref() {
         Some(sub) if !sub.is_empty() => text.wrap(sub, t.text.detail.style, words, usize::MAX).lines,
@@ -700,9 +783,9 @@ fn dot_w(t: &Theme) -> i32 {
     t.mm(1.35) + t.mm(1.5)
 }
 
-fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
+fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, cut: bool, pressed: bool) {
     let t = cx.theme;
-    let parts = parts(row, rect.w, cx.text, t);
+    let parts = parts(row, rect.w, cut, cx.text, t);
     // A switch answers by switching; what opens something shows the press.
     let inverted = pressed && (row.switch.is_none() || row.split) && row.end != End::Button;
     if inverted {
@@ -727,8 +810,9 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
     let sub_h = if parts.sub.is_empty() { 0 } else { t.mm(SUB_TOP_MM) + parts.sub.len() as i32 * detail.line };
     let names_h = parts.name.len() as i32 * parts.name_line;
     let mut y = rect.y + (rect.h + t.sizes.divider - names_h - sub_h) / 2;
+    let name_room = parts.words - if row.dot { dot_w(t) } else { 0 };
     for name in &parts.name {
-        let line = Rect::new(left, y, parts.words, parts.name_line);
+        let line = Rect::new(left, y, name_room, parts.name_line);
         cx.label(name, parts.name_style, ink, line, HAlign::Left);
         y += parts.name_line;
     }
@@ -736,7 +820,8 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
         && let Some(last) = parts.name.last()
     {
         let r = t.mm(1.5) as f32 / 2.0;
-        let x = left as f32 + cx.text.width(last, parts.name_style.style) + t.mm(1.35) as f32 + r;
+        let name_w = cx.text.width(last, parts.name_style.style).min(name_room as f32);
+        let x = left as f32 + name_w + t.mm(1.35) as f32 + r;
         cx.canvas.fill_circle(x, (y - parts.name_line / 2) as f32, r, ink);
     }
     y += t.mm(SUB_TOP_MM);
@@ -875,4 +960,59 @@ fn draw_switch(cx: &mut DrawCx, on: bool, enabled: bool, area: Rect) {
     let x = if on { track.right() - inset - knob_w } else { track.x + inset };
     let knob = Rect::new(x, track.y + inset, knob_w, h - 2 * inset);
     cx.canvas.fill_rounded_rect(knob, t.mm(KNOB_RADIUS_MM) as f32, PAPER);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The columns' places and the first name in each on every page, for
+    /// groups of that many rows on a Paperwhite on its side.
+    fn columns(groups: &[usize], grip: bool, may_have: Columns) -> Vec<(usize, i32, i32, String)> {
+        let mut items = Vec::new();
+        for (g, &rows) in groups.iter().enumerate() {
+            if g > 0 {
+                items.push(Item::Heading(format!("group {g}")));
+            }
+            for r in 0..rows {
+                let row = RowItem::new(PageId::Reading, &Row::link("id", format!("{g}.{r}")));
+                items.push(Item::Row(RowItem { grip, ..row }));
+            }
+        }
+        let mut list = RowList::default();
+        list.set(items);
+        list.place(Rect::new(48, 164, 1552, 900), may_have);
+        list.lay_out(&mut TextRenderer::new(), &Theme::for_dpi(300), &|_, _, _| 0);
+        let mut tops: Vec<(usize, i32, i32, String)> = Vec::new();
+        for at in &list.placed {
+            if tops.last().is_none_or(|&(page, x, ..)| (page, x) != (at.page, at.rect.x)) {
+                let name = match &list.items[at.item] {
+                    Item::Heading(name) => name.clone(),
+                    Item::Row(row) => row.name.clone(),
+                };
+                tops.push((at.page, at.rect.x, at.rect.w, name));
+            }
+        }
+        tops
+    }
+
+    #[test]
+    fn a_wide_page_puts_whole_groups_in_two_columns_and_a_list_alone_in_one() {
+        let of = columns;
+        let at = |page, x, w, name: &str| (page, x, w, name.to_owned());
+        use Columns::{AsNeeded, One, Two};
+        // The heading that leaves them nearest starts the second column.
+        assert_eq!(of(&[2, 2, 3], false, AsNeeded), [at(0, 48, 752, "0.0"), at(0, 848, 752, "group 2")]);
+        // More than a page: a group that a column can hold isn't divided.
+        let long = of(&[5, 6, 6, 2], false, AsNeeded);
+        assert_eq!(long[..2], [at(0, 48, 752, "0.0"), at(0, 848, 752, "group 1")]);
+        assert_eq!(long[2], at(1, 48, 752, "group 2"));
+        // One list: in the middle, or two columns when it is long.
+        assert_eq!(of(&[4], false, AsNeeded), [at(0, 254, 1140, "0.0")]);
+        assert_eq!(of(&[14], false, AsNeeded)[1].1, 848);
+        // One to put in order never has a second column.
+        assert!(of(&[14], true, AsNeeded).iter().all(|&(_, x, w, _)| (x, w) == (254, 1140)));
+        assert_eq!(of(&[4], false, Two), [at(0, 48, 752, "0.0")]);
+        assert_eq!(of(&[2, 2], false, One), [at(0, 48, 1552, "0.0")]);
+    }
 }

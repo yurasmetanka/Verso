@@ -50,7 +50,7 @@ use crate::ui::widgets::{PageHeader, StatusBar};
 use super::general::LanguagePage;
 use super::library_folders::switch_folder;
 use super::panel::{PanelEvent, PanelView};
-use super::rows::{ListEvent, RowItem, RowList, items};
+use super::rows::{Columns, ListEvent, RowItem, RowList, items};
 use super::{Env, PageId, save};
 use bar::{Bar, Go};
 use pages::{Column, Shown, Target};
@@ -350,7 +350,7 @@ impl SetupScreen {
         let shown = Shown { store: &self.store, scale, held: None, tried: None };
         let places = area.columns(self.lists.len(), t.mm(COLUMNS_MM));
         for ((list, column), place) in self.lists.iter_mut().zip(&self.columns).zip(places) {
-            list.place(place);
+            list.place(place, Columns::One);
             list.page = self.header.page;
             list.lay_out(text, t, &|id, w, text| column.named(id).map_or(0, |block| block.height(shown, w, text, t)));
         }

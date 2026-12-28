@@ -68,3 +68,11 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
     }
     samples
 }
+
+/// Notes and the results of a search in the book, for a screen on its side.
+pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store::Hand) -> Vec<Fills> {
+    let side = Side::of_hand(hand);
+    let mut all = annotations::wide_fills(t, screen, side);
+    all.extend(search::wide_fills(t, screen, side));
+    all
+}

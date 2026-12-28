@@ -152,7 +152,7 @@ def main():
               library, hand, settings=asks)
         scene(on('08-computer'), lambda s, hand: [*s.open_book(), '--usb'], library, hand)
         scene(on('09-bookmark'), lambda s, hand: [*s.open_book(), *corner(s)], library, hand, before=noted_bookmark)
-        scene(on('10-restart'), done, library, hand, screen='transfer', env=transfer)
+        scene(on('10-restart'), done, library, hand, screen='settings/transfer', env=transfer)
         scene(on('11-another-device'), lambda s, hand: [*s.open_book(), '--settle', '--settle'], library, hand,
               settings=phone())
         scene(on('12-way-back'), jump, library, hand)

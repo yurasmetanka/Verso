@@ -68,6 +68,8 @@ pub struct PageHeader {
     pub pages: usize,
     /// Whether a tap on the page count asks for Go to page.
     jumps: bool,
+    /// The row has room for a gap at both sides of dates.
+    wide: bool,
     /// Shown instead of the page count, whatever `pages` says.
     pub dates: Option<Dates>,
     rect: Rect,
@@ -97,6 +99,7 @@ impl PageHeader {
             pages: 1,
             jumps: true,
             dates: None,
+            wide: false,
             rect: Rect::default(),
             title_hit: Rect::default(),
             title_press: Press::default(),
@@ -113,6 +116,7 @@ impl PageHeader {
     }
 
     pub fn place(&mut self, screen: Rect, t: &Theme) {
+        self.wide = screen.w > screen.h;
         let row = screen.inset_xy(t.sizes.margin_page, 0);
         self.rect = Rect::new(row.x, screen.y + t.sizes.title_y, row.w, t.target);
         // Until it is drawn, the half of the row the title starts in.
@@ -138,12 +142,18 @@ impl PageHeader {
         [self.title_press, self.prev, self.count, self.next].map(|p| p.is_down())
     }
 
+    /// Between dates and the arrow at each side of them.
+    fn dates_gap(&self, t: &Theme) -> i32 {
+        if self.wide && self.dates.as_ref().is_some_and(|dates| !dates.narrow) { t.sizes.gap } else { 0 }
+    }
+
     fn buttons(&self, t: &Theme) -> Option<Buttons> {
         if self.pages < 2 && self.dates.is_none() {
             return None;
         }
         let (next, rest) = self.rect.split_right(t.target);
-        let (count, rest) = rest.split_right(self.dates.as_ref().map_or(t.sizes.nav_h, |dates| dates.room(t)));
+        let between = self.dates.as_ref().map_or(t.sizes.nav_h, |dates| dates.room(t) + 2 * self.dates_gap(t));
+        let (count, rest) = rest.split_right(between);
         Some(Buttons { prev: rest.split_right(t.target).0, count, next })
     }
 
@@ -275,8 +285,9 @@ impl PageHeader {
         draw_page_button(cx, b.prev, Icon::ChevronLeft, self.prev.is_down(), back);
         draw_page_button(cx, b.next, Icon::ChevronRight, self.next.is_down(), on);
         if let Some(dates) = &self.dates {
-            let style = dates_style(cx.text, &dates.label, b.count.w, t);
-            cx.label(&dates.label, style, INK, b.count, HAlign::Center);
+            let room = b.count.inset_xy(self.dates_gap(t), 0);
+            let style = dates_style(cx.text, &dates.label, room.w, t);
+            cx.label(&dates.label, style, INK, room, HAlign::Center);
             return;
         }
         let (page, pages) = (self.page + 1, self.pages);

@@ -867,4 +867,4 @@ fn draw_empty(cx: &mut DrawCx, body: Rect) {
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-pub(super) use tests::fit_samples;
+pub(super) use tests::{fit_samples, wide_fills};

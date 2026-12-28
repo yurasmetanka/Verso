@@ -27,6 +27,7 @@ use crate::platform::{KeyAction, TextInput};
 use crate::screens::{Action, EventCx, RelayoutState, Screen, nav};
 use crate::store::Hand;
 use crate::ui::gesture::{Direction, Gesture};
+use crate::ui::layout::list_columns;
 use crate::ui::theme::{INK, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::page_header::{HeaderEvent, draw_page_button};
@@ -36,7 +37,7 @@ use crate::ui::widgets::{BottomBar, NavButton, PageHeader, StatusBar};
 use super::finder::{Finder, FinderEvent};
 use super::model::{Fill, Next, Page, RowEvent, RowId};
 use super::panel::{PanelEvent, PanelView};
-use super::rows::{ListEvent, RowItem, RowList, items};
+use super::rows::{Columns, ListEvent, RowItem, RowList, items};
 use super::search::Search;
 use super::typing::{Typing, TypingEvent};
 use super::{Env, PageId, SettingsScreen, Shape};
@@ -302,7 +303,12 @@ impl SettingsFrame {
         }
         let top = self.screen.y + t.sizes.content_y;
         let row = self.screen.inset_xy(t.sizes.margin_page, 0);
-        self.list.place(Rect::new(row.x, top, row.w, bottom - top));
+        let columns = match (list_columns(self.screen, row.w, t), &self.view) {
+            (1, _) => Columns::One,
+            (_, View::Page(_)) => Columns::AsNeeded,
+            (_, View::Search(_)) => Columns::Two,
+        };
+        self.list.place(Rect::new(row.x, top, row.w, bottom - top), columns);
         let (between, below) = (self.panel_area(), self.fill_area(t));
         if let View::Page(page) = &mut self.view
             && let Some(fill) = page.fill()

@@ -5,8 +5,9 @@
 //! that buttons keep apart (`Fills`), in a sweep of its own beside it.
 
 use crate::geom::Rect;
-use crate::gfx::{TextRenderer, TextStyle};
+use crate::gfx::{Canvas, IconRenderer, TextRenderer, TextStyle};
 use crate::ui::theme::Theme;
+use crate::ui::widget::DrawCx;
 
 /// Both orientations of the Paperwhite (300 dpi) and of a 6" 167 dpi Kindle,
 /// as (width, height, dpi).
@@ -99,6 +100,21 @@ pub struct Fills {
     pub name: String,
     pub buttons: Vec<Rect>,
     pub texts: Vec<Rect>,
+}
+
+/// What takes a tap on a page as `draw` draws it: the fills with a button's
+/// corners, without what a panel covers and what is drawn on a button.
+pub fn drawn(name: &str, t: &Theme, screen: Rect, draw: impl FnOnce(&mut DrawCx)) -> Fills {
+    let mut canvas = Canvas::new(screen.w as u32, screen.h as u32);
+    let (mut text, mut icons, mut hints) = (TextRenderer::new(), IconRenderer::default(), Vec::new());
+    draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, t, &mut hints));
+    let mut buttons: Vec<Rect> = Vec::new();
+    for (rect, radius) in canvas.rounded {
+        if radius == t.sizes.radius_tile as f32 && !buttons.iter().any(|button| button.contains_rect(&rect)) {
+            buttons.push(rect);
+        }
+    }
+    Fills { name: name.into(), buttons, texts: Vec::new() }
 }
 
 /// The buttons that touch or nearly do, one line for each pair: between two

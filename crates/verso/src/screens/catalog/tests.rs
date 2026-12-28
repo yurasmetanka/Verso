@@ -61,6 +61,7 @@ fn books(ids: std::ops::Range<usize>) -> String {
 /// A catalog open over a real library folder, on Wi-Fi.
 struct Test {
     page: Catalog,
+    screen: Rect,
     t: Theme,
     store: Store,
     downloads: Arc<Downloads>,
@@ -72,6 +73,7 @@ struct Test {
 }
 
 struct Setup {
+    screen: Rect,
     hand: Hand,
     online: bool,
     /// Wi-Fi is Verso's to switch.
@@ -81,7 +83,13 @@ struct Setup {
 
 impl Default for Setup {
     fn default() -> Self {
-        Self { hand: Hand::Right, online: true, auto: true, downloads: Device { reach: Box::new(|_| Ok(None)) } }
+        Self {
+            screen: SCREEN,
+            hand: Hand::Right,
+            online: true,
+            auto: true,
+            downloads: Device { reach: Box::new(|_| Ok(None)) },
+        }
     }
 }
 
@@ -107,13 +115,18 @@ fn service(store: &Store, catalog: &SavedCatalog, online: bool, auto: bool) -> A
 
 /// Runs `f` with an event's context: what it gives, whether it asked for a
 /// redraw, and the toast it showed.
-fn event<S, R>(page: &mut S, t: &Theme, f: impl FnOnce(&mut S, &mut EventCx) -> R) -> (R, bool, Option<String>) {
+fn event<S, R>(
+    page: &mut S,
+    t: &Theme,
+    screen: Rect,
+    f: impl FnOnce(&mut S, &mut EventCx) -> R,
+) -> (R, bool, Option<String>) {
     let (mut toast, mut redraw) = (None, false);
     let out = f(
         page,
         &mut EventCx {
             theme: t,
-            screen: SCREEN,
+            screen,
             l10n: L10n::default(),
             now: Instant::now(),
             toast: &mut toast,
@@ -148,8 +161,10 @@ impl Test {
         let worker = store.library_worker(Waker::new(|| {}));
         let t = Theme::for_dpi(300);
         let service = service(&store, &catalog, setup.online, setup.auto);
-        let page = Catalog::with(&t, SCREEN, store.clone(), Waker::new(|| {}), service, catalog, downloads.clone());
-        let mut this = Self { page, t, store, downloads, toast: None, _worker: Box::new(worker), _dir: dir };
+        let page =
+            Catalog::with(&t, setup.screen, store.clone(), Waker::new(|| {}), service, catalog, downloads.clone());
+        let mut this =
+            Self { page, screen: setup.screen, t, store, downloads, toast: None, _worker: Box::new(worker), _dir: dir };
         this.settle();
         this
     }
@@ -157,7 +172,7 @@ impl Test {
     /// Runs `f` with an event's context. What it gives, and whether it asked
     /// for a redraw.
     fn event<R>(&mut self, f: impl FnOnce(&mut Catalog, &mut EventCx) -> R) -> (R, bool) {
-        let (out, redraw, toast) = event(&mut self.page, &self.t, f);
+        let (out, redraw, toast) = event(&mut self.page, &self.t, self.screen, f);
         self.toast = toast.or(self.toast.take());
         (out, redraw)
     }
@@ -195,7 +210,7 @@ impl Test {
     }
 
     fn draw(&mut self) {
-        let mut canvas = Canvas::new(SCREEN.w as u32, SCREEN.h as u32);
+        let mut canvas = Canvas::new(self.screen.w as u32, self.screen.h as u32);
         let (mut text, mut icons, mut hints) = (TextRenderer::new(), IconRenderer::default(), Vec::new());
         self.page.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &self.t, &mut hints));
     }
@@ -213,7 +228,7 @@ impl Test {
     }
 
     fn swipe(&mut self, dir: Direction) {
-        let at = SCREEN.center();
+        let at = self.screen.center();
         self.touch(Gesture::Swipe { dir, from: at, to: at });
         self.draw();
     }

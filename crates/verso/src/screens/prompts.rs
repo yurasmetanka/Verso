@@ -120,6 +120,19 @@ impl Screen for UsbPrompt {
     }
 }
 
+/// The questions as a screen on its side has them, for `screens/fit_tests.rs`.
+#[cfg(test)]
+pub(super) fn wide_fills(
+    t: &crate::ui::theme::Theme,
+    screen: crate::geom::Rect,
+    hand: crate::store::Hand,
+) -> Vec<crate::ui::fit::Fills> {
+    let (l10n, side) = (L10n::english(), Side::of_hand(hand));
+    let exit = |ssh| ExitPrompt::new(ssh, Some(side), l10n).question;
+    let mut asked = [exit(false), exit(true), UsbPrompt::new(l10n).0.on_side(side)];
+    asked.iter_mut().map(|question| crate::ui::fit::drawn("Question", t, screen, |cx| question.draw(cx))).collect()
+}
+
 /// The exit and USB questions, for `screens/fit_tests.rs`.
 #[cfg(test)]
 pub(super) fn fit_samples(

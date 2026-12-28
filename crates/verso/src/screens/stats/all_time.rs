@@ -41,27 +41,27 @@ impl Layout {
         let (row, small) = (t.text.row_title.line, t.text.detail.line);
         let names_w = px(t, 182);
         if is_wide(body) {
+            // The dots at the left, the numbers beside them.
             let gap = t.mm(5.0);
             let (left, right) = body.split_left((body.w - gap) / 2);
             let right = Rect::new(right.x + gap, right.y, right.w - gap, right.h);
-            let total = Rect::new(left.x, left.y, left.w, stacked_total_h(t));
+            let total = Rect::new(right.x, right.y, right.w, stacked_total_h(t));
             let numbers_h = numbers_h(t).max(px(t, NUMBERS));
             let two = 2 * numbers_h + px(t, 16);
             let years_y = total.bottom() + px(t, 16);
-            let room = left.bottom() - px(t, 16) - two - px(t, 16) - years_y;
+            let room = right.bottom() - px(t, 16) - two - px(t, 16) - years_y;
             let step = (room / years_n).clamp(1, px(t, YEAR_STEP));
-            let years = (0..years_n).map(|i| Rect::new(left.x, years_y + i * step, left.w, step)).collect();
-            let grid = Rect::new(left.x, left.bottom() - px(t, 16) - two, left.w, two);
+            let years = (0..years_n).map(|i| Rect::new(right.x, years_y + i * step, right.w, step)).collect();
+            let grid = Rect::new(right.x, right.bottom() - px(t, 16) - two, right.w, two);
             let numbers = [0, numbers_h + px(t, 16)]
                 .into_iter()
                 .flat_map(|y| number_columns(t, Rect::new(grid.x, grid.y + y, grid.w, numbers_h), 2));
-            let title = Rect::new(right.x, right.y + px(t, 8), right.w, row);
-            let habit = Rect::new(right.x, title.bottom(), right.w, small);
-            let rest = right.bottom() - px(t, 16) - small - habit.bottom();
+            let title = Rect::new(left.x, left.y + px(t, 8), left.w, row);
+            let habit = Rect::new(left.x, title.bottom(), left.w, small);
+            let rest = left.bottom() - px(t, 16) - small - habit.bottom();
             let step = (rest / 4).min(px(t, DOT_STEP));
-            let parts =
-                (0..4).map(|i| Rect::new(right.x, habit.bottom() + i * step, right.w, step)).collect::<Vec<_>>();
-            let weekdays = Rect::new(right.x, habit.bottom() + 4 * step, right.w, small);
+            let parts = (0..4).map(|i| Rect::new(left.x, habit.bottom() + i * step, left.w, step)).collect::<Vec<_>>();
+            let weekdays = Rect::new(left.x, habit.bottom() + 4 * step, left.w, small);
             let numbers = numbers.collect();
             return Self { total, years, lines: vec![], title, habit, parts, names_w, weekdays, numbers };
         }

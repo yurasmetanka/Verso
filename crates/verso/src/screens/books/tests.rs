@@ -447,3 +447,53 @@ fn browse_fixture(label: &str) -> anyhow::Result<(Store, PathBuf)> {
     store.save_library(&LibraryIndex { books, ..Default::default() })?;
     Ok((store, root))
 }
+
+/// Home, both views of the Library with their panels, Search and "Move to".
+pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store::Hand) -> Vec<crate::ui::fit::Fills> {
+    use crate::ui::fit::drawn;
+    let (store, root) = browse_fixture("wide").unwrap();
+    store.update_settings(|settings| settings.set_hand(hand)).unwrap();
+    let index = store.library();
+    for (i, b) in index.books.iter().take(8).enumerate() {
+        let position = crate::document::Position("p1".into());
+        let state = BookState { position, progress: 3400, last_opened: 100 - i as u64, ..Default::default() };
+        store.save_book(&b.id, &state).unwrap();
+    }
+    store.rebuild_home_summary(&index).unwrap();
+    let mut all = Vec::new();
+    let worker = || Rc::new(Worker::stub());
+    let mut home = Books::with_library(t, screen, worker(), store.clone(), Some(LibraryWorker::stub()));
+    all.push(drawn("Home", t, screen, |cx| home.draw(cx)));
+    let id = index.books[0].id.clone();
+    for view in [LibraryView::Tiles, LibraryView::List] {
+        store.update_settings(|settings| settings.library_view = view).unwrap();
+        let mut books = browsing_books(t, screen, worker(), store.clone());
+        books.scanning = false;
+        with_cx(t, screen, |cx| {
+            let side = crate::ui::widgets::side_panel::Side::of_hand(hand);
+            let mut shows = |books: &mut Books, name: &str| {
+                all.push(drawn(&format!("Library {view:?}, {name}"), t, screen, |cx| books.draw(cx)));
+                books.overlay = None;
+            };
+            shows(&mut books, "books");
+            books.open_browse_panel(side, t);
+            shows(&mut books, "browse");
+            books.open_jump(cx);
+            shows(&mut books, "letters");
+            books.open_menu(id.clone(), screen.center(), t);
+            shows(&mut books, "held");
+            books.start_selection(Target::Book(id.clone()), cx);
+            shows(&mut books, "select");
+            books.end_selection(cx);
+            books.toggle_search(cx);
+            shows(&mut books, "typing");
+            books.search_for("Title", cx);
+            shows(&mut books, "found");
+            books.toggle_search(cx);
+            books.start_move(vec![Target::Book(id.clone())], cx);
+            shows(&mut books, "move");
+        });
+    }
+    std::fs::remove_dir_all(root).unwrap();
+    all
+}
