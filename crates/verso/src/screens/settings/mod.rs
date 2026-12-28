@@ -53,6 +53,7 @@ mod sync;
 #[cfg(test)]
 mod testing;
 mod text_files;
+mod text_sheet;
 mod transfer;
 mod translate;
 mod typing;
@@ -392,7 +393,7 @@ impl PageId {
             Self::SyncWhen => "sync-when",
             Self::SyncSend => "sync-what-to-send",
             Self::SyncMatch => "sync-find-books-by",
-            Self::TopDrawer => "settings-page-top-drawer",
+            Self::TopDrawer => "settings-row-quick-settings",
             Self::Updates => "settings-short-updates",
             Self::Downloads => "downloads-title",
             Self::Help => "settings-page-help",
@@ -410,7 +411,6 @@ impl PageId {
             Self::Sync => l10n.t("settings-head-sync"),
             Self::General => l10n.t("settings-head-general"),
             Self::GetMore => l10n.t("lookup-get-dictionaries"),
-            Self::TopDrawer => self.row_name(l10n),
             other => other.title(l10n),
         }
     }
@@ -423,7 +423,6 @@ impl PageId {
             Self::LibraryFolders | Self::DictionaryFolders => l10n.t("dicts-folders"),
             Self::Calibre => l10n.t("settings-row-calibre"),
             Self::ServerSettings => l10n.t("settings-row-server"),
-            Self::TopDrawer => l10n.t("settings-row-quick-settings"),
             other => other.title(l10n),
         }
     }
@@ -755,7 +754,7 @@ impl PageId {
             Self::SleepLine => Box::new(sleep::SleepLinePage::new(t, screen, store, opened)),
             Self::SleepPictures => Box::new(sleep::SleepPicturesPage::new(env.clone())),
             Self::SleepPicture => Box::new(sleep::SleepPicturePage::new(env.clone())),
-            Self::ServerSettings => Box::new(progress_sync::ServerSettingsPage::new(screen, env.clone())),
+            Self::ServerSettings => Box::new(progress_sync::ServerSettingsPage::new(env.clone())),
             Self::SyncServer => Box::new(progress_sync::ServerPage::new(store)),
             Self::SyncWhen => Box::new(progress_sync::WhenPage::new(store)),
             Self::SyncSend => Box::new(progress_sync::SendPage::new(store)),
@@ -1138,6 +1137,7 @@ pub(super) fn fit_samples(
     samples.extend(translate::fit_samples(t, screen, text, l10n));
     samples.extend(transfer::fit_samples(t, screen, text, l10n));
     samples.extend(text_files::fit_samples(t, screen, text, l10n));
+    samples.extend(text_sheet::fit_samples(t, screen));
     samples.extend(progress_sync::fit_samples(t, screen, text, l10n));
     samples.extend(crate::screens::downloads::fit_samples(t, screen, text, l10n));
     samples

@@ -127,7 +127,7 @@ impl fmt::Display for ClientError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ClientError::Login => write!(f, "Wrong username or password"),
-            ClientError::Forbidden => write!(f, "The server refused this catalogue"),
+            ClientError::Forbidden => write!(f, "The server refused this catalog"),
             ClientError::NotFound => write!(f, "This address isn't an OPDS catalog"),
             ClientError::Status(code) => write!(f, "HTTP {code}"),
             // Never the wrapped text: it can carry the full URL. The kind's

@@ -6,15 +6,15 @@
 use crate::geom::Rect;
 use crate::platform::{KeyAction, TextInput};
 use crate::screens::EventCx;
-use crate::screens::books::Details;
 use crate::screens::question::{Question, Reply, Title};
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
 
 use super::input_panel::{InputPanel, PanelEvent};
+use super::text_sheet::TextSheet;
 
 enum Over {
-    Text(Box<Details>),
+    Text(Box<TextSheet>),
     Question(Box<Question<()>>),
     Field(Box<InputPanel>),
 }
@@ -43,7 +43,7 @@ impl Overlay {
     }
 
     pub(super) fn read(&mut self, title: &str, text: String, cx: &EventCx) {
-        self.0 = Some(Over::Text(Box::new(Details::from_text(cx.theme, cx.screen, title, text))));
+        self.0 = Some(Over::Text(Box::new(TextSheet::new(cx.theme, cx.screen, title, text))));
     }
 
     /// Asks before something is removed: `yes` names the answer that does it.
@@ -68,7 +68,7 @@ impl Overlay {
 
     pub(super) fn draw(&mut self, cx: &mut DrawCx) {
         match &mut self.0 {
-            Some(Over::Text(details)) => details.draw(cx),
+            Some(Over::Text(sheet)) => sheet.draw(cx),
             Some(Over::Question(question)) => question.draw(cx),
             Some(Over::Field(field)) => field.draw(cx),
             None => {}
@@ -77,8 +77,8 @@ impl Overlay {
 
     pub(super) fn on_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Option<Answer> {
         match self.0.as_mut()? {
-            Over::Text(details) => {
-                if details.on_gesture(g, cx) {
+            Over::Text(sheet) => {
+                if sheet.on_gesture(g, cx) {
                     self.close();
                 }
                 None
@@ -104,8 +104,8 @@ impl Overlay {
     }
 
     pub(super) fn on_key(&mut self, key: KeyAction, cx: &mut EventCx) {
-        if let Some(Over::Text(details)) = &mut self.0 {
-            details.on_key(key, cx);
+        if let Some(Over::Text(sheet)) = &mut self.0 {
+            sheet.on_key(key, cx);
         }
     }
 

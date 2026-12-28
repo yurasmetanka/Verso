@@ -1021,10 +1021,10 @@ pub(super) mod tests {
         updates.set_keeping_awake(true);
         open_and_tap(&mut d, Tile::Sleep);
         assert!(!d.app.take_sleep_request());
-        assert_eq!(d.app.toast.take().unwrap().text, "Can't sleep while an update downloads");
+        assert_eq!(d.app.toast.take().unwrap().text, "Can’t sleep while an update downloads");
         updates.set_keeping_awake(false);
         d.app.on_sleep_refused(SleepRefusal::KeptAwake);
-        assert_eq!(d.app.toast.take().unwrap().text, "Can't sleep while Keep awake is on");
+        assert_eq!(d.app.toast.take().unwrap().text, "Can’t sleep while Keep awake is on");
         // Exit asks nothing by default, even with SSH running.
         d.app.services.as_mut().unwrap().net = Arc::new(top_drawer::tests::FakeNet::new(false, true));
         open_and_tap(&mut d, Tile::Exit);

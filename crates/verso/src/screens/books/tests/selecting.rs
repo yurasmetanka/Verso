@@ -371,7 +371,7 @@ fn finishing_several_counts_the_books_in_folders_and_ends_the_selection() -> any
                 "Not finished any more?",
                 "The 21 books will be marked as not finished.",
                 false,
-                "Marked 21 books unfinished",
+                "Marked 21 books as not finished",
             ),
         ] {
             books.start_selection(Target::Book("20".into()), cx);
@@ -440,9 +440,8 @@ fn store_books_hide_actions_and_stay_out_of_bulk_selection() -> anyhow::Result<(
         assert_store_book_protected(&mut books, "20", &t, cx);
         // The book's details name its file without the hidden folder path.
         let book = books.index.books.iter().find(|b| b.id == "20").unwrap().clone();
-        let details = Details::new(&t, screen, &book, &BookState::default(), cx.l10n);
-        assert!(details.content.contains("File: 20"), "{}", details.content);
-        assert!(!details.content.contains("kepub"), "{}", details.content);
+        let known = about::Known::of(&book, &BookState::default(), cx.l10n);
+        assert_eq!(known.file, [("File".into(), "20".into())]);
 
         // Groups: the Unknown author group holds every fixture book.
         books.set_browse(Browse::Authors, cx);

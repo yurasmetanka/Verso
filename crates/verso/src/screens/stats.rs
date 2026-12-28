@@ -18,7 +18,7 @@
 //! while − or + is held, when it lifts (`goal`, which Settings uses too).
 //!
 //! A book's Reset asks first, then resets its statistics on a short-lived
-//! thread (`start_reset`, which Settings uses to reset every book's) and
+//! thread (`Resets`, which Settings uses to reset every book's) and
 //! reads the files again once it is done.
 
 mod all_time;
@@ -83,6 +83,8 @@ pub struct Resume {
 /// What a read brings: the history, and how far its books are read.
 type Loaded = (History, Marks);
 
+type DayNow = Box<dyn Fn() -> Option<Day>>;
+
 /// The history being read on its own thread.
 struct Loading {
     rx: Receiver<Loaded>,
@@ -112,6 +114,8 @@ pub struct StatsScreen {
     loading: Option<Loading>,
     /// The day the history was loaded on; None while the clock isn't set.
     today: Option<Day>,
+    /// The day it is now, by the clock; tests give their own.
+    day_now: DayNow,
     status: StatusBar,
     /// When the time in the status bar is due to change.
     clock_due: Option<Instant>,
@@ -133,51 +137,81 @@ pub struct StatsScreen {
     said: Option<(Period, Option<StyledParagraph>)>,
     /// "Reset reading stats?" for a book, by id.
     confirm: Option<Question<String>>,
-    /// A reset running on its thread.
-    resetting: Option<Receiver<anyhow::Result<()>>>,
+    resetting: Resets,
+    /// The page last counted (`Screen::take_page_change`).
+    counted: Shown,
 }
 
-/// Resets the statistics of `book`, or of every book, on a thread of its
-/// own that wakes the UI with the outcome; None when there is no thread.
-pub(crate) fn start_reset(store: &Store, book: Option<String>, waker: &Waker) -> Option<Receiver<anyhow::Result<()>>> {
-    let (tx, rx) = mpsc::channel();
-    let (store, waker) = (store.clone(), waker.clone());
-    let spawned = std::thread::Builder::new().name("verso-stats-reset".into()).spawn(move || {
-        let result = store.reset_stats(book.as_deref());
-        match tx.send(result) {
-            Ok(()) => waker.wake(),
-            // Its page has closed.
-            Err(mpsc::SendError(Err(e))) => log::error!("resetting reading stats: {e:#}"),
-            Err(_) => {}
-        }
-    });
-    match spawned {
-        Ok(_) => Some(rx),
-        Err(e) => {
-            log::error!("resetting reading stats: {e}");
-            None
+/// A tab, and its period or its books and their page.
+type ShownPage = (Tab, Option<Period>, Option<(Filter, usize)>);
+
+/// The page that shows, and the open panel's page.
+#[derive(Clone, Default, PartialEq, Eq)]
+struct Shown {
+    page: Option<ShownPage>,
+    panel: Option<(Kind, usize)>,
+}
+
+/// The resets of reading statistics still running, each on a thread of its
+/// own that wakes the UI with the outcome.
+#[derive(Default)]
+pub(crate) struct Resets {
+    running: Vec<Receiver<anyhow::Result<()>>>,
+    /// One failed since any was running: the others' success doesn't take
+    /// its message away.
+    failed: bool,
+}
+
+impl Resets {
+    /// Resets the statistics of `book`, or of every book.
+    pub(crate) fn start(&mut self, store: &Store, book: Option<String>, waker: &Waker) {
+        let (tx, rx) = mpsc::channel();
+        let (store, waker) = (store.clone(), waker.clone());
+        let spawned = std::thread::Builder::new().name("verso-stats-reset".into()).spawn(move || {
+            let result = store.reset_stats(book.as_deref());
+            match tx.send(result) {
+                Ok(()) => waker.wake(),
+                // Its page has closed.
+                Err(mpsc::SendError(Err(e))) => log::error!("resetting reading stats: {e:#}"),
+                Err(_) => {}
+            }
+        });
+        match spawned {
+            Ok(_) => self.running.push(rx),
+            Err(e) => log::error!("resetting reading stats: {e}"),
         }
     }
-}
 
-/// Takes in a reset's outcome once it is here: a toast either way. Whether
-/// it ended.
-pub(crate) fn reset_ended(resetting: &mut Option<Receiver<anyhow::Result<()>>>, cx: &mut EventCx) -> bool {
-    let Some(rx) = resetting else { return false };
-    let result = match rx.try_recv() {
-        Ok(result) => result,
-        Err(TryRecvError::Empty) => return false,
-        Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!("the reset thread ended without a result")),
-    };
-    *resetting = None;
-    match result {
-        Ok(()) => cx.toast(cx.l10n.t("stats-reset-done"), None),
-        Err(e) => {
-            log::error!("resetting reading stats: {e:#}");
+    pub(crate) fn running(&self) -> bool {
+        !self.running.is_empty()
+    }
+
+    /// Takes in the outcomes that are here, with a toast. Whether a reset
+    /// ended.
+    pub(crate) fn ended(&mut self, cx: &mut EventCx) -> bool {
+        let (mut ended, mut failed) = (false, false);
+        self.running.retain(|rx| {
+            let result = match rx.try_recv() {
+                Ok(result) => result,
+                Err(TryRecvError::Empty) => return true,
+                Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!("the reset thread ended without a result")),
+            };
+            ended = true;
+            if let Err(e) = result {
+                log::error!("resetting reading stats: {e:#}");
+                failed = true;
+            }
+            false
+        });
+        self.failed |= failed;
+        if failed {
             cx.toast_error(cx.l10n.t("stats-reset-error"));
+        } else if ended && !self.failed {
+            cx.toast(cx.l10n.t("stats-reset-done"), None);
         }
+        self.failed &= self.running();
+        ended
     }
-    true
 }
 
 /// Saves what `goal` picked, with a toast when it can't.
@@ -190,20 +224,21 @@ pub(crate) fn save_goal(goal: &mut GoalControl, pick: GoalPick, store: &Store, c
 
 impl StatsScreen {
     pub fn new(t: &Theme, screen: Rect, store: Store, waker: Waker) -> Self {
-        Self::open(t, screen, store, waker, None)
+        Self::open(t, screen, store, waker, Box::new(Day::today), None)
     }
 
     /// As it was before the display turned.
     pub fn resume(t: &Theme, screen: Rect, store: Store, waker: Waker, resume: &Resume) -> Self {
-        Self::open(t, screen, store, waker, Some(resume.clone()))
+        Self::open(t, screen, store, waker, Box::new(Day::today), Some(resume.clone()))
     }
 
     /// Laid out over no history at all, which is being read.
-    fn open(t: &Theme, screen: Rect, store: Store, waker: Waker, restore: Option<Resume>) -> Self {
-        let today = Day::today();
+    fn open(t: &Theme, screen: Rect, store: Store, waker: Waker, day_now: DayNow, restore: Option<Resume>) -> Self {
+        let today = day_now();
         let l10n = store.l10n();
         let empty = (History::new(Vec::new(), Books::default(), today), Marks::default());
         let mut s = Self::with_history(t, screen, store, waker, empty, today, l10n);
+        s.day_now = day_now;
         if let Some(resume) = &restore {
             // Its title is right from the start.
             s.tabs.open = resume.tab;
@@ -215,6 +250,7 @@ impl StatsScreen {
             let loaded = read(&s.store, today);
             s.opened(loaded, today, restore);
         }
+        s.counted = s.shown();
         s
     }
 
@@ -243,6 +279,7 @@ impl StatsScreen {
             shelf,
             loading: None,
             today,
+            day_now: Box::new(move || today),
             status: StatusBar::default(),
             clock_due: None,
             // Books are few enough to turn through: the count isn't a button.
@@ -255,10 +292,12 @@ impl StatsScreen {
             panel: None,
             said: None,
             confirm: None,
-            resetting: None,
+            resetting: Resets::default(),
+            counted: Shown::default(),
         };
         s.sync_library();
         s.place(t, screen);
+        s.counted = s.shown();
         s
     }
 
@@ -282,6 +321,15 @@ impl StatsScreen {
         self.said = None;
         if let Some(resume) = restore {
             self.restore(resume);
+        }
+        self.counted = self.shown();
+    }
+
+    fn shown(&self) -> Shown {
+        let books = (self.tabs.open == Tab::Books).then_some((self.filter, self.page));
+        Shown {
+            page: Some((self.tabs.open, self.period(), books)),
+            panel: self.panel.as_ref().map(|p| (p.kind.clone(), p.page)),
         }
     }
 
@@ -308,11 +356,16 @@ impl StatsScreen {
     }
 
     /// Takes in the library as it is now, when a page that opened this one,
-    /// or anything else, still runs its worker.
-    fn sync_library(&mut self) {
-        if let Some(library) = self.store.running_library_worker().and_then(|w| w.current_nowait()) {
-            self.shelf.set_library(Some(library));
-        }
+    /// or anything else, still runs its worker. Whether a book of the history
+    /// shows differently for it: a scan publishes several times a second.
+    fn sync_library(&mut self) -> bool {
+        let library = self.store.running_library_worker().and_then(|w| w.current_nowait());
+        let Some(library) = library.filter(|library| !self.shelf.has(library)) else { return false };
+        let books = self.history.books(Filter::All);
+        let shown = |shelf: &Shelf| -> Vec<_> { books.iter().map(|b| shelf.shown(&b.id)).collect() };
+        let before = shown(&self.shelf);
+        self.shelf.set_library(Some(library));
+        shown(&self.shelf) != before
     }
 
     /// Reads the files in a thread of their own; `loading` stays empty when
@@ -380,7 +433,16 @@ impl StatsScreen {
     /// it brings the same.
     fn reload(&mut self) {
         if !self.opening() {
-            self.start_loading(Day::today(), false, None);
+            self.start_loading((self.day_now)(), false, None);
+        }
+    }
+
+    /// Reads the files again once the day isn't the one they were read for,
+    /// or are being read for.
+    fn follow_day(&mut self) {
+        let read_for = self.loading.as_ref().map_or(self.today, |loading| loading.today);
+        if (self.day_now)() != read_for {
+            self.reload();
         }
     }
 
@@ -560,6 +622,18 @@ impl Screen for StatsScreen {
         self.panel.is_none() && self.confirm.is_none()
     }
 
+    /// Another page of what a tab lists, or of what the open panel does. The
+    /// panel itself opens over the page, which stays.
+    fn take_page_change(&mut self) -> bool {
+        let shown = self.shown();
+        let was = std::mem::replace(&mut self.counted, shown.clone());
+        let turned = match (was.panel, &shown.panel) {
+            (Some((was, from)), Some((now, to))) => was == *now && from != *to,
+            _ => false,
+        };
+        was.page != shown.page || turned
+    }
+
     fn can_auto_turn(&self) -> bool {
         !self.goal.is_unsaved()
     }
@@ -616,7 +690,7 @@ impl Screen for StatsScreen {
     fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
         let before = self.visual_state();
         let action = self.gesture(g, cx);
-        if !matches!(g, Gesture::Move(_)) || !matches!(action, Action::None) || self.visual_state() != before {
+        if !matches!(action, Action::None) || self.visual_state() != before {
             cx.redraw();
         }
         action
@@ -626,14 +700,16 @@ impl Screen for StatsScreen {
         if self.history.is_empty() || self.opening() || self.confirm.is_some() {
             return Action::None;
         }
-        let later = key.step() > 0;
+        let before = self.shown();
         match &mut self.panel {
             Some(panel) => {
                 panel.turn(key.step());
             }
-            None => self.step(later),
+            None => self.step(key.step() > 0),
         }
-        cx.redraw();
+        if self.shown() != before {
+            cx.redraw();
+        }
         Action::None
     }
 
@@ -647,6 +723,7 @@ impl Screen for StatsScreen {
         }
         if self.clock_due.is_some_and(|at| cx.now >= at) {
             self.clock_due = None;
+            self.follow_day();
             cx.redraw();
         }
         Action::None
@@ -654,28 +731,24 @@ impl Screen for StatsScreen {
 
     /// The reading thread woke the UI, or the one that decodes covers.
     fn on_background(&mut self, cx: &mut EventCx) {
-        if reset_ended(&mut self.resetting, cx) {
+        if self.resetting.ended(cx) {
             self.reload();
         }
-        if !self.shelf.has_library() {
-            self.sync_library();
-        }
+        let library = self.sync_library();
         let covers = self.covers.arrived();
-        if self.poll(false) || covers {
+        if self.poll(false) || covers || library {
             cx.redraw();
         }
     }
 
     fn busy(&self) -> bool {
-        self.loading.is_some() || self.resetting.is_some() || self.covers.busy()
+        self.loading.is_some() || self.resetting.running() || self.covers.busy()
     }
 
     fn on_wake(&mut self, _now: Instant) {
         nav::reload_stats(&mut self.nav, &self.store);
         self.clock_due = Some(Instant::now());
-        if Day::today() != self.today {
-            self.reload();
-        }
+        self.follow_day();
     }
 
     /// Settings (a KOReader import, the goal) or Wi-Fi transfer (a book
@@ -700,7 +773,7 @@ impl StatsScreen {
             (self.header.pressed(), self.nav.pressed(), self.tabs.pressed(), self.tabs.open),
             (self.week, self.month, self.year, self.filter, self.page),
             (self.goal.kind, self.goal.value(), self.goal.steps.pressed()),
-            self.panel.as_ref().map(|p| (p.kind.clone(), p.page, p.pressed())),
+            self.panel.as_ref().map(|p| (p.kind.clone(), p.side, p.page, p.pressed())),
             self.confirm.as_ref().map(|c| c.pressed()),
         )
     }
@@ -711,7 +784,7 @@ impl StatsScreen {
                 Some(true) => {
                     let id = self.confirm.take().map(|c| c.request);
                     self.panel = None;
-                    self.resetting = start_reset(&self.store, id, &self.waker);
+                    self.resetting.start(&self.store, id, &self.waker);
                 }
                 Some(false) => self.confirm = None,
                 None => {}

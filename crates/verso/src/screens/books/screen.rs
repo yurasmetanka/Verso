@@ -6,8 +6,9 @@ use crate::screens::sleep_line::{SleepLine, Under};
 use crate::store::SleepBackground;
 
 impl Books {
-    /// Beside Library's page buttons: `"Scanning…"` or how many folders and
-    /// books are listed here, not those inside the folders.
+    /// Beside Library's page buttons: how many folders and books are listed
+    /// here, not those inside the folders. A scan is told in a toast
+    /// (`rescan`) or by `draw_finding`, not here.
     #[cfg(test)]
     pub(super) fn library_subtitle(&self) -> String {
         self.library_subtitle_with(self.l10n)
@@ -15,8 +16,6 @@ impl Books {
     pub(super) fn library_subtitle_with(&self, l10n: L10n) -> String {
         if self.in_groups() {
             self.group_subtitle(l10n)
-        } else if self.scanning {
-            l10n.t("library-scanning").into_owned()
         } else {
             smart_counts(self.folders.len(), self.books.len(), l10n)
         }
@@ -40,9 +39,6 @@ impl Books {
         match &mut self.overlay {
             Some(Overlay::Menu(_, panel)) => panel.draw(cx),
             Some(Overlay::Browse(panel)) => panel.draw(cx),
-            Some(Overlay::Details(details)) => details.draw(cx),
-            Some(Overlay::Synopsis(synopsis)) => synopsis.draw(cx),
-            Some(Overlay::ResetStats(confirm)) => confirm.draw(cx),
             Some(Overlay::SameName(panel)) => panel.draw(cx),
             Some(Overlay::Name(naming)) => naming.draw(cx),
             Some(Overlay::News(panel)) => panel.draw(cx),
@@ -178,7 +174,8 @@ impl Screen for Books {
         self.reader.is_some()
     }
     fn take_page_change(&mut self) -> bool {
-        std::mem::take(&mut self.page_changed)
+        let changed = std::mem::take(&mut self.page_changed);
+        self.reader.as_mut().map_or(changed, Screen::take_page_change)
     }
     fn take_reader(&mut self) -> Option<KeptReader> {
         let (reader, path) = (self.reader.take()?, self.reader_path.take()?);
@@ -391,19 +388,13 @@ impl Screen for Books {
         }
     }
     /// Page buttons turn an open book's pages; in the library they page the
-    /// browsing grid or a details sheet as a swipe would.
+    /// browsing grid as a swipe would.
     fn on_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) -> Action {
         self.last_input = cx.now;
         if let Some(reader) = &mut self.reader {
             return reader.on_key(key, cx);
         }
         match &mut self.overlay {
-            Some(Overlay::Details(details)) => details.on_key(key, cx),
-            Some(Overlay::Synopsis(synopsis)) => {
-                if synopsis.on_key(key) {
-                    refresh_sheet_page(synopsis.sheet.rect(), cx);
-                }
-            }
             Some(_) => {}
             None => {
                 let page = if let Some(moving) = &mut self.moving {
@@ -433,7 +424,7 @@ impl Screen for Books {
             cx.redraw();
             return true;
         }
-        if matches!(self.overlay, Some(Overlay::ResetStats(_) | Overlay::Ask(_))) || self.moving.is_some() {
+        if matches!(self.overlay, Some(Overlay::Ask(_))) || self.moving.is_some() {
             return true;
         }
         if self.search.is_none() {
@@ -456,7 +447,7 @@ impl Screen for Books {
             self.working
                 || !self.pending_marks.is_empty()
                 || !self.pending_deletes.is_empty()
-                || self.stats_reset.is_some()
+                || self.stats_reset.borrow().running()
                 || self.updates.checking()
                 || self.search.as_ref().is_some_and(|s| s.debounce_at.is_some()),
             Screen::busy,
@@ -553,8 +544,8 @@ impl Screen for Books {
     fn open_user_guide(&mut self, cx: &mut EventCx) -> bool {
         self.leave_for_guide(cx)
     }
-    fn open_place(&mut self, place: crate::screens::nav::Place, cx: &mut EventCx) {
-        self.go_to(place, cx);
+    fn open_place(&mut self, place: crate::screens::nav::Place, cx: &mut EventCx) -> Action {
+        self.go_to(place, cx)
     }
     fn open_book(&mut self, book: &crate::library::Book, cx: &mut EventCx) -> bool {
         self.open_downloaded(book, cx)
@@ -671,7 +662,7 @@ impl Screen for Books {
         if let Some(r) = &mut self.reader {
             r.on_background(cx);
         }
-        // Status only redraws when the displayed scanning label actually changes.
+        // Status only redraws an empty Library, which says whether a scan is on.
         if let Some(status) = status {
             let was_scanning = self.scanning;
             // An earlier pass ending doesn't end the asked rescan or a folder/text-file change.
@@ -682,7 +673,12 @@ impl Screen for Books {
             if !self.scanning && self.pending_home.is_none() && self.scanned.as_ref() == Some(&self.roots) {
                 self.library_counts_scanning = false;
             }
-            if self.reader.is_none() && was_scanning != self.scanning && !self.is_home() && self.search.is_none() {
+            if self.reader.is_none()
+                && was_scanning != self.scanning
+                && !self.is_home()
+                && self.search.is_none()
+                && self.shows_nothing()
+            {
                 cx.redraw();
             }
             // A wake's rescan repeats what is already known; Refresh announces it all.

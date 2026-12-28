@@ -225,6 +225,17 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     assert_eq!(after, RelayoutState { book_generation, library_screen, ..state });
     drop(stack);
 
+    // A list in the open book counts towards `screen_flash`, unlike its pages.
+    let mut books = browsing_books(&t, portrait, Rc::new(Worker::stub()), store.clone());
+    with_cx(&t, portrait, |cx| books.open(id.clone(), cx));
+    books.take_page_change();
+    books.reader.as_mut().unwrap().show_long_contents(&t);
+    with_cx(&t, portrait, |cx| {
+        books.on_key(KeyAction::PageNext, cx);
+    });
+    assert!(books.take_page_change() && !books.take_page_change());
+    drop(books);
+
     // An interface font or language change rebuilds onto the same Settings
     // panel and keeps the open book's reader: nothing is opened or laid out
     // again, and what the reader keeps up takes the new language.

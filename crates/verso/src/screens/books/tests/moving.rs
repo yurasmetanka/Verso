@@ -317,7 +317,7 @@ fn stopping_halfway_keeps_what_is_moved() -> anyhow::Result<()> {
                 b.end_selection(cx);
             }
             assert!(b.same_name().is_none() && !b.choosing());
-            assert!(b.details().is_none(), "stopping is not reported as a failure");
+            assert!(b.overlay.is_none(), "stopping is not reported as a failure");
             assert_eq!(cx.toast.as_ref().unwrap().text, "Moved 1 of 4 · 1 skipped · rest left in place");
             assert!(tree.is_dir() && root.join("Library/Source/C.epub").is_file());
             assert_eq!(path_of(&b, "0"), dest.join("A.epub"));

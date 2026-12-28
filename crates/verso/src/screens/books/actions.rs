@@ -74,17 +74,17 @@ impl Books {
         }
         self.open_held(MenuTarget::Book(id, actions), HeldText::Title(title), tiles, anchor, t);
     }
-    pub(super) fn book_menu_chosen(&mut self, id: String, action: BookAction, cx: &mut EventCx) {
+    pub(super) fn book_menu_chosen(&mut self, id: String, action: BookAction, cx: &mut EventCx) -> Action {
         match action {
-            BookAction::Details => {
-                // Home entries are stripped summaries; show the full record,
-                // reading library.json if no index is in memory yet (rare).
-                if let Some(book) = self.full_book(&id, true) {
-                    let state = book.metadata.amazon.as_ref().map_or_else(|| self.store.book(&id), |a| a.state());
-                    self.overlay = Some(Overlay::Details(Details::new(cx.theme, self.screen, &book, &state, cx.l10n)));
-                }
+            BookAction::Details | BookAction::Synopsis => {
+                let page = match action {
+                    BookAction::Details => self.details_page(&id, cx.theme),
+                    _ => self.synopsis_page(&id, cx),
+                };
+                let Some(page) = page else { return Action::None };
+                self.flush_navigation();
+                return Action::Push(Box::new(page));
             }
-            BookAction::Synopsis => self.show_synopsis(&id, cx),
             BookAction::MarkFinished => self.mark_book(&id, true, cx),
             BookAction::MarkUnfinished => self.mark_book(&id, false, cx),
             BookAction::MarkDidNotFinish => self.mark_did_not_finish(&id, cx),
@@ -95,34 +95,7 @@ impl Books {
             BookAction::Move => self.start_move(vec![Target::Book(id)], cx),
             BookAction::Delete => self.ask_delete(vec![Target::Book(id)], cx.theme),
         }
-    }
-    /// Reads the book's synopsis from its file and shows it.
-    pub(super) fn show_synopsis(&mut self, id: &str, cx: &mut EventCx) {
-        let Some(book) = self.book(id) else { return };
-        let started = std::time::Instant::now();
-        match library::read_synopsis(&book.path) {
-            Ok(Some(text)) => {
-                let sheet =
-                    Sheet::open(cx.l10n.t("library-synopsis-title"), self.screen.h * 3 / 4, self.screen, cx.theme);
-                let html = synopsis_html(&text);
-                self.overlay = Some(Overlay::Synopsis(StyledSheet::new(
-                    sheet,
-                    self.screen,
-                    &html,
-                    &cx.l10n.t("library-synopsis-empty-sheet"),
-                    "synopsis",
-                    crate::gfx::Family::Serif,
-                    cx.theme,
-                    cx.l10n,
-                )));
-                log::debug!("synopsis read in {:?}", started.elapsed());
-            }
-            Ok(None) => cx.toast(cx.l10n.t("library-synopsis-empty"), None),
-            Err(e) => {
-                let err = format!("{e:#}");
-                cx.toast_error(cx.l10n.fmt("library-synopsis-error", &[("error", err.as_str().into())]));
-            }
-        }
+        Action::None
     }
     /// Whether the reading states of `ids` are all cached. A few missing
     /// records are read here; more are left to a worker warm-up, since a
@@ -175,28 +148,15 @@ impl Books {
             Err(e) => toast_save_status_error(cx, &e.to_string()),
         }
     }
-    /// From a book's Details: asks before resetting its reading stats.
-    pub(super) fn ask_reset_stats(&mut self, id: String, cx: &mut EventCx) {
-        let name = self.book(&id).map(|b| b.metadata.title.clone()).unwrap_or_default();
-        self.overlay = Some(Overlay::ResetStats(crate::screens::stats::ask_reset(id, &name, cx.l10n)));
-    }
-    pub(super) fn reset_stats(&mut self, id: String) {
-        if self.stats_reset.is_none() {
-            let waker = self.worker.waker();
-            self.stats_reset = crate::screens::stats::start_reset(&self.store, Some(id.clone()), &waker);
-            self.stats_reset_book = id;
-        }
-    }
-    /// Takes in a book's stats reset once its thread is done: its state
-    /// and today's reading are read again.
+    /// Takes in a book's stats reset from its page Details, once its thread is
+    /// done: its state and today's reading are read again. The page does it
+    /// itself while it is open.
     pub(super) fn apply_stats_reset(&mut self, cx: &mut EventCx) {
-        if !crate::screens::stats::reset_ended(&mut self.stats_reset, cx) {
+        if !self.stats_reset.borrow_mut().ended(cx) {
             return;
         }
-        let id = std::mem::take(&mut self.stats_reset_book);
-        self.set_book_state(id.clone(), self.store.book(&id));
+        self.reload_bulk_states(cx);
         self.reload_stats_label();
-        self.state_changed(cx);
         cx.redraw();
     }
     pub(super) fn mark_did_not_finish(&mut self, id: &str, cx: &mut EventCx) {

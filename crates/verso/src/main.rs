@@ -283,7 +283,7 @@ fn start_screens(
             // a Home underneath (Back goes there).
             let mut stack: Vec<Box<dyn Screen>> =
                 vec![Box::new(screens::books::Books::with_store(theme, rect, worker.clone(), store.clone()))];
-            let mut saved = store.catalogs();
+            let mut saved = store.openable_catalogs();
             if saved.len() > 1 {
                 stack.push(Box::new(screens::catalog::Catalogs::new(theme, rect, store, worker.waker())));
             } else if let Some(catalog) = saved.pop() {

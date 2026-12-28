@@ -238,7 +238,6 @@ impl Books {
         }
         if !self.at_groups() {
             return match self.books.len() {
-                0 if self.scanning && self.navigation.group.is_none() => l10n.t("library-scanning").into_owned(),
                 0 => String::new(),
                 books => counted(books, CountNoun::Book, l10n),
             };
@@ -246,7 +245,6 @@ impl Books {
         let browse = self.navigation.browse;
         let count = self.tiles.iter().filter(|tile| browse != Browse::Series || !tile.group.is_empty()).count();
         match count {
-            0 if self.tiles.is_empty() && self.scanning => l10n.t("library-scanning").into_owned(),
             0 => String::new(),
             _ => format::browse_counted(browse, count, l10n),
         }

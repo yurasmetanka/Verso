@@ -7,7 +7,7 @@ use crate::geom::Point;
 use crate::gfx::{Canvas, IconRenderer, TextRenderer};
 use crate::library::{Book, LibraryIndex};
 use crate::platform::{KeyAction, RefreshMode, Update};
-use crate::stats::aggregate::{Goal, Measure};
+use crate::stats::aggregate::{Goal, Measure, Years};
 use crate::stats::store::{self as files, ReadingSession, Year};
 use crate::store::{GoalKind, Hand};
 use crate::ui::damage::{FrameDiff, plan};
@@ -40,6 +40,9 @@ struct Test {
     text: TextRenderer,
     icons: IconRenderer,
     hints: Vec<Update>,
+    /// Whether the last event asked for a redraw, and what its toast said.
+    redrawn: bool,
+    toast: Option<String>,
     _dir: tempfile::TempDir,
 }
 
@@ -60,7 +63,8 @@ impl Test {
         let s = StatsScreen::load_l10n(&t, screen, store, no_wake(), today, L10n::default());
         let canvas = Canvas::new(screen.w as u32, screen.h as u32);
         let (text, icons) = (TextRenderer::new(), IconRenderer::default());
-        let mut test = Self { s, t, screen, canvas, text, icons, hints: Vec::new(), _dir: dir };
+        let mut test =
+            Self { s, t, screen, canvas, text, icons, hints: Vec::new(), redrawn: false, toast: None, _dir: dir };
         test.draw();
         test
     }
@@ -73,19 +77,35 @@ impl Test {
     }
 
     fn with_cx<R>(&mut self, now: Instant, f: impl FnOnce(&mut StatsScreen, &mut EventCx) -> R) -> R {
+        let mut toast = None;
+        self.redrawn = false;
         let mut cx = EventCx {
             theme: &self.t,
             screen: self.screen,
             now,
-            toast: &mut None,
+            toast: &mut toast,
             forced: &mut Vec::new(),
-            needs_redraw: &mut false,
+            needs_redraw: &mut self.redrawn,
             swipe: &mut None,
             battery: None,
             dark: false,
             l10n: L10n::default(),
         };
-        f(&mut self.s, &mut cx)
+        let out = f(&mut self.s, &mut cx);
+        self.toast = toast.map(|toast| toast.text);
+        out
+    }
+
+    /// Takes in what the threads that wake the UI through `woke` bring, until
+    /// nothing is read or reset. What the toasts said.
+    fn settle(&mut self, woke: &Receiver<()>) -> Vec<String> {
+        let mut toasts = Vec::new();
+        while self.s.loading.is_some() || self.s.resetting.running() {
+            woke.recv_timeout(Duration::from_secs(10)).expect("the thread wakes the UI when done");
+            self.with_cx(Instant::now(), |s, cx| s.on_background(cx));
+            toasts.extend(self.toast.take());
+        }
+        toasts
     }
 
     fn gesture(&mut self, g: Gesture) -> Action {
@@ -474,7 +494,8 @@ fn turning_the_display_keeps_what_each_tab_shows() {
     let mut state = RelayoutState::default();
     x.s.relayout_state(&mut state);
     let resume = state.in_stats.clone().unwrap();
-    let mut turned = StatsScreen::resume(&x.t, LANDSCAPE, x.s.store.clone(), no_wake(), &resume);
+    let today = Box::new(|| Some(day("2026-12-01")));
+    let mut turned = StatsScreen::open(&x.t, LANDSCAPE, x.s.store.clone(), no_wake(), today, Some(resume));
     assert!(turned.opening() && turned.busy(), "the tabs show over an empty page until the files are read");
     let mut again = RelayoutState::default();
     turned.relayout_state(&mut again);
@@ -522,8 +543,6 @@ fn returning_over_the_screen_reads_the_files_again() {
     write_files(&x.s.store, &[("a", "2026-11-30", 40), ("a", "2026-12-01", 20)], &records);
     x.s.store.remove_book("a").unwrap();
     let woke = wakes(&mut x);
-    // The day this test runs isn't the history's: a reload goes back to the
-    // current periods, and keeps the tab and the book.
     x.with_cx(Instant::now(), |s, cx| s.on_return(cx));
     assert!(x.s.busy(), "read on a thread of its own");
     assert_eq!(x.s.history.book("a").unwrap().totals.secs, 1200, "the old figures stay until it arrives");
@@ -577,10 +596,109 @@ fn a_reload_takes_a_held_row_and_an_empty_panel_away() {
 fn a_year_ahead_of_today_has_a_bar_but_doesnt_open() {
     let mut x = Test::new(&[("a", "2026-12-01", 20), ("a", "2027-01-02", 30)], &[]);
     x.open(Tab::AllTime);
-    let years: Vec<_> = x.s.history.year_lines().iter().map(|y| y.year).collect();
-    assert_eq!(years, [2027, 2026]);
+    let years: Vec<_> = x.s.history.year_lines().iter().map(|y| y.years).collect();
+    assert_eq!(years, [Years::One(2027), Years::One(2026)]);
     let hits: Vec<_> = x.targets().into_iter().map(|(_, hit)| hit).collect();
     assert_eq!(hits, [Hit::Year(day("2026-01-01"))]);
+}
+
+#[test]
+fn midnight_shows_the_new_day() {
+    let mut x = Test::new(&[("a", "2026-12-01", 20), ("a", "2026-12-06", 30)], &[]);
+    let woke = wakes(&mut x);
+    x.s.day_now = Box::new(|| Some(day("2026-12-06")));
+    x.with_cx(Instant::now(), |s, _| s.on_wake(Instant::now()));
+    x.settle(&woke);
+    assert_eq!((x.s.today, x.s.week.first), (Some(day("2026-12-06")), day("2026-11-30")));
+    let minute = |x: &mut Test| {
+        x.draw();
+        let due = x.s.clock_due.expect("the clock's next minute");
+        x.with_cx(due, |s, cx| s.on_tick(cx));
+    };
+    minute(&mut x);
+    assert!(!x.s.busy(), "the same day: nothing to read");
+    // Sunday's midnight passes with the screen open.
+    x.s.day_now = Box::new(|| Some(day("2026-12-07")));
+    minute(&mut x);
+    minute(&mut x);
+    x.settle(&woke);
+    assert_eq!((x.s.today, x.s.week.first), (Some(day("2026-12-07")), day("2026-12-07")));
+    assert_eq!(x.s.history.today(), day("2026-12-07"));
+}
+
+/// Over Home the library's worker goes on; Stats takes in every version.
+#[test]
+fn covers_and_books_found_while_it_is_open_show() {
+    use crate::library::{Cover, PathChange};
+    let mut x = Test::new(&[("1", "2026-12-01", 20)], &[("1", "Emma", &[])]);
+    let (tx, woke) = mpsc::channel();
+    let store = x.s.store.clone();
+    store.save_library_folders(vec![store.root().join("books-folder")]).unwrap();
+    let worker = store.library_worker(Waker::new(move || {
+        let _ = tx.send(());
+    }));
+    // The first scan, of no folder.
+    while worker.scanned().is_none() {
+        woke.recv_timeout(Duration::from_secs(10)).expect("a scan");
+    }
+    x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
+    assert_eq!(x.s.shelf.shown("1"), None);
+    woke.try_iter().for_each(drop);
+    let book = |cover| Book { cover, ..crate::library::selection_tests::book(1) };
+    for (cover, shown) in [(Cover::Pending, None), (Cover::Ready("key".into()), Some("key".to_owned()))] {
+        worker.apply_sync(vec![PathChange::Add(Box::new(book(cover)))]);
+        woke.recv_timeout(Duration::from_secs(10)).expect("each version wakes the UI");
+        x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
+        assert_eq!(x.s.shelf.shown("1"), Some((shown, true)));
+        assert!(x.redrawn);
+    }
+    x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
+    assert!(!x.redrawn, "nothing new");
+}
+
+#[test]
+fn a_touch_that_changes_nothing_draws_nothing() {
+    let mut x = Test::new(&[("a", "2026-12-01", 20)], &[]);
+    let title = Point::new(x.s.header.rect().x + 20, x.s.header.rect().center().y);
+    for g in [Gesture::Down(title), Gesture::Tap(title)] {
+        x.gesture(g);
+        assert!(!x.redrawn, "{g:?} on the title, which opens nothing here");
+    }
+    let tab = x.s.tabs.tab_rect(Tab::Month).center();
+    x.gesture(Gesture::Down(tab));
+    assert!(x.redrawn, "it shows pressed");
+    x.gesture(Gesture::Tap(tab));
+    assert!(x.redrawn);
+}
+
+/// For `screen_flash`: a tab, a period, a page of books or of a panel, but not
+/// a panel, which leaves the page as it is.
+#[test]
+fn every_page_counts_once() {
+    let ids: Vec<String> = (0..12).map(|i| format!("b{i:02}")).collect();
+    let mut sessions: Vec<_> = ids.iter().map(|id| (id.as_str(), "2026-12-01", 20)).collect();
+    sessions.push(("b00", "2025-06-15", 45));
+    let mut x = Test::new(&sessions, &[]);
+    assert!(!x.s.take_page_change(), "opening it is a screen change already");
+    let mut check = |what: &str, counts: bool, step: &mut dyn FnMut(&mut Test)| {
+        step(&mut x);
+        assert_eq!(x.s.take_page_change(), counts, "{what}");
+        assert!(!x.s.take_page_change(), "{what}, only once");
+    };
+    check("last week", true, &mut |x| x.arrow(false));
+    check("this week", true, &mut |x| x.key(KeyAction::PageNext));
+    check("nothing after it", false, &mut |x| x.key(KeyAction::PageNext));
+    check("a day's panel", false, &mut |x| x.tap_hit(&Hit::Day(day("2026-12-01"))));
+    check("its next page", true, &mut |x| x.key(KeyAction::PageNext));
+    check("a book from it", false, &mut |x| {
+        let row = x.panel().row(0).center();
+        x.tap(row);
+    });
+    check("closing it", false, &mut |x| {
+        x.tap(x.s.tabs.tab_rect(Tab::Week).center());
+    });
+    check("a tab", true, &mut |x| x.open(Tab::Books));
+    check("a page of books", true, &mut |x| x.key(KeyAction::PageNext));
 }
 
 #[test]
@@ -599,13 +717,33 @@ fn a_books_reset_asks_then_forgets_only_its_sessions_and_reads_again() {
     x.tap(delete);
     assert!(x.s.confirm.is_none() && x.s.panel.is_none() && x.s.busy(), "resets on a thread of its own");
     // The reset wakes the UI, then the read it starts does.
-    for _ in 0..2 {
+    assert_eq!(x.settle(&woke), ["Reading stats reset"]);
+    let left = |x: &Test, id| x.s.history.book(id).map_or(0, |b| b.totals.secs);
+    assert_eq!((left(&x, "a"), left(&x, "b")), (0, 1800), "only that book's time is gone");
+
+    // Another before the first has ended: that one's failure is still told,
+    // and stays when a third then succeeds.
+    let (first, outcome) = mpsc::channel();
+    x.s.resetting.running.push(outcome);
+    x.draw();
+    x.tap_hit(&Hit::Book("b".into()));
+    x.tap_tile(&Do::Reset);
+    let [delete, _] = x.answers();
+    x.tap(delete);
+    while x.s.resetting.running.len() > 1 {
         woke.recv_timeout(Duration::from_secs(10)).expect("the thread wakes the UI when done");
         x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
     }
-    assert!(!x.s.busy());
-    let left = |id| x.s.history.book(id).map(|b| b.totals.secs);
-    assert_eq!((left("a").unwrap_or(0), left("b")), (0, Some(1800)), "only that book's time is gone");
+    assert!(x.s.busy(), "the first is still running");
+    let (third, outcome) = mpsc::channel();
+    x.s.resetting.running.push(outcome);
+    first.send(Err(anyhow::anyhow!("no room"))).unwrap();
+    x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
+    assert_eq!(x.toast.take().as_deref(), Some("Couldn’t reset the reading stats"));
+    third.send(Ok(())).unwrap();
+    x.s.waker.wake();
+    assert_eq!(x.settle(&woke), [""; 0]);
+    assert_eq!(left(&x, "b"), 0);
 }
 
 #[test]

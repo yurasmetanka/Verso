@@ -676,7 +676,7 @@ footer a { color: inherit; }
       <div class="settings-card">
         <div id="catalog-list"><p class="settings-hint" data-i18n="web-loading">Loading…</p></div>
         <div class="key-form" id="catalog-add-row">
-          <button type="button" class="primary" id="catalog-add" data-i18n="web-catalog-add">Add catalogue</button>
+          <button type="button" class="primary" id="catalog-add" data-i18n="web-catalog-add">Add catalog</button>
         </div>
         <form id="catalog-form" class="settings-group" hidden>
           <div class="login-field">
@@ -701,7 +701,7 @@ footer a { color: inherit; }
             <input type="password" id="catalog-password" autocomplete="new-password">
           </div>
           <div class="key-form">
-            <button type="submit" class="primary" id="catalog-save" data-i18n="web-catalog-save">Save catalogue</button>
+            <button type="submit" class="primary" id="catalog-save" data-i18n="web-catalog-save">Add catalog</button>
             <button type="button" id="catalog-remove" data-i18n="web-catalog-remove" hidden>Remove</button>
             <button type="button" id="catalog-cancel" data-i18n="web-cancel">Cancel</button>
           </div>
@@ -760,7 +760,7 @@ footer a { color: inherit; }
     <a class="btn" id="hl-preview-download" download="" data-i18n="web-download">Download</a>
   </div>
   <div class="hlp-searchbar">
-    <input type="search" id="hl-preview-search" placeholder="Search highlights…" aria-label="Search this book's highlights"
+    <input type="search" id="hl-preview-search" placeholder="Search highlights…" aria-label="Search this book’s highlights"
            data-i18n-placeholder="web-hl-preview-search-placeholder" data-i18n-aria="web-hl-preview-search-label">
   </div>
   <div class="hlp-scroll" id="hl-preview-scroll">
@@ -2124,7 +2124,7 @@ function renderScreenshots() {
   if (shots.length === 0) {
     const p = document.createElement("p");
     p.className = "empty";
-    p.textContent = tr("web-shots-empty");
+    p.textContent = tr("web-shots-none");
     list.appendChild(p);
     closeShotViewer();
     dropOverlayRoute("screenshots");
@@ -3854,7 +3854,7 @@ $("sync-form").addEventListener("submit", async (ev) => {
 
 let catalogData = { catalogs: [], presets: [], max: 50, restart: false };
 let catalogsLoaded = false;
-// The catalogue being edited's id, or null while adding one.
+// The catalog being edited's id, or null while adding one.
 let editingCatalog = null;
 
 function addCatalogNotice(text, isError) {
@@ -3879,7 +3879,7 @@ async function loadCatalogs() {
   if (!response.ok) return;
   catalogData = await response.json();
   catalogsLoaded = true;
-  // The catalogue being edited may have been removed on the device.
+  // The catalog being edited may have been removed on the device.
   if (editingCatalog && !catalogData.catalogs.some((c) => c.id === editingCatalog)) editingCatalog = null;
   closeCatalogForm();
   renderCatalogs();
@@ -3915,7 +3915,7 @@ function renderCatalogs() {
       title.className = "book-title";
       title.textContent = catalogDisplayName(catalog);
       info.appendChild(title);
-      // A catalogue without a name already has this as its title.
+      // A catalog without a name already has this as its title.
       const address = catalog.url || catalogPresetName(catalog.preset);
       if (address !== title.textContent) {
         const sub = document.createElement("div");

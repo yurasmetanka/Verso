@@ -4,6 +4,7 @@
 //! long, and `missing_message` for missing library folders.
 use super::*;
 use crate::i18n::L10n;
+use crate::screens::about_book::Fact;
 use crate::screens::format;
 use fluent_bundle::FluentValue;
 
@@ -33,7 +34,7 @@ pub(super) fn smart_counts(folders: usize, books: usize, l10n: L10n) -> String {
         (f, b) => format!("{}, {}", counted(f, CountNoun::Folder, l10n), counted(b, CountNoun::Book, l10n)),
     }
 }
-/// The status text for Details: `New`, `34%`, `Finished · 23 Nov 2026`,
+/// The status text for Details: `Not started`, `34%`, `Finished · 23 Nov 2026`,
 /// `Finished · 23 Nov 2026 · re-reading 34%`, `Gave up · 23 Nov 2026 · 34%`
 /// (no date for books marked before dates were kept).
 pub(super) fn status(state: &BookState, l10n: L10n) -> String {
@@ -50,7 +51,7 @@ pub(super) fn status(state: &BookState, l10n: L10n) -> String {
     }
     if !state.finished {
         return if state.position.0.is_empty() {
-            l10n.t("book-status-new").into_owned()
+            l10n.t("status-not-started").into_owned()
         } else {
             format!("{percent}%")
         };
@@ -64,32 +65,19 @@ pub(super) fn status(state: &BookState, l10n: L10n) -> String {
     }
     text
 }
-/// The Reading stats block of Book details, from the totals cached in the
-/// book's state; None until the book has recorded time or a pace. Pace
+/// The reading stats on a book's page Details, from the totals cached in the
+/// book's state; none until the book has recorded time or a pace. Pace
 /// falls back to the time-left estimate's speed before any timed turn.
-pub(super) fn reading_stats(state: &BookState, l10n: L10n) -> Option<String> {
+pub(super) fn reading_stats(state: &BookState, l10n: L10n) -> Vec<Fact> {
     let stats = state.stats.clone().unwrap_or_default();
     let pace = stats.totals().words_per_min().or_else(|| {
         let chars_per_sec = state.reading_speed.as_ref()?.value()?;
         Some((chars_per_sec * 12.0).round() as u32)
     });
     if stats.read_secs == 0 && pace.is_none() {
-        return None;
+        return Vec::new();
     }
-    let mut lines = vec![l10n.t("book-stats-heading").into_owned()];
-    if stats.read_secs > 0 {
-        let dur = format::duration(stats.read_secs as f32, l10n);
-        lines.push(l10n.fmt("book-stats-time-read", &[("duration", dur.into())]));
-    }
-    if let Some(pace) = pace {
-        lines.push(l10n.fmt("book-stats-pace", &[("pace", pace.into())]));
-    }
-    if stats.read_pages > 0 {
-        lines.push(l10n.fmt("book-stats-pages-read", &[("pages", stats.read_pages.into())]));
-    }
-    if stats.days_read > 0 {
-        lines.push(l10n.fmt("book-stats-days-read", &[("days", stats.days_read.into())]));
-    }
+    let counted = |count: u64| (count > 0).then(|| count.to_string());
     // The day it was read on; files from before that was kept have only
     // the time, shown in the zone the Kindle is in now.
     let first = crate::stats::Day::parse(&stats.first_read_day)
@@ -99,10 +87,16 @@ pub(super) fn reading_stats(state: &BookState, l10n: L10n) -> Option<String> {
                 .filter(|_| stats.first_read > 0)
                 .map(|t| format::date(t, l10n))
         });
-    if let Some(first) = first {
-        lines.push(l10n.fmt("book-stats-first-read", &[("date", first.into())]));
-    }
-    Some(lines.join("\n"))
+    [
+        ("book-fact-time-read", (stats.read_secs > 0).then(|| format::duration(stats.read_secs as f32, l10n))),
+        ("book-fact-pace", pace.map(|pace| l10n.fmt("book-fact-pace-value", &[("pace", pace.into())]))),
+        ("book-fact-pages-read", counted(stats.read_pages)),
+        ("book-fact-days-read", counted(stats.days_read.into())),
+        ("book-fact-first-read", first),
+    ]
+    .into_iter()
+    .filter_map(|(key, value)| Some((l10n.t(key).into_owned(), value?)))
+    .collect()
 }
 /// The name to show for a folder: the store books folder shows its
 /// localized name (Collections sorts it by `STORE_BOOKS_NAME`), every other

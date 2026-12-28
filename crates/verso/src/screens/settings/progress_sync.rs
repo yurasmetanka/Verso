@@ -7,7 +7,7 @@
 //! The address, the name and the password are typed right above the keys, the
 //! password after the name. Verso saves only the MD5 hash that kosync uses as
 //! the key. Readest has no address and signs in with a code: its rows are the
-//! account, signing in (`sign_in_panel`, a sheet with a QR code) and out, and
+//! account, signing in (`sign_in_panel`, a panel with a QR code) and out, and
 //! *Sign out anyway* after a failed sign-out.
 //!
 //! The test and *Sync now* run on `verso-sync`; the page sends the job and
@@ -17,6 +17,7 @@
 use std::cell::Cell;
 use std::time::Instant;
 
+#[cfg(test)]
 use crate::geom::Rect;
 use crate::i18n::L10n;
 use crate::screens::format;
@@ -130,7 +131,7 @@ fn is_signing_in(step: &SignInStep) -> bool {
     matches!(step, SignInStep::Waiting | SignInStep::Code { .. } | SignInStep::Failed(_))
 }
 
-/// Cancels a Readest sign-in under way (or a failed attempt's sheet), when
+/// Cancels a Readest sign-in under way (or a failed attempt's question), when
 /// there is one: leaving the page, sleeping, choosing another server and Cancel
 /// all come here. A rebuild never does.
 fn cancel_sign_in(store: &Store) {
@@ -174,7 +175,7 @@ pub(super) struct ServerSettingsPage {
 }
 
 impl ServerSettingsPage {
-    pub(super) fn new(screen: Rect, env: Env) -> Self {
+    pub(super) fn new(env: Env) -> Self {
         Self {
             typing: None,
             testing: Asking::new(&env, Ask::Check),
@@ -185,7 +186,7 @@ impl ServerSettingsPage {
             syncing: Asking::new(&env, Ask::SyncNow),
             shown_at: Cell::new(None),
             relabel_at: Cell::new(None),
-            sign_in: SignInPanel::new(screen, env.store.l10n()),
+            sign_in: SignInPanel::new(env.store.l10n()),
             shown_step: sign_in_step(&env.store),
             env,
         }
@@ -211,7 +212,7 @@ impl ServerSettingsPage {
             || self.env.store.sync_started().is_some_and(|service| service.status().stopped_for(sync))
     }
 
-    /// The Readest sheet shows.
+    /// The Readest panel shows.
     fn signs_in(&self) -> bool {
         self.sync().preset == Preset::Readest && is_signing_in(&sign_in_step(&self.env.store))
     }
@@ -564,14 +565,14 @@ impl Page for ServerSettingsPage {
     }
 
     /// A rebuilt page waits on for its questions (`Service::waiting`), but an
-    /// answer arriving in between would go unshown. The sign-in sheet holds a
+    /// answer arriving in between would go unshown. The sign-in panel holds a
     /// turn too (`has_overlay`).
     fn can_auto_turn(&self) -> bool {
         self.testing.id.is_none() && self.syncing.id.is_none()
     }
 }
 
-/// The Readest sign-in sheet in its tallest states, for `screens/fit_tests.rs`.
+/// The Readest sign-in panel in its tallest states, for `screens/fit_tests.rs`.
 #[cfg(test)]
 pub(super) fn fit_samples(
     t: &crate::ui::theme::Theme,

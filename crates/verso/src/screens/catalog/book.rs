@@ -5,19 +5,18 @@
 //! event; the cover comes later into the frame drawn for it.
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon, StyledBlock, StyledParagraph, TextRenderer};
+use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
 use crate::library::covers::CoverImage;
 use crate::net::FetchError;
 use crate::opds::downloads::{DownloadError, Key, Status, Step};
 use crate::opds::feed::Entry;
 use crate::platform::KeyAction;
-use crate::screens::books::{cover_outline, draw_divider, draw_title_card, synopsis_html};
-use crate::screens::dictionary::styled_blocks;
+use crate::screens::about_book::{Fact, Layout, ROW_GAP_MM, draw_cover, lines_h, prose};
 use crate::screens::format::language_label;
 use crate::screens::paged_text::PagedText;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_SOFT, LineStyle, TRACK, Theme};
+use crate::ui::theme::{INK, INK_SOFT, TRACK, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Tile;
 use crate::ui::widgets::page_header::{HeaderEvent, PageHeader};
@@ -26,31 +25,7 @@ use crate::ui::widgets::side_panel::Side;
 use super::files::{File, FilesEvent, FilesPanel, files, format_list};
 use super::frame::{Frame, tapped};
 
-/// Under the status bar.
-const TOP_MM: f32 = 8.13;
-const COVER_W_MM: f32 = 25.74;
-const COVER_H_MM: f32 = 38.6;
-/// Between the cover and the words beside it.
-const SIDE_GAP_MM: f32 = 4.06;
-/// Around the names of what is known about the book.
-const ABOUT_TOP_MM: f32 = 2.88;
-const ABOUT_NAME_W_MM: f32 = 14.4;
-const ABOUT_GAP_MM: f32 = 2.03;
-/// Between the rows there, and under a title.
-const ROW_GAP_MM: f32 = 1.02;
 const BAR_H_MM: f32 = 1.02;
-/// From the cover to the line over the text, at least from the words beside
-/// the cover to it, and from it to the text.
-const LINE_TOP_MM: f32 = 4.57;
-const LINE_LEAST_MM: f32 = 1.86;
-const TEXT_TOP_MM: f32 = 2.54;
-/// From line to line of the text, and between its paragraphs.
-const TEXT_LINE_MM: f32 = 4.91;
-const TEXT_GAP_MM: f32 = 2.37;
-/// Under the text.
-const TEXT_BOTTOM_MM: f32 = 1.7;
-/// The text's part of a low screen, in hundredths.
-const TEXT_BESIDE: i32 = 45;
 /// Download is this much wider than Other files, in tenths.
 const DOWNLOAD_SHARE: i32 = 17;
 /// The most lines why a download failed takes.
@@ -130,9 +105,9 @@ pub(super) struct BookPage {
     /// The file asked for last, which Try again gets again.
     chosen: Option<usize>,
     pub(super) cover: Option<CoverImage>,
-    cover_rect: Rect,
+    layout: Layout,
     /// "Language", "English".
-    about: Vec<(String, String)>,
+    about: Vec<Fact>,
     text: PagedText,
     /// The page buttons under a long text.
     turns: PageHeader,
@@ -151,19 +126,15 @@ impl BookPage {
             state,
             chosen,
             cover: None,
-            cover_rect: Rect::default(),
-            text: PagedText::new(prose(entry, t, l10n), "about a book").without_pager(),
+            layout: Layout::default(),
+            text: PagedText::new(prose(entry.summary.as_deref().unwrap_or_default(), t, l10n), "about a book")
+                .without_pager(),
             turns: PageHeader::new("").without_jump(),
             act: None,
             others: None,
             panel: None,
             screen: Rect::default(),
         }
-    }
-
-    /// The size its cover is drawn in.
-    pub(super) fn cover_size(t: &Theme) -> (u32, u32) {
-        (t.mm(COVER_W_MM).max(1) as u32, t.mm(COVER_H_MM).max(1) as u32)
     }
 
     /// The book is this far now. The panel of other files goes with the
@@ -239,8 +210,7 @@ impl BookPage {
         if let Some(panel) = &mut self.panel {
             panel.place(frame.page(screen), t);
         }
-        let page = screen.inset_xy(t.sizes.margin_page, 0);
-        self.cover_rect = Rect::new(page.x, screen.y + t.mm(TOP_MM), t.mm(COVER_W_MM), t.mm(COVER_H_MM));
+        self.layout = Layout::new(screen, !self.text.is_empty(), t);
     }
 
     /// Opens or closes the panel of files.
@@ -304,6 +274,16 @@ impl BookPage {
         open
     }
 
+    /// The page of the text.
+    pub(super) fn page(&self) -> usize {
+        self.text.pager.page
+    }
+
+    /// See `FilesPanel::take_turned`.
+    pub(super) fn take_panel_turned(&mut self) -> bool {
+        self.panel.as_mut().is_some_and(FilesPanel::take_turned)
+    }
+
     pub(super) fn has_panel(&self) -> bool {
         self.panel.is_some()
     }
@@ -327,9 +307,15 @@ impl BookPage {
 
     pub(super) fn draw(&mut self, cx: &mut DrawCx, frame: &mut Frame) {
         frame.draw_top(cx);
-        self.draw_cover(cx);
-        let line = self.draw_beside(cx);
-        self.draw_text(cx, line, frame.area(self.screen, cx.theme).bottom());
+        let (title, authors) = (&self.entry.title, self.entry.authors.join(", "));
+        draw_cover(cx, self.cover.as_ref(), title, &authors, self.layout.cover);
+        let y = self.layout.draw_names(cx, title, &authors);
+        let y = self.layout.draw_about(cx, &self.about, y, 1);
+        // The room of the line is kept, so nothing moves when it comes.
+        let t = cx.theme;
+        let least = y + t.text.row_title.line + t.mm(ROW_GAP_MM) + t.mm(BAR_H_MM);
+        let end = self.draw_state(cx, Rect { y, ..self.layout.column }).max(least);
+        self.draw_text(cx, end, frame.area(self.screen, cx.theme).bottom());
         // A question over everything takes the panel's place.
         if let Some(panel) = self.panel.as_ref().filter(|_| !cx.bare) {
             panel.draw(cx);
@@ -338,69 +324,6 @@ impl BookPage {
         for tile in self.act.iter().map(|(_, tile)| tile).chain(&self.others) {
             tile.draw(cx);
         }
-    }
-
-    fn draw_cover(&self, cx: &mut DrawCx) {
-        let rect = self.cover_rect;
-        match &self.cover {
-            Some(cover) => cover.blit(cx.canvas, rect),
-            None => draw_title_card(cx, &self.entry.title, &self.entry.authors.join(", "), rect, None, false),
-        }
-        cx.canvas.stroke_rounded_rect(rect, 0.0, cover_outline(cx.theme) as f32, INK);
-    }
-
-    /// Wider than high: the text stands beside all the rest, as there is no
-    /// room for it below.
-    fn is_low(&self) -> bool {
-        self.screen.w > self.screen.h
-    }
-
-    /// Where the text begins on a low screen, and how wide it is.
-    fn text_beside(&self, t: &Theme) -> Option<Rect> {
-        let page = self.screen.inset_xy(t.sizes.margin_page, 0);
-        let w = page.w * TEXT_BESIDE / 100;
-        let at = Rect { x: page.right() - w, w, ..self.cover_rect };
-        (self.is_low() && !self.text.is_empty()).then_some(at)
-    }
-
-    /// Title, author, what is known and how far it is, beside the cover.
-    /// Where the line under all that goes.
-    fn draw_beside(&self, cx: &mut DrawCx) -> i32 {
-        let t = cx.theme;
-        let x = self.cover_rect.right() + t.mm(SIDE_GAP_MM);
-        let right =
-            self.text_beside(t).map_or(self.screen.right() - t.sizes.margin_page, |text| text.x - t.mm(SIDE_GAP_MM));
-        let column = Rect { x, w: right - x, ..self.cover_rect };
-        let low = self.is_low();
-        let mut y = column.y - t.mm(1.0);
-        let title = t.text.book_title;
-        let rect = Rect { y, h: lines(cx.text, &self.entry.title, title, column.w, if low { 2 } else { 3 }), ..column };
-        cx.lines(&self.entry.title, title, INK, rect);
-        y = rect.bottom();
-        let (author, authors) = (t.text.author, self.entry.authors.join(", "));
-        if !authors.is_empty() {
-            y += t.mm(ROW_GAP_MM);
-            let rect = Rect { y, h: lines(cx.text, &authors, author, column.w, if low { 1 } else { 2 }), ..column };
-            cx.lines(&authors, author, INK_SOFT, rect);
-            y = rect.bottom();
-        }
-        y += t.mm(ABOUT_TOP_MM);
-        let name_w = self.about.iter().map(|(name, _)| cx.text.width(name, author.style).ceil() as i32 + 1).max();
-        let name_w = name_w.unwrap_or(0).max(t.mm(ABOUT_NAME_W_MM)).min(column.w / 2);
-        for (name, value) in &self.about {
-            let (left, right) = Rect { y, h: author.line, ..column }.split_left(name_w);
-            cx.label(name, author, INK_SOFT, left, HAlign::Left);
-            let gap = t.mm(ABOUT_GAP_MM);
-            cx.label(value, author, INK, Rect { x: right.x + gap, w: right.w - gap, ..right }, HAlign::Left);
-            y += author.line + t.mm(ROW_GAP_MM);
-        }
-        if !self.about.is_empty() {
-            y += t.mm(ABOUT_TOP_MM) - t.mm(ROW_GAP_MM);
-        }
-        // The room of the line is kept, so nothing moves when it comes.
-        let least = y + t.text.row_title.line + t.mm(ROW_GAP_MM) + t.mm(BAR_H_MM);
-        let end = self.draw_state(cx, Rect { y, ..column }).max(least);
-        (self.cover_rect.bottom() + t.mm(LINE_TOP_MM)).max(end + t.mm(LINE_LEAST_MM))
     }
 
     /// How far the book is, from the top of `column`. Where that ends.
@@ -417,7 +340,7 @@ impl BookPage {
         }
         let quiet = matches!(self.state, BookState::Available | BookState::Gone);
         if quiet {
-            let rect = Rect { h: lines(cx.text, &says, detail, column.w, 2), ..column };
+            let rect = Rect { h: lines_h(cx.text, &says, detail, column.w, 2), ..column };
             cx.lines(&says, detail, INK_SOFT, rect);
             return rect.bottom();
         }
@@ -428,7 +351,7 @@ impl BookPage {
             BookState::Failed(error) => {
                 let why = reason(error, cx.l10n);
                 let y = first.bottom();
-                let rect = Rect { y, h: lines(cx.text, &why, detail, column.w, REASON_LINES), ..column };
+                let rect = Rect { y, h: lines_h(cx.text, &why, detail, column.w, REASON_LINES), ..column };
                 cx.lines(&why, detail, INK_SOFT, rect);
                 rect.bottom()
             }
@@ -442,21 +365,15 @@ impl BookPage {
         }
     }
 
-    /// What the catalog says about the book, under a line at `y`, or beside
-    /// the rest on a low screen.
-    fn draw_text(&mut self, cx: &mut DrawCx, y: i32, bottom: i32) {
+    /// What the catalog says about the book, below the rest, which ends at
+    /// `end`, or beside it on a low screen.
+    fn draw_text(&mut self, cx: &mut DrawCx, end: i32, bottom: i32) {
         if self.text.is_empty() {
             (self.turns.page, self.turns.pages) = (0, 1);
             return;
         }
-        let t = cx.theme;
-        let beside = self.text_beside(t);
-        let top = beside.unwrap_or_else(|| {
-            let page = self.screen.inset_xy(t.sizes.margin_page, 0);
-            draw_divider(cx, Rect { y, ..page });
-            Rect { y: y + t.sizes.divider + t.mm(TEXT_TOP_MM), ..page }
-        });
-        self.text.place(Rect { h: (bottom - t.mm(TEXT_BOTTOM_MM) - top.y).max(1), ..top }, t);
+        let area = self.layout.text(cx, end, bottom);
+        self.text.place(area, cx.theme);
         self.text.draw(cx);
         self.turns.place_row(self.text.pager.rect());
         (self.turns.page, self.turns.pages) = (self.text.pager.page, self.text.pager.pages);
@@ -464,28 +381,8 @@ impl BookPage {
     }
 }
 
-/// What the catalog says about the book, set as prose: room between
-/// paragraphs, none after a line break.
-fn prose(entry: &Entry, t: &Theme, l10n: L10n) -> Vec<StyledBlock> {
-    let html = synopsis_html(entry.summary.as_deref().unwrap_or_default().trim());
-    let html = html.replace("</p>", "</p><br>").replace("</P>", "</P><br>");
-    let spaced = |block| match block {
-        StyledBlock::Gap(_) => StyledBlock::Gap(t.mm(TEXT_GAP_MM) as f32),
-        StyledBlock::Paragraph(paragraph) => {
-            StyledBlock::Paragraph(StyledParagraph { line: Some(t.mm(TEXT_LINE_MM) as f32), ..paragraph })
-        }
-        rule => rule,
-    };
-    styled_blocks(&crate::dictionary::html_blocks(&html), t, l10n).map(spaced).collect()
-}
-
-/// How high `text` is on at most `most` lines.
-fn lines(text: &mut TextRenderer, words: &str, style: LineStyle, width: i32, most: i32) -> i32 {
-    (text.line_starts(words, style.style, width).len() as i32).clamp(1, most) * style.line
-}
-
 /// Series, language, subject and files, as far as the catalog gives them.
-fn about(entry: &Entry, l10n: L10n) -> Vec<(String, String)> {
+fn about(entry: &Entry, l10n: L10n) -> Vec<Fact> {
     let said =
         |text: &Option<String>| text.as_deref().map(str::trim).filter(|text| !text.is_empty()).map(str::to_owned);
     let language = said(&entry.language).map(|code| language_label(&code, l10n).into_owned());

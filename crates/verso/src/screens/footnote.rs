@@ -3,10 +3,9 @@
 //! hand Go to it and Close. The reading position stays put; Go to it jumps to
 //! the note in the book, and the reader's way back returns from there.
 use super::{
-    dictionary::{Foot, FootEvent, PageLines, Turns},
+    dictionary::{Foot, FootEvent, PageLines, Turns, styled_blocks},
     page_block::{FIELD_BOTTOM_MM, FIELD_TOP_MM, PageBlock},
     paged_text::PagedText,
-    styled_sheet::styled_text,
 };
 use crate::{
     document::{FontFace, Note, Position},
@@ -90,6 +89,21 @@ fn cut_number(p: &mut StyledParagraph, number: &str) {
         span.bytes = span.bytes.start.saturating_sub(cut)..span.bytes.end.saturating_sub(cut);
         !span.bytes.is_empty()
     });
+}
+
+/// `html` as styled text in `family`, or `empty` in the dictionary's font when
+/// there is nothing in it.
+fn styled_text(html: &str, empty: &str, family: Family, t: &Theme, l10n: L10n) -> Vec<StyledBlock> {
+    let mut blocks: Vec<_> = styled_blocks(&crate::dictionary::html_blocks(html), t, l10n).collect();
+    for block in &mut blocks {
+        if let StyledBlock::Paragraph(p) = block {
+            p.base.family = family;
+        }
+    }
+    if blocks.iter().all(|b| !matches!(b, StyledBlock::Paragraph(p) if !p.text.trim().is_empty())) {
+        blocks = styled_blocks(&[crate::dictionary::Block::plain(empty)], t, l10n).collect();
+    }
+    blocks
 }
 
 impl Footnote {

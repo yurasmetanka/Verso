@@ -133,7 +133,7 @@ fn a_catalog_says_how_it_is_searched_when_search_is_tapped() {
         test.tap(test.page.search.rect());
         test.settle();
         assert!(
-            test.toast.take().is_some_and(|toast| toast.starts_with("Couldn't fetch search")),
+            test.toast.take().is_some_and(|toast| toast.starts_with("Couldn’t fetch search")),
             "it says that it failed"
         );
         assert!(test.page.typing.is_none());

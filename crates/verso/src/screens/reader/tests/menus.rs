@@ -149,9 +149,12 @@ fn page_buttons_turn_pages_in_plain_reading_and_page_open_lists() {
     test_cx(&theme, |cx| {
         r.on_key(KeyAction::PageNext, cx);
         assert_eq!((contents_page(&r), r.target), (1, 0));
+        assert!(r.take_page_change() && !r.take_page_change(), "it counts towards `screen_flash`, once");
         r.on_key(KeyAction::PagePrev, cx);
+        assert!(r.take_page_change());
         r.on_key(KeyAction::PagePrev, cx);
         assert_eq!(contents_page(&r), 0);
+        assert!(!r.take_page_change(), "no page before the first");
     });
     let _ = commands.try_iter().count();
     let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());
@@ -252,7 +255,7 @@ fn the_corner_and_the_menu_ribbon_toggle_the_bookmark_without_rendering_the_page
             l10n: L10n::default(),
         },
     );
-    assert_eq!(toast.map(|t| t.text).as_deref(), Some("Highlights aren't ready to save yet. Try again in a moment."));
+    assert_eq!(toast.map(|t| t.text).as_deref(), Some("Highlights aren’t ready to save yet. Try again in a moment."));
     r.annotations.pending = false;
     r.overlay = Overlay::None;
     // A bookmark with a note is removed only after asking.
