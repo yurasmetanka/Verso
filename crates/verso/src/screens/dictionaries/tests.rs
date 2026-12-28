@@ -185,7 +185,7 @@ fn management_edits_sets_languages_order_and_flags_and_returns_from_folders() {
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut s = Dictionaries::new(&t, screen, store.clone(), Waker::new(|| {}), None);
     wait(&mut s, &t);
-    // Default, Options heading, Word forms, Lookup card.
+    // Default, Options heading, Word forms, the lookup.
     let rows: Vec<_> = s.list.rows.iter().map(|r| (r.label.as_str(), r.sub.as_deref())).collect();
     assert_eq!(
         rows,
@@ -193,19 +193,16 @@ fn management_edits_sets_languages_order_and_flags_and_returns_from_folders() {
             ("Default", Some("Fallback for books without an assigned set")),
             ("", None),
             ("Word forms", Some("English")),
-            ("Lookup card", Some("Always at the bottom")),
+            ("Lookup card", Some("Text size")),
         ]
     );
     // Get dictionaries is the primary top button.
     let get = s.toolbar[0].rect().center();
     assert!(matches!(tap(&mut s, get, &t), Action::Push(_)));
     s.returning = false;
-    // Lookup card: its switch saves the placement the reader reads and updates the subtitle.
+    // The lookup's text size.
     row(&mut s, 3, &t);
     assert!(matches!(s.view, View::Card));
-    row(&mut s, 0, &t);
-    assert!(!store.settings().dictionary_at_bottom);
-    // Its text size, too.
     let [_, more, automatic] = s.size_row.targets().map(|r| r.center());
     tap(&mut s, more, &t);
     assert_eq!(store.settings().dictionary_size_pt, Some(10));
@@ -213,7 +210,6 @@ fn management_edits_sets_languages_order_and_flags_and_returns_from_folders() {
     assert_eq!(store.settings().dictionary_size_pt, None);
     s.back(&t);
     assert!(matches!(s.view, View::Sets));
-    assert_eq!(s.list.rows[3].sub.as_deref(), Some("Opens away from the word"));
     // Word forms opens its sub-view; Rescan updates both the sub-view and the summary.
     row(&mut s, 2, &t);
     assert!(matches!(s.view, View::WordForms));

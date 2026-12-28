@@ -157,6 +157,35 @@ fn without_wifi_nothing_is_sent() {
 }
 
 #[test]
+fn turning_wifi_on_for_a_lookup_makes_the_next_request_wait_for_it() {
+    use crate::platform::wifi::{Keeper, tests::FakeRadio};
+    let server = Server::answering(|_| found(&[]));
+    let radio = FakeRadio::new(false);
+    let keeper = Arc::new(Keeper::new(radio.clone(), false));
+    let service = Service::for_test_auto(&server.base, Duration::from_secs(5), keeper.clone(), Duration::from_secs(5));
+    let worker = Worker::new(service.clone(), Waker::new(|| {}));
+    // Wi-Fi is the reader's to turn on.
+    worker.request(lookup("fox"));
+    assert_eq!(receive(&worker).result, Err(Error::WifiOff));
+    assert!(radio.calls().is_empty() && !service.wifi_connecting());
+    service.turn_wifi_on();
+    worker.request(lookup("fox"));
+    wait_until("Wi-Fi on", || radio.calls() == ["wifi true"]);
+    wait_until("connecting shown", || service.wifi_connecting());
+    assert_eq!(server.paths().len(), 0);
+    radio.connects.store(true, Ordering::SeqCst);
+    assert_eq!(receive(&worker).result, Ok(Answer::Found(Found::Hits(Vec::new()))));
+    // It stays on: nothing here turns it off again.
+    assert_eq!(radio.calls(), ["wifi true"]);
+    // Nor on again, once the reader switches it off.
+    keeper.set_manual(false);
+    wait_until("Wi-Fi off", || radio.calls() == ["wifi true", "wifi false"]);
+    worker.request(lookup("fox"));
+    assert_eq!(receive(&worker).result, Err(Error::WifiOff));
+    assert_eq!(radio.calls(), ["wifi true", "wifi false"]);
+}
+
+#[test]
 fn in_automatic_mode_a_lookup_waits_for_wifi_and_an_open_tab_holds_it() {
     use crate::platform::wifi::{Keeper, tests::FakeRadio};
     use crate::screens::dictionary::{Languages, Tab, Tabs};
@@ -175,9 +204,7 @@ fn in_automatic_mode_a_lookup_waits_for_wifi_and_an_open_tab_holds_it() {
     assert_eq!(receive(&worker).result, Ok(Answer::Found(Found::Hits(Vec::new()))));
     assert!(!keeper.held(), "the request lets go once answered");
     // An online tab holds Wi-Fi while it shows.
-    let tabs = |tab| {
-        Tabs::new(tab, &service, Waker::new(|| {}), Languages::for_test(None, None), crate::i18n::L10n::default())
-    };
+    let tabs = |tab| Tabs::new(tab, &service, Waker::new(|| {}), Languages::for_test(None, None));
     let mut card = tabs(Tab::Dictionary);
     assert!(!keeper.held());
     card.show(Tab::Translate);

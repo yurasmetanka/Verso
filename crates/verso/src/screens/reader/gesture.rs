@@ -34,7 +34,7 @@ impl Reader {
         }
         if self.selection.extending {
             if let Some(bar) = &mut self.extension {
-                let on_handle = matches!(g, Gesture::Down(p) if self.selection.on_handle(p, cx.theme, None));
+                let on_handle = matches!(g, Gesture::Down(p) if self.selection.on_handle(p, cx.theme, &[]));
                 let (owned, event) = bar.gesture(&g, on_handle);
                 if owned {
                     if let Some(e) = event {
@@ -225,14 +225,22 @@ impl Reader {
         // the overlay closes and the drag adjusts the selection, which
         // reopens the card for a single word or the bar for a passage on
         // release.
+        if matches!((&self.overlay, g), (Overlay::None, Gesture::Down(_))) {
+            self.held_lift = 0;
+        }
+        let lift = self.page_lift(cx.theme);
         let beside = match &self.overlay {
             Overlay::Lookup(lookup) => {
-                lookup.allows_handles() && matches!(g, Gesture::Down(p) if !lookup.rect(cx.theme).contains(p))
+                let covered = |p| lookup.covers().iter().any(|cover| cover.contains(p));
+                lookup.allows_handles() && matches!(g, Gesture::Down(p) if !covered(p))
             }
             Overlay::SelectionActions(bar) => matches!(g, Gesture::Down(p) if !bar.bounds(cx.theme).contains(p)),
             _ => false,
         };
-        if beside && self.selection.adjusting(g, cx.theme, self.handle_cover(cx.theme)) {
+        // Where the finger is on the page, which may be drawn higher.
+        let on_page = g.moved(0, lift);
+        if beside && self.selection.adjusting(on_page, cx.theme, &self.handle_covers(cx.theme)) {
+            self.held_lift = lift;
             if matches!(self.overlay, Overlay::Lookup(_))
                 && let Some(worker) = &self.dictionary
             {
@@ -243,7 +251,7 @@ impl Reader {
         }
         if matches!(self.overlay, Overlay::None)
             && let Some(context) = self.selection_context()
-            && self.selection.on_gesture(g, context, &self.worker, cx)
+            && self.selection.on_gesture(on_page, context, &self.worker, cx)
         {
             if self.highlight.take().is_some() {
                 cx.redraw();
@@ -289,14 +297,8 @@ impl Reader {
                         }
                         return Action::None;
                     }
-                    if let LookupEvent::TextSize(pt) = event {
-                        self.save_lookup_size(pt, cx);
-                        return Action::None;
-                    }
-                    if let LookupEvent::Resized(expanded) = event {
-                        if let Err(error) =
-                            self.store.update_settings(|settings| settings.dictionary_expanded = expanded)
-                        {
+                    if let LookupEvent::Resized(tall) = event {
+                        if let Err(error) = self.store.update_settings(|settings| settings.lookup_tall = tall) {
                             log::error!("saving the lookup card size: {error:#}");
                             cx.toast_error(cx.l10n.t("reader-save-card-size-error"));
                         }
@@ -314,6 +316,14 @@ impl Reader {
                             self.store.clone(),
                             self.worker.waker(),
                             set.as_deref(),
+                        )));
+                    }
+                    if let LookupEvent::GetDictionaries = event {
+                        return Action::Push(Box::new(crate::screens::get_dictionaries::GetDictionaries::new(
+                            cx.theme,
+                            self.screen,
+                            self.store.clone(),
+                            self.worker.waker(),
                         )));
                     }
                     match event {

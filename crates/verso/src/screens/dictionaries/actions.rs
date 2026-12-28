@@ -147,16 +147,7 @@ impl Dictionaries {
                 self.details = Some(Details::from_text(cx.theme, self.screen, &title, text));
             }
             View::Set(set) => self.open(View::Dictionary(set, self.dictionaries[index].id().into()), cx.theme),
-            View::Card => {
-                if let Err(e) = self
-                    .store
-                    .update_settings(|settings| settings.dictionary_at_bottom = !settings.dictionary_at_bottom)
-                {
-                    log::error!("saving the lookup card placement: {e:#}");
-                    cx.toast_error(cx.l10n.t("dicts-save-setting-error"));
-                }
-                self.layout(cx.theme);
-            }
+            View::Card => {}
             View::Languages(set) => {
                 let code = self.language_choices()[index].0.clone();
                 let Some(mut languages) = self.current_set().map(|s| s.languages.clone()) else { return Action::None };

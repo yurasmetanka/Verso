@@ -45,6 +45,20 @@ impl Gesture {
         matches!(self, Gesture::Tap(_) | Gesture::Swipe { .. } | Gesture::Cancel(_) | Gesture::End(_))
     }
 
+    /// The same gesture `dx`, `dy` further.
+    pub fn moved(&self, dx: i32, dy: i32) -> Self {
+        let at = |p: Point| Point::new(p.x + dx, p.y + dy);
+        match *self {
+            Gesture::Down(p) => Gesture::Down(at(p)),
+            Gesture::Move(p) => Gesture::Move(at(p)),
+            Gesture::Tap(p) => Gesture::Tap(at(p)),
+            Gesture::LongPress(p) => Gesture::LongPress(at(p)),
+            Gesture::Swipe { dir, from, to } => Gesture::Swipe { dir, from: at(from), to: at(to) },
+            Gesture::Cancel(p) => Gesture::Cancel(at(p)),
+            Gesture::End(p) => Gesture::End(at(p)),
+        }
+    }
+
     /// Where the finger is (or was, when the touch ended).
     pub fn pos(&self) -> Point {
         match *self {

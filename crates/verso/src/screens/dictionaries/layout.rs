@@ -90,11 +90,7 @@ impl Dictionaries {
         }
         let rows = match &self.view {
             View::Sets => {
-                let card_sub = l10n.t(if self.store.settings().dictionary_at_bottom {
-                    "dicts-card-always-bottom"
-                } else {
-                    "dicts-card-away-from-word"
-                });
+                let card_sub = l10n.t("dicts-card-text-size");
                 self.sets_rows()
                     .into_iter()
                     .map(|item| match item {
@@ -227,11 +223,7 @@ impl Dictionaries {
                     rows
                 })
                 .unwrap_or_default(),
-            View::Card => vec![
-                Row::new(l10n.t("dicts-card-always-bottom"))
-                    .sub(l10n.t("dicts-card-away-sub"))
-                    .toggle(self.store.settings().dictionary_at_bottom),
-            ],
+            View::Card => Vec::new(),
         };
         // A worker reply can rearrange the rows under a held finger; its
         // release would act on whatever row now has the pressed index. A
@@ -242,8 +234,7 @@ impl Dictionaries {
             self.list.cancel_press();
         }
         self.list.rows = rows;
-        // The card's switch doesn't wait for the catalog.
-        if self.pending && !matches!(self.view, View::Card) {
+        if self.pending {
             for row in &mut self.list.rows {
                 row.enabled = false;
             }
@@ -251,11 +242,8 @@ impl Dictionaries {
         self.list.slot = t.target;
         self.list.place(self.list_rect, t.row2, 0);
         if matches!(self.view, View::Card) {
-            // Explains the switch right below it.
-            self.note =
-                Rect::new(self.list_rect.x, self.list_rect.y + t.row2 + t.mm(3.0), self.list_rect.w, t.mm(15.0));
+            self.size_caption = Rect { h: t.mm(6.0), ..self.list_rect };
             let below = |above: Rect, gap: f32, h: i32| Rect { y: above.bottom() + t.mm(gap), h, ..above };
-            self.size_caption = below(self.note, 2.0, t.mm(6.0));
             let row = below(self.size_caption, 1.5, t.button_h);
             self.size_row.place(row, t);
             self.size_row.set(state::card_text_size(&self.store));

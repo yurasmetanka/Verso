@@ -104,11 +104,16 @@ pub enum Icon {
     Backspace,
     /// Get a book from a catalog (Lucide `download`).
     Download,
+    /// Looking up a word: the dictionary (Lucide `book-a`), Translate
+    /// (`languages`) and a note (`sticky-note`).
+    Dictionary,
+    Translate,
+    Note,
 }
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 68] = [
+    pub const ALL: [Icon; 71] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -177,6 +182,9 @@ impl Icon {
         Icon::Shift,
         Icon::Backspace,
         Icon::Download,
+        Icon::Dictionary,
+        Icon::Translate,
+        Icon::Note,
     ];
 
     fn svg(self) -> &'static str {
@@ -235,6 +243,9 @@ impl Icon {
             Icon::BarChart => include_str!("../../../../assets/icons/bar-chart-2.svg"),
             Icon::ZoomOut => include_str!("../../../../assets/icons/minus.svg"),
             Icon::Download => include_str!("../../../../assets/icons/download.svg"),
+            Icon::Dictionary => include_str!("../../../../assets/icons/book-a.svg"),
+            Icon::Translate => include_str!("../../../../assets/icons/languages.svg"),
+            Icon::Note => include_str!("../../../../assets/icons/sticky-note.svg"),
             Icon::ZoomIn => include_str!("../../../../assets/icons/plus.svg"),
             Icon::Rotate => include_str!("../../../../assets/icons/rotate-cw-square.svg"),
             Icon::Crop => include_str!("../../../../assets/icons/crop.svg"),

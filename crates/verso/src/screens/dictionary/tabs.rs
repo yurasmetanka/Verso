@@ -1,20 +1,14 @@
-//! The lookup card's tabs, and what the online ones asked for the word shown.
+//! The lookup's tabs, and what the online ones asked for the word shown.
 //! A tab asks when it's first shown, never before, and keeps its reply until
-//! the word changes; everything goes when the card does. While an online tab
+//! the word changes; everything goes when the lookup does. While an online tab
 //! shows, it holds Wi-Fi (Automatic mode).
-use super::{content::plain, translate::Translate, wikipedia::Wikipedia};
+use super::{content::say, translate::Translate, wikipedia::Wikipedia};
 use crate::{
-    geom::Rect,
     gfx::StyledBlock,
     i18n::L10n,
     online::{Error, QUERY_LIMIT, Service, Worker, translate::Provider, wikipedia::Edition},
     platform::{Waker, wifi::Hold},
-    ui::{
-        gesture::Gesture,
-        theme::{INK2, Theme},
-        widget::DrawCx,
-        widgets::Segmented,
-    },
+    ui::theme::Theme,
 };
 use std::sync::Arc;
 
@@ -26,7 +20,7 @@ pub enum Tab {
 }
 
 impl Tab {
-    const ALL: [Tab; 3] = [Tab::Dictionary, Tab::Wikipedia, Tab::Translate];
+    pub(super) const ALL: [Tab; 3] = [Tab::Dictionary, Tab::Wikipedia, Tab::Translate];
 
     pub fn index(self) -> usize {
         self as usize
@@ -109,7 +103,6 @@ impl Replies {
 
 pub struct Tabs {
     current: Tab,
-    bar: Segmented,
     languages: Languages,
     service: Arc<Service>,
     wikipedia: Worker,
@@ -122,17 +115,9 @@ pub struct Tabs {
 }
 
 impl Tabs {
-    fn make_bar(current: Tab, l10n: L10n) -> Segmented {
-        let dict = l10n.t("lookup-tab-dictionary");
-        let wiki = l10n.t("lookup-tab-wikipedia");
-        let trans = l10n.t("lookup-tab-translate");
-        Segmented::texts(&[&dict, &wiki, &trans], current.index())
-    }
-
-    pub fn new(current: Tab, service: &Arc<Service>, waker: Waker, languages: Languages, l10n: L10n) -> Self {
+    pub fn new(current: Tab, service: &Arc<Service>, waker: Waker, languages: Languages) -> Self {
         let mut tabs = Self {
             current,
-            bar: Self::make_bar(current, l10n),
             languages,
             service: service.clone(),
             wikipedia: Worker::new(service.clone(), waker.clone()),
@@ -171,36 +156,15 @@ impl Tabs {
         self.current
     }
 
-    #[cfg(test)]
-    pub fn rect(&self) -> Rect {
-        self.bar.rect()
-    }
-
     /// Shows a tab; `ask` then asks what it needs.
     pub fn show(&mut self, tab: Tab) {
         self.current = tab;
-        self.bar.selected = tab.index();
         // A request on its way holds Wi-Fi too: back on the dictionaries,
         // it's cancelled and asked again if its tab shows again.
         if tab == Tab::Dictionary {
             self.replies = self.take_replies();
         }
         self.hold_wifi();
-    }
-
-    /// Places the row (empty while it's hidden) for a query.
-    pub fn place(&mut self, rect: Rect, query: &str) {
-        self.bar.place(rect);
-        self.bar.disabled = if too_long(query) { vec![Tab::Wikipedia.index()] } else { Vec::new() };
-    }
-
-    /// The other tab, once it's tapped.
-    pub fn on_gesture(&mut self, g: &Gesture) -> Option<Tab> {
-        self.bar.on_gesture(g).map(|i| Tab::ALL[i])
-    }
-
-    pub fn draw(&self, cx: &mut DrawCx) {
-        self.bar.draw(cx);
     }
 
     /// Asks for the current tab's answer unless it already did.
@@ -315,6 +279,12 @@ impl Tabs {
         }
     }
 
+    /// Turns Wi-Fi on for good, as its switch does; `ask` then waits for it.
+    pub fn turn_wifi_on(&mut self) {
+        self.service.turn_wifi_on();
+        self.retry();
+    }
+
     /// Drops the tab's error, so `ask` asks again.
     pub fn retry(&mut self) {
         match self.current {
@@ -353,7 +323,7 @@ impl Tabs {
     /// looked up.
     pub fn content(&self, t: &Theme, l10n: L10n) -> Vec<StyledBlock> {
         if self.connecting && self.waiting() {
-            return vec![plain(l10n.t("lookup-connecting-wifi").into_owned(), t.body, true)];
+            return vec![say(l10n.t("lookup-connecting-wifi").into_owned(), false, t)];
         }
         match self.current {
             Tab::Dictionary => Vec::new(),
@@ -386,26 +356,39 @@ impl Tabs {
         self.languages = languages;
     }
 
-    /// Tabs with Wi-Fi off, in English.
-    pub fn offline(current: Tab) -> Self {
-        Self::offline_in(current, L10n::default())
+    /// The tab shown has this answer, whatever it asked.
+    pub fn answer(&mut self, result: Result<crate::online::Answer, Error>) {
+        let id = u64::MAX;
+        let reply = crate::online::Reply { id, result };
+        self.take_replies();
+        match self.current {
+            Tab::Dictionary => {}
+            Tab::Wikipedia => {
+                self.replies.wikipedia.asked(id);
+                self.replies.wikipedia.receive(reply);
+            }
+            Tab::Translate => self.replies.translate.answer(reply),
+        }
     }
 
-    /// Tabs with Wi-Fi off, in `l10n`.
-    pub fn offline_in(current: Tab, l10n: L10n) -> Self {
+    /// Tabs with Wi-Fi off.
+    pub fn offline(current: Tab) -> Self {
         use crate::platform::wifi::Link;
         let service =
             Service::for_test("http://127.0.0.1:9", std::time::Duration::from_secs(1), Box::new(|| Ok(Link::Off)));
-        Self::new(current, &service, Waker::new(|| {}), Languages::for_test(None, None), l10n)
+        Self::new(current, &service, Waker::new(|| {}), Languages::for_test(None, None))
     }
 }
 
 pub fn message(title: &str, text: &str, t: &Theme) -> Vec<StyledBlock> {
-    vec![plain(title.into(), t.button, true), plain(text.into(), t.body.gray(INK2), true)]
+    vec![say(title.into(), false, t), say(text.into(), true, t)]
 }
 
 pub(super) fn error_message(error: &Error, service: &str, t: &Theme, l10n: L10n) -> Vec<StyledBlock> {
+    if *error == Error::WifiOff {
+        return message(&l10n.t("lookup-wifi-off"), &l10n.t("lookup-wifi-off-hint"), t);
+    }
     let title = crate::screens::format::online_error_title(error, service, l10n);
-    let plain = crate::screens::format::online_error_plain(error, l10n);
-    message(&title, &plain, t)
+    let text = crate::screens::format::online_error_plain(error, l10n);
+    message(&title, &text, t)
 }
