@@ -75,7 +75,7 @@ fn save(store: &Store, catalog: Catalog, cx: &mut EventCx) -> bool {
 fn saved_or_say(saved: anyhow::Result<()>, cx: &mut EventCx) -> bool {
     if let Err(e) = &saved {
         log::error!("saving the catalogs: {e:#}");
-        cx.toast(cx.l10n.t("catalog-save-failed"), None);
+        cx.toast_error(cx.l10n.t("catalog-save-failed"));
     }
     saved.is_ok()
 }

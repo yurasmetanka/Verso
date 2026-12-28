@@ -1,6 +1,6 @@
 //! The Books sheets: `Details` (a book's details, paged by `detail_pages`,
 //! synopsis from `synopsis_html`, with a Reset for a book's reading stats) and
-//! `ConfirmDelete`, which other screens use too, plus `refresh_sheet_page`.
+//! `refresh_sheet_page`.
 use std::borrow::Cow;
 
 use super::text::reading_stats;
@@ -159,93 +159,6 @@ pub(super) fn refresh_sheet_page(rect: Rect, cx: &mut EventCx) {
     cx.refresh(rect, RefreshMode::Ui);
 }
 
-/// "Delete dictionary?" with Cancel and Delete. Nothing is removed until
-/// Delete. The library's own questions are panels (`question`).
-pub(crate) struct ConfirmDelete<T> {
-    pub(crate) target: T,
-    pub(super) sheet: Sheet,
-    pub(super) message: String,
-    pub(super) text: Rect,
-    pub(crate) cancel: Button,
-    pub(crate) delete: Button,
-}
-impl<T> ConfirmDelete<T> {
-    pub(crate) fn new(
-        t: &Theme,
-        screen: Rect,
-        target: T,
-        title: impl Into<String>,
-        message: String,
-        l10n: L10n,
-    ) -> Self {
-        Self::with_action(t, screen, target, title, message, l10n.t("common-delete"), Icon::Trash, l10n)
-    }
-    /// Like `new`, with another name and icon on the accepting button.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn with_action(
-        t: &Theme,
-        screen: Rect,
-        target: T,
-        title: impl Into<String>,
-        message: String,
-        action: impl Into<String>,
-        icon: Icon,
-        l10n: L10n,
-    ) -> Self {
-        let sheet = Sheet::open(title, t.mm(62.0).min(screen.h - t.top_bar), screen, t);
-        let c = sheet.content(t);
-        let buttons_y = c.bottom() - t.margin - t.button_h;
-        let text = Rect { h: buttons_y - c.y - t.mm(3.0), ..c };
-        let w = (c.w - t.mm(3.0)) / 2;
-        let mut cancel = Button::new(l10n.t("common-cancel"), ButtonKind::Secondary);
-        cancel.place(Rect::new(c.x, buttons_y, w, t.button_h), t);
-        let mut delete = Button::new(action, ButtonKind::Primary).with_icon(icon);
-        delete.place(Rect::new(c.right() - w, buttons_y, w, t.button_h), t);
-        Self { target, sheet, message, text, cancel, delete }
-    }
-    pub(crate) fn draw(&self, cx: &mut DrawCx) {
-        self.sheet.draw(cx);
-        let height = cx.text.measure(&self.message, cx.theme.body, Some(self.text.w as f32)).1.ceil() as i32;
-        cx.paragraph(&self.message, cx.theme.body, Rect { h: height.min(self.text.h), ..self.text }, HAlign::Left);
-        self.cancel.draw(cx);
-        self.delete.draw(cx);
-    }
-    /// What shows pressed: the close, Cancel and Delete buttons.
-    pub(crate) fn visual_state(&self) -> [bool; 3] {
-        [self.sheet.is_pressed(), self.cancel.is_pressed(), self.delete.is_pressed()]
-    }
-
-    /// Some(true) to delete, Some(false) to close without deleting.
-    pub(crate) fn on_gesture(&mut self, g: &Gesture) -> Option<bool> {
-        self.choose(g).map(|choice| choice == Choice::Yes)
-    }
-
-    /// The same, where Cancel means something else than closing it.
-    pub(crate) fn choose(&mut self, g: &Gesture) -> Option<Choice> {
-        if self.sheet.on_gesture(g) {
-            return Some(Choice::Closed);
-        }
-        if self.cancel.on_gesture(g) {
-            return Some(Choice::No);
-        }
-        self.delete.on_gesture(g).then_some(Choice::Yes)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn fit_parts(&self, t: &Theme, text: &mut crate::gfx::TextRenderer) -> crate::ui::fit::Parts {
-        let needed = crate::ui::fit::text_h(text, &self.message, t.body, self.text.w);
-        crate::ui::fit::Parts::new("ConfirmDelete", self.sheet.rect(), [self.cancel.rect(), self.delete.rect()])
-            .body(self.text, needed)
-    }
-}
-
-/// What was tapped on a question.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Choice {
-    Yes,
-    No,
-    Closed,
-}
 pub(super) fn detail_pages(
     renderer: &mut crate::gfx::TextRenderer,
     content: &str,
@@ -293,16 +206,12 @@ pub(in crate::screens) fn fit_samples(
     };
     let book_details = Details::new(t, screen, &crate::library::selection_tests::book(1), &read, l10n);
     let reset = book_details.reset.as_ref().unwrap().1.rect();
-    let message = l10n.fmt("stats-reset-book-message", &[("title", "A book with quite a long title".into())]);
-    let title = l10n.t("stats-reset-book-title");
-    let confirm = ConfirmDelete::with_action(t, screen, (), title, message, l10n.t("stats-reset"), Icon::Trash, l10n);
     let mut samples = vec![
         Parts::new("CrashSheet", crash.sheet.rect(), [crash.ok.rect()])
             .body(crash.body, text_h(text, &crash.message(), t.small, crash.body.w)),
         Parts::new("Details", details.sheet.rect(), [details.pager.rect()]).body(details.text, line(t.body)),
         Parts::new("Book Details", book_details.sheet.rect(), [book_details.pager.rect(), reset])
             .body(book_details.text, line(t.body)),
-        confirm.fit_parts(t, text),
     ];
     samples.extend(name_field::fit_samples(t, screen, text, l10n));
     samples.extend(selection::fit_samples(t, screen, text, l10n));

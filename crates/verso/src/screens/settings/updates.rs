@@ -168,7 +168,7 @@ impl UpdatesPage {
         {
             log::error!("turning off keep-awake: {e:#}");
             let msg = cx.l10n.fmt("updates-dev-off-restart", &[("device", crate::platform::device_name().into())]);
-            cx.toast(msg, None);
+            cx.toast_error(msg);
             return;
         }
         cx.toast(text, None);
@@ -292,7 +292,7 @@ impl Page for UpdatesPage {
             }
             ("go_back", RowEvent::Tap) => {
                 if let Some((current, previous)) = &self.go_back {
-                    self.go_back_sheet = Some(GoBackSheet::new(cx.theme, cx.screen, current, previous, cx.l10n));
+                    self.go_back_sheet = Some(GoBackSheet::new(current, previous, cx.l10n));
                 }
             }
             ("downloads", RowEvent::Tap) => {
@@ -371,7 +371,7 @@ impl Page for UpdatesPage {
         if let Some(offer) = &mut self.offer {
             offer.draw(cx);
         }
-        if let Some(sheet) = &self.go_back_sheet {
+        if let Some(sheet) = &mut self.go_back_sheet {
             sheet.draw(cx);
         }
         if let Some(sheet) = &mut self.whats_new_sheet {
@@ -400,7 +400,7 @@ impl Page for UpdatesPage {
             return Action::None;
         }
         if let Some(sheet) = &mut self.go_back_sheet {
-            if sheet.on_gesture(g) == Some(false) {
+            if sheet.on_gesture(g, cx.l10n) == Some(false) {
                 self.go_back_sheet = None;
             }
             return Action::None;

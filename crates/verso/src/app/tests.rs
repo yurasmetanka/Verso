@@ -9,6 +9,7 @@ use std::{cell::Cell, rc::Rc};
 
 mod ambient;
 mod exit_usb;
+mod messages;
 mod refreshes;
 mod relayouts;
 mod sleep_wake;

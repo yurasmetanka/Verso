@@ -6,7 +6,7 @@ turn, the setting off, a position that isn't in the book, and the Settings
 row. Then the bulk import: Settings → Sync's From KOReader row, the preview
 sheet with highlights, Import, and the saved states and highlights. Then
 progress sync's offers from a local kosync server (`sync` runs only
-these): the card naming the device, and the pill for a late answer.
+these): the panel naming the device, and the tab for a late answer.
 
 Run cargo build first. Outputs go to gitignored screenshots/koreader-progress/,
 each scene with isolated state. Taps come from the theme's millimetre sizes
@@ -42,17 +42,6 @@ ANNOTATIONS = ('    ["annotations"] = {\n'
 def book(s):
     """Home's Library card, then the fixture book."""
     return s.open_book()
-
-
-def card_buttons(s):
-    """Stay here and Go there, on the card above the default bottom bar."""
-    w = min(s.w - 2 * s.mm(5), s.mm(110))
-    x = s.w / 2 - w / 2
-    bottom = s.h - s.mm(9) - s.mm(1.5)
-    y = bottom - s.mm(4) - s.mm(10) / 2
-    button = min((w - s.mm(8) - s.mm(3)) / 2, s.mm(36))
-    go = x + w - s.mm(4) - button / 2
-    return s.tap(go - button - s.mm(3), y), s.tap(go, y)
 
 
 def sidecar(position, age=THREE_DAYS):
@@ -100,7 +89,7 @@ def fixture_book():
 def main():
     fixture_book()
     portrait = sim.Screen(*sim.DEVICES['pw6'])
-    stay, go = card_buttons(portrait)
+    go, stay = (portrait.question_answer(i) for i in (0, 1))
     source = sidecar(KOREADER)
     before = source.read_bytes()
     modified = int(source.stat().st_mtime)
@@ -270,7 +259,7 @@ def bulk_import():
 
 def sync_offers():
     """Progress sync (Phase 4): the phone's newer position two hours ago,
-    offered on the card when the book opens, and in the pill when the answer
+    offered on the card when the book opens, and on the tab when the answer
     comes after a page turn. Neither is answered, so nothing is recorded."""
     portrait = sim.Screen(*sim.DEVICES['pw6'])
     phone = {'progress': KOREADER, 'percentage': 0.78, 'device': 'Phone', 'device_id': 'PHONE', 'age': 7200}
@@ -281,7 +270,7 @@ def sync_offers():
     settings = {'koreader_progress': False, 'progress_sync': sim.kosync(phone, delay=2.0)}
     cy = portrait.h / 2
     turn = portrait.swipe(portrait.w * 0.8, cy, portrait.w * 0.2, cy)
-    state = run('sync-pill', 'pw6', settings, [*book(portrait), *turn, '--settle', '--settle', '--settle'])
+    state = run('sync-tab', 'pw6', settings, [*book(portrait), *turn, '--settle', '--settle', '--settle'])
     assert 'sync_seen' not in saved(state)
 
 

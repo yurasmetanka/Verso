@@ -125,7 +125,7 @@ impl CatalogPage {
             Field::Address if is_scheme_only(&trimmed) => self.save(|c| c.url.clear(), cx),
             Field::Address => match parse_address(&trimmed) {
                 Ok(url) => self.save(|c| c.url = complete_address(&c.preset, &url), cx),
-                Err(why) => return cx.toast(sync_address_error(why, cx.l10n).into_owned(), None),
+                Err(why) => return cx.toast_error(sync_address_error(why, cx.l10n).into_owned()),
             },
             // No name: no login.
             Field::Username if trimmed.is_empty() => self.save(
@@ -157,13 +157,8 @@ impl CatalogPage {
 
     fn ask_remove(&mut self, cx: &EventCx) {
         let name = name(&self.catalog(), cx.l10n);
-        self.over.ask(
-            cx.l10n.t("catalog-remove-title"),
-            cx.l10n.fmt("catalog-remove-message", &[("name", name.into())]),
-            cx.l10n.t("action-cancel").into_owned(),
-            (cx.l10n.t("catalog-remove").into_owned(), Icon::Trash),
-            cx,
-        );
+        let message = cx.l10n.fmt("catalog-remove-message", &[("name", name.into())]);
+        self.over.ask_removal(cx.l10n.t("catalog-remove-title"), message, "catalog-remove", cx);
     }
 
     fn remove(&mut self, cx: &mut EventCx) {

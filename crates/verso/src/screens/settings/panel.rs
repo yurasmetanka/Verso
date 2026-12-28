@@ -257,6 +257,12 @@ impl PanelView {
 
     pub(super) fn draw(&mut self, cx: &mut DrawCx) {
         let Some(panel) = &self.frame else { return };
+        if self.page.asks() {
+            let hand = std::mem::replace(&mut cx.hand, panel.side());
+            self.page.draw_overlay(cx);
+            cx.hand = hand;
+            return;
+        }
         panel.draw(cx);
         for shown in &self.shown {
             match shown {

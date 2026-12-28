@@ -105,7 +105,7 @@ impl Reader {
                 let chapter = reader::chapter_title(&self.toc, request.page).unwrap_or_default().into_owned();
                 if let Some(message) = self.annotations.receive_opening(request, result, self.cache.generation, chapter)
                 {
-                    cx.toast(message, None);
+                    cx.toast_error(message);
                 }
                 cx.redraw();
             }
@@ -168,7 +168,7 @@ impl Reader {
                 }
                 // Not lost progress: a KOReader position that doesn't fit.
                 if lost && generation == self.bars.opened && self.offer.saved_from_koreader() {
-                    cx.toast(offer::lost(cx.l10n), None);
+                    cx.toast_error(offer::lost(cx.l10n));
                 }
                 self.offer_locate(cx);
                 self.annotations.resolve(generation, &self.worker);
@@ -369,7 +369,7 @@ impl Reader {
     /// A toast over the page; without one, `draw` shows the error itself.
     fn report_error(&self, message: String, cx: &mut EventCx) {
         if self.shown.is_some() {
-            cx.toast(message, None);
+            cx.toast_error(message);
         } else {
             cx.redraw();
         }

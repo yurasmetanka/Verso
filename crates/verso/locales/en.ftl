@@ -392,40 +392,33 @@ ssh-no-keys = No SSH keys: add one to { $path }
 
 exit-title = Exit Verso?
 exit-button = Exit
-exit-message = You’ll return to the { $device }’s home screen.
-exit-ssh-title = SSH is still running
-exit-ssh-message = SSH will keep running after Verso closes. Stop it to close remote connections, or exit and leave it running.
-exit-ssh-stopping = Stopping SSH…
-exit-stop-and-exit = Stop and exit
-exit-stop-ssh-failed = Couldn't stop SSH. Try again or choose Exit.
+exit-home-opens = The { $device }’s own Home opens.
+exit-stay = Stay
+exit-ssh-on-title = SSH is still on
+exit-ssh-on-message = It keeps running after you exit, so other devices can still connect.
+exit-ssh-turning-off = Turning SSH off…
+exit-ssh-off-and-exit = Turn it off and exit
+exit-ssh-leave-on = Exit, leave it on
+exit-ssh-off-failed = Couldn’t turn SSH off. Try again, or exit and leave it on.
 exit-dictionary-busy = Still saving dictionary settings. Try again in a moment.
-usb-title = USB connected
-usb-message =
-    { $device ->
-        [Kindle] Verso keeps your books available while charging. Exit to transfer books from your computer.
-       *[other] Verso keeps your books available while charging. Exit to { $device } to connect to your computer and transfer books.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Exit to connect to computer
-       *[other] Exit to { $device }
-    }
+usb-connected-title = Connected to a computer
+usb-connected-message = To copy files, exit Verso first. If the { $device } is only charging, read on.
 usb-keep-reading = Keep reading
 sleep-refused-downloading = Can't sleep while an update downloads
 sleep-refused-kept-awake = Can't sleep while Keep awake is on
 sleep-refused-failed = Couldn't put the { $device } to sleep
 report-saved = Report saved: { $name }
 report-failed = Couldn't create problem report
-report-sheet-title = Problem report saved
+report-saved-title = Report saved
 report-sheet-saved =
     Saved to:
     { $path }
 
     Copy it with Wi-Fi transfer → Files → Reports (or over USB) and attach it to a bug report. Book names have been removed.
-screenshot-countdown =
+screenshot-in =
     { $count ->
-        [one] Screenshot in { $count } second — tap to cancel
-       *[other] Screenshot in { $count } seconds — tap to cancel
+        [one] Screenshot in { $count } second
+       *[other] Screenshot in { $count } seconds
     }
 screenshot-still-saving = Still saving the last screenshot
 screenshot-save-failed = Couldn’t save the screenshot
@@ -778,6 +771,7 @@ go-back-title = Go back to Verso { $version }?
 go-back-confirm = Go back
 go-back-message = Verso restarts with version { $previous } and won’t offer { $current } again. Your books, settings and reading positions stay as they are.
 go-back-going = Going back…
+go-back-stay = Stay on { $version }
 rollback-reason-exit = It stopped with error { $code } while starting.
 rollback-reason-abort = It stopped on an internal error while starting.
 rollback-reason-signal = It crashed while starting (signal { $signal }).
@@ -1190,6 +1184,11 @@ catalog-test-wifi-off = Wi-Fi is off. Turn it on and try again.
 catalog-test-login = Wrong username or password
 catalog-test-forbidden = The server refused this catalog
 catalog-test-not-a-catalog = This address isn't an OPDS catalog
+# { $host } is the address without the rest of it: "192.168.1.20:8083".
+catalog-no-answer = The catalog didn’t answer
+catalog-no-answer-home = { $host }. Check that the computer is on and on the same Wi-Fi.
+catalog-no-answer-web = { $host }. This network may have no internet access.
+catalog-check-login = { $host }. Check the login in Settings → Library → Catalogs.
 catalog-test-unreachable = Couldn't reach the server at this address.
 catalog-not-set = Not set
 catalog-remove = Remove
@@ -1212,40 +1211,55 @@ settings-what-catalog-folder = where downloaded books go
 settings-what-calibre-address = calibre’s address
 settings-what-calibre-password = calibre’s password
 settings-what-calibre-folder = where calibre sends books
-catalog-prev = Previous
-catalog-next = Next
+# The page that lists the catalogs: opens the page in Settings that adds one.
+catalogs-add = Add a catalog
 catalog-loading = Loading…
+# On the button that opens the search, and in its empty field. { $name } is the catalog's name.
+catalog-search-in = Search { $name }
+# The title of the page with what a search found.
+catalog-search-for = “{ $words }”
 catalog-truncated = Showing the first { $limit } entries; this list continues on the server
-catalog-search-failed = Couldn't fetch search for this catalogue
-catalog-search-placeholder = Search this catalogue
+catalog-search-failed = Couldn't fetch search for this catalog
 catalog-download = Download
-catalog-download-format = Download { $format }
 catalog-sample = Sample
+catalog-other-files = Other files
+# Stops the download of a book.
+catalog-book-stop = Stop
+# What a catalog says about a book: each stands before its value.
+catalog-about-series = Series
+catalog-about-language = Language
+catalog-about-subject = Subject
+# The formats of a book: "EPUB, Kindle".
+catalog-about-files = Files
+# Under a file's format, before its size.
+catalog-file-best = Best for reading
+catalog-file-amazon = For Amazon’s reader too
+catalog-file-sample = The first chapters
+catalog-file-sample-line = A sample, { $format }
 catalog-not-available = Not available in Verso
-catalog-in-library = In library
 catalog-book-gone = This book is no longer in the library
+# How far a book is, at the end of its row and on its page.
+catalog-row-in-library = In Library
+catalog-row-downloading = Downloading, { $percent }%
+catalog-row-failed = Failed
 catalog-state-waiting = Waiting
-catalog-state-preparing = Preparing…
-catalog-state-downloading = Downloading { $percent }%
 catalog-state-finishing = Finishing…
-catalog-state-downloaded = Downloaded
 catalog-sheet-error = { $error }
 catalog-err-login = Wrong username or password
 catalog-err-wifi-off = Turn Wi-Fi on to download this book
 catalog-err-not-connected = Connecting to Wi-Fi…
 catalog-err-no-connection = Couldn't connect to Wi-Fi
-catalog-err-unreachable = Couldn't reach the catalogue
-catalog-err-timeout = The catalogue took too long to answer
-catalog-err-busy = The catalogue is busy. Try again later
+catalog-err-unreachable = Couldn't reach the catalog
+catalog-err-timeout = The catalog took too long to answer
+catalog-err-busy = The catalog is busy. Try again later
 catalog-err-status = The server answered { $code }
 catalog-err-forbidden = The server refused this download
-catalog-err-not-found = This book is no longer at the catalogue
+catalog-err-not-found = This book is no longer at the catalog
 catalog-err-too-large = This book is too large to download
 catalog-err-space = Not enough space on the { $device }
-catalog-err-unreadable = Couldn't read the downloaded book
 catalog-err-live-edited = Live data changed. Try downloading again
 catalog-err-unsupported = Verso can't read this format
-catalog-err-unknown-catalog = This catalogue is no longer saved
+catalog-err-unknown-catalog = This catalog is no longer saved
 catalog-err-disk = Couldn't save the book
 catalog-web-invalid = Check the name, address and login, then try again.
 catalog-web-not-found = This catalogue is no longer saved
@@ -1941,10 +1955,10 @@ transfer-stop-button = Stop
 transfer-again-title = Start Wi-Fi transfer again?
 transfer-again-message = A file is still being received. Starting again will cancel it.
 transfer-starting-again = Starting again…
-transfer-restart-title = Restart Verso to apply changes
+transfer-restart-question = Restart Verso?
 transfer-restart-button = Restart
 transfer-exit-button = Exit
-transfer-restart-message = You changed Verso’s data over Wi-Fi. Verso reads it when it starts, and until then it may save over your changes. Restart now to apply them.
+transfer-restart-own-files = You changed Verso’s own files. It reads them when it starts, and until then it may write over your changes.
 transfer-exit-message = You changed Verso’s data over Wi-Fi. Exit Verso and open it again to apply your changes; until then it may save over them. Exit doesn’t save.
 transfer-later-toast = Verso may save over your changes until it starts again.
 transfer-restarting = Restarting…
@@ -2064,6 +2078,7 @@ downloads-update-first = Update Verso first
 downloads-update-first-note-place = Downloads come from the newest release, Verso { $version }. Update in Settings → General → Updates.
 module-remove-title = Remove { $name }?
 module-remove-message = Verso restarts to Home to remove it. Its { $size } of files are deleted with the next update or download.
+module-not-now = Not now
 module-install-message = { $about }{ $download } download, { $unpacked } once installed. Verso restarts to Home to install it.
 module-install-from-file-message = { $about }Installs from the { $size } file on your { $device }, with no download. { $unpacked } once installed. Verso restarts to Home to install it.
 module-fonts-reopen-note = Verso needs to lay out books again. They may take longer to open the first time.
@@ -2757,33 +2772,34 @@ reader-save-translate-lang-error = Couldn’t save the translation language
 reader-save-translate-service-error = Couldn’t save the translation service
 reader-save-card-size-error = Couldn’t save the card size
 reader-save-lookup-text-size-error = Couldn’t save the text size
-reader-back-previous = Back to where you were
-reader-back-page = Back to p. { $page }
-end-read-in = Read in { $time }
-end-read-in-days =
-    Read in { $time } across { $days } { $days ->
+reader-way-back = Back
+# On a tile that goes back there, beside an arrow.
+reader-way-page = Page { $page }
+# A place another device sent. $device is its name.
+reader-way-device = { $device }: page { $page }
+# How long a book took. $time is like "6 h 12 min".
+end-read-over-days =
+    { $time }, over { $days } { $days ->
         [one] day
        *[other] days
     }
-end-undo = Undo
 end-home = Home
-end-next-book = Next: { $title }
+end-next-in-folder = Next in this folder
 end-finished = Finished
 offer-lost = Couldn't find your KOReader position. Opened at the start.
 offer-amazon-reader = Amazon’s reader
 offer-another-device = Another device
-offer-card-title = { $device }: p. { $page } · { $percent }%
-offer-ahead = Ahead of this page
-offer-behind = Behind this page
-offer-ahead-at = { $age } · ahead of this page
-offer-behind-at = { $age } · behind this page
+offer-is-ahead = { $device } is ahead
+offer-is-behind = { $device } is behind
+offer-page = Page { $page }, { $percent }%
 offer-go-there = Go there
 offer-stay-here = Stay here
-sync-pill-go-there = { $device }: p. { $page } · Go there
 image-fit = Fit
-bookmark-remove-title = Remove bookmark and its note?
-bookmark-remove-several-message = This page has several bookmarks, and one has a note. Removing them deletes the note too.
-bookmark-remove-one-message = This bookmark has a note. Removing the bookmark deletes the note too.
+bookmark-remove-question = Remove the bookmark?
+# $note is the first words of it.
+bookmark-remove-note = Its note goes too: “{ $note }”
+bookmark-remove-several = Remove this page’s bookmarks?
+bookmark-remove-several-note = What you noted goes too: “{ $note }”
 bookmark-remove-action = Remove
 # The title of the page that searches in a book.
 search-page-title = Search
@@ -3096,6 +3112,9 @@ library-not-finished = Not finished
 library-off-home = Off Home
 library-open-book-removed = Book was removed
 library-open-state-unreadable = Couldn't read this book's saved place. Try again in a moment.
+# Why is on the line under it.
+library-cannot-open = Can’t open “{ $name }”
+library-looking = Looking for books…
 library-other-books = Other books
 # A button on a held book: keep it on Home.
 library-pin = Pin

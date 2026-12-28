@@ -915,6 +915,9 @@ impl Screen for SettingsFrame {
             }
             self.draw_field(cx, search);
         }
+        if cx.bare {
+            return;
+        }
         if let Some(panel) = &mut self.panel {
             panel.draw(cx);
         } else if let Some(page) = self.dialog() {

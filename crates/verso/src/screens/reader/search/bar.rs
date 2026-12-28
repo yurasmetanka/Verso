@@ -278,6 +278,7 @@ impl SearchBar {
         let t = cx.theme;
         self.buttons[0].labels = back_labels(way_back, cx.l10n);
         cx.fill(self.rect, BAR);
+        cx.page_ends(self.rect.y);
         draw_line(cx, self.line);
         self.buttons.iter().for_each(|button| button.draw(cx, false));
         self.arrows.iter().for_each(|arrow| arrow.draw(cx));
@@ -297,6 +298,7 @@ impl SearchBar {
             return cx.fill(foot, INK_OFF);
         };
         cx.fill(bar, BAR);
+        cx.page_ends(bar.y);
         // The gap over the line is less in a lower bar.
         let line = line_at(bar, t.mm(LINE_TOP_MM) * bar.h / t.mm(SMALL_H_MM), t);
         draw_line(cx, line);

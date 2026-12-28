@@ -575,6 +575,12 @@ pub(super) trait Page {
         None
     }
 
+    /// The overlay is a question, which takes the place of the panel it was
+    /// asked from.
+    fn asks(&self) -> bool {
+        self.over().is_some_and(Overlay::asks)
+    }
+
     /// The reader answered `over`.
     fn answer(&mut self, _answer: Answer, _cx: &mut EventCx) {}
 

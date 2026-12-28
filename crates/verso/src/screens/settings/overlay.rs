@@ -2,22 +2,20 @@
 //! something is deleted, or a field above the keyboard. The page opens one,
 //! hands it its overlay calls, and gets the answer.
 
+#[cfg(test)]
 use crate::geom::Rect;
-use crate::gfx::Icon;
-use crate::i18n::L10n;
 use crate::platform::{KeyAction, TextInput};
 use crate::screens::EventCx;
-use crate::screens::books::{Choice, ConfirmDelete, Details};
+use crate::screens::books::Details;
+use crate::screens::question::{Question, Reply, Title};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 
 use super::input_panel::{InputPanel, PanelEvent};
 
 enum Over {
     Text(Box<Details>),
-    /// `true`: the page hears a no, too.
-    Question(Box<ConfirmDelete<()>>, bool),
+    Question(Box<Question<()>>),
     Field(Box<InputPanel>),
 }
 
@@ -25,28 +23,11 @@ enum Over {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Answer {
     Yes,
-    /// No, where the question named it (`Overlay::ask`); closing the question
-    /// is no answer.
+    /// The answer that leaves things as they are. A tap outside is none.
     No,
     /// The field's value, to be saved. The field stays open until the page
     /// closes it: a value that can't be saved is typed on.
     Typed(String),
-}
-
-/// The sheet of a question with buttons of its own.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn question(
-    t: &Theme,
-    screen: Rect,
-    title: impl Into<String>,
-    message: String,
-    no: String,
-    (yes, icon): (String, Icon),
-    l10n: L10n,
-) -> ConfirmDelete<()> {
-    let mut sheet = ConfirmDelete::with_action(t, screen, (), title, message, yes, icon, l10n);
-    sheet.cancel.label = no;
-    sheet
 }
 
 #[derive(Default)]
@@ -65,23 +46,18 @@ impl Overlay {
         self.0 = Some(Over::Text(Box::new(Details::from_text(cx.theme, cx.screen, title, text))));
     }
 
-    /// Asks before deleting.
-    pub(super) fn ask_delete(&mut self, title: impl Into<String>, message: String, cx: &EventCx) {
-        let sheet = ConfirmDelete::new(cx.theme, cx.screen, (), title, message, cx.l10n);
-        self.0 = Some(Over::Question(Box::new(sheet), false));
+    /// Asks before something is removed: `yes` names the answer that does it.
+    pub(super) fn ask_removal(&mut self, title: impl Into<String>, message: String, yes: &str, cx: &EventCx) {
+        self.ask(Question::removing((), Title::plain(title), message, yes, cx.l10n));
     }
 
-    /// Asks before something else: `no` and `yes` are its buttons.
-    pub(super) fn ask(
-        &mut self,
-        title: impl Into<String>,
-        message: String,
-        no: String,
-        yes: (String, Icon),
-        cx: &EventCx,
-    ) {
-        let sheet = question(cx.theme, cx.screen, title, message, no, yes, cx.l10n);
-        self.0 = Some(Over::Question(Box::new(sheet), true));
+    pub(super) fn ask(&mut self, question: Question<()>) {
+        self.0 = Some(Over::Question(Box::new(question)));
+    }
+
+    /// A question is open: it takes the place of the panel it was asked from.
+    pub(super) fn asks(&self) -> bool {
+        matches!(self.0, Some(Over::Question(_)))
     }
 
     /// Opens `field` with `value` in it.
@@ -93,7 +69,7 @@ impl Overlay {
     pub(super) fn draw(&mut self, cx: &mut DrawCx) {
         match &mut self.0 {
             Some(Over::Text(details)) => details.draw(cx),
-            Some(Over::Question(sheet, _)) => sheet.draw(cx),
+            Some(Over::Question(question)) => question.draw(cx),
             Some(Over::Field(field)) => field.draw(cx),
             None => {}
         }
@@ -107,11 +83,11 @@ impl Overlay {
                 }
                 None
             }
-            Over::Question(sheet, hears_no) => {
-                let answer = match sheet.choose(g)? {
-                    Choice::Yes => Some(Answer::Yes),
-                    Choice::No => hears_no.then_some(Answer::No),
-                    Choice::Closed => None,
+            Over::Question(question) => {
+                let answer = match question.on_gesture(g)? {
+                    Reply::Answer(0) => Some(Answer::Yes),
+                    Reply::Answer(_) => Some(Answer::No),
+                    Reply::Outside => None,
                 };
                 self.close();
                 answer
@@ -143,11 +119,19 @@ impl Overlay {
         Some(None)
     }
 
+    /// Puts the question where a draw would.
+    #[cfg(test)]
+    pub(super) fn stand(&mut self, screen: Rect, t: &crate::ui::theme::Theme) {
+        if let Some(Over::Question(question)) = &mut self.0 {
+            question.stand(screen, t);
+        }
+    }
+
     /// The button that says yes, or saves.
     #[cfg(test)]
     pub(super) fn yes(&self) -> Rect {
         match &self.0 {
-            Some(Over::Question(sheet, _)) => sheet.delete.rect(),
+            Some(Over::Question(question)) => question.answers()[0].rect(),
             Some(Over::Field(field)) => field.save.rect(),
             _ => panic!("nothing asks"),
         }
@@ -156,7 +140,7 @@ impl Overlay {
     #[cfg(test)]
     pub(super) fn cancel(&self) -> Rect {
         match &self.0 {
-            Some(Over::Question(sheet, _)) => sheet.cancel.rect(),
+            Some(Over::Question(question)) => question.answers()[1].rect(),
             Some(Over::Field(field)) => field.cancel.rect(),
             _ => panic!("nothing asks"),
         }

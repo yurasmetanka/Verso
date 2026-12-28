@@ -350,7 +350,7 @@ fn back_pill_labels_use_the_origins_offset() {
     let origin = r.here().expect("a shown page");
     assert_eq!(origin.offset, Some(7_200));
     r.back = Some(origin);
-    assert!(r.back_label().contains("p. 5"), "back pill: {}", r.back_label());
+    assert_eq!(r.back_label(), "Page 5");
     // A jump away keeps that origin (and its offset) for the way back.
     r.back = None;
     place_text_page(&mut r, 7, 7_200);
@@ -365,7 +365,7 @@ fn back_pill_labels_use_the_origins_offset() {
     let origin = r.here().expect("a shown page");
     assert_eq!(origin.offset, None);
     r.back = Some(origin);
-    assert_eq!(r.back_label(), crate::i18n::L10n::english().t("reader-back-previous"));
+    assert_eq!(r.back_label(), crate::i18n::L10n::english().t("reader-way-back"));
     drop(r);
     remove_store(name);
 }

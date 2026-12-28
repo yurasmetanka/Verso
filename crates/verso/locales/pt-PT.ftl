@@ -374,41 +374,18 @@ ssh-no-keys = Não há chaves SSH. Adicione uma a { $path }
 
 exit-title = Sair do Verso?
 exit-button = Sair
-exit-message = Voltará ao ecrã inicial de { $device }.
-exit-ssh-title = O SSH continua ativo
-exit-ssh-message = O SSH continuará ativo depois de fechar o Verso. Pare o SSH para fechar as ligações remotas ou saia sem o parar.
-exit-ssh-stopping = A parar o SSH…
-exit-stop-and-exit = Parar e sair
-exit-stop-ssh-failed = Não foi possível parar o SSH. Tente novamente ou escolha Sair.
 exit-dictionary-busy = Ainda está a guardar as definições dos dicionários. Tente novamente dentro de instantes.
-usb-title = USB ligado
-usb-message =
-    { $device ->
-        [Kindle] Pode continuar a ler enquanto o Kindle carrega. Saia do Verso para transferir livros do computador.
-       *[other] Pode continuar a ler enquanto o dispositivo carrega. Saia do Verso para voltar a { $device }, ligar ao computador e transferir livros.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Sair para ligar ao computador
-       *[other] Voltar a { $device }
-    }
 usb-keep-reading = Continuar a ler
 sleep-refused-downloading = Não é possível suspender enquanto decorre a descarga de uma atualização
 sleep-refused-kept-awake = Não é possível suspender enquanto a opção Manter ativo estiver ligada
 sleep-refused-failed = Não foi possível pôr { $device } em suspensão
 report-saved = Relatório guardado: { $name }
 report-failed = Não foi possível criar o relatório de problema
-report-sheet-title = Relatório de problema guardado
 report-sheet-saved =
     Guardado em:
     { $path }
 
     Copie o ficheiro em Transferência por Wi-Fi → Ficheiros → Relatórios (ou por USB) e anexe-o ao comunicar o problema. Os títulos dos livros foram removidos.
-screenshot-countdown =
-    { $count ->
-        [one] Captura de ecrã dentro de { $count } segundo — toque para cancelar
-       *[other] Captura de ecrã dentro de { $count } segundos — toque para cancelar
-    }
 screenshot-still-saving = A captura de ecrã anterior ainda está a ser guardada
 screenshot-save-failed = Não foi possível guardar a captura de ecrã
 screenshot-saved = Captura de ecrã guardada: { $name }
@@ -995,23 +972,15 @@ catalog-kw-remove = apagar catálogo
 catalog-kw-folder = pasta de descargas
 catalog-kw-folder-default = pasta automática
 settings-what-catalog-folder = destino dos livros descarregados
-catalog-prev = Anterior
-catalog-next = Seguinte
 catalog-loading = A carregar…
 catalog-truncated = A mostrar as primeiras { $limit } entradas; esta lista continua no servidor
 catalog-search-failed = Não foi possível obter a pesquisa deste catálogo
-catalog-search-placeholder = Pesquisar neste catálogo
 catalog-download = Descarregar
-catalog-download-format = Descarregar { $format }
 catalog-sample = Amostra
 catalog-not-available = Indisponível no Verso
-catalog-in-library = Na biblioteca
 catalog-book-gone = Este livro já não está na biblioteca
 catalog-state-waiting = Em espera
-catalog-state-preparing = A preparar…
-catalog-state-downloading = A descarregar: { $percent }%
 catalog-state-finishing = A concluir…
-catalog-state-downloaded = Descarregado
 catalog-sheet-error = { $error }
 catalog-err-login = Nome de utilizador ou palavra-passe incorretos
 catalog-err-wifi-off = Ligue o Wi-Fi para descarregar este livro
@@ -1025,7 +994,6 @@ catalog-err-forbidden = O servidor recusou esta descarga
 catalog-err-not-found = Este livro já não está no catálogo
 catalog-err-too-large = Este livro é demasiado grande para descarregar
 catalog-err-space = Espaço insuficiente em { $device }
-catalog-err-unreadable = Não foi possível ler o livro descarregado
 catalog-err-live-edited = Os dados ao vivo foram alterados. Tente descarregar novamente
 catalog-err-unsupported = O Verso não consegue ler este formato
 catalog-err-unknown-catalog = Este catálogo já não está guardado
@@ -1564,10 +1532,8 @@ transfer-stop-title = Parar a transferência por Wi-Fi?
 transfer-stop-message = Ainda está a ser recebido um ficheiro. Se parar agora, a transferência será cancelada.
 transfer-keep-waiting = Continuar a aguardar
 transfer-stop-button = Parar
-transfer-restart-title = Reiniciar o Verso para aplicar as alterações
 transfer-restart-button = Reiniciar
 transfer-exit-button = Sair
-transfer-restart-message = Alterou os dados do Verso por Wi-Fi. O Verso lê esses dados ao arrancar e, até lá, pode substituir as suas alterações ao guardar. Reinicie agora para as aplicar.
 transfer-exit-message = Alterou os dados do Verso por Wi-Fi. Saia do Verso e volte a abri-lo para aplicar as alterações. Até lá, o Verso pode substituir as alterações ao guardar. Ao sair, não são guardados dados.
 transfer-later-toast = O Verso pode substituir as suas alterações ao guardar até voltar a arrancar.
 transfer-restarting = A reiniciar…
@@ -2067,32 +2033,13 @@ reader-save-wiki-lang-error = Não foi possível guardar o idioma da Wikipédia 
 reader-save-translate-lang-error = Não foi possível guardar o idioma de tradução
 reader-save-translate-service-error = Não foi possível guardar o serviço de tradução
 reader-save-card-size-error = Não foi possível guardar o tamanho do cartão
-reader-back-previous = Voltar à posição anterior
-reader-back-page = Voltar à pág. { $page }
-end-read-in = Lido em { $time }
-end-read-in-days =
-    Lido em { $time } ao longo de { $days } { $days ->
-        [one] dia
-       *[other] dias
-    }
-end-undo = Desfazer
 end-home = Início
-end-next-book = A seguir: { $title }
 end-finished = Concluído
 offer-lost = Não foi possível encontrar a posição de leitura do KOReader. O livro foi aberto no início.
 offer-another-device = Outro dispositivo
-offer-card-title = { $device }: pág. { $page } · { $percent }%
-offer-ahead = Depois desta página
-offer-behind = Antes desta página
-offer-ahead-at = { $age } · depois desta página
-offer-behind-at = { $age } · antes desta página
 offer-go-there = Ir para lá
 offer-stay-here = Ficar aqui
-sync-pill-go-there = { $device }: pág. { $page } · Ir para lá
 image-fit = Ajustar
-bookmark-remove-title = Remover o marcador e a respetiva nota?
-bookmark-remove-several-message = Esta página tem vários marcadores e um deles tem uma nota. Se remover os marcadores, a nota também será apagada.
-bookmark-remove-one-message = Este marcador tem uma nota. Se remover o marcador, a nota também será apagada.
 bookmark-remove-action = Remover
 
 search-placeholder = Palavra ou expressão

@@ -173,7 +173,7 @@ impl CalibrePage {
             Field::Address => {
                 let typed = typed.trim().to_owned();
                 if let Some(why) = address_problem(&typed) {
-                    return cx.toast(cx.l10n.t(why), None);
+                    return cx.toast_error(cx.l10n.t(why));
                 }
                 save(store, cx, "settings-what-calibre-address", |s| s.calibre.address = typed)
             }

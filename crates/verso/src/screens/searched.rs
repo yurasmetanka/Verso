@@ -5,7 +5,7 @@
 use crate::geom::Rect;
 use crate::gfx::HAlign;
 use crate::platform::RefreshMode;
-use crate::screens::books::{draw_divider, draw_lines, list_grid};
+use crate::screens::books::{draw_divider, list_grid};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_FILL, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::DrawCx;
@@ -105,5 +105,5 @@ pub fn draw_nothing(cx: &mut DrawCx, area: Rect, title: &str, line: &str) {
     let head = Rect { y: area.y + t.mm(NOTHING_TOP_MM), h: t.text.row_title.line, ..area };
     cx.label(title, t.text.row_title, INK, head, HAlign::Left);
     let rest = Rect { y: head.bottom() + t.mm(0.35), h: NOTHING_LINES * t.text.detail.line, ..area };
-    draw_lines(cx, line, t.text.detail, INK_SOFT, rest);
+    cx.lines(line, t.text.detail, INK_SOFT, rest);
 }

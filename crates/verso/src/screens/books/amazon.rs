@@ -60,7 +60,7 @@ impl Books {
         if let Err(e) = std::fs::write(dir.join(REQUEST), format!("{}\n", amazon::file_uri(location))) {
             log::warn!("Amazon book: couldn't ask for it: {e}");
             forget_request(dir);
-            cx.toast(cx.l10n.t("library-amazon-failed"), None);
+            cx.toast_error(cx.l10n.t("library-amazon-failed"));
             return Action::None;
         }
         log::info!("leaving for a book in Amazon's reader");

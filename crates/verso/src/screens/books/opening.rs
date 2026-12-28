@@ -82,10 +82,11 @@ impl Books {
             return;
         }
         if let Some(error) = &self.engine_error {
-            cx.toast(error.clone(), None);
+            cx.toast_error(error.clone());
             return;
         }
         let Some(book) = self.reading_book(&id) else { return };
+        cx.end_working_toast();
         if let Err(e) = self.open_book(book, cx.theme) {
             open_failed(&e, cx);
         }
@@ -199,7 +200,7 @@ impl Books {
             && let Err(e) = reader.close()
         {
             let message = e.to_string();
-            cx.toast(message, None);
+            cx.toast_error(message);
             return false;
         }
         if self.reader.is_some() {
@@ -211,7 +212,7 @@ impl Books {
         cx.refresh(self.screen, RefreshMode::Clean);
         true
     }
-    /// A catalogue sheet's *Open* (`Action::OpenBook`): the carried
+    /// A catalogue book's *Open* (`Action::OpenBook`): the carried
     /// `Book` opens the normal way — `open_book` sends `Command::Open`,
     /// and the book thread's `prelayout.before_open` runs before the
     /// layout — without waiting for this screen's snapshot to catch up
@@ -220,9 +221,10 @@ impl Books {
     /// to the catalogue instead.
     pub(super) fn open_downloaded(&mut self, book: &Book, cx: &mut EventCx) -> bool {
         if let Some(error) = &self.engine_error {
-            cx.toast(error.clone(), None);
+            cx.toast_error(error.clone());
             return false;
         }
+        cx.end_working_toast();
         match self.open_book(book.clone(), cx.theme) {
             Ok(()) => {
                 cx.refresh(self.screen, RefreshMode::Clean);
@@ -554,8 +556,13 @@ impl Books {
     pub(super) fn reader_reply(&mut self, reply: Reply, cx: &mut EventCx) {
         let Some(r) = &mut self.reader else { return };
         r.receive(reply, cx);
-        if let Some(message) = r.open_error() {
-            cx.toast(message.to_owned(), None);
+        if let Some(why) = r.open_error() {
+            let why = why.to_owned();
+            let id = r.book_id().to_owned();
+            match self.reading_book(&id).map(|book| crate::screens::reader::book_title(&book)) {
+                Some(name) => cx.toast_error_why(cx.l10n.fmt("library-cannot-open", &[("name", name.into())]), why),
+                None => cx.toast_error(why),
+            }
             self.worker.send(Command::Close);
             self.returned(cx);
         }
@@ -653,7 +660,7 @@ pub(super) fn load_states<'a>(
 /// A book whose saved state couldn't be read stays closed (`open_book`).
 fn open_failed(e: &anyhow::Error, cx: &mut EventCx) {
     log::warn!("not opening the book: {e:#}");
-    cx.toast(cx.l10n.t("library-open-state-unreadable"), None);
+    cx.toast_error(cx.l10n.t("library-open-state-unreadable"));
 }
 
 /// The open book's reader and file, carried through a rebuild at the same

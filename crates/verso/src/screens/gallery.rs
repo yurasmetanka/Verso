@@ -436,7 +436,7 @@ impl Gallery {
     ) -> (
         (
             Option<(bool, bool, Option<crate::ui::widgets::Step>, i32, usize, usize, bool)>,
-            Option<(Option<usize>, usize, Option<usize>)>,
+            Option<(Option<usize>, Option<usize>)>,
             bool,
             (usize, usize, bool, bool),
         ),
@@ -491,7 +491,7 @@ impl Gallery {
                     self.popup = None;
                 }
                 Some(MenuEvent::Dismissed) => self.popup = None,
-                Some(MenuEvent::Switched(_) | MenuEvent::Paged) | None => {}
+                Some(MenuEvent::Switched(_)) | None => {}
             }
             return Action::None;
         }

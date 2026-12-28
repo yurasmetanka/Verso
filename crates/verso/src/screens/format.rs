@@ -299,6 +299,16 @@ pub fn since(dt: LocalDateTime, now: LocalDateTime, l10n: L10n) -> String {
     }
 }
 
+/// `since` standing alone, as a line of its own (`Today at 14:02`).
+pub fn since_line(dt: LocalDateTime, now: LocalDateTime, l10n: L10n) -> String {
+    capitalized(&since(dt, now, l10n))
+}
+
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
+}
+
 /// Short relative day label (`today`, `yesterday`, `3 days ago`, `21 Feb`, `3 Nov 2025`).
 pub fn ago(dt: LocalDateTime, now: LocalDateTime, l10n: L10n) -> String {
     match now.days() - dt.days() {
@@ -335,11 +345,7 @@ pub fn language_name(code: &str, l10n: L10n) -> Cow<'_, str> {
 /// An unknown code stays as it is.
 pub fn language_label(code: &str, l10n: L10n) -> Cow<'_, str> {
     let Some(name) = l10n.get(&format!("language-name-{code}")) else { return language_name(code, l10n) };
-    let mut chars = name.chars();
-    match chars.next() {
-        Some(first) if first.is_lowercase() => Cow::Owned(first.to_uppercase().chain(chars).collect()),
-        _ => name,
-    }
+    if name.starts_with(char::is_lowercase) { Cow::Owned(capitalized(&name)) } else { name }
 }
 
 /// Human-readable description of a book's language and detected fallback.

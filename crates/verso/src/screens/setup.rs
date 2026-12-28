@@ -445,7 +445,7 @@ impl SetupScreen {
             Err(e) => {
                 log::error!("saving {what_key}: {e:#}");
                 let msg = cx.l10n.fmt("settings-save-failed", &[("what", cx.l10n.t(what_key).into())]);
-                cx.toast(msg, None);
+                cx.toast_error(msg);
                 false
             }
         }
@@ -813,7 +813,7 @@ impl SetupScreen {
         &self,
     ) -> (
         usize,
-        Option<(Option<usize>, usize, Option<usize>)>,
+        Option<(Option<usize>, Option<usize>)>,
         [bool; 7],
         ((usize, Option<usize>, bool), (usize, usize, bool, bool)),
         bool,
@@ -863,7 +863,7 @@ impl SetupScreen {
                             return Action::Language;
                         }
                     }
-                    Some(MenuEvent::Dismissed | MenuEvent::Switched(_) | MenuEvent::Paged) => self.lang_menu = None,
+                    Some(MenuEvent::Dismissed | MenuEvent::Switched(_)) => self.lang_menu = None,
                     None => {}
                 }
                 return Action::None;

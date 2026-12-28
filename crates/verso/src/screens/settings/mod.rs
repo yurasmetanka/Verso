@@ -920,7 +920,7 @@ fn save(store: &Store, cx: &mut EventCx, what_key: &str, change: impl FnOnce(&mu
         Err(e) => {
             log::error!("saving {what_key}: {e:#}");
             let msg = cx.l10n.fmt("settings-save-failed", &[("what", cx.l10n.t(what_key).into())]);
-            cx.toast(msg, None);
+            cx.toast_error(msg);
             false
         }
     }

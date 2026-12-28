@@ -300,6 +300,26 @@ class Screen:
         tile = (self.mm(width) - 2 * pad - (count - 1) * gap) / count
         return self.tap(left + pad + index * (tile + gap) + tile / 2, y)
 
+    def question_answer(self, index, count=2, width=42.3, side='right', bar=0):
+        """Answer `index` of the `count` of a question `width` mm wide: the
+        way out is last. `bar` is what it stands on, 0 in a book."""
+        return self.panel_tile(width, [10.5] * (count - index), side=side, bar=bar)
+
+    def end_panel(self, name, side='right'):
+        """The panel at the end of a book: 'next' (when there is one), 'home'
+        or 'undo'."""
+        if name == 'next':
+            return self.panel_tile(55.9, [14.9, 10.5], side=side, bar=0)
+        return self.panel_tile(55.9, [10.5], ['home', 'undo'].index(name), 2, side=side, bar=0)
+
+    def way_tab(self, close=False, up=0, side='right'):
+        """A row of the tab with the ways back and on, `up` from the lowest:
+        its tile, or the `close` at the screen's edge."""
+        edge, target, gap = self.mm(0.93), self.mm(9.0), self.mm(1.0)
+        x = edge + target / 2 if close else edge + target + gap + self.mm(8.0)
+        y = self.h - edge - target / 2 - up * (target + gap)
+        return self.tap(x if side == 'left' else self.w - x, y)
+
     def contents_panel(self, name, side='right'):
         """A held chapter's panel: 'progress' (leave out or count in) or
         'open'."""
@@ -528,14 +548,6 @@ def held_tile(size, dpi, name, names, strip=True):
     row, column = divmod(names.index(name), 2)
     x = w - pad - mm(13.2, dpi) / 2 - (1 - column) * (mm(13.2, dpi) + inner)
     return round(x), round(y + row * (tile_h + gap) + gap + tile_h / 2)
-
-
-def question_answer(size, dpi, index):
-    """What a question in a side panel is answered with: 0 to do it, 1 to
-    leave things as they are."""
-    w, h = size
-    pad, tile = mm(1.85, dpi), mm(10.5, dpi)
-    return w - mm(42.3, dpi) // 2, h - mm(23.4, dpi) - pad - (1 - index) * (tile + mm(1.0, dpi)) - tile // 2
 
 
 def browse_tile(size, dpi, name, catalogs=False):
@@ -927,150 +939,6 @@ def _serve(answer):
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return f'http://127.0.0.1:{server.server_port}'
-
-
-def opds_catalogs():
-    """Serve the OPDS fixtures (`crates/verso/tests/fixtures/opds/`) on
-    localhost, and return a catalogue saved in a capture's `catalogs.json`
-    whose address is the first catalog's root. The fixtures are written for
-    their own servers' addresses (Calibre's `192.168.1.20:8080`, Gutenberg's
-    `www.gutenberg.org`), so each is served with its links rewritten onto
-    this server: a named fixture is its own root (`/calibre.opds.xml` for
-    calibre, likewise the others), and a link naming another fixture's root
-    points at that fixture, so paging and sections walk between them. Search
-    templates resolve the same way, and a query is answered with the
-    Gutenberg search fixture. Returns the dict for `state(..., files=...)`'s
-    `catalogs.json`."""
-    import re
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-    FIXTURES_OPDS = FIXTURES / 'opds'
-    # The fixture servers' own addresses, as their links spell them.
-    ORIGINS = [
-        'http://192.168.1.20:8080',
-        'http://192.168.1.30:8083',
-        'https://www.gutenberg.org',
-        'https://standardebooks.org',
-    ]
-    # A fixture's own root path, as other fixtures link to it.
-    ROOTS = {
-        'calibre.opds.xml': '/opds',
-        'calibre-web.opds.xml': '/opds',
-        'cops.opds.xml': '/feed.php',
-        'kavita.opds.xml': '/api/opds/example-key',
-        'gutenberg-book.opds.xml': '/ebooks/84.opds',
-        'gutenberg-search.opds.xml': '/ebooks/search.opds/',
-        'standard-ebooks.opds.xml': '/feeds/opds',
-    }
-
-    def rewritten(name, base):
-        text = (FIXTURES_OPDS / name).read_bytes().decode('utf-8', 'replace')
-        for origin in ORIGINS:
-            text = text.replace(origin, base)
-        for fixture, root in ROOTS.items():
-            if fixture != name:
-                text = text.replace(root, '/' + fixture)
-        # A remaining bare root (this fixture's own, or an unknown one):
-        # its own root serves itself.
-        text = text.replace('"/opds"', '"/' + name + '"').replace("'/opds'", "'/" + name + "'")
-        text = text.replace('href="/opds"', 'href="/' + name + '"').replace('href="/opds/', 'href="/' + name + '/')
-        return text.encode()
-
-    def capture_feed(base):
-        """A one-book feed for the book-sheet capture: a real cover link
-        and EPUB/PDF acquisitions on this server."""
-        return (
-            '<feed xmlns="http://www.w3.org/2005/Atom">'
-            '<title>Capture catalogue</title><id>urn:capture</id>'
-            '<updated>2026-01-01T00:00:00Z</updated>'
-            '<entry><title>The Capture Book</title><id>capture-book-1</id>'
-            '<author><name>Capture Author</name></author>'
-            '<summary type="text">A short original summary for the capture.</summary>'
-            f'<link rel="http://opds-spec.org/acquisition" type="application/epub+zip" length="1048576" href="{base}/book.epub"/>'
-            f'<link rel="http://opds-spec.org/acquisition" type="application/pdf" length="2097152" href="{base}/book.pdf"/>'
-            f'<link rel="http://opds-spec.org/image/thumbnail" type="image/png" href="{base}/cover.png"/>'
-            f'<link rel="http://opds-spec.org/image" type="image/png" href="{base}/cover.png"/>'
-            '</entry></feed>'
-        ).encode()
-
-    def cover_png():
-        """A small original 288x432 PNG cover (a dark banded pattern)."""
-        import zlib
-        w, h = 288, 432
-        raw = bytearray()
-        for y in range(h):
-            raw.append(0)
-            for x in range(w):
-                if y < h // 3:
-                    raw += bytes((230, 40, 40))
-                elif y < 2 * h // 3:
-                    raw += bytes((40, 230, 40))
-                else:
-                    raw += bytes((40, 40, 230))
-        def chunk(tag, data):
-            c = struct.pack('>I', len(data)) + tag + data
-            return c + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
-        return (b'\x89PNG\r\n\x1a\n'
-                + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
-                + chunk(b'IDAT', zlib.compress(bytes(raw)))
-                + chunk(b'IEND', b''))
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            base = f'http://127.0.0.1:{self.server.server_port}'
-            path = urlsplit(self.path).path
-            if path == '/capture-sheet.xml':
-                body = capture_feed(base)
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/atom+xml;profile=opds-catalog')
-                self.send_header('Content-Length', str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
-            if path == '/cover.png':
-                body = cover_png()
-                self.send_response(200)
-                self.send_header('Content-Type', 'image/png')
-                self.send_header('Content-Length', str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
-            if path in ('/book.epub', '/book.pdf'):
-                # Half the book, then a stall, so a capture taken after
-                # --settle shows the download in progress.
-                total = 1048576 if path.endswith('epub') else 2097152
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/epub+zip' if path.endswith('epub') else 'application/pdf')
-                self.send_header('Content-Length', str(total))
-                self.end_headers()
-                try:
-                    self.wfile.write(b'\x00' * (total // 2))
-                    self.wfile.flush()
-                    import time
-                    time.sleep(120)
-                except (BrokenPipeError, ConnectionResetError):
-                    pass
-                return
-            name = path.strip('/').split('/')[0]
-            if name not in ROOTS:
-                name = 'gutenberg-search.opds.xml' if 'search' in path else 'calibre.opds.xml'
-            body = rewritten(name, base)
-            self.send_response(200)
-            self.send_header('Content-Type', 'application/atom+xml;profile=opds-catalog')
-            self.send_header('Content-Length', str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    root = f'http://127.0.0.1:{server.server_port}/calibre.opds.xml'
-    return {'version': 1, 'catalogs': [{
-        'id': 'sim-calibre', 'name': 'Sim catalogue', 'url': root,
-        'username': '', 'password': '', 'preset': 'calibre',
-    }]}
 
 
 def kosync(record, delay=0.0):

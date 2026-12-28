@@ -124,7 +124,7 @@ impl Page for FormsPage {
             return Action::None;
         };
         if let Some(module) = shelf.offer.clone().filter(|_| Self::is_offered(&shelf, forms)) {
-            self.install = Some(ModuleSheet::new(cx.theme, cx.screen, module, false, None, cx.l10n));
+            self.install = Some(ModuleSheet::new(module, false, None, cx.l10n));
             return Action::None;
         }
         let name = language_name(language, cx.l10n).into_owned();
@@ -141,8 +141,12 @@ impl Page for FormsPage {
         self.over.is_open() || self.install.is_some()
     }
 
+    fn asks(&self) -> bool {
+        self.install.is_some()
+    }
+
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
-        match &self.install {
+        match &mut self.install {
             Some(sheet) => sheet.draw(cx),
             None => self.over.draw(cx),
         }

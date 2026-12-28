@@ -91,10 +91,12 @@ impl Bed {
     }
 
     fn yes(&mut self) {
+        self.page.over.stand(SCREEN, &self.t);
         self.tap(self.page.over.yes());
     }
 
     fn no(&mut self) {
+        self.page.over.stand(SCREEN, &self.t);
         self.tap(self.page.over.cancel());
     }
 
@@ -251,6 +253,7 @@ fn leaving_after_live_data_edits_offers_a_restart_that_saves_nothing() {
     // With edits: a question; closing it goes back to the page.
     let mut bed = Bed::idle(true, true);
     assert!(bed.leave());
+    bed.page.over.stand(SCREEN, &bed.t);
     bed.tap(Rect::new(SCREEN.w / 2, 40, 1, 1));
     assert!(!bed.page.over.is_open() && !bed.page.has_pending_work(), "dismissed");
     let locked = |page: &TransferPage| {

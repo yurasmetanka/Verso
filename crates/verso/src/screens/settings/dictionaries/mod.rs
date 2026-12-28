@@ -255,7 +255,7 @@ impl Page for SetPage {
                 let name = set_display_name(set, cx.l10n).into_owned();
                 let message = cx.l10n.fmt("dicts-delete-set-message", &[("name", name.into())]);
                 self.asking = Asking::Delete;
-                self.over.ask_delete(&*cx.l10n.t("dicts-delete-set-title"), message, cx);
+                self.over.ask_removal(cx.l10n.t("dicts-delete-set-title"), message, "common-delete", cx);
             }
             _ => {}
         }

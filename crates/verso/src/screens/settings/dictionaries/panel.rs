@@ -89,7 +89,7 @@ impl DictionaryPanel {
         let message =
             if shelf.is_downloaded(d) { "dicts-delete-pack-message" } else { "dicts-delete-dictionary-message" };
         let message = cx.l10n.fmt(message, &[("name", d.name.as_str().into())]);
-        self.over.ask_delete(&*cx.l10n.t("dicts-delete-dictionary-title"), message, cx);
+        self.over.ask_removal(cx.l10n.t("dicts-delete-dictionary-title"), message, "common-delete", cx);
     }
 
     /// Closes once its dictionary is gone.

@@ -155,6 +155,12 @@ impl Test {
         self.s.panel.as_ref().expect("a panel")
     }
 
+    /// The middle of the open question's answers.
+    fn answers(&self) -> [Point; 2] {
+        let question = self.s.confirm.as_ref().expect("asks first");
+        [0, 1].map(|i| question.answers()[i].rect().center())
+    }
+
     fn tap_tile(&mut self, what: &Do) -> Action {
         let tile = self.panel().tile(what).unwrap_or_else(|| panic!("a tile for {what:?}"));
         self.tap(tile.center())
@@ -587,11 +593,11 @@ fn a_books_reset_asks_then_forgets_only_its_sessions_and_reads_again() {
     x.open(Tab::Books);
     x.tap_hit(&Hit::Book("a".into()));
     x.tap_tile(&Do::Reset);
-    let cancel = x.s.confirm.as_ref().expect("asks first").cancel.rect().center();
-    x.tap(cancel);
-    assert!(x.s.confirm.is_none() && x.s.panel.is_some() && !x.s.busy(), "Cancel keeps everything");
+    let [_, keep] = x.answers();
+    x.tap(keep);
+    assert!(x.s.confirm.is_none() && x.s.panel.is_some() && !x.s.busy(), "Keep keeps everything");
     x.tap_tile(&Do::Reset);
-    let delete = x.s.confirm.as_ref().unwrap().delete.rect().center();
+    let [delete, _] = x.answers();
     x.tap(delete);
     assert!(x.s.confirm.is_none() && x.s.panel.is_none() && x.s.busy(), "resets on a thread of its own");
     // The reset wakes the UI, then the read it starts does.

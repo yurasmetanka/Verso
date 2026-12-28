@@ -102,11 +102,13 @@ pub enum Icon {
     ArrowRight,
     Shift,
     Backspace,
+    /// Get a book from a catalog (Lucide `download`).
+    Download,
 }
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 67] = [
+    pub const ALL: [Icon; 68] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -174,6 +176,7 @@ impl Icon {
         Icon::ArrowRight,
         Icon::Shift,
         Icon::Backspace,
+        Icon::Download,
     ];
 
     fn svg(self) -> &'static str {
@@ -231,6 +234,7 @@ impl Icon {
             Icon::Report => include_str!("../../../../assets/icons/triangle-alert.svg"),
             Icon::BarChart => include_str!("../../../../assets/icons/bar-chart-2.svg"),
             Icon::ZoomOut => include_str!("../../../../assets/icons/minus.svg"),
+            Icon::Download => include_str!("../../../../assets/icons/download.svg"),
             Icon::ZoomIn => include_str!("../../../../assets/icons/plus.svg"),
             Icon::Rotate => include_str!("../../../../assets/icons/rotate-cw-square.svg"),
             Icon::Crop => include_str!("../../../../assets/icons/crop.svg"),

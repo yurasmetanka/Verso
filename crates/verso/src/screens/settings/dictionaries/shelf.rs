@@ -110,8 +110,9 @@ pub(super) struct Shelf {
     pending: bool,
     pub(super) loaded: bool,
     deleting: Option<Deleting>,
-    /// What to say in toasts, from a reply taken before there was one.
-    say: Vec<String>,
+    /// What was done and what failed, to say in toasts: from a reply taken
+    /// before there was one.
+    say: Vec<Result<String, String>>,
 }
 
 impl Shelf {
@@ -255,7 +256,7 @@ impl Shelf {
             } else {
                 error.to_string()
             };
-            cx.toast(why, None);
+            cx.toast_error(why);
             return false;
         }
         self.sets = preferences.sets;
@@ -282,7 +283,7 @@ impl Shelf {
             .get(to)
             .and_then(|neighbour| self.current_set()?.dictionaries.iter().position(|p| p.id == neighbour.id()));
         let Some(position) = position else {
-            return cx.toast(cx.l10n.t("dicts-cannot-move"), None);
+            return cx.toast_error(cx.l10n.t("dicts-cannot-move"));
         };
         let (set, dictionary) = (self.set.clone(), dictionary.to_owned());
         self.edit(Edit::MoveDictionary { set, dictionary, position }, cx);
@@ -330,9 +331,11 @@ impl Shelf {
             self.deleting = None;
         }
         let l10n = store.l10n();
-        self.say.extend(reply.change_error);
+        self.say.extend(reply.change_error.map(Err));
         self.say.extend(
-            reply.save_error.map(|error| l10n.fmt("dicts-save-prefs-error", &[("error", error.text(l10n).into())])),
+            reply
+                .save_error
+                .map(|error| Err(l10n.fmt("dicts-save-prefs-error", &[("error", error.text(l10n).into())]))),
         );
     }
 
@@ -343,7 +346,10 @@ impl Shelf {
         }
         self.follow_pack(cx);
         for text in std::mem::take(&mut self.say) {
-            cx.toast(text, None);
+            match text {
+                Ok(done) => cx.toast(done, None),
+                Err(why) => cx.toast_error(why),
+            }
         }
     }
 
@@ -355,9 +361,9 @@ impl Shelf {
             return;
         }
         if let Some((_, error)) = status.failed.iter().find(|(id, _)| id == pack) {
-            self.say.push(install_error_plain(error, cx.l10n));
+            self.say.push(Err(install_error_plain(error, cx.l10n)));
         } else if let Some(pack) = self.packs.pack(pack) {
-            self.say.push(cx.l10n.fmt("get-dicts-toast-removed", &[("name", pack.name.as_str().into())]));
+            self.say.push(Ok(cx.l10n.fmt("get-dicts-toast-removed", &[("name", pack.name.as_str().into())])));
         }
         self.deleting = None;
         self.catalog(false);

@@ -66,7 +66,7 @@ impl TranslatePage {
                 }
             }
             Ok(None) => cx.toast(cx.l10n.t("translate-enter-api-key"), None),
-            Err(why) => cx.toast(crate::screens::format::deepl_key_error(why, cx.l10n), None),
+            Err(why) => cx.toast_error(crate::screens::format::deepl_key_error(why, cx.l10n)),
         }
     }
 }

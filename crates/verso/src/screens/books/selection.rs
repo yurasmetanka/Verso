@@ -3,9 +3,9 @@
 //! browsing list; only its page may change.
 use super::action_bar::ActionBar;
 use super::held_place::Marked;
-use super::question::{Title, Wording};
 use super::*;
 use crate::i18n::L10n;
+use crate::screens::question::Title;
 use crate::ui::theme::{INK_FILL, PAPER};
 
 /// A circle, its distance from the corner of the picture it is on, the lines
@@ -216,7 +216,7 @@ impl Books {
         let Some(action) = self.selection.as_mut().and_then(|s| s.bar.on_gesture(g)) else { return false };
         match action {
             SelectAction::All => self.toggle_all(),
-            SelectAction::Finished => self.ask_finish_selection(cx.theme),
+            SelectAction::Finished => self.ask_finish_selection(),
             SelectAction::Move => self.start_move(self.selected_targets(), cx),
             SelectAction::Delete => self.ask_delete(self.selected_targets(), cx.theme),
             SelectAction::Cancel => self.end_selection(cx),
@@ -232,7 +232,7 @@ impl Books {
     }
     /// Asks before marking the books selected and those in the folders
     /// selected: finished, or not any more when all of them are.
-    fn ask_finish_selection(&mut self, t: &Theme) {
+    fn ask_finish_selection(&mut self) {
         let targets = self.selected_targets();
         let mut ids = Vec::new();
         for target in &targets {
@@ -250,7 +250,7 @@ impl Books {
             [one] => Marked::Named(self.target_name(one)),
             several => Marked::Several(several.len()),
         };
-        self.ask_mark_books(marked, ids, finished, t);
+        self.ask_mark_books(marked, ids, finished);
     }
     fn selected_targets(&self) -> Vec<Target> {
         // Use list order, not hash order, for reproducible deletion and reports.
@@ -287,7 +287,7 @@ impl Books {
         self.show_keyboard(false, t);
         let l10n = self.l10n;
         let title = match &targets[..] {
-            [one] => Title::Named { key: "library-delete-title", name: self.target_name(one) },
+            [one] => Title::named("library-delete-title", self.target_name(one)),
             several => Title::Plain(l10n.count("library-delete-several-title", several.len())),
         };
         // One book is all there is to it.
@@ -302,9 +302,9 @@ impl Books {
             _ => None,
         };
         let answer = (Icon::Trash, l10n.t("library-action-delete").into_owned());
-        let wording = Wording { title, text, answer, leave: l10n.t("library-keep").into_owned() };
         let request = ConfirmRequest::Delete(targets);
-        let question = Question::new(self.hand(), self.page_area(), request, wording, t).with_ring(ring);
+        let leave = l10n.t("library-keep").into_owned();
+        let question = question::ask(request, title, text, answer, leave).with_ring(ring);
         self.overlay = Some(Overlay::Ask(if book { question } else { question.counting() }));
     }
     pub(super) fn delete_selection(&mut self, targets: Vec<Target>, cx: &mut EventCx) {

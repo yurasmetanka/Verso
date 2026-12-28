@@ -6,7 +6,7 @@ use std::borrow::Cow;
 
 use crate::gfx::Icon;
 use crate::i18n::L10n;
-use crate::screens::books::ConfirmDelete;
+use crate::screens::question::{Question, Reply, Title};
 use crate::screens::stats::{GoalControl, GoalPick, reset_ended, save_goal, start_reset};
 use crate::screens::{Action, EventCx};
 use crate::store::{FolderPreview, GoalKind, ProgressStyle, Settings, Store};
@@ -141,7 +141,7 @@ pub(super) struct HomePage {
     /// The goal's kind and value show under its tile.
     goal_open: bool,
     /// "Reset all reading stats?"
-    confirm_reset: Option<ConfirmDelete<()>>,
+    confirm_reset: Option<Question<()>>,
     /// The reset running on its thread.
     resetting: Option<std::sync::mpsc::Receiver<anyhow::Result<()>>>,
 }
@@ -221,16 +221,9 @@ impl Page for HomePage {
             ("goal", RowEvent::Step(step)) => self.goal.step(step),
             ("goal", RowEvent::Release) if self.goal.is_unsaved() => self.save_goal(GoalPick::Value, cx),
             ("reset_stats", RowEvent::Tap) if self.resetting.is_none() => {
-                self.confirm_reset = Some(ConfirmDelete::with_action(
-                    cx.theme,
-                    cx.screen,
-                    (),
-                    cx.l10n.t("library-reset-stats-title"),
-                    cx.l10n.t("library-reset-stats-message").into_owned(),
-                    cx.l10n.t("stats-reset"),
-                    Icon::Trash,
-                    cx.l10n,
-                ));
+                let title = Title::plain(cx.l10n.t("library-reset-stats-title"));
+                let message = cx.l10n.t("library-reset-stats-message");
+                self.confirm_reset = Some(Question::removing((), title, message, "stats-reset", cx.l10n));
             }
             _ => {}
         }
@@ -262,15 +255,19 @@ impl Page for HomePage {
         self.confirm_reset.is_some()
     }
 
+    fn asks(&self) -> bool {
+        self.confirm_reset.is_some()
+    }
+
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
-        if let Some(confirm) = &self.confirm_reset {
+        if let Some(confirm) = &mut self.confirm_reset {
             confirm.draw(cx);
         }
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
         if let Some(confirm) = &mut self.confirm_reset {
-            match confirm.on_gesture(g) {
+            match confirm.on_gesture(g).map(Reply::accepts) {
                 Some(true) => {
                     self.confirm_reset = None;
                     self.resetting = start_reset(&self.env.store, None, &self.env.waker);

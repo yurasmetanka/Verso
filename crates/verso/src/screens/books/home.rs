@@ -318,12 +318,12 @@ impl Books {
         let author = author_line(&book, cx.l10n);
         let reading = Reading::of(&book, &status, cx.l10n);
         let at = LeadText::at(text, lines, author.is_some(), reading.is_some(), t);
-        draw_lines(cx, &book.metadata.title, t.text.book_title, INK, at.title);
+        cx.lines(&book.metadata.title, t.text.book_title, INK, at.title);
         if let Some(author) = author {
             cx.label(&author, t.text.author, INK_SOFT, at.author, HAlign::Left);
         }
         if let Some(synopsis) = self.lead_synopsis() {
-            draw_lines(cx, synopsis, LeadText::synopsis_style(t), INK_SOFT, at.synopsis);
+            cx.lines(synopsis, LeadText::synopsis_style(t), INK_SOFT, at.synopsis);
         }
         let Some(reading) = reading else {
             cx.label(&cx.l10n.t("home-start-reading"), t.text.row_title, INK, at.place, HAlign::Left);
@@ -412,11 +412,11 @@ fn draw_message(cx: &mut DrawCx, message: HomeMessage, lead: Rect, cover: Rect) 
     let area = LeadText::area(lead, cover, t);
     let lines = cx.text.line_starts(&title, t.text.book_title.style, area.w).len();
     let at = LeadText::at(area, lines, !line.is_empty(), true, t);
-    draw_lines(cx, &title, t.text.book_title, INK, at.title);
+    cx.lines(&title, t.text.book_title, INK, at.title);
     cx.label(&line, t.text.author, INK_SOFT, at.author, HAlign::Left);
     // Nothing is at the bottom, so the note has all the room.
     let note_rect = Rect { h: area.bottom() - at.synopsis_y, y: at.synopsis_y, ..area };
-    draw_lines(cx, &note, LeadText::synopsis_style(t), INK_SOFT, note_rect);
+    cx.lines(&note, LeadText::synopsis_style(t), INK_SOFT, note_rect);
 }
 
 /// How far a started book is read, in words.
@@ -616,7 +616,7 @@ impl IconRow<'_> {
         let (title, line) = if self.on { (INK, INK_SOFT) } else { (INK_OFF, INK_OFF) };
         let shown = first_fitting(cx.text, self.titles, t.text.row_title.style, first.w);
         cx.label(shown, t.text.row_title, title, first, HAlign::Left);
-        draw_lines(cx, self.line, t.text.detail, line, second);
+        cx.lines(self.line, t.text.detail, line, second);
     }
 }
 
@@ -644,18 +644,6 @@ pub(super) fn draw_name(cx: &mut DrawCx, (head, tail): &(String, String), style:
     let fit = cuts.partition_point(|&cut| (cx.text.width(&line(cut), style.style).ceil() as i32) < rect.w);
     let cut = cuts.get(fit.saturating_sub(1)).copied().unwrap_or(0);
     cx.label(&line(cut), style, gray, rect, HAlign::Left);
-}
-
-/// `text` wrapped into the whole lines `rect` has room for, `style.line`
-/// apart; the last ends in "…" when there is more.
-pub(in crate::screens) fn draw_lines(cx: &mut DrawCx, text: &str, style: LineStyle, gray: u8, rect: Rect) {
-    let fit = (rect.h / style.line.max(1)) as usize;
-    let starts = cx.text.line_starts(text, style.style, rect.w);
-    for (i, &start) in starts.iter().enumerate().take(fit) {
-        let end = if i + 1 == fit { text.len() } else { starts.get(i + 1).copied().unwrap_or(text.len()) };
-        let line = Rect { y: rect.y + i as i32 * style.line, h: style.line, ..rect };
-        cx.label(text[start..end].trim(), style, gray, line, HAlign::Left);
-    }
 }
 
 /// "Verso 0.3.0 is available", or "Verso 0.3.0" where that is too long.

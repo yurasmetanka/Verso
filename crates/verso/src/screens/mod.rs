@@ -21,6 +21,7 @@ pub mod light_columns;
 pub mod nav;
 pub mod paged_text;
 pub mod prompts;
+pub(crate) mod question;
 pub mod reader;
 pub mod reader_menu;
 pub mod release_notes;
@@ -88,7 +89,7 @@ pub enum Action {
     /// Another button of the bottom bar, tapped on Stats: back to the Books
     /// screen, on Home, in Library or in Search.
     OpenPlace(nav::Place),
-    /// Open a downloaded book from its catalogue sheet: the app pops back
+    /// Open a downloaded book from its page in a catalogue: the app pops back
     /// to the Books screen and it opens the `Book` there. The carried
     /// `Book` is the one `add_book` returned (or the library index's, for
     /// a download recorded in an earlier session), because Books under
@@ -422,6 +423,31 @@ impl EventCx<'_> {
     pub fn toast(&mut self, text: impl Into<String>, icon: Option<Icon>) {
         *self.toast = Some(Toast::new(text, icon, self.now));
         self.redraw();
+    }
+
+    /// Says that something didn't work: the message stays longer.
+    pub fn toast_error(&mut self, text: impl Into<String>) {
+        *self.toast = Some(Toast::error(text, self.now));
+        self.redraw();
+    }
+
+    /// `toast_error` on two lines: what didn't work, and why.
+    pub fn toast_error_why(&mut self, text: impl Into<String>, why: impl Into<String>) {
+        *self.toast = Some(Toast::error(text, self.now).with_detail(why));
+        self.redraw();
+    }
+
+    /// Says what is under way until `end_working_toast`, or another message.
+    pub fn toast_working(&mut self, text: impl Into<String>) {
+        *self.toast = Some(Toast::working(text));
+        self.redraw();
+    }
+
+    /// Takes away a `toast_working` message.
+    pub fn end_working_toast(&mut self) {
+        if self.toast.take_if(|t| t.until.is_none()).is_some() {
+            self.redraw();
+        }
     }
 
     /// Refreshes `rect` with `mode` in the next frame, even if nothing changed

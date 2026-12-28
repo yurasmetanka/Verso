@@ -31,10 +31,12 @@ impl Books {
     }
     /// The one menu, panel or sheet over the page.
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
+        if cx.bare {
+            return;
+        }
         match &mut self.overlay {
             Some(Overlay::Menu(_, panel)) => panel.draw(cx),
             Some(Overlay::Browse(panel)) => panel.draw(cx),
-            Some(Overlay::Catalogs(_, menu)) => menu.draw(cx),
             Some(Overlay::Details(details)) => details.draw(cx),
             Some(Overlay::Synopsis(synopsis)) => synopsis.draw(cx),
             Some(Overlay::ResetStats(confirm)) => confirm.draw(cx),
@@ -498,7 +500,7 @@ impl Screen for Books {
     }
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
         if let Some((_, error)) = self.navigation_error.take() {
-            cx.toast(error, None);
+            cx.toast_error(error);
         }
         if let Some(reader) = &mut self.reader {
             return reader.on_tick(cx);
@@ -671,7 +673,7 @@ impl Screen for Books {
             for error in &status.errors {
                 if !self.errors.contains(error) && !shown.is_some_and(|shown| shown.contains(error)) {
                     log::warn!("{error}");
-                    cx.toast(error.clone(), None);
+                    cx.toast_error(error.clone());
                 }
             }
             if !status.scanning && self.wake_rescan.as_ref().is_some_and(|&(asked, _)| status.rescan >= asked) {
@@ -679,6 +681,7 @@ impl Screen for Books {
             }
             if was_scanning && !self.scanning && self.manual_rescan.is_some() {
                 self.manual_rescan = None;
+                cx.end_working_toast();
                 if status.errors.is_empty() {
                     cx.toast(cx.l10n.t("library-updated"), None);
                 }
@@ -707,7 +710,7 @@ impl Screen for Books {
                 }
                 Reply::Error { generation: 0, message } => {
                     self.engine_error = Some(message.clone());
-                    cx.toast(message, None);
+                    cx.toast_error(message);
                     if self.reader.is_some() {
                         self.worker.send(Command::Close);
                         self.returned(cx);

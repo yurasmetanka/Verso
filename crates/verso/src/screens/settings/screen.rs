@@ -312,7 +312,7 @@ impl<P: Page> Screen for SettingsPage<P> {
         if let Some((_, placed)) = self.placed.iter().find(|(id, _)| Some(*id) == self.mark) {
             cx.fill(mark_bar(t, placed.rect), INK);
         }
-        if self.page.has_overlay() {
+        if self.page.has_overlay() && !cx.bare {
             self.page.draw_overlay(cx);
         }
     }
@@ -638,8 +638,9 @@ pub(super) mod tests {
             ("Get more", PageId::GetMore.open(&t, screen, &env(&store)), settings_close),
             (
                 "UsbPrompt",
-                Box::new(UsbPrompt::new(&t, screen, L10n::default())),
-                Point::new(screen.w / 2, screen.bottom() - t.mm(24.0) + t.button_h / 2),
+                Box::new(UsbPrompt::new(L10n::default())),
+                // Keep reading, the last tile.
+                Point::new(screen.right() - t.mm(20.0), screen.bottom() - t.mm(7.0)),
             ),
             ("Gallery", Box::new(Gallery::new(&t, screen, Rc::new(crate::document::thread::Worker::stub()))), back_p),
             (

@@ -21,6 +21,7 @@ use crate::gfx::{Icon, TextRenderer};
 use crate::i18n::L10n;
 use crate::library::worker::{CoverPause, Worker as LibraryWorker};
 use crate::screens::format::{file_size, translate_service};
+use crate::screens::question::{Question, Title, WIDTHS_MM};
 use crate::screens::{Action, EventCx};
 use crate::store::Store;
 use crate::transfer::{Activity, Device, Failure, Phase, Session, SettingChange, Snapshot, Stop};
@@ -60,7 +61,7 @@ impl Stage {
 
 /// What the open question is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Question {
+enum Asking {
     /// Leaving while a file is being received.
     Stop,
     /// Switching the code while one is.
@@ -69,28 +70,29 @@ enum Question {
     Restart,
 }
 
-impl Question {
-    /// Its title, its text, and what says no and yes. An older launcher can't
-    /// start Verso again, so there it only leaves.
-    fn texts(self, can_restart: bool) -> [&'static str; 4] {
-        match self {
+impl Asking {
+    /// An older launcher can't start Verso again, so there it only leaves.
+    fn question(self, can_restart: bool, l10n: L10n) -> Question<()> {
+        let [title, message, yes, no] = match self {
             Self::Stop => {
-                ["transfer-stop-title", "transfer-stop-message", "transfer-keep-waiting", "transfer-stop-button"]
+                ["transfer-stop-title", "transfer-stop-message", "transfer-stop-button", "transfer-keep-waiting"]
             }
             Self::Switch(_) => {
-                ["transfer-again-title", "transfer-again-message", "transfer-keep-waiting", "transfer-start-again"]
+                ["transfer-again-title", "transfer-again-message", "transfer-start-again", "transfer-keep-waiting"]
             }
             Self::Restart if can_restart => {
-                ["transfer-restart-title", "transfer-restart-message", "update-later", "transfer-restart-button"]
+                ["transfer-restart-question", "transfer-restart-own-files", "transfer-restart-button", "update-later"]
             }
-            Self::Restart => {
-                ["transfer-restart-title", "transfer-exit-message", "update-later", "transfer-exit-button"]
-            }
-        }
-    }
-
-    fn icon(self) -> Icon {
-        if self == Self::Stop { Icon::Close } else { Icon::Refresh }
+            Self::Restart => ["exit-title", "transfer-exit-message", "transfer-exit-button", "update-later"],
+        };
+        let [does, leaves] = match self {
+            Self::Stop => [Icon::Close, Icon::ArrowLeft],
+            Self::Switch(_) => [Icon::Refresh, Icon::ArrowLeft],
+            Self::Restart => [if can_restart { Icon::Sync } else { Icon::Exit }, Icon::Close],
+        };
+        let answers = [(does, yes), (leaves, no)].map(|(icon, key)| (icon, l10n.t(key).into_owned()));
+        let question = Question::new((), Title::plain(l10n.t(title)), l10n.t(message), answers.into());
+        if self == Self::Restart { question.sized(&WIDTHS_MM[2..], 0.0) } else { question }
     }
 }
 
@@ -305,7 +307,7 @@ pub(super) struct TransferPage {
     /// None where the page only lists its rows, for search.
     live: Option<Live>,
     over: Overlay,
-    question: Question,
+    asking: Asking,
     next: Option<Next>,
 }
 
@@ -317,7 +319,7 @@ impl TransferPage {
     }
 
     fn with(env: Env, live: Option<Live>) -> Self {
-        Self { env, live, over: Overlay::default(), question: Question::Stop, next: None }
+        Self { env, live, over: Overlay::default(), asking: Asking::Stop, next: None }
     }
 
     #[cfg(test)]
@@ -326,11 +328,10 @@ impl TransferPage {
         Self::with(env, Some(live))
     }
 
-    fn ask(&mut self, question: Question, cx: &EventCx) {
+    fn ask(&mut self, asking: Asking, cx: &EventCx) {
         let can_restart = self.live.as_ref().is_some_and(|live| live.can_restart);
-        let [title, message, no, yes] = question.texts(can_restart).map(|key| cx.l10n.t(key).into_owned());
-        self.question = question;
-        self.over.ask(title, message, no, (yes, question.icon()), cx);
+        self.asking = asking;
+        self.over.ask(asking.question(can_restart, cx.l10n));
     }
 
     /// The reader leaves, with no upload in the way: the server stops, or the
@@ -338,7 +339,7 @@ impl TransferPage {
     fn leave(&mut self, cx: &EventCx) {
         let Some(live) = &mut self.live else { return };
         if live.store.live_data_edited() {
-            self.ask(Question::Restart, cx);
+            self.ask(Asking::Restart, cx);
         } else {
             live.stage = Stage::Leaving;
         }
@@ -407,7 +408,7 @@ impl Page for TransferPage {
             }
             ("transfer_code", RowEvent::Switch(on)) => {
                 if self.live.as_ref().is_some_and(|live| live.session.receiving()) {
-                    self.ask(Question::Switch(on), cx);
+                    self.ask(Asking::Switch(on), cx);
                 } else {
                     self.switch_code(on, cx);
                 }
@@ -435,7 +436,7 @@ impl Page for TransferPage {
         let Some(live) = self.live.as_ref().filter(|live| !live.finished) else { return false };
         if live.stage == Stage::Serving {
             if live.session.receiving() {
-                self.ask(Question::Stop, cx);
+                self.ask(Asking::Stop, cx);
             } else {
                 self.leave(cx);
             }
@@ -452,11 +453,11 @@ impl Page for TransferPage {
     }
 
     fn answer(&mut self, answer: Answer, cx: &mut EventCx) {
-        let stage = match (self.question, answer) {
-            (Question::Stop, Answer::Yes) => return self.leave(cx),
-            (Question::Switch(on), Answer::Yes) => return self.switch_code(on, cx),
-            (Question::Restart, Answer::Yes) => Stage::Restarting,
-            (Question::Restart, Answer::No) => {
+        let stage = match (self.asking, answer) {
+            (Asking::Stop, Answer::Yes) => return self.leave(cx),
+            (Asking::Switch(on), Answer::Yes) => return self.switch_code(on, cx),
+            (Asking::Restart, Answer::Yes) => Stage::Restarting,
+            (Asking::Restart, Answer::No) => {
                 cx.toast(cx.l10n.t("transfer-later-toast"), None);
                 Stage::LeavingUnrestarted
             }
@@ -559,7 +560,7 @@ impl Page for TransferPage {
         if live.stage == Stage::Leaving && live.store.live_data_edited() {
             live.stage = Stage::Serving;
             live.refresh();
-            self.ask(Question::Restart, cx);
+            self.ask(Asking::Restart, cx);
             return Action::None;
         }
         live.finish();
@@ -577,15 +578,15 @@ impl Page for TransferPage {
 /// The questions it asks, for `screens/fit_tests.rs`.
 #[cfg(test)]
 pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: L10n) -> Vec<crate::ui::fit::Parts> {
-    let asked =
-        [(Question::Stop, true), (Question::Switch(true), true), (Question::Restart, true), (Question::Restart, false)];
-    asked
-        .into_iter()
-        .map(|(question, can_restart)| {
-            let [title, message, no, yes] = question.texts(can_restart).map(|key| l10n.t(key).into_owned());
-            super::overlay::question(t, screen, title, message, no, (yes, question.icon()), l10n).fit_parts(t, text)
-        })
-        .collect()
+    [
+        ("Stop the transfer", Asking::Stop, true),
+        ("Start it again", Asking::Switch(true), true),
+        ("Restart", Asking::Restart, true),
+        ("Restart by hand", Asking::Restart, false),
+    ]
+    .into_iter()
+    .flat_map(|(name, asking, can_restart)| asking.question(can_restart, l10n).fit_parts(name, t, screen, text, l10n))
+    .collect()
 }
 
 #[cfg(test)]

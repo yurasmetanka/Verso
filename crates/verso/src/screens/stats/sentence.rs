@@ -83,6 +83,7 @@ fn styled(message: &str, t: &Theme) -> StyledParagraph {
         inert: true,
         keep: false,
         bullet: false,
+        line: None,
     }
 }
 

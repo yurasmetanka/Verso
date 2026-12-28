@@ -241,13 +241,16 @@ impl TopDrawer {
     }
 }
 
-/// What the tests look at.
-#[cfg(test)]
 impl TopDrawer {
+    /// The side it opened on.
     pub fn side(&self) -> Side {
         self.side
     }
+}
 
+/// What the tests look at.
+#[cfg(test)]
+impl TopDrawer {
     /// The panel without the curve beside it.
     pub fn panel(&self) -> Rect {
         self.panel.rect()

@@ -32,6 +32,7 @@ mod search;
 mod selection;
 mod server_sync;
 mod sync_pill;
+mod way_tab;
 use crate::document::{
     FontFace, Link, Metadata, PageMap, PageNumbering, Position, SelectionQuery, TocEntry, Typography,
     pdf::{self, PdfView},
@@ -46,13 +47,13 @@ use crate::platform::{KeyAction, RefreshMode, TurnDirection};
 use crate::reader::hidden::Hidden;
 use crate::reader::speed::{ReadingSpeed, Sampler, Turn};
 use crate::reader::{self, PageCache, Refresh, TextMap, Zone};
-use crate::screens::books::ConfirmDelete;
 use crate::screens::contents::{Contents, ContentsEvent};
 use crate::screens::dictionary::{
     Languages, Lookup, LookupEvent, SelectionAction, SelectionActions, Tab, Tabs, TextSize,
 };
 use crate::screens::downloads::ModuleSheet;
 use crate::screens::footnote::{Footnote, FootnoteEvent};
+use crate::screens::question::Question;
 use crate::screens::reader_menu::{BarSetup, BookBars, BookKind, MenuBook, MenuEvent, ReaderMenu};
 use crate::screens::text_choices::more_fonts;
 use crate::screens::update::UpdateScreen;
@@ -68,7 +69,7 @@ use crate::ui::widget::DrawCx;
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{BusyDots, Toast};
 use book_language::BookLanguage;
-use end::{EndEvent, EndSheet};
+use end::{EndEvent, EndPanel};
 use image_viewer::ImageViewer;
 use menu_sync::{notes_numbering_for, page_numbering_for, stable_pages};
 use panels::{
@@ -213,12 +214,10 @@ pub struct Reader {
     bars: BarState,
     /// Where the reader was before the last jump (Contents, highlights,
     /// chapter buttons, the progress slider), offered back until the next
-    /// page turn or the pill's ×. Jumps made while it is offered keep the first place.
+    /// page turn or its cross. Jumps made while it is offered keep the first place.
     back: Option<Origin>,
-    /// Where the back pill was drawn last; empty when it wasn't.
-    back_rect: Rect,
-    /// The current touch started on the back pill.
-    back_touch: bool,
+    /// The tab with the way back and the phone's place.
+    ways: way_tab::WayTab,
     /// A tapped link waiting for the book thread, and where it is on the page.
     link_pending: Option<(LinkRequest, Rect)>,
     next_link: u64,
@@ -472,11 +471,11 @@ enum Overlay {
     Search(Box<SearchView>),
     Highlights(Box<annotations::View>),
     Footnote(Box<Footnote>),
-    /// "Remove bookmark and its note?", for a toggle on a page whose
+    /// "Remove the bookmark?", for a toggle on a page whose
     /// bookmark has a note; true when it came from the menu, which returns.
-    RemoveBookmark(Box<ConfirmDelete<bool>>),
+    RemoveBookmark(Box<Question<bool>>),
     /// After a forward tap on the last page.
-    End(Box<EndSheet>),
+    End(Box<EndPanel>),
     /// A held picture, full screen.
     ImageViewer(Box<ImageViewer>),
     /// Installing a module a lookup offered.
@@ -590,8 +589,7 @@ impl Reader {
             extension: None,
             bars: BarState { opened: generation, live_due: true, ..BarState::default() },
             back: None,
-            back_rect: Rect::default(),
-            back_touch: false,
+            ways: way_tab::WayTab::default(),
             link_pending: None,
             next_link: 0,
             image_pending: None,
@@ -882,8 +880,8 @@ pub(super) fn fit_samples(
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    let mut samples = end::fit_samples(t, screen, l10n);
-    samples.extend(offer::fit_samples(t, screen, l10n));
+    let mut samples = end::fit_samples(t, screen, text, l10n);
+    samples.extend(offer::fit_samples(t, screen, text, l10n));
     samples.extend(SearchBar::new(t, screen, Side::Right, l10n).fit_samples(t, text, l10n));
     samples.extend(layout::fit_samples(t, screen, text, l10n));
     samples.extend(panels::fit_samples(t, screen, text, l10n));

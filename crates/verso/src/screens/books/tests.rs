@@ -92,12 +92,6 @@ impl Books {
     pub(super) fn back_button(&self) -> Point {
         self.frame.back.as_ref().expect("Back shows").rect().center()
     }
-    pub(super) fn catalogs_menu(&self) -> Option<&PopupMenu> {
-        match &self.overlay {
-            Some(Overlay::Catalogs(_, it)) => Some(it),
-            _ => None,
-        }
-    }
     pub(super) fn name_field(&self) -> Option<&NameField> {
         match &self.overlay {
             Some(Overlay::Name(it)) => Some(it),
@@ -126,8 +120,9 @@ impl Books {
     /// Answers the open question: does what it asks, or leaves things.
     #[track_caller]
     pub(super) fn answer(&mut self, accept: bool, cx: &mut EventCx) {
-        let answers = self.ask().expect("a question is open").answers();
-        let at = answers[usize::from(!accept)].rect().center();
+        let screen = self.screen;
+        let Some(Overlay::Ask(question)) = &mut self.overlay else { panic!("a question is open") };
+        let at = question.stand(screen, cx.theme)[usize::from(!accept)];
         tap(self, at, cx);
     }
     pub(super) fn same_name(&self) -> Option<&SameNamePanel> {
@@ -171,7 +166,7 @@ impl Books {
             _ => None,
         }
     }
-    /// `Screen::open_book` (a catalogue sheet's *Open*), as the app
+    /// `Screen::open_book` (a catalogue book's *Open*), as the app
     /// calls it on Books after popping back to it.
     pub(super) fn open_book_via_screen(&mut self, book: &Book, cx: &mut EventCx) -> bool {
         <Self as Screen>::open_book(self, book, cx)

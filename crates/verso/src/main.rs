@@ -5,8 +5,9 @@
 //! start screen (`settings/<page>` opens a settings page over the list, as
 //! `settings/dark-mode`); `--tap x,y`, `--double-tap x,y`, `--press x,y` (finger down, not lifted) and
 //! `--swipe x1,y1,x2,y2`, `--key next|prev` (a page-turn button),
-//! `--settle` (a second for background work) and `--sleep` (the power
-//! button; all repeatable, played in order) run first. `--hold` keeps the
+//! `--settle` (a second for background work), `--usb` (a cable to a
+//! computer) and `--sleep` (the power button; all repeatable, played in
+//! order) run first. `--hold` keeps the
 //! headless run going after them until it is stopped (browser captures of
 //! the Wi-Fi transfer page).
 //! `--device pw6` (or another preset: `basic-167`, `oasis3`, `colorsoft`,
@@ -240,6 +241,7 @@ fn parse_args() -> Result<Options> {
             }
             "--settle" => opts.script.push(ScriptStep::Settle),
             "--sleep" => opts.script.push(ScriptStep::Sleep),
+            "--usb" => opts.script.push(ScriptStep::Usb),
             "--hold" => opts.script.push(ScriptStep::Hold),
             other => bail!("unknown argument {other:?} (see the top of main.rs)"),
         }
@@ -272,11 +274,14 @@ fn start_screens(
             Box::new(screens::books::Books::with_store(theme, rect, worker, store))
         }
         "catalogs" => {
-            // The first catalogue saved, over a Home underneath (Back from
-            // the catalogue goes there). With none saved, Home alone.
+            // As from the Library: the one saved, or the list of several, over
+            // a Home underneath (Back goes there).
             let mut stack: Vec<Box<dyn Screen>> =
                 vec![Box::new(screens::books::Books::with_store(theme, rect, worker.clone(), store.clone()))];
-            if let Some(catalog) = store.catalogs().into_iter().next() {
+            let mut saved = store.catalogs();
+            if saved.len() > 1 {
+                stack.push(Box::new(screens::catalog::Catalogs::new(theme, rect, store, worker.waker())));
+            } else if let Some(catalog) = saved.pop() {
                 stack.push(Box::new(screens::catalog::Catalog::new(theme, rect, store, worker.waker(), catalog)));
             }
             return Ok(stack);
@@ -476,7 +481,7 @@ fn run() -> Result<i32> {
     app.set_services(services);
     app.set_net(net.clone());
     if screens::books::amazon::take_failed(&platform::storage::paths().temp) {
-        app.notify(store.l10n().t("library-amazon-failed").into_owned());
+        app.notify_error(store.l10n().t("library-amazon-failed").into_owned());
     }
     app.set_ui_font(settings.ui_font.as_ref());
     // After a rollback, the restored version says why with its first frame.
