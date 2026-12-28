@@ -42,7 +42,8 @@ fn each_choice_says_what_is_known_or_the_next_best() {
     let (epub, mut comic) = (book(), book());
     comic.path = "/books/holmes.cbz".into();
     let no_time = ReadingInfo { chapter_minutes: None, book_minutes: None, ..known() };
-    let no_chapters = ReadingInfo { chapter_head: String::new(), marks: Vec::new(), ..known() };
+    // Without Contents the name is the book's, as a text file's first line has it.
+    let no_chapters = ReadingInfo { chapter_head: "Chapter 1. A Case".into(), marks: Vec::new(), ..known() };
     let nothing = Status { has_position: true, progress: 1853, ..Default::default() };
     for (book, status, choice, said) in [
         (&epub, at(known()), ChapterTime, "31 min left in this chapter"),

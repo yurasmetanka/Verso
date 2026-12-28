@@ -95,8 +95,9 @@ struct Facts<'a> {
 impl<'a> Facts<'a> {
     fn of(book: &'a Book, status: &'a Status, l10n: L10n) -> Self {
         let info = status.reading_info.as_deref();
-        let title = &book.metadata.title;
-        let has_chapters = info.is_some_and(|info| info.chapter(title).is_some() || !info.marks.is_empty());
+        // Not by the chapter's name: without Contents that is the book's title
+        // as its file has it, which needn't be the Library's.
+        let has_chapters = info.is_some_and(|info| !info.marks.is_empty());
         Self { book, progress: status.progress.min(10_000), info, has_chapters, l10n }
     }
 
@@ -117,7 +118,8 @@ impl<'a> Facts<'a> {
     /// The chapter's name as the bars split it, or the book's before the first
     /// chapter and in a book without them.
     fn title(&self) -> (String, String) {
-        let chapter = self.info.and_then(|info| info.chapter(&self.book.metadata.title));
+        let info = self.info.filter(|_| self.has_chapters);
+        let chapter = info.and_then(|info| info.chapter(&self.book.metadata.title));
         let whole = || (crate::screens::reader::book_title(self.book), String::new());
         chapter.map_or_else(whole, |(head, tail)| (head.to_owned(), tail.to_owned()))
     }
