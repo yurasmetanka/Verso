@@ -1426,7 +1426,6 @@ get-dicts-state-installed = Instalado
 get-dicts-state-update = Atualizar
 get-dicts-state-waiting = Em espera
 get-dicts-state-preparing = A preparar…
-get-dicts-state-downloading = A descarregar: { $percent }%
 get-dicts-state-unpacking = A descompactar…
 get-dicts-state-installing = A instalar…
 get-dicts-state-removing = A remover…
@@ -1434,12 +1433,9 @@ get-dicts-thesaurus = Dicionário de sinónimos: { $language }
 get-dicts-licence = Licença: { $licence }.
 get-dicts-source = Origem: { $url }
 get-dicts-search-placeholder = Idioma ou dicionário
-get-dicts-needs-newer = Atualize o Verso
 get-dicts-failed = Falhou
 get-dicts-note-fetching = A obter a lista de dicionários…
 get-dicts-note-stale = A mostrar a lista de { $date }. { $error }
-get-dicts-note-checking = A procurar novos dicionários…
-get-dicts-note-ready = Os dicionários são instalados em segundo plano e ficam logo disponíveis. Toque num dicionário para ver os detalhes.
 get-dicts-toast-removed = Removido: { $name }
 get-dicts-toast-ready = Já pode usar { $name }
 get-dicts-empty-search = Nenhum dicionário corresponde à pesquisa
@@ -1447,11 +1443,6 @@ get-dicts-empty = Não há dicionários para mostrar
 
 ## Detalhes dos pacotes de dicionários
 
-pack-sheet-installed = Instalado: { $unpacked }.
-pack-sheet-removing = A remover { $unpacked } de ficheiros instalados.
-pack-sheet-large = Descarga grande: { $download }, { $unpacked } depois de instalar. Ligue primeiro o carregador.
-pack-sheet-update = Atualização: descarga de { $download }, { $unpacked } depois de instalar.
-pack-sheet-available = Descarga de { $download }; ocupa { $unpacked } depois de instalado.
 
 get-dicts-action-update = Atualizar
 get-dicts-action-stop = Parar

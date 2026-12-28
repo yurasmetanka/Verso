@@ -20,6 +20,7 @@ use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Step;
 
+use super::finder::Finder;
 use super::overlay::{Answer, Overlay};
 use super::typing::Typing;
 use super::{PageId, SettingsScreen};
@@ -77,6 +78,8 @@ pub(super) struct Row {
     /// the note keeps room for the tallest, so changing the row doesn't move
     /// the rows below it.
     pub(super) variants: Vec<String>,
+    /// In a panel, gray lines close under the note: what matters less.
+    pub(super) small_print: Option<String>,
     pub(super) enabled: bool,
     /// Its name in search results where the label alone says too little
     /// ("Sleep screen shows" for Show).
@@ -129,6 +132,11 @@ pub(super) struct Look {
     /// On a page, one of the low lines that only say something: a name and
     /// its value, close under each other.
     pub(super) fact: bool,
+    /// On a page, a row with a second line is lower than others: one of a
+    /// long list of like things.
+    pub(super) low: bool,
+    /// In a panel, a little more room under the text before what follows.
+    pub(super) airy: bool,
     /// A link's tile in a panel is black: what it opens is in use.
     pub(super) on: bool,
     /// How high a panel makes a custom row; 0 leaves it out. The page draws it
@@ -146,6 +154,8 @@ pub(super) enum End {
     Icon(Icon),
     /// The value is a gray button with that word.
     Button,
+    /// The value over a line that is black as far as this many percent.
+    Progress(u8),
 }
 
 /// One of a choice's options: its name, which search results show, and
@@ -205,6 +215,7 @@ impl Row {
             kind,
             note: None,
             variants: Vec::new(),
+            small_print: None,
             enabled: true,
             search: None,
             keywords: Vec::new(),
@@ -258,6 +269,11 @@ impl Row {
 
     pub(super) fn variants(mut self, notes: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.variants = notes.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub(super) fn small_print(mut self, text: impl Into<String>) -> Self {
+        self.small_print = Some(text.into());
         self
     }
 
@@ -444,6 +460,16 @@ impl Row {
         self
     }
 
+    pub(super) fn airy(mut self) -> Self {
+        self.look.airy = true;
+        self
+    }
+
+    pub(super) fn low(mut self) -> Self {
+        self.look.low = true;
+        self
+    }
+
     /// A low line that only says what something is.
     pub(super) fn fact(id: RowId, label: impl Into<String>, value: impl Into<String>) -> Self {
         let mut row = Self::link(id, label).value(value).still().end(End::Nothing);
@@ -497,6 +523,9 @@ pub(super) enum Next {
     Page(Box<dyn Page>),
     /// A panel over the page.
     Panel(Box<dyn Page>),
+    /// This page, on the part with this row: back to it where it is the
+    /// one before, else one step deeper.
+    To(SettingsScreen, Option<RowId>),
     /// The part of the list with this row, which a panel moved.
     Show(RowId),
     /// The page, or the panel, is done.
@@ -542,6 +571,12 @@ pub(super) trait Page: Any {
     /// The title of its page in the frame.
     fn heading(&self, l10n: L10n) -> Cow<'static, str> {
         self.id().heading(l10n)
+    }
+
+    /// Its title where the screen is too narrow for `heading` beside the
+    /// buttons.
+    fn short_heading(&self, _l10n: L10n) -> Option<Cow<'static, str>> {
+        None
     }
 
     fn sections(&self) -> Vec<Section>;
@@ -590,6 +625,28 @@ pub(super) trait Page: Any {
 
     /// The reader tapped beside the field: it goes, and nothing is saved.
     fn stop_typing(&mut self) {}
+
+    /// The field that finds something among its rows, while it is open: the
+    /// frame shows it, and types in it.
+    fn finder(&self) -> Option<&Finder> {
+        None
+    }
+
+    fn finder_mut(&mut self) -> Option<&mut Finder> {
+        None
+    }
+
+    /// Its finder has something new to find.
+    fn on_find(&mut self) {}
+
+    /// The finder closes: all rows are there again.
+    fn stop_finding(&mut self) {}
+
+    /// How much the finder found, for its field; and what stands in place of
+    /// the rows when that is nothing.
+    fn found(&self, _l10n: L10n) -> (String, Option<Cow<'static, str>>) {
+        (String::new(), None)
+    }
 
     /// Which part of what fills the frame shows, and of how many: the title's
     /// page buttons turn them.

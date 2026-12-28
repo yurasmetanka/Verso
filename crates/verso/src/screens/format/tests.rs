@@ -70,6 +70,8 @@ fn decimals_use_the_languages_separator() {
         assert_eq!((file_size(bytes, en()), file_size(bytes, ru())), (english.to_owned(), russian.to_owned()));
     }
     assert_eq!(decimal(12.345, 2, ru()), "12,35");
+    let rough = [7_860_000, 9_960_000, 14_400_000, 2_400_000_000].map(|bytes| rough_size(bytes, ru()));
+    assert_eq!(rough, ["7,9 МБ", "10 МБ", "14 МБ", "2,4 ГБ"]);
 }
 
 #[test]

@@ -1,12 +1,14 @@
 //! The dictionary pages: the list of a set in the order used (`SetPage`; the
 //! Default set's is Dictionaries, which has the settings for looking up under
 //! it), the panel of one dictionary (`panel`), the sets (`sets`), the
-//! lookup's text size (`text_size`), word forms (`forms`) and the folders (`folders`). What they
-//! know comes from the dictionary worker (`shelf`).
+//! lookup's text size (`text_size`), word forms (`forms`), the folders
+//! (`folders`), and where a pack's dictionary is in the list (`places`). What
+//! they know comes from the dictionary worker (`shelf`).
 
 mod folders;
 mod forms;
 mod panel;
+mod places;
 mod sets;
 mod shelf;
 mod text_size;
@@ -27,6 +29,7 @@ use super::{Env, PageId, SettingsScreen};
 pub(super) use folders::{FolderPanel, FoldersPage};
 pub(super) use forms::FormsPage;
 pub(super) use panel::DictionaryPanel;
+pub(super) use places::{Place, Places};
 pub(super) use sets::{LanguagesPage, SetsPage};
 pub(in crate::screens) use shelf::set_display_name;
 use shelf::{Shared, Shelf};

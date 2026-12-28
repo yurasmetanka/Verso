@@ -9,7 +9,7 @@
 //!
 //! It is as high as its rows. Where the page is too low for them (a
 //! translation, a screen on its side) they go in two columns, and only then
-//! without the explanations and pictures.
+//! without the small print, and last without the explanations and pictures.
 
 use std::borrow::Cow;
 
@@ -27,10 +27,11 @@ use crate::ui::widgets::{SideLabel, Step, Stepper, Tile};
 
 use super::model::{Face, Kind, Page, Row, RowEvent, RowId, Section};
 
-/// The widths, in the design 500, 544 (what shows while it sleeps) and 660 px
-/// at 300 dpi.
+/// The widths, in the design 500, 544 (what shows while it sleeps), 580 (a
+/// dictionary to download) and 660 px at 300 dpi.
 pub(super) const NARROW_MM: f32 = 42.3;
 pub(super) const SLEEP_MM: f32 = 46.0;
+pub(super) const PACK_MM: f32 = 49.1;
 pub(super) const WIDE_MM: f32 = 55.9;
 const TITLE_MM: f32 = 4.75;
 /// A tile with a picture of the tap areas, and the picture.
@@ -48,6 +49,8 @@ const SIGN_THICK_MM: f32 = 0.34;
 /// Beside the words that aren't on a tile, and above an explanation.
 const WORDS_PAD_MM: f32 = 0.7;
 const NOTE_TOP_MM: f32 = 0.34;
+/// Under a note that is `Look::airy`.
+const NOTE_FOOT_MM: f32 = 0.68;
 const NOTE_LEAST_MM: f32 = 4.05;
 const FONT_NAME_MM: f32 = 3.2;
 /// The line of a value under its name on a tile.
@@ -83,8 +86,9 @@ enum Part {
         types: bool,
         enabled: bool,
     },
-    /// An explanation, with the other texts it keeps room for.
-    Note(String, Vec<String>),
+    /// An explanation, with the other texts it keeps room for, gray lines
+    /// close under it, and whether it is `Look::airy`.
+    Note(String, Vec<String>, Option<String>, bool),
     /// What the page draws itself, this high.
     Picture(RowId, f32),
 }
@@ -305,7 +309,10 @@ fn blocks(sections: Vec<Section>) -> Vec<Vec<Part>> {
         let mut label = section.label.map(Cow::into_owned);
         let mut half_before = false;
         for mut row in section.rows {
-            let note = row.note.take().map(|note| Part::Note(note, std::mem::take(&mut row.variants)));
+            let note = row
+                .note
+                .take()
+                .map(|note| Part::Note(note, std::mem::take(&mut row.variants), row.small_print.take(), row.look.airy));
             let half = row.look.half;
             let mut parts = row_parts(row);
             if half
@@ -354,7 +361,7 @@ fn row_parts(row: Row) -> Vec<Part> {
                     Some(Part::Tiles { slots, .. }) if option.note.is_none() => slots.push(new),
                     _ => parts.push(line(vec![new], look.columns)),
                 }
-                parts.extend(option.note.map(|note| Part::Note(note.into_owned(), Vec::new())));
+                parts.extend(option.note.map(|note| Part::Note(note.into_owned(), Vec::new(), None, false)));
             }
             parts
         }
@@ -397,8 +404,15 @@ fn place(
     if one > area.h && blocks.len() == 1 {
         // One choice parts between its tiles.
         blocks = by_tiles(blocks.remove(0));
-        if blocks.len() == 1 {
-            drop_notes(&mut blocks);
+        for drop_all in [false, true] {
+            if one <= area.h || blocks.len() > 1 {
+                break;
+            }
+            if drop_all {
+                drop_notes(&mut blocks)
+            } else {
+                drop_small_print(&mut blocks)
+            }
             one = 2 * pad + head(inner, text) + column(&blocks, inner, text);
         }
     }
@@ -412,12 +426,17 @@ fn place(
     let half = (both - gap) / 2;
     let mut split = 1;
     let mut high = 0;
-    for notes in [true, false] {
-        if !notes {
-            drop_notes(&mut blocks);
+    for less in 0..3 {
+        match less {
+            1 => drop_small_print(&mut blocks),
+            2 => drop_notes(&mut blocks),
+            _ => {}
         }
-        let mut higher = |at: usize| column(&blocks[..at], half, text).max(column(&blocks[at..], half, text));
-        (high, split) = (1..blocks.len()).map(|at| (higher(at), at)).min().unwrap_or((0, 1));
+        let mut higher = |at: usize| {
+            let (first, second) = blocks.split_at(at.min(blocks.len()));
+            column(first, half, text).max(column(second, half, text))
+        };
+        (high, split) = (1..blocks.len().max(2)).map(|at| (higher(at), at)).min().unwrap_or((0, 1));
         high += 2 * pad + head(both, text);
         if high <= area.h {
             break;
@@ -458,7 +477,19 @@ fn by_tiles(block: Vec<Part>) -> Vec<Vec<Part>> {
     blocks
 }
 
+fn drop_small_print(blocks: &mut [Vec<Part>]) {
+    for part in blocks.iter_mut().flatten() {
+        if let Part::Note(_, _, small_print, _) = part {
+            *small_print = None;
+        }
+    }
+}
+
+/// Not where there is nothing else.
 fn drop_notes(blocks: &mut Vec<Vec<Part>>) {
+    if blocks.iter().flatten().all(|part| matches!(part, Part::Note(..))) {
+        return;
+    }
     blocks.iter_mut().for_each(|block| block.retain(|part| !matches!(part, Part::Note(..) | Part::Picture(..))));
     blocks.retain(|block| !block.is_empty());
 }
@@ -487,6 +518,9 @@ fn words_w(w: i32, t: &Theme) -> i32 {
 }
 
 fn note_lines(note: &str, w: i32, text: &mut TextRenderer, t: &Theme) -> Vec<WrappedLine> {
+    if note.is_empty() {
+        return Vec::new();
+    }
     text.wrap(note, t.text.detail.style, words_w(w, t), usize::MAX).lines
 }
 
@@ -497,9 +531,11 @@ fn height(part: &Part, w: i32, text: &mut TextRenderer, t: &Theme) -> i32 {
     match part {
         Part::Title(words) => t.mm(TITLE_MM) + (lines(words, title_style(t), text) - 1) * title_style(t).line,
         Part::Label(words) => lines(words, t.text.status, text) * t.text.status.line,
-        Part::Note(note, variants) => {
+        Part::Note(note, variants, small_print, airy) => {
             let most = std::iter::once(note).chain(variants).map(|n| note_lines(n, w, text, t).len()).max();
-            (t.mm(NOTE_TOP_MM) + most.unwrap_or(0) as i32 * t.text.detail.line).max(t.mm(NOTE_LEAST_MM))
+            let lines = most.unwrap_or(0) + note_lines(small_print.as_deref().unwrap_or(""), w, text, t).len();
+            let foot = if *airy { t.mm(NOTE_FOOT_MM) } else { 0 };
+            (t.mm(NOTE_TOP_MM) + lines as i32 * t.text.detail.line + foot).max(t.mm(NOTE_LEAST_MM))
         }
         Part::Stepper { .. } => t.target,
         Part::Picture(_, mm) => t.mm(*mm),
@@ -589,7 +625,16 @@ fn show(part: Part, rect: Rect, text: &mut TextRenderer, t: &Theme, out: &mut Ve
         }
         Part::Label(label) => out.push(words(&label, t.text.status, INK_SOFT, 0, text)),
         Part::Picture(row, _) => out.push(Shown::Picture { row, rect }),
-        Part::Note(note, _) => out.push(words(&note, t.text.detail, INK, t.mm(NOTE_TOP_MM), text)),
+        Part::Note(note, _, small_print, _) => {
+            let top = t.mm(NOTE_TOP_MM);
+            let below = top + note_lines(&note, rect.w, text, t).len() as i32 * t.text.detail.line;
+            if !note.is_empty() {
+                out.push(words(&note, t.text.detail, INK, top, text));
+            }
+            if let Some(small_print) = small_print {
+                out.push(words(&small_print, t.text.detail, INK_SOFT, below, text));
+            }
+        }
         Part::Stepper { row, value, less, more, types, enabled } => {
             let side = || SideLabel { text: String::new(), style: t.text.bar_title.style };
             let mut steps = Stepper::new(side(), side(), value);
@@ -779,6 +824,30 @@ impl PanelView {
             Shown::Picture { row: id, rect } if *id == row => Some(*rect),
             _ => None,
         })
+    }
+
+    /// Where all its tiles are, and its words.
+    pub(super) fn tiles(&self) -> impl Iterator<Item = Rect> {
+        self.shown.iter().filter_map(|shown| match shown {
+            Shown::Tile { tile, .. } => Some(tile.rect()),
+            _ => None,
+        })
+    }
+
+    pub(super) fn words(&self) -> impl Iterator<Item = Rect> {
+        self.shown.iter().filter_map(|shown| match shown {
+            Shown::Words { rect, lines, style, .. } => Some(Rect { h: lines.len() as i32 * style.line, ..*rect }),
+            _ => None,
+        })
+    }
+
+    /// What it says, without spaces: a line can break at one.
+    pub(super) fn says(&self) -> String {
+        let lines = self.shown.iter().filter_map(|shown| match shown {
+            Shown::Words { lines, .. } => Some(lines),
+            _ => None,
+        });
+        lines.flatten().flat_map(|line| line.text.split_whitespace()).collect()
     }
 
     /// Where `row`'s −, value and + are.

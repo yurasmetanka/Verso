@@ -242,7 +242,6 @@ impl PageHeader {
     }
 
     /// What the title needs, and the room it has beside the page buttons.
-    #[cfg(test)]
     pub fn title_fit(&self, t: &Theme, text: &mut TextRenderer) -> (i32, i32) {
         let right = self.buttons(t).map_or(self.rect.right(), |b| b.prev.x - t.mm(2.7));
         (text.width(&self.title, t.text.page_title.style).ceil() as i32, right - self.rect.x)
@@ -298,12 +297,17 @@ impl PageHeader {
     }
 }
 
+/// What is drawn of a button in the header's row: lower than the `area` a
+/// finger can hit.
+pub fn page_button_fill(area: Rect, t: &Theme) -> Rect {
+    area.inset_xy(0, t.mm(1.0))
+}
+
 /// A gray button in the header's row, `area` being what a finger can hit; gray
 /// too in its picture when it has nowhere to go.
 pub fn draw_page_button(cx: &mut DrawCx, area: Rect, icon: Icon, down: bool, on: bool) {
     let t = cx.theme;
-    // The fill is lower than the area a finger can hit.
-    let fill = area.inset_xy(0, t.mm(1.0));
+    let fill = page_button_fill(area, t);
     cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, if down { INK_FILL } else { BAR });
     let ink = match (down, on) {
         (true, _) => PAPER,

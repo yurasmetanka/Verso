@@ -972,5 +972,22 @@ fn unpack(archive: impl Read, pack: &Pack, dest: &Path, cancelled: &dyn Fn() -> 
     }
 }
 
+/// For tests of the screens that show it.
+#[cfg(test)]
+impl Downloads {
+    /// Changes what it says of itself. From now on a job only waits.
+    pub(crate) fn pretend(&self, change: impl FnOnce(&mut Status)) {
+        *self.jobs.lock_unpoisoned() = Some(mpsc::channel().0);
+        let mut state = self.lock();
+        change(&mut state.status);
+        state.status.revision += 1;
+    }
+
+    /// The running job was asked to stop.
+    pub(crate) fn is_stopping(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+}
+
 #[cfg(test)]
 mod tests;

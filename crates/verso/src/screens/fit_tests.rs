@@ -54,6 +54,7 @@ fn buttons_never_touch_on_any_screen() {
             let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
             for hand in [Hand::Right, Hand::Left] {
                 let mut all = super::dictionary::fills(&t, screen, Side::of_hand(hand), &mut text, loc);
+                all.extend(super::settings::fills(&t, screen, hand, &mut text, loc));
                 all.extend(super::reader::fills(&t, screen, Side::of_hand(hand), &mut text, loc));
                 let wrong = all.iter().flat_map(|fills| crowded(&t, screen, fills));
                 errors.extend(wrong.map(|e| format!("[{}] {hand:?}: {e}", loc.code())));

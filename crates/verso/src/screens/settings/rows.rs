@@ -16,7 +16,7 @@ use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, TextRenderer, Weight, WrappedLine};
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, TRACK, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::search_field::quiet_words;
 use crate::ui::widgets::tile::choice_lines;
@@ -29,6 +29,8 @@ const HEADING_MM: f32 = 7.1;
 const HEADING_TOP_MM: f32 = 2.85;
 /// What a heading at the top of a page has less above it.
 const HEADING_FIRST_MM: f32 = 1.7;
+/// A low row with a second line (`Look::low`).
+const LOW_MM: f32 = 11.18;
 /// Between a name, its value and its switch.
 const GAP_MM: f32 = 2.7;
 /// Between a value and its arrow.
@@ -62,6 +64,10 @@ const BESIDE_MM: f32 = 3.05;
 /// The gray button at the end of a row, and beside its word.
 const END_BUTTON_MM: f32 = 7.1;
 const END_BUTTON_PAD_MM: f32 = 3.05;
+/// How far something is: the line, and the space between it and the number.
+const PROGRESS_W_MM: f32 = 16.1;
+const PROGRESS_H_MM: f32 = 0.68;
+const PROGRESS_GAP_MM: f32 = 0.85;
 /// A line that only says something, above the first after a heading, and
 /// below the last before something else.
 const FACT_MM: f32 = 5.59;
@@ -130,6 +136,8 @@ pub(super) struct RowItem {
     pub(super) split: bool,
     /// Its name starts where those of the rows with a grip do.
     pub(super) indent: bool,
+    /// Lower than others with a second line.
+    pub(super) low: bool,
     pub(super) end: End,
     /// The settings page it opens.
     pub(super) opens: Option<PageId>,
@@ -166,6 +174,7 @@ impl RowItem {
             grip: row.look.grip,
             split: row.look.split,
             indent: row.look.indent,
+            low: row.look.low,
             end: row.look.end,
             opens: row.opens,
         }
@@ -277,11 +286,12 @@ impl RowList {
     }
 
     /// Goes to the page with the row that opens `opened`, or is `row`.
-    pub(super) fn reveal(&mut self, found: impl Fn(&RowItem) -> bool) {
+    pub(super) fn reveal(&mut self, found: impl Fn(&RowItem) -> bool) -> bool {
         let at = self.placed.iter().find(|p| matches!(&self.items[p.item], Item::Row(row) if found(row)));
         if let Some(at) = at {
             self.page = at.page;
         }
+        at.is_some()
     }
 
     /// Places the items from the top of the area, over as many pages as they
@@ -368,7 +378,11 @@ impl RowList {
             Item::Row(row) => {
                 let parts = parts(row, self.area.w, text, t);
                 let names = (parts.name.len() as i32 - 1).max(0) * parts.name_line;
-                let base = if parts.sub.is_empty() { t.sizes.strip_h } else { t.sizes.list_row_h };
+                let base = match (parts.sub.is_empty(), row.low) {
+                    (true, _) => t.sizes.strip_h,
+                    (_, true) => t.mm(LOW_MM),
+                    _ => t.sizes.list_row_h,
+                };
                 base + names + (parts.sub.len() as i32 - 1).max(0) * t.text.detail.line
             }
         }
@@ -539,6 +553,12 @@ impl RowList {
         self.shown().find(|at| matches!(&self.items[at.item], Item::Row(row) if found(row))).map(|at| at.rect)
     }
 
+    /// Where the rows on this page are.
+    #[cfg(test)]
+    pub(super) fn rows_shown(&self) -> impl Iterator<Item = Rect> {
+        self.shown().map(|at| at.rect)
+    }
+
     #[cfg(test)]
     pub(super) fn rows(&self) -> impl Iterator<Item = &RowItem> {
         self.items.iter().filter_map(|item| match item {
@@ -611,15 +631,20 @@ fn parts<'a>(row: &'a RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> Pa
     let room = match (row.switch, row.end) {
         (Some(_), _) => w - t.mm(SWITCH_W_MM) - gap,
         (None, End::Arrow) => w - t.sizes.icon_small + t.mm(ARROW_OUT_MM),
-        (None, End::Icon(_)) => w - t.sizes.icon - gap,
+        (None, End::Icon(_)) => w - end_icon(row, t) - gap,
         (None, End::Nothing) => w + t.mm(VALUE_GAP_MM),
         (None, End::Button) => w - end_button_w(row, w, text, t) - gap,
+        (None, End::Progress(_)) => w - t.mm(PROGRESS_W_MM) - gap,
     };
-    let value = row.value.as_deref().filter(|v| !v.is_empty() && row.end != End::Button).map_or(0, |value| {
-        let wants = (text.width(value, t.text.author.style).ceil() as i32 + 1).min(t.mm(VALUE_MOST_MM));
-        let left = room - name_w - gap - t.mm(VALUE_GAP_MM);
-        wants.min(left.max(t.mm(VALUE_LEAST_MM)))
-    });
+    let value = row
+        .value
+        .as_deref()
+        .filter(|v| !v.is_empty() && !matches!(row.end, End::Button | End::Progress(_)))
+        .map_or(0, |value| {
+            let wants = (text.width(value, t.text.author.style).ceil() as i32 + 1).min(t.mm(VALUE_MOST_MM));
+            let left = room - name_w - gap - t.mm(VALUE_GAP_MM);
+            wants.min(left.max(t.mm(VALUE_LEAST_MM)))
+        });
     let words = if value > 0 { room - value - gap - t.mm(VALUE_GAP_MM) } else { room.min(w) };
     let (fitted, name) = choice_lines(text, &row.name, style.style, words - dot, t);
     let name_line = if name.len() > 1 { style.line * 9 / 10 } else { style.line };
@@ -633,6 +658,11 @@ fn parts<'a>(row: &'a RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> Pa
 /// The three lines before a name, with the space after them.
 fn grip_w(t: &Theme) -> i32 {
     t.sizes.icon_small + t.mm(GRIP_GAP_MM)
+}
+
+/// How large the icon at a row's end is.
+fn end_icon(row: &RowItem, t: &Theme) -> i32 {
+    if row.low { t.sizes.icon_small } else { t.sizes.icon }
 }
 
 /// The dot after a name, with the space before it.
@@ -694,7 +724,7 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
                 arrow.x
             }
             End::Icon(end) => {
-                let icon = t.sizes.icon;
+                let icon = end_icon(row, t);
                 let at = Rect::new(rect.right() - icon, middle.y, icon, middle.h);
                 cx.icon(end, at, icon, ink);
                 at.x
@@ -706,6 +736,10 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
                 draw_gray_button(cx, row.value.as_deref().unwrap_or(""), button, pressed, !row.gray);
                 return;
             }
+            End::Progress(percent) => {
+                let area = Rect { x: rect.right() - t.mm(PROGRESS_W_MM), w: t.mm(PROGRESS_W_MM), ..middle };
+                return draw_progress(cx, row.value.as_deref().unwrap_or(""), percent, area, inverted);
+            }
         };
         if let Some(value) = row.value.as_deref().filter(|_| parts.value > 0) {
             let at = Rect::new(right - t.mm(VALUE_GAP_MM) - parts.value, middle.y, parts.value, middle.h);
@@ -714,6 +748,18 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
         return;
     };
     draw_switch(cx, on, !row.gray, middle);
+}
+
+/// How far something is: `value` over a line across `area`.
+fn draw_progress(cx: &mut DrawCx, value: &str, percent: u8, area: Rect, inverted: bool) {
+    let t = cx.theme;
+    let (detail, gap, h) = (t.text.detail, t.mm(PROGRESS_GAP_MM), t.mm(PROGRESS_H_MM));
+    let y = area.y + (area.h - detail.line - gap - h) / 2;
+    let (ink, track) = if inverted { (PAPER, INK_SOFT) } else { (INK, TRACK) };
+    cx.label(value, detail, ink, Rect { y, h: detail.line, ..area }, HAlign::Right);
+    let line = Rect { y: y + detail.line + gap, h, ..area };
+    cx.fill(line, track);
+    cx.fill(Rect { w: line.w * i32::from(percent.min(100)) / 100, ..line }, if inverted { PAPER } else { INK_FILL });
 }
 
 /// A gray button at the left of `area`, as wide as its words.

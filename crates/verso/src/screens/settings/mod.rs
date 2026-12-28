@@ -22,6 +22,7 @@ mod dictionaries;
 mod display;
 mod downloads;
 mod drawer;
+mod finder;
 mod frame;
 mod general;
 mod get_more;
@@ -399,6 +400,7 @@ impl PageId {
             Self::Screen => l10n.t("settings-head-screen"),
             Self::Sync => l10n.t("settings-head-sync"),
             Self::General => l10n.t("settings-head-general"),
+            Self::GetMore => l10n.t("lookup-get-dictionaries"),
             other => other.title(l10n),
         }
     }
@@ -730,7 +732,7 @@ impl PageId {
             Self::Shaping => Box::new(advanced::ShapingPage::new(store)),
             Self::Prelayout => Box::new(advanced::PrelayoutPage::new(store)),
             Self::Lookup => Box::new(dictionaries::SetPage::main(env.clone(), opened)),
-            Self::GetMore => Box::new(get_more::GetMorePage::new(t, screen, env.clone(), opened)),
+            Self::GetMore => Box::new(get_more::GetMorePage::new(env.clone(), opened)),
             Self::Translate => Box::new(translate::TranslatePage::new(env.clone())),
             Self::LookupSize => Box::new(dictionaries::TextSizePage::new(store)),
             Self::DictionarySets => Box::new(dictionaries::SetsPage::new(env.clone(), opened)),
@@ -809,6 +811,8 @@ pub enum SettingsScreen {
         set: String,
         dictionary: String,
     },
+    /// The panel of a dictionary to download, by its pack's id.
+    DictionaryPack(String),
     /// The panel of a folder with dictionaries.
     DictionaryFolder(String),
     /// calibre's page, connecting as it opens.
@@ -847,6 +851,7 @@ impl SettingsScreen {
             Self::Dictionary { set, dictionary } => {
                 Some(Box::new(dictionaries::DictionaryPanel::alone(env.clone(), set, dictionary, opened)))
             }
+            Self::DictionaryPack(pack) => Some(Box::new(get_more::PackPanel::new(env.clone(), pack, opened))),
             Self::ConnectCalibre => Some(Box::new(calibre::CalibrePage::connecting(env.clone()))),
             Self::DictionaryFolder(key) => Some(Box::new(dictionaries::FolderPanel::alone(env.clone(), key, opened))),
             Self::Catalog(id) => Some(Box::new(catalogs::CatalogPage::new(env.clone(), id))),
@@ -861,6 +866,7 @@ impl SettingsScreen {
             Self::Page(id) => Some(frame::Reveal::Opens(*id)),
             Self::Alone(at) => at.row(),
             Self::Dictionary { dictionary, .. } => Some(frame::Reveal::Row(dictionaries::row_of(dictionary))),
+            Self::DictionaryPack(pack) => Some(frame::Reveal::Row(get_more::row_of(pack))),
             _ => None,
         }
     }
@@ -880,6 +886,7 @@ impl SettingsScreen {
             Self::DictionarySet(_) => "DictionarySet".into(),
             Self::SetLanguages(_) => "SetLanguages".into(),
             Self::Dictionary { .. } => "Dictionary".into(),
+            Self::DictionaryPack(_) => "DictionaryPack".into(),
             Self::DictionaryFolder(_) => "DictionaryFolder".into(),
             Self::ConnectCalibre => "ConnectCalibre".into(),
             Self::Catalog(_) => "Catalog".into(),
@@ -893,7 +900,9 @@ impl SettingsScreen {
         match self {
             Self::Page(id) => id.shape() == Shape::Panel,
             Self::Alone(at) => at.is_panel(),
-            Self::Dictionary { .. } | Self::DictionaryFolder(_) | Self::CatalogKind(_) => true,
+            Self::Dictionary { .. } | Self::DictionaryPack(_) | Self::DictionaryFolder(_) | Self::CatalogKind(_) => {
+                true
+            }
             _ => false,
         }
     }
@@ -941,6 +950,7 @@ pub fn rebuild(stack: &[SettingsScreen], t: &Theme, screen: Rect, env: &Env) -> 
             | SettingsScreen::DictionarySet(_)
             | SettingsScreen::SetLanguages(_)
             | SettingsScreen::Dictionary { .. }
+            | SettingsScreen::DictionaryPack(_)
             | SettingsScreen::DictionaryFolder(_)
             | SettingsScreen::ConnectCalibre
             | SettingsScreen::Catalog(_)
@@ -1111,13 +1121,25 @@ pub(super) fn fit_samples(
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     let mut samples = report::fit_samples(t, screen, text, l10n);
-    samples.extend(get_more::fit_samples(t, screen, text, l10n));
     samples.extend(translate::fit_samples(t, screen, text, l10n));
     samples.extend(transfer::fit_samples(t, screen, text, l10n));
     samples.extend(text_files::fit_samples(t, screen, text, l10n));
     samples.extend(progress_sync::fit_samples(t, screen, text, l10n));
     samples.extend(crate::screens::downloads::fit_samples(t, screen, text, l10n));
     samples
+}
+
+/// What takes a tap on the pages made since that sweep is there, in each state
+/// they have, for `screens/fit_tests.rs`.
+#[cfg(test)]
+pub(super) fn fills(
+    t: &Theme,
+    screen: Rect,
+    hand: crate::store::Hand,
+    text: &mut crate::gfx::TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Fills> {
+    get_more::tests::fills(t, screen, hand, text, l10n)
 }
 
 #[cfg(test)]
