@@ -510,9 +510,8 @@ contents-entry-pages =
     }
 # How long a chapter is: "49 pages, 1 h 5 min".
 contents-entry-size = { $pages }, { $time }
-footnote-title = Note
-footnote-title-numbered = Note { $label }
-footnote-go-to = Go to note
+# Beside a footnote: goes to it in the book.
+footnote-go-to-it = Go to it
 footnote-empty = This note has no text.
 page-view-crop = Crop margins
 page-view-contrast = Contrast
@@ -1925,13 +1924,7 @@ lookup-action-highlight = Highlight
 lookup-action-note = Note
 lookup-action-search = Search
 lookup-action-select-more = Select more
-lookup-bar-dict = Dict
-lookup-bar-extend = Extend
-lookup-bar-highlight = Highlight
-lookup-bar-note = Note
 lookup-bar-search = Search
-lookup-bar-translate = Translate
-lookup-bar-wiki = Wiki
 lookup-base-forms-of =
     { $count ->
         [one] Base form of “{ $query }”
@@ -2959,6 +2952,10 @@ notes-remove = Remove
 notes-add-note = Add note
 notes-edit-note = Edit note
 notes-delete-note = Delete note
+# Asked when a note is closed with changes. Its answers are action-save and
+# notes-leave-it, which drops them.
+notes-keep-written = Keep what you wrote?
+notes-leave-it = Leave it
 notes-adjust = Adjust
 notes-retry-saving = Retry saving
 notes-koreader-path-placeholder = KOReader metadata path
@@ -3012,8 +3009,10 @@ notes-import-summary =
 notes-import-unresolved-highlights = Unresolved highlights are imported without a page.
 notes-import-unresolved-bookmarks = Unresolved bookmarks are left out.
 notes-import-one-way = One-way import. KOReader files stay untouched.
-extend-previous = Previous
-extend-next = Next
+extend-page-back = Page back
+extend-page-on = Page on
+# Says how to select more, in a short line over the page's buttons.
+extend-hint = Drag an end, or turn the page
 extend-done = Done
 extend-save = Save
 extend-cancel = Cancel

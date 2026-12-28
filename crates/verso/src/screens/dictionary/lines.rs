@@ -1,7 +1,13 @@
 //! Where the lines of a book page are, read from its pixels: the engine
 //! doesn't say. The lookup's block starts between two of them, and the page
 //! moves up by whole ones when the block would hide the word.
-use crate::ui::theme::Theme;
+use crate::{
+    geom::Rect,
+    ui::{
+        theme::{PAPER, Theme},
+        widget::DrawCx,
+    },
+};
 use std::ops::Range;
 
 /// How far below a line of text the block starts, at most.
@@ -67,6 +73,18 @@ impl PageLines {
         }
     }
 
+    /// The last place to cut the page that is no lower than `y`, not far over
+    /// it.
+    pub fn above(&self, y: i32, t: &Theme) -> i32 {
+        if self.bands.is_empty() {
+            return y;
+        }
+        let gaps = (0..self.bands.len()).rev().map(Some).chain([None]).map(|after| self.between(after, t));
+        let cut = gaps.into_iter().find(|gap| gap.start <= y).map_or(y, |gap| y.min(gap.end));
+        // As in `nearest`: lines too close for a gap, or a picture.
+        if y - cut <= t.mm(LINE_MM) { cut } else { self.lightest(y - t.mm(5.0)..y + 1, y) }
+    }
+
     /// The row with the least ink in `rows`, the nearest to `y` of several.
     fn lightest(&self, rows: Range<i32>, y: i32) -> i32 {
         rows.filter(|row| (0..self.ink.len() as i32).contains(row))
@@ -96,6 +114,52 @@ impl PageLines {
         }
     }
 
+    /// Where to cut the page above the line at `line` (its rows) and the one
+    /// before it.
+    pub fn above_previous(&self, line: Range<i32>, t: &Theme) -> i32 {
+        let middle = (line.start + line.end) / 2;
+        let band = self.bands.iter().position(|b| b.end > middle).filter(|&i| self.bands[i].start < line.end);
+        let height = |i: usize| self.bands[i].end - self.bands[i].start;
+        // Marks over a line (an accent on a capital) are part of it.
+        let line_before = |band: usize| (0..band).rev().find(|&i| height(i) >= height(band) / 4);
+        match band.filter(|&i| height(i) <= t.mm(LINE_MM)).and_then(line_before) {
+            Some(before) if height(before) <= t.mm(LINE_MM) => self.between(line_before(before), t).end,
+            // As in `below_next`: a line's height for the selection's handle.
+            _ => 2 * line.start - line.end,
+        }
+    }
+
+    /// How far the page goes up for the line at `line` (its rows) to stay above
+    /// `top`, with the one after it.
+    pub fn lift_over(&self, line: Range<i32>, top: i32, t: &Theme) -> i32 {
+        (self.below_next(line, t) - top).max(0)
+    }
+
+    /// The same for a passage at `rects`, whose first line has to stay in view
+    /// on a page of `screen` when the rest can't.
+    pub fn lift_to_show(&self, rects: &[Rect], top: i32, screen: Rect, t: &Theme) -> i32 {
+        let first = rects.iter().map(|r| r.y).min();
+        let (Some(first), Some(last)) = (first, rects.iter().max_by_key(|r| r.bottom())) else { return 0 };
+        // An accent may stand out of the selection's rectangle.
+        let most = self.whole_above(first, t) - screen.y;
+        self.lift_over(last.y..last.bottom(), top, t).min(most).max(0)
+    }
+
+    /// Clears the lines that only a part of would show of, on a page of
+    /// `screen` about to be moved up by `lift`: at its top, and in the
+    /// rows `end`, down to where something begins that hides the rest. The page's
+    /// own `bars` that are cut go too.
+    pub fn clear_cut_lines(&self, screen: Rect, bars: &[Rect], lift: i32, end: Range<i32>, cx: &mut DrawCx) {
+        let cut = |y: i32| bars.iter().find(|bar| bar.y < y && y < bar.bottom());
+        if lift > 0 {
+            let line = lift + self.cut_line(screen.y + lift, cx.theme);
+            let h = cut(screen.y + lift).map_or(line, |bar| line.max(bar.bottom() - screen.y));
+            cx.fill(Rect { h, ..screen }, PAPER);
+        }
+        let from = cut(end.end).map_or(end.start, |bar| end.start.min(bar.y));
+        cx.fill(Rect { y: from, h: end.end - from, ..screen }, PAPER);
+    }
+
     /// Where the line that `y` cuts begins, at the bottom of what shows of
     /// the page; `y` itself when it cuts none.
     pub fn whole_above(&self, y: i32, t: &Theme) -> i32 {
@@ -108,7 +172,7 @@ impl PageLines {
 
     /// The rest of a line that `y` cuts, at the top of a page moved up by
     /// `y`: how many rows to leave empty there.
-    pub fn cut_line(&self, y: i32, t: &Theme) -> i32 {
+    fn cut_line(&self, y: i32, t: &Theme) -> i32 {
         self.cut_band(y, t).map_or(0, |b| b.end - y)
     }
 }
@@ -142,8 +206,15 @@ mod tests {
             // The last line has none after it, but its handle.
             assert_eq!(lines.below_next(308..334, &t), 360);
             assert_eq!((lines.cut_line(120, &t), lines.cut_line(135, &t)), (10, 0));
+            // The same the other way: above the line at 190 and the one before.
+            assert_eq!((lines.above(140, &t), lines.above(128, &t), lines.above(5, &t)), (140, 101, 5));
+            assert_eq!((lines.above_previous(188..214, &t), lines.above_previous(28..54, &t)), (141, 2));
+            assert_eq!((lines.lift_over(108..134, 150, &t), lines.lift_over(108..134, 200, &t)), (29, 0));
             assert_eq!((lines.whole_above(120, &t), lines.whole_above(135, &t)), (110, 135));
         }
+        // A picture is cut near where it was asked, not over all of it.
+        let picture = PageLines::read(&page(0xff, 0, std::slice::from_ref(&(30..350))), 100, 1, 0..100);
+        assert!((281..=340).contains(&picture.above(340, &t)), "{}", picture.above(340, &t));
         // Columns apart from each other: only those asked for.
         let half = PageLines::read(&page(0xff, 0, &text), 100, 1, 60..100);
         assert_eq!(half.nearest(120, 0, &t), 120);

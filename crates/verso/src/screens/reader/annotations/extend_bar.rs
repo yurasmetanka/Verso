@@ -1,54 +1,87 @@
-//! The bar shown while a selection is extended across pages.
+//! The bar while a selection is extended across pages, or a saved highlight
+//! adjusted: Page back, Page on, Cancel and Done, with a line that says how in
+//! a tab on it, across from the hand.
 
 use super::*;
+use crate::ui::widgets::{BottomBar, NavButton, Toast, side_panel::Side};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::screens::reader) enum Extend {
+    PageBack,
+    PageOn,
+    Cancel,
+    Done,
+}
 
 impl ExtendBar {
-    /// `adjusting`: a saved highlight is being edited, so the third button
+    /// `adjusting`: a saved highlight is being edited, so the last button
     /// saves it instead of finishing a new selection.
-    pub fn new(t: &Theme, screen: Rect, l10n: L10n, adjusting: bool) -> Self {
-        let rect = screen.split_bottom(t.mm(13.0)).0;
-        let gap = t.mm(2.0);
-        let w = (rect.w - 2 * t.margin - 3 * gap) / 4;
-        let buttons = [
-            l10n.t("extend-previous"),
-            l10n.t("extend-next"),
-            if adjusting { l10n.t("extend-save") } else { l10n.t("extend-done") },
-            l10n.t("extend-cancel"),
-        ]
-        .into_iter()
-        .enumerate()
-        .map(|(i, label)| {
-            let mut b = Button::new(label, ButtonKind::Secondary);
-            b.place(Rect::new(t.margin + i as i32 * (w + gap), rect.y, w, t.target), t);
-            b
-        })
-        .collect();
-        Self { buttons, rect, owns: false }
+    pub fn new(t: &Theme, screen: Rect, hand: Side, l10n: L10n, adjusting: bool) -> Self {
+        // Done is under the thumb, with Cancel beside it.
+        let order = match hand {
+            Side::Right => [Extend::PageBack, Extend::PageOn, Extend::Cancel, Extend::Done],
+            Side::Left => [Extend::Done, Extend::Cancel, Extend::PageBack, Extend::PageOn],
+        };
+        let buttons = order.map(|button| {
+            let (icon, key) = match button {
+                Extend::PageBack => (Icon::ChevronLeft, "extend-page-back"),
+                Extend::PageOn => (Icon::ChevronRight, "extend-page-on"),
+                Extend::Cancel => (Icon::Close, "extend-cancel"),
+                Extend::Done => (Icon::Check, if adjusting { "extend-save" } else { "extend-done" }),
+            };
+            NavButton::new(icon, vec![l10n.t(key).into_owned()])
+        });
+        let mut bar = BottomBar::new(buttons, None);
+        bar.place(screen, false, t);
+        Self { bar, order, hint: Toast::working(l10n.t("extend-hint")), hint_at: Rect::default(), owns: false }
     }
-    /// The label of button `index`, for tests.
+    pub fn rect(&self) -> Rect {
+        self.bar.rect()
+    }
+    /// Where a button is, and what it says.
     #[cfg(test)]
-    pub fn label(&self, index: usize) -> &str {
-        &self.buttons[index].label
+    pub fn button(&self, button: Extend) -> (Rect, &str) {
+        let button = &self.bar.buttons[self.order.iter().position(|b| *b == button).unwrap()];
+        (button.rect(), &button.labels[0])
     }
-    pub fn draw(&mut self, cx: &mut DrawCx, page: usize, pages: usize, busy: bool) {
-        cx.fill(self.rect, PAPER);
-        cx.page_ends(self.rect.y);
-        self.buttons[0].enabled = page > 0 && !busy;
-        self.buttons[1].enabled = page + 1 < pages && !busy;
-        // Done/Save waits for the selection's text, which the next step acts on.
-        self.buttons[2].enabled = !busy;
-        for b in &self.buttons {
-            b.draw(cx);
+    /// The bar's buttons, for the test of the room between them.
+    #[cfg(test)]
+    pub fn buttons(&self) -> &[NavButton] {
+        &self.bar.buttons
+    }
+    /// Which buttons there is something for, on `page` of `pages`. Done waits
+    /// for the selection's text, which the next step acts on.
+    pub fn follow(&mut self, page: usize, pages: usize, busy: bool) {
+        for (button, what) in self.bar.buttons.iter_mut().zip(self.order) {
+            button.off = match what {
+                Extend::PageBack => busy || page == 0,
+                Extend::PageOn => busy || page + 1 >= pages,
+                Extend::Cancel => false,
+                Extend::Done => busy,
+            };
         }
     }
-    /// Returns whether the bar owns this touch. Ownership is decided by where
+    /// Where the line that says how goes. It stands on the bar.
+    pub fn hint_rect(&mut self, cx: &mut DrawCx) -> Rect {
+        cx.page_ends(self.bar.rect().y);
+        self.hint_at = self.hint.rect(cx);
+        self.hint_at
+    }
+    pub fn draw(&self, cx: &mut DrawCx) {
+        self.bar.draw(cx);
+        // The app's own message has the same place.
+        if !cx.said {
+            self.hint.draw(cx);
+        }
+    }
+    /// Returns whether the bar, or its line, owns this touch. Ownership is decided by where
     /// the touch starts, so a drag that began on a selection handle (which
     /// takes priority over the buttons under it) is never swallowed on its way
     /// through the strip, and a touch that began on the bar never reaches the
     /// selection.
-    pub fn gesture(&mut self, g: &Gesture, on_handle: bool) -> (bool, Option<usize>) {
+    pub fn gesture(&mut self, g: &Gesture, on_handle: bool) -> (bool, Option<Extend>) {
         if let Gesture::Down(p) = *g {
-            self.owns = self.rect.contains(p) && !on_handle;
+            self.owns = (self.bar.rect().contains(p) || self.hint_at.contains(p)) && !on_handle;
         }
         if !self.owns {
             return (false, None);
@@ -56,7 +89,6 @@ impl ExtendBar {
         if g.ends_touch() {
             self.owns = false;
         }
-        let e = self.buttons.iter_mut().position(|b| b.on_gesture(g));
-        (true, e)
+        (true, self.bar.on_gesture(g).map(|i| self.order[i]))
     }
 }

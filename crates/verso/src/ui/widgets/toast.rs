@@ -168,6 +168,11 @@ impl Toast {
         }
     }
 
+    /// Where it goes on what is drawn so far.
+    pub fn rect(&self, cx: &mut DrawCx) -> Rect {
+        self.place(cx).panel.rect()
+    }
+
     /// Draws the message; returns where it is.
     pub fn draw(&self, cx: &mut DrawCx) -> Rect {
         let t = cx.theme;

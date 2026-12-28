@@ -60,7 +60,7 @@ impl Reader {
         match &found[..] {
             [] => return false,
             [(index, rects)] => {
-                let view = self.notes_view(None, None, cx).over_page(*index, rects.clone());
+                let view = self.notes_view(None, None, cx).over_page(Some(*index), rects.clone());
                 self.overlay = Overlay::Highlights(Box::new(view));
                 cx.redraw();
             }
@@ -169,7 +169,7 @@ impl Reader {
         self.adjust_pending = false;
         self.selection.seed(record.range, record.quotation, page);
         self.selection.extending = true;
-        self.extension = Some(annotations::ExtendBar::new(t, self.screen, self.store.l10n(), true));
+        self.extension = Some(annotations::ExtendBar::new(t, self.screen, self.hand(), self.store.l10n(), true));
         if ask && let Some(context) = self.selection_context() {
             self.selection.page(context, &self.worker);
         }
@@ -214,6 +214,30 @@ impl Reader {
             }
         }
     }
+    /// A button of the bar while the selection is extended or a highlight
+    /// adjusted.
+    pub(super) fn extend_event(&mut self, event: annotations::Extend, cx: &mut EventCx) {
+        use annotations::Extend;
+        match event {
+            Extend::PageBack => self.go(self.target.saturating_sub(1), cx),
+            Extend::PageOn => self.go(self.target + 1, cx),
+            Extend::Done if self.adjusting.is_some() => {
+                self.save_adjustment(cx);
+            }
+            // Back to a plain passage selection, with the usual actions;
+            // their Select more returns here.
+            Extend::Done => {
+                self.selection.extending = false;
+                self.extension = None;
+                self.open_passage_actions(cx);
+            }
+            Extend::Cancel if self.adjusting.is_some() => self.end_adjustment(true),
+            Extend::Cancel => {
+                self.selection.clear();
+                self.extension = None;
+            }
+        }
+    }
     /// Ends the edit without saving (or clears the hide after a save): drops
     /// the selection and bar, and shows the highlight's paint again. Without
     /// `repaint` (close, quit, relayout) the shown page isn't asked for again:
@@ -252,7 +276,7 @@ impl Reader {
         })
     }
     /// Saves the selection as a highlight with the remembered style and
-    /// colour, or with `picked` in the style picker, which is remembered.
+    /// colour, or with those `picked` in its panel, which are remembered.
     pub(super) fn save_highlight(&mut self, picked: Option<crate::annotations::Mark>, cx: &mut EventCx) {
         if !self.annotations.can_save() || self.selection.busy() {
             cx.toast(annotations::not_ready(cx.l10n), None);
@@ -269,7 +293,7 @@ impl Reader {
         if let Some(offset) = new_offset {
             self.annotations.offsets.insert(new_start, offset);
         }
-        if let Some(mark) = picked
+        if let Some(mark) = picked.filter(|mark| *mark != self.store.settings().highlight)
             && let Err(e) = self.store.update_settings(|s| s.highlight = mark)
         {
             log::error!("saving the highlight style: {e:#}");
@@ -281,8 +305,9 @@ impl Reader {
         self.overlay = Overlay::None;
         cx.redraw();
     }
-    /// Opens the note editor for the selection; saving the note saves the
-    /// highlight with it. The selection is cleared: Cancel returns to reading.
+    /// Opens the note editor for the selection, over the page; saving the note
+    /// saves the highlight with it. The selection is cleared: closing it
+    /// returns to reading.
     pub(super) fn note_selection(&mut self, cx: &mut EventCx) {
         if !self.annotations.ready || self.selection.busy() {
             cx.toast(annotations::not_ready(cx.l10n), None);
@@ -294,10 +319,11 @@ impl Reader {
         if let Some(offset) = self.selection.selected.as_ref().and_then(|s| s.offset) {
             self.annotations.offsets.insert(a.range.start.0.clone(), offset);
         }
-        self.open_highlights(None, cx);
-        if let Overlay::Highlights(view) = &mut self.overlay {
-            view.edit_note(annotations::NoteTarget::New(Box::new(a)), &self.annotations, cx.theme);
-        }
+        let rects = self.selected_lines();
+        let mut view = self.notes_view(None, None, cx).over_page(None, rects);
+        view.edit_note(annotations::NoteTarget::New(Box::new(a)), &self.annotations, cx.theme);
+        self.overlay = Overlay::Highlights(Box::new(view));
+        cx.redraw();
     }
     /// Book title and author for an export: library metadata, then the
     /// opened document's, then the file name.
@@ -340,7 +366,7 @@ impl Reader {
                             // The panel was about it: back to reading.
                             self.overlay = Overlay::None;
                         } else {
-                            view.after_remove(i, &self.annotations, numbering, cx.theme);
+                            view.after_remove(i, &self.annotations, numbering);
                         }
                     }
                 }
@@ -371,7 +397,7 @@ impl Reader {
                             let numbering =
                                 notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
                             view.refresh(&self.annotations, numbering);
-                            view.close_note(cx.theme);
+                            view.close_note();
                         }
                         self.close_astray_panel();
                     }),
@@ -380,13 +406,17 @@ impl Reader {
                     cx.toast_error(message);
                 }
             }
+            Event::NoteFull => {
+                let limit = crate::annotations::NOTE_LIMIT;
+                cx.toast(cx.l10n.fmt("notes-limit-note", &[("limit", limit.into())]), None);
+            }
             Event::DeleteNote(i) => match self.annotations.set_note(i, None) {
                 Ok(_) => {
                     if let Overlay::Highlights(view) = &mut self.overlay {
                         let numbering =
                             notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
                         view.refresh(&self.annotations, numbering);
-                        view.close_note(cx.theme);
+                        view.close_note();
                     }
                     self.close_astray_panel();
                 }

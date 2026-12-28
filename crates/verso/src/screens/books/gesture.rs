@@ -385,7 +385,7 @@ impl Books {
             }
         } else if let Some(Overlay::Synopsis(synopsis)) = &mut self.overlay {
             let (before, page) = (synopsis.visual_state(), synopsis.text.pager.page);
-            if synopsis.on_gesture(&g).is_some() {
+            if synopsis.on_gesture(&g) {
                 self.overlay = None;
                 cx.redraw();
             } else if synopsis.text.pager.page != page {

@@ -238,14 +238,42 @@ class Screen:
         """The battery in the Reader Menu's status bar."""
         return self.tap(self.w - self.mm(8.0), self.mm(4.0) / 2)
 
-    def passage_highlight(self, top, bottom, hold=False):
-        """The passage bar's Highlight cell for a selection spanning `top` to
-        `bottom`: the bar sits below it, or above when it doesn't fit.
-        `hold` long-presses it, which opens the style picker."""
-        h, clearance = self.mm(11.5), self.mm(4.5)
-        y = bottom + clearance if bottom + clearance + h <= self.h - self.mm(5) else top - clearance - h
-        width = min(self.w - 2 * self.mm(5), self.mm(115))
-        return (self.long_press if hold else self.tap)(self.mm(5) + width / 14, y + h / 2)
+    def passage_tile(self, name, top, bottom, side='right', colors=False, line=74):
+        """A tile of the panel for the selected text: 'dictionary',
+        'wikipedia', 'translate', 'note', 'search', 'more', 'highlight',
+        'underline', 'strike', or a colour (0 to 4) on colour screens.
+        `top` and `bottom` are the middles of the first and the last line
+        selected, `line` pixels apart: the panel is under the line after
+        them, or above the one before when it doesn't fit there."""
+        gap, pad, width = self.mm(1.0), self.mm(2.2), self.mm(52.5)
+        heights = [self.mm(12.45)] * 3
+        if colors:
+            heights.insert(2, self.mm(9.0))
+        h = 2 * pad + sum(heights) + (len(heights) - 1) * gap
+        y = bottom + 1.5 * line
+        if y + h > self.h - pad:
+            y = top - 1.5 * line - h
+        if y < pad:
+            y = self.h - pad - h
+        names = ['dictionary', 'wikipedia', 'translate', 'note', 'search', 'more', 'highlight', 'underline', 'strike']
+        row, index, count = (2, name, 5) if isinstance(name, int) else (*divmod(names.index(name), 3), 3)
+        if colors and not isinstance(name, int) and row == 2:
+            row = 3
+        y += pad + sum(heights[:row]) + row * gap + heights[row] / 2
+        left = 0 if side == 'left' else self.w - width
+        tile = (width - 2 * pad - (count - 1) * gap) / count
+        return self.tap(left + pad + index * (tile + gap) + tile / 2, y)
+
+    def extend_bar(self, name, side='right'):
+        """A button of the bar of Select more: 'back', 'on', 'cancel' or
+        'done'."""
+        names = ['back', 'on', 'cancel', 'done'] if side == 'right' else ['done', 'cancel', 'back', 'on']
+        return self.tap(*nav_button_center(self.size, self.dpi, names.index(name)))
+
+    def delete_note(self, side='right'):
+        """Delete note, beside the field a saved note is changed in."""
+        x = self.mm(2.2 + 8.3)
+        return self.tap(x if side == 'left' else self.w - x, self.h - self.mm(51))
 
     def book_bar(self, index, count=4):
         """Button `index` of the bottom bar on Contents, Notes and Search:

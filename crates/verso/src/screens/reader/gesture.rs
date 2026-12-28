@@ -33,41 +33,21 @@ impl Reader {
             return action;
         }
         if self.selection.extending {
+            // Where the finger is on the page, which may be drawn higher.
+            let on_page = g.moved(0, self.held_lift);
             if let Some(bar) = &mut self.extension {
-                let on_handle = matches!(g, Gesture::Down(p) if self.selection.on_handle(p, cx.theme, &[]));
+                let on_handle = matches!(on_page, Gesture::Down(p) if self.selection.on_handle(p, cx.theme, &[]));
                 let (owned, event) = bar.gesture(&g, on_handle);
+                if let Some(event) = event {
+                    self.extend_event(event, cx);
+                }
                 if owned {
-                    if let Some(e) = event {
-                        match e {
-                            0 => self.go(self.target.saturating_sub(1), cx),
-                            1 => self.go(self.target + 1, cx),
-                            2 => {
-                                if self.adjusting.is_some() {
-                                    self.save_adjustment(cx);
-                                } else {
-                                    // Back to a plain passage selection, with the
-                                    // usual actions; their Extend returns here.
-                                    self.selection.extending = false;
-                                    self.extension = None;
-                                    self.open_passage_actions(cx);
-                                }
-                            }
-                            _ => {
-                                if self.adjusting.is_some() {
-                                    self.end_adjustment(true);
-                                } else {
-                                    self.selection.clear();
-                                    self.extension = None;
-                                }
-                            }
-                        }
-                    }
                     cx.redraw();
                     return Action::None;
                 }
             }
             if let Some(context) = self.selection_context() {
-                self.selection.on_gesture(g, context, &self.worker, cx);
+                self.selection.on_gesture(on_page, context, &self.worker, cx);
                 self.selection_released(cx);
             }
             return Action::None;
@@ -221,10 +201,9 @@ impl Reader {
             cx.redraw();
             return Action::None;
         }
-        // A selection handle beside the dictionary card or the passage bar:
-        // the overlay closes and the drag adjusts the selection, which
-        // reopens the card for a single word or the bar for a passage on
-        // release.
+        // A selection handle beside the lookup or the passage's panel: the
+        // overlay closes and the drag adjusts the selection, which opens the
+        // lookup for a single word or the panel for a passage on release.
         if matches!((&self.overlay, g), (Overlay::None, Gesture::Down(_))) {
             self.held_lift = 0;
         }
@@ -234,7 +213,7 @@ impl Reader {
                 let covered = |p| lookup.covers().iter().any(|cover| cover.contains(p));
                 lookup.allows_handles() && matches!(g, Gesture::Down(p) if !covered(p))
             }
-            Overlay::SelectionActions(bar) => matches!(g, Gesture::Down(p) if !bar.bounds(cx.theme).contains(p)),
+            Overlay::SelectionActions(panel) => matches!(g, Gesture::Down(p) if !panel.rect().contains(p)),
             _ => false,
         };
         // Where the finger is on the page, which may be drawn higher.
@@ -304,11 +283,6 @@ impl Reader {
                         }
                         return Action::None;
                     }
-                    if let LookupEvent::PickStyle = event {
-                        let color = self.store.color_mode() == crate::gfx::ColorMode::Color32;
-                        lookup.pick_style(cx.theme, self.store.settings().highlight, color);
-                        return Action::None;
-                    }
                     if let LookupEvent::Manage(set) = &event {
                         return Action::OpenSettings(Some(crate::screens::settings::dictionaries_of(set.as_deref())));
                     }
@@ -318,14 +292,9 @@ impl Reader {
                     match event {
                         // Each opens its own screen or closes the card on success.
                         LookupEvent::Highlight => self.save_highlight(None, cx),
-                        LookupEvent::HighlightAs(mark) => self.save_highlight(Some(mark), cx),
                         LookupEvent::Note => self.note_selection(cx),
                         LookupEvent::Search(query) => self.open_search(Some(&query), cx),
-                        LookupEvent::Extend => {
-                            self.selection.extend();
-                            self.extension = Some(annotations::ExtendBar::new(cx.theme, self.screen, cx.l10n, false));
-                            self.overlay = Overlay::None;
-                        }
+                        LookupEvent::Extend => self.select_more(cx),
                         LookupEvent::Install(module) => {
                             self.overlay = Overlay::Install(Box::new(ModuleSheet::new(module, false, None, cx.l10n)));
                             self.selection.clear();
@@ -349,18 +318,9 @@ impl Reader {
                     cx.redraw();
                 }
                 match event {
-                    Some(SelectionAction::Highlight) => self.save_highlight(None, cx),
-                    Some(SelectionAction::PickStyle) => {
-                        let color = self.store.color_mode() == crate::gfx::ColorMode::Color32;
-                        actions.pick_style(cx.theme, self.store.settings().highlight, color);
-                    }
-                    Some(SelectionAction::HighlightAs(mark)) => self.save_highlight(Some(mark), cx),
+                    Some(SelectionAction::Highlight(mark)) => self.save_highlight(Some(mark), cx),
                     Some(SelectionAction::Note) => self.note_selection(cx),
-                    Some(SelectionAction::Extend) => {
-                        self.selection.extend();
-                        self.extension = Some(annotations::ExtendBar::new(cx.theme, self.screen, cx.l10n, false));
-                        self.overlay = Overlay::None;
-                    }
+                    Some(SelectionAction::Extend) => self.select_more(cx),
                     Some(
                         action
                         @ (SelectionAction::Dictionary | SelectionAction::Wikipedia | SelectionAction::Translate),

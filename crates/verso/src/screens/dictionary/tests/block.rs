@@ -3,10 +3,9 @@
 //! after a miss, and when the arrows show.
 
 use super::*;
-use crate::annotations::{Color, Mark};
 
 /// Lines 4 mm high, one every 6 mm, on a page `screen` large.
-fn lined_page(t: &Theme, screen: Rect) -> (Vec<Rect>, PageLines) {
+pub(super) fn lined_page(t: &Theme, screen: Rect) -> (Vec<Rect>, Rc<PageLines>) {
     let mut pixels = vec![0xff; (screen.w * screen.h) as usize];
     let lines: Vec<Rect> = (1..screen.h / t.mm(6.0))
         .map(|i| Rect::new(t.mm(8.0), i * t.mm(6.0), screen.w - t.mm(16.0), t.mm(4.0)))
@@ -15,7 +14,7 @@ fn lined_page(t: &Theme, screen: Rect) -> (Vec<Rect>, PageLines) {
         let row = (y * screen.w) as usize;
         pixels[row + t.mm(8.0) as usize..row + (screen.w - t.mm(8.0)) as usize].fill(0);
     }
-    (lines, PageLines::read(&pixels, screen.w as usize, 1, 0..screen.w))
+    (lines, PageLines::read(&pixels, screen.w as usize, 1, 0..screen.w).into())
 }
 
 #[test]
@@ -150,7 +149,7 @@ fn the_short_line_changes_the_height_which_wikipedia_keeps_to_itself() {
 }
 
 #[test]
-fn the_tiles_act_on_the_selection_and_holding_highlight_picks_a_style() {
+fn the_tiles_act_on_the_selection() {
     let (root, store) = fixture();
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
     let worker = Rc::new(Worker::new(store, Waker::new(|| {})));
@@ -162,21 +161,6 @@ fn the_tiles_act_on_the_selection_and_holding_highlight_picks_a_style() {
         [Some(LookupEvent::Highlight), Some(LookupEvent::Note), Some(LookupEvent::Search(q)), Some(LookupEvent::Extend)]
             if q == "boxes"
     ));
-    let held = cx(&t, screen, |cx| {
-        [Gesture::Down(tiles[0]), Gesture::LongPress(tiles[0]), Gesture::End(tiles[0])]
-            .map(|g| lookup.on_gesture(&g, cx))
-    });
-    assert!(matches!(held, [None, Some(LookupEvent::PickStyle), None]));
-    // The styles take the foot's place: a tap beside them puts it back.
-    lookup.pick_style(&t, Mark::default(), true);
-    assert!(lookup.field_rect.contains_rect(&lookup.style_picker.as_ref().unwrap().rect()));
-    let away = lookup.heading.center();
-    assert!(tap(&mut lookup, away, &t, screen).is_none() && lookup.style_picker.is_none());
-    lookup.pick_style(&t, Mark::default(), true);
-    let pink = lookup.style_picker.as_ref().unwrap().color_rect(Color::Pink).unwrap().center();
-    let saved = tap(&mut lookup, pink, &t, screen);
-    assert!(matches!(saved, Some(LookupEvent::HighlightAs(m)) if m.color == Color::Pink));
-    assert!(lookup.style_picker.is_none());
     // A tap on the page, or Close, closes the lookup.
     for p in [Point::new(600, 100), lookup.bar.button_rect(3).center()] {
         assert!(matches!(tap(&mut lookup, p, &t, screen), Some(LookupEvent::Close)));

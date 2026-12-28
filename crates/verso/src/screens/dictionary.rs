@@ -10,8 +10,7 @@
 //! they open, `lookups.rs` asking, the chain of words and choosing, `input.rs`
 //! touches and keys, and `draw.rs` drawing. `tabs.rs` holds the online tabs
 //! (`wikipedia.rs` and `translate.rs`), `text_size.rs` the text's
-//! size, `passage_bar.rs` the bar beside a passage and `style_picker.rs`
-//! the highlight style picker that holding Highlight opens.
+//! size, and `passage_panel.rs` the panel for a selected passage.
 mod choices;
 mod content;
 mod draw;
@@ -19,9 +18,8 @@ mod foot;
 mod input;
 mod lines;
 mod lookups;
-mod passage_bar;
+mod passage_panel;
 mod placing;
-mod style_picker;
 mod tabs;
 mod text_size;
 mod translate;
@@ -29,9 +27,9 @@ mod wikipedia;
 
 pub use content::LookupEvent;
 pub(crate) use content::styled_blocks;
+pub use foot::{Foot, FootEvent, Turns};
 pub use lines::PageLines;
-pub use passage_bar::{SelectionAction, SelectionActions};
-pub use style_picker::style_icon;
+pub use passage_panel::{Passage, SelectionAction, SelectionActions, style_icon};
 pub use tabs::{Languages, Tab, Tabs};
 pub use text_size::TextSize;
 
@@ -58,15 +56,14 @@ use crate::{
         widget::{DrawCx, Press, PressEvent},
         widgets::{
             BottomBar, Keyboard, List, ListEvent, NavButton, Pager, Row, SearchField, SearchFieldEvent, Tile,
-            side_panel::{From, Side, SidePanel},
+            side_panel::Side,
         },
     },
 };
 use choices::{Choice, Choices, Chosen};
 use content::{Choosing, Snapshot, Visit, WordPress, one_line};
-use foot::{Act, Chip, Foot, FootEvent, Turns};
+use foot::{Act, Chip};
 use std::rc::Rc;
-use style_picker::{Picked, StylePicker};
 use tabs::{Replies, too_long};
 use verso_update::check::Module;
 use wikipedia::Wikipedia;
@@ -84,7 +81,7 @@ pub struct Lookup {
     hand: Side,
     /// The selection's lines on the book page, which the block keeps clear.
     word: Vec<Rect>,
-    lines: PageLines,
+    lines: Rc<PageLines>,
     /// Pulled up to its full height, as the last lookup was left.
     tall: bool,
     /// The same for Wikipedia, which opens tall by itself: only while the
@@ -159,8 +156,6 @@ pub struct Lookup {
     /// one's place.
     tools: [Tile; 4],
     back: Tile,
-    /// Over the foot after a long-press on Highlight.
-    style_picker: Option<StylePicker>,
     /// The size of definitions, articles and translations.
     text_size: TextSize,
     returning: bool,
@@ -196,7 +191,7 @@ pub struct Place {
     pub hand: Side,
     /// The selection's lines on the page. Empty when they aren't known.
     pub word: Vec<Rect>,
-    pub lines: PageLines,
+    pub lines: Rc<PageLines>,
 }
 
 impl Lookup {
@@ -276,7 +271,6 @@ impl Lookup {
                 tile(Icon::Extend, "lookup-action-select-more"),
             ],
             back: Tile::new(Icon::ArrowLeft, ""),
-            style_picker: None,
             text_size: TextSize { fixed: None, automatic: 9 },
             returning: false,
             catalog: Vec::new(),
@@ -373,12 +367,6 @@ impl Lookup {
     /// only for the book's own word, not while choosing or typing.
     pub fn allows_handles(&self) -> bool {
         self.choices.is_none() && !self.keyboard.visible && self.history.is_empty()
-    }
-    /// Shows the style picker over the foot, `mark` selected; `color`
-    /// screens also pick a colour.
-    pub fn pick_style(&mut self, t: &Theme, mark: crate::annotations::Mark, color: bool) {
-        self.style_picker = Some(StylePicker::new(mark, color));
-        self.place(t);
     }
     fn landscape(&self) -> bool {
         self.screen.w > self.screen.h

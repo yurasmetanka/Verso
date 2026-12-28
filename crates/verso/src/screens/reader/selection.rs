@@ -9,6 +9,9 @@ use crate::platform::RefreshMode;
 use crate::screens::EventCx;
 use crate::ui::{gesture::Gesture, theme::BAR, widget::DrawCx};
 
+/// How far from a handle's dot a touch still takes it.
+pub(super) const HANDLE_REACH_MM: f32 = 4.0;
+
 /// A selection's range, text and anchor from before `fit` changed them.
 struct Fitted {
     range: TextRange,
@@ -62,6 +65,18 @@ impl SelectionState {
         self.selected.is_some() || self.busy() || self.dragging
     }
 
+    /// The end a bar at the bottom must leave in view, as its line and where
+    /// along that its handle is: the last one on the page.
+    pub fn low_end(&self) -> Option<(Rect, i32)> {
+        let selection = self.selected.as_ref()?;
+        let [start, end] = self.handles(0, &[])?.map(|(dot, _)| dot);
+        match () {
+            _ if selection.end_visible => Some((*selection.rects.last()?, end.x)),
+            _ if selection.start_visible => Some((*selection.rects.first()?, start.x)),
+            _ => None,
+        }
+    }
+
     /// The current touch is the selection's, as one that dismissed it is.
     pub fn owns_touch(&self) -> bool {
         self.captured
@@ -85,8 +100,9 @@ impl SelectionState {
     /// Whether a touch at `p` would grab one of the selection's handles.
     /// `cover` is an overlay over the page: see `handles`.
     pub fn on_handle(&self, p: Point, theme: &crate::ui::theme::Theme, cover: &[Rect]) -> bool {
-        self.handles(theme.mm(1.2).max(2), cover)
-            .is_some_and(|handles| handles.iter().any(|(center, _)| center.distance(p) <= theme.mm(4.0) as f32))
+        self.handles(theme.mm(1.2).max(2), cover).is_some_and(|handles| {
+            handles.iter().any(|(center, _)| center.distance(p) <= theme.mm(HANDLE_REACH_MM) as f32)
+        })
     }
 
     fn finish(&mut self, context: SelectionRequest, worker: &Worker) {
@@ -209,17 +225,27 @@ impl SelectionState {
         ])
     }
 
-    /// `quiet`: gray, as the word looked up shows. Not while it is dragged,
-    /// which only has black and white.
-    pub fn draw(&self, cx: &mut DrawCx, cover: &[Rect], quiet: bool) {
+    pub fn draw(&self, cx: &mut DrawCx, cover: &[Rect]) {
+        self.shade(cx);
+        self.draw_handles(cx, cover, 0);
+    }
+
+    /// Gray, the words as they are; inverted while it is dragged, which only
+    /// has black and white.
+    pub fn shade(&self, cx: &mut DrawCx) {
         let Some(selection) = &self.selected else { return };
         for rect in &selection.rects {
-            if quiet && !self.dragging {
-                cx.canvas.shade_rect(*rect, BAR);
-            } else {
+            if self.dragging {
                 cx.canvas.invert_rect(*rect);
+            } else {
+                cx.canvas.shade_rect(*rect, BAR);
             }
         }
+    }
+
+    /// The handles, on a page that is already moved up by `lift`.
+    pub fn draw_handles(&self, cx: &mut DrawCx, cover: &[Rect], lift: i32) {
+        let Some(selection) = &self.selected else { return };
         let radius = cx.theme.mm(1.2).max(2);
         if let Some(handles) = self.handles(radius, cover) {
             // Down to the edge of the line it holds.
@@ -228,6 +254,7 @@ impl SelectionState {
                 if center.x < 0 {
                     continue;
                 }
+                let (center, edge) = (Point::new(center.x, center.y - lift), edge - lift);
                 cx.fill(Rect::new(center.x - 1, edge.min(center.y), 3, (center.y - edge).abs()), 0);
                 cx.canvas.fill_circle(center.x as f32, center.y as f32, radius as f32, 0);
             }
@@ -276,7 +303,7 @@ impl SelectionState {
                     handles
                         .into_iter()
                         .enumerate()
-                        .filter(|(_, (center, _))| center.distance(p) <= cx.theme.mm(4.0) as f32)
+                        .filter(|(_, (center, _))| center.distance(p) <= cx.theme.mm(HANDLE_REACH_MM) as f32)
                         .min_by(|(_, (a, _)), (_, (b, _))| a.distance(p).total_cmp(&b.distance(p)))
                 });
                 if let Some((index, (_, target))) = handle {
@@ -615,11 +642,11 @@ mod tests {
             let (word, _) = next(commands);
             state.receive(word, Ok(Some(selected("word"))), Some(CONTEXT), worker, cx);
             let mut hints = Vec::new();
-            state.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, cx.theme, &mut hints), &[], false);
+            state.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, cx.theme, &mut hints), &[]);
             assert!(hints.iter().any(|h| h.mode == RefreshMode::Fast), "dragging should hint Fast refresh");
             state.on_gesture(Gesture::End(Point::new(120, 110)), CONTEXT, worker, cx);
             hints.clear();
-            state.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, cx.theme, &mut hints), &[], false);
+            state.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, cx.theme, &mut hints), &[]);
             assert!(hints.is_empty(), "releasing should stop hinting Fast refresh");
         });
     }

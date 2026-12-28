@@ -19,6 +19,7 @@ pub mod gallery;
 pub mod koreader_import;
 pub mod light_columns;
 pub mod nav;
+pub mod page_block;
 pub mod paged_text;
 pub mod progress;
 pub mod prompts;
