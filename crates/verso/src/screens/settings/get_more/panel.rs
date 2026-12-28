@@ -190,7 +190,8 @@ impl Page for PackPanel {
         match id {
             "get" | "update" | "again" => self.downloads.install(&self.id, cx.battery, &self.env.waker),
             "stop" => self.downloads.cancel(&self.id),
-            "remove" => self.downloads.remove(&self.id, &self.env.waker),
+            // Refused only for a job since the last news, which the row shows.
+            "remove" => _ = self.downloads.remove(&self.id, &self.env.waker),
             "dictionaries" => {
                 self.lead();
                 return Action::None;

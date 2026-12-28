@@ -3,9 +3,11 @@
 //! said. A page and the panel over it share one shelf.
 //!
 //! An edit shows at once and goes to the worker, which works through them in
-//! order; its reply to the newest one replaces what shows. While a dictionary
-//! is being deleted nothing else can be changed: a newer request would take
-//! the place of the delete's reply and lose its failure.
+//! order; its reply to the newest one replaces what shows. While the worker
+//! deletes a dictionary nothing else can be changed: a newer request would take
+//! the place of the delete's reply and lose its failure. One from Get more is
+//! removed by the downloads instead, after what they do now, which can take
+//! minutes: only that dictionary can't be changed meanwhile.
 
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -72,17 +74,16 @@ impl Item {
     }
 }
 
-/// A dictionary on its way out.
+/// A dictionary whose files the worker deletes; `request` answers.
 struct Deleting {
     dictionary: String,
-    how: Removal,
+    request: u64,
 }
 
-enum Removal {
-    /// The worker deletes its files; this request answers.
-    Files(u64),
-    /// Its pack is removed, as in Get more.
-    Pack(String),
+/// A pack the downloads remove, as in Get more.
+struct Removing {
+    pack: String,
+    name: String,
 }
 
 pub(super) type Shared = Rc<RefCell<Shelf>>;
@@ -110,6 +111,9 @@ pub(super) struct Shelf {
     pending: bool,
     pub(super) loaded: bool,
     deleting: Option<Deleting>,
+    removing: Vec<Removing>,
+    /// The dictionaries deleted since the page opened.
+    deleted: Vec<String>,
     /// What was done and what failed, to say in toasts: from a reply taken
     /// before there was one.
     say: Vec<Result<String, String>>,
@@ -136,6 +140,8 @@ impl Shelf {
             pending: false,
             loaded: false,
             deleting: None,
+            removing: Vec::new(),
+            deleted: Vec::new(),
             say: Vec::new(),
         };
         this.catalog(false);
@@ -200,8 +206,12 @@ impl Shelf {
 
     /// The pack a dictionary came from, as `installed.json` recorded it.
     pub(super) fn pack(&self, d: &Dictionary) -> Option<&Pack> {
+        self.packs.pack(self.pack_id(d)?)
+    }
+
+    fn pack_id<'a>(&self, d: &'a Dictionary) -> Option<&'a str> {
         self.source(d).filter(|source| source.downloads)?;
-        self.packs.pack(d.path.parent()?.file_name()?.to_str()?)
+        d.path.parent()?.file_name()?.to_str()
     }
 
     pub(super) fn is_downloaded(&self, d: &Dictionary) -> bool {
@@ -214,27 +224,77 @@ impl Shelf {
         self.source(d).is_some_and(|source| source.native) || self.pack(d).is_some()
     }
 
-    /// Whether something is being deleted, which nothing may interrupt.
-    pub(super) fn is_deleting(&self) -> bool {
+    /// Whether the downloads have something to do for it, such as an update:
+    /// it can't be deleted until that is done or stopped.
+    pub(super) fn is_downloading(&self, d: &Dictionary) -> bool {
+        self.pack(d).is_some_and(|pack| self.env.store.dictionary_downloads().status().has_job(&pack.id))
+    }
+
+    /// Whether the worker is deleting files, which nothing may interrupt.
+    pub(super) fn is_locked(&self) -> bool {
         self.deleting.is_some()
     }
 
+    /// Whether this one is being deleted, or waits for it.
+    pub(super) fn deletes(&self, item: &Item) -> bool {
+        let Item::Found(d) = item else { return false };
+        self.deleting.as_ref().is_some_and(|deleting| deleting.dictionary == d.id)
+            || self.pack_id(d).is_some_and(|id| self.removing.iter().any(|removing| removing.pack == id))
+    }
+
+    pub(super) fn can_change(&self, item: &Item) -> bool {
+        !self.is_locked() && !self.deletes(item)
+    }
+
+    /// Whether `id` was deleted, so that it is gone is no news.
+    pub(super) fn has_deleted(&self, id: &str) -> bool {
+        self.deleted.iter().any(|deleted| deleted == id)
+    }
+
+    /// Whether the page can be rebuilt: it would lose how a delete went that
+    /// runs or just ended, but finds one that waits again (`find_removals`).
+    pub(super) fn can_turn(&self) -> bool {
+        if self.is_locked() {
+            return false;
+        }
+        if self.removing.is_empty() {
+            return true;
+        }
+        let status = self.env.store.dictionary_downloads().status();
+        self.removing.iter().all(|removing| status.waits_for_removal(&removing.pack))
+    }
+
     pub(super) fn delete(&mut self, d: &Dictionary) {
-        if self.is_deleting() {
+        if self.is_locked() {
             return;
         }
-        let how = match self.pack(d).map(|pack| pack.id.clone()) {
-            Some(pack) => {
-                self.env.store.dictionary_downloads().remove(&pack, &self.env.waker);
-                Removal::Pack(pack)
+        if let Some(pack) = self.pack(d) {
+            let removing = Removing { pack: pack.id.clone(), name: pack.name.clone() };
+            if self.env.store.dictionary_downloads().remove(&removing.pack, &self.env.waker) {
+                self.removing.push(removing);
             }
-            None => {
-                let set = self.set.clone();
-                self.ask(|worker| worker.delete(&set, &d.id));
-                Removal::Files(self.request)
-            }
-        };
-        self.deleting = Some(Deleting { dictionary: d.id.clone(), how });
+            return;
+        }
+        let set = self.set.clone();
+        self.ask(|worker| worker.delete(&set, &d.id));
+        self.deleting = Some(Deleting { dictionary: d.id.clone(), request: self.request });
+    }
+
+    /// Follows the removals asked for before this page was built, or in Get
+    /// more.
+    pub(super) fn find_removals(&mut self) {
+        if self.worker.is_none() {
+            return;
+        }
+        let status = self.env.store.dictionary_downloads().status();
+        let mut new = status.removals().filter(|id| !self.removing.iter().any(|r| r.pack == *id)).peekable();
+        if new.peek().is_none() {
+            return;
+        }
+        let installed = Installed::read(&Folder::new(self.env.store.dictionary_downloads_dir()));
+        let found = new.filter_map(|id| installed.pack(id));
+        let found: Vec<_> = found.map(|pack| Removing { pack: pack.id.clone(), name: pack.name.clone() }).collect();
+        self.removing.extend(found);
     }
 
     /// Reads a dictionary again after it failed.
@@ -246,7 +306,7 @@ impl Shelf {
     /// Applies an edit here first, so the page answers each tap at once, then
     /// saves it through the worker. False, with a toast, for one that can't be.
     pub(super) fn edit(&mut self, edit: Edit, cx: &mut EventCx) -> bool {
-        if !self.loaded || self.is_deleting() {
+        if !self.loaded || self.is_locked() {
             return false;
         }
         let mut preferences = Preferences { sets: self.sets.clone() };
@@ -310,6 +370,8 @@ impl Shelf {
         self.loaded = true;
         self.sets = reply.sets;
         self.unprepared = reply.unprepared;
+        let going = self.items.iter().filter(|item| self.deletes(item)).map(|item| item.id().to_owned());
+        let going: Vec<_> = going.collect();
         // The worker applied the set to the found dictionaries; missing ones
         // take their saved place and state.
         self.items = reply.dictionaries.into_iter().map(Item::Found).collect();
@@ -327,9 +389,8 @@ impl Shelf {
         self.offer =
             wants_russian_forms(&self.sets, &self.word_forms).then(|| store.updates().offer(RUSSIAN_FORMS)).flatten();
         // The delete's reply, or a newer one: the worker answers in order.
-        if matches!(&self.deleting, Some(Deleting { how: Removal::Files(request), .. }) if reply.id >= *request) {
-            self.deleting = None;
-        }
+        self.deleting.take_if(|deleting| reply.id >= deleting.request);
+        self.deleted.extend(going.into_iter().filter(|id| !self.items.iter().any(|item| item.id() == id)));
         let l10n = store.l10n();
         self.say.extend(reply.change_error.map(Err));
         self.say.extend(
@@ -339,12 +400,12 @@ impl Shelf {
         );
     }
 
-    /// The worker's news, and Get more's about a pack being removed.
+    /// The worker's news, and the downloads' about packs being removed.
     pub(super) fn on_background(&mut self, cx: &mut EventCx) {
         if let Some(reply) = self.worker.as_ref().and_then(Worker::receive) {
             self.take(reply);
         }
-        self.follow_pack(cx);
+        self.follow_removals(cx);
         for text in std::mem::take(&mut self.say) {
             match text {
                 Ok(done) => cx.toast(done, None),
@@ -353,24 +414,38 @@ impl Shelf {
         }
     }
 
-    fn follow_pack(&mut self, cx: &EventCx) {
-        let Some(Deleting { how: Removal::Pack(pack), .. }) = &self.deleting else { return };
-        let status = self.env.store.dictionary_downloads().status();
-        let queued = status.queued.iter().any(|job| job.pack() == Some(pack));
-        if queued || status.working.as_ref().is_some_and(|(id, _)| id == pack) {
+    /// Says how the removals that ended went. One that was stopped in Get more
+    /// is no news.
+    fn follow_removals(&mut self, cx: &EventCx) {
+        // Asking for the list now would lose the reply to an edit or a delete.
+        if self.removing.is_empty() || self.pending {
             return;
         }
-        if let Some((_, error)) = status.failed.iter().find(|(id, _)| id == pack) {
-            self.say.push(Err(install_error_plain(error, cx.l10n)));
-        } else if let Some(pack) = self.packs.pack(pack) {
-            self.say.push(Ok(cx.l10n.fmt("get-dicts-toast-removed", &[("name", pack.name.as_str().into())])));
+        let downloads = self.env.store.dictionary_downloads();
+        let status = downloads.status();
+        let (still, ended): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut self.removing).into_iter().partition(|r| status.removals().any(|id| id == r.pack));
+        self.removing = still;
+        for Removing { pack, name } in &ended {
+            if let Some((_, error)) = status.failed.iter().find(|(id, _)| id == pack) {
+                self.say.push(Err(install_error_plain(error, cx.l10n)));
+            } else if !downloads.is_installed(pack) {
+                self.say.push(Ok(cx.l10n.fmt("get-dicts-toast-removed", &[("name", name.as_str().into())])));
+                self.take_out(pack);
+            }
         }
-        self.deleting = None;
-        self.catalog(false);
+        if !ended.is_empty() {
+            self.catalog(false);
+        }
     }
 
-    pub(super) fn deletes(&self, id: &str) -> bool {
-        self.deleting.as_ref().is_some_and(|deleting| deleting.dictionary == id)
+    /// Takes the dictionaries of a removed pack out of the list, before the
+    /// worker's answer.
+    fn take_out(&mut self, pack: &str) {
+        let of_pack = |item: &Item| matches!(item, Item::Found(d) if self.pack_id(d) == Some(pack));
+        let (gone, rest) = self.items.iter().cloned().partition::<Vec<_>, _>(of_pack);
+        self.items = rest;
+        self.deleted.extend(gone.iter().map(|item| item.id().to_owned()));
     }
 
     /// The app exits next and the worker with it, so an edit still queued

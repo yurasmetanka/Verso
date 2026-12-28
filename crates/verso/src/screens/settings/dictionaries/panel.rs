@@ -22,15 +22,13 @@ pub(in crate::screens::settings) struct DictionaryPanel {
     shelf: Shared,
     dictionary: String,
     over: Overlay,
-    /// It is being deleted from here, so going is no news.
-    deleting: bool,
     next: Option<Next>,
 }
 
 impl DictionaryPanel {
     pub(super) fn new(env: Env, shelf: Shared, dictionary: &str) -> Self {
         let dictionary = dictionary.to_owned();
-        Self { env, shelf, dictionary, over: Overlay::default(), deleting: false, next: None }
+        Self { env, shelf, dictionary, over: Overlay::default(), next: None }
     }
 
     /// The panel of `dictionary` in `set`, with nothing under it to share.
@@ -94,13 +92,12 @@ impl DictionaryPanel {
     /// Closes once its dictionary is gone.
     fn follow(&mut self, cx: &mut EventCx) {
         let shelf = self.shelf.borrow();
-        if !shelf.is_deleting() && shelf.loaded && shelf.item(&self.dictionary).is_none() {
-            if !self.deleting {
+        if !shelf.is_locked() && shelf.loaded && shelf.item(&self.dictionary).is_none() {
+            if !shelf.has_deleted(&self.dictionary) {
                 cx.toast(cx.l10n.t("dicts-unavailable"), None);
             }
             self.next = Some(Next::Back);
         }
-        self.deleting &= shelf.is_deleting() || shelf.is_pending();
     }
 }
 
@@ -134,7 +131,7 @@ impl Page for DictionaryPanel {
         let Some(item) = shelf.item(&self.dictionary) else {
             return vec![Section::new(vec![Row::text("checking", l10n.t("dicts-note-checking"))])];
         };
-        let still = !shelf.is_deleting();
+        let still = shelf.can_change(item);
         let on = item.is_on();
         let mut rows = Vec::new();
         let switch = Row::switch("on", l10n.t(if on { "switch-on" } else { "switch-off" }), on).enabled(still);
@@ -157,8 +154,8 @@ impl Page for DictionaryPanel {
         rows.push(button("details", "dicts-details", Icon::Info));
         match item {
             Item::Found(d) if shelf.can_delete(d) => {
-                let name = if shelf.deletes(&d.id) { "dicts-deleting" } else { "dicts-delete" };
-                rows.push(button("delete", name, Icon::Trash));
+                let name = if shelf.deletes(item) { "dicts-deleting" } else { "dicts-delete" };
+                rows.push(button("delete", name, Icon::Trash).enabled(still && !shelf.is_downloading(d)));
             }
             Item::Found(_) => {}
             Item::Missing { .. } => rows.push(button("forget", "dicts-forget-it", Icon::Trash)),
@@ -211,7 +208,6 @@ impl Page for DictionaryPanel {
         let mut shelf = self.shelf.borrow_mut();
         if let (Answer::Yes, Some(Item::Found(d))) = (answer, shelf.item(&self.dictionary).cloned()) {
             shelf.delete(&d);
-            self.deleting = true;
         }
     }
 
@@ -228,9 +224,7 @@ impl Page for DictionaryPanel {
         self.shelf.borrow().is_pending()
     }
 
-    /// Something being deleted holds the turn: a rebuilt page would lose how
-    /// it went.
     fn can_auto_turn(&self) -> bool {
-        !self.shelf.borrow().is_deleting()
+        self.shelf.borrow().can_turn()
     }
 }

@@ -1607,7 +1607,10 @@ dictionaries straight from Verso or add your own **StarDict** files.
   downloaded again. One that you uploaded or copied into
   `/mnt/us/verso/data/dictionaries/` can't be brought back. A dictionary in
   KOReader's folder or another folder you added can only be turned off in
-  Verso.
+  Verso. If other dictionaries are downloading, deleting one from **Get more**
+  waits until they are done. Its row says **Deleting…** until then, and you can
+  still change the others. **Delete** is gray while that dictionary itself is
+  being updated.
 
 If you exit Verso while a pack is still installing or being removed, Verso
 may stay open and show *"Still saving dictionary settings. Try again in a
