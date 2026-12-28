@@ -2,11 +2,12 @@
 //! links from elsewhere, the rebuild after a turn, and the fit of every page
 //! and panel on every screen in every language. What a panel saves is in
 //! `tests/panels.rs`, search in `tests/search.rs`, both hands in
-//! `tests/hands.rs`.
+//! `tests/hands.rs`, and typing a value in `tests/typing.rs`.
 mod hands;
 mod panels;
 mod redraw;
 mod search;
+mod typing;
 
 use std::path::PathBuf;
 use std::sync::Arc;

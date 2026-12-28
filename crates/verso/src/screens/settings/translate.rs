@@ -6,11 +6,12 @@ use crate::i18n::L10n;
 use crate::online::translate::{deepl_tier, parse_deepl_key};
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, TranslateProvider};
+use crate::ui::widgets::SearchField;
 
-use super::input_panel::InputPanel;
 use super::model::{Next, Page, Row, RowEvent, RowId, Section};
 use super::overlay::{Answer, Overlay};
 use super::transfer::TransferPage;
+use super::typing::Typing;
 use super::{Env, PageId};
 
 /// The longest key the field takes.
@@ -118,9 +119,8 @@ impl Page for TranslatePage {
                 });
             }
             ("type_key", _) => {
-                let (heading, placeholder) = (cx.l10n.t("translate-enter-key"), cx.l10n.t("translate-deepl-key"));
-                let field = InputPanel::new(cx.theme, cx.screen, store, heading, placeholder, cx.l10n);
-                self.over.type_in(field, "", KEY_LIMIT, cx);
+                let field = SearchField::named(cx.l10n.t("translate-deepl-key")).limited(KEY_LIMIT);
+                self.over.type_in(Typing::new(store, field, ""));
             }
             ("remove_key", _) => {
                 if super::save(store, cx, "settings-what-deepl-key", |s| s.deepl_api_key = None) {
@@ -154,20 +154,6 @@ impl Page for TranslatePage {
     }
 }
 
-/// The field for a key, above the keyboard, for `screens/fit_tests.rs`.
-#[cfg(test)]
-pub(super) fn fit_samples(
-    t: &crate::ui::theme::Theme,
-    screen: crate::geom::Rect,
-    text: &mut crate::gfx::TextRenderer,
-    l10n: L10n,
-) -> Vec<crate::ui::fit::Parts> {
-    let dir = tempfile::tempdir().unwrap();
-    let store = crate::store::Store::at(dir.path().join("data"));
-    let field = InputPanel::new(t, screen, &store, l10n.t("translate-enter-key"), l10n.t("translate-deepl-key"), l10n);
-    field.fit_parts("Translate key panel", text, t, l10n)
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::frame::SettingsFrame;
@@ -197,7 +183,7 @@ mod tests {
         tap(&mut settings, &t, screen, deepl);
         assert_eq!(PageId::Translate.summary(&store), "DeepL");
 
-        // The field is above the keyboard; Cancel closes it.
+        // The field is above the keyboard.
         draw(&mut settings, &t, screen);
         let type_key = settings.control("type_key");
         tap(&mut settings, &t, screen, type_key);

@@ -28,7 +28,6 @@ mod general;
 mod gestures;
 mod get_more;
 mod help;
-mod input_panel;
 mod keyboard;
 mod layout;
 mod library;
@@ -732,7 +731,7 @@ impl PageId {
             Self::Catalogs => Box::new(catalogs::CatalogsPage::new(env.clone())),
             Self::Covers => Box::new(library::CoversPage::new(store)),
             Self::Home => Box::new(library::HomePage::new(env.clone())),
-            Self::TextFiles => Box::new(text_files::TextFilesPage::new(t, screen, store)),
+            Self::TextFiles => Box::new(text_files::TextFilesPage::new(store)),
             Self::DarkMode => Box::new(dark_mode::DarkModePage::new(store)),
             Self::Refresh => Box::new(refresh::RefreshPage::new(store)),
             Self::Rotation => Box::new(display::RotationPage::new(store)),
@@ -1111,8 +1110,7 @@ fn capitalised(line: &str) -> String {
     chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
-/// The problem report sheet and the panels for typing a DeepL key and the
-/// text files' minimum size, for
+/// The problem report sheet and the fields to type in, for
 /// `screens/fit_tests.rs`. Pages have their own sweep
 /// (`every_page_fits_every_screen`).
 #[cfg(test)]
@@ -1123,9 +1121,8 @@ pub(super) fn fit_samples(
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     let mut samples = report::fit_samples(t, screen, text, l10n);
-    samples.extend(translate::fit_samples(t, screen, text, l10n));
     samples.extend(transfer::fit_samples(t, screen, text, l10n));
-    samples.extend(text_files::fit_samples(t, screen, text, l10n));
+    samples.extend(typing::fit_samples(t, screen, text, l10n));
     samples.extend(text_sheet::fit_samples(t, screen));
     samples.extend(progress_sync::fit_samples(t, screen, text, l10n));
     samples.extend(crate::screens::downloads::fit_samples(t, screen, text, l10n));

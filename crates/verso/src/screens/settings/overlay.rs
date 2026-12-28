@@ -1,22 +1,23 @@
 //! What a settings page shows over itself: a text to read, a question before
 //! something is deleted, or a field above the keyboard. The page opens one,
-//! hands it its overlay calls, and gets the answer.
+//! hands it its overlay calls, and gets the answer. The field isn't drawn or
+//! touched here: the frame does that (`Page::typing`).
 
 #[cfg(test)]
 use crate::geom::Rect;
-use crate::platform::{KeyAction, TextInput};
+use crate::platform::KeyAction;
 use crate::screens::EventCx;
 use crate::screens::question::{Question, Reply, Title};
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
 
-use super::input_panel::{InputPanel, PanelEvent};
 use super::text_sheet::TextSheet;
+use super::typing::Typing;
 
 enum Over {
     Text(Box<TextSheet>),
     Question(Box<Question<()>>),
-    Field(Box<InputPanel>),
+    Field(Box<Typing>),
 }
 
 /// What the reader answered.
@@ -34,8 +35,10 @@ pub(super) enum Answer {
 pub(super) struct Overlay(Option<Over>);
 
 impl Overlay {
+    /// A text or a question is over the page. A field isn't: the page's rows
+    /// stay in sight above it.
     pub(super) fn is_open(&self) -> bool {
-        self.0.is_some()
+        matches!(self.0, Some(Over::Text(_) | Over::Question(_)))
     }
 
     pub(super) fn close(&mut self) {
@@ -60,18 +63,29 @@ impl Overlay {
         matches!(self.0, Some(Over::Question(_)))
     }
 
-    /// Opens `field` with `value` in it.
-    pub(super) fn type_in(&mut self, mut field: InputPanel, value: &str, limit: usize, cx: &EventCx) {
-        field.open(cx.theme, value, limit);
+    pub(super) fn type_in(&mut self, field: Typing) {
         self.0 = Some(Over::Field(Box::new(field)));
+    }
+
+    pub(super) fn typing(&self) -> Option<&Typing> {
+        match &self.0 {
+            Some(Over::Field(field)) => Some(field),
+            _ => None,
+        }
+    }
+
+    pub(super) fn typing_mut(&mut self) -> Option<&mut Typing> {
+        match &mut self.0 {
+            Some(Over::Field(field)) => Some(field),
+            _ => None,
+        }
     }
 
     pub(super) fn draw(&mut self, cx: &mut DrawCx) {
         match &mut self.0 {
             Some(Over::Text(sheet)) => sheet.draw(cx),
             Some(Over::Question(question)) => question.draw(cx),
-            Some(Over::Field(field)) => field.draw(cx),
-            None => {}
+            Some(Over::Field(_)) | None => {}
         }
     }
 
@@ -92,14 +106,7 @@ impl Overlay {
                 self.close();
                 answer
             }
-            Over::Field(field) => match field.on_gesture(g, cx.theme)? {
-                PanelEvent::Input(input) => self.on_text_input(&input).flatten(),
-                PanelEvent::Save => Some(Answer::Typed(field.field.value().to_owned())),
-                PanelEvent::Cancel => {
-                    self.close();
-                    None
-                }
-            },
+            Over::Field(_) => None,
         }
     }
 
@@ -107,16 +114,6 @@ impl Overlay {
         if let Some(Over::Text(sheet)) = &mut self.0 {
             sheet.on_key(key, cx);
         }
-    }
-
-    /// Typed text; None when no field is open.
-    pub(super) fn on_text_input(&mut self, input: &TextInput) -> Option<Option<Answer>> {
-        let Some(Over::Field(field)) = &mut self.0 else { return None };
-        if matches!(input, TextInput::Submit) {
-            return Some(Some(Answer::Typed(field.field.value().to_owned())));
-        }
-        field.field.edit(input);
-        Some(None)
     }
 
     /// Puts the question where a draw would.
@@ -127,12 +124,11 @@ impl Overlay {
         }
     }
 
-    /// The button that says yes, or saves.
+    /// The button that says yes.
     #[cfg(test)]
     pub(super) fn yes(&self) -> Rect {
         match &self.0 {
             Some(Over::Question(question)) => question.answers()[0].rect(),
-            Some(Over::Field(field)) => field.save.rect(),
             _ => panic!("nothing asks"),
         }
     }
@@ -141,7 +137,6 @@ impl Overlay {
     pub(super) fn cancel(&self) -> Rect {
         match &self.0 {
             Some(Over::Question(question)) => question.answers()[1].rect(),
-            Some(Over::Field(field)) => field.cancel.rect(),
             _ => panic!("nothing asks"),
         }
     }

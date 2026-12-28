@@ -5,8 +5,9 @@
 with what it finds; a page and panels in dark mode, on a colour screen, on the
 10" Scribe, whose panels keep their size, and sideways. Quick settings while a
 tile is dragged and after it, with 1 to 12 tiles, for both hands and sideways.
-The sync server's page with each kind of server, off, and typing its address;
-and About this Kindle with fixed readings. The pages behind Reading and Library
+The sync server's page with each kind of server and off; typing a value on every
+page and panel that has one, a long one, one that can't be saved, for both hands
+and sideways; and About this Kindle with fixed readings. The pages behind Reading and Library
 have scripts of their own (`capture-settings-library.py`, `-dictionaries.py`,
 `capture-transfer.py`, `capture-calibre.py`).
 
@@ -63,10 +64,28 @@ JOBS = 4
 LEFT = ['covers', 'highlights', 'clear-the-page', 'wifi', 'sleep-line']
 
 
+CATALOG = {'id': 'home', 'name': 'Home server', 'url': 'http://192.168.1.20:8083/opds', 'username': 'reader',
+           'password': 'secret', 'preset': 'calibre'}
+# What opens each field on pw5: its page, and a tap upright and sideways, with
+# the right hand.
+FIELDS = {
+    'text-files': ('text-files', (986, 1268), (1397, 855)),
+    'deepl-key': ('translate', (986, 1124), (1397, 710)),
+    'calibre-address': ('calibre', (200, 447), (353, 447)),
+    'calibre-password': ('calibre', (200, 559), (353, 559)),
+    'new-set': ('dictionary-sets', (156, 397), (361, 400)),
+    'catalog-name': ('catalog', (200, 333), (353, 333)),
+    'catalog-address': ('catalog', (200, 445), (353, 445)),
+    'catalog-login': ('catalog', (200, 557), (353, 557)),
+}
+LONG = 'https://library.a-rather-long-name.example.org:8443/opds/catalogs/fiction'
+
+
 def capture(name, page, device='pw6', orientation='portrait', settings=None, steps=(), env=None):
     """`page` with `settings`, then `steps`."""
     data = sim.state(OUT / 'state' / name, TWO_FOLDERS,
-                     {'orientation': orientation, 'developer': True, **(settings or {})})
+                     {'orientation': orientation, 'developer': True, **(settings or {})},
+                     {'catalogs.json': {'version': 1, 'catalogs': [CATALOG]}})
     sim.run(OUT / f'{name}.png', steps, data, device=device, screen=f'settings/{page}', env=env)
 
 
@@ -74,6 +93,16 @@ def framed(name, page, settings=None, device='pw5', orientation='portrait', step
     """A page or panel of the frame on a Kindle."""
     capture(name, page, device, orientation, {**DESIGN, **(settings or {})}, steps,
             {'VERSO_AMAZON_CATALOG': '/none', **(env or {})})
+
+
+def typing(name, field, steps=(), hand='right', orientation='portrait'):
+    """`field` open over its page, then `steps`."""
+    page, upright, sideways = FIELDS[field]
+    x, y = upright if orientation == 'portrait' else sideways
+    if hand == 'left' and page in ('text-files', 'translate'):
+        x = (1236 if orientation == 'portrait' else 1648) - x
+    framed(f'typing-{name}', page, {'hand': hand, 'translate_provider': 'deepl'}, orientation=orientation,
+           steps=['--settle', *sim.tap((x, y)), *steps])
 
 
 if __name__ == '__main__':
@@ -125,6 +154,19 @@ if __name__ == '__main__':
         shoot(framed, '41-typing', 'server-settings', steps=address)
         # The name is saved, and the password's field takes its place.
         shoot(framed, 'typing-password', 'server-settings', steps=[*login, '--edit', 'submit', '--text', 'secret'])
+        for field in FIELDS:
+            shoot(typing, field, field)
+            shoot(typing, f'{field}-landscape', field, orientation='landscape')
+            shoot(typing, f'{field}-left', field, hand='left')
+        again = ['--edit', 'clear', '--text']
+        shoot(typing, 'long', 'catalog-address', [*again, LONG])
+        shoot(typing, 'long-landscape', 'catalog-address', [*again, LONG], orientation='landscape')
+        for hand in ('right', 'left'):
+            for field, wrong in (('catalog-address', 'home.lan'), ('text-files', '100001'), ('calibre-address', 'home/opds'),
+                                 ('deepl-key', 'not a key'), ('new-set', '')):
+                shoot(typing, f'{field}-wrong-{hand}', field, [*again, wrong, '--edit', 'submit'], hand)
+        shoot(typing, 'wrong-landscape', 'catalog-address', [*again, 'home.lan', '--edit', 'submit'], orientation='landscape')
+        shoot(typing, 'catalog-password', 'catalog-login', ['--edit', 'submit'])
         shoot(framed, 'server-settings-off', 'server-settings', {'progress_sync': {**SERVER, 'on': False}})
         shoot(framed, 'server-settings-new', 'server-settings', {'progress_sync': {}})
         shoot(framed, 'server-settings-crosspoint', 'server-settings', SYNC_CROSSPOINT)

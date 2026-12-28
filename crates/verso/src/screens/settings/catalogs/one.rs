@@ -10,13 +10,14 @@ use crate::i18n::L10n;
 use crate::opds::client::is_plain_http;
 use crate::opds::presets::{PRESETS, complete_address, new_catalog_id, preset_index, preset_name};
 use crate::screens::format::sync_address_error;
-use crate::screens::settings::input_panel::InputPanel;
 use crate::screens::settings::model::{End, Next, Page, Row, RowEvent, RowId, Section};
 use crate::screens::settings::overlay::{Answer, Overlay};
+use crate::screens::settings::typing::Typing;
 use crate::screens::settings::{Env, PageId, SettingsScreen};
 use crate::screens::{Action, EventCx};
 use crate::store::{Catalog, MAX_CATALOG_FIELD_BYTES, MAX_CATALOG_URL_BYTES, Store};
 use crate::sync::parse_address;
+use crate::ui::widgets::SearchField;
 
 use super::connection::{TestError, TestService, TestWorker};
 use super::{find, host, name, save, saved_or_say};
@@ -91,30 +92,24 @@ impl CatalogPage {
     }
 
     /// Opens `field` with its saved value; a password's opens empty.
-    fn edit(&mut self, field: Field, cx: &EventCx) {
+    fn edit(&mut self, field: Field, l10n: L10n) {
         let catalog = self.catalog();
-        let preset = &PRESETS[preset_index(&catalog.preset)];
-        let t = |key: &str| cx.l10n.t(key);
-        let (heading, placeholder, value, limit): (_, Cow<'static, str>, _, _) = match field {
-            Field::Name => (t("catalog-name"), t("catalog-name"), catalog.name, MAX_CATALOG_FIELD_BYTES),
+        let named = |key: &str| SearchField::named(l10n.t(key)).limited(MAX_CATALOG_FIELD_BYTES);
+        let (named, value) = match field {
+            Field::Name => (named("catalog-name"), catalog.name),
             Field::Address => {
+                let preset = &PRESETS[preset_index(&catalog.preset)];
                 let typed = if catalog.url.is_empty() { preset.pattern.to_owned() } else { catalog.url };
-                (t("catalog-address"), preset.placeholder.into(), typed, MAX_CATALOG_URL_BYTES)
+                (named("catalog-address").hint(preset.placeholder).limited(MAX_CATALOG_URL_BYTES), typed)
             }
-            Field::Username => {
-                (t("catalog-username"), t("catalog-username"), catalog.username, MAX_CATALOG_FIELD_BYTES)
-            }
+            Field::Username => (named("catalog-username"), catalog.username),
             Field::Password => {
-                let hint = if catalog.password.is_empty() { "catalog-password" } else { "catalog-password-keep" };
-                (t("catalog-password"), t(hint), String::new(), MAX_CATALOG_FIELD_BYTES)
+                let hint = if catalog.password.is_empty() { "".into() } else { l10n.t("catalog-password-keep") };
+                (named("catalog-password").masked().hint(hint), String::new())
             }
         };
-        let mut panel = InputPanel::new(cx.theme, cx.screen, &self.env.store, heading, placeholder, cx.l10n);
-        if field == Field::Password {
-            panel = panel.masked();
-        }
         self.field = field;
-        self.over.type_in(panel, &value, limit, cx);
+        self.over.type_in(Typing::new(&self.env.store, named, &value));
     }
 
     fn has_only_password(&self) -> bool {
@@ -134,7 +129,7 @@ impl CatalogPage {
             },
             // It never had one: only its password is asked for.
             Field::Username if trimmed.is_empty() && self.has_only_password() => {
-                return self.edit(Field::Password, cx);
+                return self.edit(Field::Password, cx.l10n);
             }
             // No name: no login.
             Field::Username if trimmed.is_empty() => self.save(
@@ -146,7 +141,7 @@ impl CatalogPage {
             ),
             Field::Username => {
                 if self.save(|c| c.username = trimmed, cx) {
-                    self.edit(Field::Password, cx);
+                    self.edit(Field::Password, cx.l10n);
                 }
                 return;
             }
@@ -255,9 +250,9 @@ impl Page for CatalogPage {
                 let panel = KindPanel::new(self.env.clone(), Some(self.id.clone()));
                 self.next = Some(Next::Panel(Box::new(panel)));
             }
-            "name" => self.edit(Field::Name, cx),
-            "address" => self.edit(Field::Address, cx),
-            "login" => self.edit(Field::Username, cx),
+            "name" => self.edit(Field::Name, cx.l10n),
+            "address" => self.edit(Field::Address, cx.l10n),
+            "login" => self.edit(Field::Username, cx.l10n),
             "test" => self.ask_test(),
             "remove" => self.ask_remove(cx),
             _ => {}

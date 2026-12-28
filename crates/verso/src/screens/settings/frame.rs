@@ -10,7 +10,8 @@
 //! A page can fill the space between the bars itself (`Page::fill`), and can
 //! hold the reader who leaves it, to ask or to end something (`Page::holds`).
 //! While a value of the page is typed (`Page::typing`), its field and the
-//! keyboard take the place of the bottom bar. A page can also have a field to
+//! keyboard take the place of the bottom bar, and a panel it was opened from
+//! is out of sight until it is done. A page can also have a field to
 //! find something among its rows (`Page::finder`), which works as Search's
 //! does; Back, and its × once it is empty, close it.
 //!
@@ -270,12 +271,14 @@ impl SettingsFrame {
         self.finder().is_some_and(Finder::is_typing)
     }
 
-    /// The field a value of the page is typed in.
+    /// The field a value of a page is typed in: of the panel's, of the page
+    /// shown, or of one whose row a search found.
     fn field(&self) -> Option<&Typing> {
-        match &self.view {
-            View::Page(page) => page.typing(),
-            View::Search(_) => None,
-        }
+        self.each_page().find_map(|page| page.typing())
+    }
+
+    fn field_mut(&mut self) -> Option<&mut Typing> {
+        self.pages().find_map(|page| page.typing_mut())
     }
 
     /// The page's own button, where 🔍 is on the five pages.
@@ -323,10 +326,8 @@ impl SettingsFrame {
             bottom = keys;
         }
         self.typed = false;
-        if let View::Page(page) = &mut self.view
-            && let Some(typing) = page.typing_mut()
-        {
-            typing.place(self.screen, t);
+        if let Some(typing) = self.field_mut() {
+            typing.place(screen, t);
             bottom = typing.rect().y;
             self.typed = true;
         }
@@ -428,7 +429,7 @@ impl SettingsFrame {
                 page.parts()
             }
             // The part of the list left over the keys is not for turning.
-            View::Page(_) if self.typed => (0, 1),
+            _ if self.typed => (0, 1),
             _ => (self.list.page, self.list.pages()),
         };
         let (needs, room) = self.header.title_fit(t, text);
@@ -920,7 +921,7 @@ impl SettingsFrame {
 
     /// What came of a touch, or a key, while a value of the page is typed.
     fn typed(&mut self, event: TypingEvent, cx: &mut EventCx) {
-        let View::Page(page) = &mut self.view else { return };
+        let Some(page) = self.pages().find(|page| page.typing().is_some()) else { return };
         match event {
             TypingEvent::None => return,
             TypingEvent::Changed => {}
@@ -960,6 +961,11 @@ impl SettingsFrame {
     }
 
     fn gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
+        if let Some(typing) = self.field_mut() {
+            let event = typing.on_gesture(&g, cx.theme);
+            self.typed(event, cx);
+            return Action::None;
+        }
         if let Some(panel) = &mut self.panel {
             let event = panel.on_gesture(&g, cx);
             return match event {
@@ -991,13 +997,6 @@ impl SettingsFrame {
         }
         if self.list.is_dragging() {
             return self.list.on_gesture(&g, cx.theme).map_or(Action::None, |event| self.on_row(event, cx));
-        }
-        if let View::Page(page) = &mut self.view
-            && let Some(typing) = page.typing_mut()
-        {
-            let event = typing.on_gesture(&g, cx.theme);
-            self.typed(event, cx);
-            return Action::None;
         }
         let was_typing = self.typing();
         if let Some(action) = self.typing_gesture(&g, cx) {
@@ -1226,10 +1225,13 @@ impl Screen for SettingsFrame {
         if covered && let View::Page(page) = &mut self.view {
             page.draw_fill(cx);
         }
-        if let Some(finder) = self.finder() {
+        if let Some(finder) = self.finder().filter(|_| self.field().is_none()) {
             self.draw_finder(cx, finder);
         }
         if cx.bare {
+            return;
+        }
+        if self.panel.is_some() && self.field().is_some() {
             return;
         }
         if let Some(panel) = &mut self.panel {
@@ -1271,14 +1273,7 @@ impl Screen for SettingsFrame {
     }
 
     fn on_text_input(&mut self, input: &TextInput, cx: &mut EventCx) -> bool {
-        if self.pages().any(|page| page.on_text_input(input, cx)) {
-            self.stale = true;
-            self.follow(cx);
-            return true;
-        }
-        if let View::Page(page) = &mut self.view
-            && let Some(typing) = page.typing_mut()
-        {
+        if let Some(typing) = self.field_mut() {
             let event = typing.on_text_input(input);
             self.typed(event, cx);
             self.follow(cx);

@@ -224,7 +224,7 @@ fn a_set_is_made_named_given_languages_and_deleted() {
     b.press("codes");
     b.type_and_save("ru, not a code!");
     assert_eq!(b.settle(), None);
-    assert!(b.frame.top_page().unwrap().has_overlay(), "a code that isn't one stays in the field");
+    assert!(b.frame.top_page().unwrap().typing().is_some(), "a code that isn't one stays in the field");
     b.type_and_save("ru, uk");
     let back = b.frame.back_button();
     b.tap(back);
