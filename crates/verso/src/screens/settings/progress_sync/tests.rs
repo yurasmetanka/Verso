@@ -20,7 +20,7 @@ use std::time::Duration;
 /// The page as the old harness holds it, for what goes on under its rows.
 fn server_page(store: &Store) -> (Theme, Rect, Held<ServerSettingsPage>) {
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-    let mut page = Held::new(&t, screen, env(store), ServerSettingsPage::new(screen, env(store)));
+    let mut page = Held::new(&t, screen, env(store), ServerSettingsPage::new(env(store)));
     draw(&mut *page, &t, screen);
     (t, screen, page)
 }
@@ -788,7 +788,7 @@ fn the_page_fits_after_every_failure() {
                     (Err(long.clone()), failed(&long)),
                 ] {
                     store.sync().set_status(status);
-                    let mut page = ServerSettingsPage::new(screen, env(&store));
+                    let mut page = ServerSettingsPage::new(env(&store));
                     page.set_tested(result);
                     let mut frame = SettingsFrame::showing(&t, screen, env(&store), Box::new(page));
                     let found = frame.fit_errors(&mut text, &t);

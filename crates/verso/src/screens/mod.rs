@@ -2,6 +2,7 @@
 //! of a stack); a screen owns its widgets and any sheet or pop-up it opens.
 //! Toasts are app-wide.
 
+mod about_book;
 pub mod book_page;
 pub mod books;
 pub mod catalog;
@@ -31,7 +32,6 @@ pub mod searched;
 pub mod settings;
 pub mod sleep_line;
 pub mod stats;
-pub mod styled_sheet;
 pub mod text_choices;
 pub mod top_drawer;
 pub mod untested;

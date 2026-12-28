@@ -70,7 +70,7 @@ fn home_is_summary_only_and_defers_updates_under_touch_and_details() -> anyhow::
         books.apply_pending(cx);
         assert!(books.pending_home.is_some());
         books.overlay = None;
-        books.overlay = Some(Overlay::Details(Details::from_text(&t, screen, "Book", "details".into())));
+        books.open_browse_panel(crate::ui::widgets::side_panel::Side::Right, &t);
         books.apply_pending(cx);
         assert!(books.pending_home.is_some());
         books.overlay = None;
@@ -615,9 +615,9 @@ fn home_book_opens_from_its_summary_without_library_json() -> anyhow::Result<()>
     store.save_library(&index)?;
     let mut books =
         Books::with_library(&t, screen, Rc::new(Worker::stub()), store.clone(), Some(LibraryWorker::stub()));
-    with_cx(&t, screen, |cx| books.book_menu_chosen(id.clone(), BookAction::Details, cx));
+    let about = books.known(&id, &t).about;
     assert!(!books.browsing_ready);
-    assert!(books.details().unwrap().content.contains("Mistborn"));
+    assert!(about.iter().any(|(_, value)| value.contains("Mistborn")), "{about:?}");
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())

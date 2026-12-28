@@ -106,17 +106,9 @@ impl Books {
             _ => None,
         }
     }
-    pub(super) fn details(&self) -> Option<&Details> {
-        match &self.overlay {
-            Some(Overlay::Details(it)) => Some(it),
-            _ => None,
-        }
-    }
-    pub(super) fn synopsis(&self) -> Option<&StyledSheet> {
-        match &self.overlay {
-            Some(Overlay::Synopsis(it)) => Some(it),
-            _ => None,
-        }
+    /// What Details says about book `id`.
+    pub(super) fn known(&mut self, id: &str, t: &Theme) -> about::Known {
+        self.details_page(id, t).expect("a book").known().clone()
     }
     /// The question open in a side panel.
     pub(super) fn ask(&self) -> Option<&Question<ConfirmRequest>> {
@@ -448,6 +440,26 @@ fn browse_fixture(label: &str) -> anyhow::Result<(Store, PathBuf)> {
     Ok((store, root))
 }
 
+/// The panels and pages of Books in their fullest state, for
+/// `screens/fit_tests.rs`.
+pub(in crate::screens) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    text: &mut crate::gfx::TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Parts> {
+    let mut samples = about::fit_samples(t, screen, text, l10n);
+    samples.extend(name_field::fit_samples(t, screen, text, l10n));
+    samples.extend(selection::fit_samples(t, screen, text, l10n));
+    samples.extend(move_page::fit_samples(t, screen, text, l10n));
+    samples.extend(same_name::fit_samples(t, screen, text, l10n));
+    samples.extend(panels::fit_samples(t, screen, text, l10n));
+    samples.extend(question::fit_samples(t, screen, text, l10n));
+    samples.extend(super::news::fit_samples(t, screen, text, l10n));
+    samples.extend(stopped::fit_samples(t, screen, text, l10n));
+    samples
+}
+
 /// Home, both views of the Library with their panels, Search and "Move to".
 pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store::Hand) -> Vec<crate::ui::fit::Fills> {
     use crate::ui::fit::drawn;
@@ -495,6 +507,8 @@ pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store
             shows(&mut books, "move");
         });
     }
+    let mut page = home.details_page(&id, t).expect("a book");
+    all.push(drawn("Details", t, screen, |cx| page.draw(cx)));
     std::fs::remove_dir_all(root).unwrap();
     all
 }

@@ -68,6 +68,10 @@ pub(super) enum CachedCover {
 }
 
 impl CachedCover {
+    /// The picture, unless only its edges are kept.
+    pub(super) fn whole(&self) -> Option<&CoverImage> {
+        if let Self::Full(image) = self { Some(image) } else { None }
+    }
     /// Dithers a gray cover to the panel's grays, keyed to its own top left
     /// corner: done per frame, the library's cover grid took about 7 ms more
     /// to draw on a PW6.

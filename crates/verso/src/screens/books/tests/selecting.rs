@@ -440,9 +440,8 @@ fn store_books_hide_actions_and_stay_out_of_bulk_selection() -> anyhow::Result<(
         assert_store_book_protected(&mut books, "20", &t, cx);
         // The book's details name its file without the hidden folder path.
         let book = books.index.books.iter().find(|b| b.id == "20").unwrap().clone();
-        let details = Details::new(&t, screen, &book, &BookState::default(), cx.l10n);
-        assert!(details.content.contains("File: 20"), "{}", details.content);
-        assert!(!details.content.contains("kepub"), "{}", details.content);
+        let known = about::Known::of(&book, &BookState::default(), cx.l10n);
+        assert_eq!(known.file, [("File".into(), "20".into())]);
 
         // Groups: the Unknown author group holds every fixture book.
         books.set_browse(Browse::Authors, cx);
