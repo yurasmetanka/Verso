@@ -119,6 +119,13 @@ impl Pages {
         self.spots(page).iter().find(|spot| spot.row == row).map(|spot| self.rect(spot))
     }
 
+    /// The name of the chapter over `spot` with the space around it, `h` 0
+    /// without one.
+    pub fn head_rect(&self, spot: &Spot) -> Rect {
+        let (row, h) = (self.rect(spot), spot.head.map_or(0, |head| spot.y - head));
+        Rect { y: row.y - h, h, ..row }
+    }
+
     /// The name of the chapter over `spot`, if it has one (`Spot::head`), with a
     /// line over it when another chapter is above.
     pub fn draw_head(&self, cx: &mut DrawCx, spot: &Spot, chapter: &str, rtl: bool) {

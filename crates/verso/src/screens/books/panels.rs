@@ -8,11 +8,14 @@
 //! closes a panel and does nothing else.
 use super::*;
 use crate::ui::theme::{INK_SOFT, LineStyle, PAPER};
+use crate::ui::widgets::page_header::page_button_fill;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::Tile;
 
 /// The browse panel's width with two columns of tiles.
 const BROWSE_W_MM: f32 = 42.3;
+/// Between the page buttons and the browse panel under them.
+const BROWSE_ABOVE_MM: f32 = 0.68;
 /// Between the browse panel's lines, and under its last one.
 const BROWSE_GAP_MM: f32 = 1.54;
 const BROWSE_BELOW_MM: f32 = 1.02;
@@ -97,18 +100,28 @@ impl BrowsePanel {
         let heading_h = t.text.status.line;
         let (gap, below) =
             if least == 1 { (s.gap, t.mm(COLUMN_BELOW_MM)) } else { (t.mm(BROWSE_GAP_MM), t.mm(BROWSE_BELOW_MM)) };
-        // How high tiles can be in `columns` columns, and the whole panel then.
+        // How high tiles can be in `columns` columns, and the whole panel then,
+        // with the least between its lines and as designed.
         let fit = |columns: usize| {
             let rows: usize = sections.iter().map(|sec| sec.tiles.len().div_ceil(columns)).sum();
             let (rows, headings) = (rows.max(1) as i32, (sections.len() + usize::from(path.is_some())) as i32);
             let gaps = rows + headings - 1;
             let fixed = s.pad_panel + below + headings * heading_h;
             let tile_h = ((page.h - fixed - gaps * s.gap) / rows).clamp(1, t.target);
-            (tile_h, fixed + rows * tile_h + gaps * gap)
+            (tile_h, [s.gap, gap].map(|gap| fixed + rows * tile_h + gaps * gap))
         };
         // One more column where the tiles would be much too low: landscape.
         let columns = (least..3).find(|&columns| fit(columns).0 * 100 >= t.target * 85).unwrap_or(3);
-        let (tile_h, h) = fit(columns);
+        let (tile_h, [tight, h]) = fit(columns);
+        // The page buttons above it are never cut in half: its lines come nearer
+        // to each other, as under a folder's path, or it covers them whole.
+        let header = Rect::new(page.x, page.y - s.status_h + s.title_y, page.w, t.target);
+        let room = page.bottom() - page_button_fill(header, t).bottom() - t.mm(BROWSE_ABOVE_MM);
+        let h = match (tight <= room, h <= room) {
+            (_, true) => h,
+            (true, _) => room,
+            _ => page.h,
+        };
         let two = t.mm(BROWSE_W_MM);
         let tile_w = (two - 2 * s.pad_panel - s.gap) / 2;
         let w = match columns {

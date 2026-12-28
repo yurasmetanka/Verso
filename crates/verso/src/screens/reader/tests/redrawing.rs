@@ -645,7 +645,7 @@ fn non_visual_reader_ticks_do_not_redraw_but_stepper_repeat_does() {
     r.settings.typography.size_pt += 1.0;
     r.text_changed(&before);
     assert!(r.settings_save_at.is_some());
-    r.top_drawer_opened();
+    test_cx(&Theme::for_dpi(150), |cx| r.top_drawer_opened(cx));
     assert_eq!(r.store.settings().typography, r.settings.typography);
     assert!(r.settings_save_at.is_none() && !r.settings_save_pending);
     let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());

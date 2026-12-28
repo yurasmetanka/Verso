@@ -251,7 +251,7 @@ fn update_failures_have_a_heading_and_plain_words() {
 fn online_errors_name_the_service() {
     use FetchError as F;
     for (error, title, plain) in [
-        (OnlineError::WifiOff, "Wi-Fi is off", "Turn it on from the top drawer or Kindle settings, then retry."),
+        (OnlineError::WifiOff, "Wi-Fi is off", "Turn it on in quick settings or in Kindle settings, then retry."),
         (OnlineError::Connecting, "Wi-Fi is still connecting", "Try again in a moment."),
         (OnlineError::NoConnection, "Couldn’t connect to Wi-Fi", "Check that a saved network is in range, then retry."),
         (
@@ -355,15 +355,15 @@ fn every_sort_has_its_own_name() {
 #[test]
 fn a_failed_switch_names_the_switch() {
     for (error, text) in [
-        (NetError::WifiOff, "Couldn't turn Wi-Fi off"),
-        (NetError::WifiOn, "Couldn't turn Wi-Fi on"),
-        (NetError::BluetoothSwitch, "Couldn't switch Bluetooth"),
-        (NetError::BluetoothOn, "Couldn't turn Bluetooth on"),
-        (NetError::BluetoothOff, "Couldn't turn Bluetooth off"),
-        (NetError::WifiOrSsh, "Couldn't switch Wi-Fi or SSH"),
-        (NetError::SshStopWifiLeftOn, "Couldn't stop SSH. Wi-Fi left on."),
-        (NetError::SshStart, "Couldn't start SSH"),
-        (NetError::SshStop, "Couldn't stop SSH"),
+        (NetError::WifiOff, "Couldn’t turn Wi-Fi off"),
+        (NetError::WifiOn, "Couldn’t turn Wi-Fi on"),
+        (NetError::BluetoothSwitch, "Couldn’t switch Bluetooth"),
+        (NetError::BluetoothOn, "Couldn’t turn Bluetooth on"),
+        (NetError::BluetoothOff, "Couldn’t turn Bluetooth off"),
+        (NetError::WifiOrSsh, "Couldn’t switch Wi-Fi or SSH"),
+        (NetError::SshStopWifiLeftOn, "Couldn’t stop SSH. Wi-Fi left on."),
+        (NetError::SshStart, "Couldn’t start SSH"),
+        (NetError::SshStop, "Couldn’t stop SSH"),
     ] {
         assert_eq!(net_error(error, en()), text);
     }

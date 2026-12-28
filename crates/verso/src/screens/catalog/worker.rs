@@ -47,7 +47,7 @@ impl FetchFail {
         use FetchError as F;
         let dev = crate::platform::device_name();
         match self {
-            FetchFail::WifiOff => l10n.fmt("online-err-wifi-off", &[("device", dev.into())]),
+            FetchFail::WifiOff => l10n.fmt("online-err-wifi-off-turn-on", &[("device", dev.into())]),
             FetchFail::Connecting => l10n.t("online-err-connecting").into_owned(),
             FetchFail::NoConnection => l10n.t("online-err-no-connection").into_owned(),
             FetchFail::Fetch(F::Tls(_)) => l10n.fmt("online-err-tls", &[("device", dev.into())]),
@@ -76,7 +76,7 @@ impl FetchFail {
             |title: &str, line: &str| (l10n.t(title).into_owned(), l10n.fmt(line, &[("host", host.as_str().into())]));
         let answered = |code: u16| l10n.fmt("online-err-status", &[("code", code.into())]);
         match self {
-            FetchFail::WifiOff => plain("online-err-title-wifi-off", "online-err-wifi-off"),
+            FetchFail::WifiOff => plain("online-err-title-wifi-off", "online-err-wifi-off-turn-on"),
             FetchFail::Connecting => plain("online-err-title-connecting", "online-err-connecting"),
             FetchFail::NoConnection => plain("online-err-title-no-connection", "online-err-no-connection"),
             FetchFail::Fetch(F::Tls(_)) => plain("online-err-title-tls", "online-err-tls"),

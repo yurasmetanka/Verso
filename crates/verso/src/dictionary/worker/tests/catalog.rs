@@ -125,7 +125,7 @@ fn source_problems_are_warnings_next_to_working_lookups() {
     let reply = f.complete(f.worker.lookup("word".into(), true));
     assert!(matches!(reply.state, Some(State::Definition { .. })));
     assert_eq!(reply.sources.len(), 2, "Verso's folder and Downloads");
-    assert!(english(&reply.warnings[0]).contains("only Verso's folder"), "{:?}", reply.warnings);
+    assert!(english(&reply.warnings[0]).contains("only Verso’s folder"), "{:?}", reply.warnings);
 
     // Only broken sources: Missing, with the reasons alongside.
     fs::remove_dir_all(f.store.dictionary_dir()).unwrap();

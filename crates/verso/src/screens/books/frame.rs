@@ -196,10 +196,10 @@ impl Books {
         self.draw_status_bar(cx);
         self.frame.head.title = self.library_heading(cx.l10n);
         // An empty place says so below.
-        let nothing = self.shows_nothing() && !self.scanning && !self.status_waiting();
+        let nothing = self.shows_nothing() && !self.status_waiting();
         self.frame.head.note = if nothing { String::new() } else { self.library_subtitle_with(cx.l10n) };
         // Without the folders.
-        let books_only = !self.folders.is_empty() && !self.books.is_empty() && !self.scanning;
+        let books_only = !self.folders.is_empty() && !self.books.is_empty();
         self.frame.head.note_short =
             if books_only { counted(self.books.len(), CountNoun::Book, cx.l10n) } else { String::new() };
         self.frame.head.draw(cx);

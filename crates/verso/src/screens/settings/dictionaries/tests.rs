@@ -1,7 +1,8 @@
 //! Tests of the dictionary pages: the order, dragged and in steps, sets and
 //! their languages, deleting, what disappears, and word forms. The folders'
-//! are in `tests/folders.rs`.
+//! are in `tests/folders.rs`, deleting one from Get more in `tests/packs.rs`.
 mod folders;
+mod packs;
 
 use std::fs;
 

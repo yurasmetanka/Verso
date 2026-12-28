@@ -1,12 +1,13 @@
 //! Times, counts and dates as Reading Stats writes them, and the places
 //! outside it that show the same figures.
 
-use crate::clock::civil_from_days;
+use crate::clock::{civil_from_days, days_from_civil};
+use crate::gfx::{TextRenderer, TextStyle};
 use crate::i18n::L10n;
 use crate::screens::format;
 use crate::stats::Day;
 use crate::stats::Totals;
-use crate::stats::aggregate::{BookLine, DayPart, Measure, Period, mins};
+use crate::stats::aggregate::{BookLine, DayPart, Measure, Period, Span, mins};
 
 /// Monday first.
 const SHORT_WEEKDAYS: [&str; 7] = [
@@ -128,6 +129,21 @@ pub(super) fn week_dates(week: Period, l10n: L10n) -> String {
     }
     let args = [("d1", d1.into()), ("m1", month(m1).into()), ("d2", d2.into()), ("m2", month(m2).into())];
     l10n.fmt("stats-week-dates-months", &args)
+}
+
+/// The width in `style` of the longest dates [`week_dates`] can write.
+pub(super) fn week_dates_w(text: &mut TextRenderer, style: TextStyle, l10n: L10n) -> i32 {
+    // All the weeks that a month's end can cut in two, and one inside each month.
+    // February ends on the 29th in 2028 and on the 28th in 2027.
+    let months = (1..=12).map(|month| (2028, month)).chain([(2027, 3)]);
+    let weeks = months.flat_map(|(year, month)| {
+        let first = days_from_civil(year, month, 1);
+        (1..=6).map(move |before| first - before).chain([first + 21])
+    });
+    let week = |first| Period { span: Span::Week, first: Day(first), last: Day(first + 6) };
+    // One text with a line for each is one layout.
+    let lines: Vec<String> = weeks.map(|first| week_dates(week(first), l10n)).collect();
+    text.width(&lines.join("\n"), style).ceil() as i32
 }
 
 /// `December`.

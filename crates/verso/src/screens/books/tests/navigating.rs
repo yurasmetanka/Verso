@@ -228,7 +228,7 @@ fn sort_save_avoids_prelayout_flushes_for_settings_and_toasts_on_error() -> anyh
         // The Top Drawer, the way to Settings, flushes a pending sort write before Settings reads settings.
         books.set_sort(Sort::Series, cx);
         assert_eq!(store.settings().library_sort, Sort::Author);
-        books.top_drawer_opened();
+        books.top_drawer_opened(cx);
         assert_eq!(store.settings().library_sort, Sort::Series);
         books.on_background(cx);
         assert!(!books.prelayout_due);
@@ -652,11 +652,12 @@ fn a_single_root_library_skips_the_chooser() -> anyhow::Result<()> {
     with_cx(&t, screen, |cx| {
         let card = books.nav.rect().columns(4, 0)[Place::Library.index()].center();
         tap(&mut books, card, cx);
-        books.scanning = false;
         assert!(!books.is_home());
         assert_eq!(books.navigation.folder, Some(library.clone()));
         assert!(books.is_top_level());
-        assert_eq!(books.library_subtitle(), "1 folder, 1 book");
+        assert!(books.scanning);
+        assert_eq!(books.library_subtitle(), "1 folder, 1 book", "a scan isn't told here");
+        books.scanning = false;
         assert!(books.frame.back.is_none(), "no Back at single-root top level");
         assert!(books.new_folder_parent().is_some(), "New folder at single-root top level");
         // Entering a subfolder shows Back.
@@ -669,6 +670,37 @@ fn a_single_root_library_skips_the_chooser() -> anyhow::Result<()> {
         assert!(books.is_home());
     });
     drop(books);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+/// The browse panel ends under the page buttons, in a folder too, where its path
+/// makes the panel longer. Where it can't (Catalogs, a low screen) it goes up to
+/// the status bar; it never cuts the buttons.
+#[test]
+fn the_browse_panel_never_cuts_the_page_buttons() -> anyhow::Result<()> {
+    let (store, root) = collection_fixture("browse-under-header")?;
+    let upright = [(1236, 1648, 300), (1272, 1696, 300), (1072, 1448, 300), (1860, 2480, 300), (600, 800, 167)];
+    for (w, h, dpi) in upright.into_iter().flat_map(|(w, h, dpi)| [(w, h, dpi), (h, w, dpi)]) {
+        let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
+        let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+        let next = Rect::centered(books.next_button(&t), t.target, t.target);
+        let buttons = crate::ui::widgets::page_header::page_button_fill(next, &t);
+        for (folder, catalogs) in [(false, false), (true, false), (false, true), (true, true)] {
+            books.navigation.folder = folder.then(|| "/books/Fiction/Nested".into());
+            books.has_catalogs = catalogs;
+            books.refresh(&t);
+            books.open_browse_panel(books.hand(), &t);
+            let (panel, at) = (books.browse_panel().unwrap(), format!("{w}x{h}, folder {folder}, catalogs {catalogs}"));
+            let (rect, tile) = (panel.rect(), panel.tile(BrowseChoice::Rescan).unwrap().rect());
+            let covers = rect.y == books.page_area().y;
+            assert!(covers || rect.y > buttons.bottom(), "{at}: {rect:?} over {buttons:?}");
+            if (w, catalogs) == (1236, false) {
+                assert_eq!((rect.w, rect.h, tile.h), (500, 1220, t.target), "{at}: as designed");
+            }
+            books.overlay = None;
+        }
+    }
     std::fs::remove_dir_all(root)?;
     Ok(())
 }

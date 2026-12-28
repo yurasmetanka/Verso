@@ -116,9 +116,6 @@ impl App {
         let net_state = net.state();
         let settings = services.store.settings();
         let tiles = settings.drawer_tiles.clone();
-        if let Some(screen) = self.stack.last_mut() {
-            screen.top_drawer_opened();
-        }
         let now = Instant::now();
         let screen = self.canvas.bounds();
         let hand = Side::of_hand(settings.hand());
@@ -152,6 +149,10 @@ impl App {
         }
         self.drawer = Some(drawer);
         self.needs_redraw = true;
+        self.with_screen(|screen, cx| {
+            screen.top_drawer_opened(cx);
+            Action::None
+        });
     }
 
     /// Closes the drawer back to the screen below and flashes the area it
@@ -1021,10 +1022,10 @@ pub(super) mod tests {
         updates.set_keeping_awake(true);
         open_and_tap(&mut d, Tile::Sleep);
         assert!(!d.app.take_sleep_request());
-        assert_eq!(d.app.toast.take().unwrap().text, "Can't sleep while an update downloads");
+        assert_eq!(d.app.toast.take().unwrap().text, "Can’t sleep while an update downloads");
         updates.set_keeping_awake(false);
         d.app.on_sleep_refused(SleepRefusal::KeptAwake);
-        assert_eq!(d.app.toast.take().unwrap().text, "Can't sleep while Keep awake is on");
+        assert_eq!(d.app.toast.take().unwrap().text, "Can’t sleep while Keep awake is on");
         // Exit asks nothing by default, even with SSH running.
         d.app.services.as_mut().unwrap().net = Arc::new(top_drawer::tests::FakeNet::new(false, true));
         open_and_tap(&mut d, Tile::Exit);
@@ -1076,7 +1077,7 @@ pub(super) mod tests {
             fn allows_top_drawer(&self) -> bool {
                 true
             }
-            fn top_drawer_opened(&mut self) {
+            fn top_drawer_opened(&mut self, _: &mut EventCx) {
                 self.covered.set(self.covered.get() + 1);
             }
             fn on_return(&mut self, _: &mut EventCx) {

@@ -251,7 +251,7 @@ fn a_test_and_sync_now_answer_on_the_page() {
     std::thread::sleep(Duration::from_millis(2));
     assert_eq!(due(&b), Some(first), "the deadline is stored, not recomputed");
     store.update_settings(|s| s.progress_sync.username = "other".into()).unwrap();
-    let idle = "Sends positions not sent yet and checks the open book.";
+    let idle = "Sends places not sent yet and checks the open book.";
     assert_eq!(said(&b).as_deref(), Some(idle), "another login's result isn't shown");
     assert_eq!(due(&b), None, "no time shown, no tick");
     assert_eq!(line(&b, "Test the connection").1, "Works");
@@ -269,7 +269,7 @@ fn sync_now_without_wifi_says_so() {
     b.press("sync_now");
     b.settle();
     assert_eq!(sync.fake.requests(), Vec::<String>::new());
-    assert_eq!(top_row(&b, "sync_now").note.as_deref(), Some("Couldn't reach the server. Tried just now."));
+    assert_eq!(top_row(&b, "sync_now").note.as_deref(), Some("Couldn’t reach the server. Tried just now."));
 }
 
 /// A wrong login shows under Name and password, whether the test or a sync
@@ -290,7 +290,7 @@ fn a_wrong_login_shows_under_the_login() {
     assert!(sub(&page, "login").is_some_and(|n| n.contains("Settings → KOReader in BookOrbit")));
     // An address with nothing behind it says so under the test alone.
     page.page_mut().set_tested(Err(SyncError::Network("dns error: very long transport detail".into())));
-    assert_eq!((sub(&page, "login"), sub(&page, "test").as_deref()), (None, Some("Couldn't reach the server.")));
+    assert_eq!((sub(&page, "login"), sub(&page, "test").as_deref()), (None, Some("Couldn’t reach the server.")));
     // Automatic sync stopped there.
     store.sync().set_status(Status { stopped: Some(config(Preset::BookOrbit).login()), ..Status::default() });
     assert!(sub(&page, "login").is_some());
@@ -363,7 +363,7 @@ fn the_stopped_note_shows_while_either_direction_is_automatic() {
     let sync = Config { on: true, ..login };
     assert_eq!(
         status_note(Some(&net_status), net_status.last_for(&sync), &sync, 110, L10n::default()),
-        "Couldn't reach the server. Tried just now."
+        "Couldn’t reach the server. Tried just now."
     );
 }
 
@@ -431,7 +431,7 @@ fn what_to_send_says_what_the_server_takes_and_who_can_read_it() {
         std::thread::sleep(Duration::from_millis(2));
     }
     b.settle();
-    assert_eq!(note(&b), format!("The server doesn't take highlights. {open}"), "the note changes in the open panel");
+    assert_eq!(note(&b), format!("The server doesn’t take highlights. {open}"), "the note changes in the open panel");
     let said = |preset, address: &str| {
         store.update_settings(|s| s.progress_sync = Config { address: address.into(), ..config(preset) }).unwrap();
         note(&Bench::new(&store, PageId::SyncSend))
@@ -440,7 +440,7 @@ fn what_to_send_says_what_the_server_takes_and_who_can_read_it() {
     // Their own address is encrypted, whatever is left of another's.
     assert_eq!(said(Preset::CrossPoint, "http://sync.example"), "They go with your place.");
     assert_eq!(said(Preset::BookOrbit, "http://sync.example"), format!("This server takes only your place. {open}"));
-    assert!(said(Preset::Readest, "").contains("Notes, colours and edits don't carry over"));
+    assert!(said(Preset::Readest, "").contains("Notes, colours and edits don’t carry over"));
 }
 
 const KEY_ID: &str = "12345678-1234-5678-9abc-def012345678";

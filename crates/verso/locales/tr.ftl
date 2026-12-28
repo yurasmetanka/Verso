@@ -613,7 +613,6 @@ settings-page-language = Dil
 settings-page-library-folders = Kitaplık klasörleri
 settings-page-home = Ana sayfa
 settings-page-covers = Kapaklar
-settings-page-top-drawer = Üst çekmece
 settings-page-text = Metin
 settings-page-page-layout = Sayfa düzeni
 settings-page-text-files = Metin dosyaları
@@ -634,7 +633,7 @@ settings-kw-dark-mode = gece, ters çevir, karanlık
 settings-kw-sleep-picture = ekran koruyucu, duvar kağıdı, resim, fotoğraf, görüntü, seçili, sabit, tek
 settings-kw-language = dil, İngilizce, Rusça, arayüz
 settings-kw-translate = deepl, google, çeviri
-settings-kw-top-drawer = kutucuklar, hızlı ayarlar, çekmece
+settings-kw-top-drawer = kutucuklar, hızlı ayarlar, çekmece, üst çekmece
 settings-kw-home = son okunanlar, istatistik, okuma istatistikleri, okumaya başla
 settings-kw-covers = küçük resimler, rozetler, gerdirme, en boy oranı, kenar boşlukları, okuma, yüzde, noktalar, ilerleme çubukları
 settings-kw-keyboard-layouts = yazma, dil, klavye, düzen, rusça, danca, klavye düzenleri
@@ -659,7 +658,6 @@ settings-what-corner-tap = köşe dokunuşu
 settings-what-reading-mark = okuma işareti
 settings-what-dark-mode = karanlık mod
 settings-what-deepl-key = DeepL API anahtarı
-settings-what-drawer-tiles = Üst çekmece kutucukları
 settings-what-exit-confirm = çıkış onayı
 settings-what-folder-previews = klasör önizlemeleri
 settings-what-hanging = asılı noktalama
@@ -1031,7 +1029,6 @@ sync-note-error = { $error }. { $when } denendi.
 sync-note-idle = Henüz gönderilmemiş konumları gönderir ve açık kitabı denetler.
 sync-now = Şimdi eşitle
 sync-off-note = BookOrbit ya da KOReader eşitleme sunucusu üzerinden; bir telefonda, web okuyucuda ya da başka bir e-okuyucuda kaldığınız yerden devam edin.
-sync-send-position = Konumumu gönder
 sync-kw-sync = eşitleme, konum, bookorbit, koreader, crosspoint, readest, sunucu
 sync-kw-send = eşitleme, otomatik, elle, it
 sync-kw-actions = denetle, gönder
@@ -1259,7 +1256,6 @@ online-err-tls = { $device } cihazının tarih ve saatinin doğru olduğunu dene
 online-err-too-large = Yanıt göstermek için çok büyük.
 online-err-unreachable = Bu ağın internet erişimi olmayabilir.
 online-err-unreadable = Yanıt okunamadı.
-online-err-wifi-off = Üst çekmeceden ya da { $device } ayarlarından açıp yeniden deneyin.
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
@@ -1695,7 +1691,6 @@ web-shots-count =
     { $count ->
        *[other] { $count } ekran görüntüsü
     }
-web-shots-empty = Henüz ekran görüntüsü yok. { $device } cihazında, 3 saniye sonra yakalamak için üst çekmecedeki Yakala kutucuğuna dokunun.
 web-shots-newest = En yeni
 web-shots-oldest = En eski
 web-shots-sort-label = Ekran görüntülerini sırala
@@ -1889,7 +1884,6 @@ book-fact-status-removed = { $status } (Ana sayfadan kaldırıldı)
 book-fact-time-read = Okuma süresi
 book-stats-heading = Okuma istatistikleri
 book-status-finished = Bitti
-book-status-new = Yeni
 book-status-rereading = yeniden okunuyor %{ $percent }
 home-card-library = Kitaplık
 home-card-stats-short = İstatistik
@@ -1961,7 +1955,6 @@ library-rename = Adlandır
 library-save-choices-error = Sıralama ve görünüm kaydedilemedi: { $error }
 library-save-nav-error = Kitaplık gezinmesi kaydedilemedi: { $error }
 library-save-status-error = Kitap durumu kaydedilemedi: { $error }
-library-scanning = Taranıyor…
 library-search-placeholder = Başlık, yazar, seri ya da tür
 library-search-title = Ara
 library-selection-changed = Seçim değişti; yeniden seçin

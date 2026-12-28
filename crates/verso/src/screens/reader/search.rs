@@ -191,7 +191,13 @@ fn next_hit(session: &Session) -> usize {
 }
 
 impl Reader {
+    /// Opens Search from the page or the menu: Contents and Notes start afresh
+    /// from there.
     pub(super) fn open_search(&mut self, prefill: Option<&str>, cx: &mut EventCx) {
+        (self.kept_contents, self.kept_notes) = (None, None);
+        self.show_search(prefill, cx);
+    }
+    pub(super) fn show_search(&mut self, prefill: Option<&str>, cx: &mut EventCx) {
         let generation = self.cache.generation;
         let query = prefill.map(|q| q.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
         if !query.is_empty() {
@@ -496,7 +502,7 @@ mod tests {
         let l10n = L10n::default();
         assert_eq!(session.found(l10n), "2 found, 50%");
         let broken = Session { hits: vec![hit("", "Ada", "")], error: Some("broken".into()), ..Session::default() };
-        assert_eq!(broken.found(l10n), "Couldn't search this book", "not all of them");
+        assert_eq!(broken.found(l10n), "Couldn’t search this book", "not all of them");
         session.current = Some(1);
         session.start("other", 4, &worker);
         assert!(!session.receive(first, Ok(batch(3, SearchStatus::Finished))), "obsolete request");

@@ -269,7 +269,8 @@ fn stack_changes_invalidate_without_a_screen_request() {
 
 /// `screen_flash` flashes the whole screen on every Nth screen change: a
 /// push, a pop or a list's page. A screen that paces its own flashes (the
-/// reader) doesn't count, and a large flash of its own starts the count over.
+/// reader) counts only for a list's page, and a large flash of its own starts
+/// the count over.
 #[test]
 fn screen_changes_flash_every_screen_flash() {
     struct Paged {
@@ -322,6 +323,12 @@ fn screen_changes_flash_every_screen_flash() {
     // The reader paces its own: changes onto it don't count.
     for shade in [100, 90, 80] {
         assert!(!change(&mut d.app, Action::Push(screen(shade, true))));
+    }
+    // The lists in it do.
+    for flashes in [false, false, true] {
+        page.set(true);
+        d.app.needs_redraw = true;
+        assert_eq!(full(&mut d.app), flashes);
     }
 }
 
@@ -468,6 +475,10 @@ fn other_frames_pay_for_a_fast_turns_clean_up() {
     app.fast_debt.push(Rect::new(0, 0, 32, 32));
     assert_eq!(flip(&mut app), vec![Update { mode: RefreshMode::Fast, ..page }]);
     assert!(app.fast_debt.is_empty());
+    // And that of the light's pop-up, which goes as the page turns.
+    let (mut app, _) = flip_app();
+    app.forced.push(Update { rect: Rect::new(400, 200, 150, 400), mode: RefreshMode::Page });
+    assert_eq!(flip(&mut app), vec![Update { mode: RefreshMode::Fast, ..page }]);
     // Sleep: the canvas a transparent sleep picture shows has its grays, and
     // nothing is left to wake for.
     app.on_sleep();

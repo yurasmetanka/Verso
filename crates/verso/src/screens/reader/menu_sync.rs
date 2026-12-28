@@ -112,7 +112,8 @@ impl Reader {
         let label = numbering.position_label(self.target, self.shown_offset(), self.pages)?;
         Some(book_page::page_number(&label))
     }
-    /// A button of the book's bottom bar, on Contents, Notes or Search.
+    /// A button of the book's bottom bar, on Contents, Notes or Search. Only
+    /// this way do Contents and Notes come back as they were left.
     pub(super) fn go_to_place(&mut self, place: Place, cx: &mut EventCx) {
         match std::mem::replace(&mut self.overlay, Overlay::None) {
             // The open page's own button: only a subset has a full list to go to.
@@ -129,7 +130,7 @@ impl Reader {
             Place::Page => self.overlay = Overlay::None,
             Place::Contents => self.open_contents(cx.theme, cx.now),
             Place::Notes => self.open_highlights(None, cx),
-            Place::Search => self.open_search(None, cx),
+            Place::Search => self.show_search(None, cx),
         }
     }
     /// The side of the hand holding the device, where the menu opens.

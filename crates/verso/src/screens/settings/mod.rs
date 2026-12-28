@@ -392,7 +392,7 @@ impl PageId {
             Self::SyncWhen => "sync-when",
             Self::SyncSend => "sync-what-to-send",
             Self::SyncMatch => "sync-find-books-by",
-            Self::TopDrawer => "settings-page-top-drawer",
+            Self::TopDrawer => "settings-row-quick-settings",
             Self::Updates => "settings-short-updates",
             Self::Downloads => "downloads-title",
             Self::Help => "settings-page-help",
@@ -410,7 +410,6 @@ impl PageId {
             Self::Sync => l10n.t("settings-head-sync"),
             Self::General => l10n.t("settings-head-general"),
             Self::GetMore => l10n.t("lookup-get-dictionaries"),
-            Self::TopDrawer => self.row_name(l10n),
             other => other.title(l10n),
         }
     }
@@ -423,7 +422,6 @@ impl PageId {
             Self::LibraryFolders | Self::DictionaryFolders => l10n.t("dicts-folders"),
             Self::Calibre => l10n.t("settings-row-calibre"),
             Self::ServerSettings => l10n.t("settings-row-server"),
-            Self::TopDrawer => l10n.t("settings-row-quick-settings"),
             other => other.title(l10n),
         }
     }

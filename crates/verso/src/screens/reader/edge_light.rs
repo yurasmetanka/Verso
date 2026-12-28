@@ -11,7 +11,8 @@
 //!   the next draw shows them. It saves them when the finger lifts.
 //! - **The pop-up** (`LightPopup`) stays for `LINGER` after a touch on the edge
 //!   or on it. Any other touch does what it always does, and the pop-up goes
-//!   as that touch ends.
+//!   as that touch ends. However it goes, the page under it is refreshed as a
+//!   turn would, which takes the traces of its gray and black with it.
 use super::*;
 use crate::geom::Point;
 use crate::ui::widget::LightState;
@@ -69,10 +70,11 @@ impl EdgeLight {
         }
     }
 
-    /// Ends a hold or slide and forgets the pop-up. True when there was one.
-    pub fn close(&mut self) -> bool {
+    /// Ends a hold or slide and forgets the pop-up. Where it was, for a page
+    /// that stays on screen to be cleaned there (`Reader::close_light`).
+    pub fn close(&mut self) -> Option<Rect> {
         (self.touch, self.until) = (None, None);
-        self.popup.take().is_some()
+        self.popup.take().map(|popup| popup.bounds())
     }
 }
 
@@ -151,7 +153,10 @@ impl Reader {
             self.commit_turn(cx);
         }
         // Out of the way first: the end of a touch would close it.
-        let popup = self.edge_light.popup.take().filter(|popup| popup.side() == side);
+        let mut popup = self.edge_light.popup.take();
+        if let Some(other) = popup.take_if(|popup| popup.side() != side) {
+            cx.refresh(other.bounds(), RefreshMode::Page);
+        }
         let _ = self.gesture(Gesture::Cancel(at), cx);
         self.edge_light.popup = Some(
             popup.unwrap_or_else(|| LightPopup::new(cx.theme, self.screen, side, at.y, light.light.warmth.is_some())),
@@ -206,18 +211,13 @@ impl Reader {
                 }
             }
         } else if self.edge_light.until.is_some_and(|t| cx.now >= t) {
-            // The page comes back as a turn would show it, which takes the
-            // traces of the pop-up's gray and black with it.
-            if let Some(area) = self.edge_light.popup.as_ref().map(LightPopup::bounds) {
-                cx.refresh(area, RefreshMode::Page);
-            }
-            self.edge_light.close();
+            self.close_light(cx);
         }
     }
 
     pub(super) fn close_light(&mut self, cx: &mut EventCx) {
-        if self.edge_light.close() {
-            cx.redraw();
+        if let Some(area) = self.edge_light.close() {
+            cx.refresh(area, RefreshMode::Page);
         }
     }
 }

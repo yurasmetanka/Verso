@@ -628,7 +628,6 @@ settings-page-language = Език
 settings-page-library-folders = Папки за книги
 settings-page-home = Начало
 settings-page-covers = Корици
-settings-page-top-drawer = Горен панел
 settings-page-text = Текст
 settings-page-page-layout = Оформление
 settings-page-text-files = Текстови файлове
@@ -647,7 +646,7 @@ settings-kw-dark-mode = нощ, инверсия, тъмен
 settings-kw-sleep-picture = скрийнсейвър, тапет, картина, снимка, изображение, избрано, фиксирано, единично
 settings-kw-language = език, английски, руски, български, интерфейс
 settings-kw-translate = deepl, google, превод
-settings-kw-top-drawer = плочки, бързи настройки, панел
+settings-kw-top-drawer = плочки, бързи настройки, панел, горен панел
 settings-kw-home = скорошни, статистика, статистика за четене, започване на четене
 settings-kw-covers = миниатюри, значки, разтягане, съотношение, полета, четене, процент, точки, ленти за напредък
 settings-kw-keyboard-layouts = писане, език, клавиатура, подредба, руски, датски, клавиатурни подредби
@@ -670,7 +669,6 @@ settings-what-corner-tap = докосването на ъгъл
 settings-what-reading-mark = знакът за четене
 settings-what-dark-mode = тъмен режим
 settings-what-deepl-key = API ключ за DeepL
-settings-what-drawer-tiles = плочките на горния панел
 settings-what-exit-confirm = потвърждението при изход
 settings-what-folder-previews = прегледите на папки
 settings-what-hanging = висящата пунктуация
@@ -1023,7 +1021,6 @@ sync-note-error = { $error }. Опит { $when }.
 sync-note-idle = Изпраща позициите, които още не са изпратени, и проверява отворената книга.
 sync-now = Синхронизиране сега
 sync-off-note = Продължете оттам, докъдето сте стигнали, на телефон, уеб четец или друг електронен четец чрез сървър за синхронизиране BookOrbit или KOReader.
-sync-send-position = Изпращане на моята позиция
 sync-kw-sync = синхронизиране, позиция, bookorbit, koreader, crosspoint, сървър
 sync-kw-send = синхронизиране, автоматично, ръчно, изпращане
 sync-kw-actions = проверка, изпращане
@@ -1230,7 +1227,6 @@ online-err-tls = Проверете дали датата и часът на { $
 online-err-too-large = Отговорът е твърде голям, за да се покаже.
 online-err-unreachable = Тази мрежа може да няма достъп до интернет.
 online-err-unreadable = Отговорът не може да се прочете.
-online-err-wifi-off = Включете го от горния панел или от настройките на { $device } и опитайте отново.
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
@@ -1596,7 +1592,6 @@ web-shots-count =
         [one] { $count } екранна снимка
        *[other] { $count } екранни снимки
     }
-web-shots-empty = Още няма екранни снимки. На { $device } докоснете плочката „Екранна снимка“ в горния панел, за да направите снимка след 3 секунди.
 web-signin-code-label = Код
 web-signin-connect = Свързване
 web-signin-prompt = Въведете кода, показан на { $device }.
@@ -1790,7 +1785,6 @@ book-fact-status-removed = { $status } (премахната от Начало)
 book-fact-time-read = Време за четене
 book-stats-heading = Статистика за четене
 book-status-finished = Прочетена
-book-status-new = Нова
 book-status-rereading = препрочита се { $percent }%
 home-card-library = Библиотека
 home-card-stats-short = Статистика
@@ -1864,7 +1858,6 @@ library-rename = Ново име
 library-save-choices-error = Сортирането и изгледът не могат да се запазят: { $error }
 library-save-nav-error = Навигацията в библиотеката не може да се запази: { $error }
 library-save-status-error = Състоянието на книгата не може да се запази: { $error }
-library-scanning = Сканиране…
 library-search-placeholder = Заглавие, автор, серия или жанр
 library-search-title = Търси
 library-selection-changed = Изборът се промени; изберете отново

@@ -5,7 +5,6 @@
 //! deletes those stats and leaves the page open.
 use std::cell::RefCell;
 use std::path::Path;
-use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
 use super::text::reading_stats;
@@ -17,16 +16,16 @@ use crate::screens::catalog::frame::{Frame, FrameEvent, tapped};
 use crate::screens::format;
 use crate::screens::nav::Place;
 use crate::screens::paged_text::PagedText;
-use crate::screens::stats::{ask_reset, reset_ended, start_reset};
+use crate::screens::stats::{Resets, ask_reset};
 use crate::ui::widgets::page_header::PageHeader;
 use crate::ui::widgets::tile::Tile;
 
 /// The most lines of a value beside the cover. A longer one is under the line.
 const VALUE_LINES: usize = 2;
 
-/// The stats of a book being reset, off this thread. Books has it too, and
+/// The stats of books being reset, off this thread. Books has it too, and
 /// takes in what comes after its page has closed.
-pub(super) type Resetting = Rc<RefCell<Option<Receiver<anyhow::Result<()>>>>>;
+pub(super) type Resetting = Rc<RefCell<Resets>>;
 
 /// What stands under the line.
 enum Body {
@@ -110,9 +109,8 @@ impl About {
         if let Some(question) = &mut self.question {
             let Some(reply) = question.on_gesture(g) else { return Action::None };
             let id = self.question.take().map(|question| question.request);
-            let mut resetting = self.resetting.borrow_mut();
-            if reply.accepts() && resetting.is_none() {
-                *resetting = start_reset(&self.store, id, &self.waker);
+            if reply.accepts() {
+                self.resetting.borrow_mut().start(&self.store, id, &self.waker);
             }
             return Action::None;
         }
@@ -199,6 +197,10 @@ impl Screen for About {
         true
     }
 
+    fn take_page_change(&mut self) -> bool {
+        self.turns.take_turned()
+    }
+
     fn allows_top_drawer(&self) -> bool {
         self.question.is_none()
     }
@@ -242,7 +244,7 @@ impl Screen for About {
 
     /// The reset has ended.
     fn on_background(&mut self, cx: &mut EventCx) {
-        if reset_ended(&mut self.resetting.borrow_mut(), cx) {
+        if self.resetting.borrow_mut().ended(cx) {
             self.frame.reload();
             self.reload(cx.theme);
             cx.redraw();
@@ -250,7 +252,7 @@ impl Screen for About {
     }
 
     fn busy(&self) -> bool {
-        self.resetting.borrow().is_some()
+        self.resetting.borrow().running()
     }
 
     /// Back from Settings, where the hand may have changed.

@@ -116,7 +116,7 @@ fn details_reset_asks_then_clears_the_books_stats_off_the_ui_thread() -> anyhow:
         assert!(page.busy() && books.busy(), "resets on a thread of its own");
         // Closed before it is done: Books takes it in.
     });
-    let toasts = wait_while(&mut books, &t, screen, |b| b.stats_reset.borrow().is_some());
+    let toasts = wait_while(&mut books, &t, screen, |b| b.stats_reset.borrow().running());
     assert_eq!(toasts, ["Reading stats reset"]);
     assert_eq!((store.book("0").stats, store.book("0").finished), (None, true));
     assert!(books.states.get("0").is_none_or(|state| state.stats.is_none()), "the cached state is read again");
@@ -635,7 +635,7 @@ fn details_show_all_of_what_is_too_long_beside_the_cover() -> anyhow::Result<()>
 fn status_text_names_new_progress_finished_and_rereading() {
     let l10n = L10n::default();
     let reading = BookState { position: crate::document::Position("p".into()), progress: 3456, ..Default::default() };
-    assert_eq!(status(&BookState::default(), l10n), "New");
+    assert_eq!(status(&BookState::default(), l10n), "Not started");
     assert_eq!(status(&reading, l10n), "34%");
     let finished = BookState { finished: true, ..reading };
     assert_eq!(status(&finished, l10n), "Finished", "no date for books marked before dates were kept");
@@ -816,7 +816,7 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         books.overlay = None;
         books.mark_books(&held_place::Marked::Named("Nested".into()), &ids, false);
         wait_marking(&mut books, cx);
-        assert_eq!(cx.toast.as_ref().map(|t| t.text.as_str()), Some("Marked 19 books in “Nested” unfinished"));
+        assert_eq!(cx.toast.as_ref().map(|t| t.text.as_str()), Some("Marked 19 books in “Nested” as not finished"));
         assert!(ids.iter().all(|id| !store.book(id).finished));
 
         // A record that can't be read stops the batch, but the earlier durable

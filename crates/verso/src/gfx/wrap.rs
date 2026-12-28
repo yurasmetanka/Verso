@@ -32,11 +32,12 @@ pub struct Wrapped {
 
 impl TextRenderer {
     /// `text` in lines no wider than `width`, at most `max`. Each keeps the
-    /// direction of its paragraph when drawn alone.
+    /// direction of its paragraph when drawn alone. Empty lines at the end are
+    /// left out.
     pub fn wrap(&mut self, text: &str, style: TextStyle, width: i32, max: usize) -> Wrapped {
         let mut out = Wrapped::default();
         let piece = PIECE.min(max.saturating_add(1).saturating_mul(LINE_BYTES));
-        for paragraph in text.split('\n') {
+        for paragraph in text.trim_end().split('\n') {
             let mut rest = paragraph.trim();
             let rtl = starts_rtl(rest);
             if rest.is_empty() {
@@ -146,6 +147,18 @@ mod tests {
         let last = &cut.lines[2].text;
         assert!(last.ends_with('…') && text.width(last, style) <= 500.0, "{last}");
         assert!(all.lines[2].text.starts_with(last.trim_end_matches('…')));
+    }
+
+    #[test]
+    fn empty_lines_at_the_end_are_no_text_cut_off() {
+        let mut text = TextRenderer::new();
+        let style = Theme::for_dpi(300).text.author.style;
+        for source in ["one\ntwo", "one\ntwo\n", "one\ntwo\n \n\n"] {
+            let wrapped = text.wrap(source, style, 500, 2);
+            assert_eq!((wrapped.lines[1].text.as_str(), wrapped.cut), ("two", false), "{source:?}");
+        }
+        let wrapped = text.wrap("one\ntwo\n\nthree", style, 500, 2);
+        assert_eq!((wrapped.lines[1].text.as_str(), wrapped.cut), ("two…", true));
     }
 
     #[test]

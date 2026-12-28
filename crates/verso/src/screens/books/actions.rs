@@ -152,7 +152,7 @@ impl Books {
     /// done: its state and today's reading are read again. The page does it
     /// itself while it is open.
     pub(super) fn apply_stats_reset(&mut self, cx: &mut EventCx) {
-        if !crate::screens::stats::reset_ended(&mut self.stats_reset.borrow_mut(), cx) {
+        if !self.stats_reset.borrow_mut().ended(cx) {
             return;
         }
         self.reload_bulk_states(cx);

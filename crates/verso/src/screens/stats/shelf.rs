@@ -45,6 +45,11 @@ impl Shelf {
         (self.kept, self.percents) = (kept, percents);
     }
 
+    /// Whether it has this very version of the library.
+    pub fn has(&self, library: &Arc<LibraryIndex>) -> bool {
+        self.library.as_ref().is_some_and(|own| Arc::ptr_eq(own, library))
+    }
+
     /// The library as its worker last published it.
     pub fn set_library(&mut self, library: Option<Arc<LibraryIndex>>) {
         self.by_id.clear();
@@ -55,10 +60,6 @@ impl Shelf {
             }
         }
         self.library = library;
-    }
-
-    pub fn has_library(&self) -> bool {
-        self.library.is_some()
     }
 
     fn record(&self, id: &str) -> Option<&Book> {
@@ -74,6 +75,12 @@ impl Shelf {
     /// no such book.
     pub fn is_removed(&self, id: &str) -> bool {
         !self.kept.contains(id) && self.record(id).is_none()
+    }
+
+    /// What the pages show of the library's record of a book: its cover, and
+    /// whether it can be opened. None without one.
+    pub fn shown(&self, id: &str) -> Option<(Option<String>, bool)> {
+        self.record(id).map(|book| (self.cover_key(id).map(str::to_owned), book.available))
     }
 
     pub fn percent(&self, id: &str) -> Option<u32> {

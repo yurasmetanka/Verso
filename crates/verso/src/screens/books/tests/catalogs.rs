@@ -44,6 +44,11 @@ fn one_catalog_opens_at_once_and_several_open_their_list() -> anyhow::Result<()>
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+    // One without an address isn't there yet.
+    let empty = crate::store::Catalog { url: String::new(), ..catalogue("none", "") };
+    store.update_catalogs(|catalogs| catalogs.push(empty))?;
+    with_cx(&t, screen, |cx| books.on_return(cx));
+    assert!(!books.has_catalogs);
     for (id, opens) in [("one", "Catalogue"), ("two", "Catalogs")] {
         store.update_catalogs(|catalogs| catalogs.push(catalogue(id, id)))?;
         with_cx(&t, screen, |cx| books.on_return(cx));

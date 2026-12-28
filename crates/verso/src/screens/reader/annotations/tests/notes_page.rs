@@ -240,7 +240,7 @@ fn an_entrys_page_is_named_as_the_book_is_numbered_and_an_unresolved_one_says_so
     assert_eq!(detail(&book), "15 November");
     // The unresolved bookmark is last, and the line above the bar counts it.
     assert_eq!(screen.view.entries().last(), Some(&3));
-    assert_eq!(screen.view.message.what, What::Text("1 note isn't found in the book".into()));
+    assert_eq!(screen.view.message.what, What::Text("1 note isn’t found in the book".into()));
     let mut lost = Page::pw5(&state);
     lost.open(3, &state);
     assert_eq!(detail(&lost), "Unresolved, 15 November");
@@ -422,7 +422,9 @@ fn the_list_comes_back_from_contents_as_it_was_left() {
     page.open_list_panel(&state);
     page.tile(Tap::Show(Show::Highlights), &state);
     page.view.close_panel();
+    assert!(!page.view.take_turned());
     assert!(page.view.on_key(crate::platform::KeyAction::PageNext));
+    assert!(page.view.take_turned() && !page.view.take_turned(), "counts towards `screen_flash`, once");
     let kept = page.view.kept();
     let back = Page::new(&state, PW5, Opened { here: Some(0), kept, ..Default::default() });
     assert_eq!((back.view.show, back.view.shell.header.page), (Show::Highlights, 1));
@@ -581,6 +583,60 @@ fn the_list_moves_up_for_the_entry_whose_note_is_written() {
     let moved = page.draw(&state);
     let start = (0..top - 60).find(|&y| ink(&moved, y) == ink(&before, rows[1].y));
     assert!(start.is_some_and(|y| y + rows[1].h <= top), "{start:?}");
+}
+
+/// On its side the page has two columns, whose entries don't end together: what
+/// shows above the editor is whole, and nothing of the page's bottom bar.
+#[test]
+fn the_list_moved_up_for_a_note_shows_no_part_of_an_entry() {
+    let mut state = ready(&["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n"]);
+    for (i, record) in state.collection.records.iter_mut().enumerate() {
+        record.quotation = "Quoted words of the book ".repeat(1 + i * 5 % 7);
+        record.chapter = format!("Chapter {}", (i + 1) / 3);
+    }
+    let (w, h, dpi) = (PW5.1, PW5.0, PW5.2);
+    let mut page = Page::new(&state, (w, h, dpi), Opened::default());
+    let before = page.draw(&state);
+    let margin = page.t.sizes.margin_page;
+    let line = |pixels: &[u8], column: Rect, y: i32| {
+        // Without the margins, where the other column's ring may reach.
+        let inside = column.inset_xy(margin, 0);
+        pixels[(y * w + inside.x) as usize..(y * w + inside.right()) as usize].to_vec()
+    };
+    let places: Vec<(Rect, Rect)> = page.view.laid.as_ref().unwrap().places(0).collect();
+    let foot = page.view.shell.list(&page.t).bottom();
+    let (mut cut_above, mut cut_below, mut below_list) = (0, 0, 0);
+    let pictures: Vec<_> = (0..places.len())
+        .map(|i| {
+            page.view.edit_note(NoteTarget::Existing(i), &state, &page.t);
+            (page.view.editor().unwrap().top().unwrap(), page.draw(&state))
+        })
+        .collect();
+    for (&(_, entry), (top, moved)) in places.iter().zip(&pictures) {
+        let same =
+            |lift: i32| (entry.y..entry.bottom()).all(|y| line(&before, entry, y) == line(moved, entry, y - lift));
+        let mut lifts = std::iter::once(0).chain(places.iter().map(|(_, row)| row.y).filter(|&y| y <= entry.y));
+        let lift = lifts.find(|&lift| entry.bottom() - lift <= *top && same(lift)).expect("it is whole");
+        let end = top + lift;
+        for &(head, row) in &places {
+            for (part, last) in [(head, row.bottom()), (row, row.bottom())] {
+                let (above, below) = (part.y < lift, last > end);
+                let shown = part.y.max(lift)..part.bottom().min(end);
+                cut_above += i32::from(above && !shown.is_empty());
+                cut_below += i32::from(below && !shown.is_empty());
+                for y in shown {
+                    let now = line(moved, part, y - lift);
+                    let blank = now.iter().all(|&p| p == PAPER);
+                    assert!(if above || below { blank } else { now == line(&before, part, y) }, "{part:?} at {y}");
+                }
+            }
+        }
+        below_list += i32::from(foot < end);
+        let blank =
+            |y: i32| moved[((y - lift) * w) as usize..((y - lift + 1) * w) as usize].iter().all(|&p| p == PAPER);
+        assert!((foot..end).all(blank), "the bottom bar");
+    }
+    assert!(cut_above > 0 && cut_below > 0 && below_list > 0, "{cut_above} {cut_below} {below_list}");
 }
 
 #[test]

@@ -200,7 +200,8 @@ pub trait Screen {
     }
 
     /// True for a screen with its own flash cadence (the reader's
-    /// `page_flash`): the app's `screen_flash` count skips it.
+    /// `page_flash`): the app's `screen_flash` count skips opening and
+    /// closing it, but not the lists in it (`take_page_change`).
     fn paces_flashes(&self) -> bool {
         false
     }
@@ -223,6 +224,12 @@ pub trait Screen {
     /// True while a drawing shows the light's levels (`DrawCx::light`), so a
     /// level the Kindle's auto brightness picks redraws.
     fn shows_light(&self) -> bool {
+        false
+    }
+
+    /// True while a finger slides the light (`Action::SlideLight`), also while
+    /// it rests: a level the Kindle's auto brightness picks waits for the lift.
+    fn sliding_light(&self) -> bool {
         false
     }
 
@@ -256,7 +263,7 @@ pub trait Screen {
 
     /// The Top Drawer opened over this screen: close what it replaces (the
     /// Reader Menu).
-    fn top_drawer_opened(&mut self) {}
+    fn top_drawer_opened(&mut self, _cx: &mut EventCx) {}
 
     /// The screen pushed over this one closed; this one is on top again.
     fn on_return(&mut self, _cx: &mut EventCx) {}

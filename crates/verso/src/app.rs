@@ -798,7 +798,7 @@ impl App {
 
     /// Whether this frame is a fast page turn: `forced` asks for the whole
     /// screen at `Fast`, which nothing but the reader does. It then replaces
-    /// the weaker refreshes, whose areas the page's own clean-up covers. Under
+    /// the refreshes up to `Page`, which the page's own clean-up is. Under
     /// a drawer or prompt, or beside a flash, the page comes in as usual.
     /// Any other frame pays what the page on screen owes (`turn_debt`).
     ///
@@ -810,7 +810,7 @@ impl App {
         let is_turn = |u: &Update| u.mode == RefreshMode::Fast && u.rect == bounds;
         if forced.iter().any(is_turn) {
             let covered = self.drawer.is_some() || self.usb_prompt.is_some() || self.exit_prompt.is_some();
-            if !covered && !self.canvas.is_dark() && forced.iter().all(|u| u.mode <= RefreshMode::Ui) {
+            if !covered && !self.canvas.is_dark() && forced.iter().all(|u| u.mode <= RefreshMode::Page) {
                 if let Some(shown) = debt {
                     log::debug!("fast page turn: the page before was up {:?}, not cleaned up", shown.elapsed());
                 }
@@ -839,16 +839,18 @@ impl App {
     /// flash, and flashes the whole screen on every `screen_flash`th
     /// (`Settings::screen_flash`; 0 never). A frame that already flashes
     /// most of the screen (library covers, a wake) starts the count over.
-    /// The reader keeps its own count (`Screen::paces_flashes`).
+    /// The reader keeps its own count of the book's pages
+    /// (`Screen::paces_flashes`), so only its lists count here.
     fn pace_screen_flash(&mut self, forced: &mut Vec<Update>, bounds: Rect) {
         let page = self.stack.last_mut().is_some_and(|s| s.take_page_change());
-        let changed = std::mem::take(&mut self.screen_changed) || page;
+        let opened = std::mem::take(&mut self.screen_changed);
+        let changed = page || opened && !self.stack.last().is_some_and(|s| s.paces_flashes());
         let area = |r: Rect| i64::from(r.w) * i64::from(r.h);
         if forced.iter().any(|u| u.mode >= RefreshMode::Clean && 2 * area(u.rect) >= area(bounds)) {
             self.screen_changes = 0;
             return;
         }
-        if !changed || self.stack.last().is_some_and(|s| s.paces_flashes()) {
+        if !changed {
             return;
         }
         let every = self.services.as_ref().map_or(0, |s| s.store.settings().screen_flash);
@@ -1333,10 +1335,11 @@ impl App {
 
     /// The level auto brightness has the light at, every few seconds while
     /// it's on. Asleep or off it does nothing, nor just after a step: the
-    /// sample may be from before the write.
+    /// sample may be from before the write. Nor while a finger slides the
+    /// light, which would move under it; the next sample after that counts.
     /// (A queued sample after sleep is dropped here.)
     pub fn on_auto_light(&mut self, sample: Sample) {
-        if self.asleep || !self.auto_brightness {
+        if self.asleep || !self.auto_brightness || self.stack.last().is_some_and(|s| s.sliding_light()) {
             return;
         }
         if self.auto_stepped.is_some_and(|(_, last)| last.elapsed() < AUTO_STEP_SETTLE) {
