@@ -24,7 +24,7 @@ mod marks;
 mod menu_sync;
 mod offer;
 mod paging;
-mod panels;
+pub(in crate::screens) mod panels;
 mod reading_mark;
 mod replies;
 mod screen;
@@ -49,13 +49,13 @@ use crate::reader::speed::{ReadingSpeed, Sampler, Turn};
 use crate::reader::{self, PageCache, Refresh, TextMap, Zone};
 use crate::screens::contents::{Contents, ContentsEvent};
 use crate::screens::dictionary::{
-    Languages, Lookup, LookupEvent, SelectionAction, SelectionActions, Tab, Tabs, TextSize,
+    Languages, Lookup, LookupEvent, PageLines, Place, SelectionAction, SelectionActions, Tab, Tabs, TextSize,
 };
 use crate::screens::downloads::ModuleSheet;
 use crate::screens::footnote::{Footnote, FootnoteEvent};
 use crate::screens::question::Question;
 use crate::screens::reader_menu::{BarSetup, BookBars, BookKind, MenuBook, MenuEvent, ReaderMenu};
-use crate::screens::text_sheet::MoreFonts;
+use crate::screens::text_choices::more_fonts;
 use crate::screens::update::UpdateScreen;
 use crate::screens::{Action, EventCx, Screen};
 use crate::stats::tracker::{Moment, ReadingTracker};
@@ -72,7 +72,12 @@ use book_language::BookLanguage;
 use end::{EndEvent, EndPanel};
 use image_viewer::ImageViewer;
 use menu_sync::{notes_numbering_for, page_numbering_for, stable_pages};
-use panels::{PanelEvent, layout::LayoutPanel, text::TextPanel, view::ViewPanel};
+use panels::{
+    PanelEvent,
+    layout::{LayoutPanel, Way},
+    text::TextPanel,
+    view::ViewPanel,
+};
 use search::{Origin, SearchBar, SearchEvent, SearchView, Session};
 use selection::SelectionState;
 use std::rc::Rc;
@@ -127,6 +132,9 @@ pub struct Reader {
     shown: Option<Arc<Page>>,
     refresh: Refresh,
     overlay: Overlay,
+    /// How far the page stays moved up while a handle is dragged that was
+    /// taken over a lookup, which moved it.
+    held_lift: i32,
     /// The side a panel last opened on: for coming back to the menu, and for
     /// panels a tap opens. None until one has.
     menu_side: Option<Side>,
@@ -282,6 +290,8 @@ pub enum Leave {
 struct BarState {
     /// The generation the book was opened with; its text map carries it.
     opened: u64,
+    /// `Worker::borrower` when the book was opened.
+    borrower: u64,
     text: Option<Arc<TextMap>>,
     /// Picture-book keep-screen-pages decision made when this open's text map arrived; None until then. Later page counts don't re-evaluate it.
     stable_screen: Option<bool>,
@@ -478,7 +488,7 @@ impl Overlay {
     fn book_bars(&mut self) -> Option<&mut BookBars> {
         match self {
             Overlay::Menu(menu) => Some(&mut menu.bars),
-            Overlay::Text(panel) => Some(&mut panel.bars),
+            Overlay::Text(panel) => panel.bars.as_mut(),
             Overlay::View(panel) => Some(&mut panel.bars),
             _ => None,
         }
@@ -507,6 +517,7 @@ impl Reader {
         refresh.set_dark(settings.dark_page_flash, settings.dark_chapter_flash);
         let now = Instant::now();
         let l10n = store.l10n();
+        let borrower = worker.borrower();
         Self {
             settings_seen: store.settings_saves(),
             screen,
@@ -535,6 +546,7 @@ impl Reader {
             shown: None,
             refresh,
             overlay: Overlay::None,
+            held_lift: 0,
             menu_side: None,
             kept_contents: None,
             kept_notes: None,
@@ -579,7 +591,7 @@ impl Reader {
             adjusting: None,
             adjust_pending: false,
             extension: None,
-            bars: BarState { opened: generation, live_due: true, ..BarState::default() },
+            bars: BarState { opened: generation, borrower, live_due: true, ..BarState::default() },
             back: None,
             ways: way_tab::WayTab::default(),
             link_pending: None,
@@ -842,6 +854,20 @@ impl Reader {
     #[cfg(test)]
     pub(crate) fn show_search_bar(&mut self, t: &Theme) {
         self.search_bar = Some(SearchBar::new(t, self.screen, self.hand(), self.store.l10n()));
+    }
+    /// The lookup's button for its dictionaries, once it has its answer.
+    #[cfg(test)]
+    pub(crate) fn dictionaries_point(&mut self, t: &Theme) -> crate::geom::Point {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let Overlay::Lookup(lookup) = &mut self.overlay else { panic!("no lookup") };
+            let point = lookup.dictionaries_point(t);
+            if lookup.searched() {
+                return point;
+            }
+            assert!(Instant::now() < deadline, "no reply");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
     /// The language of the notes' messages, and the search bar's Results
     /// label when the bar is up.

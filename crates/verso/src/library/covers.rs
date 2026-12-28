@@ -6,7 +6,7 @@ use super::format::BookFormat;
 use super::{Book, Cover, LibraryIndex, Stamp, epub, fb2, kfx, mobi};
 use crate::geom::Rect;
 use crate::gfx::{Canvas, ColorMode, luma};
-use crate::store::{SleepBackground, Store, atomic_batch, atomic_bytes};
+use crate::store::{Settings, SleepBackground, SleepProgress, Store, atomic_batch, atomic_bytes};
 use anyhow::{Context, Result, ensure};
 use image::metadata::Orientation;
 use image::{DynamicImage, GrayImage, ImageDecoder, ImageReader, RgbImage, RgbaImage};
@@ -83,6 +83,24 @@ impl CoverImage {
         match self {
             Self::Gray(i) => canvas.blit_gray_picture(rect, i.as_raw(), i.width() as usize),
             Self::Rgb(i) => canvas.blit_rgb_picture(rect, i.as_raw(), i.width() as usize),
+        }
+    }
+
+    /// This with `rows` more rows of `gray` below it.
+    fn add_rows(&mut self, rows: u32, gray: u8) {
+        match self {
+            Self::Gray(i) => {
+                let (w, h) = (i.width(), i.height() + rows);
+                let mut pixels = std::mem::take(i).into_raw();
+                pixels.resize(w as usize * h as usize, gray);
+                *i = GrayImage::from_raw(w, h, pixels).expect("sized");
+            }
+            Self::Rgb(i) => {
+                let (w, h) = (i.width(), i.height() + rows);
+                let mut pixels = std::mem::take(i).into_raw();
+                pixels.resize(w as usize * h as usize * 3, gray);
+                *i = RgbImage::from_raw(w, h, pixels).expect("sized");
+            }
         }
     }
 
@@ -765,17 +783,58 @@ impl Frame {
     }
 }
 
-/// The cover at `width` x `height`: fitted and centred on a `background`
-/// gray, or filling it and cropped centred when `fill` is true.
-fn sleep_cover(
-    book: &Book,
-    width: u32,
-    height: u32,
-    background: u8,
-    color: ColorMode,
-    fill: bool,
-) -> Result<CoverImage> {
-    render_cover(book, width, height, background, color, if fill { Frame::Fill } else { Frame::Fit })
+/// How a sleep cover is made: for the panel held in portrait, whole or filling
+/// its space, on `background`, with the lowest `strip` rows left for the line
+/// under it (`sleep_strip`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SleepFrame {
+    pub width: u32,
+    pub height: u32,
+    pub fill: bool,
+    pub background: SleepBackground,
+    pub strip: u32,
+}
+
+/// What the line under a sleep cover takes of the screen: 48, 88 or 112 px at
+/// 300 dpi for the progress line, the texts, or both. In millimetres, so the
+/// texts are as large on every panel.
+const STRIP_BAR_MM: f32 = 4.1;
+const STRIP_TEXT_MM: f32 = 7.45;
+const STRIP_BOTH_MM: f32 = 9.5;
+
+/// The rows `settings` leave under a sleep cover for its line; 0 without one.
+/// By what was chosen alone, so the library worker prepares the cover the
+/// screen asks for later without knowing how far the book is.
+pub fn sleep_strip(settings: &Settings, dpi: f32) -> u32 {
+    let (texts, bar) = (!settings.sleep_line_texts.is_empty(), settings.sleep_line_progress != SleepProgress::None);
+    if settings.sleep_line { strip_px(texts, bar, dpi) } else { 0 }
+}
+
+/// The rows a line of `texts`, a progress `bar` or both takes.
+pub fn strip_px(texts: bool, bar: bool, dpi: f32) -> u32 {
+    let mm = match (texts, bar) {
+        (false, false) => return 0,
+        (false, true) => STRIP_BAR_MM,
+        (true, false) => STRIP_TEXT_MM,
+        (true, true) => STRIP_BOTH_MM,
+    };
+    (mm * dpi / 25.4).round() as u32
+}
+
+/// `book`'s cover framed as `frame` says, and how wide the cover itself is.
+/// Above the strip it is centred, so one that fills the height stands right on
+/// the strip and a wide one keeps the middle.
+fn sleep_cover(book: &Book, frame: SleepFrame, color: ColorMode) -> Result<(CoverImage, u32)> {
+    // Covers bake their bars: White is 255, Black (and a hand-edited
+    // Transparent normalize already mapped) is today's 0.
+    let gray = if frame.background == SleepBackground::White { 255 } else { 0 };
+    let (width, height) = (frame.width, frame.height.saturating_sub(frame.strip));
+    ensure!(width > 0 && height > 0, "sleep cover has no room");
+    let image = framed_cover(book, width, height, if frame.fill { Frame::Fill } else { Frame::Fit })?;
+    let cover_width = image.width();
+    let mut cover = composite(&image, width, height, gray, color);
+    cover.add_rows(frame.strip, gray);
+    Ok((cover, cover_width))
 }
 
 /// The prepared sleep cover for a thumbnail `key`, panel size, framing and
@@ -793,6 +852,45 @@ pub fn sleep_path(
     let fit = if fill { "fill" } else { "fit" };
     let suffix = if background == SleepBackground::White { "-white" } else { "" };
     store.sleep_cache_dir().join("covers").join(format!("{key}-{width}x{height}-{fit}{suffix}.png"))
+}
+
+/// A sleep cover that was prepared, as its file's name says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Prepared {
+    pub path: PathBuf,
+    pub background: SleepBackground,
+    pub strip: u32,
+    /// How wide the cover itself is, without the bars at its sides.
+    pub cover_width: u32,
+}
+
+/// The covers prepared for thumbnail `key` at a panel size and framing, on
+/// either background and with any strip. A cover with a strip has the strip
+/// and its own width before the background's suffix
+/// (`…-fit-line112x1024-white.png`): the line is as wide as the cover, and at
+/// sleep nothing but the picture is read.
+pub fn prepared_sleep(store: &Store, key: &str, width: u32, height: u32, fill: bool) -> Vec<Prepared> {
+    let fit = if fill { "fill" } else { "fit" };
+    let start = format!("{key}-{width}x{height}-{fit}");
+    let entries = std::fs::read_dir(store.sleep_cache_dir().join("covers")).into_iter().flatten().flatten();
+    let parse = |entry: std::fs::DirEntry| {
+        let name = entry.file_name();
+        let rest = name.to_str()?.strip_prefix(&start)?.strip_suffix(".png")?;
+        let (rest, background) = match rest.strip_suffix("-white") {
+            Some(rest) => (rest, SleepBackground::White),
+            None => (rest, SleepBackground::Black),
+        };
+        let (strip, cover_width) = match rest.strip_prefix("-line") {
+            Some(line) => {
+                let (strip, cover) = line.split_once('x')?;
+                (strip.parse().ok()?, cover.parse().ok()?)
+            }
+            None if rest.is_empty() => (0, width),
+            None => return None,
+        };
+        Some(Prepared { path: entry.path(), background, strip, cover_width })
+    };
+    entries.filter_map(parse).collect()
 }
 
 /// Reads a prepared sleep cover. Source books are never opened here.
@@ -814,41 +912,54 @@ fn has_png(path: &Path, width: u32, height: u32) -> bool {
 /// before the metadata fallback, matching what the screen's index holds.
 /// An existing PNG at the panel size is reused; a missing or invalid one is
 /// replaced. Returns whether a new PNG was rendered and written.
-pub fn prepare_sleep(
-    book: &Book,
-    store: &Store,
-    width: u32,
-    height: u32,
-    fill: bool,
-    background: SleepBackground,
-) -> Result<bool> {
+pub fn prepare_sleep(book: &Book, store: &Store, frame: SleepFrame) -> Result<bool> {
+    let SleepFrame { width, height, fill, background, strip } = frame;
     ensure!(width > 0 && height > 0, "sleep cover has no panel size");
     let color = store.color_mode();
     let key = key(book, color, false);
-    let path = sleep_path(store, &key, width, height, fill, background);
-    if has_png(&path, width, height) {
-        prune_sleep(&path);
+    let white = background == SleepBackground::White;
+    let wanted = |p: &Prepared| p.strip == strip && (p.background == SleepBackground::White) == white;
+    let ready = prepared_sleep(store, &key, width, height, fill).into_iter().find(wanted);
+    if let Some(ready) = ready.filter(|p| has_png(&p.path, width, height)) {
+        prune_sleep(&ready.path);
         return Ok(false);
     }
+    let source = with_cover(book);
+    let (image, cover_width) = sleep_cover(&source, frame, color)?;
+    let mut path = sleep_path(store, &key, width, height, fill, background);
+    if strip > 0 {
+        let fit = if fill { "fill" } else { "fit" };
+        let suffix = if white { "-white" } else { "" };
+        path.set_file_name(format!("{key}-{width}x{height}-{fit}-line{strip}x{cover_width}{suffix}.png"));
+    }
+    write_png(&path, &image)?;
+    prune_sleep(&path);
+    Ok(true)
+}
+
+/// `book` with the cover its file has, where the index doesn't know of one.
+fn with_cover(book: &Book) -> Book {
     let mut source = book.clone();
     if source.metadata.cover.is_none()
         && let Ok(metadata) = super::read_metadata(&source.path)
     {
         source.metadata = metadata;
     }
-    // Covers bake their bars: White is 255, Black (and a hand-edited
-    // Transparent normalize already mapped) is today's 0.
-    let gray = if background == SleepBackground::White { 255 } else { 0 };
-    let image = sleep_cover(&source, width, height, gray, color, fill)?;
-    write_png(&path, &image)?;
-    prune_sleep(&path);
-    Ok(true)
+    source
+}
+
+/// `book`'s whole cover, as large as it is within `width` × `height`: what the
+/// panel of the line under it scales its picture from.
+pub fn sleep_preview(book: &Book, width: u32, height: u32, color: ColorMode) -> Result<CoverImage> {
+    let image = framed_cover(&with_cover(book), width, height, Frame::Fit)?;
+    Ok(composite(&image, image.width(), image.height(), 255, color))
 }
 
 /// Only a few opened books need a screen-sized sleep cover. Keep the one just
-/// prepared and the seven most recently prepared others, including the other
-/// fit and background: fit × background is four files per book, so eight
-/// keeps about two books' worth of every combination.
+/// prepared and the seven most recently prepared others. A reader has one fit,
+/// background and strip at a time, so that is the last eight books; trying the
+/// settings out makes a file for each combination, and only those of the book
+/// they are tried on. A cover pushed out is made again when its book opens.
 fn prune_sleep(kept: &Path) {
     const KEEP: usize = 8;
     let Some(dir) = kept.parent() else { return };
@@ -892,6 +1003,12 @@ fn render_cover(
     color: ColorMode,
     frame: Frame,
 ) -> Result<CoverImage> {
+    Ok(composite(&framed_cover(book, width, height, frame)?, width, height, background, color))
+}
+
+/// The book's cover framed by `frame` for `width` x `height`, and no larger
+/// than that.
+fn framed_cover(book: &Book, width: u32, height: u32, frame: Frame) -> Result<RgbaImage> {
     let cover = book.metadata.cover.as_ref().context("no cover")?;
     let bytes = match BookFormat::from_path(&book.path) {
         // The path has the book's store key in it, and errors are logged.
@@ -927,13 +1044,12 @@ fn render_cover(
         Some(bytes) => raster(&bytes, width, height, frame)?,
     };
     // Fill's overflow, cut off centred.
-    let image = if image.width() > width || image.height() > height {
+    Ok(if image.width() > width || image.height() > height {
         let (w, h) = (image.width().min(width), image.height().min(height));
         image::imageops::crop_imm(&image, (image.width() - w) / 2, (image.height() - h) / 2, w, h).to_image()
     } else {
         image
-    };
-    Ok(composite(&image, width, height, background, color))
+    })
 }
 
 /// The names of the files in the `covers/` shards, listed once for a pass
@@ -1221,6 +1337,19 @@ pub fn benchmark(store: &Store, index: &LibraryIndex) -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A sleep cover without a strip.
+    fn whole_screen(
+        book: &Book,
+        width: u32,
+        height: u32,
+        gray: u8,
+        color: ColorMode,
+        fill: bool,
+    ) -> Result<CoverImage> {
+        let background = if gray == 255 { SleepBackground::White } else { SleepBackground::Black };
+        Ok(sleep_cover(book, SleepFrame { width, height, fill, background, strip: 0 }, color)?.0)
+    }
     use crate::library::worker::scan;
     /// [`generate`] with the files as they are now, as a pass lists them.
     fn listed_generate(book: &Book, store: &Store, sizes: &[(u32, u32)]) -> Result<Cover> {
@@ -1246,7 +1375,7 @@ mod tests {
             };
             assert_eq!(image.dimensions(), (WIDTH, HEIGHT));
             assert!(image.pixels().any(|p| p[0] < 200));
-            let CoverImage::Gray(sleep) = sleep_cover(&book, 600, 800, 0, ColorMode::Gray8, false)? else {
+            let CoverImage::Gray(sleep) = whole_screen(&book, 600, 800, 0, ColorMode::Gray8, false)? else {
                 panic!("expected gray sleep cover");
             };
             assert_eq!(sleep.get_pixel(0, 0)[0], 0, "padding is black");
@@ -1531,12 +1660,30 @@ mod tests {
         let p = tile_img.get_pixel(100, 150).0;
         assert!(p[0] > 180 && p[1] < 80 && p[2] < 80, "expected red tile pixel, got {p:?}");
 
-        let CoverImage::Rgb(sleep) = sleep_cover(book, 600, 800, 0, ColorMode::Color32, false)? else {
+        let CoverImage::Rgb(sleep) = whole_screen(book, 600, 800, 0, ColorMode::Color32, false)? else {
             panic!("expected RGB sleep cover");
         };
         assert_eq!(sleep.get_pixel(0, 0).0, [0, 0, 0], "padding is black");
         let p = sleep.get_pixel(300, 400).0;
         assert!(p[0] > 180 && p[1] < 80 && p[2] < 80, "expected red sleep cover pixel, got {p:?}");
+
+        // With room for a line the cover ends where that starts, whole or
+        // filling, and its file says how wide it is there.
+        for (fill, cover_width) in [(false, 459), (true, 600)] {
+            let background = SleepBackground::White;
+            let frame = SleepFrame { width: 600, height: 800, fill, background, strip: 112 };
+            assert!(prepare_sleep(book, &color_store, frame)?);
+            assert!(!prepare_sleep(book, &color_store, frame)?, "once");
+            let [ready] = &prepared_sleep(&color_store, &color_key, 600, 800, fill)[..] else { panic!("one cover") };
+            assert_eq!((ready.background, ready.strip, ready.cover_width), (background, 112, cover_width));
+            let CoverImage::Rgb(sleep) = load_sleep(&ready.path, 600, 800, ColorMode::Color32)? else {
+                panic!("expected RGB sleep cover");
+            };
+            for y in [2, 685] {
+                assert!(sleep.get_pixel(300, y)[1] < 80, "the cover at {y}, fill {fill}");
+            }
+            assert_eq!((sleep.get_pixel(300, 690).0, sleep.get_pixel(300, 799).0), ([255; 3], [255; 3]));
+        }
 
         std::fs::remove_dir_all(root)?;
         Ok(())
@@ -1707,7 +1854,7 @@ mod tests {
         let rich = find("rich.md");
         let Cover::Ready(k_png) = listed_generate(&rich, &store, &[])? else { panic!("rich.md cover missing") };
         assert_eq!(load(&store.cover_path(&k_png), ColorMode::Gray8)?.dimensions(), (WIDTH, HEIGHT));
-        assert_eq!(sleep_cover(&rich, 600, 800, 0, ColorMode::Gray8, false)?.dimensions(), (600, 800));
+        assert_eq!(whole_screen(&rich, 600, 800, 0, ColorMode::Gray8, false)?.dimensions(), (600, 800));
 
         // Replacing the external cover image changes covers::key even when rich.md is untouched.
         let bigger = image::DynamicImage::ImageLuma8(GrayImage::from_pixel(40, 60, image::Luma([32])));
@@ -1717,7 +1864,7 @@ mod tests {
         let Cover::Ready(k_new) = listed_generate(&rich, &store, &[])? else { panic!("edited cover failed") };
         assert_eq!(k_new, k_png_edited);
         // A sleep cover fits with bars of the background, or fills with none.
-        let sleep = |book: &Book, fill| match sleep_cover(book, 600, 800, 255, ColorMode::Gray8, fill) {
+        let sleep = |book: &Book, fill| match whole_screen(book, 600, 800, 255, ColorMode::Gray8, fill) {
             Ok(CoverImage::Gray(image)) => image,
             other => panic!("expected a gray sleep cover, got {:?}", other.map(|i| i.dimensions())),
         };
@@ -1756,7 +1903,7 @@ mod tests {
         std::fs::write(root.join("outside.png"), std::fs::read(fixtures.join("markdown-cover.png"))?)?;
         let mut escaping = prose.clone();
         escaping.metadata.cover = Some("../outside.png".into());
-        assert!(sleep_cover(&escaping, WIDTH, HEIGHT, 255, ColorMode::Gray8, false).is_err());
+        assert!(whole_screen(&escaping, WIDTH, HEIGHT, 255, ColorMode::Gray8, false).is_err());
         assert!(matches!(listed_generate(&escaping, &store, &[])?, Cover::Unavailable(_)));
 
         #[cfg(unix)]
@@ -1766,7 +1913,7 @@ mod tests {
             std::os::unix::fs::symlink(outside_dir.path().join("secret.png"), root.join("escape.png"))?;
             let mut symlink_book = prose;
             symlink_book.metadata.cover = Some("escape.png".into());
-            assert!(sleep_cover(&symlink_book, WIDTH, HEIGHT, 255, ColorMode::Gray8, false).is_err());
+            assert!(whole_screen(&symlink_book, WIDTH, HEIGHT, 255, ColorMode::Gray8, false).is_err());
             assert!(matches!(listed_generate(&symlink_book, &store, &[])?, Cover::Unavailable(_)));
         }
 
@@ -1954,7 +2101,14 @@ mod tests {
         let scanned = scan(root, &Default::default(), false, &|| false, |_| {}).unwrap().index;
         let book = scanned.books.into_iter().next().unwrap();
         for (background, gray) in [(SleepBackground::White, 255u8), (SleepBackground::Black, 0u8)] {
-            assert!(prepare_sleep(&book, &store, 600, 800, false, background)?, "{background:?}: first render");
+            assert!(
+                prepare_sleep(
+                    &book,
+                    &store,
+                    SleepFrame { width: 600, height: 800, fill: false, background, strip: 0 }
+                )?,
+                "{background:?}: first render"
+            );
             let path = sleep_path(&store, &key(&book, store.color_mode(), false), 600, 800, false, background);
             let CoverImage::Gray(image) = load_sleep(&path, 600, 800, store.color_mode())? else {
                 panic!("expected a gray sleep cover for {background:?}")
@@ -1962,7 +2116,11 @@ mod tests {
             assert_eq!(image.get_pixel(0, 0)[0], gray, "{background:?}: corner is the baked bar");
             assert_eq!(image.get_pixel(WIDTH, 400)[0], 40, "{background:?}: the cover itself is untouched");
             assert!(
-                !prepare_sleep(&book, &store, 600, 800, false, background)?,
+                !prepare_sleep(
+                    &book,
+                    &store,
+                    SleepFrame { width: 600, height: 800, fill: false, background, strip: 0 }
+                )?,
                 "{background:?}: a valid cache is not rendered again"
             );
         }

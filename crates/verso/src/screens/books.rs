@@ -73,6 +73,7 @@ mod name_field;
 mod navigation;
 mod news;
 mod opening;
+pub(in crate::screens) use opening::book_layout;
 mod panels;
 mod progress;
 mod question;
@@ -429,6 +430,8 @@ pub struct Books {
     /// Background pre-layout should run at the next idle moment: set on start,
     /// on returning from a book, on settings and library changes and on sleep.
     prelayout_due: bool,
+    /// `Worker::borrower` when last looked at.
+    borrower_seen: u64,
     /// The last touch, for the idle delay.
     last_input: std::time::Instant,
     /// Home should prepare the library's first page in the background at the
@@ -510,6 +513,7 @@ impl Books {
         let nav = crate::screens::nav::bar(crate::screens::nav::Place::Home, &store);
         let mut s = Self {
             screen,
+            borrower_seen: worker.borrower(),
             worker,
             library,
             store,

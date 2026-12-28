@@ -1,6 +1,9 @@
 //! `impl Screen` for `Books`: drawing, keys, ticks, background work,
 //! sleep and wake, and the sleep picture or cover.
 use super::*;
+use crate::library::home::Status;
+use crate::screens::sleep_line::{SleepLine, Under};
+use crate::store::SleepBackground;
 
 impl Books {
     /// Beside Library's page buttons: `"Scanning…"` or how many folders and
@@ -99,22 +102,21 @@ impl Books {
             }
         }
     }
-    /// The open book's cover, or the last-read one, or its title.
+    /// The open book's cover, or the last-read one, or its title; with the
+    /// line of how far it is.
     fn sleep_cover(&self, width: u32, height: u32) -> Option<SleepArt> {
-        let book = if let Some(reader) = &self.reader {
-            if self.browsing_ready {
+        let entry = |id: &str| self.home.books.iter().find(|e| e.book.id == id);
+        let (book, status) = if let Some(reader) = &self.reader {
+            let book = if self.browsing_ready {
                 self.index.books.iter().find(|b| b.id == reader.book_id() && b.available)?
             } else {
                 self.book(reader.book_id())?
-            }
+            };
+            (book, reader.status_now())
         } else if self.is_home() {
-            &self
-                .home
-                .books
-                .iter()
-                .filter(|e| e.book.available && e.status.last_opened > 0)
-                .max_by_key(|e| e.status.last_opened)?
-                .book
+            let books = self.home.books.iter().filter(|e| e.book.available && e.status.last_opened > 0);
+            let entry = books.max_by_key(|e| e.status.last_opened)?;
+            (&entry.book, entry.status.clone())
         } else {
             // Only shown books have cached states. The Home summary holds the
             // most recently opened books, so together they find the newest.
@@ -124,35 +126,36 @@ impl Books {
                 let cached = self.states.get(&b.id).map_or(0, |s| s.last_opened);
                 cached.max(summary.get(b.id.as_str()).copied().unwrap_or(0))
             };
-            self.index.books.iter().filter(|b| b.available && opened(b) > 0).max_by_key(|b| opened(b))?
+            let book = self.index.books.iter().filter(|b| b.available && opened(b) > 0).max_by_key(|b| opened(b))?;
+            let cached = self.states.get(&book.id);
+            let summed = entry(&book.id).filter(|e| cached.is_none_or(|s| s.last_opened <= e.status.last_opened));
+            let status = summed.map(|e| e.status.clone()).or_else(|| cached.map(Status::from));
+            (book, status.unwrap_or_default())
         };
         let color = self.store.color_mode();
         let settings = self.store.settings();
         let fill = settings.sleep_cover_fit == crate::store::SleepFit::Fill;
-        let background = settings.sleep_cover_background;
-        let key = covers::key(book, color, false);
-        let path = covers::sleep_path(&self.store, &key, width, height, fill, background);
-        match covers::load_sleep(&path, width, height, color) {
-            Ok(image) => Some(SleepArt::Cover(image)),
-            Err(e) => {
-                // The chosen background's cover isn't ready yet (say, just
-                // after switching): the other background's, same fit,
-                // beats the title until the worker re-renders.
-                let other = match background {
-                    crate::store::SleepBackground::White => crate::store::SleepBackground::Black,
-                    _ => crate::store::SleepBackground::White,
-                };
-                let other_path = covers::sleep_path(&self.store, &key, width, height, fill, other);
-                match covers::load_sleep(&other_path, width, height, color) {
-                    Ok(image) => Some(SleepArt::Cover(image)),
-                    Err(other_err) => {
-                        log::debug!("prepared sleep cover unavailable: {e:#}; {other_err:#}");
-                        let title = crate::screens::reader::book_title(book);
-                        Some(SleepArt::Title { title, authors: book.metadata.authors.clone() })
-                    }
+        let line = SleepLine::of(&settings, book, &status, self.store.l10n());
+        let strip = if line.is_some() { covers::sleep_strip(&settings, self.store.panel_dpi()) } else { 0 };
+        let white = |background| background == SleepBackground::White;
+        let mut ready = covers::prepared_sleep(&self.store, &covers::key(book, color, false), width, height, fill);
+        // The chosen cover may not be ready yet, say just after a change: the
+        // other background's, then one with other room at the bottom, where
+        // the line is left out, beat the title until the worker renders it.
+        let last = |p: &covers::Prepared| (p.strip != strip, p.strip != 0);
+        ready.sort_by_key(|p| (last(p), white(p.background) != white(settings.sleep_cover_background)));
+        for prepared in ready {
+            match covers::load_sleep(&prepared.path, width, height, color) {
+                Ok(image) => {
+                    let (cover_width, white) = (prepared.cover_width, white(prepared.background));
+                    let line = line.filter(|_| prepared.strip == strip);
+                    return Some(SleepArt::Cover(image, line.map(|line| (line, Under { strip, cover_width, white }))));
                 }
+                Err(e) => log::debug!("prepared sleep cover unavailable: {e:#}"),
             }
         }
+        let title = crate::screens::reader::book_title(book);
+        Some(SleepArt::Title { title, authors: book.metadata.authors.clone(), line })
     }
 }
 
@@ -180,6 +183,13 @@ impl Screen for Books {
     fn take_reader(&mut self) -> Option<KeptReader> {
         let (reader, path) = (self.reader.take()?, self.reader_path.take()?);
         Some(KeptReader { reader, path })
+    }
+    fn book_thread(&self) -> Option<crate::document::thread::BookThread> {
+        if self.engine_error.is_some() {
+            return None;
+        }
+        let open = self.reader.as_ref().map(Reader::open_book);
+        Some(crate::document::thread::BookThread { engine: self.worker.clone(), open })
     }
     /// The index Books would show: a newer finished snapshot waiting
     /// behind Home wins over the applied one; the worker's published
@@ -560,6 +570,12 @@ impl Screen for Books {
         // A synopsis read that finished while Settings was up lands here.
         self.take_synopsis(cx);
         self.take_deletes(cx);
+        // Settings opened a book to show a page of it, which ends the layouts
+        // made ahead.
+        if self.borrower_seen != self.worker.borrower() {
+            self.borrower_seen = self.worker.borrower();
+            self.prelayout_due = true;
+        }
         let Some(reader) = &mut self.reader else { return };
         if self.reader_path.as_ref().is_none_or(|path| path.exists()) {
             reader.on_return(cx);

@@ -37,6 +37,11 @@ pub struct PageLayout {
     /// Missing in a saved layout reads as false, unlike the defaults.
     #[serde(default)]
     pub standalone_line: bool,
+    /// Pixels at the top and bottom of the screen that something else covers
+    /// (the bars of Settings, over the page it shows): the page keeps clear of
+    /// them. Never saved.
+    #[serde(skip)]
+    pub covered: (u32, u32),
 }
 impl Default for PageLayout {
     fn default() -> Self {
@@ -53,6 +58,7 @@ impl Default for PageLayout {
             text_to_footer: false,
             margins: Margins::default(),
             standalone_line: true,
+            covered: (0, 0),
         }
     }
 }
@@ -300,10 +306,17 @@ impl PageLayout {
     /// split evenly around its bar.
     pub fn geometry(&self, width: i32, height: i32, dpi: f32) -> PageGeometry {
         let side = (self.margins.sides as f32 * dpi / 25.4).round() as i32;
+        let (above, below) = (self.covered.0 as i32, self.covered.1 as i32);
+        let height = height - above - below;
         let mut g = self.build_geometry(width, height, dpi, side, self.margins.top, self.margins.bottom);
         if self.text_reaches_footer() {
             let line = g.progress_line.filter(|_| self.progress == ProgressLine::Bottom);
             g.bottom = line.or(g.bottom_bar).map_or(g.bottom, |r| height - r.y);
+        }
+        g.top += above;
+        g.bottom += below;
+        for rect in [&mut g.top_bar, &mut g.bottom_bar, &mut g.progress_line].into_iter().flatten() {
+            rect.y += above;
         }
         g
     }

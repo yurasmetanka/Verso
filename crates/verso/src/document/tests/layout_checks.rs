@@ -392,6 +392,27 @@ pub(super) fn preview_protocol_checks(engine: CreEngine, paths: Paths, layout: &
     open(12, &book, &base, Position::default());
     until(&is_page);
     assert!(turn(12).pixels == own.pixels, "a mode sent between books applies to the next");
+    // Settings' page of a book closes that book only, not one opened since.
+    worker.send(Command::CloseOwn(11));
+    assert!(turn(12).pixels == own.pixels, "still open");
+    worker.send(Command::CloseOwn(12));
+    // A book that can't be opened says so again to a layout asked for before
+    // the reader heard of it.
+    open(13, &dir.path().join("gone.epub"), &base, Position::default());
+    relayout(14, &base, &Position::default(), false);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let mut failed = Vec::new();
+    while failed.len() < 2 {
+        assert!(std::time::Instant::now() < deadline, "no reply");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        failed.extend(worker.drain().into_iter().filter_map(|reply| match reply {
+            Reply::Error { generation, message } => Some((generation, message)),
+            Reply::Page(_) | Reply::Opened { .. } => panic!("nothing is open"),
+            _ => None,
+        }));
+    }
+    assert_eq!((failed[0].0, failed[1].0), (13, 14));
+    assert_eq!(failed[0].1, failed[1].1);
     worker.send(Command::Hinting(FontHinting::Automatic)); // the engine's mode is the process's
 }
 

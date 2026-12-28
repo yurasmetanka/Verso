@@ -41,14 +41,9 @@ impl Books {
         })
     }
 
-    pub(super) fn open_transfer(&mut self, cx: &mut EventCx) -> Action {
+    pub(super) fn open_transfer(&mut self) -> Action {
         self.flush_navigation();
-        Action::Push(Box::new(crate::screens::transfer::TransferScreen::new(
-            cx.theme,
-            self.screen,
-            self.store.clone(),
-            self.worker.waker(),
-        )))
+        Action::OpenSettings(Some(crate::screens::settings::PageId::Transfer.into()))
     }
 
     fn open_library_folders(&mut self) -> Action {
@@ -66,7 +61,7 @@ impl Books {
             }
         }
         Some(match tapped? {
-            Way::Transfer => self.open_transfer(cx),
+            Way::Transfer => self.open_transfer(),
             Way::Folders => self.open_library_folders(),
             Way::Catalogs => self.open_catalogs(cx),
         })

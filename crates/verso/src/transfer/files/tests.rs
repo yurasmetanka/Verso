@@ -632,7 +632,12 @@ fn uploads_refuse_overwrites_without_the_flag() {
     assert_eq!(env.put("documents/notes.txt/a", false, b"x").0, 400, "the parent is a file");
     env.no_part_files();
     let events = env.activity.events.lock().unwrap();
-    assert!(events.contains(&Activity::Received { name: "Пушкин.txt".into(), folder: "Russian".into() }));
+    assert!(events.contains(&Activity::Received {
+        name: "Пушкин.txt".into(),
+        folder: "Russian".into(),
+        format: Some("TXT"),
+        size: 10
+    }));
 }
 
 #[test]

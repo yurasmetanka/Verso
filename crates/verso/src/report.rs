@@ -246,7 +246,8 @@ mod tests {
                 "progress_sync": {"on": true, "check": "manual", "send": "automatic", "check_on_open": true, "send_every": 15, "wifi": "battery_10", "preset": "readest", "readest": {"username": "readest-account@example.com", "key": "fedcba9876543210fedcba9876543210", "key_id": "abcdef01-2345-6789-abcd-ef0123456789"}, "address": "http://sync.example.lan:3000", "username": "shelf}owner", "key": "0123456789abcdef0123456789abcdef", "matching": "filename", "send_details": {"book_orbit": false, "koreader": false, "crosspoint": true, "readest": true, "other": true}},
                 "calibre": {"address": "calibre-host.lan:9090", "password": "calibre}secret", "folder": "/mnt/us/Secret Shelf/Calibre"},
                 "orientation": "portrait",
-                "sleep_show": "pictures"
+                "sleep_show": "pictures",
+                "sleep_line_texts": ["chapter_time"]
             }"#,
         )
         .unwrap();
@@ -547,6 +548,7 @@ mod tests {
         assert!(text.contains("tap_turns: false"));
         assert!(text.contains("page_flash: 6"));
         assert!(text.contains("sleep_show: \"pictures\""));
+        assert!(text.contains("sleep_line_texts: "));
         // The sleep folder as counts, without its names.
         assert!(
             text.contains(

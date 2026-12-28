@@ -129,8 +129,8 @@ impl Page for SyncPage {
 
 #[cfg(test)]
 mod tests {
-    use super::super::screen::SettingsPage;
-    use super::super::screen::tests::{draw, env, settle, tap};
+    use super::super::testing::Held;
+    use super::super::testing::{draw, env, settle, tap};
     use super::*;
     use crate::geom::Rect;
     use crate::screens::Screen;
@@ -144,21 +144,21 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-        let page = SettingsPage::new(&t, screen, store.clone(), SyncPage::new(env(&store)));
+        let page = Held::new(&t, screen, env(&store), SyncPage::new(env(&store)));
         assert_eq!(page.row_ids(), ["koreader", "server_settings", "import_koreader"]);
         let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
-        let mut page = SettingsPage::new(&t, screen, store.clone(), SyncPage::new(env(&store)));
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env(&store), SyncPage::new(env(&store)));
+        draw(&mut *page, &t, screen);
         assert_eq!(page.row_ids(), ["amazon", "koreader", "server_settings", "import_koreader", "import_amazon"]);
         let amazon = page.control("amazon");
-        tap(&mut page, &t, screen, amazon);
+        tap(&mut *page, &t, screen, amazon);
         assert!(!store.settings().amazon_progress && store.settings().koreader_progress);
         let koreader = page.control("koreader");
-        tap(&mut page, &t, screen, koreader);
+        tap(&mut *page, &t, screen, koreader);
         assert!(!store.settings().koreader_progress);
         let row = page.control("import_amazon");
-        tap(&mut page, &t, screen, row);
-        assert!(page.page.import.is_some());
+        tap(&mut *page, &t, screen, row);
+        assert!(page.page().import.is_some());
     }
 
     /// The import from KOReader: Not now writes nothing, Bring over leaves out
@@ -182,27 +182,27 @@ mod tests {
         store.save_library(&crate::library::LibraryIndex { books, ..Default::default() })?;
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
         let env = Env { open_book: Some("1".into()), ..env(&store) };
-        let mut page = SettingsPage::new(&t, screen, store.clone(), SyncPage::new(env));
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env.clone(), SyncPage::new(env));
+        draw(&mut *page, &t, screen);
         let row = page.control("import_koreader");
         // Not now: nothing written.
-        tap(&mut page, &t, screen, row);
-        assert!(page.page.import.is_some() && !page.can_auto_turn());
-        settle(&mut page, &t, screen);
-        draw(&mut page, &t, screen);
-        let cancel = page.page.import.as_ref().unwrap().button("Not now").unwrap();
-        tap(&mut page, &t, screen, cancel);
-        assert!(page.page.import.is_none());
+        tap(&mut *page, &t, screen, row);
+        assert!(page.page().import.is_some() && !page.can_auto_turn());
+        settle(&mut *page, &t, screen);
+        draw(&mut *page, &t, screen);
+        let cancel = page.page().import.as_ref().unwrap().button("Not now").unwrap();
+        tap(&mut *page, &t, screen, cancel);
+        assert!(page.page().import.is_none());
         assert!(store.book("0").position.0.is_empty());
         // Bring over: the open book is left out.
-        tap(&mut page, &t, screen, row);
-        settle(&mut page, &t, screen);
-        draw(&mut page, &t, screen);
-        let import = page.page.import.as_ref().unwrap().button("Bring over").unwrap();
-        assert_eq!(tap(&mut page, &t, screen, import).1, None);
-        let toast = settle(&mut page, &t, screen);
+        tap(&mut *page, &t, screen, row);
+        settle(&mut *page, &t, screen);
+        draw(&mut *page, &t, screen);
+        let import = page.page().import.as_ref().unwrap().button("Bring over").unwrap();
+        assert_eq!(tap(&mut *page, &t, screen, import).1, None);
+        let toast = settle(&mut *page, &t, screen);
         assert_eq!(toast.as_deref(), Some("Imported KOReader progress for 1 book"));
-        assert!(page.page.import.is_none());
+        assert!(page.page().import.is_none());
         assert_eq!((store.book("0").position.0.as_str(), store.book("1").position.0.as_str()), ("/k", ""));
         Ok(())
     }

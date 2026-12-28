@@ -4,7 +4,6 @@ use super::super::search::{Entry, find, index};
 use super::*;
 use crate::platform::TextInput;
 use crate::screens::SEARCH_DEBOUNCE;
-use crate::ui::widgets::KeyboardLayout;
 
 const SCREEN: Rect = Rect { x: 0, y: 0, w: 1236, h: 1648 };
 
@@ -46,7 +45,7 @@ fn every_page_and_row_is_found_by_its_name() {
         Kind::Choice { options: vec![], selected: None },
         Kind::Switch { on: false },
         Kind::Stepper { value: String::new(), less: false, more: false, types: false },
-        Kind::Button { kind: crate::ui::widgets::ButtonKind::Primary },
+        Kind::Button,
         Kind::Link { value: None, sub: None },
         Kind::Custom,
     ];
@@ -88,6 +87,13 @@ fn old_names_and_other_words_find_the_new_places() {
         ("screensaver", SleepShow),
         ("sleep screen", SleepCover),
         ("sleep screen", SleepPictures),
+        ("sleep", SleepLine),
+        ("screensaver", SleepLine),
+        ("progress", SleepLine),
+        ("time left", SleepLine),
+        ("minutes", SleepLine),
+        ("percent", SleepLine),
+        ("pages", SleepLine),
         ("txt", TextFiles),
         ("sync options", SyncWhen),
         ("server settings", ServerSettings),
@@ -213,11 +219,11 @@ fn hidden_rows_are_not_found() {
     let store = store(&dir);
     let rows = |query| found(&entries(&store), query).into_iter().filter_map(|(_, row)| row).collect::<Vec<_>>();
     assert!(!rows("developer").contains(&"developer"));
-    assert!(!rows("deepl api key").contains(&"deepl_key"));
+    assert!(!rows("deepl api key").contains(&"type_key"));
     assert!(!rows("auto-rotate").contains(&"auto_rotate"));
     store.update_settings(|s| (s.developer, s.translate_provider) = (true, TranslateProvider::DeepL)).unwrap();
     assert!(rows("developer").contains(&"developer"));
-    assert!(rows("deepl api key").contains(&"deepl_key"));
+    assert!(rows("deepl api key").contains(&"type_key"));
 }
 
 /// Results work where they are: a switch switches, a choice of a panel opens the
@@ -253,19 +259,19 @@ fn results_work_where_they_are() {
 }
 
 /// A key leaves the results as they are until the pause after it, and the screen
-/// doesn't turn while typing. A result in the old look opens over its parents
-/// with the row marked until the next touch; Back finds the query kept.
+/// doesn't turn while typing. A button found on a page behind a row opens that
+/// page; nothing is done until it is tapped there.
 #[test]
-fn an_old_page_opens_at_its_row_and_back_keeps_the_query() {
+fn results_wait_for_a_pause_and_a_button_found_opens_its_page() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let mut b = Bench::new(&store, PageId::Screen);
     let find = b.frame.find_button(&b.t);
     b.tap(find);
-    assert!(!b.frame.can_auto_turn(), "the keyboard is up");
+    assert!(!b.frame.can_auto_turn() && !b.frame.allows_top_drawer(), "the keyboard is up");
     let mut redraw = false;
     with_cx(&b.t, SCREEN, &mut redraw, |cx| {
-        assert!(b.frame.on_text_input(&TextInput::Insert("require code".into()), cx));
+        assert!(b.frame.on_text_input(&TextInput::Insert("problem report".into()), cx));
     });
     b.draw();
     assert!(b.frame.busy() && b.names().is_empty(), "the results wait for a pause");
@@ -276,33 +282,11 @@ fn an_old_page_opens_at_its_row_and_back_keeps_the_query() {
     });
     b.draw();
     assert!(!b.frame.busy() && b.frame.can_auto_turn());
-    assert_eq!(b.names()[..1], ["Require code"]);
-    let row = b.frame.list().rect_of(|row| row.name == "Require code").unwrap();
-    let mut pages = match b.tap(row).0 {
-        Action::PushAll(pages) => pages,
-        Action::Push(page) => vec![page],
-        _ => panic!("a result opens its page"),
-    };
-    let page = pages.last_mut().unwrap().as_mut();
-    assert_eq!(page.name(), "Wi-Fi transfer settings");
-    let t = &b.t;
-    // Below the top bar's line.
-    let margin = Rect::new(t.margin - t.mm(2.5), t.top_bar + t.mm(1.0), 1, SCREEN.h - t.top_bar - t.mm(1.0));
-    let marked = |page: &mut dyn Screen| {
-        let canvas = draw(page, t, SCREEN);
-        let mut column = (margin.y..margin.bottom()).map(|y| canvas.gray_data()[(y * SCREEN.w + margin.x) as usize]);
-        column.any(|g| g != crate::ui::theme::PAPER)
-    };
-    assert!(marked(page), "the row is marked");
-    tap(page, t, SCREEN, Rect::new(SCREEN.w / 2, SCREEN.h - t.margin / 2, 1, 1));
-    assert!(!marked(page), "until the next touch");
-
-    store.update_settings(|s| s.keyboard_layouts = vec![KeyboardLayout::En, KeyboardLayout::Ru]).unwrap();
-    with_cx(&b.t, SCREEN, &mut redraw, |cx| b.frame.on_return(cx));
-    b.draw();
-    assert_eq!(b.names()[..1], ["Require code"]);
-    let query = "require code".to_owned();
-    assert_eq!(b.state(), [SettingsScreen::Search { query, tab: PageId::Screen, panel: None }]);
+    assert!(matches!(b.press("report"), Action::None));
+    assert_eq!(b.frame.name(), PageId::Help.log_name());
+    assert!(b.frame.can_auto_turn() && b.ids().contains(&"report"), "nothing opened over the page");
+    b.tap(b.frame.back_button());
+    assert_eq!(b.frame.name(), PageId::Help.parent().unwrap().log_name());
 }
 
 /// Something nothing matches shows no rows, and a tap on nothing puts the

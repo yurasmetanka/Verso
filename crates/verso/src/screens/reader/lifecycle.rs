@@ -3,7 +3,7 @@
 //! sleep, close and quit share one teardown (`stop_pending`, `save_all`).
 use super::{LayoutState, Overlay, Reader};
 use crate::dictionary::worker::{FLUSH_WAIT, Flushed};
-use crate::document::thread::Command;
+use crate::document::thread::{Command, Page};
 use crate::stats::tracker::{Moment, PageMark};
 use crate::store::position::Presented;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -18,17 +18,7 @@ impl Reader {
             return;
         };
         let progress = self.bars.progress(page);
-        let data = super::draw::bar_data(
-            &self.toc,
-            &self.metadata,
-            &self.page_map,
-            Some(page),
-            self.target,
-            self.pages,
-            &self.bars,
-            self.stable_pages(),
-            self.store.l10n(),
-        );
+        let data = self.shown_data(page);
         // Without the Contents the chapter would read as the whole book;
         // their arrival saves again.
         let reading_info = (!self.contents_pending).then(|| Box::new(data.reading_info()));
@@ -56,6 +46,41 @@ impl Reader {
                 self.worker.waker().wake();
             }
         }
+    }
+    /// What the bars have of the page shown.
+    fn shown_data<'a>(&'a self, page: &'a Page) -> crate::reader::bars::BarData<'a> {
+        super::draw::bar_data(
+            &self.toc,
+            &self.metadata,
+            &self.page_map,
+            Some(page),
+            self.target,
+            self.pages,
+            &self.bars,
+            self.stable_pages(),
+            self.store.l10n(),
+        )
+    }
+    /// How far the book is at the page on the screen, for the sleep screen,
+    /// also when its save failed. The record of the last save has the rest:
+    /// what waits for the text map, and all of it before the first page shows
+    /// or under a preview.
+    pub fn status_now(&self) -> crate::library::home::Status {
+        let saved = self.store.book(&self.id);
+        let mut status = crate::library::home::Status::from(&saved);
+        if let Some(page) = self.shown.as_ref().filter(|_| !self.bars.pages_stale) {
+            let same = saved.position == page.position;
+            status.has_position = true;
+            status.progress = self.bars.progress(page).min(10_000);
+            let info = (!self.contents_pending).then(|| self.shown_data(page).reading_info());
+            let old = saved.reading_info.filter(|_| same);
+            status.reading_info = match (info, old) {
+                (Some(info), Some(old)) => Some(Box::new(info.or(&old))),
+                (info, old) => info.map(Box::new).or(old),
+            };
+        }
+        (status.finished, status.rereading) = (self.finished, self.finished && self.rereading);
+        status
     }
     /// Carries the global reading speed over to the next new book. Written
     /// on close and sleep, not per page turn.

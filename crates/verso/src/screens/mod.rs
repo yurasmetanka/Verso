@@ -4,13 +4,10 @@
 
 pub mod book_page;
 pub mod books;
-pub mod calibre;
 pub mod catalog;
 pub mod contents;
 pub mod developer;
-pub mod dictionaries;
 pub mod dictionary;
-pub mod dictionary_folders;
 pub mod downloads;
 #[cfg(test)]
 mod fit_tests;
@@ -19,7 +16,6 @@ pub mod folders;
 pub mod footnote;
 pub mod format;
 pub mod gallery;
-pub mod get_dictionaries;
 pub mod koreader_import;
 pub mod light_columns;
 pub mod nav;
@@ -33,11 +29,11 @@ pub mod release_notes;
 pub mod searched;
 pub mod settings;
 pub mod setup;
+pub mod sleep_line;
 pub mod stats;
 pub mod styled_sheet;
-pub mod text_sheet;
+pub mod text_choices;
 pub mod top_drawer;
-pub mod transfer;
 pub mod untested;
 pub mod update;
 
@@ -283,6 +279,12 @@ pub trait Screen {
         None
     }
 
+    /// The book thread, and the book open in it, for a screen opened over
+    /// this one that shows a page (Settings' Text and Layout).
+    fn book_thread(&self) -> Option<crate::document::thread::BookThread> {
+        None
+    }
+
     /// Draws the whole screen. Called whenever anything may have changed;
     /// only what actually changed reaches the display.
     fn draw(&mut self, cx: &mut DrawCx);
@@ -394,9 +396,14 @@ pub trait Screen {
 /// The sleep screen: the book's cover, a sleep picture over its background,
 /// or the book's title and authors when it has no cover that decodes.
 pub enum SleepArt {
-    Cover(crate::library::covers::CoverImage),
+    /// The cover, with the line to draw under it.
+    Cover(crate::library::covers::CoverImage, Option<(sleep_line::SleepLine, sleep_line::Under)>),
     Picture(crate::library::sleep::Picture, crate::store::SleepBackground),
-    Title { title: String, authors: String },
+    Title {
+        title: String,
+        authors: String,
+        line: Option<sleep_line::SleepLine>,
+    },
 }
 
 /// What a screen can use while handling an event.

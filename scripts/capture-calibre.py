@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Simulator screenshots of the Calibre screen in each state, its settings
-page, and the way in from Settings → Library.
+"""Simulator screenshots of Settings → Library → calibre: before it connects,
+in each state while it does, and the folder books go to.
 
 Run cargo build first. Outputs live in gitignored screenshots/calibre/.
-VERSO_SIM_CALIBRE shows a state without connecting (see screens/calibre.rs):
+VERSO_SIM_CALIBRE shows a state without connecting (see screens/settings/calibre.rs):
 `phase=` picks it, and `activity` fills the list with what calibre sent.
 """
+from concurrent.futures import ThreadPoolExecutor
+
 import sim
 
 OUT = sim.out_dir('calibre')
+JOBS = 4
 
 CALIBRE = {
     'searching': 'phase=searching',
@@ -26,27 +29,25 @@ CALIBRE = {
     'busy': 'phase=busy',
 }
 
-SETTINGS = {
-    'settings-calibre': ['--screen', 'settings/calibre'],
-    'settings-calibre-folder': ['--screen', 'settings/calibre-folder'],
-    'entry-settings-library': ['--screen', 'settings/library'],
-}
+PAGE = 'settings/calibre'
 
 
 def main():
     books = sim.books(OUT / 'books', 'search.epub')
-    for name, options in CALIBRE.items():
-        capture(f'portrait-{name}', 'portrait', options, ['--screen', 'calibre'], books)
-    for name in ['connected-activity', 'not-found']:
-        capture(f'landscape-{name}', 'landscape', CALIBRE[name], ['--screen', 'calibre'], books)
-    for name, steps in SETTINGS.items():
-        capture(name, 'portrait', '', steps, books)
+    scenes = [('portrait', 'portrait', '', PAGE), ('landscape', 'landscape', '', PAGE),
+              ('folder', 'portrait', '', 'settings/calibre-folder')]
+    scenes += [(f'portrait-{name}', 'portrait', options, PAGE) for name, options in CALIBRE.items()]
+    scenes += [(f'landscape-{name}', 'landscape', CALIBRE[name], PAGE) for name in ('connected-activity', 'not-found')]
+    with ThreadPoolExecutor(JOBS) as pool:
+        jobs = [pool.submit(capture, *scene, books) for scene in scenes]
+    for job in jobs:
+        job.result()
     print(OUT)
 
 
-def capture(name, orientation, options, steps, books):
+def capture(name, orientation, options, screen, books):
     state = sim.state(OUT / 'state' / name, books, {'orientation': orientation})
-    sim.run(OUT / (name + '.png'), steps, state, books, env={'VERSO_SIM_CALIBRE': options})
+    sim.run(OUT / (name + '.png'), (), state, books, device='pw5', screen=screen, env={'VERSO_SIM_CALIBRE': options})
 
 
 if __name__ == '__main__':

@@ -42,8 +42,8 @@ use serde::{Deserialize, Serialize};
 pub use settings::MAX_DAILY_GOAL_PAGES;
 pub use settings::{
     AutoRotate, DRAWER_TILES, FolderPreview, GoalKind, Hand, KeptLight, LibraryView, MAX_DAILY_GOAL_MINS,
-    MAX_DRAWER_TILES, PrelayoutMode, ProgressStyle, Settings, SleepBackground, SleepFit, SleepOrder, SleepShow, UiFont,
-    fix_drawer_tiles,
+    MAX_DRAWER_TILES, PrelayoutMode, ProgressStyle, Settings, SleepBackground, SleepFit, SleepOrder, SleepProgress,
+    SleepShow, SleepText, UiFont, fix_drawer_tiles,
 };
 #[cfg(test)]
 pub(crate) use settings::{DEFAULT_PAGE_FLASH, LEGACY_DRAWER_TILES};
@@ -323,6 +323,9 @@ pub struct Store {
     /// The panel's size held in portrait, which sleep pictures are prepared
     /// at; `(0, 0)` until the main loop sets it.
     panel: (u32, u32),
+    /// The panel's density, for what is measured in millimetres before it is
+    /// drawn.
+    panel_dpi: f32,
     /// The model as a value for the About page ("Paperwhite 2 (2013)"),
     /// plumbed from `platform.model()` at startup; empty off-device or when
     /// the backend doesn't say.
@@ -414,6 +417,7 @@ impl Store {
             live_data_edited: Default::default(),
             color: crate::gfx::ColorMode::Gray8,
             panel: (0, 0),
+            panel_dpi: 300.0,
             model_name: String::new(),
             untested_model: None,
             page_buttons: false,
@@ -452,6 +456,13 @@ impl Store {
     pub fn with_panel(mut self, portrait: (u32, u32)) -> Self {
         self.panel = portrait;
         self
+    }
+    pub fn with_panel_dpi(mut self, dpi: f32) -> Self {
+        self.panel_dpi = dpi;
+        self
+    }
+    pub fn panel_dpi(&self) -> f32 {
+        self.panel_dpi
     }
     /// The panel's size held in portrait; `(0, 0)` when unknown.
     pub fn panel(&self) -> (u32, u32) {
@@ -614,6 +625,7 @@ impl Store {
             live_data_edited,
             color,
             panel,
+            panel_dpi,
             model_name,
             untested_model,
             page_buttons,
@@ -664,6 +676,7 @@ impl Store {
             live_data_edited: live_data_edited.clone(),
             color: *color,
             panel: *panel,
+            panel_dpi: *panel_dpi,
             model_name: model_name.clone(),
             untested_model: untested_model.clone(),
             page_buttons: *page_buttons,
@@ -1477,6 +1490,7 @@ impl Store {
             live_data_edited: Default::default(),
             color: crate::gfx::ColorMode::Gray8,
             panel: (0, 0),
+            panel_dpi: 300.0,
             model_name: String::new(),
             untested_model: None,
             page_buttons: false,

@@ -159,6 +159,7 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
         net: net.clone(),
         open_book: Some(id.clone()),
         library: books.library_snapshot(),
+        book: None,
     };
     let (dark, transfer) = (PageId::DarkMode.open(&t, portrait, &env), PageId::Transfer.open(&t, portrait, &env));
     // Setup run again over Settings keeps its page.
@@ -291,9 +292,9 @@ fn home_reader_uses_authoritative_position_and_returns_to_home() -> anyhow::Resu
         // Reader-owned overlays can push management through the outer
         // library screen, while retaining this reader and its query.
         books.reader.as_mut().unwrap().lookup("Hello", crate::screens::dictionary::Tab::Dictionary, cx);
-        let manage = Point::new(screen.w / 2, screen.h - t.mm(20.0));
+        let manage = books.reader.as_mut().unwrap().dictionaries_point(&t);
         books.on_gesture(Gesture::Down(manage), cx);
-        assert!(matches!(books.on_gesture(Gesture::Tap(manage), cx), Action::Push(_)));
+        assert!(matches!(books.on_gesture(Gesture::Tap(manage), cx), Action::OpenSettings(Some(_))));
         assert!(books.reader.is_some());
         books.on_background(cx);
         assert!(!books.browsing_ready && books.index.books.is_empty());
@@ -586,17 +587,20 @@ fn sleep_art_follows_the_last_book_when_search_or_collections_hide_continue() ->
     covers::prepare_sleep(
         &books.index.books[0].clone(),
         &store,
-        600,
-        800,
-        false,
-        crate::store::SleepBackground::Black,
+        covers::SleepFrame {
+            width: 600,
+            height: 800,
+            fill: false,
+            background: crate::store::SleepBackground::Black,
+            strip: 0,
+        },
     )?;
     let mut index = (*books.index).clone();
     index.books[0].path = root.join("source-book-removed.epub");
     books.index = Arc::new(index);
     books.set_book_state(id, BookState { last_opened: 10, ..Default::default() });
     books.home_view.lead_id = None;
-    let cover = |books: &mut Books| matches!(books.sleep_art(600, 800), Some(SleepArt::Cover(_)));
+    let cover = |books: &mut Books| matches!(books.sleep_art(600, 800), Some(SleepArt::Cover(..)));
     assert!(cover(&mut books));
     with_cx(&t, screen, |cx| books.toggle_search(cx));
     assert!(cover(&mut books));
@@ -610,10 +614,13 @@ fn sleep_art_follows_the_last_book_when_search_or_collections_hide_continue() ->
     covers::prepare_sleep(
         &books.index.books[0].clone(),
         &store,
-        600,
-        800,
-        false,
-        crate::store::SleepBackground::White,
+        covers::SleepFrame {
+            width: 600,
+            height: 800,
+            fill: false,
+            background: crate::store::SleepBackground::White,
+            strip: 0,
+        },
     )?;
     let mut index = (*books.index).clone();
     index.books[0].path = root.join("source-book-removed.epub");
@@ -628,7 +635,7 @@ fn sleep_art_follows_the_last_book_when_search_or_collections_hide_continue() ->
     );
     store.update_settings(|s| s.sleep_cover_background = crate::store::SleepBackground::White)?;
     assert!(cover(&mut books), "the white cover shows");
-    let Some(SleepArt::Cover(covers::CoverImage::Gray(white))) = books.sleep_art(600, 800) else {
+    let Some(SleepArt::Cover(covers::CoverImage::Gray(white), _)) = books.sleep_art(600, 800) else {
         panic!("the white sleep cover should be gray")
     };
     assert_eq!(white.get_pixel(0, 0)[0], 255, "the named cover's bars are white");
@@ -643,12 +650,59 @@ fn sleep_art_follows_the_last_book_when_search_or_collections_hide_continue() ->
     let (title, authors) = (b.metadata.title.clone(), b.metadata.authors.clone());
     books.index = Arc::new(index);
     assert!(
-        matches!(books.sleep_art(600, 800), Some(SleepArt::Title { title: t, authors: a }) if t == title && a == authors)
+        matches!(books.sleep_art(600, 800), Some(SleepArt::Title { title: t, authors: a, .. }) if t == title && a == authors)
     );
     let mut index = (*books.index).clone();
     index.books[0].available = false;
     books.index = Arc::new(index);
     assert!(books.sleep_art(600, 800).is_none());
+    drop(books);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+/// The line goes under a cover made with its room. Until that is prepared, or
+/// when nothing is known of the book, the cover shows without it; a book
+/// without a cover has it under its title.
+#[test]
+fn the_sleep_line_shows_where_its_cover_has_room() -> anyhow::Result<()> {
+    use crate::store::SleepBackground::{Black, White};
+    let (store, root) = collection_fixture("sleep-line")?;
+    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
+    let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library3.epub");
+    let mut index = (*books.index).clone();
+    index.books[0].path = path.clone();
+    index.books[0].metadata = library::epub::read(&path)?;
+    let book = index.books[0].clone();
+    books.index = Arc::new(index);
+    let position = crate::document::Position("anchor".into());
+    let read = BookState { last_opened: 10, progress: 5000, position, ..Default::default() };
+    books.set_book_state(book.id.clone(), read);
+    let line = |books: &mut Books| match books.sleep_art(600, 800) {
+        Some(SleepArt::Cover(_, line)) => line.map(|(_, under)| (under.strip, under.white)),
+        Some(SleepArt::Title { line, .. }) => line.map(|_| (0, true)),
+        _ => None,
+    };
+    assert_eq!(line(&mut books), Some((0, true)), "no cover: under the title");
+    let prepare = |background, strip| {
+        covers::prepare_sleep(
+            &book,
+            &store,
+            covers::SleepFrame { width: 600, height: 800, fill: false, background, strip },
+        )
+    };
+    prepare(Black, 0)?;
+    assert_eq!(line(&mut books), None, "no room yet");
+    prepare(White, 112)?;
+    assert_eq!(line(&mut books), Some((112, true)), "the other sides beat a cover without its line");
+    prepare(Black, 112)?;
+    assert_eq!(line(&mut books), Some((112, false)));
+    store.update_settings(|s| s.sleep_line_texts.clear())?;
+    assert_eq!(line(&mut books), None, "the progress line alone takes other room");
+    store.update_settings(|s| s.sleep_line_texts = crate::store::Settings::default().sleep_line_texts)?;
+    books.set_book_state(book.id.clone(), BookState { last_opened: 10, ..Default::default() });
+    assert_eq!(line(&mut books), None, "a new book");
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())
@@ -668,7 +722,17 @@ fn sleep_shows_pictures_by_setting_and_falls_back_to_the_cover() -> anyhow::Resu
     index.books[0].metadata = library::epub::read(&path)?;
     books.index = Arc::new(index);
     let book = books.index.books[0].clone();
-    covers::prepare_sleep(&book, &store, 600, 800, false, crate::store::SleepBackground::Black)?;
+    covers::prepare_sleep(
+        &book,
+        &store,
+        covers::SleepFrame {
+            width: 600,
+            height: 800,
+            fill: false,
+            background: crate::store::SleepBackground::Black,
+            strip: 0,
+        },
+    )?;
     books.set_book_state(book.id.clone(), BookState { last_opened: 10, ..Default::default() });
     books.home_view.lead_id = None;
     // Prepared pictures: uniform grays, one that doesn't decode.
@@ -691,7 +755,7 @@ fn sleep_shows_pictures_by_setting_and_falls_back_to_the_cover() -> anyhow::Resu
             }
         }
         Some(SleepArt::Picture(..)) => "picture",
-        Some(SleepArt::Cover(_)) => "cover",
+        Some(SleepArt::Cover(..)) => "cover",
         Some(SleepArt::Title { .. }) => "title",
         None => "Verso",
     };

@@ -15,13 +15,14 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
 use super::Activity;
 use super::http::{BUFFER, Body, Request, Response, STALL, Stop};
 use super::upload::{ActivitySink, UploadGuard, err, intake_error, read_json, receive, write_error};
+use crate::library::format::BookFormat;
 use crate::library::intake::{self, Reservation};
 use crate::library::{collections, files as names};
 use crate::store::Store;
@@ -920,14 +921,15 @@ impl Files {
             Err(response) => return response,
         };
 
-        let guard = UploadGuard::start(&*self.activity, name.clone());
+        let mut guard = UploadGuard::start(&*self.activity, name.clone(), request.content_length);
         // A hidden part name: it never shows up in a listing, and a 255-byte
         // name still fits. One left by a crash is removed by a later listing.
         let mut part = match intake::create_part(&folder.canon, UPLOAD_PART) {
             Ok(part) => part,
             Err(e) => return write_error("Couldn't start saving the file", e),
         };
-        if let Err(response) = receive(body, &mut part, &mut vec![0u8; BUFFER], "the file", &mut reserved, |_| {}) {
+        let arrived = |chunk: &[u8]| guard.received(chunk.len(), Instant::now());
+        if let Err(response) = receive(body, &mut part, &mut vec![0u8; BUFFER], "the file", &mut reserved, arrived) {
             return response;
         }
         let finished = if overwrite {
@@ -949,7 +951,12 @@ impl Files {
         self.wrote(&[Self::child_class(&folder, &name)]);
         self.changed(self.affects(&[&target]));
         let folder_name = folder.rel.last().cloned().unwrap_or_else(|| crate::platform::device_name().into());
-        guard.finish(Activity::Received { name: name.clone(), folder: folder_name });
+        guard.finish(Activity::Received {
+            name: name.clone(),
+            folder: folder_name,
+            format: BookFormat::label(&target),
+            size: request.content_length,
+        });
         log::info!("web app: received {} (files)", target.display());
         let mut rel = folder.rel.clone();
         rel.push(name);

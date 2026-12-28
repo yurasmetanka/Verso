@@ -875,3 +875,21 @@ fn bench_copy_rgba_rotated_color32_1272x1696() {
         old_ms / new_ms
     );
 }
+
+#[test]
+fn a_page_moves_up_and_a_selection_darkens_it_in_gray_and_in_color() {
+    for (mode, size) in [(ColorMode::Gray8, 1), (ColorMode::Color32, 4)] {
+        let mut c = Canvas::with_mode(4, 6, mode);
+        c.fill(255);
+        c.fill_rect(Rect::new(0, 4, 4, 1), 100);
+        c.shift_up(3, 7);
+        let column = |c: &Canvas| (0..6).map(|y| c.raw()[y * 4 * size]).collect::<Vec<_>>();
+        assert_eq!(column(&c), [255, 100, 255, 7, 7, 7]);
+        c.shift_up(0, 9);
+        c.shade_rect(Rect::new(-2, 0, 3, 2), 204);
+        assert_eq!(column(&c), [204, 80, 255, 7, 7, 7]);
+        assert_eq!(c.raw()[size], 255, "only inside it");
+        c.shift_up(99, 9);
+        assert_eq!(column(&c), [9; 6]);
+    }
+}

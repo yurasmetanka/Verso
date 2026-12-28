@@ -2,7 +2,8 @@
 //! Size and Lines), `layout` (with what a part of a bar shows) and `view` for
 //! PDFs and comics. They open from the menu, on its side, and Back returns to
 //! it: the button of their lowest row at the edge of the screen, where the
-//! thumb is.
+//! thumb is. Settings shows `text` and `layout` too, over its own bar
+//! (`screens/settings/page_panels.rs`): there they have no Back.
 //!
 //! A panel edits the settings it is given and says so (`PanelEvent::Changed`);
 //! the reader shows each change on the page at once, and the panel stays. A
@@ -10,8 +11,8 @@
 //! the panel, a hold shows the bare page (`Reader::peek`), and anything else
 //! does nothing.
 
-pub(super) mod layout;
-pub(super) mod text;
+pub(in crate::screens) mod layout;
+pub(in crate::screens) mod text;
 pub(super) mod view;
 
 use crate::geom::{Point, Rect};
@@ -23,7 +24,7 @@ use crate::ui::widget::{DrawCx, PressEvent};
 use crate::ui::widgets::Tile;
 use crate::ui::widgets::side_panel::Side;
 
-pub(super) enum PanelEvent {
+pub(in crate::screens) enum PanelEvent {
     Close,
     /// To the menu the panel was opened from.
     Back,

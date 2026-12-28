@@ -22,7 +22,7 @@ use crate::ui::theme::{INK, INK_FILL, INK2, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::{Grid, GridEvent};
 
-use super::super::model::{Next, Page, RowEvent, RowId, Section};
+use super::super::model::{Fill, Next, Page, RowEvent, RowId, Section};
 use super::super::{Env, PageId, save};
 use super::{pictures_note, ready_pictures, shows_pictures};
 
@@ -179,8 +179,8 @@ impl Page for SleepPicturePage {
         self.next.take()
     }
 
-    fn fills(&self) -> bool {
-        true
+    fn fill(&self) -> Option<Fill> {
+        Some(Fill::BelowTitle)
     }
 
     fn place_fill(&mut self, screen: Rect, area: Rect, t: &Theme) {

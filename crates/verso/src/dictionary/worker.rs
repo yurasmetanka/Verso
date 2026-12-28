@@ -698,7 +698,7 @@ impl Inner {
         let error = if let Edit::Forget { dictionary, .. } = &edit
             && self.catalog.dictionaries.iter().any(|d| d.id == *dictionary)
         {
-            Some(self.store.l10n().t("dicts-err-forget-present").into_owned())
+            Some(self.store.l10n().t("dicts-err-forget-found").into_owned())
         } else {
             self.edit_preferences(edit).err().map(|e| e.to_string())
         };

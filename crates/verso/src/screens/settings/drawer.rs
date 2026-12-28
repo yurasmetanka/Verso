@@ -479,7 +479,7 @@ impl DrawerScreen {
 
 #[cfg(test)]
 mod tests {
-    use super::super::screen::tests::{back, draw, tap};
+    use super::super::testing::{back, draw, tap};
     use super::*;
     use crate::ui::fit::SCREENS;
 
@@ -590,7 +590,7 @@ mod tests {
         let r = s.reset.rect();
         tap(&mut s, r);
         assert_eq!(store.settings().drawer_tiles, DRAWER_TILES);
-        assert!(matches!(super::super::screen::tests::tap(&mut s, &t, PW, back(&t)).0, Action::Pop));
+        assert!(matches!(super::super::testing::tap(&mut s, &t, PW, back(&t)).0, Action::Pop));
     }
 
     /// Until a reading finds Bluetooth it isn't listed or counted, and it
@@ -616,7 +616,7 @@ mod tests {
         assert!(s2.tiles.more().contains(&Tile::SwipeFlashes));
         assert!(s2.tiles.more().contains(&Tile::PageAnimation) && s2.tiles.more().contains(&Tile::SwapPageButtons));
         store.update_settings(|s| s.progress_sync.on = true).unwrap();
-        super::super::screen::tests::settle(&mut s, &t, PW);
+        super::super::testing::settle(&mut s, &t, PW);
         assert!(s.tiles.more().contains(&Tile::Sync), "listed once sync is on");
         store.update_settings(|s| s.progress_sync.on = false).unwrap();
         let wifi = lead(&s.shown, 0, &t);
@@ -626,13 +626,13 @@ mod tests {
         // the press doesn't land on the tile that moved under it.
         let first = lead(&s.shown, 0, &t).center();
         let gesture = |s: &mut DrawerScreen, g| {
-            super::super::screen::tests::with_cx(&t, PW, &mut false, |cx| {
+            super::super::testing::with_cx(&t, PW, &mut false, |cx| {
                 s.on_gesture(g, cx);
             })
         };
         gesture(&mut s, Gesture::Down(first));
         store.set_has_bluetooth();
-        super::super::screen::tests::settle(&mut s, &t, PW);
+        super::super::testing::settle(&mut s, &t, PW);
         assert_eq!(s.shown_names()[0], "Bluetooth");
         let saved = store.settings().drawer_tiles;
         gesture(&mut s, Gesture::Tap(first));

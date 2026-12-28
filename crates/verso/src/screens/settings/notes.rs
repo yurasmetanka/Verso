@@ -16,7 +16,7 @@ use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 use crate::update::{rollback_details, whats_new};
 
-use super::model::{Page, RowEvent, RowId, Section};
+use super::model::{Fill, Page, RowEvent, RowId, Section};
 use super::{Env, PageId, SettingsScreen};
 
 /// Over the first line.
@@ -101,8 +101,8 @@ impl Page for NotesPage {
         Vec::new()
     }
 
-    fn fills(&self) -> bool {
-        true
+    fn fill(&self) -> Option<Fill> {
+        Some(Fill::BelowTitle)
     }
 
     fn place_fill(&mut self, _screen: Rect, area: Rect, t: &Theme) {

@@ -38,11 +38,8 @@ impl Screen for BookScreen {
     }
     fn sleep_art(&mut self, width: u32, height: u32) -> Option<SleepArt> {
         self.cover.then(|| {
-            SleepArt::Cover(crate::library::covers::CoverImage::Gray(image::GrayImage::from_pixel(
-                width,
-                height,
-                image::Luma([119]),
-            )))
+            let cover = image::GrayImage::from_pixel(width, height, image::Luma([119]));
+            SleepArt::Cover(crate::library::covers::CoverImage::Gray(cover), None)
         })
     }
 }
@@ -116,7 +113,7 @@ fn opening_the_guide_leaves_the_book_under_settings() {
     let services = || Services { store: store.clone(), waker: Waker::new(|| {}), net: ops.clone(), wifi: ops.keeper() };
     let settings_over = |app: &mut App, open_book: Option<String>| {
         let net = Arc::new(crate::screens::top_drawer::DrawerWorker::new(ops.clone(), ops.keeper(), Waker::new(|| {})));
-        let env = Env { store: store.clone(), waker: Waker::new(|| {}), net, open_book, library: None };
+        let env = Env { store: store.clone(), waker: Waker::new(|| {}), net, open_book, library: None, book: None };
         app.push_screen(crate::screens::settings::open_last(&theme, screen, &env));
         app.push_screen(PageId::Help.open(&theme, screen, &env));
     };

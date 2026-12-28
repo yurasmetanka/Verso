@@ -60,8 +60,8 @@ Settings pages are data (`screens/settings/`): sections of rows built from the
 stored settings and the page's state, which search also indexes, so a new
 setting is one row rather than drawing and touch code. `SettingsFrame` holds
 the five tabs and draws a page as a list or, where `PageId` says so, as a panel
-over its tab's page; pages in the old look are a `SettingsPage` on the app
-stack. Open any of them with `PageId::open`. All build their rows again only after a save or a call into the page (a touch on a row, a
+over the page its row is on. Open any of them with `PageId::open`. All build
+their rows again only after a save or a call into the page (a touch on a row, a
 key, a worker's news, a tick), not on every draw.
 
 ### Event loop (`crates/verso/src/main.rs`)
@@ -127,7 +127,7 @@ settings, and widgets note what they cover in `DrawCx::ground`; `Toast` and
 | `verso-dictionary` | `Store::dictionary_service` (`OnceLock`, lazy) | **Sole owner** of StarDict indexes/definitions, `dictionaries.json` writes, `.vwf` mmaps, Hunspell handles (`malloc_trim(0)` on release), swapping/removing downloaded packs, and deleting native dictionaries. |
 | `verso-dict-download` | `dictionary::downloads` (`Store::dictionary_downloads`) | Fetches the signed `dictionaries/catalog.json`, downloads/resumes pack archives, checks SHA-256, unpacks to `.staging/<id>`, and hands off to `verso-dictionary` to swap in. |
 | `verso-stats-covers` | `screens::stats::covers::Covers`, while Stats shows covers | Crops cached cover PNGs to the size a page asks for, once per size; the page draws first and covers follow. |
-| `catalogue-fetch` / `catalogue-test` | Open catalogue / Settings | Up to three fetch threads parse feeds and search descriptions or scale covers. Each mailbox drops stale replies. Settings tests the connection on a separate thread. |
+| `catalogue-fetch` / `catalog-test` | Open catalogue / Settings | Up to three fetch threads parse feeds and search descriptions or scale covers. Each mailbox drops stale replies. Settings tests the connection on a separate thread. |
 | `verso-opds-download` | `Store::catalog_downloads` (lazy) | Owns `catalog-downloads.json`. Streams one job at a time through `library::intake`. The library worker applies completed downloads even while reading. |
 | `verso-annotations` | Per open `Reader` | Checks KOReader `.sdr` mtime before hashing, computes SHA-256 book fingerprint, loads/commits immutable annotation records + manifest, KOReader highlight import and Markdown export. |
 | `verso-position` | Per open `Reader` | Single ordered FIFO writing `books/<id>.json` (`Presented`, `Status`, `Language`, `Seen`, `SyncSeen`), `reading-speed.json`, reading statistics (`stats/`) and syncing `home.json`/`opened.json`. |
@@ -136,8 +136,8 @@ settings, and widgets note what they cover in `DrawCx::ground`; `Toast` and
 | `verso-typed` | `Store::typed()` (short-lived) | Writes `typed.json`; changes made during a write go into the next. Quitting waits for it. |
 | `verso-wifi` / `verso-wifi-bt` | `wifi::Keeper` (one, in `Store`) | **Sole owner of Wi-Fi switches.** Features take a `Hold` (workers may block in `wait_connected`); screens only read `Status`. `-bt` brings Bluetooth back after an off. In Automatic mode it also notes the launch state for `verso.sh` to restore. Rules: `platform/wifi/keeper.rs`. |
 | `verso-net` | `App` (`DrawerWorker`, `Arc`, lazy; shared by the Top Drawer and Settings) | Reads Wi-Fi, Bluetooth and SSH state and runs SSH start/stop off the UI thread. Each Bluetooth switch gets a one-shot `verso-bluetooth` thread, as it can take tens of seconds. |
-| `transfer` / `web-*` | `transfer::Session` | Active only while Wi-Fi transfer is open: HTTP server (≤12 connection threads, ≤6 per client address), firewall port 80, `verso-mdns`, 10-minute idle stop, 60 s sleep-timeout refresh. |
-| `verso-calibre` | `calibre::Connection` (the Calibre screen) | **Sole owner of `calibre.json` and the calibre socket** while the screen is open: UDP discovery (inbound UDP 8134 opened only for the search, marker `/tmp/verso-calibre-firewall`), then one TCP connection answering calibre's Smart Device App requests (`calibre/session.rs`). Books arrive through `library::intake` and deletes through `files::delete_book`, like Wi-Fi transfer's. Holds Wi-Fi while connected and keeps the device awake on calibre's requests and book bytes, not its keep-alive `NOOP`s; the UI only reads `Status`. |
+| `transfer` / `web-*` | `transfer::Session` | Active only while Settings' Wi-Fi transfer page is open, and not for the copies of it that search builds: HTTP server (≤12 connection threads, ≤6 per client address), firewall port 80, `verso-mdns`, 10-minute idle stop, 60 s sleep-timeout refresh. |
+| `verso-calibre` | `calibre::Connection` (Settings' calibre page) | **Sole owner of `calibre.json` and the calibre socket** from Connect until that page closes: UDP discovery (inbound UDP 8134 opened only for the search, marker `/tmp/verso-calibre-firewall`), then one TCP connection answering calibre's Smart Device App requests (`calibre/session.rs`). Books arrive through `library::intake` and deletes through `files::delete_book`, like Wi-Fi transfer's. Holds Wi-Fi while connected and keeps the device awake on calibre's requests and book bytes, not its keep-alive `NOOP`s; the UI only reads `Status`. |
 | `update-check` / `update-wake` / `update-download` / `update-files` | `update::Updates` | One-shot HTTPS manifest check (`ureq` + `rustls`; with Automatic Wi-Fi off, a check due after a wake waits up to 2 min for Wi-Fi), archive download, hash/signature check and staging; module installs and removals; `update-files` scans the drive for update files (§5). |
 | `online-lookup` | `online::Service` | Wikipedia and translation (Google `gtx` or optional DeepL Free/Pro API) requests: at most 3 short-lived threads, each checking Wi-Fi (in Automatic mode, holding it and waiting) before opening a socket; blocking calls can't be aborted, so each tab's `online::Worker` drops obsolete replies by request ID. |
 | `lipc-wait-event` ×2 | `Kindle::power` / `Kindle::_hal` (children of threads `verso-power` / `verso-hal`) | Stream `com.lab126.powerd` events and `com.lab126.hal` USB events (`PR_SET_PDEATHSIG(SIGTERM)`). The powerd one exiting emits `Event::Quit` so Verso returns cleanly via the launcher; the hal one exiting falls back to powerd for cables. |
@@ -153,6 +153,13 @@ settings, and widgets note what they cover in `DrawCx::ground`; `Toast` and
 - A preview never moves `Reader::anchor`, saves a position, prefetches neighbours or updates the page count (the bars hide the pagination items while `pages_stale`). It refreshes with `Ui`, not `Full`.
 - Closing the panel, or sleeping with it open, sends `preview: false` at once; `verso-book` ends partial mode with one full layout (as slow as before, seconds on a long book), and the reader keeps the preview on screen until it lands. A page turn in that time waits in `LayoutState::Finalizing`.
 - crengine never saves a partial layout to `.cr3`, and any other book command first gets the full layout. `getToc()` is off limits in partial mode: it marks the cache stale.
+- Settings' Text and Layout show the same panels over a page of their own
+  (`screens/settings/preview.rs`). They borrow the book thread
+  (`Worker::borrow`): their replies have generations above any reader's, and
+  the others wait for the reader. A reader under Settings lays its book out
+  again on return (`Worker::take_borrowed`); with none, the book read last is
+  opened, without writing anything about it, and closed again. The room for
+  Settings' bars is `PageLayout::covered`, not margins, which crengine clamps.
 
 ---
 
@@ -327,8 +334,11 @@ App-level files sit beside `data/` in `/mnt/us/verso/`: `installed.json`,
 `tools/`, `fonts/`, `wordforms/` and `dictionaries/` (installed dictionary packs,
 `installed.json`, cached `catalog.json`, `.download/`, `.staging/`). The user's
 pictures are in `sleep/`; prepared copies and the last shown are in
-`cache/sleep/` (`library/sleep.rs`). `covers/` below it keeps four book covers
+`cache/sleep/` (`library/sleep.rs`). `covers/` below it keeps eight book covers
 (`library/covers.rs`), prepared at launch/open/fit changes; sleep loads PNGs only.
+A cover's file name says how many rows it leaves free for the line under it, and
+sleep draws the line there (`screens/sleep_line.rs`) from the page on screen or
+the saved `ReadingInfo`: never open a book or ask the engine for it.
 
 ### Updates and modules (`verso-update`, `update/`)
 

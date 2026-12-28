@@ -114,7 +114,7 @@ fn five_at_once_come_in_order_and_stay_gone() {
                 assert_eq!(count, if kind == Kind::Untested { 1 } else { 2 });
                 if count == 2 {
                     match (kind, answer(&mut books, screen, &t, 0, cx)) {
-                        (Kind::Crash, Action::Push(_)) => {}
+                        (Kind::Crash, Action::OpenSettings(Some(SettingsScreen::Page(PageId::Transfer)))) => {}
                         (Kind::Back, Action::OpenSettings(Some(SettingsScreen::RollbackLog))) => {}
                         _ => panic!("{kind:?}"),
                     }

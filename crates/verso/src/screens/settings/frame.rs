@@ -7,7 +7,8 @@
 //! as they were. One opened from elsewhere (a quick settings tile, a lookup)
 //! has none, and Back returns there (`alone`).
 //!
-//! A page can fill the space between the bars itself (`Page::fill`).
+//! A page can fill the space between the bars itself (`Page::fill`), and can
+//! hold the reader who leaves it, to ask or to end something (`Page::holds`).
 //! While a value of the page is typed (`Page::typing`), its field and the
 //! keyboard take the place of the bottom bar.
 //!
@@ -30,9 +31,9 @@ use crate::ui::widgets::page_header::{HeaderEvent, draw_page_button};
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{BottomBar, NavButton, PageHeader, SearchFieldEvent, StatusBar};
 
-use super::model::{Next, Page, RowEvent, RowId};
+use super::model::{Fill, Next, Page, RowEvent, RowId};
 use super::panel::{PanelEvent, PanelView};
-use super::rows::{RowItem, RowList, items};
+use super::rows::{ListEvent, RowItem, RowList, items};
 use super::search::Search;
 use super::typing::{Typing, TypingEvent};
 use super::{Env, PageId, SettingsScreen, Shape};
@@ -56,10 +57,17 @@ enum View {
 
 /// A row of the list to show.
 #[derive(Clone, Copy)]
-enum Reveal {
+pub(super) enum Reveal {
     /// The one that opens this page.
     Opens(PageId),
     Row(RowId),
+}
+
+/// Where the reader is going.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Goal {
+    Back,
+    Tab(PageId),
 }
 
 pub(super) struct SettingsFrame {
@@ -81,6 +89,12 @@ pub(super) struct SettingsFrame {
     under: Vec<(Box<dyn Page>, usize)>,
     /// Opened from elsewhere on a page behind a row: Back returns there.
     alone: bool,
+    /// Only Back in the bar: there are no other settings to go to yet.
+    only_back: bool,
+    /// Where the reader goes now that the page is done.
+    goal: Option<Goal>,
+    /// Where they go once the page that holds them lets them.
+    waiting: Option<Goal>,
     list: RowList,
     /// The page's own button at the end of its title.
     page_button: Press,
@@ -102,21 +116,28 @@ impl SettingsFrame {
     /// is on. None for a page that isn't in the frame.
     pub(super) fn new(t: &Theme, screen: Rect, env: Env, at: &SettingsScreen) -> Option<Self> {
         let page = at.frame_page(t, screen, &env, true)?;
-        let at_id = Some(page.id());
         if !at.is_panel() {
             return Some(Self::with_view(t, screen, env, page.id().tab(), View::Page(page)));
         }
         let under = page.up().unwrap_or(SettingsScreen::Page(PageId::Reading));
-        let below = under.frame_page(t, screen, &env, true)?;
+        let mut below = under.frame_page(t, screen, &env, true)?;
+        let page = below.panel_at(at).unwrap_or(page);
         let mut this = Self::with_view(t, screen, env, below.id().tab(), View::Page(below));
         this.panel = Some(PanelView::new(page));
-        this.reveal = at_id.map(Reveal::Opens);
+        this.reveal = at.row();
         Some(this)
     }
 
     /// Opened from outside Settings: Back on a page behind a row returns there.
     pub(super) fn alone(mut self) -> Self {
         self.alone = true;
+        self
+    }
+
+    /// For first-time setup: only the page and Back.
+    pub(super) fn only_back(mut self, t: &Theme) -> Self {
+        (self.alone, self.only_back) = (true, true);
+        self.place(t);
         self
     }
 
@@ -151,6 +172,9 @@ impl SettingsFrame {
             view,
             under: Vec::new(),
             alone: false,
+            only_back: false,
+            goal: None,
+            waiting: None,
             list: RowList::default(),
             page_button: Press::default(),
             typed: false,
@@ -179,9 +203,11 @@ impl SettingsFrame {
         }
     }
 
-    /// The page fills the frame itself.
-    fn fills(&self) -> bool {
-        matches!(&self.view, View::Page(page) if page.fills())
+    fn fills(&self) -> Option<Fill> {
+        match &self.view {
+            View::Page(page) => page.fill(),
+            View::Search(_) => None,
+        }
     }
 
     /// One of the five pages shows, with nothing deeper.
@@ -232,8 +258,11 @@ impl SettingsFrame {
             button(Icon::ArrowLeft, &l10n.t("book-page-back"))
         };
         self.close_first = self.left_handed();
+        if self.only_back {
+            buttons.clear();
+        }
         buttons.insert(if self.close_first { 0 } else { buttons.len() }, close);
-        let at = PageId::TABS.iter().position(|&tab| tab == self.tab);
+        let at = PageId::TABS.iter().position(|&tab| tab == self.tab).filter(|_| !self.only_back);
         self.nav = BottomBar::new(buttons, at.map(|i| i + usize::from(self.close_first)));
         let searching = matches!(self.view, View::Search(_));
         self.nav.place(self.screen, searching && !self.typing(), t);
@@ -260,11 +289,11 @@ impl SettingsFrame {
         let top = self.screen.y + t.sizes.content_y;
         let row = self.screen.inset_xy(t.sizes.margin_page, 0);
         self.list.place(Rect::new(row.x, top, row.w, bottom - top));
-        let area = self.fill_area(t);
+        let (between, below) = (self.panel_area(), self.fill_area(t));
         if let View::Page(page) = &mut self.view
-            && page.fills()
+            && let Some(fill) = page.fill()
         {
-            page.place_fill(self.screen, area, t);
+            page.place_fill(self.screen, if fill == Fill::All { between } else { below }, t);
         }
         self.stale = true;
     }
@@ -288,7 +317,7 @@ impl SettingsFrame {
         Rect { y: top, h: self.nav.rect().y - top, ..self.screen }
     }
 
-    /// What a page that fills the frame has: that, below the title.
+    /// What a page that fills the frame has below its title.
     pub(super) fn fill_area(&self, t: &Theme) -> Rect {
         let (between, top) = (self.panel_area(), self.screen.y + t.sizes.content_y);
         Rect { y: top, h: between.bottom() - top, ..between }
@@ -321,6 +350,8 @@ impl SettingsFrame {
             let page = self.list.page;
             self.sync_rows(t);
             self.list.page = page;
+            // A page can be renamed on itself.
+            self.header.title = self.title();
             if let Some(panel) = &mut self.panel {
                 panel.stale = true;
             }
@@ -335,7 +366,7 @@ impl SettingsFrame {
             None => {}
         }
         (self.header.page, self.header.pages) = match &mut self.view {
-            View::Page(page) if page.fills() => {
+            View::Page(page) if page.fill().is_some() => {
                 page.lay_out_fill(text);
                 page.parts()
             }
@@ -407,7 +438,12 @@ impl SettingsFrame {
     }
 
     fn show_panel(&mut self, id: PageId, t: &Theme) {
-        self.panel = id.frame_page(t, self.screen, &self.env, true).map(PanelView::new);
+        let at = SettingsScreen::Page(id);
+        let shared = match &mut self.view {
+            View::Page(page) => page.panel_at(&at),
+            View::Search(_) => None,
+        };
+        self.panel = shared.or_else(|| at.frame_page(t, self.screen, &self.env, true)).map(PanelView::new);
     }
 
     /// Opens `id`, from a row: a panel over it, a page in the frame, or a
@@ -430,7 +466,7 @@ impl SettingsFrame {
                 }
                 Action::None
             }
-            Shape::Page => self.open_screen(id, None, cx),
+            Shape::Page => self.open_screen(id, cx),
         }
     }
 
@@ -442,50 +478,97 @@ impl SettingsFrame {
         }
     }
 
-    /// `action`, once what the pages asked for in the last call into them is
-    /// done: one that asked to go back may leave Settings.
-    fn settle(&mut self, action: Action, cx: &mut EventCx) -> Action {
-        match self.follow(cx) {
-            Action::None => action,
-            left => left,
-        }
-    }
-
-    fn follow(&mut self, cx: &mut EventCx) -> Action {
-        let mut left = Action::None;
-        let in_panel = self.panel.as_mut().and_then(|panel| panel.page.next());
-        let asked = match &mut self.view {
-            _ if in_panel.is_some() => None,
-            View::Page(page) => page.next(),
-            View::Search(search) => search.live.iter_mut().find_map(|page| page.next()),
-        };
-        match (in_panel, asked) {
-            (None, None) => return left,
-            (Some(Next::Page(page)), _) | (_, Some(Next::Page(page))) => self.go_deeper(page, cx),
-            (Some(Next::Back), _) => self.close_panel(cx),
-            (_, Some(Next::Back)) => left = self.back(cx),
+    /// Does what the pages asked for in the last call into them.
+    fn follow(&mut self, cx: &mut EventCx) {
+        let asked = self.panel.as_mut().and_then(|panel| panel.page.next());
+        match asked {
+            Some(Next::Back | Next::Leave) => self.close_panel(cx),
+            Some(Next::Page(page)) => self.go_deeper(page, cx),
+            Some(Next::Show(row)) => self.reveal = Some(Reveal::Row(row)),
+            Some(Next::Panel(page)) => {
+                self.close_panel(cx);
+                self.panel = Some(PanelView::new(page));
+            }
+            None => {
+                let asked = match &mut self.view {
+                    View::Page(page) => page.next(),
+                    View::Search(search) => search.live.iter_mut().find_map(|page| page.next()),
+                };
+                match asked {
+                    None => return,
+                    Some(Next::Page(page)) => self.go_deeper(page, cx),
+                    Some(Next::Show(row)) => self.reveal = Some(Reveal::Row(row)),
+                    Some(Next::Panel(page)) => {
+                        self.put_keyboard_away(cx.theme);
+                        self.panel = Some(PanelView::new(page));
+                    }
+                    Some(Next::Back) => self.goal = Some(Goal::Back),
+                    Some(Next::Leave) => self.goal = Some(self.goal.unwrap_or(Goal::Back)),
+                }
+            }
         }
         self.stale = true;
         cx.redraw();
-        left
     }
 
-    /// Opens page `id` in the old look, over those it is under, with `row`
-    /// marked.
-    fn open_screen(&mut self, id: PageId, row: Option<&'static str>, cx: &mut EventCx) -> Action {
+    /// The reader goes to `goal`, unless the page holds them.
+    fn leave_for(&mut self, goal: Goal, cx: &mut EventCx) -> Action {
+        cx.redraw();
+        self.goal = None;
+        if let View::Page(page) = &mut self.view
+            && page.holds(cx)
+        {
+            self.stale = true;
+            // Kept until the page says `Next::Leave`.
+            self.waiting = Some(goal);
+            return Action::None;
+        }
+        self.go_to(goal, cx)
+    }
+
+    fn go_to(&mut self, goal: Goal, cx: &mut EventCx) -> Action {
+        self.goal = None;
+        self.waiting = None;
+        match goal {
+            Goal::Back => self.back(cx),
+            Goal::Tab(tab) => {
+                self.show(&SettingsScreen::Page(tab), cx);
+                Action::None
+            }
+        }
+    }
+
+    /// Ends a call into the pages: what they asked for, and where they let
+    /// the reader go now.
+    fn settle(&mut self, action: Action, cx: &mut EventCx) -> Action {
+        self.follow(cx);
+        match self.goal.take() {
+            Some(goal) if matches!(action, Action::None) => self.go_to(self.waiting.unwrap_or(goal), cx),
+            _ => action,
+        }
+    }
+
+    /// Opens page `id`, a screen of its own, over those it is under.
+    fn open_screen(&mut self, id: PageId, cx: &mut EventCx) -> Action {
         self.put_keyboard_away(cx.theme);
         let path: Vec<_> = id.path().into_iter().filter(|id| !id.in_frame()).collect();
-        let open =
-            |id: PageId| id.open_marked(cx.theme, cx.screen, &self.env, row.filter(|_| Some(&id) == path.last()));
+        let open = |id: PageId| id.open(cx.theme, cx.screen, &self.env);
         if path.len() == 1 || self.page_id().is_some() {
             return Action::Push(open(id));
         }
         Action::PushAll(path.iter().map(|&id| open(id)).collect())
     }
 
-    /// A row was tapped or switched.
-    fn on_row(&mut self, row: RowItem, cx: &mut EventCx) -> Action {
-        let event = row.switch.map_or(RowEvent::Tap, |on| RowEvent::Switch(!on));
+    /// A row was tapped, switched or moved.
+    fn on_row(&mut self, event: ListEvent, cx: &mut EventCx) -> Action {
+        let (row, event): (RowItem, _) = match event {
+            ListEvent::Tap(row) => (row, RowEvent::Tap),
+            ListEvent::Switch(row) => {
+                let on = row.switch == Some(true);
+                (row, RowEvent::Switch(!on))
+            }
+            ListEvent::Move(row, to) => (row, RowEvent::Move(to)),
+        };
         self.stale = true;
         cx.redraw();
         if let Some(id) = row.opens {
@@ -499,7 +582,7 @@ impl SettingsFrame {
             return action;
         }
         if !row.page.in_frame() {
-            return self.open_screen(row.page, Some(id), cx);
+            return self.open_screen(row.page, cx);
         }
         match &mut self.view {
             View::Page(page) => page.on_row(id, event, cx),
@@ -684,7 +767,7 @@ impl SettingsFrame {
         let customs = self.list.customs();
         let View::Page(page) = &mut self.view else { return Action::None };
         let mut asked = Action::None;
-        if page.fills() {
+        if page.fill().is_some() {
             return page.fill_gesture(g, cx);
         }
         let before = page.custom_pressed();
@@ -728,6 +811,12 @@ impl SettingsFrame {
             cx.redraw();
             return action;
         }
+        if matches!(&self.view, View::Page(page) if page.covers_bar()) {
+            return self.page_gesture(&g, cx);
+        }
+        if self.list.is_dragging() {
+            return self.list.on_gesture(&g, cx.theme).map_or(Action::None, |event| self.on_row(event, cx));
+        }
         if let View::Page(page) = &mut self.view
             && let Some(typing) = page.typing_mut()
         {
@@ -745,11 +834,8 @@ impl SettingsFrame {
             return match tab.and_then(|i| PageId::TABS.get(i)) {
                 // The white tab: its page again, from one step deeper.
                 Some(&tab) if tab == self.tab && self.at_tab() => Action::None,
-                Some(&tab) => {
-                    self.show(&SettingsScreen::Page(tab), cx);
-                    Action::None
-                }
-                None => self.back(cx),
+                Some(&tab) if !self.only_back => self.leave_for(Goal::Tab(tab), cx),
+                _ => self.leave_for(Goal::Back, cx),
             };
         }
         if self.at_tab() {
@@ -771,7 +857,7 @@ impl SettingsFrame {
                 return Action::None;
             }
         }
-        if self.fills() {
+        if self.fills().is_some() {
             if self.header.pages > 1 {
                 if let Some(HeaderEvent::Changed(part)) = self.header.on_gesture(&g, cx.theme) {
                     self.turn_part(Some(part), cx);
@@ -797,7 +883,7 @@ impl SettingsFrame {
             asked => return asked,
         }
         match self.list.on_gesture(&g, cx.theme) {
-            Some(row) => self.on_row(row, cx),
+            Some(event) => self.on_row(event, cx),
             // A tap on nothing puts the keyboard away.
             None if was_typing && matches!(g, Gesture::Tap(_)) => {
                 self.edit(&TextInput::Dismiss, cx);
@@ -859,12 +945,27 @@ impl Screen for SettingsFrame {
         }
     }
 
+    /// Not from under a row being dragged down, a key or a dialog, nor over a
+    /// live connection.
+    fn allows_top_drawer(&self) -> bool {
+        !self.list.is_dragging()
+            && !self.typing()
+            && self.field().is_none()
+            && self.each_page().all(|page| !page.has_overlay() && page.allows_drawer())
+    }
+
     fn relayout_state(&self, state: &mut RelayoutState) {
+        // Setup comes back, without what was opened over it.
+        if self.only_back {
+            return;
+        }
         let panel = self.panel.as_ref().map(|panel| panel.page.id());
-        let shown = |page| self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen();
         state.settings.push(match &self.view {
-            View::Page(page) if self.alone && self.under.is_empty() => SettingsScreen::Alone(Box::new(shown(page))),
-            View::Page(page) => shown(page),
+            View::Page(page) => {
+                let at = self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen();
+                let returns = self.alone && self.under.is_empty();
+                if returns { SettingsScreen::Alone(Box::new(at)) } else { at }
+            }
             View::Search(search) => {
                 SettingsScreen::Search { query: search.field.value().to_owned(), tab: self.tab, panel }
             }
@@ -875,13 +976,16 @@ impl Screen for SettingsFrame {
         std::mem::take(&mut self.page_changed)
     }
 
-    /// Not while typing, and not when a page would lose something.
+    /// Not while typing, and not when a page would lose something, the ones
+    /// under it too: a turn makes only the page shown again.
     fn can_auto_turn(&self) -> bool {
         let searching = matches!(&self.view, View::Search(search) if search.typing() || search.debounce_at.is_some());
         !searching
+            && !self.list.is_dragging()
             && self.field().is_none()
             && self.panel.as_ref().is_none_or(PanelView::is_settled)
             && self.each_page().all(|page| !page.has_overlay() && !page.has_pending_work() && page.can_auto_turn())
+            && self.under.iter().all(|(page, _)| page.can_auto_turn())
     }
 
     fn draw(&mut self, cx: &mut DrawCx) {
@@ -890,29 +994,44 @@ impl Screen for SettingsFrame {
 
         self.status.time = nav::clock(&self.env.store);
         self.clock_due = Some(nav::next_minute(Instant::now()));
-        self.status.draw(cx);
         let fills = self.fills();
-        self.header.draw(cx);
+        // It draws the whole screen, and the bars go over it.
+        if let View::Page(page) = &mut self.view
+            && fills == Some(Fill::All)
+            && !page.covers_bar()
+        {
+            page.draw_fill(cx);
+        }
+        self.status.draw(cx);
+        if fills != Some(Fill::All) {
+            self.header.draw(cx);
+        }
         if self.at_tab() {
             draw_page_button(cx, self.find_rect(t), Icon::Search, self.find.is_down(), true);
         } else if let Some(icon) = self.page_icon() {
             draw_page_button(cx, self.find_rect(t), icon, self.page_button.is_down(), true);
         }
-        if !fills {
+        let mut covered = false;
+        if fills.is_none() {
             self.list.draw(cx);
         }
         let customs = self.list.customs();
         if let View::Page(page) = &mut self.view {
-            if !fills {
+            covered = page.covers_bar();
+            if fills.is_none() {
                 customs.into_iter().for_each(|(id, rect)| page.draw_custom(id, rect, cx));
-            } else {
+            } else if !covered && fills == Some(Fill::BelowTitle) {
                 page.draw_fill(cx);
             }
         }
         if let Some(typing) = self.field() {
             typing.draw(cx);
-        } else if !self.typing() {
+        } else if !self.typing() && !covered {
             self.nav.draw(cx);
+        }
+        // Its keyboard is over where the bar was.
+        if covered && let View::Page(page) = &mut self.view {
+            page.draw_fill(cx);
         }
         if let View::Search(search) = &self.view {
             if search.finds_nothing() {
@@ -939,11 +1058,13 @@ impl Screen for SettingsFrame {
             self.stale = true;
         } else if self.panel.is_none()
             && let View::Page(page) = &mut self.view
-            && page.fills()
+            && page.fill().is_some()
         {
             if self.header.pages > 1 {
                 let part = self.header.on_key(key);
                 self.turn_part(part, cx);
+            } else {
+                page.fill_key(key, cx);
             }
         } else if self.panel.is_none() && !self.typing() {
             let page = self.header.on_key(key);
@@ -965,7 +1086,7 @@ impl Screen for SettingsFrame {
     fn on_text_input(&mut self, input: &TextInput, cx: &mut EventCx) -> bool {
         if self.pages().any(|page| page.on_text_input(input, cx)) {
             self.stale = true;
-            let _ = self.follow(cx);
+            self.follow(cx);
             return true;
         }
         if let View::Page(page) = &mut self.view
@@ -973,7 +1094,7 @@ impl Screen for SettingsFrame {
         {
             let event = typing.on_text_input(input);
             self.typed(event, cx);
-            let _ = self.follow(cx);
+            self.follow(cx);
             return true;
         }
         if !self.typing() || self.panel.is_some() {
@@ -987,7 +1108,7 @@ impl Screen for SettingsFrame {
     /// once.
     fn on_background(&mut self, cx: &mut EventCx) {
         self.all_pages().for_each(|page| page.on_background(cx));
-        let _ = self.follow(cx);
+        self.follow(cx);
         let saved = self.key.is_some_and(|old| old != self.key(old.font));
         if self.sync_rows(cx.theme) || saved {
             cx.redraw();
@@ -1000,7 +1121,7 @@ impl Screen for SettingsFrame {
     /// Back from a screen: it may have changed anything.
     fn on_return(&mut self, cx: &mut EventCx) {
         self.pages().for_each(|page| page.on_return(cx));
-        let _ = self.follow(cx);
+        self.follow(cx);
         if let View::Search(search) = &mut self.view {
             search.reindex(cx.theme, self.screen, &self.env);
         }
@@ -1086,8 +1207,10 @@ impl Screen for SettingsFrame {
         self.pages().for_each(|page| page.set_covered(covered));
     }
 
+    /// Also a page that goes without a touch (its set was deleted, its transfer
+    /// ended): leaving it needs an action, which news and typed text can't give.
     fn has_pending_work(&self) -> bool {
-        self.each_page().any(|page| page.has_pending_work())
+        self.goal.is_some() || self.each_page().any(|page| page.has_pending_work())
     }
 
     fn run_pending_work(&mut self, cx: &mut EventCx) -> Action {
@@ -1136,6 +1259,24 @@ impl SettingsFrame {
         }
     }
 
+    /// The rows of the page or panel that takes the touches.
+    pub(super) fn row_ids(&self) -> Vec<super::model::RowId> {
+        let sections = self.top_page().expect("a page").sections();
+        sections.iter().flat_map(|s| s.rows.iter().map(|r| r.id)).collect()
+    }
+
+    /// The page under any panel, as the type it is.
+    pub(super) fn page<P: Page>(&self) -> Option<&P> {
+        let View::Page(page) = &self.view else { return None };
+        (page.as_ref() as &dyn std::any::Any).downcast_ref()
+    }
+
+    pub(super) fn page_mut<P: Page>(&mut self) -> Option<&mut P> {
+        self.stale = true;
+        let View::Page(page) = &mut self.view else { return None };
+        (page.as_mut() as &mut dyn std::any::Any).downcast_mut()
+    }
+
     /// The tab `i`, or Close after the last of them.
     pub(super) fn nav_button(&self, i: usize) -> Rect {
         self.nav.button_rect(if self.close_first { (i + 1) % (PageId::TABS.len() + 1) } else { i })
@@ -1151,9 +1292,10 @@ impl SettingsFrame {
         Self::new(t, screen, env, &at.into()).expect("a page of the frame")
     }
 
-    /// The frame with a page in a state of a test's.
+    /// The frame with `page`, which a test made.
     pub(super) fn showing(t: &Theme, screen: Rect, env: Env, page: Box<dyn Page>) -> Self {
-        Self::with_view(t, screen, env, page.id().tab(), View::Page(page))
+        let tab = page.id().tab();
+        Self::with_view(t, screen, env, tab, View::Page(page))
     }
 
     pub(super) fn find_button(&self, t: &Theme) -> Rect {

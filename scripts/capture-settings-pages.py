@@ -6,8 +6,9 @@ with what it finds; a page and panels in dark mode, on a colour screen, on the
 10" Scribe, whose panels keep their size, and sideways. The sync server's page
 with each kind of server, off, and typing its address; and About this Kindle with
 fixed readings. Then the pages that are screens of their own, on pw6: the quick
-settings editor (9 tiles, and paged on a 6" Basic in landscape), and Translate
-with DeepL without and with a key and typing one.
+settings editor (9 tiles, and paged on a 6" Basic in landscape). The pages behind
+Reading and Library have scripts of their own (`capture-settings-library.py`,
+`-dictionaries.py`, `capture-transfer.py`, `capture-calibre.py`).
 
 Run `cargo build` first. Output and disposable state stay under
 screenshots/settings-pages.
@@ -19,7 +20,6 @@ import sim
 OUT = sim.out_dir('settings-pages', clean=True)
 
 TWO_FOLDERS = ['/mnt/us/documents', '/mnt/us/books']
-FOLDERS = [*TWO_FOLDERS, '/mnt/us/comics', '/mnt/us/documents/Calibre', '/mnt/us/papers']
 # About's readings, fixed so captures match on any machine: a 256 MB Kindle
 # on a kernel with no MemAvailable (hence the `(est.)` suffix), the longest
 # firmware shape a Kindle reports, and a 3.2 GB card. The value goes in
@@ -43,10 +43,6 @@ DESIGN = {'page_flash': 6, 'screen_flash': 0, 'fast_page_turns': True, 'format_t
 # A new install's tiles; files without the key keep the old eight.
 NEW_DRAWER = {'drawer_tiles': ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'tap_turns',
                                'exit', 'settings']}
-DEEPL = {'translate_provider': 'deepl'}
-KEY = {**DEEPL, 'deepl_api_key': '12345678-1234-1234-1234-1234567890ab:fx'}
-# Translate's key field with DeepL and no key, on pw6 in portrait.
-KEY_FIELD = (636, 645)
 
 # The design's screens, by number: what is different from DESIGN.
 SCREENS = {
@@ -60,13 +56,12 @@ SCREENS = {
 }
 # Captures at the same time, each its own simulator and state.
 JOBS = 4
-LEFT = ['covers', 'highlights', 'clear-the-page', 'wifi']
+LEFT = ['covers', 'highlights', 'clear-the-page', 'wifi', 'sleep-line']
 
 
 def capture(name, page, device='pw6', orientation='portrait', settings=None, steps=(), env=None):
     """`page` with `settings`, then `steps`."""
-    folders = FOLDERS if page == 'library-folders' else TWO_FOLDERS
-    data = sim.state(OUT / 'state' / name, folders,
+    data = sim.state(OUT / 'state' / name, TWO_FOLDERS,
                      {'orientation': orientation, 'developer': True, **(settings or {})})
     sim.run(OUT / f'{name}.png', steps, data, device=device, screen=f'settings/{page}', env=env)
 
@@ -101,6 +96,10 @@ if __name__ == '__main__':
         shoot(framed, 'basic-167-dark-mode', 'dark-mode', device='basic-167')
         shoot(framed, 'basic-167-general', 'general', device='basic-167')
 
+        # Without a book: with one it is in capture-sleep-pictures.py.
+        shoot(framed, 'sleep-line', 'sleep-line')
+        shoot(framed, 'landscape-sleep-line', 'sleep-line', orientation='landscape')
+
         shoot(framed, '45-about', 'about', env=ABOUT)
         shoot(framed, 'about-basic-167-landscape', 'about', device='basic-167', orientation='landscape', env=ABOUT)
         pw5 = sim.DEVICES['pw5']
@@ -117,13 +116,8 @@ if __name__ == '__main__':
         shoot(framed, 'sync-server-off', 'sync-server', {'progress_sync': {}})
         shoot(framed, 'sync-match', 'sync-match')
 
-        for page in ('dictionaries', 'transfer', 'library-folders', 'catalogs', 'calibre'):
-            shoot(capture, page, page)
         shoot(capture, 'top-drawer', 'top-drawer', settings=NEW_DRAWER)
         shoot(capture, 'top-drawer-basic-167-landscape', 'top-drawer', 'basic-167', 'landscape', NEW_DRAWER)
-        shoot(capture, 'translate-deepl', 'translate', settings=DEEPL)
-        shoot(capture, 'translate-key', 'translate', settings=KEY)
-        shoot(capture, 'translate-typing', 'translate', settings=DEEPL, steps=[*sim.tap(KEY_FIELD), '--text', 'abc-123'])
     for job in jobs:
         job.result()
     print('captured', sorted(p.name for p in OUT.glob('*.png')))

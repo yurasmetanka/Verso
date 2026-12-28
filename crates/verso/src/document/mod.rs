@@ -279,9 +279,6 @@ pub enum Alignment {
     /// Justified (replaces `left`/`start` on `p, li`, keeps `center` and `right`).
     Justify,
 }
-impl Alignment {
-    pub const ALL: [Alignment; 3] = [Alignment::Book, Alignment::Left, Alignment::Justify];
-}
 
 /// A setting's range and step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

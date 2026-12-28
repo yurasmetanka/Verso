@@ -9,7 +9,7 @@
 //!
 //! It is as high as its rows. Where the page is too low for them (a
 //! translation, a screen on its side) they go in two columns, and only then
-//! without the explanations.
+//! without the explanations and pictures.
 
 use std::borrow::Cow;
 
@@ -50,6 +50,8 @@ const WORDS_PAD_MM: f32 = 0.7;
 const NOTE_TOP_MM: f32 = 0.34;
 const NOTE_LEAST_MM: f32 = 4.05;
 const FONT_NAME_MM: f32 = 3.2;
+/// The line of a value under its name on a tile.
+const VALUE_LINE_MM: f32 = 3.05;
 
 /// A tile as the rows ask for it, not placed yet.
 struct Slot {
@@ -83,6 +85,8 @@ enum Part {
     },
     /// An explanation, with the other texts it keeps room for.
     Note(String, Vec<String>),
+    /// What the page draws itself, this high.
+    Picture(RowId, f32),
 }
 
 /// Something placed and drawn.
@@ -90,6 +94,7 @@ enum Shown {
     Words { lines: Vec<WrappedLine>, style: LineStyle, gray: u8, rect: Rect },
     Tile { row: RowId, event: RowEvent, enabled: bool, tile: Tile, label: String, face: Face },
     Stepper { row: RowId, steps: Stepper, value: Press, types: bool },
+    Picture { row: RowId, rect: Rect },
 }
 
 /// What a touch on the panel comes to.
@@ -164,7 +169,7 @@ impl PanelView {
                 None if value.is_down() => Some((i, None)),
                 step => step.map(|step| (i, Some(step))),
             },
-            Shown::Words { .. } => None,
+            Shown::Words { .. } | Shown::Picture { .. } => None,
         })
     }
 
@@ -278,10 +283,12 @@ impl PanelView {
                     match face {
                         Face::Taps { half, right } => draw_taps(cx, tile, label, *half, *right),
                         Face::Font(file) => draw_font(cx, tile, label, file.as_deref()),
+                        Face::Value(value) => draw_value(cx, tile, label, value.as_deref()),
                         _ => {}
                     }
                 }
                 Shown::Stepper { steps, value, types, .. } => draw_stepper(cx, steps, value.is_down() && *types),
+                Shown::Picture { row, rect } => self.page.draw_custom(row, *rect, cx),
             }
         }
         if self.page.has_overlay() {
@@ -341,7 +348,8 @@ fn row_parts(row: Row) -> Vec<Part> {
         Kind::Choice { options, selected, .. } => {
             let mut parts = Vec::new();
             for (i, option) in options.into_iter().enumerate() {
-                let new = slot(RowEvent::Choose(i), option.name.into_owned(), option.face, selected == Some(i));
+                let new =
+                    slot(RowEvent::Choose(i), option.name.into_owned(), option.face, option.on || selected == Some(i));
                 match parts.last_mut() {
                     Some(Part::Tiles { slots, .. }) if option.note.is_none() => slots.push(new),
                     _ => parts.push(line(vec![new], look.columns)),
@@ -354,13 +362,14 @@ fn row_parts(row: Row) -> Vec<Part> {
             let columns = if look.half { 2 } else { 1 };
             vec![line(vec![slot(RowEvent::Switch(!on), row.label, Face::Text, on)], columns)]
         }
-        Kind::Link { .. } | Kind::Button { .. } => {
+        Kind::Link { .. } | Kind::Button => {
             let columns = if look.half { 2 } else { 1 };
             vec![line(vec![slot(RowEvent::Tap, row.label, Face::Text, look.on)], columns)]
         }
         Kind::Stepper { value, less, more, types } => {
             vec![Part::Stepper { row: row.id, value, less, more, types, enabled: row.enabled }]
         }
+        Kind::Custom if look.high_mm > 0.0 => vec![Part::Picture(row.id, look.high_mm)],
         Kind::Note | Kind::Custom => Vec::new(),
     }
 }
@@ -386,7 +395,7 @@ fn place(
 
     let mut one = 2 * pad + head(inner, text) + column(&blocks, inner, text);
     if one > area.h && blocks.len() == 1 {
-        // One choice with explanations parts between its tiles.
+        // One choice parts between its tiles.
         blocks = by_tiles(blocks.remove(0));
         if blocks.len() == 1 {
             drop_notes(&mut blocks);
@@ -431,8 +440,15 @@ fn place(
 
 /// `block` as one block for each line of tiles, with what is under it.
 fn by_tiles(block: Vec<Part>) -> Vec<Vec<Part>> {
+    let lines = block.into_iter().flat_map(|part| match part {
+        Part::Tiles { slots, columns: 1, fills, first_mm } => {
+            let line = |slot| Part::Tiles { slots: vec![slot], columns: 1, fills, first_mm };
+            slots.into_iter().map(line).collect()
+        }
+        part => vec![part],
+    });
     let mut blocks: Vec<Vec<Part>> = Vec::new();
-    for part in block {
+    for part in lines {
         let tiles = |part: &Part| matches!(part, Part::Tiles { .. });
         match blocks.last_mut() {
             Some(block) if !(tiles(&part) && block.iter().any(tiles)) => block.push(part),
@@ -443,7 +459,7 @@ fn by_tiles(block: Vec<Part>) -> Vec<Vec<Part>> {
 }
 
 fn drop_notes(blocks: &mut Vec<Vec<Part>>) {
-    blocks.iter_mut().for_each(|block| block.retain(|part| !matches!(part, Part::Note(..))));
+    blocks.iter_mut().for_each(|block| block.retain(|part| !matches!(part, Part::Note(..) | Part::Picture(..))));
     blocks.retain(|block| !block.is_empty());
 }
 
@@ -486,6 +502,7 @@ fn height(part: &Part, w: i32, text: &mut TextRenderer, t: &Theme) -> i32 {
             (t.mm(NOTE_TOP_MM) + most.unwrap_or(0) as i32 * t.text.detail.line).max(t.mm(NOTE_LEAST_MM))
         }
         Part::Stepper { .. } => t.target,
+        Part::Picture(_, mm) => t.mm(*mm),
         Part::Tiles { slots, columns, fills, first_mm } => {
             let columns = fitting_columns(slots, *columns, *fills, *first_mm, w, text, t).0;
             let rows = slots.len().div_ceil(columns) as i32;
@@ -549,6 +566,10 @@ fn label_fits(slot: &Slot, w: i32, text: &mut TextRenderer, t: &Theme) -> bool {
             text.width(&slot.label, style.size(style.size * 0.8)) <= (w - t.sizes.gap) as f32
         }
         Face::Swatch(_) | Face::Font(_) => true,
+        Face::Value(_) => {
+            let style = t.text.option.style;
+            text.width(&slot.label, style.size(style.size * 0.8)) <= (w - t.sizes.gap) as f32
+        }
         Face::Text if slot.icon.is_some() => true,
         Face::Text => {
             let (style, lines) = choice_lines(text, &slot.label, t.text.option.style, w, t);
@@ -567,6 +588,7 @@ fn show(part: Part, rect: Rect, text: &mut TextRenderer, t: &Theme, out: &mut Ve
             out.push(words(&title, title_style(t), INK, (t.mm(TITLE_MM) - title_style(t).line) / 2, text))
         }
         Part::Label(label) => out.push(words(&label, t.text.status, INK_SOFT, 0, text)),
+        Part::Picture(row, _) => out.push(Shown::Picture { row, rect }),
         Part::Note(note, _) => out.push(words(&note, t.text.detail, INK, t.mm(NOTE_TOP_MM), text)),
         Part::Stepper { row, value, less, more, types, enabled } => {
             let side = || SideLabel { text: String::new(), style: t.text.bar_title.style };
@@ -603,7 +625,7 @@ fn tile(slot: Slot, rect: Rect) -> Shown {
         (Face::Icon(icon), _) => Tile::new(*icon, label.as_str()),
         (Face::Swatch(tint), _) => Tile::swatch(*tint),
         // Drawn here, on an empty tile.
-        (Face::Taps { .. } | Face::Font(_), _) => Tile::choice(""),
+        (Face::Taps { .. } | Face::Font(_) | Face::Value(_), _) => Tile::choice(""),
         (Face::Text, Some(icon)) => Tile::wide(icon, label.as_str()),
         (Face::Text, None) => Tile::choice(label.as_str()),
     }
@@ -705,6 +727,24 @@ fn draw_taps(cx: &mut DrawCx, tile: &Tile, label: &str, half: bool, right: bool)
     cx.label(label, LineStyle { style, ..words }, ink, line, HAlign::Center);
 }
 
+/// A choice's name over what it says now.
+fn draw_value(cx: &mut DrawCx, tile: &Tile, name: &str, value: Option<&str>) {
+    let t = cx.theme;
+    let (words, under) = (t.text.option, t.text.detail);
+    let r = tile.rect();
+    let style = crate::ui::widgets::tile::stacked_style(cx.text, name, words.style, r.w, t.sizes.gap);
+    let words = LineStyle { style, ..words };
+    let Some(value) = value else { return cx.label(name, words, tile.ink(), r, HAlign::Center) };
+    let line = t.mm(VALUE_LINE_MM);
+    let top = r.y + (r.h - words.line - line) / 2;
+    cx.label(name, words, tile.ink(), Rect::new(r.x, top, r.w, words.line), HAlign::Center);
+    // Gray only on a white tile that can be tapped.
+    let gray = if tile.ink() == INK { INK_SOFT } else { tile.ink() };
+    let room = Rect::new(r.x, top + words.line, r.w, line).inset_xy(t.mm(WORDS_PAD_MM), 0);
+    let cut = cx.text.wrap(value, under.style, room.w, 1).lines.pop().map_or_else(String::new, |line| line.text);
+    cx.label(&cut, under, gray, room, HAlign::Center);
+}
+
 /// A font's name in the font itself.
 fn draw_font(cx: &mut DrawCx, tile: &Tile, name: &str, file: Option<&std::path::Path>) {
     let t = cx.theme;
@@ -732,10 +772,11 @@ impl PanelView {
         })
     }
 
-    /// Where the first tile of `row` is.
+    /// Where the first tile of `row`, or its picture, is.
     pub(super) fn tile_named(&self, row: &str) -> Option<Rect> {
         self.shown.iter().find_map(|shown| match shown {
             Shown::Tile { row: id, tile, .. } if *id == row => Some(tile.rect()),
+            Shown::Picture { row: id, rect } if *id == row => Some(*rect),
             _ => None,
         })
     }
@@ -775,6 +816,7 @@ impl PanelView {
                     (label.as_str(), tile.rect())
                 }
                 Shown::Stepper { row, steps, .. } => (*row, steps.rect()),
+                Shown::Picture { row, rect } => (*row, *rect),
             };
             if rect.bottom() > content.bottom() + 1 || rect.right() > content.right() + 1 {
                 errors.push(format!("{what:?} leaves the panel: {rect:?} in {content:?}"));

@@ -154,6 +154,15 @@ pub(super) enum SleepCoverRequest {
     LastRead,
 }
 
+/// The last-read book's whole cover, for the panel of the line under it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct SleepPreview {
+    /// The book it is of.
+    pub id: String,
+    /// None when it has none that decodes.
+    pub cover: Option<covers::CoverImage>,
+}
+
 #[derive(Default)]
 pub(super) struct Shared {
     pub(super) stop: bool,
@@ -220,6 +229,10 @@ pub(super) struct Shared {
     /// The open or last-read book whose sleep cover should be prepared. This
     /// one-shot request runs while ordinary library work is paused for reading.
     pub(super) sleep_cover_request: Option<SleepCoverRequest>,
+    /// The size the last-read book's cover is asked for as a preview, and the
+    /// one made: only while the panel that shows it is open.
+    pub(super) sleep_preview_request: Option<(u32, u32)>,
+    pub(super) sleep_preview: Option<Arc<SleepPreview>>,
     /// The latest sleep pictures pass.
     pub(super) sleep_pictures: Arc<sleep::Pictures>,
     /// High-res hero cover requested for Home's large book: `(book_id, w, h)`.
@@ -235,6 +248,13 @@ pub(super) struct SyncState {
     /// Notified whenever `current` becomes ready, `applied_revision` advances,
     /// or the worker stops.
     pub(super) applied: Condvar,
+}
+impl Shared {
+    /// A sleep cover or its preview is asked for: a one-shot that runs while
+    /// scans and ordinary covers are paused for reading.
+    pub(super) fn sleep_cover_wanted(&self) -> bool {
+        self.sleep_cover_request.is_some() || self.sleep_preview_request.is_some()
+    }
 }
 
 pub(super) const ERROR_LIMIT: usize = 32;
@@ -289,7 +309,7 @@ impl Channel {
             && state.changes.is_empty()
             && state.mark_finished_requests.is_empty()
             && state.delete_requests.is_empty()
-            && state.sleep_cover_request.is_none()
+            && !state.sleep_cover_wanted()
             && state.roots.is_none()
             && state.text_files.is_none()
             && state.show_store_books.is_none()
@@ -299,7 +319,7 @@ impl Channel {
         if !state.changes.is_empty()
             || !state.mark_finished_requests.is_empty()
             || !state.delete_requests.is_empty()
-            || state.sleep_cover_request.is_some()
+            || state.sleep_cover_wanted()
             || state.roots.is_some()
             || state.text_files.is_some()
             || state.show_store_books.is_some()
@@ -312,7 +332,7 @@ impl Channel {
             || !state.changes.is_empty()
             || !state.mark_finished_requests.is_empty()
             || !state.delete_requests.is_empty()
-            || state.sleep_cover_request.is_some()
+            || state.sleep_cover_wanted()
             || state.roots.is_some()
             || state.text_files.is_some()
             || state.show_store_books.is_some()
@@ -327,7 +347,7 @@ impl Channel {
             && state.changes.is_empty()
             && state.mark_finished_requests.is_empty()
             && state.delete_requests.is_empty()
-            && state.sleep_cover_request.is_none()
+            && !state.sleep_cover_wanted()
             && state.stretch_covers.is_none()
         {
             state = self.wait(state);
@@ -340,7 +360,7 @@ impl Channel {
             || !state.changes.is_empty()
             || !state.mark_finished_requests.is_empty()
             || !state.delete_requests.is_empty()
-            || state.sleep_cover_request.is_some()
+            || state.sleep_cover_wanted()
             || state.stretch_covers.is_some()
     }
     /// Cover and identity work stop for a new scan request or queued edits.
@@ -422,6 +442,18 @@ impl Channel {
     }
     pub(super) fn take_sleep_cover_request(&self) -> Option<SleepCoverRequest> {
         self.lock().sleep_cover_request.take()
+    }
+    pub(super) fn sleep_preview_request(&self) -> Option<(u32, u32)> {
+        self.lock().sleep_preview_request
+    }
+    /// Publishes the preview, unless its panel closed meanwhile.
+    pub(super) fn sleep_preview(&self, preview: Option<SleepPreview>) {
+        let mut state = self.lock();
+        if state.sleep_preview_request.take().is_some() {
+            state.sleep_preview = preview.map(Arc::new);
+            drop(state);
+            self.waker.wake();
+        }
     }
     /// Publishes the hidden store-book count; see [`Worker::hidden_store_books`].
     pub(super) fn hidden_store_books(&self, count: usize) {

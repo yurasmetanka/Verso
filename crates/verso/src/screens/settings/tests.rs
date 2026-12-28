@@ -5,6 +5,7 @@
 //! `tests/hands.rs`.
 mod hands;
 mod panels;
+mod redraw;
 mod search;
 
 use std::path::PathBuf;
@@ -12,7 +13,7 @@ use std::sync::Arc;
 
 use super::frame::SettingsFrame;
 use super::model::{Kind, RowEvent, RowId};
-use super::screen::tests::{back, draw, env, tap, with_cx};
+use super::testing::{back, draw, env, tap, with_cx};
 use super::*;
 use crate::gfx::{ColorMode, TextRenderer};
 use crate::screens::top_drawer::DrawerWorker;
@@ -48,6 +49,14 @@ impl Bench {
         this
     }
 
+    /// The frame with `page`, which a test made.
+    pub(super) fn of_page(store: &Store, page: impl Page + 'static) -> Self {
+        let mut this = Self::new(store, PageId::Reading);
+        this.frame = SettingsFrame::showing(&this.t, this.screen, env(store), Box::new(page));
+        this.draw();
+        this
+    }
+
     fn searching(store: &Store, query: &str) -> Self {
         let mut this = Self::new(store, PageId::Reading);
         this.frame = SettingsFrame::searching(&this.t, this.screen, env(store), PageId::Reading, query, None);
@@ -56,7 +65,12 @@ impl Bench {
     }
 
     pub(super) fn draw(&mut self) {
-        draw(&mut self.frame, &self.t, self.screen);
+        self.shown();
+    }
+
+    /// What the screen shows, drawn anew.
+    pub(super) fn shown(&mut self) -> crate::gfx::Canvas {
+        draw(&mut self.frame, &self.t, self.screen)
     }
 
     /// A tap in the middle of `rect`: what it asked for, and its toast.
@@ -89,7 +103,7 @@ impl Bench {
 
     /// Waits for the workers' answers; the last toast.
     pub(super) fn settle(&mut self) -> Option<String> {
-        let toast = super::screen::tests::settle(&mut self.frame, &self.t, self.screen);
+        let toast = super::testing::settle(&mut self.frame, &self.t, self.screen);
         self.draw();
         toast
     }
@@ -99,12 +113,19 @@ impl Bench {
         use crate::platform::TextInput;
         let mut toast = None;
         for input in [TextInput::Clear, TextInput::Insert(value.into()), TextInput::Submit] {
-            let (taken, said) = super::screen::tests::type_text(&mut self.frame, &self.t, self.screen, input);
+            let (taken, said) = super::testing::type_text(&mut self.frame, &self.t, self.screen, input);
             assert!(taken, "a field is open");
             toast = said;
         }
         self.draw();
         toast
+    }
+
+    /// Answers the question asked.
+    pub(super) fn answer(&mut self, yes: bool) -> (Action, Option<String>) {
+        let over = self.frame.top_page().and_then(|page| page.over()).expect("something asks");
+        let button = if yes { over.yes() } else { over.cancel() };
+        self.tap(button)
     }
 
     /// The rows of the list: their names, the lines under them, and values.
@@ -122,8 +143,7 @@ impl Bench {
 
     /// The rows shown, or the open panel's.
     pub(super) fn ids(&self) -> Vec<RowId> {
-        let sections = self.frame.top_page().expect("a page").sections();
-        sections.iter().flat_map(|s| s.rows.iter().map(|r| r.id)).collect()
+        self.frame.row_ids()
     }
 
     /// The value on the row `id`.
@@ -255,17 +275,6 @@ fn every_page_opens_from_its_row() {
         draw(page.as_mut(), &t, screen);
         assert!(matches!(tap(page.as_mut(), &t, screen, back(&t)).0, Action::Pop), "{id:?}'s Back");
     }
-    // The links between pages in the old look.
-    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-    fn opens<P: Page>(page: P, row: RowId, id: PageId, store: &Store, (t, screen): (&Theme, Rect)) {
-        let mut page = SettingsPage::new(t, screen, store.clone(), page);
-        draw(&mut page, t, screen);
-        let rect = page.control(row);
-        let (Action::Push(opened), _) = tap(&mut page, t, screen, rect) else { panic!("{row} opens {id:?}") };
-        assert_eq!(opened.name(), id.log_name());
-    }
-    let on = (&t, screen);
-    opens(lookup::LookupPage::new(env.clone()), "translate", PageId::Translate, &store, on);
     let mut help = Bench::new(&store, PageId::Help);
     assert!(matches!(help.press("guide"), Action::OpenUserGuide), "Help's guide row asks the app to open the guide");
 }
@@ -321,13 +330,15 @@ fn settings_screens_turn_with_the_screen() {
         search(None),
         search(Some(PageId::Refresh)),
         SettingsScreen::Catalog("cat-1".into()),
-        SettingsScreen::CatalogPreset("cat-1".into()),
+        SettingsScreen::CatalogKind(Some("cat-1".into())),
+        SettingsScreen::CatalogKind(None),
     ];
     stack.extend(PageId::ALL.map(SettingsScreen::Page));
     let screens = rebuild(&stack, &t, screen, &env);
     let mut state = RelayoutState::default();
     for s in &screens {
-        assert!(s.can_auto_turn(), "{}", s.name());
+        // Turned, Wi-Fi transfer would start again.
+        assert_eq!(s.can_auto_turn(), s.name() != PageId::Transfer.log_name(), "{}", s.name());
         s.relayout_state(&mut state);
     }
     assert_eq!(state.settings, stack);
@@ -338,7 +349,7 @@ fn settings_screens_turn_with_the_screen() {
     assert_eq!(simulator_stack("settings"), pages(&[Reading]));
     assert_eq!(simulator_stack("settings/dark-mode"), pages(&[DarkMode]));
     assert_eq!(simulator_stack("settings/text-shaping"), pages(&[Shaping]));
-    assert_eq!(simulator_stack("settings/text"), pages(&[Reading, Text]));
+    assert_eq!(simulator_stack("settings/text"), pages(&[Text]));
     assert_eq!(simulator_stack("settings/sleep-picture"), pages(&[SleepPicture]));
     let search = SettingsScreen::Search { query: String::new(), tab: Reading, panel: None };
     assert_eq!(simulator_stack("settings/search"), Some(vec![search]));
@@ -420,16 +431,11 @@ fn every_setting_can_still_be_changed() {
          keyboard_layouts koreader_progress language library_progress_by_length library_progress_style orientation \
          page_animation page_chars page_flash page_numbers prelayout progress_sync reading_mark rtl_page_turns screen_flash \
          series_badges show_store_books skip_hidden sleep_background sleep_cover_background sleep_cover_fit \
-         sleep_fit sleep_order sleep_show stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
+         sleep_fit sleep_line sleep_line_progress sleep_line_texts sleep_order sleep_show stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
          tap_turns tap_zones text_files text_files_min_kb text_shaping ui_font wifi_auto";
     let changed: Vec<_> = changed.iter().map(String::as_str).collect();
     let missing: Vec<_> = expected.split_whitespace().filter(|key| !changed.contains(key)).collect();
     assert_eq!(missing, Vec::<&str>::new(), "changed: {changed:?}");
-}
-
-/// What doesn't fit of old-look `page` on `screen`.
-fn fit<P: Page>(t: &Theme, screen: Rect, store: &Store, page: P) -> Vec<String> {
-    SettingsPage::new(t, screen, store.clone(), page).fit_errors(t, screen)
 }
 
 /// The five pages, Advanced and every panel, in every language, with Inter and
@@ -451,6 +457,31 @@ fn every_page_and_panel_fits_every_screen() {
         "/../../assets/font-packs/sans/AtkinsonHyperlegibleNext-Regular.ttf"
     ));
     let sizes = [(1236, 1648), (1648, 1236), (1860, 2480), (2480, 1860)].map(|(w, h)| (w, h, 300));
+    // Pages of one thing: a set, a dictionary, a folder.
+    super::dictionaries::tests::install(&store.dictionary_dir(), &["Oxford"]);
+    let sets = r#"{"sets": [{"id": "default", "name": "Default", "languages": [], "dictionaries": []},
+        {"id": "x", "name": "Ukrainian books", "languages": ["uk"], "dictionaries": []}]}"#;
+    std::fs::write(store.dictionary_preferences(), sets).unwrap();
+    let dictionary = SettingsScreen::Dictionary { set: "default".into(), dictionary: "Oxford.ifo".into() };
+    let folder = SettingsScreen::DictionaryFolder("verso".into());
+    let catalog = crate::store::Catalog {
+        id: "home".into(),
+        name: "Home server".into(),
+        url: "http://192.168.100.200:8083/opds".into(),
+        username: "reader".into(),
+        password: "test-only".into(),
+        preset: "calibre".into(),
+    };
+    store.update_catalogs(|catalogs| catalogs.push(catalog)).unwrap();
+    let of_one = [
+        SettingsScreen::DictionarySet("x".into()),
+        dictionary,
+        folder,
+        SettingsScreen::Catalog("home".into()),
+        SettingsScreen::CatalogKind(None),
+    ];
+    let pages = PageId::ALL.into_iter().filter(|id| id.in_frame()).map(SettingsScreen::from).chain(of_one);
+    let pages: Vec<_> = pages.collect();
     let mut errors = Vec::new();
     for font in [None, Some(("Atkinson", wide.as_path()))] {
         let mut text = TextRenderer::new();
@@ -461,10 +492,10 @@ fn every_page_and_panel_fits_every_screen() {
             store.update_settings(|s| s.language = l10n.code().into()).unwrap();
             for (w, h, dpi) in SCREENS.into_iter().chain(sizes) {
                 let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
-                for id in PageId::ALL.into_iter().filter(|id| id.in_frame()) {
-                    let mut frame = SettingsFrame::at(&t, screen, env.clone(), id);
+                for at in &pages {
+                    let mut frame = SettingsFrame::at(&t, screen, env.clone(), at.clone());
                     errors.extend(frame.fit_errors(&mut text, &t));
-                    if id == PageId::Home {
+                    if *at == PageId::Home.into() {
                         let goal = frame.control("daily_goal");
                         tap(&mut frame, &t, screen, goal);
                         errors.extend(frame.fit_errors(&mut text, &t));
@@ -502,35 +533,6 @@ pub(super) fn offer() -> verso_update::check::Offer {
         download: 6_100_000,
         unpacked: 7_000_000,
     }
-}
-
-/// Every page still in the old look in its fullest state: Translate with DeepL
-/// with and without a key.
-#[test]
-fn every_old_page_fits_every_screen() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = store(&dir);
-    let key = Some("12345678-1234-1234-1234-1234567890ab:fx".to_owned());
-    let mut errors = Vec::new();
-    for &l10n in crate::i18n::locales() {
-        store.update_settings(|s| s.language = l10n.code().into()).unwrap();
-        for (w, h, dpi) in SCREENS {
-            let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
-            let env = env(&store);
-            errors.extend(fit(&t, screen, &store, lookup::LookupPage::new(env.clone())));
-            errors.extend(fit(&t, screen, &store, transfer::TransferPage::new(env.clone())));
-            for key in [key.clone(), None] {
-                store
-                    .update_settings(|s| (s.translate_provider, s.deepl_api_key) = (TranslateProvider::DeepL, key))
-                    .unwrap();
-                let page = translate::TranslatePage::new(&t, screen, store.clone(), Waker::new(|| {}));
-                let translate = SettingsPage::new(&t, screen, store.clone(), page);
-                assert!(translate.row_ids().contains(&"transfer"));
-                errors.extend(translate.fit_errors(&t, screen));
-            }
-        }
-    }
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
 }
 
 /// The pages of the frame in the states the walk above doesn't meet: an update
@@ -629,16 +631,12 @@ fn back_on_pickers_shows_pressed_and_pops_on_lift() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-    let env = env(&store);
     let back_pt = back(&t).center();
 
-    let mut pickers: Vec<(&str, Box<dyn Screen>)> = vec![
-        ("CatalogPreset", Box::new(catalogs::CatalogPresetScreen::new(&t, screen, env.clone(), String::new()))),
-        (
-            "CatalogFolder",
-            Box::new(catalogs::CatalogFolderScreen::new(PageId::CatalogFolder, &t, screen, store.clone(), None)),
-        ),
-    ];
+    let mut pickers: Vec<(&str, Box<dyn Screen>)> = vec![(
+        "CatalogFolder",
+        Box::new(catalogs::CatalogFolderScreen::new(PageId::CatalogFolder, &t, screen, store.clone(), None)),
+    )];
 
     for (label, picker) in &mut pickers {
         let before = draw(picker.as_mut(), &t, screen);

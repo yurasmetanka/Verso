@@ -187,9 +187,14 @@ impl BarLook {
         if self.knob { t.mm(0.7) } else { t.mm(0.5) }
     }
 
+    /// The narrowest piece.
+    pub fn least(t: &Theme) -> i32 {
+        t.mm(2.0)
+    }
+
     /// The pieces for `marks` on a bar `width` wide drawn like this.
     pub fn pieces(&self, marks: &[Mark], width: i32, t: &Theme) -> ChapterBar {
-        ChapterBar::new(marks, width, self.gap(t), t.mm(2.0))
+        ChapterBar::new(marks, width, self.gap(t), Self::least(t))
     }
 }
 

@@ -8,8 +8,8 @@ use crate::net::tests::{Reply as NetReply, Server};
 use crate::platform::TextInput;
 use crate::screens::Screen;
 use crate::screens::settings::model::Kind;
-use crate::screens::settings::screen::SettingsPage;
-use crate::screens::settings::screen::tests::{draw, env, tap, type_text, with_cx};
+use crate::screens::settings::testing::Held;
+use crate::screens::settings::testing::{draw, env, tap, type_text, with_cx};
 use crate::screens::settings::tests::Bench;
 use crate::sync::service::tests::{Setup, setup_with};
 use crate::sync::service::{Reply, SignInStep};
@@ -18,29 +18,29 @@ use crate::ui::theme::Theme;
 use std::time::Duration;
 
 /// The page as the old harness holds it, for what goes on under its rows.
-fn server_page(store: &Store) -> (Theme, Rect, SettingsPage<ServerSettingsPage>) {
+fn server_page(store: &Store) -> (Theme, Rect, Held<ServerSettingsPage>) {
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-    let mut page = SettingsPage::new(&t, screen, store.clone(), ServerSettingsPage::new(screen, env(store)));
-    draw(&mut page, &t, screen);
+    let mut page = Held::new(&t, screen, env(store), ServerSettingsPage::new(screen, env(store)));
+    draw(&mut *page, &t, screen);
     (t, screen, page)
 }
 
-fn row_of<P: Page>(page: &SettingsPage<P>, id: RowId) -> Row {
-    let sections = page.page.sections();
+fn row_of<P: Page>(page: &Held<P>, id: RowId) -> Row {
+    let sections = page.page().sections();
     sections.into_iter().flat_map(|s| s.rows).find(|r| r.id == id).expect(id)
 }
 
 /// A tap on row `id`.
-fn press(page: &mut SettingsPage<ServerSettingsPage>, id: RowId) {
+fn press(page: &mut Held<ServerSettingsPage>, id: RowId) {
     assert!(row_of(page, id).enabled, "{id}");
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
     with_cx(&t, screen, &mut false, |cx| {
-        page.page.on_row(id, RowEvent::Tap, cx);
+        page.page_mut().on_row(id, RowEvent::Tap, cx);
     });
 }
 
 /// The line under row `id`.
-fn sub<P: Page>(page: &SettingsPage<P>, id: RowId) -> Option<String> {
+fn sub<P: Page>(page: &Held<P>, id: RowId) -> Option<String> {
     let Kind::Link { sub, .. } = row_of(page, id).kind else { panic!("{id} is a link") };
     sub
 }
@@ -78,7 +78,7 @@ fn the_address_and_the_login_are_typed_over_the_keys() {
 
     // An address needs its scheme.
     b.press("address");
-    assert!(!b.frame.can_auto_turn(), "typed text would be lost");
+    assert!(!b.frame.can_auto_turn() && !b.frame.allows_top_drawer(), "typed text would be lost");
     let toast = b.type_and_save("sync.example.lan");
     assert_eq!(toast.as_deref(), Some("Start the address with https:// or http://"));
     assert!(b.frame.top_page().unwrap().typing().is_some(), "kept for fixing");
@@ -115,6 +115,7 @@ fn the_address_and_the_login_are_typed_over_the_keys() {
     b.tap(row);
     assert_eq!((typed(&b), store.settings().progress_sync.address), (None, "http://sync.example.lan:3000".into()));
     assert!(b.frame.panel().is_none(), "the tap only put the field away");
+    assert!(b.frame.can_auto_turn() && b.frame.allows_top_drawer());
 }
 
 /// Off grays the rest and keeps it; a server turns it on, with the login kept
@@ -281,14 +282,14 @@ fn a_wrong_login_shows_under_the_login() {
     set(Preset::Other);
     let (_, _, mut page) = server_page(&store);
     assert_eq!(sub(&page, "login"), None);
-    page.page.set_tested(Err(SyncError::Unauthorized));
+    page.page_mut().set_tested(Err(SyncError::Unauthorized));
     assert_eq!(sub(&page, "login").as_deref(), Some("Wrong username or password"));
     assert_eq!(sub(&page, "test").as_deref(), Some("Wrong username or password."));
     set(Preset::BookOrbit);
-    page.page.set_tested(Err(SyncError::Unauthorized));
+    page.page_mut().set_tested(Err(SyncError::Unauthorized));
     assert!(sub(&page, "login").is_some_and(|n| n.contains("Settings → KOReader in BookOrbit")));
     // An address with nothing behind it says so under the test alone.
-    page.page.set_tested(Err(SyncError::Network("dns error: very long transport detail".into())));
+    page.page_mut().set_tested(Err(SyncError::Network("dns error: very long transport detail".into())));
     assert_eq!((sub(&page, "login"), sub(&page, "test").as_deref()), (None, Some("Couldn't reach the server.")));
     // Automatic sync stopped there.
     store.sync().set_status(Status { stopped: Some(config(Preset::BookOrbit).login()), ..Status::default() });
@@ -508,7 +509,7 @@ fn readest_sign_in_panel_redraws_only_when_the_step_changes() {
     let mut redraw = false;
     with_cx(&theme, screen, &mut redraw, |cx| page.on_background(cx));
     assert!(!redraw, "nothing changed");
-    assert!(!page.page.has_overlay() && !page.page.busy() && page.page.can_auto_turn());
+    assert!(!page.page().has_overlay() && !page.page().busy() && page.page().can_auto_turn());
 
     assert!(t.service.sign_in());
     t.service.wait_idle();
@@ -520,18 +521,18 @@ fn readest_sign_in_panel_redraws_only_when_the_step_changes() {
     with_cx(&theme, screen, &mut same, |cx| page.on_background(cx));
     assert!(!same, "the same step redraws nothing");
 
-    draw(&mut page, &theme, screen);
-    assert!(page.page.has_overlay(), "the sign-in panel is shown");
-    assert!(page.page.busy() && !page.can_auto_turn(), "a turn waits while signing in");
-    assert!(page.page.panel_cancel_rect().is_some());
+    draw(&mut *page, &theme, screen);
+    assert!(page.page().has_overlay(), "the sign-in panel is shown");
+    assert!(page.page().busy() && !page.can_auto_turn(), "a turn waits while signing in");
+    assert!(page.page().panel_cancel_rect().is_some());
 
     // Cancel sends CancelSignIn; with no saved login the panel closes to Idle.
-    let cancel = page.page.panel_cancel_rect().unwrap();
-    tap(&mut page, &theme, screen, cancel);
+    let cancel = page.page().panel_cancel_rect().unwrap();
+    tap(&mut *page, &theme, screen, cancel);
     t.service.wait_idle();
     assert_eq!(t.service.sign_in_step(), SignInStep::Idle);
-    draw(&mut page, &theme, screen);
-    assert!(!page.page.has_overlay() && page.page.can_auto_turn());
+    draw(&mut *page, &theme, screen);
+    assert!(!page.page().has_overlay() && page.page().can_auto_turn());
 }
 
 #[test]
@@ -550,10 +551,10 @@ fn an_expired_readest_code_offers_try_again() {
     assert_eq!(t.service.sign_in_step(), SignInStep::Failed(crate::sync::service::SignInError::Expired));
 
     let (theme, screen, mut page) = server_page(&store);
-    draw(&mut page, &theme, screen);
-    assert!(page.page.has_overlay());
-    let retry = page.page.panel_retry_rect().expect("Try again on an expired code");
-    tap(&mut page, &theme, screen, retry);
+    draw(&mut *page, &theme, screen);
+    assert!(page.page().has_overlay());
+    let retry = page.page().panel_retry_rect().expect("Try again on an expired code");
+    tap(&mut *page, &theme, screen, retry);
     t.service.wait_idle();
     assert!(matches!(t.service.sign_in_step(), SignInStep::Code { .. }));
     assert_eq!(server.paths(), ["/device/code", "/device/code"]);
@@ -580,13 +581,13 @@ fn readest_rebuild_keeps_the_code_while_leaving_or_switching_cancels() {
     t.service.wait_idle();
     assert!(matches!(t.service.sign_in_step(), SignInStep::Code { .. }), "rebuild left the sign-in");
     let (_, _, rebuilt) = server_page(&store);
-    assert!(rebuilt.page.has_overlay() && rebuilt.page.panel_cancel_rect().is_some());
+    assert!(rebuilt.page().has_overlay() && rebuilt.page().panel_cancel_rect().is_some());
 
     // Leaving the page calls `flush(Some(cx))`.
     start(&t);
-    draw(&mut page, &theme, screen);
+    draw(&mut *page, &theme, screen);
     let mut redraw = false;
-    with_cx(&theme, screen, &mut redraw, |cx| page.page.flush(Some(cx)).unwrap());
+    with_cx(&theme, screen, &mut redraw, |cx| page.page_mut().flush(Some(cx)).unwrap());
     t.service.wait_idle();
     assert_eq!(t.service.sign_in_step(), SignInStep::Idle, "leaving the page cancels");
 
@@ -638,7 +639,7 @@ fn readest_failed_sign_out_offers_sign_out_anyway() {
     let mut redraw = false;
     with_cx(&theme, screen, &mut redraw, |cx| page.on_background(cx));
     assert!(redraw, "the failed sign-out changes the page");
-    draw(&mut page, &theme, screen);
+    draw(&mut *page, &theme, screen);
     assert_eq!(sub(&page, "sign_out").as_deref(), Some("Readest answered 500"));
     assert!(page.row_ids().contains(&"sign_out_anyway"));
     press(&mut page, "sign_out_anyway");
@@ -647,7 +648,7 @@ fn readest_failed_sign_out_offers_sign_out_anyway() {
     assert_eq!(t.config.lock().unwrap().readest, ReadestLogin::default());
     assert_eq!(server.paths().len(), 1, "Sign out anyway makes no request");
     copy_config(&store, &t);
-    draw(&mut page, &theme, screen);
+    draw(&mut *page, &theme, screen);
     assert!(!page.row_ids().contains(&"sign_out_anyway"));
     assert!(page.row_ids().contains(&"sign_in"));
     assert!(!page.row_ids().contains(&"account"));
@@ -662,23 +663,23 @@ fn a_failed_readest_re_sign_in_shows_failed_while_the_old_login_stays() {
     let login = ReadestLogin { username: "reader@example.com".into(), key: "saved-key".into(), key_id: KEY_ID.into() };
     let (t, store) = readest_setup(&server, Some(login.clone()));
     let (theme, screen, mut page) = server_page(&store);
-    page.page.set_tested(Err(SyncError::Unauthorized));
+    page.page_mut().set_tested(Err(SyncError::Unauthorized));
     let mut redraw = false;
     with_cx(&theme, screen, &mut redraw, |cx| page.on_background(cx));
-    draw(&mut page, &theme, screen);
+    draw(&mut *page, &theme, screen);
     press(&mut page, "sign_in");
     t.service.wait_idle();
     assert_eq!(t.service.sign_in_step(), SignInStep::Failed(crate::sync::service::SignInError::Status(500)));
     assert_eq!(store.settings().progress_sync.readest, login, "the old login is still saved");
-    draw(&mut page, &theme, screen);
-    assert!(page.page.has_overlay(), "the failed re-sign-in keeps the panel");
+    draw(&mut *page, &theme, screen);
+    assert!(page.page().has_overlay(), "the failed re-sign-in keeps the panel");
     assert!(page.row_ids().contains(&"account"), "the signed-in rows stay behind it");
-    let cancel = page.page.panel_cancel_rect().unwrap();
-    tap(&mut page, &theme, screen, cancel);
+    let cancel = page.page().panel_cancel_rect().unwrap();
+    tap(&mut *page, &theme, screen, cancel);
     t.service.wait_idle();
     assert_eq!(t.service.sign_in_step(), SignInStep::SignedIn);
-    draw(&mut page, &theme, screen);
-    assert!(!page.page.has_overlay());
+    draw(&mut *page, &theme, screen);
+    assert!(!page.page().has_overlay());
     assert!(page.row_ids().contains(&"account") && page.row_ids().contains(&"sign_out"));
 }
 
@@ -697,10 +698,10 @@ fn signing_in_to_readest_again_forgets_the_old_keys_test() {
     let login = ReadestLogin { username: "reader@example.com".into(), key: "old-key".into(), key_id: KEY_ID.into() };
     let (t, store) = readest_setup(&server, Some(login));
     let (theme, screen, mut page) = server_page(&store);
-    page.page.set_tested(Err(SyncError::Unauthorized));
+    page.page_mut().set_tested(Err(SyncError::Unauthorized));
     let mut redraw = false;
     with_cx(&theme, screen, &mut redraw, |cx| page.on_background(cx));
-    draw(&mut page, &theme, screen);
+    draw(&mut *page, &theme, screen);
     press(&mut page, "sign_in");
     t.service.wait_idle();
     let base = t.clock.lock().unwrap().unwrap();
@@ -736,7 +737,7 @@ fn a_401_under_readest_says_readest_signed_this_device_out() {
     let store = Store::at(dir.path().join("data"));
     store.update_settings(|s| s.progress_sync = sync).unwrap();
     let (_, _, mut page) = server_page(&store);
-    page.page.set_tested(Err(SyncError::Unauthorized));
+    page.page_mut().set_tested(Err(SyncError::Unauthorized));
     let expected = format!("Readest signed this {device} out.");
     assert_eq!(sub(&page, "test").as_deref(), Some(expected.as_str()));
 }

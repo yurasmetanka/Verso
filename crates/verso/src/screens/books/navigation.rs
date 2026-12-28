@@ -473,6 +473,7 @@ pub(super) fn relayout_stack_from(
     let screen = books.screen;
     let library = books.library_snapshot();
     books.reopen_after_relayout(state, t, kept);
+    let book = books.book_thread();
     // The KOReader import leaves out the book open under Settings.
     let open = books.open_book_id().map(str::to_owned);
     let mut screens: Vec<Box<dyn Screen>> = vec![Box::new(books)];
@@ -491,6 +492,7 @@ pub(super) fn relayout_stack_from(
         net,
         open_book: open.clone(),
         library,
+        book,
     };
     screens.extend(crate::screens::settings::rebuild(&state.settings, t, screen, &env));
     if let Some(setup) = &state.setup {

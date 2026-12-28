@@ -582,8 +582,8 @@ impl Page for UpdatesPage {
 #[cfg(test)]
 mod tests {
     use super::super::advanced::AdvancedPage;
-    use super::super::screen::SettingsPage;
-    use super::super::screen::tests::{draw, env, tap};
+    use super::super::testing::Held;
+    use super::super::testing::{draw, env, tap};
     use super::super::tests::offer;
     use super::*;
     use crate::screens::Screen;
@@ -603,7 +603,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), UpdatesPage::new(env(&store)));
+        let mut page = Held::new(&t, screen, env(&store), UpdatesPage::new(env(&store)));
         let mut status = store.updates().status();
         let year = LocalDateTime::at(update::unix_now()).unwrap().year;
         let ready = Offer {
@@ -613,9 +613,15 @@ mod tests {
         };
         (status.state.available, status.state.checked) = (Some(ready.clone()), Some(update::unix_now()));
         let go_back = Some(("0.2.0".parse().unwrap(), "0.1.0".parse().unwrap()));
-        page.page.set_status(status.clone(), go_back);
-        draw(&mut page, &t, screen);
-        let head = head_text(&page.page, &t);
+        page.page_mut().set_status(status.clone(), go_back.clone());
+        // The page reads the store's status again, which isn't this one.
+        let go_back_to_it = |page: &mut Held<UpdatesPage>, status: &update::Status| {
+            let back = page.nav_button(PageId::TABS.len());
+            tap(&mut **page, &t, screen, back);
+            page.page_mut().set_status(status.clone(), go_back.clone());
+            draw(&mut **page, &t, screen);
+        };
+        let head = head_text(page.page(), &t);
         assert_eq!(head[0], format!("Verso {} is ready", ready.version));
         let size = format::file_size(ready.download, L10n::english());
         assert_eq!(head[1], format!("{size}, from 20 December. You have {}.", status.current));
@@ -624,35 +630,37 @@ mod tests {
         assert!(head.last().unwrap().ends_with('…'));
         assert!(!page.row_ids().contains(&"whats_new"));
 
-        let button = |page: &SettingsPage<UpdatesPage>, i: usize| page.page.placed[i].1;
+        let button = |page: &Held<UpdatesPage>, i: usize| page.page().placed[i].1;
         let update = button(&page, 0);
-        tap(&mut page, &t, screen, update);
-        assert!(page.page.offer.is_some() && !page.can_auto_turn());
-        page.page.offer = None;
+        tap(&mut *page, &t, screen, update);
+        assert!(page.page().offer.is_some() && !page.can_auto_turn());
+        page.page_mut().offer = None;
         let changes = button(&page, 1);
-        tap(&mut page, &t, screen, changes);
-        assert!(page.page.next.take().is_some());
+        tap(&mut *page, &t, screen, changes);
+        assert_eq!(page.name(), "All changes");
+        go_back_to_it(&mut page, &status);
         let skip = button(&page, 2);
-        tap(&mut page, &t, screen, skip);
+        tap(&mut *page, &t, screen, skip);
         assert!(store.updates().status().state.is_skipped(&ready.version));
         status.state.skip(&ready.version);
-        page.page.set_status(status.clone(), page.page.go_back.clone());
-        assert!(head_text(&page.page, &t)[1].contains("You skipped it."));
-        assert!(!page.page.takes(HeadButton::Skip) && page.page.takes(HeadButton::Update));
+        page.page_mut().set_status(status.clone(), go_back.clone());
+        assert!(head_text(page.page(), &t)[1].contains("You skipped it."));
+        assert!(!page.page().takes(HeadButton::Skip) && page.page().takes(HeadButton::Update));
 
         status.state.available = None;
-        page.page.status = status;
-        draw(&mut page, &t, screen);
-        assert_eq!(head_text(&page.page, &t)[1..], ["Up to date"]);
-        assert!(page.page.placed.is_empty());
+        page.page_mut().status = status.clone();
+        draw(&mut *page, &t, screen);
+        assert_eq!(head_text(page.page(), &t)[1..], ["Up to date"]);
+        assert!(page.page().placed.is_empty());
         let whats_new = page.control("whats_new");
-        tap(&mut page, &t, screen, whats_new);
-        assert!(page.page.next.take().is_some());
+        tap(&mut *page, &t, screen, whats_new);
+        assert_eq!(page.name(), "What's new");
+        go_back_to_it(&mut page, &status);
         let back = page.control("go_back");
-        tap(&mut page, &t, screen, back);
-        assert!(page.page.go_back_sheet.is_some());
+        tap(&mut *page, &t, screen, back);
+        assert!(page.page().go_back_sheet.is_some());
         page.exit_refused();
-        assert!(page.page.go_back_sheet.is_none() && page.can_auto_turn());
+        assert!(page.page().go_back_sheet.is_none() && page.can_auto_turn());
     }
 
     /// What went wrong takes the line of an up to date Verso, or stands under
@@ -714,16 +722,16 @@ mod tests {
         page.set_status(status.clone(), None);
         assert!(head_text(&page, &t)[1].starts_with(&format!("On your {device}, waiting for more files.")));
 
-        let mut page = SettingsPage::new(&t, screen, store.clone(), page);
+        let mut page = Held::new(&t, screen, env(&store), page);
         let shown = sample_file(&[], &[], &[]);
         status.file = Some(shown.clone());
-        page.page.set_status(status.clone(), None);
-        draw(&mut page, &t, screen);
-        let update = page.page.placed[0].1;
-        tap(&mut page, &t, screen, update);
+        page.page_mut().set_status(status.clone(), None);
+        draw(&mut *page, &t, screen);
+        let update = page.page().placed[0].1;
+        tap(&mut *page, &t, screen, update);
         status.file = None;
-        page.page.set_status(status, None);
-        let job = page.page.offer.as_ref().map(|o| o.job());
+        page.page_mut().set_status(status, None);
+        let job = page.page().offer.as_ref().map(|o| o.job());
         assert!(matches!(job, Some(update::Job::UpdateFromFiles(a)) if Arc::ptr_eq(&a, &shown)));
     }
 
@@ -764,21 +772,21 @@ mod tests {
         let store = Store::at(dir.path().join("data"));
         store.update_settings(|s| s.developer = true).unwrap();
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1264, 1680));
-        let mut advanced = SettingsPage::new(&t, screen, store.clone(), AdvancedPage::new(env(&store), false));
-        draw(&mut advanced, &t, screen);
+        let mut advanced = Held::new(&t, screen, env(&store), AdvancedPage::new(env(&store), false));
+        draw(&mut *advanced, &t, screen);
         let link = advanced.control("developer");
-        let (Action::Push(mut developer), _) = tap(&mut advanced, &t, screen, link) else { panic!("no Developer") };
+        let (Action::Push(mut developer), _) = tap(&mut *advanced, &t, screen, link) else { panic!("no Developer") };
         // Its switch, below the top bar: keep awake.
         draw(developer.as_mut(), &t, screen);
         let x = screen.w - t.margin - t.mm(5.0);
         let y = t.top_bar + t.margin + t.mm(6.0);
         assert!(matches!(tap(developer.as_mut(), &t, screen, Rect::new(x, y, 1, 1)).0, Action::None));
         assert!(awake::kept_awake().unwrap());
-        let mut updates = SettingsPage::new(&t, screen, store.clone(), UpdatesPage::new(env(&store)));
-        draw(&mut updates, &t, screen);
+        let mut updates = Held::new(&t, screen, env(&store), UpdatesPage::new(env(&store)));
+        draw(&mut *updates, &t, screen);
         let version = Rect { h: t.mm(4.0), ..updates.control("head") };
         for _ in 0..5 {
-            tap(&mut updates, &t, screen, version);
+            tap(&mut *updates, &t, screen, version);
         }
         assert!(!store.settings().developer && !awake::kept_awake().unwrap());
         assert!(!advanced.row_ids().contains(&"developer"));

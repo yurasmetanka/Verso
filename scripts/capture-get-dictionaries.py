@@ -27,11 +27,11 @@ def mm(v):
 
 
 def row(k):
-    """List row `k` (headings count): below the top bar and the search field."""
-    return sim.tap((W // 2, mm(13) + mm(2) + mm(9) + mm(2) + k * mm(15) + mm(15) // 2))
+    """List row `k` (headings count): below the title and the search field."""
+    return sim.tap((W // 2, mm(13.9) + mm(9) + mm(2) + k * mm(15) + mm(15) // 2))
 
 
-FIELD = sim.tap((W // 2, mm(13) + mm(2) + mm(9) // 2))
+FIELD = sim.tap((W // 2, mm(13.9) + mm(9) // 2))
 # The sheet's right button: Install, Update or Remove.
 SHEET_RIGHT = sim.tap((W - mm(5) - (W - 2 * mm(5) - mm(3)) // 4, H - mm(10)))
 
@@ -61,7 +61,7 @@ def scene(name, steps=(), books=(('de', 2), ('fr', 1)), installed=()):
     env = {'VERSO_DICTIONARY_URL': sim.serve_dictionaries(folder / 'server', catalog, stall),
            'VERSO_DICTIONARY_KEY': str(key)}
     sim.run(OUT / f'{name}-library.png', ['--settle'], data, library, device=DEVICE, screen='library', env=env)
-    sim.run(OUT / f'{name}.png', steps, data, library, device=DEVICE, screen='get-dictionaries', env=env)
+    sim.run(OUT / f'{name}.png', steps, data, library, device=DEVICE, screen='settings/get-more', env=env)
 
 
 def lookup_scene(name, language, title, body, dict_name, words, press):

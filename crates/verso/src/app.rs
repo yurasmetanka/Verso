@@ -2,10 +2,10 @@
 //! into redraws, and works out which parts of the display to refresh.
 //!
 //! App-wide overlays draw in fixed z-order over the active screen: `TopDrawer`,
-//! queued startup `Notice`s (rollback, what's new, untested model), `UsbPrompt`,
-//! `ExitPrompt` (only with Confirm before exiting on) and `Toast`. `fast_debt` queues areas last refreshed with
-//! `RefreshMode::Fast` (1-bit DU) for an automatic `Ui` pass once the finger
-//! lifts, and `turn_debt` a page turned with it for a `Page` pass once the reader pauses.
+//! `UsbPrompt`, `ExitPrompt` (only with Confirm before exiting on) and `Toast`.
+//! `fast_debt` queues areas last refreshed with `RefreshMode::Fast` (1-bit DU)
+//! for an automatic `Ui` pass once the finger lifts, and `turn_debt` a page
+//! turned with it for a `Page` pass once the reader pauses.
 //! Live orientation changes save screens via `prepare_orientation`, drop
 //! the old stack so workers stop cleanly, and rebuild from `RelayoutState`.
 
@@ -1507,18 +1507,51 @@ impl App {
                 };
                 picture.draw(&mut self.canvas, bounds);
             }
-            Some(SleepArt::Cover(cover)) => {
+            Some(SleepArt::Cover(cover, line)) => {
                 self.canvas.fill(PAPER);
+                let width = cover.width();
                 let cover = match self.orientation {
                     Orientation::Landscape => cover.rotate90(),
                     Orientation::LandscapeFlipped => cover.rotate270(),
                     Orientation::Portrait | Orientation::PortraitFlipped => cover,
                 };
                 cover.blit(&mut self.canvas, bounds);
+                if let Some((line, under)) = line {
+                    let started = std::time::Instant::now();
+                    let mut pens = crate::screens::sleep_line::Pens {
+                        text: &mut self.text,
+                        icons: &mut self.icons,
+                        theme: &self.theme,
+                        l10n: self.l10n,
+                    };
+                    let strip = line.strip(width, under, 1.0, &mut pens);
+                    // It turns with the cover, whose lowest rows it takes.
+                    let deep = strip.height() as i32;
+                    let (strip, rect) = match self.orientation {
+                        Orientation::Landscape => {
+                            (image::imageops::rotate90(&strip), Rect::new(bounds.x, bounds.y, deep, bounds.h))
+                        }
+                        Orientation::LandscapeFlipped => {
+                            let rect = Rect::new(bounds.right() - deep, bounds.y, deep, bounds.h);
+                            (image::imageops::rotate270(&strip), rect)
+                        }
+                        Orientation::Portrait | Orientation::PortraitFlipped => {
+                            (strip, Rect::new(bounds.x, bounds.bottom() - deep, bounds.w, deep))
+                        }
+                    };
+                    self.canvas.blit_dithered_gray_picture(rect, strip.as_raw(), strip.width() as usize);
+                    log::info!("sleep line drawn us={}", started.elapsed().as_micros());
+                }
             }
-            Some(SleepArt::Title { title, authors }) => {
+            Some(SleepArt::Title { title, authors, line }) => {
                 self.canvas.fill(PAPER);
                 self.draw_sleep_title(&title, &authors);
+                if let Some(line) = line {
+                    let mut hints = Vec::new();
+                    let (text, icons) = (&mut self.text, &mut self.icons);
+                    let mut cx = DrawCx::new(&mut self.canvas, text, icons, &self.theme, self.l10n, &mut hints);
+                    line.draw(&mut cx);
+                }
             }
             None => {
                 self.canvas.fill(PAPER);

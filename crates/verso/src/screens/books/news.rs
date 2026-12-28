@@ -223,7 +223,7 @@ impl Books {
                 self.overlay = None;
                 self.end_news(kind, cx);
             }
-            Reply::Answer(_) if kind == Kind::Crash => return self.open_transfer(cx),
+            Reply::Answer(_) if kind == Kind::Crash => return self.open_transfer(),
             Reply::Answer(_) => return Action::OpenSettings(Some(SettingsScreen::RollbackLog)),
         }
         Action::None
