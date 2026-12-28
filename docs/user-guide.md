@@ -2101,8 +2101,8 @@ A damaged download file stops the update before anything changes. A message name
 
 ### Downloads
 
-**Settings → General → Updates → Downloads** links to **Get dictionaries**,
-and lists optional extras that updates then keep up to date:
+**Settings → General → Updates → Downloads** has a **Get dictionaries** row,
+which opens **Get more**. It also lists optional extras that updates then keep up to date:
 
 - Russian word forms
 - serif fonts: Charis, Source Serif 4, EB Garamond and Libron

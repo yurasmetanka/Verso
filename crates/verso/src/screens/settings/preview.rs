@@ -112,6 +112,15 @@ impl Preview {
         self.area = area;
     }
 
+    /// Settings opened over this page, from the Top Drawer, showed a page too:
+    /// what this one knew of the book thread is gone.
+    pub(super) fn on_return(&mut self, settings: &Settings, now: Instant, t: &Theme) {
+        let Some(book) = self.book.as_mut().filter(|book| book.engine.borrower() != book.generation) else { return };
+        book.generation = book.engine.borrow(book.to_open.is_none());
+        (book.sent, book.due, book.full, book.waiting) = (None, None, false, true);
+        self.show(settings, now, t);
+    }
+
     /// The language of the book shown, for the fonts that are listed.
     pub(super) fn language(&self) -> String {
         self.book.as_ref().map(|book| book.open.language.clone()).unwrap_or_default()
@@ -313,6 +322,8 @@ impl BookPage {
                 prefetch: false,
             });
         }
+        // The page still shown is of the layout before.
+        self.full = false;
         self.engine.send(Command::Layout {
             generation: self.generation,
             typography: look.typography,
@@ -342,7 +353,7 @@ impl BookPage {
                 // The reader's too, which takes it under any later generation: it
                 // is sent once for each time a book opens.
                 if self.to_open.is_none() {
-                    self.engine.put_back(Reply::TextMap { map, generation: u64::MAX });
+                    self.engine.put_back(Reply::TextMap { map, generation: self.open.opened });
                 }
             }
             Reply::Page(page) => (self.open.page, self.full, self.waiting) = (Some(page), true, false),
@@ -358,7 +369,7 @@ impl Drop for BookPage {
     fn drop(&mut self) {
         // A page of Settings built after this one may have the book by now.
         if self.to_open.is_some() && self.sent.is_some() && self.engine.borrower() == self.generation {
-            self.engine.send(Command::Close);
+            self.engine.send(Command::CloseOwn(self.generation));
         }
     }
 }

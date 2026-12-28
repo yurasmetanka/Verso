@@ -343,7 +343,8 @@ fn settings_screens_turn_with_the_screen() {
     let screens = rebuild(&stack, &t, screen, &env);
     let mut state = RelayoutState::default();
     for s in &screens {
-        assert!(s.can_auto_turn(), "{}", s.name());
+        // Turned, Wi-Fi transfer would start again.
+        assert_eq!(s.can_auto_turn(), s.name() != PageId::Transfer.log_name(), "{}", s.name());
         s.relayout_state(&mut state);
     }
     assert_eq!(state.settings, stack);

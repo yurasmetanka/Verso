@@ -675,6 +675,12 @@ pub(super) trait Page {
         true
     }
 
+    /// Whether the Top Drawer may open over it: something running would go on
+    /// under what the drawer opens, or be ended by a second page of its kind.
+    fn allows_drawer(&self) -> bool {
+        true
+    }
+
     /// The app refused to exit: drop any exit the page asked for.
     fn exit_refused(&mut self) {}
 }

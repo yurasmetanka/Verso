@@ -117,6 +117,11 @@ impl CatalogPage {
         self.over.type_in(panel, &value, limit, cx);
     }
 
+    fn has_only_password(&self) -> bool {
+        let catalog = self.catalog();
+        catalog.username.is_empty() && !catalog.password.is_empty()
+    }
+
     /// Saves what was typed; an address that can't be one stays, with a toast.
     fn save_field(&mut self, typed: String, cx: &mut EventCx) {
         let trimmed = typed.trim().to_owned();
@@ -127,6 +132,10 @@ impl CatalogPage {
                 Ok(url) => self.save(|c| c.url = complete_address(&c.preset, &url), cx),
                 Err(why) => return cx.toast_error(sync_address_error(why, cx.l10n).into_owned()),
             },
+            // It never had one: only its password is asked for.
+            Field::Username if trimmed.is_empty() && self.has_only_password() => {
+                return self.edit(Field::Password, cx);
+            }
             // No name: no login.
             Field::Username if trimmed.is_empty() => self.save(
                 |c| {

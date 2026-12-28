@@ -189,6 +189,9 @@ impl Screen for Books {
     /// only a finished snapshot
     /// displaces the applied index, which starts empty.
     fn book_thread(&self) -> Option<crate::document::thread::BookThread> {
+        if self.engine_error.is_some() {
+            return None;
+        }
         let open = self.reader.as_ref().map(Reader::open_book);
         Some(crate::document::thread::BookThread { engine: self.worker.clone(), open })
     }
@@ -569,6 +572,12 @@ impl Screen for Books {
         // A synopsis read that finished while Settings was up lands here.
         self.take_synopsis(cx);
         self.take_deletes(cx);
+        // Settings opened a book to show a page of it, which ends the layouts
+        // made ahead.
+        if self.borrower_seen != self.worker.borrower() {
+            self.borrower_seen = self.worker.borrower();
+            self.prelayout_due = true;
+        }
         let Some(reader) = &mut self.reader else { return };
         if self.reader_path.as_ref().is_none_or(|path| path.exists()) {
             reader.on_return(cx);

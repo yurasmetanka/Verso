@@ -198,10 +198,23 @@ impl Reader {
             Some(_) => BookKind::Pdf,
         }
     }
+    /// Whether a text map of this generation is of this reader's book: its own,
+    /// or one Settings' page of the book took first, never the last book's.
+    pub(super) fn is_own_text_map(&self, generation: u64) -> bool {
+        let borrowed = generation >= crate::document::thread::FIRST_BORROWER;
+        if borrowed { generation > self.bars.borrower } else { generation >= self.bars.opened }
+    }
+    /// By its name, which says so before the book has opened.
+    fn is_fixed_file(&self) -> bool {
+        use crate::library::format::BookFormat;
+        let format = self.book_path.as_deref().and_then(BookFormat::from_path);
+        matches!(format, Some(BookFormat::Pdf | BookFormat::Comic))
+    }
     /// What a screen over the book needs to show a page of it.
     pub fn open_book(&self) -> crate::document::thread::OpenBook {
         crate::document::thread::OpenBook {
-            fixed: self.pdf.is_some(),
+            fixed: self.pdf.is_some() || self.is_fixed_file(),
+            opened: self.bars.opened,
             metadata: self.metadata.clone(),
             language: self.book_language(),
             toc: self.toc.clone(),

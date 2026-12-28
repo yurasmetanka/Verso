@@ -248,6 +248,17 @@ fn leaving_prepares_sleep_pictures_without_a_library_change() {
     wait("the second picture", || bed.live().library.sleep_pictures().ready.len() == 2);
 }
 
+/// A second Settings from the Top Drawer would start a second server over this
+/// one, and a turned page would start a stopped one again.
+#[test]
+fn neither_the_top_drawer_nor_a_turn_reaches_a_transfer_running_or_stopped() {
+    let mut bed = Bed::new(|_| {});
+    bed.ready();
+    assert!(!bed.page.allows_drawer() && !bed.page.can_auto_turn());
+    let bed = Bed::idle(false, true);
+    assert!(!bed.page.allows_drawer() && !bed.page.can_auto_turn());
+}
+
 #[test]
 fn leaving_after_live_data_edits_offers_a_restart_that_saves_nothing() {
     // With edits: a question; closing it goes back to the page.

@@ -12,7 +12,7 @@
 //! (the frame's page buttons), never a heading without a row under it. A long
 //! value is cut short; a name never is: it gets smaller, then a second line.
 
-use crate::geom::Rect;
+use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, TextRenderer, WrappedLine};
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
@@ -379,6 +379,11 @@ impl RowList {
             return Some(ListEvent::Tap(row.clone()));
         }
         let from = self.grips().into_iter().find(|(_, at)| at.item == item)?.0;
+        // The app ends the touch at no place of its own (sleep, USB, a turn):
+        // the finger never let go of the row.
+        if *g == Gesture::Cancel(Point::default()) {
+            return None;
+        }
         let to = to?;
         Some(ListEvent::Move(row.clone(), if to > from { to - 1 } else { to }))
     }

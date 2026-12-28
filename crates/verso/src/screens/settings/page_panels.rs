@@ -316,6 +316,9 @@ impl Page for PanelPage {
     fn on_return(&mut self, cx: &mut EventCx) {
         self.read_fonts(cx.theme);
         self.on_background(cx);
+        if let Some(placed) = &mut self.placed {
+            placed.preview.on_return(&self.settings, cx.now, cx.theme);
+        }
     }
 
     fn on_sleep(&mut self) {

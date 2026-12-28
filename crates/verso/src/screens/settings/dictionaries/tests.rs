@@ -90,6 +90,15 @@ impl Bench {
         let to = Point::new(from.x, y);
         self.gesture(if by_name { Gesture::End(to) } else { Gesture::Cancel(to) });
     }
+
+    /// The same, with the app ending the touch before the finger lifts.
+    fn drag_cut_short(&mut self, name: &str, y: i32) {
+        let row = self.frame.control(row_of(&format!("{name}.ifo")));
+        let from = Point::new(row.x + 20, row.center().y);
+        for g in [Gesture::Down(from), Gesture::Move(Point::new(from.x, y)), Gesture::Cancel(Point::default())] {
+            self.gesture(g);
+        }
+    }
 }
 
 #[test]
@@ -137,6 +146,9 @@ fn a_drag_that_goes_nowhere_changes_nothing() {
     let row = b.frame.control(row_of("b.ifo"));
     b.drag("b", row.y + 20, false);
     assert_eq!((order(&b).as_str(), b.frame.name()), ("a b", "Dictionaries"));
+    let above = b.frame.control(row_of("a.ifo")).y + 10;
+    b.drag_cut_short("b", above);
+    assert_eq!((order(&b).as_str(), b.frame.can_auto_turn()), ("a b", true), "the Kindle slept mid-drag");
     b.tap(Rect { w: 40, ..row });
     assert_eq!(b.frame.name(), "Dictionary");
     assert!(!store.dictionary_preferences().exists() || !b.frame.busy(), "nothing was sent");

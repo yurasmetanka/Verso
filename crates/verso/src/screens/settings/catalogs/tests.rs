@@ -155,6 +155,15 @@ fn the_login_is_typed_in_two_steps_and_the_password_never_shows() {
     assert_eq!(login(), (String::new(), String::new()));
     assert_eq!(b.value("login").as_deref(), Some("None"));
     assert!(!shows(&b));
+    // One with a password alone keeps it past the empty name.
+    b.press("login");
+    b.type_and_save("anna");
+    b.type_and_save("only this");
+    store.update_catalogs(|catalogs| catalogs[0].username.clear()).unwrap();
+    b.press("login");
+    b.type_and_save("");
+    b.type_and_save("");
+    assert_eq!(login(), (String::new(), "only this".into()));
 }
 
 #[test]

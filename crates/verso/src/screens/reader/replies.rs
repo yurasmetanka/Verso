@@ -216,7 +216,7 @@ impl Reader {
                 }
                 cx.redraw();
             }
-            Reply::TextMap { generation, map } if generation >= self.bars.opened => {
+            Reply::TextMap { generation, map } if self.is_own_text_map(generation) => {
                 self.annotations.offsets = map.annotations.clone();
                 self.bars.text = Some(map);
                 self.latch_stable_screen();

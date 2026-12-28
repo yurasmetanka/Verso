@@ -833,9 +833,9 @@ impl Screen for SettingsFrame {
         }
     }
 
-    /// Not from under a row being dragged down.
+    /// Not from under a row being dragged down, nor over a live connection.
     fn allows_top_drawer(&self) -> bool {
-        !self.list.is_dragging()
+        !self.list.is_dragging() && self.each_page().all(|page| page.allows_drawer())
     }
 
     fn relayout_state(&self, state: &mut RelayoutState) {

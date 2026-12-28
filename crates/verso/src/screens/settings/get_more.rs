@@ -640,6 +640,11 @@ impl Page for GetMorePage {
     fn busy(&self) -> bool {
         self.status.fetching || self.counting.is_some() || self.debounce_at.is_some()
     }
+
+    /// Not while searching: what was typed would be lost.
+    fn can_auto_turn(&self) -> bool {
+        !self.keyboard.visible && self.field.value().is_empty()
+    }
 }
 
 impl GetMorePage {

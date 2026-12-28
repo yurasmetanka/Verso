@@ -418,6 +418,10 @@ impl Page for CalibrePage {
     fn can_auto_turn(&self) -> bool {
         self.link.as_ref().is_none_or(Link::has_ended)
     }
+
+    fn allows_drawer(&self) -> bool {
+        self.can_auto_turn()
+    }
 }
 
 #[cfg(test)]

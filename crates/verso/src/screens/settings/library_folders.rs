@@ -60,9 +60,13 @@ impl LibraryFoldersPage {
         // Where it is, when its name doesn't say: another has the same, or
         // it is inside a folder of the storage.
         let inside = parent.is_some_and(|parent| Some(parent) != crate::store::storage_root().as_deref());
-        if let Some(parent) = folder.path.parent().filter(|_| !line.is_empty() && (same_name || inside)) {
+        if let Some(parent) = folder.path.parent().filter(|_| same_name || inside) {
             let place = parent.display().to_string();
-            line = l10n.fmt("library-folders-place", &[("books", line.into()), ("place", place.into())]);
+            line = if line.is_empty() {
+                place
+            } else {
+                l10n.fmt("library-folders-place", &[("books", line.into()), ("place", place.into())])
+            };
         }
         if folder.koreader_home {
             let home = l10n.t("folder-choice-koreader-home");

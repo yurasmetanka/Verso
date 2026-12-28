@@ -3,6 +3,7 @@ use super::super::tests::Bench;
 use super::*;
 use crate::platform::wifi::Keeper;
 use crate::platform::wifi::tests::FakeRadio;
+use crate::screens::Screen;
 use std::io::Read;
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -121,6 +122,7 @@ fn the_button_connects_and_leaving_hangs_up() {
 
     b.press("connect");
     let verso = accept(&calibre);
+    assert!(!b.frame.allows_top_drawer() && !b.frame.can_auto_turn(), "either would cut it");
     b.tap(b.frame.back_button());
     hung_up(verso);
     assert_eq!(b.frame.top_page().unwrap().id(), PageId::Library);
@@ -144,6 +146,7 @@ fn try_again_uses_the_address_settings_hold_now_and_sleep_keeps_why_it_stopped()
     page.on_sleep();
     let link = page.link.as_ref().unwrap();
     assert!(!link.slept && link.has_ended());
+    assert!(page.allows_drawer(), "nothing is left to cut");
 
     let calibre = calibre(&store);
     page.connect();

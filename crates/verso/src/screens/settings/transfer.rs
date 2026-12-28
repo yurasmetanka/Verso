@@ -346,7 +346,10 @@ impl TransferPage {
     }
 
     fn switch_code(&mut self, on: bool, cx: &mut EventCx) {
-        if !save(&self.env.store, cx, "settings-what-transfer-code", |s| s.transfer_code = on) {
+        // Over a settings.json edited by hand it isn't saved, and holds for
+        // this transfer only.
+        let edited = self.live.as_ref().is_some_and(|live| live.store.live_data_edited());
+        if !edited && !save(&self.env.store, cx, "settings-what-transfer-code", |s| s.transfer_code = on) {
             return;
         }
         let Some(live) = &mut self.live else { return };
@@ -524,8 +527,13 @@ impl Page for TransferPage {
         self.live.as_ref().is_some_and(|live| live.snapshot.phase == Phase::Starting && !live.forced)
     }
 
+    /// Not once it has stopped either: the page would come back starting it.
     fn can_auto_turn(&self) -> bool {
-        self.live.as_ref().is_none_or(Live::is_stopped)
+        self.live.is_none()
+    }
+
+    fn allows_drawer(&self) -> bool {
+        self.live.is_none()
     }
 
     fn has_pending_work(&self) -> bool {

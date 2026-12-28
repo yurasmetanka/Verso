@@ -231,6 +231,9 @@ pub enum Command {
         jump: u64,
     },
     Close,
+    /// `Close`, unless another book was opened since the one of this
+    /// generation, or its layout asked for by someone else.
+    CloseOwn(u64),
     /// Lays out the books likely to be opened next in a background process
     /// at these settings. Closes the open book first; a
     /// run at other settings is replaced. Send only while no reader is open.
@@ -388,6 +391,8 @@ impl Reply {
 pub struct OpenBook {
     /// A PDF or a comic: no text to lay out.
     pub fixed: bool,
+    /// The generation it was opened with, which its reader's text map carries.
+    pub opened: u64,
     pub metadata: Metadata,
     pub language: String,
     pub toc: Arc<[TocEntry]>,
@@ -405,7 +410,7 @@ pub struct BookThread {
     pub open: Option<OpenBook>,
 }
 /// Generations of borrowers start here, past any a reader gets to.
-const FIRST_BORROWER: u64 = 1 << 62;
+pub const FIRST_BORROWER: u64 = 1 << 62;
 pub struct Worker {
     waker: Waker,
     tx: mpsc::Sender<Command>,
@@ -502,6 +507,7 @@ impl Worker {
                     contents: Arc::default(),
                     contents_task: None,
                     text_map_owed: false,
+                    open_failed: None,
                     telling: None,
                 }
                 .run();
@@ -709,6 +715,9 @@ struct EngineLoop {
     contents_task: Option<ContentsTask>,
     /// A layout overtook the open's contents task: its text map is still owed.
     text_map_owed: bool,
+    /// Why no book is open: a layout asked for before the reader heard of it
+    /// answers with this again.
+    open_failed: Option<String>,
     /// Telling Amazon's reader where a closed book was left.
     telling: Option<JoinHandle<()>>,
 }
@@ -729,7 +738,12 @@ impl EngineLoop {
             for (generation, number, part) in dropped {
                 self.out.send(Reply::PrefetchDropped { generation, number, part });
             }
-            let Some(command) = scheduled else { continue };
+            let command = match scheduled {
+                None => continue,
+                Some(Command::CloseOwn(generation)) if generation != self.generation => continue,
+                Some(Command::CloseOwn(_)) => Command::Close,
+                Some(command) => command,
+            };
             if matches!(command, Command::Shutdown) {
                 break;
             }
@@ -1083,7 +1097,9 @@ impl EngineLoop {
             }
             Command::Open { generation, path, language, layout, typography, page, position, progress, pdf } => {
                 self.generation = generation;
-                let lost = self.open(path, &language, layout, &typography, &page, &position, progress, pdf)?;
+                let opened = self.open(path, &language, layout, &typography, &page, &position, progress, pdf);
+                self.open_failed = opened.as_ref().err().map(|e| format!("{e:#}"));
+                let lost = opened?;
                 self.finish_open_or_layout(true, lost)?;
             }
             Command::Layout { generation, typography, page, position, pdf, preview, shaping, language, rtl } => {
@@ -1143,7 +1159,8 @@ impl EngineLoop {
                 }
             }
             Command::Leaving(leaving) => self.tell_amazon(*leaving),
-            Command::Close => self.close_book(),
+            // `run` made a `Close` of the one that applies.
+            Command::Close | Command::CloseOwn(_) => self.close_book(),
             Command::Prelayout { layout, typography, page } => {
                 // Its cache file is final before another process may touch it.
                 self.close_book();
@@ -1205,6 +1222,7 @@ impl EngineLoop {
             release_freed_memory();
         }
         self.open_book = None;
+        self.open_failed = None;
         self.hidden_annotation = None;
     }
     fn resolve(&mut self, g: u64, revision: u64, mut records: Vec<Annotation>, fingerprint: String, preview: bool) {
@@ -1335,7 +1353,12 @@ impl EngineLoop {
         language: Option<&str>,
         rtl: Option<bool>,
     ) -> Result<bool> {
-        let Some(d) = &mut self.doc else { return Ok(true) };
+        let Some(d) = &mut self.doc else {
+            match &self.open_failed {
+                Some(why) => anyhow::bail!("{why}"),
+                None => return Ok(true),
+            }
+        };
         if let Some(c) = d.cre() {
             if let Some(shaping) = shaping {
                 c.set_shaping(shaping);

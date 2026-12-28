@@ -57,6 +57,10 @@ impl PanelPage {
         let at = rect.center();
         self.gestures(&[Gesture::Down(at), Gesture::Tap(at)]);
     }
+    /// What was over it is gone.
+    fn back(&mut self) {
+        with_cx(&Theme::for_dpi(300), PW5, &mut false, |cx| self.on_return(cx));
+    }
     /// As the main loop does once `deadline` has passed.
     fn tick(&mut self) {
         let due = self.deadline().expect("something is due");
@@ -210,7 +214,7 @@ fn the_page_is_the_open_books_and_the_reader_lays_it_out_again() {
     let asked = |commands: &Receiver<Command>| {
         let layouts = commands.try_iter().filter_map(|command| match command {
             Command::Layout { generation, position, page, preview: true, .. } => Some((generation, position, page)),
-            Command::Open { .. } | Command::Close => panic!("the book is the reader's"),
+            Command::Open { .. } | Command::Close | Command::CloseOwn(_) => panic!("the book is the reader's"),
             _ => None,
         });
         layouts.collect::<Vec<_>>()
@@ -271,7 +275,8 @@ fn without_an_open_book_the_one_read_last_opens_and_closes_with_the_page() {
         drop(p);
         assert_eq!(commands.try_iter().count(), 0, "not closed under it");
         drop(next);
-        assert!(matches!(commands.try_iter().collect::<Vec<_>>()[..], [Command::Close]));
+        let own = engine.borrower();
+        assert!(matches!(commands.try_iter().collect::<Vec<_>>()[..], [Command::CloseOwn(g)] if g == own));
         assert!(!engine.take_borrowed(), "no reader has it open");
         // One that can't be opened gives way to the sample text.
         let (env, engine, _commands) = over_a_book(&store, None);
@@ -279,6 +284,36 @@ fn without_an_open_book_the_one_read_last_opens_and_closes_with_the_page() {
         engine.put_back(Reply::Error { generation: engine.borrower(), message: "damaged".into() });
         p.background();
         assert!(!p.busy());
+    }
+}
+
+/// A second Settings, from the Top Drawer, took the book thread: the page under
+/// it asks again, under a generation of its own.
+#[test]
+fn a_page_come_back_to_shows_the_book_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let path = dir.path().join("last.epub");
+    std::fs::write(&path, "book").unwrap();
+    store.select_home_book(&Book { path, ..crate::library::selection_tests::book(1) });
+    let open = OpenBook { pages: 40, page: Some(laid_out(3, 7)), ..OpenBook::default() };
+    for open in [None, Some(open)] {
+        let (env, engine, commands) = over_a_book(&store, open);
+        let mut under = page(env.clone(), PageId::Text);
+        let first = engine.borrower();
+        under.back();
+        assert_eq!(engine.borrower(), first, "nobody took it");
+        drop(page(env, PageId::PageLayout));
+        commands.try_iter().for_each(drop);
+        under.back();
+        let now = engine.borrower();
+        let asked = commands.try_iter().any(|command| {
+            matches!(command, Command::Open { generation, .. } | Command::Layout { generation, .. } if generation == now)
+        });
+        assert!(asked && under.busy());
+        engine.put_back(Reply::Page(laid_out(now, 9)));
+        under.background();
+        assert!(!under.busy());
     }
 }
 

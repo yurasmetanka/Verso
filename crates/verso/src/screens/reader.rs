@@ -290,6 +290,8 @@ pub enum Leave {
 struct BarState {
     /// The generation the book was opened with; its text map carries it.
     opened: u64,
+    /// `Worker::borrower` when the book was opened.
+    borrower: u64,
     text: Option<Arc<TextMap>>,
     /// Picture-book keep-screen-pages decision made when this open's text map arrived; None until then. Later page counts don't re-evaluate it.
     stable_screen: Option<bool>,
@@ -515,6 +517,7 @@ impl Reader {
         refresh.set_dark(settings.dark_page_flash, settings.dark_chapter_flash);
         let now = Instant::now();
         let l10n = store.l10n();
+        let borrower = worker.borrower();
         Self {
             settings_seen: store.settings_saves(),
             screen,
@@ -587,7 +590,7 @@ impl Reader {
             adjusting: None,
             adjust_pending: false,
             extension: None,
-            bars: BarState { opened: generation, live_due: true, ..BarState::default() },
+            bars: BarState { opened: generation, borrower, live_due: true, ..BarState::default() },
             back: None,
             ways: way_tab::WayTab::default(),
             link_pending: None,

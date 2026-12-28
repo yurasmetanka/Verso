@@ -306,6 +306,12 @@ impl Page for SetPage {
     fn busy(&self) -> bool {
         self.shelf.borrow().is_pending()
     }
+
+    /// Something being deleted holds the turn: a rebuilt page would lose how
+    /// it went.
+    fn can_auto_turn(&self) -> bool {
+        !self.shelf.borrow().is_deleting()
+    }
 }
 
 #[cfg(test)]
