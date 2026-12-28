@@ -799,16 +799,12 @@ settings-title = Settings
 settings-search-placeholder = Search settings
 settings-no-match = No settings match
 settings-save-failed = Couldn't save { $what }
-settings-summary-about = Model, memory, storage and CPU
 settings-page-about = About this { $device }
 settings-page-reading = Reading
 settings-page-library = Library
-settings-page-updates = Updates & downloads
 settings-page-help = Help
 settings-page-advanced = Advanced
 settings-page-dark-mode = Dark mode
-settings-page-sleep-screen = Sleep screen
-settings-page-sleep-options = Pictures
 settings-page-sleep-picture = Sleep picture
 settings-page-language = Language
 settings-page-library-folders = Folders
@@ -819,9 +815,7 @@ settings-page-text = Text
 settings-page-page-layout = Page layout
 settings-page-text-files = Text files
 settings-page-interface-font = Interface font
-settings-page-server-settings = Server settings
 settings-page-sync-server = Server
-settings-page-sync-options = Sync options
 settings-page-catalogs = Catalogs
 settings-page-catalog-folder = Save books to
 settings-page-calibre = calibre
@@ -853,17 +847,14 @@ settings-value-calibre = From your computer
 settings-kw-rotation = orientation, rotate, turn, landscape, portrait, auto-rotate
 settings-kw-hand = left-handed, right-handed, one hand, side, panel, tap zones
 settings-short-updates = Updates
-settings-short-about = About
-settings-short-sync-options = Sync options
 settings-kw-display = screen, display, orientation, interface
 settings-kw-library = books, location, folders, library folders, add folder
 settings-kw-lookup = lookup, definitions, dictionaries, translate, dictionaries & translation, manage dictionaries, stardict, words
 settings-kw-wifi = wireless, network, transfer, Wi-Fi & transfer
-settings-kw-updates = version, upgrade, updates
+settings-kw-updates = version, upgrade, updates, updates & downloads
+settings-kw-downloads = downloads, fonts, word forms, install, remove
 settings-kw-help = support, bug, report
 settings-kw-dark-mode = night, invert, dark, ghosting
-settings-kw-sleep-screen = screensaver, wallpaper, cover, sleep
-settings-kw-sleep-options = screensaver, wallpaper, order, fit, background, pictures, shuffle, selected
 settings-kw-sleep-picture = screensaver, wallpaper, picture, photo, image, selected, fixed, single
 settings-kw-language = language, english, russian, interface
 settings-kw-translate = deepl, google, translate, translation
@@ -878,15 +869,14 @@ settings-kw-tap-zones = touch, turn pages, left-handed, halves, bookmark, rtl, a
 settings-kw-highlights = underline, strikethrough, highlights, colour, reading mark, bookmark
 settings-kw-text-files = txt, plain text, readme
 settings-kw-interface-font = typeface, ui, menus, inter, interface, appearance, language
-settings-kw-server-settings = sync, bookorbit, koreader, crosspoint, server, kosync, position, progress sync, amazon
+settings-kw-server-settings = sync, server settings, bookorbit, koreader, crosspoint, server, kosync, position, progress sync, amazon
 settings-kw-sync-server = sync, bookorbit, koreader, crosspoint, kosync, address, login, password, details, title, metadata
-settings-kw-sync-options = sync, open, wake, interval, wi-fi, battery, match
 settings-kw-refresh = ghosting, flash, refresh, e-ink, full refresh, full refresh of book pages, full refresh of menus and library
 settings-kw-catalogs = opds, calibre, download books
 settings-kw-catalog-folder = downloads, where books go
 settings-kw-calibre = calibre, wireless device, send to device, computer
 settings-kw-calibre-folder = calibre, where books go
-settings-kw-about = device, system, model, memory, ram, storage, cpu, firmware, uptime, monitor, version
+settings-kw-about = device, system, model, memory, ram, storage, cpu, load, firmware, uptime, ip, address, network, monitor, version
 settings-what-auto-rotate = auto-rotate
 settings-what-auto-wifi = Automatic Wi-Fi
 settings-what-corner-tap = the corner tap
@@ -920,7 +910,6 @@ settings-what-page-numbers = page numbers
 settings-what-page-refresh = page refresh
 settings-what-screen-refresh = menu refresh
 settings-what-progress-bars = progress bars
-settings-what-progress-sync = progress sync
 settings-what-provider = translation provider
 settings-what-rtl-turns = RTL page turns
 settings-what-series-numbers = series numbers
@@ -950,39 +939,43 @@ settings-what-update-checks = update checks
 
 ## Settings: About
 
-about-note-off = Readings are taken when the page opens.
-about-note-3s = Re-reads every 3 seconds. The readings include the cost of doing so.
-about-interval-3s = 3s
 about-model = Model
 about-firmware = Firmware
-about-uptime = Uptime
+about-running-for = Running for
+about-running-under-minute = Less than a minute
+# Two of these stand together: “1 day 17 hours”.
+about-running-minutes =
+    { $count ->
+        [one] { $count } minute
+       *[other] { $count } minutes
+    }
+about-running-hours =
+    { $count ->
+        [one] { $count } hour
+       *[other] { $count } hours
+    }
+about-running-days =
+    { $count ->
+        [one] { $count } day
+       *[other] { $count } days
+    }
 about-ip-address = IP address
 about-not-connected = Not connected
-about-ram-pair = { $avail } / { $total } MB
-about-ram-pair-est = { $avail } / { $total } MB (est.)
-about-ram-free-total = RAM free / total
-about-verso-ram = Verso RAM used
-about-storage-free-total = Storage free / total
-about-system-cpu = System CPU
-about-verso-cpu = Verso CPU
 about-load = Load
 about-mib = { $value } MB
-about-with-share = { $value } · { $percent }%
-about-uptime-under-min = <1m
-about-uptime-min = { $minutes }m
-about-uptime-hours-min = { $hours }h { $minutes }m
-about-uptime-days-hours = { $days }d { $hours }h
-about-storage-gb = { $free } / { $total } GB
-about-storage-mb = { $free } / { $total } MB
-about-device = Device
-about-resources = Resources
-about-auto-refresh = Auto-refresh
-about-refresh = Refresh
-about-refresh-search = Refresh system info
-about-kw-device = model, firmware, version, uptime, ip, address, network
-about-kw-resources = memory, ram, storage, cpu, load
+about-memory-and-storage = Memory and storage
+about-free-memory = Free memory
+about-used-by-verso = Used by Verso
+about-free-storage = Free storage
+# Free memory or storage, of all there is.
+about-free-mb = { $free } of { $total } MB
+about-free-mb-est = { $free } of { $total } MB (est.)
+about-free-gb = { $free } of { $total } GB
+about-cpu-everything = Processor, everything
+about-cpu-verso = Processor, Verso
+about-keep-measuring = Keep measuring
+about-keep-measuring-note = Every 3 seconds. Measuring takes a little power too
 about-kw-interval = live, interval, tick
-about-kw-refresh = update, reread
 
 ## Settings: Advanced
 
@@ -1106,16 +1099,17 @@ drawer-shown = Shown
 drawer-more-tiles = More tiles
 drawer-always-last = Always last
 drawer-full = Up to 12 tiles. Turn one off first.
-help-create-report = Create problem report
+help-report = Report a problem
+help-report-line = Saves a report and shows where to send it
 help-creating-report = Creating report…
 help-open-guide = User guide
-help-open-guide-note = Verso's manual, for this version: installation, reading, the library, dictionaries and settings. It is in English.
+help-guide-line = How everything works, as a book
 help-kw-guide = manual, handbook, instructions
 help-run-setup = Run setup again
-help-run-setup-note = The first-time pages again: library folders, turning pages, your page and KOReader.
-help-create-report-note = A text file with the version, settings and recent log, for a bug report. Book names are left out.
+help-setup-line = Folders, page turns and your page
+help-about-line = Model, memory, storage and versions
 help-kw-setup = first-time, welcome
-help-kw-report = bug, log, feedback, support
+help-kw-report = create problem report, bug, log, feedback, support
 # The user guide's title in the reader. The guide is in English, so this one is never translated.
 user-guide-title = Verso User Guide
 library-preview-stack = Stack
@@ -1385,51 +1379,56 @@ text-sample-2 = She folded the letter twice, tucked it between the pages, and se
 
 sleep-show-book-cover = Book cover
 sleep-show-pictures = Pictures
-sleep-show-cover-while-reading = Cover while reading
-sleep-order-shuffle = Shuffle
 sleep-order-in-order = In order
-sleep-order-selected = Selected
 sleep-fit-fill = Fill
-sleep-fit-fit = Fit
-sleep-bg-transparent = Transparent
 sleep-bg-white = White
 sleep-bg-black = Black
-sleep-cover-note = The cover of the book you’re reading or read last. For your own pictures, choose Pictures.
-sleep-summary-cover-fill = filled cover
-sleep-summary-cover-on-white = white behind it
-sleep-folder-note = Put PNG or JPEG pictures in verso/sleep over USB, or with Wi-Fi transfer → Files → Sleep pictures.
 sleep-subfolders-note = Pictures in subfolders of verso/sleep aren’t used.
 sleep-show = Show
 sleep-show-search = Sleep screen shows
-sleep-cover-fill = Fill the screen with the cover
+sleep-heading = When it sleeps
+sleep-cover = Cover
+sleep-cover-search = Sleep cover
+sleep-pictures-search = Sleep pictures
+# While a book is open its cover shows, and elsewhere the pictures.
+sleep-show-cover-else-pictures = Cover in a book, else pictures
+# How large a cover or a picture is on the sleep screen: whole, or filling it.
+sleep-size-whole = Whole
+sleep-sides-black = Black sides
+sleep-sides-white = White sides
+# After a comma, as in “Whole, black sides”.
+sleep-summary-sides-black = black sides
+sleep-summary-sides-white = white sides
+sleep-order-label = Show them
+sleep-order-shuffled = Shuffled
+sleep-always-one = Always the same one
+sleep-size-label = Size
+sleep-behind-label = Behind the picture
+# Behind a picture stays the page that showed before.
+sleep-bg-page = Page
+# Nothing is known of the folder while only the book cover shows.
+sleep-pictures-where = Put pictures in verso/sleep by USB or Wi-Fi transfer.
+sleep-pictures-count =
+    { $ready ->
+        [0] No pictures yet, so the book cover shows. Put PNG or JPEG files in verso/sleep by USB or Wi-Fi transfer.
+        [one] { $ready } picture. Put more in verso/sleep by USB or Wi-Fi transfer.
+       *[other] { $ready } pictures. Put more in verso/sleep by USB or Wi-Fi transfer.
+    }
+sleep-pictures-count-skipped =
+    { $ready ->
+        [0] No pictures yet, { $skipped } skipped, so the book cover shows. Put PNG or JPEG files in verso/sleep by USB or Wi-Fi transfer.
+        [one] { $ready } picture, { $skipped } skipped. Put more in verso/sleep by USB or Wi-Fi transfer.
+       *[other] { $ready } pictures, { $skipped } skipped. Put more in verso/sleep by USB or Wi-Fi transfer.
+    }
+sleep-kw-cover = sleep screen, screensaver, wallpaper, cover, fill, crop, bars, white, black
+sleep-kw-pictures = sleep screen, screensaver, wallpaper, photo, image, shuffle, random, order, selected, fixed, single, fit, background, transparent
 sleep-cover-fill-search = Sleep cover fills the screen
-sleep-cover-background = Cover background
 sleep-cover-background-search = Sleep cover background
-sleep-order = Order
 sleep-order-search = Sleep picture order
 sleep-picture = Picture
-sleep-none = None
-# $folder is sleep-folder-note.
-sleep-picture-empty = No pictures ready yet. { $folder }
-sleep-fit = Fit
 sleep-fit-search = Sleep picture fit
-sleep-background = Background
 sleep-background-search = Sleep picture background
-sleep-background-note = Shows through transparent parts of pictures and Fit’s bars. Transparent shows the screen you left.
-# $folder is sleep-folder-note.
-sleep-pictures-note =
-    { $ready ->
-        [0] No pictures ready: the book cover shows instead
-        [one] { $ready } picture ready
-       *[other] { $ready } pictures ready
-    }. { $folder }
-sleep-pictures-note-skipped =
-    { $ready ->
-        [0] No pictures ready: the book cover shows instead
-        [one] { $ready } picture ready
-       *[other] { $ready } pictures ready
-    }, { $skipped } skipped. { $folder }
-sleep-kw-show = screensaver, wallpaper, cover, pictures
+sleep-kw-show = sleep screen, screensaver, wallpaper, cover, pictures
 sleep-kw-cover-fill = screensaver, crop, zoom, scale, bars, fit
 sleep-kw-cover-background = screensaver, white, black, bars
 sleep-kw-order = screensaver, shuffle, random, single, fixed, one
@@ -1458,14 +1457,18 @@ translate-key-removed = DeepL API key removed
 translate-kw-provider = deepl, google
 translate-kw-key = token
 translate-kw-transfer = paste, key
-updates-summary-available = Verso { $version } is available
 updates-value-ready = { $version } is ready
 updates-button = Update
-updates-card-download = { $size } download
-updates-card-download-skipped = { $size } download · Skipped
-updates-card-download-checked = { $size } download · Checked { $when }
-updates-card-from-file = Ready to install from a file on your { $device }
-updates-card-from-file-blocked = On your { $device }, waiting for more files
+# The top of Updates: the version that is ready, and the line under it.
+updates-ready = Verso { $version } is ready
+updates-size-and-date = { $size }, from { $date }.
+updates-file-ready = Ready to install from a file on your { $device }.
+updates-file-waiting = On your { $device }, waiting for more files.
+updates-you-skipped = You skipped it.
+updates-you-have = You have { $version }.
+updates-up-to-date = Up to date
+updates-all-changes = All changes
+updates-skip = Skip this one
 updates-refused-older = { $name } is for an older Verso.
 updates-refused-not-release = { $name } isn’t a Verso release zip from 0.6.0 or later.
 updates-refused-needs-newer = { $name } needs a newer Verso.
@@ -1477,15 +1480,15 @@ updates-dev-off-restart = Developer mode off. Restart the { $device } to let it 
 updates-install-search = Install update
 updates-version = Version
 updates-check = Check for updates
+updates-check-now = Check now
+updates-checked = Checked { $when }
 updates-whats-new = What’s new
 updates-auto-off = Off. Verso checks only when you ask.
 updates-auto-dev = Off for development installs.
-updates-auto-every = Every { $hours } hours, at start or wake with Wi-Fi on.
+updates-auto-when = When Verso starts or wakes with Wi-Fi on
 updates-auto-check = Check automatically
 updates-auto-check-search = Check for updates automatically
 updates-go-back = Go back to { $version }
-updates-downloads = Downloads
-updates-installed-version = Installed: Verso { $version }
 updates-kw-version = about, build
 updates-kw-check = upgrade, new version
 updates-kw-whats-new = release notes, changes
@@ -1522,12 +1525,12 @@ ssh-note-no-wifi-connection = On, but Wi-Fi hasn’t connected. Check the networ
 ssh-note-no-network = On, but there’s no network. Turn on Wi-Fi to connect.
 sync-dir-auto = Automatic
 sync-dir-manual = Manual
-sync-preset-other = Other
+sync-preset-another = Another
 sync-ago-just-now = just now
 sync-ago-minutes =
     { $count ->
-        [one] { $count } min ago
-       *[other] { $count } min ago
+        [one] { $count } minute ago
+       *[other] { $count } minutes ago
     }
 sync-ago-hours =
     { $count ->
@@ -1536,7 +1539,7 @@ sync-ago-hours =
     }
 sync-ago-earlier = earlier
 sync-note-wrong-login = Wrong username or password. Automatic sync waits until you change the login.
-sync-note-synced = Synced { $when }.
+sync-note-synced = Synced { $when }
 sync-note-unreachable = Couldn't reach the server. Tried { $when }.
 sync-note-error = { $error }. Tried { $when }.
 sync-note-idle = Sends positions not sent yet and checks the open book.
@@ -1550,42 +1553,70 @@ sync-amazon-row = Amazon’s reader
 sync-amazon-line = Both ways, on this { $device }
 sync-koreader-line = When you open a book, offer its newer place
 sync-server-line = For a phone or another e-reader
+sync-syncing-heading = Syncing
+sync-when = When
+sync-when-search = When to sync
+# The value of the row When, joined with commas: “Opening, closing”.
+sync-when-opening = opening
+sync-when-waking = waking
+sync-when-closing = closing
+sync-kw-when = sync, sync options, automatic, manual, open, wake, interval, wi-fi, battery
+# The tiles of the panel When.
+sync-get-label = Get the newer place
+sync-get-open = Opening a book
+sync-get-wake = Waking up
+sync-send-label = Send my place
+sync-send-closing = When I close a book or it sleeps
+sync-send-reading-label = And while reading, after minutes
+sync-wifi-label = Turn Wi-Fi on for it, from this battery level
+sync-what-to-send = What to send
+sync-what-to-send-search = What to send to the server
+sync-kw-what = sync, highlights, notes, title, author, details, metadata
+# The value of the row What to send, joined with commas: “Place, highlights”.
+sync-send-place = Place
+sync-send-value-highlights = highlights
+sync-send-value-details = title
+sync-send-highlights-tile = Highlights and notes
+sync-send-details-tile = Title and author
+sync-send-only-place = This server takes only your place.
+sync-send-with-place = They go with your place.
+sync-send-not-encrypted = This server isn’t encrypted: others on the network can read it.
+sync-find-books-by = Find books by
+sync-find-books-by-search = Find synced books by
+sync-kw-match = sync, match, file name, contents
+sync-match-contents = Their contents
+sync-match-filename = Their file name
 sync-bring-heading = Bring over once
 sync-from-koreader = From KOReader
 sync-from-koreader-line = Places and highlights
 sync-from-amazon = From Amazon’s reader
 sync-from-amazon-line = Places
 sync-kw-amazon = sync, position, progress, kindle, amazon, progress sync
-sync-check-server = Check the server
 sync-send-position = Send my position
-# The row on Progress sync that opens Sync options; a short form of its title.
-sync-options-row = Sync options
 sync-kw-sync = sync, position, bookorbit, koreader, crosspoint, readest, server, progress sync
-sync-kw-check = sync, automatic, manual, pull
 sync-kw-send = sync, automatic, manual, push
 sync-kw-actions = check, send
-sync-http-warning = This server isn’t encrypted: your login and positions can be read on the network.
-sync-http-warning-highlights = This server isn’t encrypted: your login, positions and highlights can be read on the network.
 sync-koreader-note = KOReader’s public server. Create the account in KOReader first.
+sync-bookorbit-note = Use the login from Settings, KOReader in BookOrbit.
 sync-crosspoint-library-note = Create an account in the CrossPoint Sync app or on its website first. The app hides books without a title or file name by default.
-sync-server-login-missing = { $server } · login not set
 sync-username = Username
 sync-password = Password
-sync-test-connection = Test connection
-sync-server-address-heading = Server address
+sync-test-the-connection = Test the connection
+sync-test-running = Testing…
+sync-test-works = Works
 sync-enter-password = Enter a password
 sync-server-search = Sync server
+# The title of its page; shares the line with ‹ 1 of 2 › on small screens.
+sync-server-title = Sync server
 sync-not-set = Not set
 sync-address = Address
 sync-address-search = Sync server address
 sync-login = Username and password
-sync-testing = Testing the connection…
-sync-test-ok = Connected: the address and login work.
+sync-name-and-password = Name and password
+sync-password-missing = The password is missing
 sync-test-unreachable = Couldn't reach the server.
 sync-test-error = { $error }.
 sync-test-bookorbit-login = Wrong username or password. Use the login from Settings → KOReader in BookOrbit, not your BookOrbit sign-in.
-sync-test-idle = Checks the address and login without syncing.
-sync-connected-toast = Connected
 sync-server-kw-preset = bookorbit, koreader, crosspoint, readest, kosync
 sync-server-kw-address = server, url
 sync-server-kw-login = login, account, user name, sign in, sign out
@@ -1594,7 +1625,6 @@ sync-readest-note = EPUB reading positions only. Readest applies them when a boo
 sync-readest-sign-in = Sign in with Readest
 sync-readest-sign-in-again = Sign in again
 sync-readest-account = Signed in as { $username }
-sync-readest-test-idle = Checks the sign-in without syncing.
 sync-readest-getting-code = Getting a code…
 # { $link } is a short web address, such as web.readest.com/link. The code is shown below in large letters.
 sync-readest-open = Scan the QR code, or open { $link } and enter this code:
@@ -1612,51 +1642,24 @@ sync-readest-err-unreadable = Readest's answer couldn't be read
 sync-readest-err-storage = Couldn't save the Readest login
 sync-readest-err-key-id = The saved Readest key id isn't valid
 sync-send-details = Send book details
-sync-send-details-note = Sends each book's title, author, language and file name with its position, so the server can name it.
 sync-server-kw-details = sync, metadata, title, author, file name
 sync-send-highlights = Send highlights
-sync-send-highlights-note = Sends your highlights and their notes to the server. Nothing comes back, and the server may pass them on to services connected there.
 sync-send-highlights-readest-note = Notes, colours and edits don't carry over.
 sync-send-highlights-unsupported = The server doesn't take highlights.
 sync-server-kw-highlights = sync, highlights, notes, clippings
-sync-opt-minutes =
-    { $count ->
-        [one] { $count } min
-       *[other] { $count } min
-    }
 sync-opt-never = Never
 sync-opt-always = Always
-sync-opt-open-only = open only
-sync-opt-wake-only = wake only
-sync-opt-checks-off = checks off
-sync-opt-no-reading-send = no reading send
-sync-opt-every-min =
-    { $count ->
-        [one] every { $count } min
-       *[other] every { $count } min
-    }
-sync-opt-wifi-never = Wi-Fi never
-sync-opt-wifi-always = Wi-Fi always
-sync-opt-default = Default
 sync-opt-check-open = Check when a book opens
 sync-opt-check-wake = Check when the { $device } wakes
-sync-opt-check-manual-note = Only used while Check the server is Automatic.
-sync-opt-both-checks-off-note = With both off, checking works as Manual (only Sync now checks).
 sync-opt-send-reading = Send while reading
-sync-opt-send-every-note = Sends on a page turn after this time. Closing and sleeping always send.
-sync-opt-send-manual-note = Only used while Send my position is Automatic.
 sync-opt-turn-wifi = Turn Wi-Fi on to sync
-sync-opt-wifi-auto-note = When opening, waking or closing a book, at this battery level or while charging. Sync now always turns Wi-Fi on.
 sync-opt-wifi-manual-note-place = Only used with Automatic Wi-Fi (Settings → General → Wi-Fi).
 sync-opt-kw-check-open = sync, check, open, book
 sync-opt-kw-check-wake = sync, check, wake, sleep
 sync-opt-kw-send-every = sync, send, interval, reading, minutes
 sync-opt-kw-wifi = sync, wireless, battery
 sync-opt-match = Match books by
-sync-opt-match-contents = File contents
-sync-opt-match-filename = File name
 sync-opt-match-note = Use the same as your other devices.
-sync-opt-by-filename = by file name
 sync-opt-kw-match = sync, match, document, binary, filename, calibre
 
 ## Dictionaries & Lookup (#19)
@@ -2066,12 +2069,12 @@ calibre-err-save-book = Couldn’t save the book: { $error }
 calibre-err-delete = Couldn’t delete { $name }: { $error }
 downloads-install = Install
 downloads-remove = Remove
-downloads-row-installed = Installed · { $size }
-downloads-row-available = { $size } download
-downloads-row-from-file = From a file on your { $device } · { $size }
-downloads-row-update-first = { $size } download · Update Verso first
+downloads-value-installed = { $count } installed
+downloads-line-installed = Installed, { $size }
+downloads-line-from-file = From a file on your { $device }, { $size }
+downloads-line-update-first = { $size }, update Verso first
+downloads-restarts-note = Installing and removing restarts Verso. Your books and places stay as they are.
 downloads-checking = Checking for downloads…
-downloads-note = Installing or removing fonts or word forms restarts Verso. Your books, settings and reading positions stay as they are.
 downloads-empty-title = No downloads yet
 downloads-empty-note = Optional fonts and word forms show up here when a release offers them.
 downloads-update-first = Update Verso first

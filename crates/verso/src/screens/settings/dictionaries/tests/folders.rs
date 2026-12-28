@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::i18n::L10n;
 use crate::screens::folders::{FolderPicker, FolderTarget};
-use crate::screens::settings::screen::tests::{env, with_cx};
+use crate::screens::settings::testing::{env, with_cx};
 use crate::screens::settings::tests::Bench;
 use crate::screens::settings::{PageId, SettingsScreen};
 use crate::screens::{Action, Screen};
@@ -105,7 +105,7 @@ fn duplicates_point_to_the_folder_there_and_cancel_changes_nothing() {
     let t = &f.b.t;
     let (root, target) = (f.root.clone(), Box::new(places.borrow().target()));
     let mut picker = FolderPicker::at(t, f.b.screen, target, root.clone(), root, l10n);
-    let back = crate::screens::settings::screen::tests::back(t).center();
+    let back = crate::screens::settings::testing::back(t).center();
     f.with(|cx| {
         picker.on_gesture(Gesture::Down(back), cx);
         assert!(matches!(picker.on_gesture(Gesture::Tap(back), cx), Action::Pop));

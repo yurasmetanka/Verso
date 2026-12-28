@@ -11,7 +11,6 @@ use crate::screens::folders::{FolderPicker, display_folder};
 use crate::screens::{Action, EventCx};
 use crate::store::Store;
 use crate::ui::theme::Theme;
-use crate::ui::widgets::ButtonKind;
 
 use super::model::{Page, Row, RowEvent, RowId, Section, row_for, row_key};
 use super::{Env, PageId};
@@ -89,7 +88,7 @@ impl Page for LibraryFoldersPage {
         if let Some(choice) = &self.choice {
             rows.extend(choice.rows().iter().map(|folder| self.row(choice, folder, l10n)));
         }
-        let add = Row::button("add", l10n.t("folders-add"), ButtonKind::Secondary);
+        let add = Row::button("add", l10n.t("folders-add"));
         rows.push(add.enabled(!Store::library_folders_overridden()));
         rows.push(Row::text("note", l10n.t("library-folders-about")));
         // Under the note, so that nothing moves when the walk ends.

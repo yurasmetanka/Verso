@@ -27,9 +27,11 @@ use crate::ui::widgets::{SideLabel, Step, Stepper, Tile};
 
 use super::model::{Face, Kind, Page, Row, RowEvent, RowId, Section};
 
-/// The two widths, in the design 500 and 660 px at 300 dpi.
-const NARROW_MM: f32 = 42.3;
-const WIDE_MM: f32 = 55.9;
+/// The widths, in the design 500, 544 (what shows while it sleeps) and 660 px
+/// at 300 dpi.
+pub(super) const NARROW_MM: f32 = 42.3;
+pub(super) const SLEEP_MM: f32 = 46.0;
+pub(super) const WIDE_MM: f32 = 55.9;
 const TITLE_MM: f32 = 4.75;
 /// A tile with a picture of the tap areas, and the picture.
 const TAPS_MM: f32 = 25.4;
@@ -134,7 +136,7 @@ impl PanelView {
     ) {
         self.stale = false;
         let (title, blocks) = self.blocks(l10n);
-        let w = t.mm(if self.page.wide_panel() { WIDE_MM } else { NARROW_MM }).min(area.w);
+        let w = t.mm(self.page.panel_mm()).min(area.w);
         let (panel, mut shown) = place(title, blocks, (side, area, w), text, t);
         for new in &mut shown {
             self.shown.iter_mut().for_each(|old| keep_touch(new, old));
@@ -352,9 +354,9 @@ fn row_parts(row: Row) -> Vec<Part> {
             let columns = if look.half { 2 } else { 1 };
             vec![line(vec![slot(RowEvent::Switch(!on), row.label, Face::Text, on)], columns)]
         }
-        Kind::Link { .. } | Kind::Button { .. } => {
+        Kind::Link { .. } | Kind::Button => {
             let columns = if look.half { 2 } else { 1 };
-            vec![line(vec![slot(RowEvent::Tap, row.label, Face::Text, false)], columns)]
+            vec![line(vec![slot(RowEvent::Tap, row.label, Face::Text, look.on)], columns)]
         }
         Kind::Stepper { value, less, more, types } => {
             vec![Part::Stepper { row: row.id, value, less, more, types, enabled: row.enabled }]

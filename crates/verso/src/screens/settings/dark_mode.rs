@@ -117,8 +117,8 @@ impl Page for DarkModePage {
         PageId::DarkMode
     }
 
-    fn wide_panel(&self) -> bool {
-        true
+    fn panel_mm(&self) -> f32 {
+        super::panel::WIDE_MM
     }
 
     fn panel_title(&self, _l10n: L10n) -> Option<Cow<'static, str>> {

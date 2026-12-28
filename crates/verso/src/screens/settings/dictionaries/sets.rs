@@ -13,7 +13,6 @@ use crate::screens::settings::model::{Next, Page, Row, RowEvent, RowId, Section,
 use crate::screens::settings::overlay::{Answer, Overlay};
 use crate::screens::settings::{Env, PageId, SettingsScreen};
 use crate::screens::{Action, EventCx};
-use crate::ui::widgets::ButtonKind;
 
 use super::shelf::{Shared, Shelf, set_display_name};
 use super::{NAME_LIMIT, SetPage, name_field};
@@ -90,7 +89,7 @@ impl Page for SetsPage {
             rows.push(Row::text("checking", l10n.t("dicts-note-checking")));
         }
         rows.push(
-            Row::button("new_set", l10n.t("dicts-new-set"), ButtonKind::Secondary)
+            Row::button("new_set", l10n.t("dicts-new-set"))
                 .enabled(shelf.loaded)
                 .search(l10n.t("dicts-new-set-search")),
         );
@@ -216,7 +215,7 @@ impl Page for LanguagesPage {
         let l10n = self.env.store.l10n();
         let shelf = self.shelf.borrow();
         let mut rows = vec![
-            Row::button("codes", l10n.t("dicts-edit-language-codes"), ButtonKind::Secondary).enabled(shelf.loaded),
+            Row::button("codes", l10n.t("dicts-edit-language-codes")).enabled(shelf.loaded),
             Row::text("note", l10n.t("dicts-languages-note")),
         ];
         rows.extend(Self::choices(&shelf, l10n).into_iter().map(|(code, name)| {

@@ -704,6 +704,12 @@ impl WhatsNewSheet {
         Self::new(t, screen, title, None, notes, None, l10n)
     }
 
+    /// The notes of a version that can be installed (Settings: *All changes*).
+    pub fn for_offer(t: &Theme, screen: Rect, offer: &Offer, l10n: L10n) -> Self {
+        let title = l10n.fmt("whats-new-title", &[("version", offer.version.to_string().into())]);
+        Self::new(t, screen, title, None, &offer.notes, None, l10n)
+    }
+
     fn new(
         t: &Theme,
         screen: Rect,

@@ -1,76 +1,60 @@
-//! Sync → A server: whether books sync with it, checking
-//! the server and sending the position, each Automatic or Manual, links to the
-//! server and options pages, and *Sync now* with the last result. Syncs run on
-//! `verso-sync`; the page sends
-//! the job and picks up the answer in `on_background`. Reading the last result
-//! never starts the service. The server page (the preset, the address, the
-//! login, Readest signing in and out and *Test connection*) is in
-//! `server.rs`; the options page is in `options.rs`.
-use std::borrow::Cow;
+//! Sync → A server: one page for everything about the server books sync
+//! with. The server, its address and the login, with a test; then when places
+//! go both ways, what goes with them and how books are found, each in a panel
+//! (`panels`); and *Sync now* with the last result beside it. Off, in the
+//! Server panel, grays the rest and keeps it.
+//!
+//! The address, the name and the password are typed right above the keys, the
+//! password after the name. Verso saves only the MD5 hash that kosync uses as
+//! the key. Readest has no address and signs in with a code: its rows are the
+//! account, signing in (`sign_in_panel`, a sheet with a QR code) and out, and
+//! *Sign out anyway* after a failed sign-out.
+//!
+//! The test and *Sync now* run on `verso-sync`; the page sends the job and
+//! picks up the answer in `on_background`. A test's result shows only while the
+//! server and the login are the ones it tested. Reading the last result never
+//! starts the service.
 use std::cell::Cell;
 use std::time::Instant;
 
-use crate::clock::LocalDateTime;
 use crate::geom::Rect;
 use crate::i18n::L10n;
 use crate::screens::format;
 use crate::screens::{Action, EventCx};
-use crate::sync::service::{Ask, Asker, Status};
-use crate::sync::{Config, Direction, Preset};
+use crate::store::Store;
+use crate::sync::service::{Ask, Asker, SignInStep, Status};
+use crate::sync::{Config, Login, Preset, SyncError, parse_address, password_key};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind};
+use crate::ui::widgets::SearchField;
 
-use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::{Env, PageId, relabel_due, save};
+use super::model::{End, Page, Row, RowEvent, RowId, Section};
+use super::typing::Typing;
+use super::{Env, PageId, ago, relabel_due, save};
 
-mod options;
-mod server;
+mod panels;
 mod sign_in_panel;
-pub(super) use options::{SyncOptionsPage, options_summary};
-pub(super) use server::{SyncServerPage, server_summary};
+pub(super) use panels::{
+    MatchPage, SendPage, ServerPage, WhenPage, match_summary, send_summary, server_value, when_summary,
+};
+use sign_in_panel::{PanelEvent as SignInEvent, SignInPanel};
 
-/// A direction's choices, by index.
-const DIRECTIONS: [Direction; 2] = [Direction::Automatic, Direction::Manual];
-fn direction_names(l10n: L10n) -> [Cow<'static, str>; 2] {
-    [l10n.t("sync-dir-auto"), l10n.t("sync-dir-manual")]
-}
-const PRESETS: [Preset; 5] = [Preset::BookOrbit, Preset::Koreader, Preset::CrossPoint, Preset::Readest, Preset::Other];
-fn preset_names(l10n: L10n) -> [Cow<'static, str>; 5] {
-    ["BookOrbit".into(), "KOReader".into(), "CrossPoint".into(), "Readest".into(), l10n.t("sync-preset-other")]
-}
+/// The most an address, and a name or a password, can be long.
+const ADDRESS_MOST: usize = 512;
+const LOGIN_MOST: usize = 256;
+/// For a password that is saved: there is nothing else to show.
+const DOTS: &str = "••••••••";
 
 fn index<T: PartialEq>(all: &[T], value: &T) -> usize {
     all.iter().position(|v| v == value).unwrap_or(0)
 }
 
-/// The server's name: "BookOrbit", "KOReader", "CrossPoint", "Readest" or
-/// "Other".
-pub(super) fn server_name(sync: &Config, l10n: L10n) -> Cow<'static, str> {
-    preset_names(l10n)[index(&PRESETS, &sync.preset)].clone()
-}
+/// When a sync ended, and how.
+type Synced = (u64, Result<(), SyncError>);
 
-/// How long ago `at` was, in Unix seconds: "just now", "5 min ago", "2 hours
-/// ago", then by the day.
-fn ago(at: u64, now: u64, l10n: L10n) -> String {
-    match now.saturating_sub(at) {
-        0..60 => l10n.t("sync-ago-just-now").into_owned(),
-        s @ 60..3600 => l10n.count("sync-ago-minutes", (s / 60) as usize),
-        s @ 3600..86_400 => l10n.count("sync-ago-hours", (s / 3600) as usize),
-        _ => LocalDateTime::at(at)
-            .zip(LocalDateTime::at(now))
-            .map_or_else(|| l10n.t("sync-ago-earlier").into_owned(), |(at, now)| format::ago(at, now, l10n)),
-    }
-}
-
-fn unix_now() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
-}
-
-/// The last request's outcome, under *Sync now*.
+/// The outcome of the last sync (`last`), beside *Sync now*.
 /// Another login's or server's result isn't shown: it says nothing about this one.
-fn status_note(status: Option<&Status>, sync: &Config, now: u64, l10n: L10n) -> String {
+fn status_note(status: Option<&Status>, last: Option<&Synced>, sync: &Config, now: u64, l10n: L10n) -> String {
     if status.is_some_and(|s| waits_for_login(s, sync)) {
         return match sync.preset {
             Preset::Readest => {
@@ -79,7 +63,7 @@ fn status_note(status: Option<&Status>, sync: &Config, now: u64, l10n: L10n) -> 
             _ => l10n.t("sync-note-wrong-login").into_owned(),
         };
     }
-    match status.and_then(|s| s.last_for(sync)) {
+    match last {
         Some((at, Ok(()))) => l10n.fmt("sync-note-synced", &[("when", ago(*at, now, l10n).into())]),
         Some((at, Err(crate::sync::SyncError::Network(_)))) => {
             l10n.fmt("sync-note-unreachable", &[("when", ago(*at, now, l10n).into())])
@@ -98,8 +82,8 @@ fn waits_for_login(status: &Status, sync: &Config) -> bool {
     (sync.checks_automatically() || sync.sends_automatically()) && status.stopped_for(sync)
 }
 
-/// What a page asked `verso-sync` and is waiting for: one kind of question
-/// per page, so a page rebuilt for a turn takes back only its own.
+/// What a page asked `verso-sync` and is waiting for: one for each
+/// kind of question, so a page rebuilt for a turn takes back only its own.
 struct Asking {
     kind: Ask,
     /// The question's id, until its answer comes.
@@ -128,40 +112,286 @@ impl Asking {
     }
 }
 
+/// The server doesn't take highlights, as far as the last send showed.
+fn highlights_unsupported(store: &Store) -> bool {
+    store
+        .sync_started()
+        .is_some_and(|service| service.status().clippings_unsupported_for(&store.settings().progress_sync))
+}
+
+/// How far signing in to Readest is, or Idle before `verso-sync` runs.
+fn sign_in_step(store: &Store) -> SignInStep {
+    store.sync_started().map_or(SignInStep::Idle, |service| service.sign_in_step())
+}
+
+/// A code is asked for, shown or refused, whether or not an older login is
+/// still saved.
+fn is_signing_in(step: &SignInStep) -> bool {
+    matches!(step, SignInStep::Waiting | SignInStep::Code { .. } | SignInStep::Failed(_))
+}
+
+/// Cancels a Readest sign-in under way (or a failed attempt's sheet), when
+/// there is one: leaving the page, sleeping, choosing another server and Cancel
+/// all come here. A rebuild never does.
+fn cancel_sign_in(store: &Store) {
+    let Some(service) = store.sync_started() else { return };
+    if is_signing_in(&service.sign_in_step()) {
+        service.cancel_sign_in();
+    }
+}
+
+/// What is typed over the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Field {
+    Address,
+    Username,
+    Password,
+}
+
 pub(super) struct ServerSettingsPage {
     env: Env,
+    typing: Option<(Field, Typing)>,
+    /// The test, until its answer comes, and the login it tests.
+    testing: Asking,
+    tests: Login,
+    /// The last test's answer, and what it tested.
+    tested: Option<(Login, Result<(), SyncError>)>,
+    /// The login *Sync now* was asked with.
+    syncs: Login,
+    /// Its answer. The service's own `last` has none for a sync that never
+    /// went out: no Wi-Fi, or nothing to send and no book open.
+    synced: Option<(Login, Synced)>,
     /// *Sync now*, until its answer comes.
-    asking: Asking,
-    sync_now: Button,
-    /// When the request whose "… ago" the rows last showed was made.
+    syncing: Asking,
+    /// When the request whose "… ago" the page last showed was made.
     shown_at: Cell<Option<u64>>,
     /// When that "… ago" next changes. Stored, not worked out from now in
     /// `deadline`: a deadline recomputed on every call never comes due.
     relabel_at: Cell<Option<Instant>>,
+    sign_in: SignInPanel,
+    /// The sign-in step last seen, so the page redraws only when it changes.
+    shown_step: SignInStep,
 }
 
 impl ServerSettingsPage {
-    pub(super) fn new(env: Env) -> Self {
-        let asking = Asking::new(&env, Ask::SyncNow);
-        let l10n = env.store.l10n();
+    pub(super) fn new(screen: Rect, env: Env) -> Self {
         Self {
-            env,
-            asking,
-            sync_now: Button::new(l10n.t("sync-now"), ButtonKind::Primary),
+            typing: None,
+            testing: Asking::new(&env, Ask::Check),
+            tests: env.store.settings().progress_sync.login(),
+            tested: None,
+            syncs: env.store.settings().progress_sync.login(),
+            synced: None,
+            syncing: Asking::new(&env, Ask::SyncNow),
             shown_at: Cell::new(None),
             relabel_at: Cell::new(None),
+            sign_in: SignInPanel::new(screen, env.store.l10n()),
+            shown_step: sign_in_step(&env.store),
+            env,
         }
     }
 
-    /// Sets the next relabel from the time the rows show.
-    fn schedule_relabel(&self) {
-        self.relabel_at.set(self.shown_at.get().map(|at| relabel_due(at, unix_now())));
+    fn sync(&self) -> Config {
+        self.env.store.settings().progress_sync
     }
 
-    /// The login is complete and nothing is on its way.
-    fn can_sync(&self) -> bool {
-        let sync = self.env.store.settings().progress_sync;
-        sync.on && sync.has_login() && self.asking.id.is_none()
+    /// Sets the next relabel from the time the page shows.
+    fn schedule_relabel(&self) {
+        self.relabel_at.set(self.shown_at.get().map(|at| relabel_due(at, crate::update::unix_now())));
+    }
+
+    /// The test's answer for this server and login, while the page is open.
+    fn result(&self, sync: &Config) -> Option<&Result<(), SyncError>> {
+        self.tested.as_ref().filter(|(login, _)| *login == sync.login()).map(|(_, result)| result)
+    }
+
+    /// The server refused the login, as far as the last test or sync shows.
+    fn is_refused(&self, sync: &Config) -> bool {
+        self.result(sync) == Some(&Err(SyncError::Unauthorized))
+            || self.env.store.sync_started().is_some_and(|service| service.status().stopped_for(sync))
+    }
+
+    /// The Readest sheet shows.
+    fn signs_in(&self) -> bool {
+        self.sync().preset == Preset::Readest && is_signing_in(&sign_in_step(&self.env.store))
+    }
+
+    fn begin_sign_in(&self, cx: &mut EventCx) {
+        let service = self.env.store.sync();
+        service.set_waker(self.env.waker.clone());
+        service.sign_in();
+        cx.redraw();
+    }
+
+    /// Signs out of Readest by revoking the saved key.
+    fn begin_sign_out(&self, cx: &mut EventCx) {
+        let key_id = self.sync().readest.key_id;
+        if key_id.is_empty() {
+            return;
+        }
+        let service = self.env.store.sync();
+        service.set_waker(self.env.waker.clone());
+        service.sign_out(key_id);
+        cx.redraw();
+    }
+
+    /// *Sign out anyway*: the saved login goes, and Readest isn't told.
+    fn forget_readest(&self, cx: &mut EventCx) {
+        let service = self.env.store.sync();
+        service.set_waker(self.env.waker.clone());
+        service.forget_readest();
+        cx.redraw();
+    }
+
+    /// Opens the field for `field`, with what is saved; the password's is
+    /// empty, and has dots for a saved one.
+    fn edit(&mut self, field: Field) {
+        let store = &self.env.store;
+        let (l10n, sync) = (store.l10n(), self.sync());
+        let (field_, value) = match field {
+            Field::Address => (SearchField::named(l10n.t("sync-address")).limited(ADDRESS_MOST), sync.address),
+            Field::Username => (SearchField::named(l10n.t("sync-username")).limited(LOGIN_MOST), sync.username),
+            Field::Password => {
+                let dots = if sync.key.is_empty() { "" } else { DOTS };
+                let field = SearchField::named(l10n.t("sync-password")).limited(LOGIN_MOST);
+                (field.masked().hint(dots), String::new())
+            }
+        };
+        self.typing = Some((field, Typing::new(store, field_, &value)));
+    }
+
+    /// The rows for the server's address and the login.
+    fn login_rows(&self, sync: &Config, l10n: L10n) -> Vec<Row> {
+        let not_set = || l10n.t("sync-not-set").into_owned();
+        let or_not_set =
+            |value: &str| if value.is_empty() { not_set() } else { crate::gfx::isolate_bidi(value).into() };
+        let mut rows = Vec::new();
+        if !sync.preset.fixed_address() {
+            rows.push(
+                Row::link("address", l10n.t("sync-address"))
+                    .value(or_not_set(&sync.address))
+                    .search(l10n.t("sync-address-search"))
+                    .keywords(l10n.keywords("sync-server-kw-address")),
+            );
+        }
+        let mut login = Row::link("login", l10n.t("sync-name-and-password"))
+            .value(or_not_set(&sync.username))
+            .search(l10n.t("sync-login"))
+            .keywords(l10n.keywords("sync-server-kw-login"));
+        if sync.on && self.is_refused(sync) {
+            // BookOrbit's sync login is its own, not the web sign-in people
+            // try first.
+            let bookorbit = sync.preset == Preset::BookOrbit;
+            login = login.sub(l10n.t(if bookorbit { "sync-test-bookorbit-login" } else { "sync-err-unauthorized" }));
+        } else if sync.key.is_empty() && !sync.username.is_empty() {
+            login = login.sub(l10n.t("sync-password-missing"));
+        }
+        rows.push(login);
+        rows
+    }
+
+    /// The rows for the Readest account.
+    fn account_rows(&self, sync: &Config, l10n: L10n) -> Vec<Row> {
+        let keywords = || l10n.keywords("sync-server-kw-login");
+        if !sync.readest_signed_in() {
+            return vec![Row::link("sign_in", l10n.t("sync-readest-sign-in")).keywords(keywords())];
+        }
+        let step = sign_in_step(&self.env.store);
+        let failed = match &step {
+            SignInStep::SignOutFailed(error) => Some(format::sign_in_error(error, l10n)),
+            _ => None,
+        };
+        let account = crate::gfx::isolate_bidi(&sync.readest.username).into_owned();
+        let mut rows = vec![
+            Row::link("account", l10n.fmt("sync-readest-account", &[("username", account.as_str().into())]))
+                .end(End::Nothing)
+                .still()
+                .keywords(keywords()),
+        ];
+        let sign_out = Row::link(
+            "sign_out",
+            l10n.t(if step == SignInStep::SigningOut { "sync-readest-signing-out" } else { "sync-readest-sign-out" }),
+        )
+        .end(End::Nothing)
+        .enabled(step != SignInStep::SigningOut)
+        .keywords(keywords());
+        match failed {
+            Some(why) => {
+                rows.push(sign_out.sub(why));
+                rows.push(
+                    Row::link("sign_out_anyway", l10n.t("sync-readest-sign-out-anyway"))
+                        .end(End::Nothing)
+                        .keywords(keywords()),
+                );
+            }
+            None => {
+                // A key that works needs no other.
+                if self.is_refused(sync) {
+                    rows.push(
+                        Row::link("sign_in", l10n.t("sync-readest-sign-in-again"))
+                            .enabled(step != SignInStep::SigningOut)
+                            .keywords(keywords()),
+                    );
+                }
+                rows.push(sign_out);
+            }
+        }
+        rows
+    }
+
+    fn test_row(&self, sync: &Config, l10n: L10n) -> Row {
+        let row = Row::link("test", l10n.t("sync-test-the-connection"))
+            .end(End::Nothing)
+            .enabled(sync.has_login())
+            .keywords(l10n.keywords("sync-server-kw-test"));
+        if self.testing.id.is_some() {
+            return row.value(l10n.t("sync-test-running")).still();
+        }
+        match self.result(sync) {
+            Some(Ok(())) => row.value(l10n.t("sync-test-works")),
+            Some(Err(SyncError::Network(_))) => row.sub(l10n.t("sync-test-unreachable")),
+            Some(Err(e)) => {
+                row.sub(l10n.fmt("sync-test-error", &[("error", format::sync_error_for(e, sync.preset, l10n).into())]))
+            }
+            None => row,
+        }
+    }
+
+    /// *Sync now*, with when it last worked or what went wrong.
+    fn sync_row(&self, sync: &Config, l10n: L10n) -> Row {
+        let running = self.syncing.id.is_some();
+        let status = self.env.store.sync_started().filter(|_| !running).map(|service| service.status());
+        let shown = status.as_ref().filter(|s| sync.on && !waits_for_login(s, sync));
+        let answered =
+            self.synced.as_ref().filter(|(login, _)| sync.on && *login == sync.login()).map(|(_, last)| last);
+        let last = [shown.and_then(|s| s.last_for(sync)), answered].into_iter().flatten().max_by_key(|(at, _)| *at);
+        self.shown_at.set(last.filter(|_| shown.is_some()).map(|(at, _)| *at));
+        self.schedule_relabel();
+        let note = if running {
+            l10n.t("toast-syncing").into_owned()
+        } else {
+            status_note(status.as_ref(), last, sync, crate::update::unix_now(), l10n)
+        };
+        let row = Row::button("sync_now", l10n.t("sync-now"))
+            .keywords(l10n.keywords("sync-kw-actions"))
+            .enabled(sync.on && sync.has_login() && !running);
+        if sync.on { row.note(note) } else { row }
+    }
+}
+
+#[cfg(test)]
+impl ServerSettingsPage {
+    /// The answer of a test of the login that is saved now.
+    fn set_tested(&mut self, result: Result<(), SyncError>) {
+        self.tested = Some((self.sync().login(), result));
+    }
+
+    fn panel_cancel_rect(&self) -> Option<Rect> {
+        self.signs_in().then(|| self.sign_in.cancel_rect())
+    }
+
+    fn panel_retry_rect(&self) -> Option<Rect> {
+        self.signs_in().then(|| self.sign_in.retry_rect()).flatten()
     }
 }
 
@@ -171,102 +401,151 @@ impl Page for ServerSettingsPage {
     }
 
     fn sections(&self) -> Vec<Section> {
-        let s = self.env.store.settings();
-        let l10n = self.env.store.l10n();
-        let sync = &s.progress_sync;
-        let direction = |id: RowId, label: Cow<'static, str>, value: Direction| {
-            Row::choice(id, label, direction_names(l10n), Some(index(&DIRECTIONS, &value)))
-        };
-        let on = Row::switch("sync", l10n.t("sync-server-label"), sync.on)
-            .keywords(l10n.keywords("sync-kw-sync"))
-            .note(l10n.t("sync-off-note"));
-        let check_row = direction("check", l10n.t("sync-check-server"), sync.check)
-            .keywords(l10n.keywords("sync-kw-check"))
-            .enabled(sync.on);
-        let send_row = direction("send", l10n.t("sync-send-position"), sync.send)
-            .keywords(l10n.keywords("sync-kw-send"))
-            .enabled(sync.on);
-        let server = Row::link("server", PageId::SyncServer.title(l10n))
-            .value(server_summary(&s, l10n))
-            .opens(PageId::SyncServer);
-        let options = Row::link("options", l10n.t("sync-options-row"))
-            .value(options_summary(&s, l10n))
-            .opens(PageId::ProgressSyncOptions);
-        let status = self.asking.id.is_none().then(|| self.env.store.sync_started().map(|service| service.status()));
-        let shown = status.as_ref().and_then(Option::as_ref).filter(|s| !waits_for_login(s, sync));
-        self.shown_at.set(shown.and_then(|s| s.last_for(sync)).map(|(at, _)| *at));
-        self.schedule_relabel();
-        let note = match status {
-            _ if !sync.on => l10n.t("sync-note-idle").into_owned(),
-            None => l10n.t("toast-syncing").into_owned(),
-            Some(status) => status_note(status.as_ref(), sync, unix_now(), l10n),
-        };
-        let actions = Row::custom("actions", l10n.t("sync-now")).keywords(l10n.keywords("sync-kw-actions")).note(note);
+        let store = &self.env.store;
+        let (l10n, sync) = (store.l10n(), self.sync());
+        let mut rows = vec![PageId::SyncServer.link("server", store)];
+        if sync.preset == Preset::Readest {
+            rows.extend(self.account_rows(&sync, l10n));
+        } else {
+            rows.extend(self.login_rows(&sync, l10n));
+        }
+        if sync.preset != Preset::Readest || sync.readest_signed_in() {
+            rows.push(self.test_row(&sync, l10n));
+        }
+        let panels = [(PageId::SyncWhen, "when"), (PageId::SyncSend, "send"), (PageId::SyncMatch, "match")];
+        let mut syncing: Vec<_> = panels.map(|(page, id)| page.link(id, store)).into();
+        syncing.push(self.sync_row(&sync, l10n));
+        // Off keeps it all for turning it on again.
+        let used = |row: Row| if row.id == "server" || sync.on { row } else { row.enabled(false) };
         vec![
-            Section::new(vec![on]),
-            Section::new(vec![check_row, send_row]),
-            Section::new(vec![server, options, actions]),
+            Section::new(rows.into_iter().map(used).collect()),
+            Section::labelled(l10n.t("sync-syncing-heading"), syncing.into_iter().map(used).collect()),
         ]
     }
 
-    fn custom_height(&self, _id: RowId, _w: i32, t: &Theme, _text: &mut crate::gfx::TextRenderer) -> i32 {
-        t.button_h
-    }
-
-    fn draw_custom(&mut self, _id: RowId, rect: Rect, cx: &mut DrawCx) {
-        self.sync_now.enabled = self.can_sync();
-        self.sync_now.place(rect, cx.theme);
-        self.sync_now.draw(cx);
-    }
-
-    fn custom_pressed(&self) -> u32 {
-        u32::from(self.sync_now.is_pressed())
-    }
-
-    fn custom_gesture(&mut self, _id: RowId, rect: Rect, g: &Gesture, cx: &mut EventCx) -> Action {
-        self.sync_now.place(rect, cx.theme);
-        self.sync_now.enabled = self.can_sync();
-        if self.sync_now.on_gesture(g) {
-            self.asking.ask(&self.env, cx);
-        }
-        Action::None
-    }
-
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
-        let store = &self.env.store;
-        match (id, event) {
-            // Off keeps the server's settings for turning it on again.
-            ("sync", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-progress-sync", |s| s.progress_sync.on = on);
+        if event != RowEvent::Tap {
+            return Action::None;
+        }
+        match id {
+            "address" => self.edit(Field::Address),
+            "login" => self.edit(Field::Username),
+            "test" => {
+                self.tested = None;
+                self.tests = self.sync().login();
+                self.testing.ask(&self.env, cx);
             }
-            ("check", RowEvent::Choose(i)) => {
-                save(store, cx, "settings-what-progress-sync", |s| s.progress_sync.check = DIRECTIONS[i]);
+            "sync_now" => {
+                self.syncs = self.sync().login();
+                self.syncing.ask(&self.env, cx);
             }
-            ("send", RowEvent::Choose(i)) => {
-                save(store, cx, "settings-what-progress-sync", |s| s.progress_sync.send = DIRECTIONS[i]);
-            }
-            ("server", RowEvent::Tap) => return Action::Push(PageId::SyncServer.open(cx.theme, cx.screen, &self.env)),
-            ("options", RowEvent::Tap) => {
-                return Action::Push(PageId::ProgressSyncOptions.open(cx.theme, cx.screen, &self.env));
-            }
+            "sign_in" => self.begin_sign_in(cx),
+            "sign_out" => self.begin_sign_out(cx),
+            "sign_out_anyway" => self.forget_readest(cx),
             _ => {}
         }
         Action::None
     }
 
-    /// Takes the answer to the sync sent, and no one else's.
-    fn on_background(&mut self, cx: &mut EventCx) {
-        let Some(result) = self.asking.answer(&self.env) else { return };
-        match result {
-            Ok(()) => cx.toast(cx.l10n.t("toast-synced"), None),
-            Err(e) => {
-                cx.toast_error(format::sync_error_for(&e, self.env.store.settings().progress_sync.preset, cx.l10n))
-            }
-        }
-        cx.redraw();
+    fn typing(&self) -> Option<&Typing> {
+        self.typing.as_ref().map(|(_, typing)| typing)
     }
 
-    /// "Synced 5 min ago" moves on with the clock.
+    fn typing_mut(&mut self) -> Option<&mut Typing> {
+        self.typing.as_mut().map(|(_, typing)| typing)
+    }
+
+    /// Saves what was typed; a value that can't be one stays, with a toast
+    /// saying why. The password comes after the name.
+    fn on_typed(&mut self, cx: &mut EventCx) {
+        let Some((field, typing)) = &self.typing else { return };
+        let (field, typed) = (*field, typing.value().to_owned());
+        let store = &self.env.store;
+        let saved = match field {
+            Field::Address => match parse_address(&typed) {
+                Ok(address) => save(store, cx, "settings-what-sync-address", |s| s.progress_sync.address = address),
+                Err(why) => return cx.toast_error(format::sync_address_error(why, cx.l10n)),
+            },
+            Field::Username => {
+                let username = typed.trim().to_owned();
+                save(store, cx, "settings-what-sync-username", |s| s.progress_sync.username = username)
+            }
+            // The saved one stays.
+            Field::Password if typed.is_empty() && !self.sync().key.is_empty() => true,
+            Field::Password if typed.is_empty() => return cx.toast(cx.l10n.t("sync-enter-password"), None),
+            Field::Password => {
+                let key = password_key(&typed);
+                save(store, cx, "settings-what-sync-password", |s| s.progress_sync.key = key)
+            }
+        };
+        if !saved {
+            return;
+        }
+        self.typing = None;
+        if field == Field::Username && !self.sync().username.is_empty() {
+            self.edit(Field::Password);
+        }
+    }
+
+    fn stop_typing(&mut self) {
+        self.typing = None;
+    }
+
+    fn has_overlay(&self) -> bool {
+        self.signs_in()
+    }
+
+    fn draw_overlay(&mut self, cx: &mut DrawCx) {
+        self.sign_in.draw(cx, &sign_in_step(&self.env.store));
+    }
+
+    fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
+        match self.sign_in.on_gesture(g) {
+            Some(SignInEvent::Cancel) => cancel_sign_in(&self.env.store),
+            Some(SignInEvent::Retry) => self.begin_sign_in(cx),
+            None => {}
+        }
+        Action::None
+    }
+
+    fn on_sleep(&mut self) {
+        cancel_sign_in(&self.env.store);
+    }
+
+    fn on_leave(&mut self) {
+        cancel_sign_in(&self.env.store);
+    }
+
+    fn flush(&mut self, cx: Option<&mut EventCx>) -> anyhow::Result<()> {
+        // `Some` is leaving the page; `None` is quitting or a rebuild, which
+        // keeps the code and the sign-in under way.
+        if cx.is_some() {
+            cancel_sign_in(&self.env.store);
+        }
+        Ok(())
+    }
+
+    /// Takes the answers to what the page asked, and no one else's. What they
+    /// say is on the page.
+    fn on_background(&mut self, cx: &mut EventCx) {
+        let step = sign_in_step(&self.env.store);
+        if step != self.shown_step {
+            // Another key: the last test was of the old one.
+            self.tested = None;
+            self.shown_step = step;
+            cx.redraw();
+        }
+        if let Some(result) = self.testing.answer(&self.env) {
+            self.tested = Some((self.tests.clone(), result));
+            cx.redraw();
+        }
+        if let Some(result) = self.syncing.answer(&self.env) {
+            self.synced = Some((self.syncs.clone(), (crate::update::unix_now(), result)));
+            cx.redraw();
+        }
+    }
+
+    /// "Synced 5 minutes ago" moves on with the clock.
     fn deadline(&self) -> Option<Instant> {
         self.relabel_at.get()
     }
@@ -278,25 +557,42 @@ impl Page for ServerSettingsPage {
     }
 
     fn busy(&self) -> bool {
-        self.asking.id.is_some()
+        let step = sign_in_step(&self.env.store);
+        self.testing.id.is_some()
+            || self.syncing.id.is_some()
+            || matches!(step, SignInStep::Waiting | SignInStep::Code { .. } | SignInStep::SigningOut)
     }
 
-    /// A rebuilt page waits on for the question (`Service::waiting`), but
-    /// an answer arriving in between would go unshown.
+    /// A rebuilt page waits on for its questions (`Service::waiting`), but an
+    /// answer arriving in between would go unshown. The sign-in sheet holds a
+    /// turn too (`has_overlay`).
     fn can_auto_turn(&self) -> bool {
-        self.asking.id.is_none()
+        self.testing.id.is_none() && self.syncing.id.is_none()
     }
 }
 
-/// The Readest sign-in panels, for `screens/fit_tests.rs`.
+/// The Readest sign-in sheet in its tallest states, for `screens/fit_tests.rs`.
 #[cfg(test)]
 pub(super) fn fit_samples(
-    t: &Theme,
+    t: &crate::ui::theme::Theme,
     screen: Rect,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    server::fit_samples(t, screen, text, l10n)
+    use crate::sync::service::SignInError;
+    let code = SignInStep::Code {
+        code: "ABCD-EFGH".into(),
+        link: "https://web.readest.com/link?code=ABCD-EFGH".into(),
+        expires: std::time::Instant::now(),
+    };
+    let long = SignInStep::Failed(SignInError::Network(
+        "dns error: failed to lookup address information for very-long-hostname.local.example.com: Name or service not known".into(),
+    ));
+    let expired = SignInStep::Failed(SignInError::Expired);
+    let mut parts = SignInPanel::fit_parts(screen, &code, text, t, l10n, "Readest sign-in code panel");
+    parts.extend(SignInPanel::fit_parts(screen, &long, text, t, l10n, "Readest sign-in failed panel"));
+    parts.extend(SignInPanel::fit_parts(screen, &expired, text, t, l10n, "Readest sign-in expired panel"));
+    parts
 }
 
 #[cfg(test)]

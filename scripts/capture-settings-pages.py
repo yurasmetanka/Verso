@@ -3,12 +3,12 @@
 (`--screen settings/<page>`) as the design draws them, with a Kindle's rows
 (Amazon's books and reader); a panel of each tab with the left hand; the search,
 with what it finds; a page and panels in dark mode, on a colour screen, on the
-10" Scribe, whose panels keep their size, and sideways. Then the pages that are
-screens of their own, on pw6: the quick settings editor (9 tiles, and paged on a
-6" Basic in landscape), a server with a plain HTTP address, Sync options, and About this Kindle
-with fixed readings. The pages behind Reading and Library have scripts of their
-own (`capture-settings-library.py`, `-dictionaries.py`, `capture-transfer.py`,
-`capture-calibre.py`).
+10" Scribe, whose panels keep their size, and sideways. The sync server's page
+with each kind of server, off, and typing its address; and About this Kindle with
+fixed readings. Then the pages that are screens of their own, on pw6: the quick
+settings editor (9 tiles, and paged on a 6" Basic in landscape). The pages behind
+Reading and Library have scripts of their own (`capture-settings-library.py`,
+`-dictionaries.py`, `capture-transfer.py`, `capture-calibre.py`).
 
 Run `cargo build` first. Output and disposable state stay under
 screenshots/settings-pages.
@@ -28,12 +28,13 @@ ABOUT = {'VERSO_SIM_SYSINFO': 'mem_total=254828;mem_available=68920;mem_estimate
                               'uptime=147657;firmware=5.12.2.2 (379151 038);'
                               'storage_free=1932735283;storage_total=3435973836;'
                               'cpu_system=8;cpu_verso=3;load=0.24 1.04 0.92;address=192.168.1.23'}
-# Sync on, checking by hand and sending by itself, with a BookOrbit server over
-# plain HTTP and a saved login.
-SERVER = {'on': True, 'check': 'manual', 'send': 'automatic', 'preset': 'book_orbit',
-          'address': 'http://192.168.1.20:3000', 'username': 'reader', 'key': '5f4dcc3b5aa765d61d8327deb882cf99'}
+# Sync on, with a server over plain HTTP and a saved login.
+SERVER = {'on': True, 'preset': 'book_orbit', 'address': 'http://192.168.1.20:3000', 'username': 'reader',
+          'key': '5f4dcc3b5aa765d61d8327deb882cf99'}
 SYNC_HTTP = {'progress_sync': SERVER}
 SYNC_CROSSPOINT = {'progress_sync': {**SERVER, 'preset': 'crosspoint', 'address': ''}}
+SYNC_READEST = {'progress_sync': {**SERVER, 'preset': 'readest', 'address': ''}}
+SYNC_ANOTHER = {'progress_sync': {**SERVER, 'preset': 'other', 'send_highlights': {'other': True}}}
 # Settings as the design has them.
 DESIGN = {'page_flash': 6, 'screen_flash': 0, 'fast_page_turns': True, 'format_tags': False, 'wifi_auto': True, 'keyboard_layouts': ['en', 'uk'],
           'drawer_tiles': ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'settings'],
@@ -50,6 +51,8 @@ SCREENS = {
     '11-text-files': {}, '12-dark-mode': {'dark_mode': False}, '13-clear-the-page': {}, '14-rotation': {},
     '15-hand': {}, '16-hand': {'hand': 'left'}, '17-wifi': {}, '18-language': {}, '19-keyboard-languages': {},
     '20-interface-font': {}, '21-advanced': {}, '22-text-shaping': {},
+    '37-server-settings': {}, '38-sync-server': {}, '39-sync-when': {}, '40-sync-send': SYNC_ANOTHER,
+    '42-updates': {}, '44-help': {},
 }
 # Captures at the same time, each its own simulator and state.
 JOBS = 4
@@ -63,9 +66,10 @@ def capture(name, page, device='pw6', orientation='portrait', settings=None, ste
     sim.run(OUT / f'{name}.png', steps, data, device=device, screen=f'settings/{page}', env=env)
 
 
-def framed(name, page, settings=None, device='pw5', orientation='portrait', steps=()):
+def framed(name, page, settings=None, device='pw5', orientation='portrait', steps=(), env=None):
     """A page or panel of the frame on a Kindle."""
-    capture(name, page, device, orientation, {**DESIGN, **(settings or {})}, steps, {'VERSO_AMAZON_CATALOG': '/none'})
+    capture(name, page, device, orientation, {**DESIGN, **(settings or {})}, steps,
+            {'VERSO_AMAZON_CATALOG': '/none', **(env or {})})
 
 
 if __name__ == '__main__':
@@ -92,18 +96,24 @@ if __name__ == '__main__':
         shoot(framed, 'basic-167-dark-mode', 'dark-mode', device='basic-167')
         shoot(framed, 'basic-167-general', 'general', device='basic-167')
 
-        for page in ('sleep-screen', 'updates', 'help'):
-            shoot(capture, page, page)
-        shoot(capture, 'about', 'about', env=ABOUT)
-        shoot(capture, 'about-basic-167-landscape', 'about', 'basic-167', 'landscape', env=ABOUT)
+        shoot(framed, '45-about', 'about', env=ABOUT)
+        shoot(framed, 'about-basic-167-landscape', 'about', device='basic-167', orientation='landscape', env=ABOUT)
+        pw5 = sim.DEVICES['pw5']
+        address, login = (sim.tap(sim.settings_row(pw5[:2], pw5[2], ('row',) * above)) for above in (1, 2))
+        shoot(framed, '41-typing', 'server-settings', steps=address)
+        # The name is saved, and the password's field takes its place.
+        shoot(framed, 'typing-password', 'server-settings', steps=[*login, '--edit', 'submit', '--text', 'secret'])
+        shoot(framed, 'server-settings-off', 'server-settings', {'progress_sync': {**SERVER, 'on': False}})
+        shoot(framed, 'server-settings-new', 'server-settings', {'progress_sync': {}})
+        shoot(framed, 'server-settings-crosspoint', 'server-settings', SYNC_CROSSPOINT)
+        shoot(framed, 'server-settings-readest', 'server-settings', SYNC_READEST)
+        shoot(framed, 'server-settings-basic-167-landscape', 'server-settings', device='basic-167', orientation='landscape')
+        shoot(framed, 'sync-send-bookorbit', 'sync-send')
+        shoot(framed, 'sync-server-off', 'sync-server', {'progress_sync': {}})
+        shoot(framed, 'sync-match', 'sync-match')
+
         shoot(capture, 'top-drawer', 'top-drawer', settings=NEW_DRAWER)
         shoot(capture, 'top-drawer-basic-167-landscape', 'top-drawer', 'basic-167', 'landscape', NEW_DRAWER)
-        shoot(capture, 'server-settings', 'server-settings', settings=SYNC_HTTP)
-        shoot(capture, 'server-settings-off', 'server-settings')
-        shoot(capture, 'sync-server-http', 'sync-server', settings=SYNC_HTTP)
-        shoot(capture, 'sync-server-crosspoint', 'sync-server', settings=SYNC_CROSSPOINT)
-        shoot(capture, 'sync-server-crosspoint-basic-167-landscape', 'sync-server', 'basic-167', 'landscape', SYNC_CROSSPOINT)
-        shoot(capture, 'sync-options', 'sync-options', settings=SYNC_HTTP)
     for job in jobs:
         job.result()
     print('captured', sorted(p.name for p in OUT.glob('*.png')))

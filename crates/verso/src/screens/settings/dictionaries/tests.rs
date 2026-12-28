@@ -347,7 +347,7 @@ fn opened_from_a_lookup_back_returns_there() {
     for (set, name) in [(None, "Dictionaries"), (Some(DEFAULT), "Dictionaries")] {
         let mut b = open(&store, PageId::Reading);
         let at = crate::screens::settings::dictionaries_of(set);
-        let env = crate::screens::settings::screen::tests::env(&store);
+        let env = crate::screens::settings::testing::env(&store);
         b.frame = crate::screens::settings::frame::SettingsFrame::new(&b.t, b.screen, env, &at).unwrap().alone();
         b.draw();
         assert_eq!(b.frame.name(), name);
@@ -367,7 +367,7 @@ fn a_reply_that_moves_rows_drops_a_held_press() {
     let worker = crate::dictionary::worker::Worker::new(store.clone(), crate::platform::Waker::new(|| {}));
     worker.edit(Edit::MoveDictionary { set: DEFAULT.into(), dictionary: "b.ifo".into(), position: 0 });
     worker.flush().unwrap();
-    crate::screens::settings::screen::tests::with_cx(&b.t, b.screen, &mut false, |cx| b.frame.on_return(cx));
+    crate::screens::settings::testing::with_cx(&b.t, b.screen, &mut false, |cx| b.frame.on_return(cx));
     b.settle();
     assert_eq!(order(&b), "b a");
     b.gesture(Gesture::Tap(at));
@@ -412,7 +412,7 @@ fn offered_russian_forms_open_the_install_sheet() {
     assert!(!wants_russian_forms(&[set(&["ru"])], &ru(WordFormsSource::Pack(String::new()))), "it is installed");
     assert!(!wants_russian_forms(&[set(&["ru"])], &ru(WordFormsSource::Error(String::new()))), "it needs no download");
 
-    let env = crate::screens::settings::screen::tests::env(&store);
+    let env = crate::screens::settings::testing::env(&store);
     let mut page = forms::FormsPage::new(env, true);
     page.wait();
     page.offer(verso_update::check::Module {
@@ -429,7 +429,7 @@ fn offered_russian_forms_open_the_install_sheet() {
     assert_eq!(page.summary(l10n), ("English".into(), Some("Russian available".into())));
     let mut b = Bench::new(&store, PageId::WordForms);
     b.settle();
-    crate::screens::settings::screen::tests::with_cx(&b.t, b.screen, &mut false, |cx| {
+    crate::screens::settings::testing::with_cx(&b.t, b.screen, &mut false, |cx| {
         use crate::screens::settings::model::Page;
         page.on_row(super::row_for("forms", "ru"), RowEvent::Tap, cx);
         assert!(page.has_overlay() && !page.over().unwrap().is_open(), "the install sheet, not the details");
@@ -467,7 +467,7 @@ fn hunspell_languages_have_rows_with_their_files_and_errors() {
         row("Russian", "Not installed"),
     ];
     assert_eq!(rows, expected);
-    let page = forms::FormsPage::new(crate::screens::settings::screen::tests::env(&store), true);
+    let page = forms::FormsPage::new(crate::screens::settings::testing::env(&store), true);
     let details = page.details_for_test();
     for (i, has) in [
         (0, "Not used (English uses its own word forms): en_US.aff"),
@@ -496,10 +496,10 @@ fn hunspell_languages_have_rows_with_their_files_and_errors() {
 fn an_order_that_doesnt_match_moves_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir, &["a", "b"]);
-    let page = SetPage::main(crate::screens::settings::screen::tests::env(&store), true);
+    let page = SetPage::main(crate::screens::settings::testing::env(&store), true);
     let mut shelf = page.shelf.borrow_mut();
     let b = Bench::new(&store, PageId::Reading);
-    let toast = crate::screens::settings::screen::tests::with_cx(&b.t, b.screen, &mut false, |cx| {
+    let toast = crate::screens::settings::testing::with_cx(&b.t, b.screen, &mut false, |cx| {
         shelf.wait();
         shelf.sets[0].dictionaries.clear();
         shelf.place("a.ifo", 1, cx);

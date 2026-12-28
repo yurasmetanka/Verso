@@ -1,5 +1,5 @@
 use super::super::model::RowEvent;
-use super::super::screen::tests::{env, with_cx};
+use super::super::testing::{env, with_cx};
 use super::super::tests::Bench;
 use super::*;
 use crate::transfer::fake::{Net, device as fake_device, free_port};

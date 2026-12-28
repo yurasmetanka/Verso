@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 
-use super::super::screen::tests::{draw, env, with_cx};
+use super::super::testing::{draw, env, with_cx};
 use super::super::tests::Bench;
 use super::*;
 use crate::document::thread::{BookThread, Command, OpenBook, Page as BookPage, Reply, Worker};

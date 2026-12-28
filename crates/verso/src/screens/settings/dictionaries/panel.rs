@@ -13,7 +13,6 @@ use crate::screens::settings::overlay::{Answer, Overlay};
 use crate::screens::settings::{Env, PageId, SettingsScreen};
 use crate::screens::stats::grouped;
 use crate::screens::{Action, EventCx};
-use crate::ui::widgets::ButtonKind;
 
 use super::row_of;
 use super::shelf::{Item, Shared, Shelf};
@@ -144,20 +143,17 @@ impl Page for DictionaryPanel {
                 rows.push(switch.note(self.about(&shelf, d, l10n)));
                 if d.error.is_some() {
                     let retry = l10n.t("dicts-retry-reading");
-                    rows.push(Row::button("retry", retry, ButtonKind::Secondary).enabled(still && !shelf.is_pending()));
+                    rows.push(Row::button("retry", retry).enabled(still && !shelf.is_pending()));
                 }
             }
             Item::Missing { .. } => rows.push(switch.note(l10n.t("dicts-missing-note"))),
         }
         if let Some((at, count)) = shelf.rank(item.id()).filter(|(_, count)| *count > 1) {
-            let step = |id, name: &str, can: bool| {
-                Row::button(id, l10n.t(name), ButtonKind::Secondary).half().enabled(still && can)
-            };
+            let step = |id, name: &str, can: bool| Row::button(id, l10n.t(name)).half().enabled(still && can);
             rows.push(step("up", "dicts-move-up", at > 0));
             rows.push(step("down", "dicts-move-down", at + 1 < count));
         }
-        let button =
-            |id, name: &str, icon| Row::button(id, l10n.t(name), ButtonKind::Secondary).icon(icon).enabled(still);
+        let button = |id, name: &str, icon| Row::button(id, l10n.t(name)).icon(icon).enabled(still);
         rows.push(button("details", "dicts-details", Icon::Info));
         match item {
             Item::Found(d) if shelf.can_delete(d) => {

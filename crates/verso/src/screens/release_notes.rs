@@ -18,8 +18,8 @@ enum Kind {
     Bullet,
 }
 
-/// The notes as paragraphs, headings and bullets, with gaps between them.
-pub fn blocks(notes: &str, t: &Theme) -> Vec<StyledBlock> {
+/// The notes' paragraphs, headings and bullets, each with its kind.
+fn items(notes: &str) -> Vec<(Kind, String)> {
     let mut items: Vec<(Kind, String)> = Vec::new();
     // The last item takes the lines that follow it until a blank line.
     let mut open = false;
@@ -40,11 +40,24 @@ pub fn blocks(notes: &str, t: &Theme) -> Vec<StyledBlock> {
             open = true;
         }
     }
+    items
+}
+
+/// What the notes list, without the headings: their bullets, or their
+/// paragraphs where they have none.
+pub fn points(notes: &str) -> Vec<String> {
+    let items = items(notes);
+    let kind = if items.iter().any(|(kind, _)| *kind == Kind::Bullet) { Kind::Bullet } else { Kind::Paragraph };
+    items.into_iter().filter(|(k, _)| *k == kind).map(|(_, text)| text).collect()
+}
+
+/// The notes as paragraphs, headings and bullets, with gaps between them.
+pub fn blocks(notes: &str, t: &Theme) -> Vec<StyledBlock> {
     let line = t.body.line_height();
     let indent = (t.body.size * 1.2).round();
     let mut blocks = Vec::new();
     let mut previous = None;
-    for (kind, text) in items {
+    for (kind, text) in items(notes) {
         if let Some(previous) = previous {
             blocks.push(StyledBlock::Gap(match (previous, kind) {
                 (_, Kind::Heading) => line,
@@ -117,6 +130,8 @@ mod tests {
                 p("Thanks!"),
             ]
         );
+        assert_eq!(points(notes), ["Faster pages, on every Kindle.", "Fewer flashes."]);
+        assert_eq!(points("Small fixes.\n\nThanks!"), ["Small fixes.", "Thanks!"]);
         assert!(parts("").is_empty() && parts("\n  \n").is_empty());
         let t = Theme::for_dpi(300);
         let none = paged("  ", Rect::new(0, 0, 900, 900), &t, L10n::english());

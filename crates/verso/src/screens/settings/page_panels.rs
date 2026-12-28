@@ -11,7 +11,6 @@ use crate::geom::Rect;
 use crate::i18n::L10n;
 use crate::page_layout::ProgressLine;
 use crate::platform::KeyAction;
-use crate::screens::downloads::DownloadsScreen;
 use crate::screens::reader::bars;
 use crate::screens::reader::panels::PanelEvent;
 use crate::screens::reader::panels::layout::{LayoutPanel, Way};
@@ -261,8 +260,7 @@ impl Page for PanelPage {
             Some(PanelEvent::Close | PanelEvent::Back) => self.leaving = true,
             Some(PanelEvent::MoreFonts) => {
                 self.save(cx);
-                let (store, waker) = (self.env.store.clone(), self.env.waker.clone());
-                return Action::Push(Box::new(DownloadsScreen::new(cx.theme, cx.screen, store, waker)));
+                return Action::OpenSettings(Some(PageId::Downloads.into()));
             }
             // The bars are those of Settings.
             Some(PanelEvent::Bars(_)) => {}

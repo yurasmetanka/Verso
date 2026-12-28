@@ -2,10 +2,10 @@
 //! settings and the page's own state after every save and every call into
 //! the page, so a change made elsewhere (the Top Drawer, a failed save)
 //! shows without syncing code.
-//! The same rows are drawn in three ways: as the rows of one of the five
-//! pages (`rows.rs`), as the tiles of a panel (`panel.rs`), and in the old
-//! look, by the pages that still have it (`SettingsPage`, screen.rs). Each
-//! keeps its widgets by `RowId` and hands touches back as row events.
+//! The same rows are drawn in two ways: as the rows of a page (`rows.rs`) and
+//! as the tiles of a panel (`panel.rs`). Each keeps its widgets by `RowId` and
+//! hands touches back as row events.
+use std::any::Any;
 use std::borrow::Cow;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -18,9 +18,10 @@ use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{ButtonKind, Step};
+use crate::ui::widgets::Step;
 
 use super::overlay::{Answer, Overlay};
+use super::typing::Typing;
 use super::{PageId, SettingsScreen};
 
 /// A row's stable name on its page: its widget is kept by it, and its
@@ -54,22 +55,15 @@ pub(super) struct Section {
     /// A section label above the rows.
     pub(super) label: Option<Cow<'static, str>>,
     pub(super) rows: Vec<Row>,
-    /// In landscape, the page's first section spans both columns, with the
-    /// others in two columns below: for a choice too long for one.
-    pub(super) wide: bool,
 }
 
 impl Section {
     pub(super) fn new(rows: Vec<Row>) -> Self {
-        Self { label: None, rows, wide: false }
+        Self { label: None, rows }
     }
 
     pub(super) fn labelled(label: impl Into<Cow<'static, str>>, rows: Vec<Row>) -> Self {
-        Self { label: Some(label.into()), rows, wide: false }
-    }
-
-    pub(super) fn wide(self) -> Self {
-        Self { wide: true, ..self }
+        Self { label: Some(label.into()), rows }
     }
 }
 
@@ -92,6 +86,9 @@ pub(super) struct Row {
     /// The settings page a link opens: search lists that page in its place
     /// and indexes its rows too.
     pub(super) opens: Option<PageId>,
+    /// A switch that only does something while its page shows: search opens the
+    /// page.
+    pub(super) here: bool,
     /// How a panel or one of the five pages shows it.
     pub(super) look: Look,
 }
@@ -123,10 +120,17 @@ pub(super) struct Look {
     pub(super) split: bool,
     /// On a page, its name starts where those of the rows with a grip do.
     pub(super) indent: bool,
-    /// On a page it takes no touches, but looks as the others do.
-    pub(super) still: bool,
     /// What a page shows after a link's value.
     pub(super) end: End,
+    /// On a page it is gray, though it opens: what it sets isn't used now.
+    pub(super) dim: bool,
+    /// On a page it takes no touches, and isn't gray for that.
+    pub(super) still: bool,
+    /// On a page, one of the low lines that only say something: a name and
+    /// its value, close under each other.
+    pub(super) fact: bool,
+    /// A link's tile in a panel is black: what it opens is in use.
+    pub(super) on: bool,
 }
 
 /// The right end of a row that opens something.
@@ -137,6 +141,8 @@ pub(super) enum End {
     Arrow,
     Nothing,
     Icon(Icon),
+    /// The value is a gray button with that word.
+    Button,
 }
 
 /// One of a choice's options: its name, which search results show, and
@@ -167,14 +173,14 @@ pub(super) enum Face {
 pub(super) enum Kind {
     /// One of `options` in a row of segments, below its label. None is
     /// selected when the settings match none (a custom mix).
-    Choice { options: Vec<Opt>, selected: Option<usize>, proportional: bool },
+    Choice { options: Vec<Opt>, selected: Option<usize> },
     /// A label beside an on/off switch.
     Switch { on: bool },
     /// A value between − and +, which repeat while held. A tap on a value
     /// that `types` asks for another in words.
     Stepper { value: String, less: bool, more: bool, types: bool },
     /// A button across the column, or beside its note.
-    Button { kind: ButtonKind },
+    Button,
     /// A row that opens something (a page, a screen, a dialog): the label,
     /// a gray value on the right, an optional second line, and a chevron.
     Link { value: Option<String>, sub: Option<String> },
@@ -196,6 +202,7 @@ impl Row {
             search: None,
             keywords: Vec::new(),
             opens: None,
+            here: false,
             look: Look::default(),
         }
     }
@@ -207,7 +214,7 @@ impl Row {
         selected: Option<usize>,
     ) -> Self {
         let options = options.into_iter().map(|name| Opt { name: name.into(), face: Face::Text, note: None }).collect();
-        Self::new(id, label, Kind::Choice { options, selected, proportional: false })
+        Self::new(id, label, Kind::Choice { options, selected })
     }
 
     pub(super) fn switch(id: RowId, label: impl Into<String>, on: bool) -> Self {
@@ -219,8 +226,8 @@ impl Row {
         Self::new(id, label, Kind::Stepper { value: value.into(), less, more, types: false })
     }
 
-    pub(super) fn button(id: RowId, label: impl Into<String>, kind: ButtonKind) -> Self {
-        Self::new(id, label, Kind::Button { kind })
+    pub(super) fn button(id: RowId, label: impl Into<String>) -> Self {
+        Self::new(id, label, Kind::Button)
     }
 
     pub(super) fn link(id: RowId, label: impl Into<String>) -> Self {
@@ -243,6 +250,11 @@ impl Row {
 
     pub(super) fn variants(mut self, notes: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.variants = notes.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub(super) fn here(mut self) -> Self {
+        self.here = true;
         self
     }
 
@@ -269,10 +281,11 @@ impl Row {
     }
 
     /// The name search finds it by; None for a row without one (a note, a
-    /// picture).
+    /// picture, a fact).
     pub(super) fn search_name(&self) -> Option<&str> {
         match (&self.search, &self.kind) {
             (_, Kind::Note) => None,
+            _ if self.look.fact => None,
             (Some(name), _) => Some(name.as_ref()),
             (None, _) => Some(self.label.as_str()).filter(|l| !l.is_empty()),
         }
@@ -288,6 +301,8 @@ impl Row {
         match &self.kind {
             Kind::Choice { options, selected, .. } => selected.map(|i| options[i].name.clone().into_owned()),
             Kind::Switch { on } => Some(l10n.t(if *on { "switch-on" } else { "switch-off" }).into_owned()),
+            // What its button does, not what it is set to.
+            Kind::Link { .. } if self.look.end == End::Button => None,
             Kind::Link { value, .. } => value.clone(),
             Kind::Stepper { value, .. } => Some(value.clone()),
             _ => None,
@@ -389,13 +404,31 @@ impl Row {
         self
     }
 
+    pub(super) fn end(mut self, end: End) -> Self {
+        self.look.end = end;
+        self
+    }
+
+    pub(super) fn dim(mut self, on: bool) -> Self {
+        self.look.dim = on;
+        self
+    }
+
     pub(super) fn still(mut self) -> Self {
         self.look.still = true;
         self
     }
 
-    pub(super) fn end(mut self, end: End) -> Self {
-        self.look.end = end;
+    /// A low line that only says what something is.
+    pub(super) fn fact(id: RowId, label: impl Into<String>, value: impl Into<String>) -> Self {
+        let mut row = Self::link(id, label).value(value).still().end(End::Nothing);
+        row.look.fact = true;
+        row
+    }
+
+    /// A link whose tile in a panel is black while `on`.
+    pub(super) fn chosen(mut self, on: bool) -> Self {
+        self.look.on = on;
         self
     }
 
@@ -405,14 +438,6 @@ impl Row {
             Kind::Link { sub: Some(sub), .. } => Some(sub),
             _ => self.note.as_deref(),
         }
-    }
-
-    /// Gives longer labels wider segments instead of equal columns.
-    pub(super) fn proportional(mut self) -> Self {
-        if let Kind::Choice { proportional, .. } = &mut self.kind {
-            *proportional = true;
-        }
-        self
     }
 
     /// A link's second line.
@@ -468,9 +493,9 @@ pub(super) enum Fill {
 /// state and builds its rows without side effects, from the `Store` and
 /// that state only. Rows are built again after a settings save or a call
 /// into the page, so state that changes another way (a worker's) must
-/// reach the page through `on_background`. The hooks with defaults are for the few pages that
-/// need them.
-pub(super) trait Page {
+/// reach the page through `on_background`. The hooks with defaults are for
+/// the few pages that need them.
+pub(super) trait Page: Any {
     fn id(&self) -> PageId;
 
     /// The screen's log name; defaults to `self.id().log_name()`.
@@ -517,6 +542,38 @@ pub(super) trait Page {
         None
     }
 
+    /// The button at the end of its title, in place of 🔍 on the five pages.
+    fn page_button(&self) -> Option<Icon> {
+        None
+    }
+
+    fn on_page_button(&mut self, _cx: &mut EventCx) {}
+
+    /// The field being typed in above the keyboard, with the page's rows
+    /// still over it.
+    fn typing(&self) -> Option<&Typing> {
+        None
+    }
+
+    fn typing_mut(&mut self) -> Option<&mut Typing> {
+        None
+    }
+
+    /// What was typed is to be saved. The field stays until the page puts it
+    /// away: a value that can't be saved is typed on.
+    fn on_typed(&mut self, _cx: &mut EventCx) {}
+
+    /// The reader tapped beside the field: it goes, and nothing is saved.
+    fn stop_typing(&mut self) {}
+
+    /// Which part of what fills the frame shows, and of how many: the title's
+    /// page buttons turn them.
+    fn parts(&self) -> (usize, usize) {
+        (0, 1)
+    }
+
+    fn show_part(&mut self, _part: usize, _cx: &mut EventCx) {}
+
     /// `area` is what it fills; `screen` for what covers the bar too.
     fn place_fill(&mut self, _screen: Rect, _area: Rect, _t: &Theme) {}
 
@@ -538,9 +595,9 @@ pub(super) trait Page {
         Some(self.id().title(l10n))
     }
 
-    /// Its panel is wide: 55.9 mm, not 42.3.
-    fn wide_panel(&self) -> bool {
-        false
+    /// How wide its panel is, one of the widths in `panel`.
+    fn panel_mm(&self) -> f32 {
+        super::panel::NARROW_MM
     }
 
     /// A row was changed or tapped. Save through `settings::save`; the next

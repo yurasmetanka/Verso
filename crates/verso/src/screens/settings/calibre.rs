@@ -16,7 +16,6 @@ use crate::i18n::L10n;
 use crate::library::worker::{CoverPause, Worker as LibraryWorker};
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, Store};
-use crate::ui::widgets::ButtonKind;
 
 use super::input_panel::InputPanel;
 use super::model::{End as RowEnd, Page, Row, RowEvent, RowId, Section, row_for};
@@ -188,18 +187,18 @@ impl CalibrePage {
     /// connection does.
     fn top(&self, s: &Settings, l10n: L10n) -> Section {
         let Some(link) = &self.link else {
-            let connect = Row::button("connect", l10n.t("calibre-connect"), ButtonKind::Primary)
-                .keywords(l10n.keywords("calibre-kw-connect"));
+            let connect =
+                Row::button("connect", l10n.t("calibre-connect")).keywords(l10n.keywords("calibre-kw-connect"));
             return Section::new(vec![connect, Row::text("connect_note", l10n.t("calibre-connect-first"))]);
         };
         let typed = !s.calibre.address.trim().is_empty();
         let (heading, note) = message(&link.status, link.slept, typed, l10n);
         let button = if link.has_ended() {
-            Row::button("connect", l10n.t("common-try-again"), ButtonKind::Primary)
+            Row::button("connect", l10n.t("common-try-again"))
         } else {
             let connected = link.status.phase == Phase::Connected;
             let label = if connected { "calibre-disconnect" } else { "common-cancel" };
-            Row::button("disconnect", l10n.t(label), ButtonKind::Primary)
+            Row::button("disconnect", l10n.t(label))
         };
         Section::labelled(heading, vec![Row::text("state", note), button])
     }

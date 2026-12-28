@@ -11,7 +11,7 @@ use crate::platform::wifi::tests::FakeRadio;
 use crate::platform::wifi::{Keeper, Radio as _};
 use crate::screens::Screen as _;
 use crate::screens::settings::SettingsScreen;
-use crate::screens::settings::screen::tests::{draw, env, tap};
+use crate::screens::settings::testing::{draw, env, tap};
 use crate::screens::settings::tests::Bench;
 use crate::ui::theme::Theme;
 

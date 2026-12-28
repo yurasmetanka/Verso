@@ -6,7 +6,6 @@ use crate::i18n::L10n;
 use crate::online::translate::{deepl_tier, parse_deepl_key};
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, TranslateProvider};
-use crate::ui::widgets::ButtonKind;
 
 use super::input_panel::InputPanel;
 use super::model::{Next, Page, Row, RowEvent, RowId, Section};
@@ -81,7 +80,7 @@ impl Page for TranslatePage {
         let l10n = self.env.store.l10n();
         let has_key = s.deepl_api_key.is_some();
         let selected = TranslateProvider::ALL.iter().position(|&p| p == s.translate_provider);
-        let button = |id, label: &str, icon| Row::button(id, l10n.t(label), ButtonKind::Secondary).icon(icon);
+        let button = |id, label: &str, icon| Row::button(id, l10n.t(label)).icon(icon);
         let mut rows = vec![
             Row::choice("provider", l10n.t("translate-provider"), TranslateProvider::ALL.map(name), selected)
                 .search(l10n.t("translate-provider-search"))
@@ -172,7 +171,7 @@ pub(super) fn fit_samples(
 #[cfg(test)]
 mod tests {
     use super::super::frame::SettingsFrame;
-    use super::super::screen::tests::{draw, env, tap, type_text};
+    use super::super::testing::{draw, env, tap, type_text};
     use super::*;
     use crate::geom::Rect;
     use crate::platform::TextInput;

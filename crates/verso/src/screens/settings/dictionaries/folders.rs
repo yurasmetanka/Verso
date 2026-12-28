@@ -22,7 +22,6 @@ use crate::store::{
     MAX_DICTIONARY_FOLDERS, Store, find_dictionary_folder, koreader_dictionary_folder, with_dictionary_folder,
     without_dictionary_folder,
 };
-use crate::ui::widgets::ButtonKind;
 
 use super::shelf::{Item, Shared, Shelf};
 use super::{problem_row, read_problems};
@@ -347,7 +346,7 @@ impl Page for FoldersPage {
                 .iter()
                 .map(|key| Row::link(row_for(FOLDER, key), places.label(key, l10n)).sub(places.status(key, l10n))),
         );
-        let button = |id, name: &str| Row::button(id, l10n.t(name), ButtonKind::Secondary);
+        let button = |id, name: &str| Row::button(id, l10n.t(name));
         rows.push(button("add", "folders-add").search(l10n.t("dict-folders-add-search")));
         if places.preset_offered() {
             rows.push(button("add_koreader", "dict-folders-add-koreader"));
@@ -460,7 +459,7 @@ impl Page for FolderPanel {
     fn sections(&self) -> Vec<Section> {
         let l10n = self.env.store.l10n();
         let places = self.places.borrow();
-        let button = |id, name: &str, icon| Row::button(id, l10n.t(name), ButtonKind::Secondary).icon(icon);
+        let button = |id, name: &str, icon| Row::button(id, l10n.t(name)).icon(icon);
         let mut rows =
             vec![Row::text("status", places.status(&self.key, l10n)), button("details", "dicts-details", Icon::Info)];
         if places.folder(&self.key).is_some() {

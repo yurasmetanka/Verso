@@ -177,7 +177,7 @@ fn typing_rebuilds_rows_once_per_changed_query() {
     let store = Store::at(dir.path().to_owned());
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
-    let mut page = GetMorePage::new(&t, screen, crate::screens::settings::screen::tests::env(&store), true);
+    let mut page = GetMorePage::new(&t, screen, crate::screens::settings::testing::env(&store), true);
     page.place_fill(screen, Rect::new(0, 164, screen.w, 1392), &t);
     page.packs = catalog();
     page.items = arrange(&page.packs, &page.book_languages, &page.query, page.l10n);

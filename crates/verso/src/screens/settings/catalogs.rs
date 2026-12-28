@@ -20,7 +20,6 @@ use crate::i18n::L10n;
 use crate::opds::presets::preset_name;
 use crate::screens::{Action, EventCx};
 use crate::store::{Catalog, MAX_CATALOGS, Store};
-use crate::ui::widgets::ButtonKind;
 
 use super::model::{Next, Page, Row, RowEvent, RowId, Section, row_for, row_key};
 use super::{Env, PageId};
@@ -110,7 +109,7 @@ impl Page for CatalogsPage {
             })
             .collect();
         rows.push(
-            Row::button("add", l10n.t("catalog-add"), ButtonKind::Secondary)
+            Row::button("add", l10n.t("catalog-add"))
                 .enabled(catalogs.len() < MAX_CATALOGS)
                 .keywords(l10n.keywords("catalog-kw-add")),
         );

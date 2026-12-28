@@ -12,7 +12,6 @@ use crate::screens::{Action, EventCx};
 use crate::store::{FolderPreview, GoalKind, ProgressStyle, Settings, Store};
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::ButtonKind;
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
 use super::{Env, PageId, listed, save};
@@ -173,14 +172,10 @@ impl Page for HomePage {
             Row::switch("home_reading_stats", l10n.t("home-today"), s.home_reading_stats)
                 .search(l10n.t("home-today-search"))
                 .keywords(l10n.keywords("home-kw-stats")),
-            Row::button(
-                "daily_goal",
-                l10n.fmt("home-goal-tile", &[("goal", goal.as_str().into())]),
-                ButtonKind::Secondary,
-            )
-            .icon(Icon::Flame)
-            .search(l10n.t("stats-daily-goal-label"))
-            .keywords(l10n.keywords("home-kw-goal")),
+            Row::button("daily_goal", l10n.fmt("home-goal-tile", &[("goal", goal.as_str().into())]))
+                .icon(Icon::Flame)
+                .search(l10n.t("stats-daily-goal-label"))
+                .keywords(l10n.keywords("home-kw-goal")),
         ];
         if self.goal_open {
             let kinds = GoalControl::KINDS.map(|kind| match kind {
@@ -194,7 +189,7 @@ impl Page for HomePage {
             ]);
         }
         rows.push(
-            Row::button("reset_stats", l10n.t("home-reset-stats"), ButtonKind::Secondary)
+            Row::button("reset_stats", l10n.t("home-reset-stats"))
                 .icon(Icon::Trash)
                 .enabled(self.resetting.is_none())
                 .search(l10n.t("library-reset-stats"))
@@ -402,8 +397,8 @@ const PREVIEWS: [FolderPreview; 3] = [FolderPreview::Stack, FolderPreview::Icon,
 
 #[cfg(test)]
 mod tests {
-    use super::super::screen::SettingsPage;
-    use super::super::screen::tests::{draw, env, tap};
+    use super::super::testing::Held;
+    use super::super::testing::{draw, env, tap};
     use super::*;
     use crate::geom::Rect;
     use crate::library::worker::Worker;
@@ -417,8 +412,8 @@ mod tests {
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
         // No store folder (a Kindle, or desktop without one): no row.
-        let mut page = SettingsPage::new(&t, screen, store.clone(), LibraryPage::new(env(&store)));
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env(&store), LibraryPage::new(env(&store)));
+        draw(&mut *page, &t, screen);
         assert!(!page.row_ids().contains(&"store_books"));
         // A store folder: the switch follows the setting, and the note counts
         // what the worker hides.
@@ -428,25 +423,25 @@ mod tests {
         let worker = Worker::stub();
         worker.post_hidden_store_books(2);
         store.install_library_worker(&worker);
-        let note = |page: &SettingsPage<LibraryPage>| {
-            page.page
+        let note = |page: &Held<LibraryPage>| {
+            page.page()
                 .sections()
                 .into_iter()
                 .flat_map(|section| section.rows)
                 .find(|row| row.id == "store_books")
                 .and_then(|row| row.note)
         };
-        let mut page = SettingsPage::new(&t, screen, store.clone(), LibraryPage::new(env(&store)));
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env(&store), LibraryPage::new(env(&store)));
+        draw(&mut *page, &t, screen);
         assert!(page.row_ids().contains(&"store_books"));
         assert_eq!(note(&page).as_deref(), Some("2 DRM-protected books are hidden."));
         // Toggling off saves the setting.
         let switch = page.control("store_books");
-        tap(&mut page, &t, screen, switch);
+        tap(&mut *page, &t, screen, switch);
         assert!(!store.settings().show_store_books);
         // Nothing hidden: the note goes, the switch stays.
         worker.post_hidden_store_books(0);
-        draw(&mut page, &t, screen);
+        draw(&mut *page, &t, screen);
         assert!(page.row_ids().contains(&"store_books"));
         assert_eq!(note(&page), None);
     }
@@ -458,11 +453,11 @@ mod tests {
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
         let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
-        let mut page = SettingsPage::new(&t, screen, store.clone(), LibraryPage::new(env(&store)));
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env(&store), LibraryPage::new(env(&store)));
+        draw(&mut *page, &t, screen);
         assert!(!page.row_ids().contains(&"store_books") && store.settings().store_books_shown());
         let switch = page.control("amazon_books");
-        tap(&mut page, &t, screen, switch);
+        tap(&mut *page, &t, screen, switch);
         assert!(!store.settings().amazon_books && !store.settings().store_books_shown());
     }
 }

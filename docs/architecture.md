@@ -60,8 +60,8 @@ Settings pages are data (`screens/settings/`): sections of rows built from the
 stored settings and the page's state, which search also indexes, so a new
 setting is one row rather than drawing and touch code. `SettingsFrame` holds
 the five tabs and draws a page as a list or, where `PageId` says so, as a panel
-over its tab's page; pages in the old look are a `SettingsPage` on the app
-stack. Open any of them with `PageId::open`. All build their rows again only after a save or a call into the page (a touch on a row, a
+over the page its row is on. Open any of them with `PageId::open`. All build
+their rows again only after a save or a call into the page (a touch on a row, a
 key, a worker's news, a tick), not on every draw.
 
 ### Event loop (`crates/verso/src/main.rs`)

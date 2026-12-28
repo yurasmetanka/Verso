@@ -27,7 +27,6 @@ use crate::store::Store;
 use crate::transfer::{Activity, Device, Failure, Phase, Session, SettingChange, Snapshot, Stop};
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::ButtonKind;
 use verso_update::launcher::{self, EXIT_RESTART};
 
 use super::model::{End, Next, Page, Row, RowEvent, RowId, Section, row_for};
@@ -385,7 +384,7 @@ impl Page for TransferPage {
             } else {
                 "common-try-again"
             };
-            rows.push(Row::button("again", l10n.t(key), ButtonKind::Primary));
+            rows.push(Row::button("again", l10n.t(key)));
         }
         // Saving would undo an edit of settings.json that waits for the restart.
         rows.push(code.enabled(live.stage == Stage::Serving && !store.live_data_edited()));

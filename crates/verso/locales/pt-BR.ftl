@@ -694,16 +694,12 @@ settings-title = Configurações
 settings-search-placeholder = Pesquisar nas configurações
 settings-no-match = Nenhuma configuração encontrada
 settings-save-failed = Não foi possível salvar: { $what }
-settings-summary-about = Modelo, memória, armazenamento e CPU
 settings-page-about = Sobre { $device }
 settings-page-reading = Leitura
 settings-page-library = Biblioteca
-settings-page-updates = Atualizações e transferências
 settings-page-help = Ajuda
 settings-page-advanced = Avançadas
 settings-page-dark-mode = Modo escuro
-settings-page-sleep-screen = Suspensão
-settings-page-sleep-options = Imagens
 settings-page-sleep-picture = Imagem de suspensão
 settings-page-language = Idioma
 settings-page-library-folders = Pastas da biblioteca
@@ -715,12 +711,9 @@ settings-page-page-layout = Layout de pág.
 settings-page-text-files = Texto simples
 settings-page-interface-font = Fonte da interface
 settings-page-sync-server = Servidor
-settings-page-sync-options = Opções de sincronização
 settings-page-catalogs = Catálogos
 settings-page-catalog-folder = Salvar livros em
 settings-short-updates = Atualizações
-settings-short-about = Sobre
-settings-short-sync-options = Opções de sincronização
 settings-kw-display = tela, visualização, orientação
 settings-kw-library = livros, localização, pastas, adicionar pasta
 settings-kw-lookup = consulta, definições, dicionários, traduzir
@@ -728,8 +721,6 @@ settings-kw-wifi = sem fio, rede, transferência, Wi-Fi e transferência
 settings-kw-updates = versão, atualizar, atualizações
 settings-kw-help = apoio, erro, relatório
 settings-kw-dark-mode = noite, inverter, escuro
-settings-kw-sleep-screen = proteção de tela, fundo, capa, suspensão
-settings-kw-sleep-options = proteção de tela, papel de parede, ordem, ajuste, fundo, imagens, aleatório, selecionadas
 settings-kw-sleep-picture = proteção de tela, papel de parede, imagem, fotografia, selecionada, fixa, única
 settings-kw-language = idioma, inglês, russo, português, interface
 settings-kw-translate = deepl, google, traduzir
@@ -746,7 +737,6 @@ settings-kw-text-files = txt, texto simples, readme
 settings-kw-interface-font = fonte, interface, menus, inter, aspecto, idioma
 settings-kw-sync-server = sincronização, bookorbit, koreader, crosspoint, kosync, endereço, sessão, senha, dados, título, metadados
 settings-kw-server-settings = sincronização, bookorbit, koreader, crosspoint, servidor, kosync, posição
-settings-kw-sync-options = sincronização, abrir, despertar, intervalo, wi-fi, bateria, correspondência
 settings-kw-refresh = imagem residual, piscar, atualização, e-ink, atualização completa das páginas dos livros, atualização completa dos menus e da biblioteca
 settings-kw-catalogs = opds, calibre, baixar livros
 settings-kw-catalog-folder = downloads, onde os livros vão
@@ -780,7 +770,6 @@ settings-what-page-numbers = números de página
 settings-what-page-refresh = atualização ao virar a página
 settings-what-screen-refresh = atualização da tela nos menus
 settings-what-progress-bars = barras de progresso
-settings-what-progress-sync = sincronização do progresso de leitura
 settings-what-provider = serviço de tradução
 settings-what-rtl-turns = mudança de página da direita para a esquerda
 settings-what-series-numbers = numeração das séries
@@ -805,36 +794,11 @@ settings-what-update-checks = verificações de atualizações
 
 ## Informações do dispositivo e recursos do sistema
 
-about-note-off = Os valores são coletados ao abrir a página.
-about-note-3s = Os valores são atualizados a cada 3 segundos e incluem os recursos usados nessa atualização.
-about-interval-3s = 3 s
 about-model = Modelo
 about-firmware = Firmware
-about-uptime = Tempo de funcionamento
-about-ram-pair = { $avail } / { $total } MB
-about-ram-pair-est = { $avail } / { $total } MB (estimativa)
-about-ram-free-total = RAM livre / total
-about-verso-ram = RAM utilizada pelo Verso
-about-storage-free-total = Armazenamento livre / total
-about-system-cpu = Utilização da CPU pelo sistema
-about-verso-cpu = Utilização da CPU pelo Verso
 about-load = Carga
 about-mib = { $value } MB
-about-uptime-under-min = < 1 min
-about-uptime-min = { $minutes } min
-about-uptime-hours-min = { $hours } h { $minutes } min
-about-uptime-days-hours = { $days } d { $hours } h
-about-storage-gb = { $free } / { $total } GB
-about-storage-mb = { $free } / { $total } MB
-about-device = Dispositivo
-about-resources = Recursos
-about-auto-refresh = Atualização automática
-about-refresh = Atualizar
-about-refresh-search = Atualizar as informações do sistema
-about-kw-device = modelo, firmware, versão, tempo de funcionamento
-about-kw-resources = memória, ram, armazenamento, cpu, carga
 about-kw-interval = em tempo real, intervalo, frequência
-about-kw-refresh = atualizar, voltar a ler
 
 ## Configurações avançadas
 
@@ -915,14 +879,10 @@ drawer-shown = Visíveis
 drawer-more-tiles = Mais mosaicos
 drawer-always-last = Sempre no fim
 drawer-full = Até 12 mosaicos. Desative primeiro um dos que estão visíveis.
-help-create-report = Criar relatório de problema
 help-creating-report = Criando o relatório…
 help-open-guide = Manual do usuário
-help-open-guide-note = Manual desta versão do Verso, em inglês: instalação, leitura, biblioteca, dicionários e configurações.
 help-kw-guide = manual, guia, instruções
 help-run-setup = Repetir a configuração inicial
-help-run-setup-note = Volte às páginas da configuração inicial: pastas da biblioteca, mudança de página, sua página e KOReader.
-help-create-report-note = Arquivo de texto com a versão, as configurações e o registro recente, para comunicar um erro. Não inclui os títulos dos livros.
 help-kw-setup = primeira utilização, boas-vindas
 help-kw-report = erro, registro, comentários, apoio
 # O manual está em inglês; manter o título original.
@@ -1080,53 +1040,19 @@ text-sample-2 = Dobrou a carta duas vezes, guardou-a entre as páginas e seguiu 
 
 sleep-show-book-cover = Capa do livro
 sleep-show-pictures = Imagens
-sleep-show-cover-while-reading = Capa ao ler
-sleep-order-shuffle = Aleatória
 sleep-order-in-order = Sequencial
-sleep-order-selected = Imagem selecionada
 sleep-fit-fill = Preencher
-sleep-fit-fit = Ajustar
-sleep-bg-transparent = Transparente
 sleep-bg-white = Branco
 sleep-bg-black = Preto
-sleep-cover-note = Mostra a capa do livro que está lendo ou do último que leu. Para usar suas próprias imagens, escolha Imagens.
-sleep-summary-cover-fill = capa preenchendo a tela
-sleep-summary-cover-on-white = fundo branco
-sleep-folder-note = Copie imagens PNG ou JPEG para verso/sleep por USB ou em Transferência por Wi-Fi → Arquivos → Imagens de suspensão.
 sleep-subfolders-note = As imagens nas subpastas de verso/sleep não são utilizadas.
 sleep-show = Mostrar
 sleep-show-search = Conteúdo da tela de suspensão
-sleep-cover-fill = Preencher a tela com a capa
 sleep-cover-fill-search = Capa preenchendo a tela de suspensão
-sleep-cover-background = Fundo da capa
 sleep-cover-background-search = Fundo da capa na tela de suspensão
-sleep-order = Ordem
 sleep-order-search = Ordem das imagens de suspensão
 sleep-picture = Imagem
-sleep-none = Nenhuma
-# $folder contém a mensagem sleep-folder-note.
-sleep-picture-empty = Ainda não há imagens disponíveis. { $folder }
-sleep-fit = Ajuste
 sleep-fit-search = Ajuste da imagem de suspensão
-sleep-background = Fundo
 sleep-background-search = Fundo da imagem de suspensão
-sleep-background-note = O fundo aparece nas áreas transparentes das imagens e nas faixas deixadas pela opção Ajustar. A opção Transparente mostra a tela anterior à suspensão.
-# $folder contém a mensagem sleep-folder-note.
-sleep-pictures-note =
-    { $ready ->
-        [0] Não há imagens disponíveis: será mostrada a capa do livro
-        [one] { $ready } imagem disponível
-       *[other] { $ready } imagens disponíveis
-    }. { $folder }
-sleep-pictures-note-skipped =
-    { $ready ->
-        [0] Não há imagens disponíveis: será mostrada a capa do livro
-        [one] { $ready } imagem disponível
-       *[other] { $ready } imagens disponíveis
-    }, { $skipped ->
-        [one] { $skipped } ignorada
-       *[other] { $skipped } ignoradas
-    }. { $folder }
 sleep-kw-show = proteção de tela, papel de parede, capa, imagens
 sleep-kw-cover-fill = proteção de tela, recortar, ampliar, escala, faixas, ajustar
 sleep-kw-cover-background = proteção de tela, branco, preto, faixas
@@ -1149,11 +1075,7 @@ translate-key-removed = Chave da API do DeepL removida
 translate-kw-provider = deepl, google
 translate-kw-key = token
 translate-kw-transfer = colar, chave
-updates-summary-available = O Verso { $version } está disponível
 updates-button = Atualizar
-updates-card-download = Transferência de { $size }
-updates-card-download-skipped = Transferência de { $size } · Ignorada
-updates-card-download-checked = Transferência de { $size } · Verificação: { $when }
 updates-dev-on = Modo de programador ativado
 updates-dev-off = Modo de programador desativado
 updates-dev-off-restart = Modo de programador desativado. Reinicie { $device } para voltar a permitir a suspensão.
@@ -1163,12 +1085,9 @@ updates-check = Procurar atualizações
 updates-whats-new = Novidades
 updates-auto-off = Desativada. O Verso só procura atualizações quando você solicitar.
 updates-auto-dev = Desativada em instalações de desenvolvimento.
-updates-auto-every = A cada { $hours } horas, ao iniciar ou sair da suspensão, com o Wi-Fi ligado.
 updates-auto-check = Procurar automaticamente
 updates-auto-check-search = Procurar atualizações automaticamente
 updates-go-back = Voltar à versão { $version }
-updates-downloads = Transferências
-updates-installed-version = Instalado: Verso { $version }
 updates-kw-version = informações, compilação
 updates-kw-check = atualizar, nova versão
 updates-kw-whats-new = notas da versão, alterações
@@ -1199,7 +1118,6 @@ ssh-note-no-wifi-connection = Ligado, mas o Wi-Fi ainda não se conectou. Verifi
 ssh-note-no-network = Ligado, mas sem rede. Ligue o Wi-Fi para estabelecer conexão.
 sync-dir-auto = Automático
 sync-dir-manual = Manual
-sync-preset-other = Outro
 sync-ago-just-now = agora mesmo
 sync-ago-minutes =
     { $count ->
@@ -1219,78 +1137,40 @@ sync-note-error = { $error }. Última tentativa: { $when }.
 sync-note-idle = Envia as posições ainda não enviadas e consulta o progresso do livro aberto.
 sync-now = Sincronizar agora
 sync-off-note = Retome a leitura onde ficou em um celular, em um leitor Web ou em outro leitor de livros digitais através de um servidor de sincronização BookOrbit ou KOReader.
-sync-check-server = Consultar o servidor
 sync-send-position = Enviar minha posição
-# Forma abreviada do título da página Opções de sincronização.
-sync-options-row = Opções de sincronização
 sync-kw-sync = sincronização, posição, bookorbit, koreader, crosspoint, servidor
-sync-kw-check = sincronização, automático, manual, receber
 sync-kw-send = sincronização, automático, manual, enviar
 sync-kw-actions = consultar, enviar
-sync-http-warning = A conexão a este servidor não é criptografada: os dados de acesso e as posições de leitura podem ser lidos na rede.
 sync-koreader-note = Servidor público do KOReader. Crie primeiro uma conta no KOReader.
 sync-crosspoint-library-note = Crie primeiro uma conta no aplicativo CrossPoint Sync ou no respectivo site. Por padrão, o aplicativo oculta os livros sem título ou nome de arquivo.
-sync-server-login-missing = { $server } · dados de acesso não configurados
 sync-username = Nome de usuário
 sync-password = Senha
-sync-test-connection = Testar conexão
-sync-server-address-heading = Endereço do servidor
 sync-enter-password = Digite uma senha
 sync-server-search = Servidor de sincronização
 sync-not-set = Não configurado
 sync-address = Endereço
 sync-address-search = Endereço do servidor de sincronização
 sync-login = Nome de usuário e senha
-sync-testing = Testando a conexão…
-sync-test-ok = Conexão estabelecida: o endereço e os dados de acesso funcionam.
 sync-test-unreachable = Não foi possível contatar o servidor.
 sync-test-error = { $error }.
-sync-test-idle = Verifica o endereço e os dados de acesso sem sincronizar.
-sync-connected-toast = Conexão estabelecida
 sync-server-kw-preset = bookorbit, koreader, crosspoint, kosync
 sync-server-kw-address = servidor, url
 sync-server-kw-login = início de sessão, conta, nome de usuário
 sync-server-kw-test = verificar, dados de acesso
 sync-send-details = Enviar dados dos livros
-sync-send-details-note = Envia o título, o autor, o idioma e o nome do arquivo de cada livro juntamente com a posição de leitura, para que o servidor possa identificar o livro.
 sync-server-kw-details = sincronização, metadados, título, autor, nome do arquivo
-sync-opt-minutes =
-    { $count ->
-        [one] { $count } min
-       *[other] { $count } min
-    }
 sync-opt-never = Nunca
 sync-opt-always = Sempre
-sync-opt-open-only = só ao abrir
-sync-opt-wake-only = só ao sair da suspensão
-sync-opt-checks-off = consultas desativadas
-sync-opt-no-reading-send = sem envio durante a leitura
-sync-opt-every-min =
-    { $count ->
-        [one] a cada { $count } min
-       *[other] a cada { $count } min
-    }
-sync-opt-wifi-never = nunca ligar o Wi-Fi
-sync-opt-wifi-always = ligar sempre o Wi-Fi
-sync-opt-default = Padrão
 sync-opt-check-open = Consultar ao abrir um livro
 sync-opt-check-wake = Consultar quando { $device } sair da suspensão
-sync-opt-check-manual-note = Só se aplica quando a consulta do servidor está em modo automático.
-sync-opt-both-checks-off-note = Se desativar ambas as opções, a consulta passa a manual: só é feita ao escolher Sincronizar agora.
 sync-opt-send-reading = Enviar durante a leitura
-sync-opt-send-every-note = Envia a posição quando virar uma página após este intervalo. Ao fechar o livro ou entrar em suspensão, envia sempre.
-sync-opt-send-manual-note = Só se aplica quando o envio da posição está em modo automático.
 sync-opt-turn-wifi = Ligar o Wi-Fi para sincronizar
-sync-opt-wifi-auto-note = Liga o Wi-Fi ao abrir ou fechar um livro ou ao sair da suspensão, se a bateria tiver pelo menos este nível de carga ou estiver carregando. A opção Sincronizar agora liga sempre o Wi-Fi.
 sync-opt-kw-check-open = sincronização, consultar, abrir, livro
 sync-opt-kw-check-wake = sincronização, consultar, despertar, suspensão
 sync-opt-kw-send-every = sincronização, enviar, intervalo, leitura, minutos
 sync-opt-kw-wifi = sincronização, sem fio, bateria
 sync-opt-match = Identificar livros por
-sync-opt-match-contents = Conteúdo do arquivo
-sync-opt-match-filename = Nome do arquivo
 sync-opt-match-note = Use a mesma opção que nos outros dispositivos.
-sync-opt-by-filename = pelo nome do arquivo
 sync-opt-kw-match = sincronização, correspondência, documento, binário, nome do arquivo, calibre
 
 ## Dicionários: gerenciamento, conjuntos e formas das palavras
@@ -1578,11 +1458,7 @@ transfer-setting-translate = Traduzir: { $provider }
 
 downloads-install = Instalar
 downloads-remove = Remover
-downloads-row-installed = Instalado · { $size }
-downloads-row-available = Transferência de { $size }
-downloads-row-update-first = Transferência de { $size } · Atualize primeiro o Verso
 downloads-checking = Procurando transferências…
-downloads-note = Ao instalar ou remover fontes ou formas das palavras, o Verso reinicia. Os livros, as configurações e as posições de leitura são mantidos.
 downloads-empty-title = Ainda não há transferências disponíveis
 downloads-empty-note = As fontes e as formas das palavras opcionais aparecem aqui quando estão disponíveis em uma versão.
 downloads-update-first = Atualize primeiro o Verso
@@ -2285,25 +2161,20 @@ settings-kw-calibre = calibre, dispositivo sem fio, enviar para o dispositivo, c
 settings-kw-calibre-folder = calibre, onde guardar os livros
 about-ip-address = Endereço IP
 about-not-connected = Sem conexão
-about-with-share = { $value } · { $percent }%
 drawer-tile-calibre-note = Livros do Calibre no seu computador
 settings-what-calibre-address = endereço do calibre
 settings-what-calibre-password = senha do calibre
 settings-what-calibre-folder = onde o calibre guarda os livros enviados
-updates-card-from-file = Pronto para instalar a partir de um arquivo no dispositivo { $device }
-updates-card-from-file-blocked = No dispositivo { $device }, aguardando mais arquivos
 updates-refused-older = O arquivo { $name } é para uma versão anterior do Verso.
 updates-refused-not-release = O arquivo { $name } não é um ZIP de uma versão 0.6.0 ou posterior do Verso.
 updates-refused-needs-newer = O arquivo { $name } precisa de uma versão mais recente do Verso.
 updates-refused-not-signed = O arquivo { $name } não tem uma assinatura do Verso e foi ignorado.
 updates-refused-damaged = O arquivo { $name } está danificado.
-sync-http-warning-highlights = A conexão a este servidor não é criptografada: os dados de acesso, as posições de leitura e os destaques podem ser lidos na rede.
 sync-test-bookorbit-login = Nome de usuário ou senha incorretos. Use os dados de acesso de “Configurações → KOReader” no BookOrbit, não os da sua conta BookOrbit.
 sync-readest-note = Sincroniza apenas as posições de leitura de arquivos EPUB. O Readest aplica cada posição na próxima vez que o livro for aberto.
 sync-readest-sign-in = Iniciar sessão com o Readest
 sync-readest-sign-in-again = Iniciar sessão novamente
 sync-readest-account = Sessão iniciada como { $username }
-sync-readest-test-idle = Verifica o acesso à conta sem sincronizar.
 sync-readest-getting-code = Obtendo um código…
 sync-readest-open = Leia o código QR ou abra { $link } e digite este código:
 sync-readest-waiting = Aguardando aprovação…
@@ -2320,7 +2191,6 @@ sync-readest-err-unreadable = Não foi possível ler a resposta do Readest
 sync-readest-err-storage = Não foi possível guardar os dados de acesso ao Readest
 sync-readest-err-key-id = O identificador da chave guardada do Readest não é válido
 sync-send-highlights = Enviar destaques
-sync-send-highlights-note = Envia seus destaques e as notas correspondentes para o servidor. Nenhum dado é recebido de volta, e o servidor pode encaminhá-los aos serviços conectados a ele.
 sync-send-highlights-readest-note = As notas, as cores e as alterações não são transferidas.
 sync-send-highlights-unsupported = O servidor não aceita destaques.
 sync-server-kw-highlights = sincronização, destaques, notas, trechos
@@ -2383,7 +2253,6 @@ calibre-err-format = O Verso não consegue ler este formato de livro.
 calibre-err-write = Não foi possível escrever o arquivo do livro: { $error }
 calibre-err-save-book = Não foi possível guardar o livro: { $error }
 calibre-err-delete = Não foi possível apagar { $name }: { $error }
-downloads-row-from-file = De um arquivo no dispositivo { $device } · { $size }
 module-install-from-file-message = { $about }Instala a partir do arquivo de { $size } no dispositivo { $device }, sem precisar baixar nada. Após a instalação, ocupa { $unpacked }. O Verso reinicia no Início para instalar.
 web-files-locked-system = Somente leitura, mesmo no modo de desenvolvedor: o sistema do dispositivo { $device } precisa que este elemento fique como está.
 web-files-protected = Pode abrir esta pasta e adicionar arquivos a ela, mas não pode renomeá-la, movê-la ou apagá-la: o Verso ou o dispositivo { $device } precisa dela neste local.
