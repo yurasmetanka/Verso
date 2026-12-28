@@ -39,8 +39,8 @@ pub(crate) use scan::{fingerprint_for_test, scan};
 pub(crate) use types::LISTED_STATES;
 use types::{Channel, Shared, SleepCoverRequest, SyncState};
 pub use types::{
-    DeleteOperation, DeleteRequest, DeleteResult, MarkFinishedRequest, MarkFinishedResult, Snapshot, Status,
-    WarmRequest, WarmResult, WarmTile,
+    DeleteOperation, DeleteRequest, DeleteResult, MarkFinishedRequest, MarkFinishedResult, SleepPreview, Snapshot,
+    Status, WarmRequest, WarmResult, WarmTile,
 };
 
 const REPAIR_LIMIT: usize = 32;
@@ -485,6 +485,24 @@ impl Worker {
     fn request_sleep_cover(&self, request: SleepCoverRequest) {
         self.state().sleep_cover_request = Some(request);
         self.inner.shared.wake.notify_all();
+    }
+    /// Asks for the last-read book's whole cover within `width` × `height`, for
+    /// a panel that shows it. The UI is woken when `sleep_preview` has it.
+    pub fn prepare_sleep_preview(&self, width: u32, height: u32) {
+        self.state().sleep_preview_request = Some((width, height));
+        self.inner.shared.wake.notify_all();
+    }
+    pub fn sleep_preview(&self) -> Option<Arc<SleepPreview>> {
+        self.state().sleep_preview.clone()
+    }
+    /// The panel closed: the preview goes, made or not.
+    pub fn drop_sleep_preview(&self) {
+        let mut state = self.state();
+        (state.sleep_preview_request, state.sleep_preview) = (None, None);
+    }
+    #[cfg(test)]
+    pub fn set_sleep_preview(&self, preview: SleepPreview) {
+        self.state().sleep_preview = Some(Arc::new(preview));
     }
     /// The ready sleep pictures and the skipped count, from the latest pass:
     /// none before the first.

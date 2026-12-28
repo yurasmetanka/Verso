@@ -404,6 +404,7 @@ fn run() -> Result<i32> {
     let store = store
         .with_color(info.color)
         .with_panel(orientation.screen_size(info.width, info.height))
+        .with_panel_dpi(info.dpi as f32)
         .with_model_name(model.name.clone())
         .with_page_buttons(model.page_buttons)
         .with_frame_tap(model.frame_tap)

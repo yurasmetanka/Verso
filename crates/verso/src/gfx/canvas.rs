@@ -366,7 +366,6 @@ impl Canvas {
     }
 
     /// The gray pixels of a `Gray8` canvas.
-    #[cfg(test)]
     pub fn gray_data(&self) -> &[u8] {
         match &self.pixels {
             Pixels::Gray(p) => p,

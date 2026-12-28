@@ -66,12 +66,16 @@ impl Background {
                 self.sleep_cover(request);
                 continue;
             }
+            if let Some(size) = self.channel.sleep_preview_request() {
+                self.sleep_preview(size);
+                continue;
+            }
             let (retry, rescans, scan, home, hero, run_covers, run_pending_covers, repairs, run_sleep) = {
                 let mut state = self.channel.lock();
                 while !state.stop
                     && state.mark_finished_requests.is_empty()
                     && state.delete_requests.is_empty()
-                    && state.sleep_cover_request.is_none()
+                    && !state.sleep_cover_wanted()
                     && !state.requested
                     && !state.home_requested
                     && state.changes.is_empty()
@@ -458,37 +462,48 @@ impl Background {
     /// Renders one open or last-read book's sleep cover. Unlike the ordinary
     /// cover pass, this bounded one-shot runs while a reader pauses the library.
     fn sleep_cover(&self, request: SleepCoverRequest) {
-        let book = match request {
-            SleepCoverRequest::Book(book) => Some(*book),
+        // A book opened just now will have a place to tell of.
+        let (book, started) = match request {
+            SleepCoverRequest::Book(book) => (*book, true),
             SleepCoverRequest::LastRead => {
                 // A fit change over an opening reader can arrive before its
                 // first position save reaches Home. Prefer its staged book.
                 let opening = self.channel.lock().paused.then(|| self.store.selected_home_book()).flatten();
-                opening.or_else(|| {
-                    self.store
-                        .home_summary()
-                        .and_then(|summary| {
-                            summary
-                                .books
-                                .into_iter()
-                                .filter(|entry| entry.book.available && entry.status.last_opened > 0)
-                                .max_by_key(|entry| entry.status.last_opened)
-                        })
-                        .map(|entry| entry.book)
-                })
+                match opening {
+                    Some(book) => (book, true),
+                    None => match self.store.last_read() {
+                        Some(entry) => (entry.book, entry.status.is_started()),
+                        None => return,
+                    },
+                }
             }
         };
-        let Some(book) = book else { return };
         let (width, height) = self.store.panel();
         if width == 0 || height == 0 {
             return;
         }
         let settings = self.store.settings();
-        let fill = settings.sleep_cover_fit == crate::store::SleepFit::Fill;
-        let background = settings.sleep_cover_background;
-        if let Err(e) = covers::prepare_sleep(&book, &self.store, width, height, fill, background) {
+        let frame = covers::SleepFrame {
+            width,
+            height,
+            fill: settings.sleep_cover_fit == crate::store::SleepFit::Fill,
+            background: settings.sleep_cover_background,
+            // A book nothing is known of has no line, and its cover all the
+            // screen.
+            strip: if started { covers::sleep_strip(&settings, self.store.panel_dpi()) } else { 0 },
+        };
+        if let Err(e) = covers::prepare_sleep(&book, &self.store, frame) {
             log::debug!("preparing sleep cover for {}: {e:#}", book.path.display());
         }
+    }
+
+    /// The last-read book's cover for the panel of the line under it.
+    fn sleep_preview(&self, (width, height): (u32, u32)) {
+        let preview = self.store.last_read().map(|entry| {
+            let cover = covers::sleep_preview(&entry.book, width, height, self.store.color_mode());
+            SleepPreview { id: entry.book.id, cover: cover.map_err(|e| log::debug!("no cover to preview: {e:#}")).ok() }
+        });
+        self.channel.sleep_preview(preview);
     }
 
     /// Prepares new sleep pictures and publishes the ready list, also during

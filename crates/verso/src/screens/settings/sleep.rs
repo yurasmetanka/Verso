@@ -1,10 +1,10 @@
 //! What a sleeping Kindle shows, set on the Screen tab under "When it sleeps":
-//! the rows Show, Cover and Pictures, each with its panel. Show picks the
-//! book's cover, the pictures of the sleep folder, or the cover while a book is
-//! open; Cover and Pictures say how each looks. A row is gray while nothing it
-//! sets can show; Pictures opens even then, as its panel says how many
-//! pictures there are and where to put more. "Always the same one" opens the
-//! pictures to choose from (`grid`).
+//! the rows Show, Cover, Line under the cover (`line`) and Pictures, each with
+//! its panel. Show picks the book's cover, the pictures of the sleep folder, or
+//! the cover while a book is open; Cover and Pictures say how each looks. A row
+//! is gray while nothing it sets can show; Pictures opens even then, as its
+//! panel says how many pictures there are and where to put more. "Always the
+//! same one" opens the pictures to choose from (`grid`).
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -19,7 +19,9 @@ use super::panel::SLEEP_MM;
 use super::{Env, PageId, listed, save};
 
 mod grid;
+mod line;
 pub(super) use grid::SleepPicturePage;
+pub(super) use line::{SleepLinePage, line_summary};
 
 const SHOWS: [(SleepShow, &str); 3] = [
     (SleepShow::BookCover, "sleep-show-book-cover"),
@@ -105,6 +107,7 @@ pub(super) fn section(store: &Store) -> Section {
         vec![
             PageId::SleepShow.link("sleep_show", store),
             PageId::SleepCover.link("sleep_cover", store).enabled(shows_cover(&s, &ready_pictures(store))),
+            PageId::SleepLine.link("sleep_line", store).enabled(shows_cover(&s, &ready_pictures(store))),
             PageId::SleepPictures.link("sleep_pictures", store).dim(!shows_pictures(&s)),
         ],
     )

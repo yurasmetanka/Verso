@@ -802,3 +802,19 @@ fn the_contents_panel_leaves_an_entry_out_and_counts_it_in_again_except_in_pdfs(
     drop(r);
     remove_store(name);
 }
+
+/// Sleep tells of the page on the screen, not of the last one saved.
+#[test]
+fn the_status_for_sleep_is_the_page_shown() {
+    let name = "status-now";
+    remove_store(name);
+    let mut r = open_reader(name, with_bars(false, true));
+    test_cx(&Theme::for_dpi(300), |cx| r.receive(Reply::TextMap { generation: 1, map: notes_text_map() }, cx));
+    assert!(!r.status_now().is_started(), "nothing shown, nothing saved");
+    for (number, progress) in [(4, 4_000), (6, 6_000)] {
+        r.shown = Some(page_at(number, progress, Some(u64::from(progress))));
+        let status = r.status_now();
+        let pages = status.reading_info.as_deref().and_then(|info| info.pages());
+        assert_eq!((status.has_position, status.progress, pages.is_some()), (true, progress, true));
+    }
+}

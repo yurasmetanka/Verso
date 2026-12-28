@@ -38,11 +38,8 @@ impl Screen for BookScreen {
     }
     fn sleep_art(&mut self, width: u32, height: u32) -> Option<SleepArt> {
         self.cover.then(|| {
-            SleepArt::Cover(crate::library::covers::CoverImage::Gray(image::GrayImage::from_pixel(
-                width,
-                height,
-                image::Luma([119]),
-            )))
+            let cover = image::GrayImage::from_pixel(width, height, image::Luma([119]));
+            SleepArt::Cover(crate::library::covers::CoverImage::Gray(cover), None)
         })
     }
 }
