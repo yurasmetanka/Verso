@@ -421,6 +421,13 @@ fn the_way_back_names_the_page_where_the_search_began() {
     let back = |c: Command| matches!(c, Command::Position { position, .. } if position.0 == "page-94");
     assert!(commands.try_iter().any(back), "to where it began, not to the last result");
     assert!(r.search.origin.is_none() && r.search_bar.is_none());
+    // It is at the edge where the hand is, wherever a panel last opened.
+    assert!(button.right() > 580, "{button:?}");
+    r.settings.tap_zones = crate::store::TapZones::Mirrored;
+    r.menu_side = Some(Side::Right);
+    test_cx(&theme, |cx| r.open_search(None, cx));
+    let left = view(&r).shell().button(Place::Page).expect("the way back");
+    assert!(left.x < 20, "{left:?}");
     // Page numbers of an earlier layout say nothing.
     test_cx(&theme, |cx| r.open_hit(1, true, cx));
     r.cache.generation += 1;
@@ -482,6 +489,23 @@ fn swipes_on_the_bar_change_its_size_and_never_open_quick_settings() {
     assert!(shows(&mut r, &under));
     test_cx(&theme, |cx| r.on_bar(BarEvent::Next, cx));
     assert!(shows(&mut r, &above), "it keeps its size");
+    // One whose place never came doesn't make a later one small.
+    test_cx(&theme, |cx| {
+        r.open_hit(1, true, cx);
+        r.on_bar(BarEvent::Next, cx);
+    });
+    assert!(!shows(&mut r, &under));
+
+    // Small, it leaves holds to the text under its areas.
+    r.search_bar.as_mut().unwrap().set_folded(true);
+    draw_reader(&mut r, &theme);
+    let bar = r.search_bar.as_mut().unwrap();
+    for area in bar.folded_touch() {
+        let p = area.center();
+        assert!(bar.on_gesture(&Gesture::Down(p)).0);
+        assert!(!bar.on_gesture(&Gesture::LongPress(p)).0 && !bar.on_gesture(&Gesture::End(p)).0);
+        assert!(bar.folded());
+    }
     remove_store("search-swipes");
 }
 
@@ -491,7 +515,7 @@ fn swipes_on_the_bar_change_its_size_and_never_open_quick_settings() {
 fn more_results_leave_the_ones_on_the_page_where_they_are() {
     let theme = Theme::for_dpi(150);
     let (mut r, _commands) = searching("search-more", 12);
-    let shown = |r: &Reader| (0..500).filter_map(|i| Some((i, view(r).result(i)?))).collect::<Vec<_>>();
+    let shown = |r: &Reader| (0..500).filter_map(|i| Some((i, view(r).result(&r.search, i)?))).collect::<Vec<_>>();
     test_cx(&theme, |cx| r.open_search(None, cx));
     draw_reader(&mut r, &theme);
     let (first, pages) = (shown(&r), view(&r).shell().header.pages);
@@ -509,6 +533,18 @@ fn more_results_leave_the_ones_on_the_page_where_they_are() {
     draw_reader(&mut r, &theme);
     let again = shown(&r);
     assert!(again.iter().any(|&(i, _)| i == 300), "{again:?}");
+    // Searched again after a new layout, the list waits for them.
+    let all = std::mem::take(&mut r.search.hits);
+    for count in [0, 100, 300] {
+        r.search.hits = all[..count].to_vec();
+        draw_reader(&mut r, &theme);
+        assert_eq!((shown(&r).len(), view(&r).shell().header.pages), (0, 1), "{count} of them");
+        tap_at(&mut r, &theme, again[1].1.center());
+        assert!(matches!(r.overlay, Overlay::Search(_)), "nothing to open");
+    }
+    r.search.hits = all;
+    draw_reader(&mut r, &theme);
+    assert_eq!(shown(&r), again);
     // A tap opens the one under it.
     let (index, at) = again[1];
     tap_at(&mut r, &theme, at.center());

@@ -6,7 +6,6 @@
 //! does. As in the library, a tap on nothing puts the keyboard away.
 
 use super::Session;
-use super::results::Results;
 use crate::document::{PageNumbering, SearchStatus, TocEntry};
 use crate::geom::Rect;
 use crate::gfx::Icon;
@@ -56,7 +55,6 @@ pub(in crate::screens::reader) struct SearchView {
     field: SearchField,
     keyboard: Keyboard,
     before: SearchedBefore,
-    results: Results,
     /// The earlier search held, and its panel.
     held: Option<(String, ActionPanel<Forget>)>,
     press: Press,
@@ -70,6 +68,7 @@ impl SearchView {
     /// `typing`: with the keyboard open.
     pub fn new(t: &Theme, open: Open<'_>, session: &mut Session, typing: bool) -> Self {
         let l10n = open.l10n;
+        session.results.set_rtl(open.rtl);
         let shell =
             Shell::new(t, open.screen, l10n.t("search-page-title"), Place::Search, open.setup, l10n).with_strip(t);
         let mut field = SearchField::new(l10n.t("search-placeholder"));
@@ -80,7 +79,6 @@ impl SearchView {
             field,
             keyboard: Keyboard::new(open.store),
             before: SearchedBefore::default(),
-            results: Results::new(open.rtl),
             held: None,
             press: Press::default(),
             pressed: None,
@@ -210,7 +208,7 @@ impl SearchView {
     }
     /// From now on the list keeps to the page it is on.
     fn turned(&self, session: &mut Session) {
-        if let Some(first) = self.results.first(self.shell.header.page) {
+        if let Some(first) = session.results.first(self.shell.header.page) {
             session.list_top = first;
         }
     }
@@ -255,7 +253,7 @@ impl SearchView {
             self.field.set(&words);
             return self.submit(t);
         }
-        if let Some(index) = self.touch_results(g) {
+        if let Some(index) = self.touch_results(g, session) {
             return Some(SearchEvent::Open(index));
         }
         if self.typing() && matches!(g, Gesture::Tap(_)) {
@@ -265,13 +263,14 @@ impl SearchView {
         None
     }
 
-    fn touch_results(&mut self, g: &Gesture) -> Option<usize> {
+    fn touch_results(&mut self, g: &Gesture, session: &Session) -> Option<usize> {
         let page = self.shell.header.page;
         if let Gesture::Down(p) = *g {
-            self.pressed = if self.asks_nothing() { None } else { self.results.at(page, p) };
+            let hidden = self.asks_nothing() || session.catching_up();
+            self.pressed = if hidden { None } else { session.results.at(page, p) };
         }
         let index = self.pressed?;
-        let event = self.press.on_gesture(g, self.results.rect(page, index).unwrap_or_default());
+        let event = self.press.on_gesture(g, session.results.rect(page, index).unwrap_or_default());
         if !self.press.is_down() {
             self.pressed = None;
         }
@@ -318,23 +317,24 @@ impl SearchView {
         None
     }
 
-    /// `way_back` names the page the bar's first button goes to; `numbers` is
-    /// None while the book's pages are about to change.
+    /// `way_back` names the page the way back goes to; `numbers` is None while
+    /// the book's pages are about to change.
     pub fn draw(
         &mut self,
         cx: &mut DrawCx,
-        session: &Session,
+        session: &mut Session,
         toc: &Arc<[TocEntry]>,
         way_back: Option<&str>,
         numbers: Option<PageNumbering<'_>>,
     ) {
         let t = cx.theme;
         let asks_nothing = self.asks_nothing();
-        self.results.sync(session, toc, self.shell.list(t), cx.text, t);
+        let mut results = std::mem::take(&mut session.results);
+        results.sync(session, toc, self.shell.list(t), cx.text, t);
         let header = &mut self.shell.header;
-        (header.pages, header.page) = match asks_nothing {
+        (header.pages, header.page) = match asks_nothing || session.catching_up() {
             true => (1, 0),
-            false => (self.results.pages(), self.results.page_of(session.list_top)),
+            false => (results.pages(), results.page_of(session.list_top)),
         };
         let page = header.page;
         self.shell.draw(cx, way_back);
@@ -342,15 +342,18 @@ impl SearchView {
         let area = self.shell.list(t).inset_xy(t.sizes.margin_page, 0);
         if asks_nothing {
             self.before.draw(cx);
-        } else if !self.results.is_empty() {
+        } else if session.catching_up() {
+            // Only the field says how far it is.
+        } else if !results.is_empty() {
             let pressed = self.pressed.filter(|_| self.press.is_down());
-            self.results.draw(cx, session, page, pressed, numbers);
+            results.draw(cx, session, page, pressed, numbers);
         } else if shown && let Some(error) = &session.error {
             draw_nothing(cx, area, &cx.l10n.t("search-failed"), error);
         } else if shown && session.status == Some(SearchStatus::Finished) {
             let (title, line) = (cx.l10n.t("library-search-nothing"), cx.l10n.t("search-nothing-line"));
             draw_nothing(cx, area, &title, &line);
         }
+        session.results = results;
         let typing = self.typing();
         if typing {
             self.keyboard.draw(cx);
@@ -372,8 +375,8 @@ impl SearchView {
     }
     /// Where a result is, when it is on the page.
     #[cfg(test)]
-    pub fn result(&self, index: usize) -> Option<Rect> {
-        self.results.rect(self.shell.header.page, index)
+    pub fn result(&self, session: &Session, index: usize) -> Option<Rect> {
+        (!session.catching_up()).then(|| session.results.rect(self.shell.header.page, index))?
     }
     /// Where the panel of a held search has its Remove and Remove all.
     #[cfg(test)]

@@ -189,7 +189,7 @@ impl Screen for Reader {
             Overlay::Search(view) => {
                 let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
                 let numbers = (!self.search.stale(self.cache.generation)).then_some(numbering);
-                view.draw(cx, &self.search, &self.toc, way_back.as_deref(), numbers);
+                view.draw(cx, &mut self.search, &self.toc, way_back.as_deref(), numbers);
             }
             Overlay::Highlights(view) => {
                 let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());

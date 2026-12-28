@@ -1,7 +1,7 @@
 //! What Contents, Notes and Search of an open book share: the status bar, the
-//! page's title and page buttons, and the book's bottom bar, whose first button
-//! is the way back to the page being read. Each page draws its rows between them and
-//! has at most one side panel up from the bar (`touch_panel`).
+//! page's title and page buttons, and the book's bottom bar, whose button at the
+//! hand's edge is the way back to the page being read. Each page draws its rows
+//! between them and has at most one side panel up from the bar (`touch_panel`).
 //!
 //! `Shell` works out what a touch on any of these means; the reader acts on it
 //! and remembers the side panels were last on (`Reader::menu_side`).
@@ -49,9 +49,10 @@ pub struct Setup {
 }
 
 /// The bar's buttons for a book: only what it has. `contents` is true while
-/// the book has a table of contents or may still turn out to.
-pub fn places(kind: BookKind, contents: bool) -> Vec<Place> {
-    let mut places = vec![Place::Page];
+/// the book has a table of contents or may still turn out to. The way back is
+/// at the edge where `hand` is.
+pub fn places(kind: BookKind, contents: bool, hand: Side) -> Vec<Place> {
+    let mut places = Vec::new();
     if contents {
         places.push(Place::Contents);
     }
@@ -60,6 +61,8 @@ pub fn places(kind: BookKind, contents: bool) -> Vec<Place> {
     if kind == BookKind::Text {
         places.push(Place::Search);
     }
+    let edge = if hand == Side::Left { 0 } else { places.len() };
+    places.insert(edge, Place::Page);
     places
 }
 
@@ -222,7 +225,14 @@ impl Shell {
     /// The place named `label` ("107") is the way back; None while the page
     /// isn't known.
     fn name_page(&mut self, label: Option<&str>) {
-        self.bar.buttons[0].labels = back_labels(label, self.l10n);
+        let labels = back_labels(label, self.l10n);
+        if let Some(button) = self.back_button() {
+            button.labels = labels;
+        }
+    }
+    fn back_button(&mut self) -> Option<&mut NavButton> {
+        let at = self.setup.places.iter().position(|&place| place == Place::Page)?;
+        self.bar.buttons.get_mut(at)
     }
 
     /// The page's ground and its bars. Its rows go over this, then its panel.
@@ -332,7 +342,7 @@ impl Shell {
         use crate::ui::widgets::tile::stacked_style;
         let room = self.bar.label_width(t);
         self.name_page(None);
-        let back = std::mem::take(&mut self.bar.buttons[0].labels);
+        let back = self.back_button().map(|button| std::mem::take(&mut button.labels)).unwrap_or_default();
         self.name_page(Some("[1888]"));
         let named = self.bar.buttons.iter().map(|b| &b.labels);
         let needed = |labels: &Vec<String>| {
@@ -373,13 +383,17 @@ mod tests {
     fn the_bar_has_only_what_the_book_has() {
         use Place::*;
         for (kind, contents, expected) in [
-            (BookKind::Text, true, vec![Page, Contents, Notes, Search]),
-            (BookKind::Text, false, vec![Page, Notes, Search]),
-            (BookKind::Pdf, true, vec![Page, Contents, Notes]),
-            (BookKind::Pdf, false, vec![Page, Notes]),
-            (BookKind::Comic, false, vec![Page, Notes]),
+            (BookKind::Text, true, vec![Contents, Notes, Search]),
+            (BookKind::Text, false, vec![Notes, Search]),
+            (BookKind::Pdf, true, vec![Contents, Notes]),
+            (BookKind::Pdf, false, vec![Notes]),
+            (BookKind::Comic, false, vec![Notes]),
         ] {
-            assert_eq!(places(kind, contents), expected, "{kind:?} {contents}");
+            // The way back is where the hand is.
+            let right = [expected.clone(), vec![Page]].concat();
+            assert_eq!(places(kind, contents, Side::Right), right, "{kind:?} {contents}");
+            let left = [vec![Page], expected].concat();
+            assert_eq!(places(kind, contents, Side::Left), left, "{kind:?} {contents}");
         }
     }
 }

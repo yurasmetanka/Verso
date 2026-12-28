@@ -634,7 +634,7 @@ pub fn fit_samples(
         mode: crate::page_layout::PageNumbers::Screen,
         hidden: crate::reader::hidden::Hidden::none(),
     };
-    let places = places(BookKind::Text, true);
+    let places = places(BookKind::Text, true, Side::Right);
     let setup = Setup { places, twelve_hours: false, hand: Side::Right, side: Side::Right, now };
     let book = Book {
         toc: toc.into(),
@@ -687,7 +687,7 @@ mod tests {
     fn open(toc: &[TocEntry], current: usize, hide_notes: Option<bool>) -> Contents {
         let now = Instant::now();
         let setup = Setup {
-            places: places(BookKind::Text, true),
+            places: places(BookKind::Text, true, Side::Right),
             twelve_hours: false,
             hand: Side::Right,
             side: Side::Right,

@@ -838,9 +838,10 @@ impl Reader {
         self.overlay = Overlay::None;
         let l10n = self.store.l10n();
         self.annotations.l10n = l10n;
+        let hand = self.hand();
         if let Some(bar) = &mut self.search_bar {
             let folded = bar.folded();
-            *bar = SearchBar::new(t, self.screen, l10n);
+            *bar = SearchBar::new(t, self.screen, hand, l10n);
             bar.set_folded(folded);
         }
         if let Some(bar) = &mut self.extension {
@@ -851,7 +852,7 @@ impl Reader {
     /// hit opened from search does.
     #[cfg(test)]
     pub(crate) fn show_search_bar(&mut self, t: &Theme) {
-        self.search_bar = Some(SearchBar::new(t, self.screen, self.store.l10n()));
+        self.search_bar = Some(SearchBar::new(t, self.screen, self.hand(), self.store.l10n()));
     }
     /// The language of the notes' messages, and the search bar's Results
     /// label when the bar is up.
@@ -883,7 +884,7 @@ pub(super) fn fit_samples(
 ) -> Vec<crate::ui::fit::Parts> {
     let mut samples = end::fit_samples(t, screen, l10n);
     samples.extend(offer::fit_samples(t, screen, l10n));
-    samples.extend(SearchBar::new(t, screen, l10n).fit_samples(t, text, l10n));
+    samples.extend(SearchBar::new(t, screen, Side::Right, l10n).fit_samples(t, text, l10n));
     samples.extend(layout::fit_samples(t, screen, text, l10n));
     samples.extend(panels::fit_samples(t, screen, text, l10n));
     samples.extend(annotations::fit_samples(t, screen, text, l10n));

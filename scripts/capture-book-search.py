@@ -60,6 +60,7 @@ def thousands():
 
 NOVEL, TIDES = novel(), thousands()
 sim.books(BOOKS, 'rtl.epub', 'search.epub', 'text.pdf')
+LEFT = {'tap_zones': 'mirrored'}
 BARS_OFF = {'page_layout': {'bottom': {'on': False}, 'progress': 'off'}}
 
 
@@ -69,9 +70,9 @@ def scene(name, steps, book=NOVEL, screen=PW5, device='pw5', settings=None):
     sim.run(OUT / f'{name}.png', ['--book', book, *steps], state, BOOKS, device=device, quiet=False)
 
 
-def find(words, screen=PW5, kind='text', at=2):
+def find(words, screen=PW5, kind='text', at=2, side='right'):
     """Turns to page `at` + 1 and searches there."""
-    menu = [*screen.tap(screen.w / 2, screen.h / 2), *screen.menu_tile('search', kind)]
+    menu = [*screen.tap(screen.w / 2, screen.h / 2), *screen.menu_tile('search', kind, side)]
     return [*['--key', 'next'] * at, *menu, '--text', words, '--edit', 'submit']
 
 
@@ -82,6 +83,8 @@ def first(screen=PW5):
 
 results = find('marlowe')
 opened = [*results, *first()]
+left = find('marlowe', side='left')
+left_opened = [*left, *first()]
 small = [*opened, *PW5.search_bar('line')]
 empty = PW5.search_field(end=True)
 
@@ -121,6 +124,15 @@ SCENES = {
     'bigger-text-results': dict(steps=[*bigger, *PW5.search_bar('results')]),
     'passage': dict(steps=select),
     'passage-search': dict(steps=passage),
+    # For the left hand, and Contents and Notes, which have the same bar.
+    'left-results': dict(steps=left, settings=LEFT),
+    'left-bar': dict(steps=left_opened, settings=LEFT),
+    'left-bar-small': dict(steps=[*left_opened, *PW5.search_bar('line')], settings=LEFT),
+    'contents': dict(steps=[*results, *PW5.book_bar(0)]),
+    'notes': dict(steps=[*results, *PW5.book_bar(1)]),
+    'left-contents': dict(steps=[*left, *PW5.book_bar(1)], settings=LEFT),
+    'left-notes': dict(steps=[*left, *PW5.book_bar(2)], settings=LEFT),
+    'returned-from-results': dict(steps=[*opened, *PW5.search_bar('results'), *PW5.book_bar(3)]),
     # One, too many, none, a long word.
     'one-result': dict(steps=find('gull')),
     'one-result-bar': dict(steps=[*find('gull'), *first()]),

@@ -42,7 +42,7 @@ impl Page {
     ) -> Self {
         let t = Theme::for_dpi(dpi);
         let now = Instant::now();
-        let places = crate::screens::book_page::places(BookKind::Text, true);
+        let places = crate::screens::book_page::places(BookKind::Text, true, Side::Right);
         let setup = Setup { places, twelve_hours: false, hand: Side::Right, side: Side::Right, now };
         let store = crate::store::Store::at(std::env::temp_dir().join("verso-no-store"));
         let open = ViewSetup {

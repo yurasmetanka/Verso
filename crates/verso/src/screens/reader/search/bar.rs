@@ -1,6 +1,6 @@
 //! The bar on the page while going through the results. Large, it has the way
 //! back to where the search began, the list, staying here, and the results
-//! before and after. A line at its top shows it can be pulled down: small, it
+//! before and after, which are on the hand's side. A line at its top shows it can be pulled down: small, it
 //! stands in the place of the page's own bottom bar and never covers text. With
 //! that bar off only the line is left, on the edge of the screen.
 //!
@@ -17,6 +17,7 @@ use crate::screens::book_page::back_labels;
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::first_fitting;
 use crate::ui::widgets::{NavButton, Tile};
 
@@ -85,7 +86,8 @@ pub(in crate::screens::reader) struct SearchBar {
 }
 
 impl SearchBar {
-    pub fn new(t: &Theme, screen: Rect, l10n: L10n) -> Self {
+    /// `hand`: the arrows are used most, so they are under its thumb.
+    pub fn new(t: &Theme, screen: Rect, hand: Side, l10n: L10n) -> Self {
         let s = &t.sizes;
         let (top, bottom) = (t.mm(TOP_MM), t.mm(BOTTOM_MM));
         let rect = screen.split_bottom(top + s.nav_h + bottom).0;
@@ -94,9 +96,14 @@ impl SearchBar {
         let full = 3 * t.mm(BUTTON_W_MM) + 2 * t.mm(ARROW_W_MM);
         let room = (row.w - 5 * s.gap - t.mm(COUNTER_W_MM)).min(full);
         let (button_w, arrow_w) = (t.mm(BUTTON_W_MM) * room / full, t.mm(ARROW_W_MM) * room / full);
+        let (buttons_w, arrows_w) = (3 * button_w + 2 * s.gap, 2 * arrow_w + s.gap);
+        let (buttons_x, arrows_x) = match hand {
+            Side::Right => (row.x, row.right() - arrows_w),
+            Side::Left => (row.right() - buttons_w, row.x),
+        };
         let button = |i: i32, icon, labels| {
             let mut button = NavButton::new(icon, labels);
-            button.place(Rect { x: row.x + i * (button_w + s.gap), w: button_w, ..row });
+            button.place(Rect { x: buttons_x + i * (button_w + s.gap), w: button_w, ..row });
             button
         };
         let buttons = [
@@ -105,10 +112,13 @@ impl SearchBar {
             button(2, Icon::Check, vec![l10n.t("search-stay").into_owned()]),
         ];
         let mut arrows = [Tile::icon(Icon::ChevronLeft), Tile::icon(Icon::ChevronRight)];
-        arrows[0].place(Rect { x: row.right() - 2 * arrow_w - s.gap, w: arrow_w, ..row });
-        arrows[1].place(Rect { x: row.right() - arrow_w, w: arrow_w, ..row });
-        let left = buttons[2].rect().right() + s.gap;
-        let counter = Rect { x: left, w: arrows[0].rect().x - s.gap - left, ..row };
+        arrows[0].place(Rect { x: arrows_x, w: arrow_w, ..row });
+        arrows[1].place(Rect { x: arrows_x + arrow_w + s.gap, w: arrow_w, ..row });
+        let between = match hand {
+            Side::Right => buttons_x + buttons_w,
+            Side::Left => arrows_x + arrows_w,
+        } + s.gap;
+        let counter = Rect { x: between, w: row.w - buttons_w - arrows_w - 2 * s.gap, ..row };
         let line = line_at(rect, t.mm(LINE_TOP_MM), t);
         let line_touch = Rect::new(line.center().x - t.target, rect.y + top - t.target, 2 * t.target, t.target);
         Self {
@@ -140,6 +150,11 @@ impl SearchBar {
     /// Large, for a result opened from the list.
     pub fn open(&mut self) {
         (self.folded, self.opened) = (false, true);
+    }
+
+    /// From one result to the next: it keeps its size.
+    pub fn step(&mut self) {
+        self.opened = false;
     }
 
     /// Where the word of the result opened is on the page. The bar that would
@@ -184,6 +199,13 @@ impl SearchBar {
             };
         }
         if !self.owns {
+            return (false, None);
+        }
+        if self.folded && matches!(g, Gesture::LongPress(_)) {
+            // A hold is the page's: the small bar's areas are over its last
+            // line of text and its own bottom bar.
+            self.parts.iter_mut().for_each(|(.., press)| *press = Press::default());
+            self.owns = false;
             return (false, None);
         }
         if g.ends_touch() {

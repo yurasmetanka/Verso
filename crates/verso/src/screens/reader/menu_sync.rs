@@ -90,7 +90,7 @@ impl Reader {
         let kind = self.kind();
         // Until the table is there, a book of text or a PDF may have one.
         let coming = kind != BookKind::Comic && (self.contents_pending || self.pages == 0);
-        book_page::places(kind, !self.toc.is_empty() || coming)
+        book_page::places(kind, !self.toc.is_empty() || coming, self.hand())
     }
     /// The bars and panel side of Contents, Notes and Search.
     pub(super) fn page_setup(&self, now: Instant) -> book_page::Setup {

@@ -351,8 +351,11 @@ mod tests {
         assert_eq!(lines, ["…it all to know what has become of Mr.", "[New York] Angel.”"]);
         // Matches inside a word keep their neighbours; soft hyphens go.
         assert_eq!(laid(ROOM, "Love", "lace", "\u{ad}ly"), ["Love[lace]ly"]);
-        // Text the engine cut says so, though all it gave fits.
+        // Text the engine cut says so, though all it gave fits. Its soft hyphens
+        // count, though they don't show.
         let wide = Room { width: 400, ..ROOM };
+        let soft = format!("{} so much before ", "ma\u{ad}ny".repeat(14));
+        assert_eq!(laid(wide, &soft, "b", ""), ["…so much before [b]"]);
         let after = format!(" {}, partia", "word ".repeat(32).trim_end());
         assert!(laid(wide, "a ", "b", &after)[0].ends_with("word word…"));
     }

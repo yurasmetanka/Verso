@@ -22,6 +22,7 @@ use crate::i18n::L10n;
 use crate::screens::book_page::Place;
 pub(super) use bar::{BarEvent, SearchBar};
 pub(super) use page::{SearchEvent, SearchView};
+use results::Results;
 
 /// The page the reader showed when the user first opened a result.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +55,9 @@ pub(super) struct Session {
     /// A result on the page of the list that shows: the first, or the one
     /// opened last.
     pub list_top: usize,
+    /// The list's rows. Kept while the list is closed: laying out hundreds of
+    /// results takes a moment.
+    results: Results,
 }
 
 impl Session {
@@ -105,6 +109,12 @@ impl Session {
         self.request.is_some_and(|r| r.generation != generation)
     }
 
+    /// A search that runs again hasn't come to the results the list was at. A
+    /// list that shows others meanwhile would move under the finger.
+    fn catching_up(&self) -> bool {
+        self.running() && self.list_top >= self.hits.len()
+    }
+
     pub fn running(&self) -> bool {
         self.status == Some(SearchStatus::Searching) && !self.interrupted
     }
@@ -137,12 +147,13 @@ impl Session {
         true
     }
 
-    /// How much was found, for the field: "23 found". Empty when that is
-    /// nothing, which the page says.
+    /// How much was found, for the field: "23 found", or that the search broke
+    /// off after some. Empty when nothing was found: the page says that.
     fn found(&self, l10n: L10n) -> String {
         let n = self.hits.len();
         match self.status {
-            _ if self.error.is_some() => String::new(),
+            _ if self.error.is_some() && n == 0 => String::new(),
+            _ if self.error.is_some() => l10n.t("search-failed").into_owned(),
             Some(SearchStatus::Searching) => {
                 let percent = (self.searched_pages * 100).checked_div(self.pages).unwrap_or(0);
                 if n == 0 {
@@ -224,12 +235,15 @@ impl Reader {
             offset: shown_offset,
         });
         self.search.current = Some(index);
-        // The search bar's first button is the way back from hits.
+        // The search bar has the way back from hits.
         self.back = None;
         self.overlay = Overlay::None;
-        let bar = self.search_bar.get_or_insert_with(|| SearchBar::new(cx.theme, self.screen, cx.l10n));
+        let hand = self.hand();
+        let bar = self.search_bar.get_or_insert_with(|| SearchBar::new(cx.theme, self.screen, hand, cx.l10n));
         if unfold {
-            bar.open();
+            bar.open()
+        } else {
+            bar.step()
         }
         self.highlight = None;
         self.highlight_found = None;
@@ -398,7 +412,7 @@ mod tests {
                 let inside = screen.split_bottom(free).0;
                 let mut canvas = Canvas::new(w as u32, h as u32);
                 canvas.fill(PAPER);
-                let mut bar = SearchBar::new(&t, screen, L10n::default());
+                let mut bar = SearchBar::new(&t, screen, Side::Right, L10n::default());
                 bar.set_folded(true);
                 bar.place_folded(&page, &t);
                 assert_eq!(bar.small().is_some(), name != "off", "{name}");
@@ -428,15 +442,21 @@ mod tests {
     fn everything_on_the_bar_can_be_tapped_on_every_screen() {
         for (w, h, dpi) in [(1236, 1648, 300), (1648, 1236, 300), (600, 800, 167), (800, 600, 167), (1860, 2480, 300)] {
             let t = Theme::for_dpi(dpi);
-            let bar = SearchBar::new(&t, Rect::new(0, 0, w, h), L10n::default());
-            let controls = bar.controls();
-            for (i, r) in controls.iter().enumerate() {
-                assert!(r.h >= t.target && r.w >= t.mm(8.0), "{i} at {w}×{h}: {r:?}");
-                assert_eq!(bar.rect().intersect(r), Some(*r));
+            for hand in [Side::Right, Side::Left] {
+                let bar = SearchBar::new(&t, Rect::new(0, 0, w, h), hand, L10n::default());
+                let mut controls = bar.controls();
+                // For the left hand the arrows come first.
+                if hand == Side::Left {
+                    controls.rotate_right(2);
+                }
+                for (i, r) in controls.iter().enumerate() {
+                    assert!(r.h >= t.target && r.w >= t.mm(8.0), "{i} at {w}×{h}: {r:?}");
+                    assert_eq!(bar.rect().intersect(r), Some(*r));
+                }
+                assert!(controls.windows(2).all(|pair| pair[0].right() < pair[1].x), "{controls:?}");
+                assert!(controls.iter().all(|r| r.intersect(&bar.line_touch()).is_none()));
+                assert!(bar.line_touch().h >= t.target);
             }
-            assert!(controls.windows(2).all(|pair| pair[0].right() < pair[1].x), "{controls:?}");
-            assert!(controls.iter().all(|r| r.intersect(&bar.line_touch()).is_none()));
-            assert!(bar.line_touch().h >= t.target);
         }
     }
 
@@ -462,6 +482,8 @@ mod tests {
         assert!(session.receive(first, Ok(batch(2, SearchStatus::Searching))));
         let l10n = L10n::default();
         assert_eq!(session.found(l10n), "2 found, 50%");
+        let broken = Session { hits: vec![hit("", "Ada", "")], error: Some("broken".into()), ..Session::default() };
+        assert_eq!(broken.found(l10n), "Couldn't search this book", "not all of them");
         session.current = Some(1);
         session.start("other", 4, &worker);
         assert!(!session.receive(first, Ok(batch(3, SearchStatus::Finished))), "obsolete request");

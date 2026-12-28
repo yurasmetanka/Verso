@@ -135,6 +135,9 @@ impl Reader {
             && let Some(bar) = &mut self.search_bar
         {
             let (owned, event) = bar.on_gesture(&g);
+            if !owned && matches!(g, Gesture::LongPress(_)) {
+                cx.redraw(); // a hold the small bar let go
+            }
             if owned {
                 cx.redraw(); // pressed feedback
                 if let Some(event) = event {

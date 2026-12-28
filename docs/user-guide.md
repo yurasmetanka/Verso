@@ -978,12 +978,14 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   - **Very large books:** the contents can arrive a few seconds after the first
     page, when the book opens or after you change the text. Until then, Contents
     shows "Loading contents…" and the bars show no chapter.
-- **The bar below Contents, Notes and Search** has four buttons. The first shows
-  the page you were on, and takes you back to it. If you opened a result of a
-  search, it shows the page where you began to search. The others open **Contents**,
-  **Notes** and **Search**. Contents and Notes keep their place in the list while
-  you change between them. PDFs and comics have no **Search** in this bar, and a
-  book without a table of contents has no **Contents**.
+- **The bar below Contents, Notes and Search** has four buttons. **Contents**,
+  **Notes** and **Search** open those pages. Contents and Notes keep their place
+  in the list while you change between them. The button with a page number, such
+  as **Page 107**, takes you back to the page you were on. If you opened a result
+  of a search, it takes you to the page where you began to search. This button is
+  at the right. If **Tap zones** is **Left-handed**, it is at the left. PDFs and
+  comics have no **Search** in this bar, and a book without a table of contents
+  has no **Contents**.
 - **Pages of a list:** when a list has more than one page, turn them
   with the buttons at the top right or by swiping sideways.
 - **Panels on Contents and Notes** open on the side where a panel last opened.
@@ -1002,9 +1004,11 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   - **Opening a result:** tap it. The page opens with the match in black and a
     bar below it. `‹` and `›` go to the result before and after. **Results**
     opens the list again, at the result you opened last.
-  - **Leaving the search:** the first button of the bar names the page where you
-    began to search, such as **Page 95**. It takes you back there and ends the
-    search. **Stay here** ends the search and leaves you on this page.
+  - **Leaving the search:** the button with a page number, such as **Page 95**,
+    takes you back to the page where you began to search, and ends the search.
+    **Stay here** ends the search and leaves you on this page.
+  - **For the left hand:** if **Tap zones** is **Left-handed**, `‹` and `›` are at
+    the left of the bar and the other buttons at the right.
   - **Making the bar small:** the bar covers the last lines of the page. Swipe
     down on it, or tap the short line at its top. It then takes the place of the
     page's own bottom bar, with `‹`, `›` and your place in the results, and

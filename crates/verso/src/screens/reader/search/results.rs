@@ -45,6 +45,7 @@ struct Row {
     lines: i32,
 }
 
+#[derive(Default)]
 pub(super) struct Results {
     of: Option<Of>,
     rows: Vec<Row>,
@@ -55,8 +56,10 @@ pub(super) struct Results {
 }
 
 impl Results {
-    pub fn new(rtl: bool) -> Self {
-        Self { of: None, rows: Vec::new(), pages: None, area: Rect::default(), rtl }
+    pub fn set_rtl(&mut self, rtl: bool) {
+        if rtl != self.rtl {
+            *self = Self { rtl, ..Self::default() };
+        }
     }
 
     /// Lays out the results that are new, or all of them when they are of

@@ -249,8 +249,9 @@ class Screen:
         return (self.long_press if hold else self.tap)(self.mm(5) + width / 14, y + h / 2)
 
     def book_bar(self, index, count=4):
-        """Button `index` of the bottom bar on Contents, Notes and Search: the page,
-        Contents, Notes and Search, without the ones the book hasn't got."""
+        """Button `index` of the bottom bar on Contents, Notes and Search:
+        Contents, Notes, Search and the way back, without the ones the book
+        hasn't got. For the left hand the way back is first."""
         pad, gap = self.mm(2.2), self.mm(1.0)
         width = (self.w - 2 * pad - (count - 1) * gap) / count
         return self.tap(pad + index * (width + gap) + width / 2, self.h - self.mm(13.9) / 2)

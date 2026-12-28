@@ -539,7 +539,7 @@ fn extending_hides_search_controls_offers_passage_actions_on_done_and_restores_t
     r.target = 2;
     r.layout = LayoutState::Idle { trying: false };
     r.shown = Some(test_page(1, 2));
-    r.search_bar = Some(SearchBar::new(&theme, r.screen, L10n::default()));
+    r.search_bar = Some(SearchBar::new(&theme, r.screen, Side::Right, L10n::default()));
     r.search.query = "search".into();
     r.selection.selected = Some(Selection {
         range: TextRange { start: Position("a".into()), end: Position("b".into()) },
