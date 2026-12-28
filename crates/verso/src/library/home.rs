@@ -46,6 +46,13 @@ impl From<&BookState> for Status {
     }
 }
 
+impl Status {
+    /// There is something to say of how far it is.
+    pub fn is_started(&self) -> bool {
+        self.has_position || self.finished
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
     /// Reuses library display/cover/opening APIs. Source parsing fields are

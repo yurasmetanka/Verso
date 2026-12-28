@@ -56,7 +56,7 @@ SCREENS = {
 }
 # Captures at the same time, each its own simulator and state.
 JOBS = 4
-LEFT = ['covers', 'highlights', 'clear-the-page', 'wifi']
+LEFT = ['covers', 'highlights', 'clear-the-page', 'wifi', 'sleep-line']
 
 
 def capture(name, page, device='pw6', orientation='portrait', settings=None, steps=(), env=None):
@@ -95,6 +95,10 @@ if __name__ == '__main__':
         shoot(framed, 'landscape-search', 'search', orientation='landscape', steps=['--text', 'flash'])
         shoot(framed, 'basic-167-dark-mode', 'dark-mode', device='basic-167')
         shoot(framed, 'basic-167-general', 'general', device='basic-167')
+
+        # Without a book: with one it is in capture-sleep-pictures.py.
+        shoot(framed, 'sleep-line', 'sleep-line')
+        shoot(framed, 'landscape-sleep-line', 'sleep-line', orientation='landscape')
 
         shoot(framed, '45-about', 'about', env=ABOUT)
         shoot(framed, 'about-basic-167-landscape', 'about', device='basic-167', orientation='landscape', env=ABOUT)

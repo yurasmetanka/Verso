@@ -28,6 +28,7 @@ pub mod release_notes;
 pub mod searched;
 pub mod settings;
 pub mod setup;
+pub mod sleep_line;
 pub mod stats;
 pub mod styled_sheet;
 pub mod text_choices;
@@ -388,9 +389,14 @@ pub trait Screen {
 /// The sleep screen: the book's cover, a sleep picture over its background,
 /// or the book's title and authors when it has no cover that decodes.
 pub enum SleepArt {
-    Cover(crate::library::covers::CoverImage),
+    /// The cover, with the line to draw under it.
+    Cover(crate::library::covers::CoverImage, Option<(sleep_line::SleepLine, sleep_line::Under)>),
     Picture(crate::library::sleep::Picture, crate::store::SleepBackground),
-    Title { title: String, authors: String },
+    Title {
+        title: String,
+        authors: String,
+        line: Option<sleep_line::SleepLine>,
+    },
 }
 
 /// What a screen can use while handling an event.

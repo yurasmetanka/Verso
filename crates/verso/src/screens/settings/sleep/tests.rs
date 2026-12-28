@@ -149,3 +149,89 @@ fn one_picture_is_chosen_from_the_grid() {
     b.press("picture");
     assert_eq!(store.settings().sleep_order, SleepOrder::Selected);
 }
+
+/// The values of the row, and what the panel's taps do to it: two texts at
+/// most, a third in place of the older; Off keeps them; and the room under the
+/// cover is made again. The row is gray while no cover can show.
+#[test]
+fn the_line_is_put_together_in_its_panel() {
+    use crate::store::{SleepProgress, SleepText::*};
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::at(dir.path().join("data"));
+    let worker = Worker::stub();
+    store.install_library_worker(&worker);
+    let row = || Bench::new(&store, PageId::Screen).value("sleep_line").unwrap();
+    assert_eq!(row(), "Time left, progress");
+    let mut b = Bench::new(&store, PageId::SleepLine);
+    assert!(!b.ids().contains(&"line_picture"), "no book, no picture");
+    let texts = || store.settings().sleep_line_texts;
+    b.choose("line_book", 0);
+    assert_eq!((texts(), row()), (vec![ChapterTime, BookPercent], "Time left, percent, progress".into()));
+    b.choose("line_chapter", 1);
+    assert_eq!(texts(), [BookPercent, ChapterPages], "the older goes");
+    b.choose("line_book", 0);
+    b.choose("line_progress", 0);
+    assert_eq!((texts(), row()), (vec![ChapterPages], "Pages left".into()));
+    assert!(worker.sleep_cover_pending());
+    b.press("line_show");
+    b.choose("line_book", 2);
+    b.choose("line_progress", 2);
+    let s = store.settings();
+    assert_eq!(
+        (s.sleep_line, s.sleep_line_texts, s.sleep_line_progress),
+        (false, vec![ChapterPages], SleepProgress::None)
+    );
+    assert_eq!((row(), b.chosen("line_progress")), ("Off".into(), None));
+    b.press("line_show");
+    b.choose("line_chapter", 1);
+    assert_eq!((texts(), row()), (vec![], "Off".into()), "nothing chosen is no line");
+
+    let is_gray = || {
+        let b = Bench::new(&store, PageId::Screen);
+        b.frame.list().rows().find(|row| row.id == Some("sleep_line")).unwrap().gray
+    };
+    assert!(!is_gray());
+    worker.set_sleep_pictures((*ready(&["cat.png"])).clone());
+    store.update_settings(|s| s.sleep_show = SleepShow::Pictures).unwrap();
+    assert!(is_gray(), "only pictures show");
+}
+
+/// The panel's picture is there from the start on the sides' colour, takes the
+/// cover when the worker has made it, and follows each tap.
+#[test]
+fn the_lines_picture_follows_the_cover_and_the_taps() {
+    use crate::library::covers::CoverImage;
+    use crate::library::worker::SleepPreview;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::at(dir.path().join("data")).with_panel((1236, 1648));
+    let book = crate::library::selection_tests::book(1);
+    let index = crate::library::LibraryIndex { books: vec![book.clone()], ..Default::default() };
+    store.save_library(&index).unwrap();
+    let position = crate::document::Position("anchor".into());
+    let state = crate::store::BookState { last_opened: 5, progress: 5000, position, ..Default::default() };
+    store.save_book(&book.id, &state).unwrap();
+    store.rebuild_home_summary(&index).unwrap();
+    let worker = Worker::stub();
+    store.install_library_worker(&worker);
+    let mut b = Bench::new(&store, PageId::SleepLine);
+    let rect = b.frame.control("line_picture");
+    assert_eq!((rect.w, rect.h), (608, 236));
+    // The lines black, dark gray and white leave in it, from its top.
+    let shades = |b: &mut Bench| {
+        let canvas = b.shown();
+        let row = |y: i32| canvas.gray_data()[((rect.y + y) * 1236 + rect.x) as usize..][..rect.w as usize].to_vec();
+        (row(20)[304], row(236 - 44).contains(&255), row(236 - 20).contains(&255))
+    };
+    assert_eq!(shades(&mut b), (0, true, true), "the line at once, on black");
+    let cover = CoverImage::Gray(image::GrayImage::from_pixel(400, 600, image::Luma([102])));
+    worker.set_sleep_preview(SleepPreview { id: "another".into(), cover: None });
+    b.settle();
+    assert_eq!(shades(&mut b).0, 0, "another book's is not it");
+    worker.set_sleep_preview(SleepPreview { id: book.id.clone(), cover: Some(cover) });
+    b.settle();
+    assert_eq!(shades(&mut b), (102, true, true));
+    b.press("line_show");
+    assert_eq!(shades(&mut b), (102, false, false), "off, the cover has all of it");
+    store.update_settings(|s| (s.sleep_line, s.sleep_cover_background) = (true, SleepBackground::White)).unwrap();
+    assert_eq!(shades(&mut b).0, 102);
+}

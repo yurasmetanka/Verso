@@ -2336,11 +2336,34 @@ under **When it sleeps** each open a panel:
   sides. *Black sides* (default) and *White sides* set the colour of the bars,
   and of any transparent part of a cover. Right after a change, the next sleep
   may still show the other colour while the new one is prepared.
+- **Line under the cover:** how far you are in the book, on a line under the
+  cover. See below.
 - **Pictures:** how your own pictures show.
 
-The **Cover** row is gray while no cover can show. The **Pictures** row is gray
-with **Show** on *Book cover*, but it still opens, because it says where to put
-pictures.
+The **Cover** and **Line under the cover** rows are gray while no cover can
+show. The **Pictures** row is gray with **Show** on *Book cover*, but it still
+opens, because it says where to put pictures.
+
+The line under the cover says how long is left in the chapter, with a progress
+line of the whole book over it. The cover is a little smaller to make room. The
+panel shows the lower part of your sleep screen, and every change shows there at
+once:
+
+- **Show it** turns the line on or off. It is on by default. Turned off, it
+  keeps what you chose.
+- **In this chapter** and **In the book** are what the line can say: the time or
+  the pages left, the chapter's title, and the percent read. Under each is what
+  it says now for the book you read last. Tap one to add it, and tap it again to
+  take it away. The line has room for two, the first on the left and the second
+  on the right. A third takes the place of the one you chose first.
+- **Progress line:** *None*, *Chapter* or *Book* (default), which has a part for
+  each chapter.
+
+When Verso doesn't know the time left yet, the line says the pages. In a book
+without chapters it tells of the whole book. A finished book says *Finished*, and
+a book you haven't started has no line. Two long texts may not fit side by side.
+They then leave out *in this chapter* and *in the book*, and a long title ends in
+"…". The line never shows on your own pictures.
 
 In the **Pictures** panel:
 
