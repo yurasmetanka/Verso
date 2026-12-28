@@ -272,6 +272,11 @@ fn deleting_waits_for_the_worker_and_lets_nothing_in_between() {
     let page = b.frame.top_page().unwrap();
     let rows: Vec<_> = page.sections().into_iter().flat_map(|s| s.rows).filter(|row| row.enabled).collect();
     assert!(rows.is_empty(), "nothing else can be changed: {:?}", rows.iter().map(|r| r.id).collect::<Vec<_>>());
+    // On another page meanwhile, the list under it is still waited for.
+    b.tap(Rect::new(b.screen.w / 2, 200, 1, 1));
+    b.press("folders");
+    assert_eq!((b.frame.name(), b.frame.can_auto_turn()), ("Dictionary folders", false));
+    b.tap(b.frame.back_button());
     assert_eq!(b.settle(), None, "no word of a dictionary that isn't there");
     assert_eq!((b.frame.name(), order(&b).as_str()), ("Dictionaries", "b"));
     assert!(!file.exists());

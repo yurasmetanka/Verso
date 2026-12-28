@@ -942,9 +942,13 @@ impl Screen for SettingsFrame {
         }
     }
 
-    /// Not from under a row being dragged down, nor over a live connection.
+    /// Not from under a row being dragged down, a key or a dialog, nor over a
+    /// live connection.
     fn allows_top_drawer(&self) -> bool {
-        !self.list.is_dragging() && self.each_page().all(|page| page.allows_drawer())
+        !self.list.is_dragging()
+            && !self.typing()
+            && self.field().is_none()
+            && self.each_page().all(|page| !page.has_overlay() && page.allows_drawer())
     }
 
     fn relayout_state(&self, state: &mut RelayoutState) {
@@ -969,7 +973,8 @@ impl Screen for SettingsFrame {
         std::mem::take(&mut self.page_changed)
     }
 
-    /// Not while typing, and not when a page would lose something.
+    /// Not while typing, and not when a page would lose something, the ones
+    /// under it too: a turn makes only the page shown again.
     fn can_auto_turn(&self) -> bool {
         let searching = matches!(&self.view, View::Search(search) if search.typing() || search.debounce_at.is_some());
         !searching
@@ -977,6 +982,7 @@ impl Screen for SettingsFrame {
             && self.field().is_none()
             && self.panel.as_ref().is_none_or(PanelView::is_settled)
             && self.each_page().all(|page| !page.has_overlay() && !page.has_pending_work() && page.can_auto_turn())
+            && self.under.iter().all(|(page, _)| page.can_auto_turn())
     }
 
     fn draw(&mut self, cx: &mut DrawCx) {

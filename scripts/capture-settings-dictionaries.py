@@ -75,7 +75,7 @@ def main():
         ('25-dictionaries', dict(in_set)),
         ('26-dictionary', dict(steps=row(1), **in_set)),
         ('dictionary-own', dict(steps=row(0))),
-        ('dictionary-missing', dict(steps=row(2), missing=['Longman/longman.ifo'])),
+        ('dictionary-missing', dict(steps=SCREEN.tap(400, TOP + 2 * 150 + 75), missing=['Longman/longman.ifo'])),
         ('27-translate', dict(page='translate', settings={'translate_provider': 'deepl'})),
         ('translate-google', dict(page='translate')),
         ('translate-key', dict(page='translate', settings=KEY)),

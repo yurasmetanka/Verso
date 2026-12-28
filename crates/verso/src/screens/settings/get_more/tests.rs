@@ -210,7 +210,7 @@ fn typing_rebuilds_rows_once_per_changed_query() {
         page.fill_gesture(&Gesture::Down(field_center), cx);
         page.fill_gesture(&Gesture::Tap(field_center), cx);
     });
-    assert!(page.keyboard.visible);
+    assert!(page.keyboard.visible && !page.allows_drawer());
     assert!(page.list.rect().bottom() < closed_bottom, "list shrinks above keyboard");
     assert_eq!(page.row_rebuilds, baseline, "opening keyboard should not rebuild rows");
 

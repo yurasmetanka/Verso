@@ -78,7 +78,7 @@ fn the_address_and_the_login_are_typed_over_the_keys() {
 
     // An address needs its scheme.
     b.press("address");
-    assert!(!b.frame.can_auto_turn(), "typed text would be lost");
+    assert!(!b.frame.can_auto_turn() && !b.frame.allows_top_drawer(), "typed text would be lost");
     let toast = b.type_and_save("sync.example.lan");
     assert_eq!(toast.as_deref(), Some("Start the address with https:// or http://"));
     assert!(b.frame.top_page().unwrap().typing().is_some(), "kept for fixing");
@@ -115,6 +115,7 @@ fn the_address_and_the_login_are_typed_over_the_keys() {
     b.tap(row);
     assert_eq!((typed(&b), store.settings().progress_sync.address), (None, "http://sync.example.lan:3000".into()));
     assert!(b.frame.panel().is_none(), "the tap only put the field away");
+    assert!(b.frame.can_auto_turn() && b.frame.allows_top_drawer());
 }
 
 /// Off grays the rest and keeps it; a server turns it on, with the login kept

@@ -645,6 +645,10 @@ impl Page for GetMorePage {
     fn can_auto_turn(&self) -> bool {
         !self.keyboard.visible && self.field.value().is_empty()
     }
+
+    fn allows_drawer(&self) -> bool {
+        !self.keyboard.visible
+    }
 }
 
 impl GetMorePage {

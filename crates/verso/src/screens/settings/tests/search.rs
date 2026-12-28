@@ -261,7 +261,7 @@ fn results_wait_for_a_pause_and_a_button_found_opens_its_page() {
     let mut b = Bench::new(&store, PageId::Screen);
     let find = b.frame.find_button(&b.t);
     b.tap(find);
-    assert!(!b.frame.can_auto_turn(), "the keyboard is up");
+    assert!(!b.frame.can_auto_turn() && !b.frame.allows_top_drawer(), "the keyboard is up");
     let mut redraw = false;
     with_cx(&b.t, SCREEN, &mut redraw, |cx| {
         assert!(b.frame.on_text_input(&TextInput::Insert("problem report".into()), cx));
