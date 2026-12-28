@@ -253,6 +253,10 @@ reader-bar-chapter-pages-left =
         [one] { $count } page left
        *[other] { $count } pages left
     }
+# A comic zoomed into one panel of its page. $page is like "48 / 192".
+reader-bar-page-panel = { $page }, panel { $number } of { $total }
+# The same on a page shown in quarters.
+reader-bar-page-part = { $page }, part { $number } of { $total }
 reader-bar-time-left-chapter = { $time } left in chapter
 reader-bar-time-left-book = { $time } left in book
 annotation-style-highlight = Highlight
@@ -2778,6 +2782,8 @@ reader-save-lookup-text-size-error = Couldn’t save the text size
 reader-way-back = Back
 # On a tile that goes back there, beside an arrow.
 reader-way-page = Page { $page }
+# On a tile: from one panel of a comic back to its whole page.
+reader-whole-page = Whole page
 # A place another device sent. $device is its name.
 reader-way-device = { $device }: page { $page }
 # How long a book took. $time is like "6 h 12 min".
@@ -2797,7 +2803,17 @@ offer-is-behind = { $device } is behind
 offer-page = Page { $page }, { $percent }%
 offer-go-there = Go there
 offer-stay-here = Stay here
+# The buttons under a picture shown full screen.
+image-smaller = Smaller
+# The whole picture shows. The button is white then.
 image-fit = Fit
+# Under "2×": back to the whole picture.
+image-fit-again = Fit again
+image-bigger = Bigger
+# A quarter turn.
+image-turn = Turn
+# Cuts the empty edges off.
+image-trim = Trim
 bookmark-remove-question = Remove the bookmark?
 # $note is the first words of it.
 bookmark-remove-note = Its note goes too: “{ $note }”

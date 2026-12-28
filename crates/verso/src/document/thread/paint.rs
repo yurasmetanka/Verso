@@ -23,8 +23,12 @@ pub struct Page {
     pub images: bool,
     /// A PDF page shown as a panel (Panels view on a comic).
     pub panels: bool,
+    /// The part is one of the page's panels (`PageInfo::on_panel`).
+    pub on_panel: bool,
     /// A PDF page shown as a Grid quarter (Grid view, Panels off).
     pub grid: bool,
+    /// Zoomed in, with room left for the way out (`PageInfo::zoomed`).
+    pub zoomed: bool,
     /// Where the part drawn is placed on the screen and which source
     /// pixels (at `scale` per point) it holds; a long-press maps back
     /// through it. None for books.

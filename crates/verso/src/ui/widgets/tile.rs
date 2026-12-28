@@ -25,6 +25,8 @@ const WIDE_GAP_MM: f32 = 1.7;
 enum Shape {
     Stacked(Icon),
     Wide(Icon),
+    /// Like `Wide`, with a small icon.
+    Small(Icon),
     /// Like `Wide`, a small icon after the label.
     Leading(Icon),
     Choice,
@@ -65,7 +67,7 @@ impl Tile {
         let (s, style) = (&t.sizes, &t.text);
         let (style, room) = match self.shape {
             Shape::Stacked(_) => (stacked_style(text, label, style.tile_label.style, self.rect.w, s.gap), self.rect.w),
-            Shape::Wide(_) | Shape::Leading(_) => {
+            Shape::Wide(_) | Shape::Small(_) | Shape::Leading(_) => {
                 let room = self.wide_room(self.rect.w, t);
                 (choice_lines(text, label, style.tile_wide.style, room, t).0, room)
             }
@@ -100,7 +102,7 @@ impl Tile {
 
     /// The size of the icon beside the label.
     fn side_icon(&self, t: &Theme) -> i32 {
-        if matches!(self.shape, Shape::Leading(_)) { t.sizes.icon_small } else { t.sizes.icon }
+        if matches!(self.shape, Shape::Small(_) | Shape::Leading(_)) { t.sizes.icon_small } else { t.sizes.icon }
     }
 
     /// How wide a choice that isn't in a panel is, with room beside its label.
@@ -132,6 +134,11 @@ impl Tile {
     /// A tile alone in its row.
     pub fn wide(icon: Icon, label: impl Into<String>) -> Self {
         Self::with_shape(Shape::Wide(icon), label)
+    }
+
+    /// `wide` with a small icon.
+    pub fn small(icon: Icon, label: impl Into<String>) -> Self {
+        Self::with_shape(Shape::Small(icon), label)
     }
 
     /// A tile alone in its row that leads to what its label names.
@@ -236,15 +243,23 @@ impl Tile {
         }
         match self.shape {
             Shape::Stacked(icon) => {
-                let at =
-                    draw_stacked(cx, self.rect, icon, &self.labels, t.text.tile_label, t.sizes.gap, self.rect.w, ink);
+                let at = draw_stacked(
+                    cx,
+                    self.rect,
+                    Some(icon),
+                    &self.labels,
+                    t.text.tile_label,
+                    t.sizes.gap,
+                    self.rect.w,
+                    ink,
+                );
                 self.draw_dot(cx, at, fill, ink);
             }
             Shape::Wide(icon) => {
                 let at = self.draw_wide(cx, icon, ink);
                 self.draw_dot(cx, at, fill, ink);
             }
-            Shape::Leading(icon) => {
+            Shape::Small(icon) | Shape::Leading(icon) => {
                 self.draw_wide(cx, icon, ink);
             }
             Shape::Bare(icon) => cx.icon(icon, self.rect, t.sizes.icon, ink),
@@ -322,12 +337,12 @@ pub(crate) fn choice_lines<'a>(
 
 /// An icon with a one-line label under it, centred together in `rect`: a
 /// tile, or a button of the bottom bar. `room` is the label's width. Where the
-/// icon went.
+/// icon went, or where something else goes in its place.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw_stacked(
     cx: &mut DrawCx,
     rect: Rect,
-    icon: Icon,
+    icon: Option<Icon>,
     labels: &[String],
     style: LineStyle,
     gap: i32,
@@ -337,7 +352,9 @@ pub(super) fn draw_stacked(
     let size = cx.theme.sizes.icon;
     let y = rect.y + (rect.h - size - gap - style.line) / 2;
     let at = Rect::new(rect.x + (rect.w - size) / 2, y, size, size);
-    cx.icon(icon, at, size, ink);
+    if let Some(icon) = icon {
+        cx.icon(icon, at, size, ink);
+    }
     let label = first_fitting(cx.text, labels, style.style, room);
     let line = Rect::new(rect.x + (rect.w - room) / 2, y + size + gap, room, style.line);
     let style = LineStyle { style: stacked_style(cx.text, label, style.style, room, gap), ..style };

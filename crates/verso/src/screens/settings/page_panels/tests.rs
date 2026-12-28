@@ -189,6 +189,8 @@ fn laid_out(generation: u64, number: usize) -> Arc<BookPage> {
         offset: None,
         images: false,
         panels: false,
+        on_panel: false,
+        zoomed: false,
         grid: false,
         part_at: None,
         annotation_revision: 0,

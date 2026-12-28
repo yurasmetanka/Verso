@@ -154,8 +154,14 @@ impl ViewPanel {
                 view.direction = Some(if rtl { PageProgression::Rtl } else { PageProgression::Ltr });
             }
             Some(Control::Crop) => view.crop = !view.crop,
-            Some(Control::Show(shown)) => (view.view, view.panels) = (shown, false),
-            Some(Control::Panels) => view.panels = true,
+            // On already, also when a hold zoomed into it.
+            Some(Control::Show(shown)) if shown == view.view && !view.panels => {}
+            Some(Control::Show(shown)) => (view.view, view.panels, view.zoomed_from) = (shown, false, None),
+            Some(Control::Panels) => {
+                // The way out leads to a whole page, not to its quarters.
+                view.view = view.zoomed_from.take().unwrap_or(view.view);
+                view.panels = true;
+            }
             Some(Control::Back) => return Some(PanelEvent::Back),
             None => {}
         }

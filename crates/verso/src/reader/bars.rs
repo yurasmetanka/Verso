@@ -56,8 +56,28 @@ pub struct BarData<'a> {
     /// hidden until the full layout lands. A generated *Book page* is
     /// layout-independent and still shows.
     pub pages_stale: bool,
+    /// The piece of a comic's page on screen.
+    pub piece: Option<Piece>,
     /// The interface language the values are worded in.
     pub l10n: L10n,
+}
+
+/// A panel of a comic's page, or a part of a page shown in several.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Piece {
+    pub is_panel: bool,
+    /// Counted from one.
+    pub number: usize,
+    pub total: usize,
+}
+
+impl Piece {
+    /// What `page` shows of a comic in Panels or Grid; None for a whole page
+    /// and for the parts of other views.
+    pub fn of(page: &crate::document::thread::Page) -> Option<Self> {
+        let cut = (page.panels || page.grid) && page.parts > 1;
+        cut.then_some(Self { is_panel: page.on_panel, number: page.part + 1, total: page.parts })
+    }
 }
 
 /// An item's text in two parts. `head` may end in "…" when space is short;
@@ -328,6 +348,17 @@ impl BarData<'_> {
         .filter(|t| !t.head.is_empty() || !t.tail.is_empty())
     }
 
+    /// `item` as a bar on the page shows it: a page number also says which
+    /// panel or part of the page this is.
+    pub fn on_page(&self, item: BarItem) -> Option<ItemText> {
+        let text = self.text(item)?;
+        let piece = self.piece.filter(|_| matches!(item, BarItem::PageTotal | BarItem::BookPage));
+        let Some(Piece { is_panel, number, total }) = piece else { return Some(text) };
+        let id = if is_panel { "reader-bar-page-panel" } else { "reader-bar-page-part" };
+        let args = [("page", text.tail.into()), ("number", number.into()), ("total", total.into())];
+        Some(ItemText::short(self.l10n.fmt(id, &args)))
+    }
+
     /// `item`'s value where its name stands over it (the Layout panel's
     /// list), so without the words that say it again: "12", not "12 pages
     /// left", and a chapter with "12 left".
@@ -490,6 +521,20 @@ mod tests {
     }
     fn text(d: &BarData, item: BarItem) -> String {
         d.text(item).map(|t| t.head + &t.tail).unwrap_or_default()
+    }
+
+    #[test]
+    fn the_page_number_on_a_page_says_which_panel_or_part_it_is() {
+        let piece = |is_panel| Some(Piece { is_panel, number: 2, total: 6 });
+        let shown = |piece, item| BarData { piece, ..data(&[], 7) }.on_page(item).unwrap_or_default().tail;
+        assert_eq!(shown(None, BarItem::PageTotal), "8 / 20");
+        assert_eq!(shown(piece(true), BarItem::PageTotal), "8 / 20, panel 2 of 6");
+        assert_eq!(shown(piece(false), BarItem::PageTotal), "8 / 20, part 2 of 6");
+        assert_eq!(shown(piece(true), BarItem::Percent), "37%");
+        // Home and the Layout panel keep the plain number.
+        let zoomed = BarData { piece: piece(true), ..data(&[], 7) };
+        assert_eq!(zoomed.value(BarItem::PageTotal).unwrap().tail, "8 / 20");
+        assert_eq!(zoomed.reading_info().book_page.as_deref(), Some("8 / 20"));
     }
 
     #[test]

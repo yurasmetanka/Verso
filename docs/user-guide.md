@@ -1104,11 +1104,21 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   the way back brings you back.
 - **Image viewer:** long-press a diagram, illustration or inline SVG to open it
   full screen. Long-pressing a tiny inline icon, or text near an image, still
-  selects text, and tapping an image that is a link follows the link. Blank
-  margins are trimmed when the image opens; tap **Trim** to bring them back.
-  **Rotate** turns the image 90°, and **−** and **+** zoom in steps from `Fit`
-  to `4×`. Drag to pan; the image moves when you lift your finger. Tap
-  anywhere else to show or hide the bar.
+  selects text, and tapping an image that is a link follows the link. The
+  buttons are in a bar at the bottom:
+  - **Bigger** and **Smaller** zoom in steps, up to `4×`.
+  - **Fit** is white while the whole picture shows. When you zoom in, it shows
+    how close you are, such as `2×`, and becomes **Fit again**. Tap it to see
+    the whole picture.
+  - **Turn** turns the picture 90°, and a second tap turns it back.
+  - **Trim** is there only when the picture has wide empty edges. They are cut
+    off when the picture opens, and the button is white. Tap it to bring them
+    back.
+  - **Close** is at the side of your hand.
+
+  Drag to move a zoomed picture. It moves when you lift your finger. A small map
+  on the other side from your hand shows which part you see. Tap the picture to
+  hide the bar and the map, and tap again to bring them back.
 - **End of book:** turning to the last page marks the book **Finished**.
   Tapping forward once more opens the **Finished** panel. It has the next book
   in the folder, if there is one, then **Home** and **Not finished**, which takes
@@ -1255,13 +1265,19 @@ the panel goes back too.
     There is no whole-page view first, so the next panels aren't spoiled. A
     page where Verso finds no panels, such as a splash page or a page of text,
     shows whole.
+    While a comic is zoomed like this, **Whole page** is at the bottom, at the
+    side of your hand. Tap it to go back to the view you had before. The page
+    number at the bottom also says which panel you're on, such as *48 / 192,
+    panel 2 of 6*.
     Steps between panels of the same page don't flash; the first panel of a
     new page does, as comic page turns always have.
   - **Long-press a panel** in any view, while the View panel is closed, to zoom
     straight into it: the comic switches to *Panels* at that panel. Long-press
-    again to go back to the view you had before. When Verso finds no panels on the page, the long-press
-    zooms into the quarter you pressed instead, in *Grid*. Long-press again to
-    go back. In *Grid* itself, a page without panels shows a message and
+    again, or tap **Whole page**, to go back to the view you had before. When
+    Verso finds no panels on the page, the long-press zooms into the quarter
+    you pressed instead, in *Grid*. The page number then says *part 2 of 4*.
+    Long-press again, or tap **Whole page**, to go back. When you choose *Grid*
+    yourself, a long-press on a page without panels shows a message and
     nothing changes.
   - **Right to left**, for comics: reads the comic as manga. Panels go right
     to left, *Columns* shows the right half first, *Grid* shows the right
