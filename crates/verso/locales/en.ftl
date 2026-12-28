@@ -576,7 +576,7 @@ ko-import-failed = Couldn’t bring anything over from KOReader.
 ko-import-save-failed =
     { $imported }, then couldn’t save: { $error }.
 
-    Bring over again to finish the rest.
+    Bring them over again to finish the rest.
 ko-import-done-none = Nothing brought over from KOReader
 ko-import-done-progress =
     { $count ->
@@ -1623,7 +1623,7 @@ sync-from-amazon = From Amazon’s reader
 sync-from-amazon-line = Places
 sync-kw-amazon = sync, position, progress, kindle, amazon, progress sync
 sync-kw-sync = sync, position, bookorbit, koreader, crosspoint, readest, server, progress sync
-sync-kw-send = sync, automatic, manual, push
+sync-kw-send = sync, position, automatic, manual, push
 sync-kw-actions = check, send
 sync-koreader-note = KOReader’s public server. Create the account in KOReader first.
 sync-bookorbit-note = Use the login from Settings, KOReader in BookOrbit.
@@ -2392,7 +2392,7 @@ web-book-finished-title = Finished { $date }
 web-book-gave-up = gave up
 web-book-gave-up-progress = gave up · { $percent }%
 web-book-invalid-header = { $name }: This file isn’t a valid { $format }. Use the Files tab for other files.
-web-book-new = new
+web-book-new = not started
 web-book-not-supported = { $name }: only EPUB, PDF, FB2, MOBI, KFX, comic (CBZ, CBT), Markdown and text (TXT) books can be added here. Use the Files tab for other files.
 web-book-word = book
 web-books-drop = Drop books here, or

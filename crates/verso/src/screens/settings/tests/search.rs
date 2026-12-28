@@ -112,6 +112,7 @@ fn old_names_and_other_words_find_the_new_places() {
         ("confirm exit", (General, "confirm_exit")),
         ("require code", (Transfer, "transfer_code")),
         ("create problem report", (Help, "report")),
+        ("send my position", (SyncWhen, "send")),
     ] {
         let hits = found(&index, query);
         assert!(hits.contains(&(row.0, Some(row.1))), "{query}: {hits:?}");
@@ -193,6 +194,7 @@ fn english_words_find_entries_in_another_language() {
     for query in ["language", "dark mode", "screensaver", "flashes in dark mode", "tap zones"] {
         assert_eq!(found(&index, query)[0], found(&english, query)[0], "{query}");
     }
+    assert!(found(&index, "верхняя шторка").contains(&(PageId::TopDrawer, None)), "its old name there");
     let dark = index.iter().find(|e| (e.page, e.row) == (PageId::DarkMode, None)).unwrap();
     assert_eq!(dark.name, PageId::DarkMode.title(crate::i18n::locale("ru")));
     assert_ne!(dark.name, "Dark mode");
