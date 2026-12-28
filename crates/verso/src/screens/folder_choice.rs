@@ -287,7 +287,7 @@ impl FolderChoice {
         }
         if let Err(e) = self.store.save_library_folders(self.folders.clone()) {
             log::error!("saving library folders: {e:#}");
-            cx.toast(cx.l10n.t("folder-save-library-error"), None);
+            cx.toast_error(cx.l10n.t("folder-save-library-error"));
             self.folders = chosen_folders(&self.store);
         }
     }

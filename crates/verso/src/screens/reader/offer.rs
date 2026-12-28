@@ -15,18 +15,19 @@ use crate::amazon_place::{Found, Place, Saved, TextPlace};
 use crate::clock::LocalDateTime;
 use crate::document::Position;
 use crate::document::thread::LocateRequest;
-use crate::geom::Rect;
-use crate::gfx::{HAlign, Weight};
+use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::koreader::{OnOpen, Progress, Seen};
-use crate::screens::format::ago;
+use crate::screens::format::since_line;
+use crate::screens::question::{Question, Title, WIDTHS_MM};
 use crate::store::BookState;
 use crate::sync::Remote;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK2, PAPER, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind};
 use std::borrow::Cow;
+
+/// The room of the page and the time under it: 106 px at 300 dpi.
+const ROOM_MM: f32 = 9.0;
 
 pub(super) fn lost(l10n: L10n) -> Cow<'static, str> {
     l10n.t("offer-lost")
@@ -344,8 +345,9 @@ impl Check {
     }
 }
 
-/// The card above the bottom bar: the device, its page and percentage in
-/// Verso's layout, how long ago it was saved there, and the two answers.
+/// The panel that offers it, at the side of the hand: whose position it is
+/// and whether it is ahead, its page and percentage in Verso's layout, when it
+/// was saved there, and the two answers.
 pub(super) struct Card {
     pub source: Source,
     /// The source's page in layout `here.0`.
@@ -355,19 +357,14 @@ pub(super) struct Card {
     pub jump: Option<Position>,
     /// The page the card is shown over, as (generation, number).
     pub here: (u64, usize),
-    pub title: String,
-    pub detail: String,
-    stay: Button,
-    go: Button,
-    rect: Rect,
+    question: Question<()>,
     /// The current touch started on the card.
     touch: bool,
 }
 impl Card {
     /// `label` and `percent` are Verso's page number and percentage for
     /// the source's page; `now` the local time.
-    /// `by_progress`: the page came from the percentage. The card is
-    /// centred in `area`, at its bottom.
+    /// `by_progress`: the page came from the percentage.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         source: Source,
@@ -377,84 +374,49 @@ impl Card {
         percent: u32,
         here: (u64, usize),
         now: Option<LocalDateTime>,
-        t: &Theme,
-        area: Rect,
         l10n: L10n,
     ) -> Self {
-        let dev_name = source.device(l10n);
-        let device = crate::gfx::isolate_bidi(&dev_name);
-        let title = l10n
-            .fmt("offer-card-title", &[("device", device.into()), ("page", label.into()), ("percent", percent.into())]);
-        let age = now.zip(source.shown_at()).map(|(now, at)| ago(at, now, l10n));
-        let ahead = page > here.1;
-        let detail = match age {
-            Some(age) => l10n.fmt(if ahead { "offer-ahead-at" } else { "offer-behind-at" }, &[("age", age.into())]),
-            None => l10n.t(if ahead { "offer-ahead" } else { "offer-behind" }).into_owned(),
-        };
-        let w = (area.w - 2 * t.margin).min(t.mm(110.0));
-        let pad = t.mm(4.0);
-        // The title's line has room above its text: a smaller top padding.
-        let h = t.mm(3.0) + t.mm(7.0) + t.mm(6.0) + t.mm(3.0) + t.button_h + pad;
-        let rect = Rect::new(area.center().x - w / 2, area.bottom() - h, w, h);
-        let button_w = ((w - 2 * pad - t.mm(3.0)) / 2).min(t.mm(36.0));
-        let y = rect.bottom() - pad - t.button_h;
-        let mut go = Button::new(l10n.t("offer-go-there"), ButtonKind::Primary);
-        go.place(Rect::new(rect.right() - pad - button_w, y, button_w, t.button_h), t);
-        let mut stay = Button::new(l10n.t("offer-stay-here"), ButtonKind::Secondary);
-        stay.place(Rect::new(go.rect().x - t.mm(3.0) - button_w, y, button_w, t.button_h), t);
+        let key = if page > here.1 { "offer-is-ahead" } else { "offer-is-behind" };
+        let title = Title::Named { key, arg: "device", name: source.device(l10n).into_owned() };
+        let place = l10n.fmt("offer-page", &[("page", label.into()), ("percent", percent.into())]);
+        let when = now.zip(source.shown_at()).map(|(now, at)| since_line(at, now, l10n));
+        let answers = [(Icon::ChevronRight, "offer-go-there"), (Icon::Close, "offer-stay-here")];
+        let answers = answers.map(|(icon, key)| (icon, l10n.t(key).into_owned()));
+        let question = Question::new((), title, place, answers.into())
+            .with_soft(when.unwrap_or_default())
+            .sized(&WIDTHS_MM, ROOM_MM);
         let jump = if by_progress { None } else { source.position() };
-        Self { source, page, jump, here, title, detail, stay, go, rect, touch: false }
+        Self { source, page, jump, here, question, touch: false }
     }
     #[cfg(test)]
-    pub fn rect(&self) -> Rect {
-        self.rect
+    pub fn says(&self, l10n: L10n) -> [String; 3] {
+        [self.question.title(l10n), self.question.head.text.clone(), self.question.head.soft.clone()]
     }
+    /// Stay here and Go there, where the last draw put them.
     #[cfg(test)]
     pub fn buttons(&self) -> (Rect, Rect) {
-        (self.stay.rect(), self.go.rect())
+        let answers = self.question.answers();
+        (answers[1].rect(), answers[0].rect())
     }
-    /// A touch that starts on the card belongs to it (true), and a tap on a
-    /// button answers it. Touches elsewhere are the reader's.
+    /// The answer that shows pressed.
+    pub fn pressed(&self) -> Option<usize> {
+        self.question.pressed()
+    }
+    /// A touch that starts on the card belongs to it (true), and a tap on an
+    /// answer gives it. Touches elsewhere are the reader's.
     pub fn on_gesture(&mut self, g: &Gesture) -> (bool, Option<Answer>) {
         if let Gesture::Down(p) = *g {
-            self.touch = self.rect.contains(p);
+            self.touch = self.question.rect().contains(p);
         }
         if !self.touch {
             return (false, None);
         }
-        if g.ends_touch() {
-            self.touch = false;
-        }
-        let answer = if self.go.on_gesture(g) {
-            Some(Answer::Go)
-        } else if self.stay.on_gesture(g) {
-            Some(Answer::Stay)
-        } else {
-            None
-        };
+        self.touch = !g.ends_touch();
+        let answer = self.question.on_gesture(g).map(|reply| if reply.accepts() { Answer::Go } else { Answer::Stay });
         (true, answer)
     }
-    pub fn draw(&self, cx: &mut DrawCx) {
-        let t = cx.theme;
-        let (r, radius) = (self.rect, t.mm(2.2) as f32);
-        cx.canvas.fill_rounded_rect(r.moved(t.mm(1.0), t.mm(1.0)), radius, cx.shadow_gray());
-        cx.canvas.fill_rounded_rect(r, radius, PAPER);
-        cx.canvas.stroke_rounded_rect(r, radius, t.border as f32, INK);
-        let inner = Rect { y: r.y + t.mm(3.0), ..r.inset(t.mm(4.0)) };
-        cx.line(
-            &self.title,
-            t.body.weight(Weight::SemiBold),
-            Rect::new(inner.x, inner.y, inner.w, t.mm(7.0)),
-            HAlign::Left,
-        );
-        cx.line(
-            &self.detail,
-            t.small.gray(INK2),
-            Rect::new(inner.x, inner.y + t.mm(7.0), inner.w, t.mm(6.0)),
-            HAlign::Left,
-        );
-        self.stay.draw(cx);
-        self.go.draw(cx);
+    pub fn draw(&mut self, cx: &mut DrawCx) {
+        self.question.draw(cx);
     }
 }
 
@@ -533,7 +495,6 @@ impl Reader {
             }
             offer::Located::Record(source) => self.offer_record(source),
             offer::Located::Offer { source, page, page_progress, by_progress, here } => {
-                let t = cx.theme;
                 // Main progress and page numbers, as the bars would show there.
                 let hidden = &self.bars.hidden;
                 let main = self.bars.main_progress(page_progress, None);
@@ -543,12 +504,8 @@ impl Reader {
                     .duration_since(UNIX_EPOCH)
                     .ok()
                     .and_then(|d| crate::clock::LocalDateTime::at(d.as_secs()));
-                let geometry = self.settings.page_layout.geometry(self.screen.w, self.screen.h, t.dpi);
-                // Above the bottom bar, or over the bottom margin.
-                let bottom = geometry.bottom_bar.map_or(self.screen.bottom() - t.mm(3.0), |b| b.y - t.mm(1.5));
-                let area = Rect { h: bottom - self.screen.y, ..self.screen };
                 log::info!("{} position offered: p. {} of {}", source.kind(), page + 1, self.pages);
-                let card = offer::Card::new(source, page, &label, by_progress, percent, here, now, t, area, cx.l10n);
+                let card = offer::Card::new(source, page, &label, by_progress, percent, here, now, cx.l10n);
                 self.offer.show(card);
                 cx.redraw();
             }
@@ -599,9 +556,14 @@ impl Reader {
     }
 }
 
-/// The card over a full screen, for `screens/fit_tests.rs`.
+/// The card, for `screens/fit_tests.rs`.
 #[cfg(test)]
-pub(super) fn fit_samples(t: &Theme, screen: Rect, l10n: L10n) -> Vec<crate::ui::fit::Parts> {
+pub(super) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    text: &mut crate::gfx::TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Parts> {
     let progress = Progress {
         position: Position("/k".into()),
         percent: 0.62,
@@ -609,9 +571,9 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, l10n: L10n) -> Vec<crate::ui:
         modified: 100,
         status_day: None,
     };
-    let card = Card::new(Source::Koreader(progress), 213, "214", false, 62, (1, 4), None, t, screen, l10n);
-    let (stay, go) = card.buttons();
-    vec![crate::ui::fit::Parts::new("Card", card.rect(), [stay, go])]
+    let now = LocalDateTime::at(3 * 86400);
+    let card = Card::new(Source::Koreader(progress), 213, "1214", false, 62, (1, 4), now, l10n);
+    card.question.fit_parts("Card", t, screen, text, l10n)
 }
 
 #[cfg(test)]
@@ -783,20 +745,17 @@ mod tests {
 
     #[test]
     fn the_card_says_where_and_when() {
-        let t = Theme::for_dpi(300);
-        let screen = Rect::new(0, 0, 1272, 1696);
         let at = |day| LocalDateTime::at(100).map(|d| LocalDateTime { day, ..d });
-        let now = at(LocalDateTime::at(100).unwrap().day + 3);
-        let area = Rect { h: 1600, ..screen };
+        let now = at(LocalDateTime::at(100).unwrap().day);
         let l10n = L10n::default();
-        let card = Card::new(koreader("/k"), 213, "214", false, 62, (1, 4), now, &t, area, l10n);
-        assert_eq!(card.title, "KOReader: p. 214 · 62%");
-        assert_eq!(card.detail, "3 days ago · ahead of this page");
-        assert_eq!(card.rect().bottom(), 1600);
-        let (stay, go) = card.buttons();
-        assert!(card.rect().contains(stay.center()) && card.rect().contains(go.center()) && stay.right() < go.x);
-        let card = Card::new(koreader("/k"), 2, "3", false, 1, (1, 4), None, &t, area, l10n);
-        assert_eq!(card.detail, "Behind this page");
+        let says = |source, page: usize, percent, by_progress, now| {
+            let label = (page + 1).to_string();
+            Card::new(source, page, &label, by_progress, percent, (1, 4), now, l10n).says(l10n)
+        };
+        let [title, place, when] = says(koreader("/k"), 213, 62, false, now);
+        assert_eq!((title.as_str(), place.as_str()), ("KOReader is ahead", "Page 214, 62%"));
+        assert!(when.starts_with("Today at "), "{when}");
+        assert_eq!(says(koreader("/k"), 2, 1, false, None), ["KOReader is behind", "Page 3, 1%", ""]);
         // A server's record names its device, or says it has none.
         let mut remote = Remote {
             position: None,
@@ -806,15 +765,14 @@ mod tests {
             timestamp: 100,
             ..Default::default()
         };
-        let card = Card::new(Source::Server(remote.clone(), 0), 213, "214", true, 62, (1, 4), None, &t, area, l10n);
-        assert_eq!((card.title.as_str(), card.jump.as_ref()), ("Phone: p. 214 · 62%", None));
+        let server = |remote: &Remote| Source::Server(remote.clone(), 0);
+        assert_eq!(says(server(&remote), 213, 62, true, None)[0], "Phone is ahead");
+        let card = Card::new(server(&remote), 213, "214", true, 62, (1, 4), None, l10n);
+        assert_eq!(card.jump, None);
         remote.device.clear();
-        let card = Card::new(Source::Server(remote.clone(), 0), 213, "214", true, 62, (1, 4), now, &t, area, l10n);
-        assert_eq!(card.title, "Another device: p. 214 · 62%");
-        assert_eq!(card.detail, "3 days ago · ahead of this page");
+        assert_eq!(says(server(&remote), 213, 62, true, now)[0], "Another device is ahead");
         // Komga's record has no time to show.
         remote.undated = true;
-        let card = Card::new(Source::Server(remote, 0), 213, "214", true, 62, (1, 4), now, &t, area, l10n);
-        assert_eq!(card.detail, "Ahead of this page");
+        assert_eq!(says(server(&remote), 213, 62, true, now)[2], "");
     }
 }

@@ -1,4 +1,4 @@
-//! Reading Stats' covers. A page asks for the ones it shows while it draws;
+//! Reading Stats' covers, and the next book's at the end of a book. A page asks for the ones it shows while it draws;
 //! those not decoded yet come from a thread of their own, so a page is up
 //! before its covers are, and wake the UI when they are all here (or every
 //! `WAKE_EVERY` while many are on their way, so a slow batch still shows).

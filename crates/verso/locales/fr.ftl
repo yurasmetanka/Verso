@@ -388,41 +388,18 @@ ssh-no-keys = Aucune clé SSH : ajoutez-en une dans { $path }
 
 exit-title = Quitter Verso ?
 exit-button = Quitter
-exit-message = Vous reviendrez à l’écran d’accueil de { $device }.
-exit-ssh-title = SSH est toujours actif
-exit-ssh-message = SSH restera actif après la fermeture de Verso. Arrêtez-le pour fermer les connexions à distance, ou quittez Verso sans l’arrêter.
-exit-ssh-stopping = Arrêt de SSH…
-exit-stop-and-exit = Arrêter et quitter
-exit-stop-ssh-failed = Impossible d’arrêter SSH. Réessayez ou choisissez Quitter.
 exit-dictionary-busy = Les paramètres des dictionnaires sont encore en cours d’enregistrement. Réessayez dans un instant.
-usb-title = USB connecté
-usb-message =
-    { $device ->
-        [Kindle] Vous pouvez continuer à lire dans Verso pendant la recharge. Quittez Verso pour transférer des livres depuis votre ordinateur.
-       *[other] Vous pouvez continuer à lire dans Verso pendant la recharge. Quittez Verso pour revenir à { $device }, puis connectez votre appareil à l’ordinateur pour transférer des livres.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Quitter pour se connecter à l’ordinateur
-       *[other] Quitter et revenir à { $device }
-    }
 usb-keep-reading = Continuer la lecture
 sleep-refused-downloading = Impossible de mettre l’appareil en veille pendant le téléchargement d’une mise à jour
 sleep-refused-kept-awake = Impossible de mettre l’appareil en veille tant que le maintien en éveil est activé
 sleep-refused-failed = Impossible de mettre { $device } en veille
 report-saved = Rapport enregistré : { $name }
 report-failed = Impossible de créer un rapport de problème
-report-sheet-title = Rapport de problème enregistré
 report-sheet-saved =
     Enregistré dans :
     { $path }
 
     Copiez le rapport via Transfert Wi-Fi → Fichiers → Rapports (ou par USB), puis joignez-le à un signalement de bug. Les titres des livres ont été retirés.
-screenshot-countdown =
-    { $count ->
-        [one] Capture d’écran dans { $count } seconde — touchez pour annuler
-       *[other] Capture d’écran dans { $count } secondes — touchez pour annuler
-    }
 screenshot-still-saving = La dernière capture d’écran est encore en cours d’enregistrement
 screenshot-save-failed = Impossible d’enregistrer la capture d’écran
 screenshot-saved = Capture d’écran enregistrée : { $name }
@@ -1654,10 +1631,8 @@ transfer-stop-title = Arrêter le transfert Wi-Fi ?
 transfer-stop-message = Un fichier est encore en cours de réception. Si vous arrêtez maintenant, le transfert sera annulé.
 transfer-keep-waiting = Continuer à attendre
 transfer-stop-button = Arrêter
-transfer-restart-title = Redémarrer Verso pour appliquer les modifications
 transfer-restart-button = Redémarrer
 transfer-exit-button = Quitter
-transfer-restart-message = Vous avez modifié les données de Verso via le Wi-Fi. Verso les lit au démarrage et risque d’écraser vos modifications d’ici là. Redémarrez maintenant pour les appliquer.
 transfer-exit-message = Vous avez modifié les données de Verso via le Wi-Fi. Quittez Verso et rouvrez-le pour appliquer vos modifications. D’ici là, Verso risque de les écraser. En quittant, Verso n’enregistre rien.
 transfer-later-toast = Verso risque d’écraser vos modifications avant son prochain démarrage.
 transfer-restarting = Redémarrage…
@@ -2177,32 +2152,13 @@ reader-save-wiki-lang-error = Impossible d’enregistrer la langue de Wikipédia
 reader-save-translate-lang-error = Impossible d’enregistrer la langue de traduction
 reader-save-translate-service-error = Impossible d’enregistrer le service de traduction
 reader-save-card-size-error = Impossible d’enregistrer la taille de la fiche
-reader-back-previous = Revenir à la position précédente
-reader-back-page = Revenir à la p. { $page }
-end-read-in = Lu en { $time }
-end-read-in-days =
-    Lu en { $time } sur { $days } { $days ->
-        [one] jour
-       *[other] jours
-    }
-end-undo = Annuler
 end-home = Accueil
-end-next-book = Suivant : { $title }
 end-finished = Terminé
 offer-lost = Position de lecture KOReader introuvable. Le livre s’est ouvert au début.
 offer-another-device = Autre appareil
-offer-card-title = { $device } : p. { $page } · { $percent } %
-offer-ahead = Plus loin dans le livre
-offer-behind = Plus tôt dans le livre
-offer-ahead-at = { $age } · plus loin dans le livre
-offer-behind-at = { $age } · plus tôt dans le livre
 offer-go-there = Aller à cette page
 offer-stay-here = Rester ici
-sync-pill-go-there = { $device } : p. { $page } · Aller à cette page
 image-fit = Ajuster
-bookmark-remove-title = Retirer le marque-page et sa note ?
-bookmark-remove-several-message = Cette page contient plusieurs marque-pages, dont un avec une note. Retirer les marque-pages supprimera aussi la note.
-bookmark-remove-one-message = Ce marque-page contient une note. Retirer le marque-page supprimera aussi la note.
 bookmark-remove-action = Retirer
 search-placeholder = Mot ou expression
 search-results = Liste

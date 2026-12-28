@@ -6,7 +6,6 @@
 //! Both only lay out tiles and say which was tapped; `actions`, `held_place`
 //! and `search_page` decide what they hold and what a tap does. A tap outside
 //! closes a panel and does nothing else.
-use super::home::draw_lines;
 use super::*;
 use crate::ui::theme::{INK_SOFT, LineStyle, PAPER};
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
@@ -330,7 +329,7 @@ impl HeldPanel {
                 let style = cx.theme.text.strip_title;
                 let one_line = cx.text.line_starts(title, style.style, self.text_rect.w).len() < 2;
                 let room = self.text_rect.inset_xy(0, if one_line { style.line / 2 } else { 0 });
-                draw_lines(cx, title, style, INK, room);
+                cx.lines(title, style, INK, room);
             }
             HeldText::Place { name, lines, within } => self.draw_place(cx, name, lines, within),
         }
@@ -350,7 +349,7 @@ impl HeldPanel {
         if !within.is_empty() {
             let room = Rect { h: self.text_rect.bottom() - line.y, ..line };
             let text = fitted_place(cx, within, detail, room);
-            draw_lines(cx, &text, detail, INK_SOFT, room);
+            cx.lines(&text, detail, INK_SOFT, room);
         }
     }
 

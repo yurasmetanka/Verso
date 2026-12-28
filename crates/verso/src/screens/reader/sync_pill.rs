@@ -1,15 +1,14 @@
 //! The pill for a server position the card couldn't offer: one that
 //! arrived after the reader turned from the page the book opened at, or
 //! after a wake (`server_sync::State::pulled`). Once the book thread finds
-//! its page in the current layout, "Phone: p. 214 · Go there" shows over the
-//! bottom margin like the back pill (above it when both show), drawn over
+//! its page in the current layout, "Phone: page 214" shows in the tab at the
+//! bottom edge (`way_tab`), above the way back when both show, drawn over
 //! the page on screen so `FrameDiff` gives it, and its removal, a `Ui`
-//! update. Its state lives in `server_sync::State`. A tap jumps there with the way back; its ×, or the next page shown
-//! after it was drawn, dismisses it. All record `sync_seen` through the position
-//! writer. A relayout finds the page again; a position on the page shown is
+//! update. Its state lives in `server_sync::State`. A tap jumps there with the
+//! way back; its cross, or the next page shown after it was drawn, dismisses
+//! it. All record `sync_seen` through the position writer. A relayout finds the page again; a position on the page shown is
 //! recorded silently, like the card's. The reader's side: `pill_locate`,
-//! `pill_located`, `pill_shown`, `pill_visible`, `pill_label`,
-//! `draw_pill`, `pill_gesture`.
+//! `pill_located`, `pill_shown`, `pill_visible`, `pill_go`, `pill_close`.
 use super::*;
 use crate::document::thread::LocateRequest;
 use crate::sync::Remote;
@@ -114,56 +113,23 @@ impl Reader {
                 p.generation == pill.generation && p.number != pill.page && pill.over.is_none_or(|o| o == here)
             })
     }
-    pub(super) fn pill_label(&self) -> String {
-        let Some(pill) = &self.sync.pill else { return String::new() };
-        let l10n = self.store.l10n();
-        let dev_name = offer::device_name(&pill.remote, l10n);
-        let device = crate::gfx::isolate_bidi(&dev_name);
-        l10n.fmt("sync-pill-go-there", &[("device", device.into()), ("page", (pill.page + 1).into())])
+    /// Jumps to its page, with the way back.
+    pub(super) fn pill_go(&mut self, cx: &mut EventCx) {
+        let Some(pill) = self.sync.pill.take() else { return };
+        if self.pending_turn {
+            self.commit_turn(cx);
+        }
+        self.record_sync_seen(&pill.remote);
+        match pill.jump {
+            Some(position) => self.jump_away(Some(pill.page), position, cx),
+            None => self.jump_away_to_page(pill.page, cx),
+        }
+        cx.redraw();
     }
-    /// Draws the pill above `bottom`, and remembers the page under it.
-    pub(super) fn draw_pill(&mut self, cx: &mut DrawCx, bottom: i32) {
-        self.sync.rect = Rect::default();
-        if !self.pill_visible() {
-            return;
-        }
-        let pill = Toast { text: self.pill_label(), icon: None, until: Instant::now() };
-        self.sync.rect = pill.draw_closable(cx, bottom);
-        let here = self.shown.as_ref().map(|p| (p.generation, p.number));
-        if let Some(pill) = &mut self.sync.pill {
-            pill.over = pill.over.or(here);
-        }
-    }
-    /// Touches that start on the pill are its own (true); a tap jumps to
-    /// its page with the way back, or dismisses it on the ×.
-    pub(super) fn pill_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> bool {
-        if let Gesture::Down(p) = *g {
-            self.sync.touch = self.pill_visible() && self.sync.rect.contains(p);
-        }
-        if !self.sync.touch {
-            return false;
-        }
-        if g.ends_touch() {
-            self.sync.touch = false;
-            if let Gesture::Tap(p) = *g
-                && let Some(pill) = self.sync.pill.take()
-            {
-                if Toast::close_part(self.sync.rect, cx.theme).contains(p) {
-                    self.record_sync_seen(&pill.remote);
-                    cx.redraw();
-                    return true;
-                }
-                if self.pending_turn {
-                    self.commit_turn(cx);
-                }
-                self.record_sync_seen(&pill.remote);
-                match pill.jump {
-                    Some(position) => self.jump_away(Some(pill.page), position, cx),
-                    None => self.jump_away_to_page(pill.page, cx),
-                }
-                cx.redraw();
-            }
-        }
-        true
+    /// Its cross: stay here.
+    pub(super) fn pill_close(&mut self, cx: &mut EventCx) {
+        let Some(pill) = self.sync.pill.take() else { return };
+        self.record_sync_seen(&pill.remote);
+        cx.redraw();
     }
 }

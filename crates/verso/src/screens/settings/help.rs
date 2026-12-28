@@ -1,7 +1,8 @@
 //! Settings → General → Help: read the user guide as a book, run first-time setup
-//! again, and create a problem report (built on its own thread; a sheet
+//! again, and create a problem report (built on its own thread; a panel
 //! says where it was saved).
 use crate::report::Building;
+use crate::screens::question::Question;
 use crate::screens::setup::SetupScreen;
 use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
@@ -9,14 +10,14 @@ use crate::ui::widget::DrawCx;
 use crate::ui::widgets::ButtonKind;
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::report::ReportSheet;
+use super::report;
 use super::{Env, PageId};
 
 pub(super) struct HelpPage {
     env: Env,
     /// The report being built.
     report: Option<Building>,
-    sheet: Option<ReportSheet>,
+    sheet: Option<Question<()>>,
 }
 
 impl HelpPage {
@@ -83,14 +84,18 @@ impl Page for HelpPage {
         self.sheet.is_some()
     }
 
+    fn asks(&self) -> bool {
+        self.sheet.is_some()
+    }
+
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
-        if let Some(sheet) = &self.sheet {
+        if let Some(sheet) = &mut self.sheet {
             sheet.draw(cx);
         }
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, _cx: &mut EventCx) -> Action {
-        if self.sheet.as_mut().is_some_and(|s| s.on_gesture(g)) {
+        if self.sheet.as_mut().is_some_and(|s| s.on_gesture(g).is_some()) {
             self.sheet = None;
         }
         Action::None
@@ -100,10 +105,10 @@ impl Page for HelpPage {
         let Some(result) = self.report.as_ref().and_then(Building::finished) else { return };
         self.report = None;
         match result {
-            Ok(filename) => self.sheet = Some(ReportSheet::new(cx.theme, cx.screen, filename, cx.l10n)),
+            Ok(filename) => self.sheet = Some(report::saved(&filename, cx.l10n)),
             Err(e) => {
                 log::error!("creating problem report: {e:#}");
-                cx.toast(cx.l10n.t("report-failed"), None);
+                cx.toast_error(cx.l10n.t("report-failed"));
             }
         }
         cx.redraw();

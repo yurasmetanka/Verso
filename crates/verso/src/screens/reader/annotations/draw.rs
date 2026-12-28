@@ -24,11 +24,10 @@ impl View {
                 self.draw_list(cx, state);
             }
             self.sync_panel(state, numbering, layout_busy, cx);
-            if let Some(panel) = self.open.as_mut().and_then(|open| open.panel.as_mut()) {
-                panel.draw(cx);
-            }
-            if let Some(confirm) = &self.confirm {
+            if let Some(confirm) = &mut self.confirm {
                 confirm.draw(cx);
+            } else if let Some(panel) = self.open.as_mut().and_then(|open| open.panel.as_mut()).filter(|_| !cx.bare) {
+                panel.draw(cx);
             }
             return;
         }

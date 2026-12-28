@@ -260,7 +260,7 @@ impl Page for ServerSettingsPage {
         match result {
             Ok(()) => cx.toast(cx.l10n.t("toast-synced"), None),
             Err(e) => {
-                cx.toast(format::sync_error_for(&e, self.env.store.settings().progress_sync.preset, cx.l10n), None)
+                cx.toast_error(format::sync_error_for(&e, self.env.store.settings().progress_sync.preset, cx.l10n))
             }
         }
         cx.redraw();

@@ -1,6 +1,6 @@
 //! A book's footnote, shown over the page its marker is on. The reading
 //! position stays put; "Go to note" jumps to the note in the book, and the
-//! reader's back pill returns from there.
+//! reader's way back returns from there.
 use crate::{
     document::{FontFace, Note, Position},
     geom::Rect,

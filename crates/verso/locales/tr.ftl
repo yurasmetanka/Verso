@@ -380,40 +380,18 @@ ssh-no-keys = SSH anahtarı yok: { $path } dosyasına bir tane ekleyin
 
 exit-title = Verso kapatılsın mı?
 exit-button = Çık
-exit-message = { $device } cihazının ana ekranına döneceksiniz.
-exit-ssh-title = SSH hâlâ çalışıyor
-exit-ssh-message = Verso kapandıktan sonra da SSH çalışmaya devam eder. Uzak bağlantıları kapatmak için durdurun ya da çıkıp açık bırakın.
-exit-ssh-stopping = SSH durduruluyor…
-exit-stop-and-exit = Durdur ve çık
-exit-stop-ssh-failed = SSH durdurulamadı. Yeniden deneyin ya da Çık’ı seçin.
 exit-dictionary-busy = Sözlük ayarları hâlâ kaydediliyor. Birazdan yeniden deneyin.
-usb-title = USB bağlandı
-usb-message =
-    { $device ->
-        [Kindle] Verso, şarj olurken kitaplarınızı kullanılabilir tutar. Bilgisayarınızdan kitap aktarmak için çıkın.
-       *[other] Verso, şarj olurken kitaplarınızı kullanılabilir tutar. Bilgisayarınıza bağlanıp kitap aktarmak için { $device } cihazına dönün.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Bilgisayara bağlanmak için çık
-       *[other] { $device } cihazına dön
-    }
 usb-keep-reading = Okumaya devam et
 sleep-refused-downloading = Güncelleme indirilirken uyku moduna geçilemez
 sleep-refused-kept-awake = Uyanık tut açıkken uyku moduna geçilemez
 sleep-refused-failed = { $device } uyku moduna geçirilemedi
 report-saved = Rapor kaydedildi: { $name }
 report-failed = Sorun raporu oluşturulamadı
-report-sheet-title = Sorun raporu kaydedildi
 report-sheet-saved =
     Kaydedildi:
     { $path }
 
     Bunu Wi-Fi aktarımı → Dosyalar → Raporlar yoluyla (ya da USB ile) kopyalayıp bir hata raporuna ekleyin. Kitap adları kaldırıldı.
-screenshot-countdown =
-    { $count ->
-       *[other] { $count } saniye içinde ekran görüntüsü — iptal için dokunun
-    }
 screenshot-still-saving = Son ekran görüntüsü hâlâ kaydediliyor
 screenshot-save-failed = Ekran görüntüsü kaydedilemedi
 screenshot-saved = Ekran görüntüsü kaydedildi: { $name }
@@ -1648,10 +1626,8 @@ transfer-stop-title = Wi-Fi aktarımı durdurulsun mu?
 transfer-stop-message = Bir dosya hâlâ alınıyor. Şimdi durdurursanız iptal edilir.
 transfer-keep-waiting = Beklemeye devam et
 transfer-stop-button = Durdur
-transfer-restart-title = Değişiklikleri uygulamak için Verso’yu yeniden başlatın
 transfer-restart-button = Yeniden başlat
 transfer-exit-button = Çık
-transfer-restart-message = Verso verilerinizi Wi-Fi üzerinden değiştirdiniz. Verso bunları başlarken okur; o zamana kadar değişikliklerinizin üzerine yazabilir. Şimdi yeniden başlatarak uygulayın.
 transfer-exit-message = Verso verilerinizi Wi-Fi üzerinden değiştirdiniz. Değişikliklerinizi uygulamak için Verso’dan çıkıp yeniden açın; o zamana kadar değişikliklerinizin üzerine yazabilir. Çık kaydetmez.
 transfer-later-toast = Verso, yeniden başlayana kadar değişikliklerinizin üzerine yazabilir.
 transfer-restarting = Yeniden başlatılıyor…
@@ -2230,28 +2206,13 @@ reader-save-translate-lang-error = Çeviri dili kaydedilemedi
 reader-save-translate-service-error = Çeviri hizmeti kaydedilemedi
 reader-save-card-size-error = Kart boyutu kaydedilemedi
 reader-save-lookup-text-size-error = Metin boyutu kaydedilemedi
-reader-back-previous = Kaldığınız yere dönün
-reader-back-page = { $page }. sayfaya dönün
-end-read-in = { $time } içinde okundu
-end-read-in-days = { $time } içinde, { $days } günde okundu
-end-undo = Geri al
 end-home = Ana sayfa
-end-next-book = Sonraki: { $title }
 end-finished = Bitti
 offer-lost = KOReader konumunuz bulunamadı. Başlangıçta açıldı.
 offer-another-device = Başka bir cihaz
-offer-card-title = { $device }: s. { $page } · %{ $percent }
-offer-ahead = Bu sayfanın ilerisinde
-offer-behind = Bu sayfanın gerisinde
-offer-ahead-at = { $age } · bu sayfanın ilerisinde
-offer-behind-at = { $age } · bu sayfanın gerisinde
 offer-go-there = Oraya git
 offer-stay-here = Burada kal
-sync-pill-go-there = { $device }: s. { $page } · Oraya git
 image-fit = Sığdır
-bookmark-remove-title = Yer imi ve notu kaldırılsın mı?
-bookmark-remove-several-message = Bu sayfada birkaç yer imi var ve birinde not var. Kaldırırsanız not da silinir.
-bookmark-remove-one-message = Bu yer iminin bir notu var. Yer imini kaldırırsanız not da silinir.
 bookmark-remove-action = Kaldır
 search-placeholder = Kelime ya da ifade
 search-results = Sonuç

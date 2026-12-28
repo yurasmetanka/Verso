@@ -34,6 +34,14 @@ impl Side {
         }
     }
 
+    /// The other side: for what a finger or a panel on this one would cover.
+    pub fn across(self) -> Self {
+        match self {
+            Side::Left => Side::Right,
+            Side::Right => Side::Left,
+        }
+    }
+
     /// Where a swipe from `from` opens a panel for a hand on this side: here,
     /// or on the other side from that side's outer third.
     pub fn for_swipe(self, from: Point, screen: Rect) -> Self {
@@ -243,7 +251,12 @@ impl SidePanel {
         [(top, self.from == From::Top || self.touches_both), (bottom, self.from == From::Bottom || self.touches_both)]
     }
 
+    pub fn side(&self) -> Side {
+        self.side
+    }
+
     pub fn draw(&self, cx: &mut DrawCx) {
+        cx.ground.panel = Some((self.side, self.covers()));
         let (r, j) = (self.rect, self.join);
         let (top, bottom) = r.split_top(r.h / 2);
         for (half, (corner, joined)) in [top, bottom].into_iter().zip(self.ends()) {

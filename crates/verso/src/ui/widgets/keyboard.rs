@@ -689,6 +689,7 @@ impl Keyboard {
             return;
         }
         cx.fill(self.rect, BAR);
+        cx.page_ends(self.rect.y);
         let submit = self.submit_label(cx.text, cx.l10n, cx.theme);
         for key in &self.keys {
             key.draw(cx, self.shift, &submit);

@@ -126,8 +126,9 @@ impl Books {
     /// Answers the open question: does what it asks, or leaves things.
     #[track_caller]
     pub(super) fn answer(&mut self, accept: bool, cx: &mut EventCx) {
-        let answers = self.ask().expect("a question is open").answers();
-        let at = answers[usize::from(!accept)].rect().center();
+        let screen = self.screen;
+        let Some(Overlay::Ask(question)) = &mut self.overlay else { panic!("a question is open") };
+        let at = question.stand(screen, cx.theme)[usize::from(!accept)];
         tap(self, at, cx);
     }
     pub(super) fn same_name(&self) -> Option<&SameNamePanel> {

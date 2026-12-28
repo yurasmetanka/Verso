@@ -11,6 +11,7 @@ use crate::gfx::{Canvas, HAlign, Icon, IconRenderer, TextRenderer, TextStyle};
 use crate::platform::{RefreshMode, Update};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{LineStyle, Theme};
+use crate::ui::widgets::side_panel::Side;
 
 /// The light as the app knows it, for what shows it (`DrawCx::light`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,6 +21,20 @@ pub struct LightState {
     pub range: crate::platform::LightRange,
     /// Whether auto brightness is on; None without a light sensor.
     pub auto: Option<bool>,
+}
+
+/// What this frame has drawn so far that a message or a question must keep
+/// clear of. The bars, the keyboard and the panels say it as they draw, so it
+/// is always true of what is on screen.
+#[derive(Clone, Copy, Debug)]
+pub struct Ground {
+    /// Where the page ends: the top of the bottom bar or the keyboard, else
+    /// the screen's own edge.
+    pub bottom: i32,
+    /// The open panel, the one drawn last: its side and all it covers.
+    pub panel: Option<(Side, Rect)>,
+    /// The top of a sheet over the page and its bar.
+    pub sheet: Option<i32>,
 }
 
 /// Everything needed to draw a frame.
@@ -32,6 +47,16 @@ pub struct DrawCx<'a> {
     pub battery: Option<crate::platform::Battery>,
     /// None: no frontlight, or not read yet.
     pub light: Option<LightState>,
+    /// The side of the hand holding the device: the one place a message or a
+    /// question gets it from, asked again for every frame.
+    pub hand: Side,
+    /// Only the page: a question over everything takes the place of the panel,
+    /// menu or keyboard that is open, which comes back when it closes.
+    pub bare: bool,
+    /// The app has a message of its own over this frame, where a screen would
+    /// put one.
+    pub said: bool,
+    pub ground: Ground,
     hints: &'a mut Vec<Update>,
 }
 
@@ -44,7 +69,21 @@ impl<'a> DrawCx<'a> {
         l10n: crate::i18n::L10n,
         hints: &'a mut Vec<Update>,
     ) -> Self {
-        Self { canvas, text, icons, theme, l10n, hints, battery: None, light: None }
+        let ground = Ground { bottom: canvas.bounds().bottom(), panel: None, sheet: None };
+        Self {
+            canvas,
+            text,
+            icons,
+            theme,
+            l10n,
+            hints,
+            battery: None,
+            light: None,
+            hand: Side::Right,
+            bare: false,
+            said: false,
+            ground,
+        }
     }
 
     /// `new` in English, for tests that draw a widget or screen alone.
@@ -66,6 +105,11 @@ impl<'a> DrawCx<'a> {
     pub fn hint(&mut self, rect: Rect, mode: RefreshMode) {
         debug_assert!(mode <= RefreshMode::Ui, "DrawCx::hint only supports Fast or Ui; got {mode:?}");
         self.hints.push(Update { rect, mode });
+    }
+
+    /// The page ends at `y`: a bar or the keyboard starts there.
+    pub fn page_ends(&mut self, y: i32) {
+        self.ground.bottom = self.ground.bottom.min(y);
     }
 
     pub fn bounds(&self) -> Rect {
@@ -98,6 +142,18 @@ impl<'a> DrawCx<'a> {
     /// needed, placed in the height of `rect` as its line is.
     pub fn label(&mut self, text: &str, style: LineStyle, gray: u8, rect: Rect, align: HAlign) {
         self.line(text, style.style.gray(gray), rect.moved(0, style.drop()), align);
+    }
+
+    /// Wrapped text in one of the redesign's text styles, as many lines as
+    /// `rect` has room for, the last cut short with "…".
+    pub fn lines(&mut self, text: &str, style: LineStyle, gray: u8, rect: Rect) {
+        let fit = (rect.h / style.line.max(1)) as usize;
+        let starts = self.text.line_starts(text, style.style, rect.w);
+        for (i, &start) in starts.iter().enumerate().take(fit) {
+            let end = if i + 1 == fit { text.len() } else { starts.get(i + 1).copied().unwrap_or(text.len()) };
+            let line = Rect { y: rect.y + i as i32 * style.line, h: style.line, ..rect };
+            self.label(text[start..end].trim(), style, gray, line, HAlign::Left);
+        }
     }
 
     /// One line without a width limit, from the left of `rect` and clipped

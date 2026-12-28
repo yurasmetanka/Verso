@@ -236,11 +236,6 @@ def downloads_row():
     return ['--settle', *s.tap(s.w / 2, 978), '--settle']
 
 
-def sheet_install(s):
-    """The module sheet's confirm button: right half of the bottom row."""
-    return s.tap(s.w - s.mm(5) - (s.w - s.mm(10) - s.mm(3)) / 4, s.h - s.mm(10))
-
-
 def downloads_from_file(play):
     """After the install (the kept release of the installed version is in
     place): a part file of a component that isn't installed makes its Downloads
@@ -258,7 +253,7 @@ def downloads_from_file(play):
     sim.run(OUT / 'kindle-downloads-from-file-sheet.png', [*downloads_row(), *row, '--settle'], data, books, device=dev,
             screen='settings/updates', env=e, quiet=False)
     sim.run(OUT / 'kindle-downloads-from-file-install.png',
-            [*downloads_row(), *row, '--settle', *sheet_install(s), '--settle'],
+            [*downloads_row(), *row, '--settle', *s.question_answer(0), '--settle'],
             data, books, device=dev, screen='settings/updates', env=e, codes=(85,), quiet=False)
     check(True, 'Kindle: Install on the Downloads row from a file exits with 85')
     staged = sim.read_json(root / 'verso/update/staged/staged.json')

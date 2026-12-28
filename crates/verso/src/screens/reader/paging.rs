@@ -5,21 +5,22 @@
 //! pictures on the page: `follow_link`, `link_arrived`, `hold_image`,
 //! `image_arrived`.
 use super::*;
+use crate::screens::stats::Covers;
 
-/// A status change that waits for its page or sheet to reach the screen,
+/// A status change that waits for its page or panel to reach the screen,
 /// like the page's position: a sleep or close before then must not save
 /// "finished" over a place the reader never saw.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum PageStatus {
     /// The shown page came by a forward turn (`turned_forward_onto`).
     TurnedForward,
-    /// The end sheet opened (`mark_finished`).
+    /// The end-of-book panel opened (`mark_finished`).
     End,
 }
 
 impl Reader {
     /// A page turn: one part or page back, or forward, or past the last
-    /// page, which opens the end-of-book sheet (but not in the user guide).
+    /// page, which opens the end-of-book panel (but not in the user guide).
     pub(super) fn step(&mut self, step: isize, cx: &mut EventCx) {
         if let LayoutState::Finalizing { pending_step } = &mut self.layout {
             // Pages are known once the layout lands; "Laying out…" shows until then.
@@ -29,7 +30,7 @@ impl Reader {
             return;
         }
         if step > 0 && self.at_end() {
-            // The user guide is never finished, so it has no end sheet (`crate::guide`).
+            // The user guide is never finished, so it has no end panel (`crate::guide`).
             if !crate::guide::is(&self.id) {
                 self.open_end(cx);
             }
@@ -78,7 +79,7 @@ impl Reader {
         self.did_not_finish = false;
         self.persistence.status(Status::Finished(crate::update::unix_now()));
     }
-    /// Sends the status the presented page or sheet set; called from
+    /// Sends the status the presented page or panel set; called from
     /// `after_present` after its position.
     pub(super) fn send_page_status(&mut self) {
         match self.page_status.take() {
@@ -94,17 +95,16 @@ impl Reader {
     fn open_end(&mut self, cx: &mut EventCx) {
         self.clear_reading_mark();
         self.page_status = Some(PageStatus::End);
-        let next_title = self.next_book.as_ref().map(book_title);
+        let next = self.next_book.as_ref().map(|book| (book, Covers::new(&self.store, self.worker.waker())));
         let title = if self.metadata.title.is_empty() {
             self.book_path.as_deref().map(file_title).unwrap_or_default()
         } else {
             self.metadata.title.clone()
         };
-        // The sheet covers the page: its dwell ends now and counts.
+        // The panel covers the page: its dwell ends now and counts.
         self.stats.pause(Moment::now());
         let read = end::read_line(&self.stats_saved.with(&self.stats.sittings()), cx.l10n);
-        self.overlay =
-            Overlay::End(Box::new(EndSheet::new(cx.theme, self.screen, &title, read, next_title.as_deref(), cx.l10n)));
+        self.overlay = Overlay::End(Box::new(EndPanel::new(&title, read, next, cx.l10n)));
         cx.redraw();
     }
     /// Closes the book for `leave`, unless saving fails.
@@ -115,7 +115,7 @@ impl Reader {
                 Action::Pop
             }
             Err(e) => {
-                cx.toast(e.to_string(), None);
+                cx.toast_error(e.to_string());
                 Action::None
             }
         }
@@ -432,37 +432,33 @@ impl Reader {
             }
             Err(message) => {
                 log::warn!("image: {message}");
-                cx.toast(cx.l10n.t("reader-open-picture-error"), None);
+                cx.toast_error(cx.l10n.t("reader-open-picture-error"));
             }
         }
     }
-    /// The back pill shows on the page a jump arrived at, over the bare page.
+    /// The way back shows on the page a jump arrived at, over the bare page.
     pub(super) fn back_visible(&self) -> bool {
         matches!(self.overlay, Overlay::None)
             && !self.selection.extending
             && self.selection.selected.is_none()
             && self.search_bar.is_none()
             && !self.layout.busy()
+            && !self.card_visible()
             && self.back.as_ref().is_some_and(|o| {
                 self.shown.as_ref().is_some_and(|p| p.generation != o.generation || p.number != o.page)
             })
     }
+    /// "Page 107", or "Back" where the page has no number to say: the layout
+    /// changed, though the place didn't, or the book's own pages start later.
     pub(super) fn back_label(&self) -> String {
         let l10n = self.store.l10n();
-        let Some(origin) = &self.back else { return String::new() };
-        if origin.generation != self.cache.generation {
-            // Page numbers changed with the layout; the place itself didn't.
-            return l10n.t("reader-back-previous").into_owned();
-        }
-        let Some(page) = self.page_numbering().point_label(origin.page, origin.offset) else {
-            return l10n.t("reader-back-previous").into_owned();
-        };
-        let mut label = l10n.fmt("reader-back-page", &[("page", page.into())]);
-        if let Some(title) = reader::chapter_title(&self.toc, origin.page) {
-            label.push_str(" · ");
-            label.push_str(&crate::gfx::isolate_bidi(&title));
-        }
-        label
+        let page = (self.back.as_ref())
+            .filter(|origin| origin.generation == self.cache.generation)
+            .and_then(|origin| self.page_numbering().point_label(origin.page, origin.offset));
+        page.map_or_else(
+            || l10n.t("reader-way-back").into_owned(),
+            |page| l10n.fmt("reader-way-page", &[("page", page.into())]),
+        )
     }
     pub(super) fn go_back(&mut self, cx: &mut EventCx) {
         let Some(origin) = self.back.take() else { return };

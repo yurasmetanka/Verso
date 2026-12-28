@@ -146,8 +146,10 @@ impl Books {
         Action::None
     }
 
-    /// Asks the library worker for a scan; its end is told in a toast.
-    fn rescan(&mut self) {
+    /// Asks the library worker for a scan, and says so until its end is told
+    /// in a toast. A scan of Verso's own is silent.
+    fn rescan(&mut self, cx: &mut EventCx) {
+        cx.toast_working(cx.l10n.t("library-looking"));
         // The completion toast waits for this rescan's pass, not one
         // that ends meanwhile.
         self.errors.clear();
@@ -240,7 +242,7 @@ impl Books {
             }
             BrowseChoice::Rescan => {
                 self.overlay = None;
-                self.rescan();
+                self.rescan(cx);
                 return Action::None;
             }
             BrowseChoice::Catalogs => {
@@ -422,16 +424,16 @@ impl Books {
                     SameName::Stop => self.finish_paste(PasteEnd::Cancelled, cx),
                 }
             }
-        } else if let Some(Overlay::ResetStats(confirm)) = &mut self.overlay {
-            let before = confirm.visual_state();
-            let answer = confirm.on_gesture(&g);
-            if answer.is_some() || confirm.visual_state() != before {
+        } else if let Some(Overlay::ResetStats(question)) = &mut self.overlay {
+            let before = question.pressed();
+            let reply = question.on_gesture(&g);
+            if reply.is_some() || question.pressed() != before {
                 cx.redraw();
             }
-            if let Some(reset) = answer {
-                let Some(Overlay::ResetStats(confirm)) = self.overlay.take() else { unreachable!() };
-                if reset {
-                    self.reset_stats(confirm.target);
+            if let Some(reply) = reply {
+                let Some(Overlay::ResetStats(question)) = self.overlay.take() else { unreachable!() };
+                if reply.accepts() {
+                    self.reset_stats(question.request);
                 }
             }
         } else if let Some(Overlay::Synopsis(synopsis)) = &mut self.overlay {
@@ -540,11 +542,11 @@ impl Books {
             }
         } else if let Some(Overlay::Ask(question)) = &mut self.overlay {
             let before = question.pressed();
-            let event = question.on_gesture(&g);
-            let changed = event.is_some() || question.pressed() != before;
-            match event {
-                Some(PanelEvent::Close) => self.overlay = None,
-                Some(PanelEvent::Chosen(())) => self.accept_question(cx),
+            let reply = question.on_gesture(&g);
+            let changed = reply.is_some() || question.pressed() != before;
+            match reply {
+                Some(reply) if reply.accepts() => self.accept_question(cx),
+                Some(_) => self.overlay = None,
                 None => {}
             }
             if changed {

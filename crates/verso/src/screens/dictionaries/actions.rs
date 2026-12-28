@@ -42,14 +42,9 @@ impl Dictionaries {
                 1 => self.open(View::Languages(set), cx.theme),
                 2 => {
                     let message = cx.l10n.fmt("dicts-delete-set-message", &[("name", name.into())]);
-                    self.confirm = Some(ConfirmDelete::new(
-                        cx.theme,
-                        self.screen,
-                        ConfirmTarget::Set(set),
-                        &*cx.l10n.t("dicts-delete-set-title"),
-                        message,
-                        cx.l10n,
-                    ));
+                    let title = Title::plain(cx.l10n.t("dicts-delete-set-title"));
+                    let target = ConfirmTarget::Set(set);
+                    self.confirm = Some(Question::removing(target, title, message, "common-delete", cx.l10n));
                 }
                 _ => {}
             },
@@ -76,14 +71,9 @@ impl Dictionaries {
         cx: &mut EventCx,
     ) {
         let message = cx.l10n.fmt("dicts-delete-dictionary-message", &[("name", name.into())]);
-        self.confirm = Some(ConfirmDelete::new(
-            cx.theme,
-            self.screen,
-            ConfirmTarget::Dictionary { set, dictionary },
-            &*cx.l10n.t("dicts-delete-dictionary-title"),
-            message,
-            cx.l10n,
-        ));
+        let title = Title::plain(cx.l10n.t("dicts-delete-dictionary-title"));
+        let target = ConfirmTarget::Dictionary { set, dictionary };
+        self.confirm = Some(Question::removing(target, title, message, "common-delete", cx.l10n));
     }
     /// Turns a set's dictionary on (it becomes the last numbered one) or off.
     pub(super) fn toggle(&mut self, index: usize, cx: &mut EventCx) {
@@ -97,7 +87,7 @@ impl Dictionaries {
         let (View::Set(set), Some(item)) = (self.view.clone(), self.dictionaries.get(index)) else { return };
         let dictionary = item.id().to_owned();
         let Some(position) = self.move_target(&dictionary, up) else {
-            cx.toast(cx.l10n.t("dicts-move-error"), None);
+            cx.toast_error(cx.l10n.t("dicts-move-error"));
             return;
         };
         self.apply(Edit::MoveDictionary { set, dictionary: dictionary.clone(), position }, cx);
@@ -131,7 +121,7 @@ impl Dictionaries {
     pub(super) fn save_card_text_size(&mut self, size: TextSize, cx: &mut EventCx) {
         if let Err(e) = self.store.update_settings(|settings| settings.dictionary_size_pt = size.fixed) {
             log::error!("saving the lookup text size: {e:#}");
-            cx.toast(cx.l10n.t("dicts-save-setting-error"), None);
+            cx.toast_error(cx.l10n.t("dicts-save-setting-error"));
             // Back to what is saved.
             self.layout(cx.theme);
         }
@@ -148,7 +138,7 @@ impl Dictionaries {
             View::WordForms => {
                 let Some(forms) = self.word_forms.get(index) else { return Action::None };
                 if let Some(module) = self.offered(forms) {
-                    self.install = Some(ModuleSheet::new(cx.theme, self.screen, module.clone(), false, None, cx.l10n));
+                    self.install = Some(ModuleSheet::new(module.clone(), false, None, cx.l10n));
                     return Action::None;
                 }
                 let text = word_forms_details(forms, cx.l10n);
@@ -163,7 +153,7 @@ impl Dictionaries {
                     .update_settings(|settings| settings.dictionary_at_bottom = !settings.dictionary_at_bottom)
                 {
                     log::error!("saving the lookup card placement: {e:#}");
-                    cx.toast(cx.l10n.t("dicts-save-setting-error"), None);
+                    cx.toast_error(cx.l10n.t("dicts-save-setting-error"));
                 }
                 self.layout(cx.theme);
             }

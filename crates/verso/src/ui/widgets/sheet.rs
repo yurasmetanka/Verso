@@ -98,6 +98,9 @@ impl Sheet {
         // Extend past the screen edges the panel touches, so only its free
         // corners are rounded (the top ones, for a bottom sheet).
         let r = self.rect;
+        if r.bottom() >= self.screen.bottom() && r.w >= self.screen.w {
+            cx.ground.sheet = Some(r.y);
+        }
         let extra = t.radius_sheet as i32 * 2;
         let grow = |touches: bool| if touches { extra } else { 0 };
         let (left, top) = (grow(r.x <= self.screen.x), grow(r.y <= self.screen.y));

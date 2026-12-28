@@ -724,6 +724,8 @@ pub enum ScriptStep {
     Settle,
     /// The power button, after settling: the sleep screen comes last.
     Sleep,
+    /// A cable to a computer.
+    Usb,
     /// Keeps running after the other steps instead of quitting, until the
     /// process is stopped: the Wi-Fi transfer page stays served for
     /// browser captures (`scripts/sim.py`'s `WebApp`).

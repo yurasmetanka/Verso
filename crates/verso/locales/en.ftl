@@ -392,40 +392,33 @@ ssh-no-keys = No SSH keys: add one to { $path }
 
 exit-title = Exit Verso?
 exit-button = Exit
-exit-message = You’ll return to the { $device }’s home screen.
-exit-ssh-title = SSH is still running
-exit-ssh-message = SSH will keep running after Verso closes. Stop it to close remote connections, or exit and leave it running.
-exit-ssh-stopping = Stopping SSH…
-exit-stop-and-exit = Stop and exit
-exit-stop-ssh-failed = Couldn't stop SSH. Try again or choose Exit.
+exit-home-opens = The { $device }’s own Home opens.
+exit-stay = Stay
+exit-ssh-on-title = SSH is still on
+exit-ssh-on-message = It keeps running after you exit, so other devices can still connect.
+exit-ssh-turning-off = Turning SSH off…
+exit-ssh-off-and-exit = Turn it off and exit
+exit-ssh-leave-on = Exit, leave it on
+exit-ssh-off-failed = Couldn’t turn SSH off. Try again, or exit and leave it on.
 exit-dictionary-busy = Still saving dictionary settings. Try again in a moment.
-usb-title = USB connected
-usb-message =
-    { $device ->
-        [Kindle] Verso keeps your books available while charging. Exit to transfer books from your computer.
-       *[other] Verso keeps your books available while charging. Exit to { $device } to connect to your computer and transfer books.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Exit to connect to computer
-       *[other] Exit to { $device }
-    }
+usb-connected-title = Connected to a computer
+usb-connected-message = To copy files, exit Verso first. If the { $device } is only charging, read on.
 usb-keep-reading = Keep reading
 sleep-refused-downloading = Can't sleep while an update downloads
 sleep-refused-kept-awake = Can't sleep while Keep awake is on
 sleep-refused-failed = Couldn't put the { $device } to sleep
 report-saved = Report saved: { $name }
 report-failed = Couldn't create problem report
-report-sheet-title = Problem report saved
+report-saved-title = Report saved
 report-sheet-saved =
     Saved to:
     { $path }
 
     Copy it with Wi-Fi transfer → Files → Reports (or over USB) and attach it to a bug report. Book names have been removed.
-screenshot-countdown =
+screenshot-in =
     { $count ->
-        [one] Screenshot in { $count } second — tap to cancel
-       *[other] Screenshot in { $count } seconds — tap to cancel
+        [one] Screenshot in { $count } second
+       *[other] Screenshot in { $count } seconds
     }
 screenshot-still-saving = Still saving the last screenshot
 screenshot-save-failed = Couldn’t save the screenshot
@@ -777,6 +770,7 @@ go-back-title = Go back to Verso { $version }?
 go-back-confirm = Go back
 go-back-message = Verso restarts with version { $previous } and won’t offer { $current } again. Your books, settings and reading positions stay as they are.
 go-back-going = Going back…
+go-back-stay = Stay on { $version }
 rollback-reason-exit = It stopped with error { $code } while starting.
 rollback-reason-abort = It stopped on an internal error while starting.
 rollback-reason-signal = It crashed while starting (signal { $signal }).
@@ -1932,10 +1926,10 @@ transfer-stop-title = Stop Wi-Fi transfer?
 transfer-stop-message = A file is still being received. Stopping now will cancel it.
 transfer-keep-waiting = Keep waiting
 transfer-stop-button = Stop
-transfer-restart-title = Restart Verso to apply changes
+transfer-restart-question = Restart Verso?
 transfer-restart-button = Restart
 transfer-exit-button = Exit
-transfer-restart-message = You changed Verso’s data over Wi-Fi. Verso reads it when it starts, and until then it may save over your changes. Restart now to apply them.
+transfer-restart-own-files = You changed Verso’s own files. It reads them when it starts, and until then it may write over your changes.
 transfer-exit-message = You changed Verso’s data over Wi-Fi. Exit Verso and open it again to apply your changes; until then it may save over them. Exit doesn’t save.
 transfer-later-toast = Verso may save over your changes until it starts again.
 transfer-restarting = Restarting…
@@ -2052,6 +2046,7 @@ downloads-update-first = Update Verso first
 downloads-update-first-note-place = Downloads come from the newest release, Verso { $version }. Update in Settings → General → Updates.
 module-remove-title = Remove { $name }?
 module-remove-message = Verso restarts to Home to remove it. Its { $size } of files are deleted with the next update or download.
+module-not-now = Not now
 module-install-message = { $about }{ $download } download, { $unpacked } once installed. Verso restarts to Home to install it.
 module-install-from-file-message = { $about }Installs from the { $size } file on your { $device }, with no download. { $unpacked } once installed. Verso restarts to Home to install it.
 module-fonts-reopen-note = Verso needs to lay out books again. They may take longer to open the first time.
@@ -2745,33 +2740,34 @@ reader-save-translate-lang-error = Couldn’t save the translation language
 reader-save-translate-service-error = Couldn’t save the translation service
 reader-save-card-size-error = Couldn’t save the card size
 reader-save-lookup-text-size-error = Couldn’t save the text size
-reader-back-previous = Back to where you were
-reader-back-page = Back to p. { $page }
-end-read-in = Read in { $time }
-end-read-in-days =
-    Read in { $time } across { $days } { $days ->
+reader-way-back = Back
+# On a tile that goes back there, beside an arrow.
+reader-way-page = Page { $page }
+# A place another device sent. $device is its name.
+reader-way-device = { $device }: page { $page }
+# How long a book took. $time is like "6 h 12 min".
+end-read-over-days =
+    { $time }, over { $days } { $days ->
         [one] day
        *[other] days
     }
-end-undo = Undo
 end-home = Home
-end-next-book = Next: { $title }
+end-next-in-folder = Next in this folder
 end-finished = Finished
 offer-lost = Couldn't find your KOReader position. Opened at the start.
 offer-amazon-reader = Amazon’s reader
 offer-another-device = Another device
-offer-card-title = { $device }: p. { $page } · { $percent }%
-offer-ahead = Ahead of this page
-offer-behind = Behind this page
-offer-ahead-at = { $age } · ahead of this page
-offer-behind-at = { $age } · behind this page
+offer-is-ahead = { $device } is ahead
+offer-is-behind = { $device } is behind
+offer-page = Page { $page }, { $percent }%
 offer-go-there = Go there
 offer-stay-here = Stay here
-sync-pill-go-there = { $device }: p. { $page } · Go there
 image-fit = Fit
-bookmark-remove-title = Remove bookmark and its note?
-bookmark-remove-several-message = This page has several bookmarks, and one has a note. Removing them deletes the note too.
-bookmark-remove-one-message = This bookmark has a note. Removing the bookmark deletes the note too.
+bookmark-remove-question = Remove the bookmark?
+# $note is the first words of it.
+bookmark-remove-note = Its note goes too: “{ $note }”
+bookmark-remove-several = Remove this page’s bookmarks?
+bookmark-remove-several-note = What you noted goes too: “{ $note }”
 bookmark-remove-action = Remove
 # The title of the page that searches in a book.
 search-page-title = Search
@@ -3084,6 +3080,9 @@ library-not-finished = Not finished
 library-off-home = Off Home
 library-open-book-removed = Book was removed
 library-open-state-unreadable = Couldn't read this book's saved place. Try again in a moment.
+# Why is on the line under it.
+library-cannot-open = Can’t open “{ $name }”
+library-looking = Looking for books…
 library-other-books = Other books
 # A button on a held book: keep it on Home.
 library-pin = Pin

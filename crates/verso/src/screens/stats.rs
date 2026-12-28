@@ -42,8 +42,8 @@ use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, StyledParagraph};
 use crate::i18n::L10n;
 use crate::platform::Waker;
-use crate::screens::books::ConfirmDelete;
 use crate::screens::nav::{self, Place};
+use crate::screens::question::{Question, Reply, Title};
 use crate::screens::{Action, EventCx, RelayoutState, Screen};
 use crate::stats::Day;
 use crate::stats::aggregate::{Filter, History, Period, Span};
@@ -55,10 +55,11 @@ use crate::ui::widget::DrawCx;
 use crate::ui::widgets::page_header::{Dates, HeaderEvent, PageHeader};
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{BottomBar, StatusBar};
-use covers::Covers;
+pub(crate) use covers::Covers;
 pub(crate) use goal::{GoalControl, GoalPick};
 use page::{Hit, View};
 use panels::{Do, Kind, Panel};
+pub(crate) use shelf::draw_picture;
 use shelf::{Marks, Shelf, read_marks};
 pub use tabs::Tab;
 use tabs::Tabs;
@@ -94,6 +95,12 @@ struct Loading {
     restore: Option<Resume>,
 }
 
+/// Asks before resetting the statistics of book `id`; Library asks it too.
+pub(crate) fn ask_reset(id: String, title: &str, l10n: L10n) -> Question<String> {
+    let message = l10n.fmt("stats-reset-book-message", &[("title", crate::gfx::isolate_bidi(title).into())]);
+    Question::removing(id, Title::plain(l10n.t("stats-reset-book-title")), message, "stats-reset", l10n)
+}
+
 pub struct StatsScreen {
     store: Store,
     l10n: L10n,
@@ -125,7 +132,7 @@ pub struct StatsScreen {
     /// The week's sentence, once it is laid out: it takes several tries.
     said: Option<(Period, Option<StyledParagraph>)>,
     /// "Reset reading stats?" for a book, by id.
-    confirm: Option<ConfirmDelete<String>>,
+    confirm: Option<Question<String>>,
     /// A reset running on its thread.
     resetting: Option<Receiver<anyhow::Result<()>>>,
 }
@@ -167,7 +174,7 @@ pub(crate) fn reset_ended(resetting: &mut Option<Receiver<anyhow::Result<()>>>, 
         Ok(()) => cx.toast(cx.l10n.t("stats-reset-done"), None),
         Err(e) => {
             log::error!("resetting reading stats: {e:#}");
-            cx.toast(cx.l10n.t("stats-reset-error"), None);
+            cx.toast_error(cx.l10n.t("stats-reset-error"));
         }
     }
     true
@@ -177,7 +184,7 @@ pub(crate) fn reset_ended(resetting: &mut Option<Receiver<anyhow::Result<()>>>, 
 pub(crate) fn save_goal(goal: &mut GoalControl, pick: GoalPick, store: &Store, cx: &mut EventCx) {
     if let Err(e) = goal.save(pick, store) {
         log::error!("saving the daily reading goal: {e:#}");
-        cx.toast(cx.l10n.t("stats-save-goal-error"), None);
+        cx.toast_error(cx.l10n.t("stats-save-goal-error"));
     }
 }
 
@@ -494,21 +501,12 @@ impl StatsScreen {
         (header.page, header.pages) = (self.page, pages);
     }
 
-    /// Asks before resetting the statistics of book `id`.
-    fn ask_reset(&mut self, id: String, cx: &mut EventCx) {
+    /// Asks before resetting the statistics of book `id`, in the place of its
+    /// panel.
+    fn ask_reset(&mut self, id: String, l10n: L10n) {
         let Some(book) = self.history.book(&id) else { return };
-        let name = words::title(book, cx.l10n);
-        let message = cx.l10n.fmt("stats-reset-book-message", &[("title", crate::gfx::isolate_bidi(&name).into())]);
-        self.confirm = Some(ConfirmDelete::with_action(
-            cx.theme,
-            cx.screen,
-            id,
-            cx.l10n.t("stats-reset-book-title"),
-            message,
-            cx.l10n.t("stats-reset"),
-            Icon::Trash,
-            cx.l10n,
-        ));
+        let question = ask_reset(id, &words::title(book, l10n), l10n);
+        self.confirm = Some(question.on_side(self.panel.as_ref().map_or_else(|| self.hand(), |p| p.side)));
     }
 
     fn draw_page(&mut self, cx: &mut DrawCx) {
@@ -540,7 +538,7 @@ impl StatsScreen {
             Tab::Books => books::draw(cx, &view, covers, self.page),
         }
         self.tabs.draw(cx);
-        if let Some(panel) = &mut self.panel {
+        if let Some(panel) = self.panel.as_mut().filter(|_| self.confirm.is_none() && !cx.bare) {
             let top = self.status.rect().bottom();
             let nav = self.nav.rect();
             let page = Rect::new(nav.x, top, nav.w, nav.y - top);
@@ -602,7 +600,7 @@ impl Screen for StatsScreen {
             return;
         }
         self.draw_page(cx);
-        if let Some(confirm) = &self.confirm {
+        if let Some(confirm) = &mut self.confirm {
             confirm.draw(cx);
         }
     }
@@ -695,15 +693,15 @@ impl StatsScreen {
             (self.week, self.month, self.year, self.filter, self.page),
             (self.goal.kind, self.goal.value(), self.goal.steps.pressed()),
             self.panel.as_ref().map(|p| (p.kind.clone(), p.page, p.pressed())),
-            self.confirm.as_ref().map(|c| c.visual_state()),
+            self.confirm.as_ref().map(|c| c.pressed()),
         )
     }
 
     fn gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
         if let Some(confirm) = &mut self.confirm {
-            match confirm.on_gesture(&g) {
+            match confirm.on_gesture(&g).map(Reply::accepts) {
                 Some(true) => {
-                    let id = self.confirm.take().map(|c| c.target);
+                    let id = self.confirm.take().map(|c| c.request);
                     self.panel = None;
                     self.resetting = start_reset(&self.store, id, &self.waker);
                 }
@@ -834,7 +832,7 @@ impl StatsScreen {
             }
             Do::Reset => {
                 if let Some(id) = self.panel.as_ref().and_then(Panel::book).map(str::to_owned) {
-                    self.ask_reset(id, cx);
+                    self.ask_reset(id, cx.l10n);
                 }
             }
         }

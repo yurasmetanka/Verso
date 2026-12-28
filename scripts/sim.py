@@ -300,6 +300,26 @@ class Screen:
         tile = (self.mm(width) - 2 * pad - (count - 1) * gap) / count
         return self.tap(left + pad + index * (tile + gap) + tile / 2, y)
 
+    def question_answer(self, index, count=2, width=42.3, side='right', bar=0):
+        """Answer `index` of the `count` of a question `width` mm wide: the
+        way out is last. `bar` is what it stands on, 0 in a book."""
+        return self.panel_tile(width, [10.5] * (count - index), side=side, bar=bar)
+
+    def end_panel(self, name, side='right'):
+        """The panel at the end of a book: 'next' (when there is one), 'home'
+        or 'undo'."""
+        if name == 'next':
+            return self.panel_tile(55.9, [14.9, 10.5], side=side, bar=0)
+        return self.panel_tile(55.9, [10.5], ['home', 'undo'].index(name), 2, side=side, bar=0)
+
+    def way_tab(self, close=False, up=0, side='right'):
+        """A row of the tab with the ways back and on, `up` from the lowest:
+        its tile, or the `close` at the screen's edge."""
+        edge, target, gap = self.mm(0.93), self.mm(9.0), self.mm(1.0)
+        x = edge + target / 2 if close else edge + target + gap + self.mm(8.0)
+        y = self.h - edge - target / 2 - up * (target + gap)
+        return self.tap(x if side == 'left' else self.w - x, y)
+
     def contents_panel(self, name, side='right'):
         """A held chapter's panel: 'progress' (leave out or count in) or
         'open'."""
@@ -528,14 +548,6 @@ def held_tile(size, dpi, name, names, strip=True):
     row, column = divmod(names.index(name), 2)
     x = w - pad - mm(13.2, dpi) / 2 - (1 - column) * (mm(13.2, dpi) + inner)
     return round(x), round(y + row * (tile_h + gap) + gap + tile_h / 2)
-
-
-def question_answer(size, dpi, index):
-    """What a question in a side panel is answered with: 0 to do it, 1 to
-    leave things as they are."""
-    w, h = size
-    pad, tile = mm(1.85, dpi), mm(10.5, dpi)
-    return w - mm(42.3, dpi) // 2, h - mm(23.4, dpi) - pad - (1 - index) * (tile + mm(1.0, dpi)) - tile // 2
 
 
 def browse_tile(size, dpi, name, catalogs=False):
