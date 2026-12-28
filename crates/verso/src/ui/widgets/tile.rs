@@ -235,7 +235,7 @@ impl Tile {
 }
 
 /// The smallest text of a choice, 24 px at 300 dpi.
-const CHOICE_LEAST_MM: f32 = 2.03;
+pub const CHOICE_LEAST_MM: f32 = 2.03;
 
 /// A choice's label in `width`: on one line, smaller where it must be, or on
 /// two at the smallest size.

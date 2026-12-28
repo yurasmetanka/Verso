@@ -84,8 +84,12 @@ def main():
         scenes = {
             'text': (None, text),
             'text-left': (None, [*opened, *s['menu'], *scr.menu_tile('text', side='left')]),
+            'lines-left': (None, [*opened, *s['menu'], *scr.menu_tile('text', side='left'),
+                                  *scr.text_panel('lines', side='left')]),
+            'back': (None, [*text, *scr.text_panel('back')]),
+            'part-back': (None, [*layout, *scr.layout_part('bottom', 1), *scr.layout_panel('list-back')]),
             'layout-left': (None, [*opened, *s['menu'], *scr.menu_tile('layout', side='left')]),
-            'more': (None, [*text, *scr.text_panel('more')]),
+            'lines': (None, [*text, *scr.text_panel('lines')]),
             'font': (None, [*text, *scr.text_panel('font')]),
             'part': (None, [*layout, *scr.layout_part('bottom', 1)]),
             'part-top': (LAYOUTS['a'], [*layout, *scr.layout_part('top', 0)]),
@@ -103,7 +107,7 @@ def main():
             if only and not any(o in f'{orientation}-{name}' for o in only):
                 continue
             capture(f'{orientation}-{name}', orientation, page_layout, steps, books, left=name.endswith('-left'))
-    # 6" Basic portrait: Text, More, the font list and Layout.
+    # 6" Basic portrait: the parts of Text, and Layout.
     basic = _BASIC_PORTRAIT
     basic_opened = [*basic.open_book(), *basic.swipe(basic.w * 0.8, basic.h / 2, basic.w * 0.2, basic.h / 2)]
     basic_menu = [*basic_opened, *basic.tap(basic.w / 2, basic.h / 2)]
@@ -111,7 +115,7 @@ def main():
     basic_layout = [*basic_menu, *basic.menu_tile('layout')]
     for name, steps in {
         'basic-portrait-text': basic_text,
-        'basic-portrait-more': [*basic_text, *basic.text_panel('more')],
+        'basic-portrait-lines': [*basic_text, *basic.text_panel('lines')],
         'basic-portrait-font': [*basic_text, *basic.text_panel('font')],
         'basic-portrait-layout': basic_layout,
         'basic-portrait-part': [*basic_layout, *basic.layout_part('bottom', 1)],
@@ -120,7 +124,7 @@ def main():
             continue
         capture(name, 'portrait', None, steps, books, device='basic-167')
     # Portrait: the Text panel open over a top bar of stale and kept items,
-    # then after A+ previews.
+    # then after a step of Size previews.
     s = STEPS['portrait']
     stale_layout = {'top': bar(True, 'chapter_pages_left', 'page_total', 'battery'), 'bottom': bar(False)}
     if not only or any(o in 'portrait-stale-before' for o in only):

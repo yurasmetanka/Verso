@@ -188,7 +188,9 @@ impl Reader {
             more: MoreFonts::new(&self.store.updates().offers(), l10n).is_some(),
         };
         let bars = BookBars::new(t, self.screen, side, self.bar_setup(), l10n, now);
-        self.overlay = Overlay::Text(Box::new(TextPanel::new(t, side, bars, book, &self.settings.typography, l10n)));
+        let part = panels::text::Part::at(self.store.text_part());
+        let panel = TextPanel::new(t, side, bars, book, part, &self.settings.typography, l10n);
+        self.overlay = Overlay::Text(Box::new(panel));
     }
     /// The engine's fonts are known, or changed.
     pub fn fonts_arrived(&mut self, fonts: Vec<FontFace>, cx: &mut EventCx) {

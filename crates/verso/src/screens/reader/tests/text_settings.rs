@@ -221,30 +221,36 @@ fn page_layout_save_failures_stay_pending_and_retry() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Text, the font list and More are one panel: going between them neither
-/// ends a preview nor lays the book out in full.
+/// Font, Size and Lines are one panel: going between them neither ends a
+/// preview nor lays the book out, and the next book opens on the last one.
 #[test]
-fn the_font_list_stays_open_and_leads_back_to_text() {
+fn the_parts_of_text_keep_the_preview_and_the_font_list_stays_open() {
     use text::{Control, Part};
     let theme = Theme::for_dpi(150);
     let (mut r, commands) = text_reader("font-list-routing", &theme);
     let fonts = ["Bookerly", "Literata"].map(|name| FontFace { name: name.into(), file: None });
-    assert_eq!(part(&r), Part::Main);
+    assert_eq!(part(&r), Part::Size, "until another is chosen");
     test_cx(&theme, |cx| r.fonts_arrived(fonts.to_vec(), cx));
-    tap_panel(&mut r, &theme, |p| p.tile(Control::Open(Part::Fonts)).rect());
+    tap_panel(&mut r, &theme, |p| p.tile(Control::Open(Part::Font)).rect());
     for (i, name) in ["Bookerly", "Literata"].into_iter().enumerate() {
         tap_panel(&mut r, &theme, |p| p.tile(Control::Font(i)).rect());
-        assert_eq!((r.settings.typography.font.as_str(), part(&r)), (name, Part::Fonts), "it stays open");
+        assert_eq!((r.settings.typography.font.as_str(), part(&r)), (name, Part::Font), "it stays open");
         later(&mut r, &theme);
         let generation = r.cache.generation;
         test_cx(&theme, |cx| r.receive(Reply::Preview(test_page(generation, 5)), cx));
     }
-    for to in [Part::Main, Part::More, Part::Main] {
+    assert!(layouts(&commands).iter().all(|(_, preview)| *preview));
+    for to in [Part::Size, Part::Font, Part::Lines, Part::Lines] {
         tap_panel(&mut r, &theme, |p| p.tile(Control::Open(to)).rect());
         assert_eq!(part(&r), to);
+        later(&mut r, &theme);
         assert!(r.layout.trying() && r.bars.pages_stale, "the preview stands");
     }
-    assert!(layouts(&commands).iter().all(|(_, preview)| *preview));
+    assert!(layouts(&commands).is_empty());
+    close_panel(&mut r, &theme);
+    r.text(&theme, Instant::now());
+    assert_eq!(part(&r), Part::Lines);
+    assert_eq!(Part::at(r.store.clone().text_part()), Part::Lines, "the store keeps it for the next book");
     remove_store("font-list-routing");
 }
 

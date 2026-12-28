@@ -1069,6 +1069,9 @@ menu is on.
   open.
 - Hold `−` or `+` beside a number to keep changing it. A gray `−` or `+` means
   the number is at its limit.
+- **Back**, the arrow in the panel's lowest row, returns to the Reader Menu. It
+  is at the edge of the screen: on the right when the panel is on the right, and
+  on the left when it is on the left.
 - To close a panel, tap the page beside it.
 - **To see the whole page, press and hold it.** The panel and the bars around
   it disappear, and the page looks as it does while you read. They come back
@@ -1078,15 +1081,16 @@ menu is on.
 The same settings are in **Settings → Reading**, under **Text** and **Page
 layout**, with an example page.
 
-- **Text:** the panel shows the font, four numbers and **More**. On a book with
-  several sections a change takes a fraction of a second. After a change, the
-  bar at the bottom shows no page numbers and no time left. When you close the
-  panel, Verso finishes laying out the whole book in the background and the
-  numbers come back. If you turn a page or use the bar before that, Verso goes
-  there as soon as it has finished.
-  - **Font:** tap the font's name to choose from a list, where each name is
-    written in its own font. The list stays open while you try fonts, and
-    **Back** returns to the panel. The list has the bundled **Literata**
+- **Text:** the panel has three parts, **Font**, **Size** and **Lines**. The
+  buttons at the bottom switch between them, and the open one is black. The
+  panel opens on **Size**, or on the part you used last since Verso started.
+  On a book with several sections a change takes a fraction of a second. After a
+  change, the bar at the bottom shows no page numbers and no time left. When you
+  close the panel or go back to the menu, Verso finishes laying out the whole
+  book in the background and the numbers come back. If you turn a page or use
+  the bar before that, Verso goes there as soon as it has finished.
+  - **Font** is a list where each name is written in its own font. Tap one to
+    use it. The list stays open, so you can try several. The list has the bundled **Literata**
     (default), the Kindle's reading fonts, font packs from
     [Downloads](#downloads), and `.ttf` or `.otf` files you put in
     `/mnt/us/fonts/`. Fonts for other scripts appear only while a book in that
@@ -1096,14 +1100,15 @@ layout**, with an example page.
     them anyway, copy its file into `/mnt/us/fonts/`. **Publisher font** appears
     when the book has its own fonts. **More fonts…**, at the end of the list,
     opens Downloads while there are font packs you haven't installed.
-  - **Weight:** 300 to 700, where 400 is regular. A font that doesn't have
-    the chosen weight is drawn thicker or thinner.
-  - **Contrast:** makes the letters darker or lighter, without laying the
-    book out again. It goes from `−5` to `+34`. Above `+16`, each tap changes
-    it by 6.
-  - **Size:** 6 to 48 pt. Above 24 pt, each tap changes the size by 2 pt.
-  - **Spacing:** the space between lines, from 90 to 200%.
-  - **More** has the settings for paragraphs and lines:
+  - **Size** has four numbers:
+    - **Weight:** 300 to 700, where 400 is regular. A font that doesn't have
+      the chosen weight is drawn thicker or thinner.
+    - **Contrast:** makes the letters darker or lighter, without laying the
+      book out again. It goes from `−5` to `+34`. Above `+16`, each tap changes
+      it by 6.
+    - **Spacing:** the space between lines, from 90 to 200%.
+    - **Size:** 6 to 48 pt. Above 24 pt, each tap changes the size by 2 pt.
+  - **Lines** has the settings for paragraphs and lines:
     - **Paragraphs:** the book's own, *Indent*, *Spaced* or *Both*. *Indent*
       and *Both* indent a paragraph only when it follows another one, as
       printed books do. The first paragraph after a heading stays flush.
@@ -1133,14 +1138,14 @@ layout**, with an example page.
     that the book's own is used.
 - **View**, for PDFs and comics, is in the place of **Text** in the Reader Menu.
   Verso remembers it for each book.
-  - **Show:** *Whole page* fits the page on the screen. *Width* fills the
+  - **Show:** *Page* fits the whole page on the screen. *Width* fills the
     screen's width and steps down the page in screen-high parts that overlap a
     little. *Columns* steps down the left half of the page, then the right
     half. *Grid*, for comics only, shows each page in four quarters, two
     across and two down, read row by row. The quarters overlap a little, so
     art on a seam shows whole in one of them. *Grid* doesn't depend on
     finding panels, so it works on any page. *Panels*, for comics only, is
-    described below. A comic opens in *Whole page* until you choose another view.
+    described below. A comic opens in *Page* until you choose another view.
   - **Panels** shows the panels of each comic page one at a time,
     zoomed to fit the screen, in reading order. Turning the page steps to the
     next panel, and after the last panel to the first panel of the next page.
@@ -1167,15 +1172,15 @@ layout**, with an example page.
   - **Contrast**, from `-3` to `+5`.
 - **Layout:** open it from the Reader Menu, or hold the bottom bar while
   reading. When the bottom bar is off, holding the progress line at the bottom
-  works too. In a PDF or a comic, the panel leaves out what doesn't apply to
-  them.
+  works too. If you opened it with a hold, **Back** closes the panel. In a PDF
+  or a comic, the panel leaves out what doesn't apply to them.
   - **Top bar** (off by default) and **Bottom bar** (on by default, showing the
     chapter title, page / total and percent) each have three parts: left,
     centre and right. While Layout is open, each part is a gray button in its
     place on the page. Tap one to choose what it shows, such as the chapter or
     book title, pages or time left, percent, clock or battery, or *Nothing*.
     The list shows what each choice says at the moment. Tap another part to
-    change that one, or the same part again to go back to the panel.
+    change that one. **Back**, or the same part again, returns to the panel.
     The chapter title is the title of the deepest Contents entry you're in.
     When that title is only a number, such as *Chapter 8*, the title of the
     part around it comes first, as in *The Silent Witness · Chapter 8*. The

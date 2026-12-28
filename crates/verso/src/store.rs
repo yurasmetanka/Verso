@@ -349,6 +349,9 @@ pub struct Store {
     /// `Orientation::ALL` index of the way the screen is turned now, set by
     /// the main loop; out of range until then.
     shown: std::sync::Arc<std::sync::atomic::AtomicU8>,
+    /// The part of the Text panel used last, for the next book too: an index
+    /// of its `Part::ALL`, out of range until one is chosen. Not saved.
+    text_part: std::sync::Arc<std::sync::atomic::AtomicU8>,
     /// The saved interface font's file couldn't be loaded, so the interface
     /// is in Inter; set by the app when it applies the setting.
     ui_font_failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -413,6 +416,7 @@ impl Store {
             bluetooth: Default::default(),
             light_sensor: Default::default(),
             shown: std::sync::Arc::new(u8::MAX.into()),
+            text_part: std::sync::Arc::new(u8::MAX.into()),
             ui_font_failed: Default::default(),
             fonts: None,
         }
@@ -519,6 +523,13 @@ impl Store {
         let index = Orientation::ALL.iter().position(|&o| o == orientation).unwrap_or(0);
         self.shown.store(index as u8, std::sync::atomic::Ordering::Relaxed);
     }
+    /// The part of the Text panel used last (`text_part`).
+    pub fn text_part(&self) -> usize {
+        self.text_part.load(std::sync::atomic::Ordering::Relaxed) as usize
+    }
+    pub fn set_text_part(&self, index: usize) {
+        self.text_part.store(index as u8, std::sync::atomic::Ordering::Relaxed);
+    }
     /// Whether the saved interface font failed to load (`set_ui_font_failed`).
     pub fn ui_font_failed(&self) -> bool {
         self.ui_font_failed.load(std::sync::atomic::Ordering::Relaxed)
@@ -581,6 +592,7 @@ impl Store {
             bluetooth,
             light_sensor,
             shown,
+            text_part,
             ui_font_failed,
             fonts,
         } = self;
@@ -627,6 +639,7 @@ impl Store {
             bluetooth: bluetooth.clone(),
             light_sensor: light_sensor.clone(),
             shown: shown.clone(),
+            text_part: text_part.clone(),
             ui_font_failed: ui_font_failed.clone(),
             fonts: fonts.clone(),
         }
@@ -1425,6 +1438,7 @@ impl Store {
             bluetooth: Default::default(),
             light_sensor: Default::default(),
             shown: std::sync::Arc::new(u8::MAX.into()),
+            text_part: std::sync::Arc::new(u8::MAX.into()),
             ui_font_failed: Default::default(),
             fonts: None,
         }
