@@ -1533,8 +1533,9 @@ moment."* Wait a moment, then exit again.
 ### Order, sets and word forms
 
 **Settings → Reading → Dictionaries** lists your dictionaries in the order Verso
-tries them. The one at the top is tried first. To open the same page from a
-lookup, tap the dictionary's name and then **Dictionaries**.
+tries them. The one at the top is tried first. To open the list from a lookup, tap
+the dictionary's name and then **Dictionaries**. If the book uses another set, this
+opens that set's list.
 
 - Use the switch in a dictionary's row to turn it on or off. Those that are off
   come last in the list.

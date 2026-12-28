@@ -174,6 +174,13 @@ fn the_service_switches_in_the_block_once_a_deepl_key_is_saved() {
         answered(&mut lookup, &t, screen);
         assert_eq!(online_text(&lookup, &t), "renard in EN-US by DeepL.");
         assert!(server.requests.lock().unwrap().last().unwrap().path.starts_with("/deepl/free"));
+        // So does one saved in Settings, opened over the lookup.
+        assert!(!lookup.set_service(Provider::DeepL, Some("k:fx".into())), "it has them");
+        assert!(lookup.set_service(Provider::Google, Some("k:fx".into())));
+        answered(&mut lookup, &t, screen);
+        assert_eq!(online_text(&lookup, &t), "renard in en.");
+        assert!(lookup.set_service(Provider::DeepL, Some("k:fx".into())));
+        answered(&mut lookup, &t, screen);
         // Its row says beforehand when Google answers instead.
         lookup.tabs.set_target("hy");
         tap_foot(&mut lookup, Act::Service, &t, screen);

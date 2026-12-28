@@ -100,11 +100,12 @@ impl Reader {
     pub(super) fn lookup_text_size(&self, settings: &Settings) -> TextSize {
         TextSize { fixed: settings.dictionary_size_pt, automatic: self.settings.typography.companion_pt() }
     }
-    /// Applies a size saved in Dictionaries, opened over the lookup.
-    pub(super) fn sync_lookup_size(&mut self, saved: &Settings, cx: &mut EventCx) {
+    /// Applies a text size and translation service saved in Dictionaries,
+    /// opened over the lookup.
+    pub(super) fn sync_lookup(&mut self, saved: &Settings, cx: &mut EventCx) {
         let size = self.lookup_text_size(saved);
         if let Overlay::Lookup(lookup) = &mut self.overlay
-            && lookup.set_text_size(size)
+            && (lookup.set_text_size(size) | lookup.set_service(saved.translate_provider, saved.deepl_api_key.clone()))
         {
             cx.redraw();
         }

@@ -88,6 +88,20 @@ impl Lookup {
         }
         true
     }
+    /// Translates with `provider` and this DeepL key from now on: Translate
+    /// asks again when it shows. False when it already did.
+    pub fn set_service(&mut self, provider: Provider, deepl_api_key: Option<String>) -> bool {
+        if !self.tabs.set_service(provider, deepl_api_key) {
+            return false;
+        }
+        self.forget_translations();
+        // A list of services would still have the old one chosen.
+        self.choices = None;
+        if self.tabs.current() == Tab::Translate {
+            self.show_new_reply();
+        }
+        true
+    }
     /// The dictionaries haven't been asked for this word; they are once
     /// their tab shows.
     fn forget_dictionary(&mut self) {

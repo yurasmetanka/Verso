@@ -434,7 +434,7 @@ impl Screen for Reader {
         if self.store.settings_saves() != self.settings_seen {
             let saved = self.store.settings();
             self.sync_settings(&saved);
-            self.sync_lookup_size(&saved, cx);
+            self.sync_lookup(&saved, cx);
             cx.redraw();
         }
         // Settings showed a page of the book in the look it was changing.
@@ -463,7 +463,7 @@ impl Screen for Reader {
             if self.is_rtl() != before_rtl || self.effective_hide_notes() != before_hide {
                 cx.redraw();
             }
-            self.sync_lookup_size(&saved, cx);
+            self.sync_lookup(&saved, cx);
         }
         self.follow_hand(cx);
         if let Overlay::End(end) = &mut self.overlay
