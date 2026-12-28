@@ -74,10 +74,9 @@ fn full_screen_lists_skip_the_page_but_keep_save_errors_and_reset_pill_targets()
     };
     let mut check_list = |r: &mut Reader| {
         r.bars.ticks = None;
-        r.back_rect = r.screen;
-        r.sync.rect = r.screen;
+        r.back = Some(Origin { position: Position::default(), page: 9, generation: 1, offset: None });
         let (plain, hints) = draw(r);
-        assert!(r.back_rect.is_empty() && r.sync.rect.is_empty());
+        assert!(r.ways.rect().is_empty());
         r.save_error = Some("write failed".into());
         let (error, error_hints) = draw(r);
         assert!(plain.gray_data() != error.gray_data(), "the save error must show above the list");
@@ -1025,8 +1024,7 @@ fn overlay_moves_redraw_only_when_pressed_state_changes() {
     use crate::geom::Point;
 
     let theme = Theme::for_dpi(150);
-    // A sheet's close button: at its top-right corner, mm(62) from the bottom.
-    let close_p = Point::new(600 - theme.margin - theme.mm(2.0), 800 - theme.mm(62.0) + theme.mm(6.5));
+    let screen = Rect::new(0, 0, 600, 800);
     let check = |r: &mut Reader, p: Point, name: &str| {
         let redraws = |r: &mut Reader, g: Gesture| {
             refreshes(&theme, |cx| {
@@ -1057,21 +1055,17 @@ fn overlay_moves_redraw_only_when_pressed_state_changes() {
         hash: String::new(),
         install: "verso/fonts/serif".into(),
     };
-    r.overlay = Overlay::Install(Box::new(ModuleSheet::new(&theme, r.screen, module, false, None, L10n::default())));
-    check(&mut r, close_p, "Install");
+    let mut install = ModuleSheet::new(module, false, None, L10n::default());
+    // The desktop can't install: only the second answer takes a press.
+    let answer = install.stand(screen, &theme)[1];
+    r.overlay = Overlay::Install(Box::new(install));
+    check(&mut r, answer, "Install");
 
     let (mut r, _) = test_reader("overlay-move-remove");
-    r.overlay = Overlay::RemoveBookmark(Box::new(ConfirmDelete::with_action(
-        &theme,
-        r.screen,
-        true,
-        "Remove bookmark?",
-        "This bookmark has a note.".into(),
-        "Remove",
-        Icon::Trash,
-        L10n::default(),
-    )));
-    check(&mut r, close_p, "RemoveBookmark");
+    let mut ask = marks::remove_bookmark(false, false, "Opening image", L10n::default());
+    let answer = ask.stand(screen, &theme)[0];
+    r.overlay = Overlay::RemoveBookmark(Box::new(ask));
+    check(&mut r, answer, "RemoveBookmark");
 
     remove_store("overlay-move-highlights");
     remove_store("overlay-move-install");

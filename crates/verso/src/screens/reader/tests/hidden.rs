@@ -546,7 +546,7 @@ fn contents_the_way_back_and_the_koreader_card_show_main_page_numbers() {
     r.overlay = Overlay::None;
 
     // The way back, to a main page and to a note page; highlights keep raw numbers.
-    for (page, back) in [(3, "Back to p. 2 · Two"), (2, "Back to p. [2] · Notes")] {
+    for (page, back) in [(3, "Page 2"), (2, "Page [2]")] {
         r.back = Some(Origin { position: Position::default(), page, generation: 1, offset: None });
         assert_eq!(r.back_label(), back);
     }
@@ -565,7 +565,8 @@ fn contents_the_way_back_and_the_koreader_card_show_main_page_numbers() {
         status_day: None,
     };
     test_cx(&t, |cx| r.koreader_checked(Ok(Some((crate::koreader::OnOpen::Offer, progress))), cx));
-    assert_eq!(r.offer.card().expect("the card is up").title, "KOReader: p. 3 · 75%");
+    let [_, place, _] = r.offer.card().expect("the card is up").says(L10n::default());
+    assert_eq!(place, "Page 3, 75%");
     drop(r);
     remove_store(name);
 }

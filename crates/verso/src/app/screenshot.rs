@@ -153,16 +153,15 @@ impl App {
     pub(super) fn arm_screenshot(&mut self) {
         let now = Instant::now();
         let due = now + SCREENSHOT_DELAY;
-        let text = self.l10n.count("screenshot-countdown", SCREENSHOT_DELAY.as_secs() as usize);
-        // The pill stays until the capture; `Toast::new`'s own life would
-        // end it first.
-        self.toast = Some(Toast { until: due, ..Toast::new(text, None, now) });
+        let text = self.l10n.count("screenshot-in", SCREENSHOT_DELAY.as_secs() as usize);
+        // It stays until the capture, which its cross stops.
+        self.toast = Some(Toast { until: Some(due), stoppable: true, ..Toast::new(text, None, now) });
         self.screenshot_due = Some(due);
         self.needs_redraw = true;
     }
 
-    /// Ends a running countdown and its pill, leaving any other toast alone.
-    /// All countdown ends go through here, so no pill outlives its capture.
+    /// Ends a running countdown and its message, leaving any other toast
+    /// alone. All countdown ends go through here, so none outlives its capture.
     pub(super) fn end_countdown(&mut self) {
         if self.shows_countdown() {
             self.toast = None;
@@ -170,10 +169,10 @@ impl App {
         self.screenshot_due = None;
     }
 
-    /// Whether the toast is the countdown's pill rather than one that took
-    /// its place: only the pill lasts exactly until the capture.
+    /// Whether the toast is the countdown's rather than one that took its
+    /// place: only the countdown can be stopped.
     pub(super) fn shows_countdown(&self) -> bool {
-        self.screenshot_due.is_some() && self.toast.as_ref().map(|t| t.until) == self.screenshot_due
+        self.screenshot_due.is_some() && self.toast.as_ref().is_some_and(|t| t.stoppable)
     }
 
     /// Saves the next drawn frame, overlays included but not its toast.
@@ -217,7 +216,7 @@ impl App {
             Ok(_) => self.screenshot = Some(Saving(rx)),
             Err(e) => {
                 log::error!("starting the screenshot thread: {e}");
-                self.toast = Some(Toast::new(self.l10n.t("screenshot-save-failed"), None, Instant::now()));
+                self.toast = Some(Toast::error(self.l10n.t("screenshot-save-failed"), Instant::now()));
                 // The frame already cleared `needs_redraw` and drew the toast
                 // layer; set it again so this toast is drawn.
                 self.needs_redraw = true;
@@ -229,16 +228,16 @@ impl App {
     pub(super) fn finish_screenshot(&mut self) {
         let Some(result) = self.screenshot.as_ref().and_then(Saving::finished) else { return };
         self.screenshot = None;
-        let message = match result {
-            Ok(name) => self.l10n.fmt("screenshot-saved", &[("name", name.into())]),
-            Err(Failure::NoSpace) => self.l10n.t("screenshot-no-space").into_owned(),
-            Err(Failure::Frozen) => self.l10n.t("screenshot-frozen").into_owned(),
+        let now = Instant::now();
+        self.toast = Some(match result {
+            Ok(name) => Toast::new(self.l10n.fmt("screenshot-saved", &[("name", name.into())]), None, now),
+            Err(Failure::NoSpace) => Toast::error(self.l10n.t("screenshot-no-space"), now),
+            Err(Failure::Frozen) => Toast::error(self.l10n.t("screenshot-frozen"), now),
             Err(Failure::Other(e)) => {
                 log::error!("saving a screenshot: {e:#}");
-                self.l10n.t("screenshot-save-failed").into_owned()
+                Toast::error(self.l10n.t("screenshot-save-failed"), now)
             }
-        };
-        self.toast = Some(Toast::new(message, None, Instant::now()));
+        });
         self.needs_redraw = true;
     }
 }

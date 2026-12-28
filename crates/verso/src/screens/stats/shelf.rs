@@ -100,8 +100,19 @@ pub struct Named<'a> {
 /// have in the library. Until it is decoded only the outline shows; a book
 /// without one has the library's drawn cover.
 pub fn draw_cover(cx: &mut DrawCx, shelf: &Shelf, covers: &mut Covers, book: Named, rect: Rect) {
+    draw_picture(cx, covers, shelf.cover_key(book.id), (book.title, book.authors), rect);
+}
+
+/// `draw_cover` for the stored cover `key` of a book by its title and authors.
+pub(crate) fn draw_picture(
+    cx: &mut DrawCx,
+    covers: &mut Covers,
+    key: Option<&str>,
+    (title, authors): (&str, &str),
+    rect: Rect,
+) {
     let outline = cover_outline(cx.theme);
-    match shelf.cover_key(book.id).map(|key| covers.get(key, rect.w, rect.h)) {
+    match key.map(|key| covers.get(key, rect.w, rect.h)) {
         Some(Picture::Ready(CoverImage::Gray(image))) => {
             cx.canvas.blit_dithered_gray_picture(rect, image.as_raw(), rect.w as usize);
         }
@@ -111,7 +122,7 @@ pub fn draw_cover(cx: &mut DrawCx, shelf: &Shelf, covers: &mut Covers, book: Nam
             cx.fill(rect, PAPER);
             // A thin slice of a bar has no room for words.
             if rect.h >= cx.theme.mm(6.0) {
-                draw_title_card(cx, &title_or_untitled(book.title, cx.l10n), book.authors, rect, None, false);
+                draw_title_card(cx, &title_or_untitled(title, cx.l10n), authors, rect, None, false);
             }
         }
     }

@@ -80,7 +80,7 @@ impl Dictionaries {
             } else {
                 error.to_string()
             };
-            cx.toast(msg, None);
+            cx.toast_error(msg);
             return;
         }
         self.editor = None;

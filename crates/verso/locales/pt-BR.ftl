@@ -374,41 +374,18 @@ ssh-no-keys = Não há chaves SSH. Adicione uma a { $path }
 
 exit-title = Sair do Verso?
 exit-button = Sair
-exit-message = Voltará à tela inicial de { $device }.
-exit-ssh-title = O SSH continua ativo
-exit-ssh-message = O SSH continuará ativo depois de fechar o Verso. Pare o SSH para fechar as conexões remotas ou saia sem parar o SSH.
-exit-ssh-stopping = Parando o SSH…
-exit-stop-and-exit = Parar e sair
-exit-stop-ssh-failed = Não foi possível parar o SSH. Tente novamente ou escolha Sair.
 exit-dictionary-busy = As configurações dos dicionários ainda estão sendo salvas. Tente novamente em instantes.
-usb-title = USB ligado
-usb-message =
-    { $device ->
-        [Kindle] Você pode continuar lendo enquanto o Kindle carrega. Saia do Verso para transferir livros do computador.
-       *[other] Você pode continuar lendo enquanto o dispositivo carrega. Saia do Verso para voltar a { $device }, conectar ao computador e transferir livros.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Sair para conectar ao computador
-       *[other] Voltar a { $device }
-    }
 usb-keep-reading = Continuar lendo
 sleep-refused-downloading = Não é possível suspender enquanto uma atualização está sendo transferida
 sleep-refused-kept-awake = Não é possível suspender enquanto a opção Manter ativo estiver ligada
 sleep-refused-failed = Não foi possível colocar { $device } em suspensão
 report-saved = Relatório salvo: { $name }
 report-failed = Não foi possível criar o relatório de problema
-report-sheet-title = Relatório de problema salvo
 report-sheet-saved =
     Salvo em:
     { $path }
 
     Copie o arquivo em Transferência por Wi-Fi → Arquivos → Relatórios (ou por USB) e anexe-o ao comunicar o problema. Os títulos dos livros foram removidos.
-screenshot-countdown =
-    { $count ->
-        [one] Captura de tela dentro de { $count } segundo — toque para cancelar
-       *[other] Captura de tela dentro de { $count } segundos — toque para cancelar
-    }
 screenshot-still-saving = A captura de tela anterior ainda está sendo salva
 screenshot-save-failed = Não foi possível salvar a captura de tela
 screenshot-saved = Captura de tela salva: { $name }
@@ -1632,10 +1609,8 @@ transfer-stop-title = Parar a transferência por Wi-Fi?
 transfer-stop-message = Um arquivo ainda está sendo recebido. Se parar agora, a transferência será cancelada.
 transfer-keep-waiting = Continuar aguardando
 transfer-stop-button = Parar
-transfer-restart-title = Reiniciar o Verso para aplicar as alterações
 transfer-restart-button = Reiniciar
 transfer-exit-button = Sair
-transfer-restart-message = Você alterou os dados do Verso por Wi-Fi. O Verso lê esses dados ao iniciar e, até lá, pode substituir suas alterações ao salvar. Reinicie agora para aplicá-las.
 transfer-exit-message = Você alterou os dados do Verso por Wi-Fi. Saia do Verso e abra-o novamente para aplicar as alterações. Até lá, o Verso pode substituir as alterações ao salvar. Ao sair, nenhum dado é salvo.
 transfer-later-toast = O Verso pode substituir suas alterações ao salvar até voltar a iniciar.
 transfer-restarting = Reiniciando…
@@ -2147,32 +2122,13 @@ reader-save-wiki-lang-error = Não foi possível salvar o idioma da Wikipédia p
 reader-save-translate-lang-error = Não foi possível salvar o idioma de tradução
 reader-save-translate-service-error = Não foi possível salvar o serviço de tradução
 reader-save-card-size-error = Não foi possível salvar o tamanho do cartão
-reader-back-previous = Voltar à posição anterior
-reader-back-page = Voltar à pág. { $page }
-end-read-in = Lido em { $time }
-end-read-in-days =
-    Lido em { $time } ao longo de { $days } { $days ->
-        [one] dia
-       *[other] dias
-    }
-end-undo = Desfazer
 end-home = Início
-end-next-book = A seguir: { $title }
 end-finished = Concluído
 offer-lost = Não foi possível encontrar a posição de leitura do KOReader. O livro foi aberto no início.
 offer-another-device = Outro dispositivo
-offer-card-title = { $device }: pág. { $page } · { $percent }%
-offer-ahead = Depois desta página
-offer-behind = Antes desta página
-offer-ahead-at = { $age } · depois desta página
-offer-behind-at = { $age } · antes desta página
 offer-go-there = Ir para lá
 offer-stay-here = Ficar aqui
-sync-pill-go-there = { $device }: pág. { $page } · Ir para lá
 image-fit = Ajustar
-bookmark-remove-title = Remover o marcador e a respectiva nota?
-bookmark-remove-several-message = Esta página tem vários marcadores e um deles tem uma nota. Se remover os marcadores, a nota também será apagada.
-bookmark-remove-one-message = Este marcador tem uma nota. Se remover o marcador, a nota também será apagada.
 bookmark-remove-action = Remover
 
 search-placeholder = Palavra ou expressão

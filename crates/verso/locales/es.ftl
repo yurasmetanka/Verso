@@ -389,41 +389,18 @@ ssh-no-keys = Sin claves SSH: añade una en { $path }
 
 exit-title = ¿Salir de Verso?
 exit-button = Salir
-exit-message = Volverás a la pantalla de inicio del { $device }.
-exit-ssh-title = SSH sigue activo
-exit-ssh-message = SSH seguirá activo al cerrar Verso. Detenlo para cerrar conexiones remotas o sal y déjalo activo.
-exit-ssh-stopping = Deteniendo SSH…
-exit-stop-and-exit = Detener y salir
-exit-stop-ssh-failed = No se pudo detener SSH. Reintenta o toca Salir.
 exit-dictionary-busy = Guardando ajustes de diccionarios. Reintenta luego.
-usb-title = USB conectado
-usb-message =
-    { $device ->
-        [Kindle] Verso mantiene tus libros accesibles al cargar. Sal para pasar libros desde tu ordenador.
-       *[other] Verso mantiene tus libros accesibles al cargar. Sal a { $device } para conectarte a tu ordenador y pasar libros.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Salir para conectar al ordenador
-       *[other] Salir a { $device }
-    }
 usb-keep-reading = Seguir leyendo
 sleep-refused-downloading = No se puede suspender durante una descarga
 sleep-refused-kept-awake = No se puede suspender con «Mantener activo»
 sleep-refused-failed = No se pudo suspender el { $device }
 report-saved = Informe guardado: { $name }
 report-failed = No se pudo crear el informe de problemas
-report-sheet-title = Informe guardado
 report-sheet-saved =
     Guardado en:
     { $path }
 
     Cópialo con Transferencia Wi-Fi → Archivos → Informes (o por USB) y adjúntalo al reporte de fallo. Se han omitido los nombres de los libros.
-screenshot-countdown =
-    { $count ->
-        [one] Captura en { $count } segundo — toca para cancelar
-       *[other] Captura en { $count } segundos — toca para cancelar
-    }
 screenshot-still-saving = Aún guardando la última captura
 screenshot-save-failed = No se pudo guardar la captura
 screenshot-saved = Captura guardada: { $name }
@@ -1696,10 +1673,8 @@ transfer-stop-title = ¿Detener transferencia Wi-Fi?
 transfer-stop-message = Aún se está recibiendo un archivo. Detenerla ahora lo cancelará.
 transfer-keep-waiting = Seguir esperando
 transfer-stop-button = Detener
-transfer-restart-title = Reinicia Verso para aplicar cambios
 transfer-restart-button = Reiniciar
 transfer-exit-button = Salir
-transfer-restart-message = Has cambiado datos de Verso por Wi-Fi. Verso los lee al iniciar; hasta entonces podría sobrescribirlos. Reinicia ahora para aplicarlos.
 transfer-exit-message = Has cambiado datos de Verso por Wi-Fi. Sal y vuelve a abrirlo para aplicar cambios; hasta entonces podría sobrescribirlos. Salir no guarda.
 transfer-later-toast = Verso podría sobrescribir tus cambios hasta que se reinicie.
 transfer-restarting = Reiniciando…
@@ -2292,32 +2267,13 @@ reader-save-translate-lang-error = No se pudo guardar el idioma de traducción
 reader-save-translate-service-error = No se pudo guardar el servicio de traducción
 reader-save-card-size-error = No se pudo guardar el tamaño de ficha
 reader-save-lookup-text-size-error = No se pudo guardar el tamaño del texto
-reader-back-previous = Volver adonde estabas
-reader-back-page = Volver a p. { $page }
-end-read-in = Leído en { $time }
-end-read-in-days =
-    Leído en { $time } durante { $days } { $days ->
-        [one] día
-       *[other] días
-    }
-end-undo = Deshacer
 end-home = Inicio
-end-next-book = Siguiente: { $title }
 end-finished = Terminado
 offer-lost = No se halló tu posición de KOReader. Abierto al inicio.
 offer-another-device = Otro dispositivo
-offer-card-title = { $device }: p. { $page } · { $percent }%
-offer-ahead = Por delante de esta página
-offer-behind = Por detrás de esta página
-offer-ahead-at = { $age } · por delante
-offer-behind-at = { $age } · por detrás
 offer-go-there = Ir allí
 offer-stay-here = Quedarse aquí
-sync-pill-go-there = { $device }: p. { $page } · Ir allí
 image-fit = Ajustar
-bookmark-remove-title = ¿Quitar marcador y su nota?
-bookmark-remove-several-message = Esta página tiene varios marcadores y uno tiene nota. Quitarlos también borra la nota.
-bookmark-remove-one-message = Este marcador tiene una nota. Quitarlo también borra la nota.
 bookmark-remove-action = Quitar
 search-placeholder = Palabra o frase
 search-results = Lista

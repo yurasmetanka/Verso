@@ -381,40 +381,15 @@ ssh-no-keys = Нет SSH-ключей: добавьте ключ в { $path }
 
 exit-title = Выйти из Verso?
 exit-button = Выйти
-exit-message = Вы вернётесь на главный экран { $device }.
-exit-ssh-title = SSH всё ещё работает
-exit-ssh-message = SSH продолжит работать после закрытия Verso. Остановите его, чтобы закрыть удалённые подключения, или выйдите, оставив его работать.
-exit-ssh-stopping = Остановка SSH…
-exit-stop-and-exit = Остановить и выйти
-exit-stop-ssh-failed = Не удалось остановить SSH. Попробуйте снова или выберите «Выйти».
-usb-title = Подключён USB
-usb-message =
-    { $device ->
-        [Kindle] Verso оставляет книги доступными во время зарядки. Выйдите, чтобы передать книги с компьютера.
-       *[other] Verso оставляет книги доступными во время зарядки. Выйдите в { $device }, чтобы подключиться к компьютеру и передать книги.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Выйти для подключения к ПК
-       *[other] Выйти в { $device }
-    }
 usb-keep-reading = Продолжить чтение
 sleep-refused-downloading = Нельзя уснуть во время загрузки обновления
 sleep-refused-kept-awake = Нельзя уснуть при включённом режиме «Не засыпать»
 sleep-refused-failed = Не удалось перевести { $device } в сон
 report-saved = Отчёт сохранён: { $name }
 report-failed = Не удалось создать отчёт
-report-sheet-title = Отчёт об ошибке сохранён
 report-sheet-saved =
     Сохранено в:
     { $path }
-screenshot-countdown =
-    { $count ->
-        [one] Снимок экрана через { $count } секунду — нажмите для отмены
-        [few] Снимок экрана через { $count } секунды — нажмите для отмены
-        [many] Снимок экрана через { $count } секунд — нажмите для отмены
-       *[other] Снимок экрана через { $count } секунд — нажмите для отмены
-    }
 screenshot-still-saving = Предыдущий снимок ещё сохраняется
 screenshot-save-failed = Не удалось сохранить снимок
 screenshot-saved = Снимок сохранён: { $name }
@@ -1584,10 +1559,8 @@ transfer-stop-title = Остановить передачу по Wi-Fi?
 transfer-stop-message = Файл ещё загружается. Остановка отменит загрузку.
 transfer-keep-waiting = Подождать
 transfer-stop-button = Остановить
-transfer-restart-title = Перезапустите Verso
 transfer-restart-button = Перезапустить
 transfer-exit-button = Выйти
-transfer-restart-message = Вы изменили данные Verso по Wi-Fi. Verso читает их при запуске и до перезапуска может перезаписать изменения. Перезапустите сейчас.
 transfer-exit-message = Вы изменили данные Verso по Wi-Fi. Закройте Verso и откройте снова, чтобы применить изменения; до этого Verso может их перезаписать. При выходе Verso ничего не сохраняет.
 transfer-later-toast = Verso может перезаписать изменения до перезапуска.
 transfer-restarting = Перезапуск…
@@ -2060,33 +2033,13 @@ reader-save-wiki-lang-error = Не удалось сохранить язык В
 reader-save-translate-lang-error = Не удалось сохранить язык перевода
 reader-save-translate-service-error = Не удалось сохранить сервис перевода
 reader-save-card-size-error = Не удалось сохранить размер карточки
-reader-back-previous = Вернуться к прежнему месту
-reader-back-page = Вернуться на стр. { $page }
-end-read-in = Прочитано за { $time }
-end-read-in-days =
-    Прочитано за { $time } ({ $days } { $days ->
-        [one] день
-        [few] дня
-       *[many] дней
-    })
-end-undo = Отменить
 end-home = Главная
-end-next-book = Далее: { $title }
 end-finished = Книга прочитана
 offer-lost = Не удалось найти позицию из KOReader. Открыто с начала.
 offer-another-device = Другое устройство
-offer-card-title = { $device }: стр. { $page } · { $percent }%
-offer-ahead = Дальше этой страницы
-offer-behind = Раньше этой страницы
-offer-ahead-at = { $age } · дальше этой страницы
-offer-behind-at = { $age } · раньше этой страницы
 offer-go-there = Перейти
 offer-stay-here = Остаться
-sync-pill-go-there = { $device }: стр. { $page } · Перейти
 image-fit = Вместить
-bookmark-remove-title = Удалить закладку и заметку?
-bookmark-remove-several-message = На этой странице несколько закладок, и у одной из них есть заметка. Если убрать закладки, заметка тоже удалится.
-bookmark-remove-one-message = У этой закладки есть заметка. Если убрать закладку, заметка тоже удалится.
 bookmark-remove-action = Удалить
 search-placeholder = Слово или фраза
 search-results = Все

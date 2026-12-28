@@ -54,10 +54,6 @@ pub(super) struct State {
     pub pill: Option<super::sync_pill::Pill>,
     /// The book thread is finding this remote's page for the pill.
     pub lookup: Option<(crate::document::thread::LocateRequest, Remote)>,
-    /// Where the pill was drawn last, and whether the current touch
-    /// started on it.
-    pub rect: crate::geom::Rect,
-    pub touch: bool,
 }
 
 impl Reader {

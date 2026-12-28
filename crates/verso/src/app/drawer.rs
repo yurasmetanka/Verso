@@ -12,6 +12,7 @@ use crate::gfx::ColorMode;
 use crate::platform::{RefreshMode, SleepRefusal, Update, Waker, wifi};
 use crate::screens::Action;
 use crate::screens::nav;
+use crate::screens::prompts::ExitPrompt;
 use crate::screens::top_drawer::{self, DrawerEvent, DrawerWorker, NetOps, TopDrawer};
 use crate::store::{AutoRotate, Settings, Store};
 use crate::sync::service::{Ask, Asker};
@@ -212,7 +213,7 @@ impl App {
         let Some(services) = &self.services else { return };
         if let Err(e) = services.store.update_settings(save) {
             log::error!("saving a Top Drawer tile's setting: {e:#}");
-            self.toast = Some(Toast::new(failed, None, Instant::now()));
+            self.toast = Some(Toast::error(failed, Instant::now()));
             if let Some(drawer) = &mut self.drawer {
                 restore(drawer);
             }
@@ -275,7 +276,7 @@ impl App {
                 if let Err(e) = services.store.update_settings(|s| s.dark_mode = dark) {
                     log::error!("saving dark mode: {e:#}");
                     self.flash_drawer_area(area);
-                    self.toast = Some(Toast::new(self.l10n.t("toast-save-dark-mode-failed"), None, Instant::now()));
+                    self.toast = Some(Toast::error(self.l10n.t("toast-save-dark-mode-failed"), Instant::now()));
                     self.needs_redraw = true;
                     return;
                 }
@@ -330,8 +331,7 @@ impl App {
                     Err(e) => {
                         log::error!("saving orientation: {e:#}");
                         self.flash_drawer_area(area);
-                        self.toast =
-                            Some(Toast::new(self.l10n.t("toast-save-orientation-failed"), None, Instant::now()));
+                        self.toast = Some(Toast::error(self.l10n.t("toast-save-orientation-failed"), Instant::now()));
                     }
                 }
             }
@@ -360,9 +360,12 @@ impl App {
                 }
             }
             DrawerEvent::Exit => {
+                let side = self.drawer.as_ref().map(TopDrawer::side);
                 self.drop_drawer();
                 self.request_exit();
-                if self.exit_prompt.is_some() {
+                if let Some(prompt) = &mut self.exit_prompt {
+                    // In the drawer's place.
+                    *prompt = ExitPrompt::new(prompt.ssh, side, self.l10n);
                     self.flash_drawer_area(area);
                 }
             }
@@ -436,14 +439,14 @@ impl App {
         let (Some(id), Some(services)) = (self.syncing, &self.services) else { return };
         let Some(result) = services.store.sync().answer(id) else { return };
         self.syncing = None;
-        let message = match result {
-            Ok(()) => self.l10n.t("toast-synced").into_owned(),
+        let now = Instant::now();
+        self.toast = Some(match result {
+            Ok(()) => Toast::new(self.l10n.t("toast-synced"), None, now),
             Err(e) => {
                 let preset = services.store.settings().progress_sync.preset;
-                crate::screens::format::sync_error_for(&e, preset, self.l10n)
+                Toast::error(crate::screens::format::sync_error_for(&e, preset, self.l10n), now)
             }
-        };
-        self.toast = Some(Toast::new(message, None, Instant::now()));
+        });
         self.needs_redraw = true;
     }
 
@@ -454,7 +457,7 @@ impl App {
         let Some(net) = &self.net else { return };
         let now = Instant::now();
         if let Some(message) = net.take_errors().pop() {
-            self.toast = Some(Toast::new(crate::screens::format::net_error(message, self.l10n), None, now));
+            self.toast = Some(Toast::error(crate::screens::format::net_error(message, self.l10n), now));
             self.needs_redraw = true;
         }
         let state = net.state();
@@ -684,6 +687,7 @@ pub(super) mod tests {
         assert!(d.app.drawer.is_some());
         // Prompts that appear draw and take touches above it.
         d.app.on_usb(true);
+        d.app.frame();
         tap(&mut d.app, Point::new(300, 100));
         assert!(d.app.usb_prompt.is_none(), "the tap dismissed the USB prompt");
         assert!(d.app.drawer.is_some(), "and didn't reach the drawer");
@@ -1046,7 +1050,8 @@ pub(super) mod tests {
         d.app.services.as_mut().unwrap().net = d.ops.clone();
         open_and_tap(&mut d, Tile::Exit);
         assert!(d.app.exit_prompt.as_ref().is_some_and(|p| !p.ssh) && !d.app.wants_exit());
-        let exit = Point::new(300, 800 - d.app.theme.mm(24.0) + d.app.theme.button_h / 2);
+        d.app.frame();
+        let exit = d.app.exit_prompt.as_ref().unwrap().answers()[0].rect().center();
         tap(&mut d.app, exit);
         assert!(d.app.wants_exit() && !d.app.stop_ssh_on_exit);
         d.app.exit = false;
@@ -1328,8 +1333,8 @@ pub(super) mod tests {
         assert!(d.app.drawer.is_none(), "the drawer closes");
         let due = d.app.screenshot_due.expect("armed");
         let toast = d.app.toast.as_ref().unwrap();
-        assert_eq!(toast.text, "Screenshot in 3 seconds — tap to cancel");
-        assert_eq!(toast.until, due, "the pill lasts as long as the countdown");
+        assert_eq!(toast.text, "Screenshot in 5 seconds");
+        assert_eq!(toast.until, Some(due), "the message lasts as long as the countdown");
         assert!(!d.app.screenshot_pending && d.app.screenshot.is_none(), "nothing captured yet");
         assert_eq!(d.app.deadline(), Some(due));
         assert!(d.app.busy(), "a headless run waits for the timer");
@@ -1374,7 +1379,7 @@ pub(super) mod tests {
         assert!(d.app.screenshot_due.is_none() && d.app.screenshot_pending);
         assert_eq!(d.app.toast.as_ref().map(|t| t.until), Some(other_until), "the replacement stays up");
 
-        // The exit prompt clears the pill.
+        // The exit prompt clears the message.
         let mut d = drawer_app(true, true);
         let due = arm(&mut d);
         d.app.show_exit_prompt(false);
@@ -1396,7 +1401,7 @@ pub(super) mod tests {
         d.app.on_tick(due);
         assert!(d.app.screenshot_pending);
 
-        // A press on the pill cancels it even when a finish replaces the
+        // A press on the message cancels it even when a finish replaces the
         // pill before the lift.
         let mut d = drawer_app(true, true);
         let due = arm(&mut d);
@@ -1434,10 +1439,10 @@ pub(super) mod tests {
         tap(&mut d.app, p);
         let second = d.app.screenshot_due.unwrap();
         assert!(second > first, "re-armed, not stacked");
-        assert_eq!(d.app.toast.as_ref().unwrap().until, second);
+        assert_eq!(d.app.toast.as_ref().unwrap().until, Some(second));
         d.app.on_sleep();
         assert!(d.app.screenshot_due.is_none(), "sleep ends the countdown");
-        assert!(d.app.toast.is_none(), "and takes the pill down");
+        assert!(d.app.toast.is_none(), "and takes the message down");
         // Wake first: only then do `deadline()` and `on_tick` use the timer.
         d.app.on_wake();
         d.app.on_tick(second + Duration::from_secs(10));

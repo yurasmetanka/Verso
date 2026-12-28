@@ -2,6 +2,19 @@
 
 use super::*;
 
+/// The middle of the exit question's answers, once it is drawn.
+fn exit_answers(app: &mut App) -> Vec<crate::geom::Point> {
+    app.needs_redraw = true;
+    app.frame();
+    app.exit_prompt.as_ref().expect("asks").answers().iter().map(|tile| tile.rect().center()).collect()
+}
+
+fn usb_answers(app: &mut App) -> Vec<crate::geom::Point> {
+    app.needs_redraw = true;
+    app.frame();
+    app.usb_prompt.as_ref().expect("asks").answers().iter().map(|tile| tile.rect().center()).collect()
+}
+
 #[test]
 fn failed_exit_keeps_the_app_and_error_visible_for_retry() {
     struct FailsOnce(bool);
@@ -71,17 +84,16 @@ fn ssh_exit_dialog_captures_input_and_dismissal_cancels_exit() {
     app.after_present();
     assert!(app.on_text_input(&TextInput::Insert("q".into())));
     assert!(!app.wants_exit());
-    // Close button, outside tap, and Escape each cancel the exit.
-    let close = crate::geom::Point::new(
-        600 - app.theme.margin - app.theme.mm(2.0),
-        800 - app.theme.mm(63.0) + app.theme.mm(6.5),
-    );
-    for p in [close, crate::geom::Point::new(300, 100)] {
+    // Stay, a tap outside, and Escape each keep Verso open.
+    let stay = exit_answers(&mut app)[2];
+    for p in [stay, crate::geom::Point::new(300, 100)] {
         tap(&mut app, p);
         assert!(app.exit_prompt.is_none());
         assert!(!app.wants_exit());
         app.show_exit_prompt(true);
+        app.frame();
     }
+    // Sleep leaves the question open, and it is there again on wake.
     app.on_sleep();
     app.on_wake();
     assert!(app.exit_prompt.is_some());
@@ -89,7 +101,7 @@ fn ssh_exit_dialog_captures_input_and_dismissal_cancels_exit() {
     assert!(app.exit_prompt.is_none());
     assert!(!app.wants_exit());
     app.show_exit_prompt(true);
-    let exit = crate::geom::Point::new(300, 800 - app.theme.mm(12.0) + app.theme.button_h / 2);
+    let exit = exit_answers(&mut app)[1];
     tap(&mut app, exit);
     assert!(app.wants_exit());
     assert!(!app.stop_ssh_on_exit);
@@ -112,10 +124,10 @@ fn stop_ssh_exit_saves_first_and_keeps_the_dialog_on_save_failure() {
     let mut app = book_app(false);
     app.stack = vec![Box::new(SavesOnce(false))];
     app.show_exit_prompt(true);
-    let stop = crate::geom::Point::new(300, 800 - app.theme.mm(24.0) + app.theme.button_h / 2);
+    let stop = exit_answers(&mut app)[0];
     tap(&mut app, stop);
     assert!(app.wants_exit() && app.stop_ssh_on_exit);
-    assert!(!app.frame().is_empty(), "show Stopping SSH before the save and stop");
+    assert!(!app.frame().is_empty(), "show Turning SSH off before the save and stop");
     assert!(!app.on_quit());
     assert!(!app.wants_exit() && !app.stop_ssh_on_exit);
     assert!(app.exit_prompt.is_some());
@@ -131,7 +143,7 @@ fn usb_controls_keep_immediate_press_and_cancel_feedback() {
     app.frame();
     app.on_usb(true);
     app.frame();
-    let p = crate::geom::Point::new(300, 800 - app.theme.mm(12.0) + app.theme.button_h / 2);
+    let p = usb_answers(&mut app)[1];
     app.on_gesture(Gesture::Down(p));
     assert!(app.frame().iter().any(|u| u.mode == RefreshMode::Fast));
     app.on_gesture(Gesture::Cancel(p));
@@ -168,7 +180,7 @@ fn usb_is_modal_but_keeps_worker_results_and_saves_running() {
     assert_eq!(saves.get(), 1);
     let p = crate::geom::Point::new(300, 400);
     app.on_gesture(Gesture::Down(p));
-    app.on_gesture(Gesture::Tap(p)); // outside the sheet: dismiss, no page turn
+    app.on_gesture(Gesture::Tap(p)); // outside the question: dismiss, no page turn
     assert_eq!(touches.get(), 0);
     assert!(app.usb_prompt.is_none());
     app.on_usb(true); // duplicates must not reopen a dismissed prompt
@@ -182,7 +194,7 @@ fn usb_is_modal_but_keeps_worker_results_and_saves_running() {
     app.on_usb(false);
     assert!(app.usb_prompt.is_none());
     app.on_usb(true);
-    let exit = crate::geom::Point::new(300, 800 - app.theme.mm(24.0) + app.theme.button_h / 2);
+    let exit = usb_answers(&mut app)[0];
     app.on_gesture(Gesture::Down(exit));
     app.on_gesture(Gesture::Tap(exit));
     assert!(app.wants_exit());

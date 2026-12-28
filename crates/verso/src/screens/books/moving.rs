@@ -211,7 +211,7 @@ impl Books {
             let toast_msg =
                 cx.l10n.fmt("library-move-partial-toast", &[("moved", paste.moved.into()), ("total", total.into())]);
             let title = cx.l10n.t("library-move-incomplete-title");
-            cx.toast(toast_msg, None);
+            cx.toast_error(toast_msg);
             self.overlay = Some(Overlay::Details(Details::from_text(cx.theme, self.screen, &title, report)));
         } else if end == PasteEnd::Cancelled {
             let msg = cx.l10n.fmt(

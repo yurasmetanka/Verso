@@ -326,7 +326,7 @@ impl Lookup {
         }
         if let Some(error) = self.pending_save_error.take() {
             log::warn!("dictionary preferences: {}", error.text(crate::i18n::L10n::english()));
-            cx.toast(cx.l10n.t("lookup-save-prefs-error"), None);
+            cx.toast_error(cx.l10n.t("lookup-save-prefs-error"));
         }
     }
     pub(super) fn choose_match(&mut self) {

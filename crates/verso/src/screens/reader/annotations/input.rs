@@ -1,5 +1,6 @@
 //! Touches, keys and text input on the Notes page and its panels.
 
+use super::super::marks::remove_bookmark;
 use super::*;
 
 impl View {
@@ -70,7 +71,7 @@ impl View {
         let open = self.open.as_ref().map(|open| (open.about, open.panel.as_ref().map(|panel| panel.visual_state())));
         (
             (self.shell.visual_state(), self.held.filter(|_| self.press.is_down()), self.show, self.chip),
-            (open, self.confirm.as_ref().map(ConfirmDelete::visual_state)),
+            (open, self.confirm.as_ref().map(Question::pressed)),
             (
                 [
                     self.top.is_pressed(),
@@ -171,8 +172,8 @@ impl View {
         now: Instant,
     ) -> Option<Event> {
         if let Some(confirm) = &mut self.confirm {
-            let index = confirm.target;
-            let remove = confirm.on_gesture(g)?;
+            let index = confirm.request;
+            let remove = confirm.on_gesture(g)?.accepts();
             self.confirm = None;
             return remove.then_some(Event::Remove(index));
         }
@@ -291,16 +292,9 @@ impl View {
         match tap {
             Tap::Remove if !state.can_save() => Some(Event::NotReady),
             Tap::Remove if a.kind == Kind::Bookmark && a.note.is_some() => {
-                self.confirm = Some(ConfirmDelete::with_action(
-                    t,
-                    self.screen,
-                    index,
-                    self.l10n.t("bookmark-remove-title"),
-                    self.l10n.t("bookmark-remove-one-message").into_owned(),
-                    self.l10n.t("bookmark-remove-action"),
-                    Icon::Trash,
-                    self.l10n,
-                ));
+                let note = a.note.as_deref().unwrap_or_default();
+                let question = remove_bookmark(index, false, note, self.l10n);
+                self.confirm = Some(question.on_side(self.shell.side()));
                 None
             }
             Tap::Remove => Some(Event::Remove(index)),

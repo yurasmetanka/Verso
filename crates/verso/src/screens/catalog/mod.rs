@@ -37,7 +37,7 @@ use crate::opds::feed::{Acquisition, ENTRY_LIMIT, Entry, EntryKind, Feed, Search
 use crate::opds::opensearch::Template;
 use crate::platform::wifi::Hold;
 use crate::platform::{KeyAction, TextInput, Waker};
-use crate::screens::books::{draw_lines, list_grid};
+use crate::screens::books::list_grid;
 use crate::screens::searched::draw_nothing;
 use crate::screens::{Action, EventCx, Screen};
 use crate::store::{Catalog as SavedCatalog, Store};
@@ -632,7 +632,7 @@ impl Catalog {
             Ok(_) => {}
             Err(fail) => {
                 let what = cx.l10n.t("catalog-search-failed");
-                cx.toast(format!("{what}. {}", fail.message(cx.l10n)), None);
+                cx.toast_error(format!("{what}. {}", fail.message(cx.l10n)));
             }
         }
         if self.typing.is_none() {
@@ -788,7 +788,7 @@ impl Catalog {
         if feed.truncated && self.typing.is_none() {
             let note = cx.l10n.fmt("catalog-truncated", &[("limit", ENTRY_LIMIT.into())]);
             let h = 2 * t.text.detail.line;
-            draw_lines(cx, &note, t.text.detail, INK_SOFT, Rect { y: area.bottom() - h - t.sizes.gap, h, ..area });
+            cx.lines(&note, t.text.detail, INK_SOFT, Rect { y: area.bottom() - h - t.sizes.gap, h, ..area });
         }
     }
 

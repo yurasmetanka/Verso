@@ -220,8 +220,8 @@ impl View {
             }
         }
         if let Some(confirm) = &mut self.confirm {
-            match shift(confirm.target) {
-                Some(moved) => confirm.target = moved,
+            match shift(confirm.request) {
+                Some(moved) => confirm.request = moved,
                 None => self.confirm = None,
             }
         }

@@ -71,7 +71,7 @@ impl DeveloperScreen {
             && let Err(e) = awake::keep_awake(on)
         {
             log::error!("setting keep-awake: {e:#}");
-            cx.toast(cx.l10n.t("developer-keep-awake-error"), None);
+            cx.toast_error(cx.l10n.t("developer-keep-awake-error"));
             self.read_keep_awake();
         }
         Action::None

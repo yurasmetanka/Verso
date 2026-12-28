@@ -238,7 +238,7 @@ impl SyncServerPage {
         let saved = match field {
             Field::Address => match parse_address(&typed) {
                 Ok(address) => save(store, cx, "settings-what-sync-address", |s| s.progress_sync.address = address),
-                Err(why) => return cx.toast(format::sync_address_error(why, cx.l10n), None),
+                Err(why) => return cx.toast_error(format::sync_address_error(why, cx.l10n)),
             },
             Field::Username => {
                 let username = typed.trim().to_owned();
@@ -692,7 +692,7 @@ impl Page for SyncServerPage {
             Ok(()) => cx.toast(cx.l10n.t("sync-connected-toast"), None),
             Err(e) => {
                 let preset = self.env.store.settings().progress_sync.preset;
-                cx.toast(format::sync_error_for(e, preset, cx.l10n), None);
+                cx.toast_error(format::sync_error_for(e, preset, cx.l10n));
             }
         }
         self.tested = Some(result);

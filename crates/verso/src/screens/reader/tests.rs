@@ -20,6 +20,7 @@ mod redrawing;
 mod searching;
 mod selecting;
 mod server_sync;
+mod sides;
 mod stable_pages;
 mod text_settings;
 

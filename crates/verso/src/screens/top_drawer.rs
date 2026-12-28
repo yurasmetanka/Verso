@@ -69,7 +69,7 @@ use crate::ui::widgets::{RotationPicker, StatusBar, Tile as TileButton, rotation
 pub const SSH_RECHECK: Duration = Duration::from_secs(2);
 pub const SSH_RECHECK_FOR: Duration = Duration::from_secs(90);
 /// How long the Screenshot tile's tap waits before capturing.
-pub const SCREENSHOT_DELAY: Duration = Duration::from_secs(3);
+pub const SCREENSHOT_DELAY: Duration = Duration::from_secs(5);
 
 /// State machine for re-reading an incomplete SSH status (running with Wi-Fi
 /// on, no switch pending, and missing address or hostname), plus a one-shot

@@ -84,10 +84,10 @@ impl Screen for Dictionaries {
         if let Some(details) = &mut self.details {
             details.draw(cx);
         }
-        if let Some(confirm) = &self.confirm {
+        if let Some(confirm) = &mut self.confirm {
             confirm.draw(cx);
         }
-        if let Some(install) = &self.install {
+        if let Some(install) = &mut self.install {
             install.draw(cx);
         }
     }
@@ -179,10 +179,10 @@ impl Screen for Dictionaries {
                 .then(|| self.store.updates().offer(RUSSIAN_FORMS))
                 .flatten();
             if let Some(error) = reply.change_error {
-                cx.toast(error, None);
+                cx.toast_error(error);
             }
             if let Some(error) = reply.save_error {
-                cx.toast(cx.l10n.fmt("dicts-save-prefs-error", &[("error", error.text(cx.l10n).into())]), None);
+                cx.toast_error(cx.l10n.fmt("dicts-save-prefs-error", &[("error", error.text(cx.l10n).into())]));
             }
             if deleted && let View::Dictionary(set, _) = &self.view {
                 self.view = View::Set(set.clone());
@@ -215,9 +215,9 @@ impl Dictionaries {
     fn visual_state(
         &self,
     ) -> (
-        Option<[bool; 3]>,
+        Option<Option<usize>>,
         Option<(bool, (usize, usize, bool, bool), bool)>,
-        Option<[bool; 3]>,
+        Option<Option<usize>>,
         Option<(bool, (Rect, KeyboardState), bool, bool)>,
         bool,
         Vec<bool>,
@@ -228,9 +228,9 @@ impl Dictionaries {
         (Option<Step>, bool),
     ) {
         (
-            self.install.as_ref().map(|s| s.visual_state()),
+            self.install.as_ref().map(|s| s.pressed()),
             self.details.as_ref().map(|d| d.visual_state()),
-            self.confirm.as_ref().map(|c| c.visual_state()),
+            self.confirm.as_ref().map(|c| c.pressed()),
             self.editor.as_ref().map(|e| {
                 (
                     e.input.focused,
@@ -270,8 +270,8 @@ impl Dictionaries {
             return Action::None;
         }
         if let Some(confirm) = &mut self.confirm {
-            match confirm.on_gesture(&g) {
-                Some(true) => match self.confirm.take().map(|c| c.target) {
+            match confirm.on_gesture(&g).map(Reply::accepts) {
+                Some(true) => match self.confirm.take().map(|c| c.request) {
                     Some(ConfirmTarget::Set(set)) => {
                         self.edit(Edit::Delete { set });
                         self.view = View::Sets;

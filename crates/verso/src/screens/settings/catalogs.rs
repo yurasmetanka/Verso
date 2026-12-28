@@ -22,8 +22,8 @@ use crate::opds::presets::{PRESETS, Preset, complete_address, new_catalog_id, pr
 use crate::platform::TextInput;
 use crate::platform::Waker;
 use crate::platform::wifi::{Hold, Link, Wait};
-use crate::screens::books::ConfirmDelete;
 use crate::screens::format::sync_address_error;
+use crate::screens::question::{Question, Reply, Title};
 use crate::screens::{Action, EventCx, RelayoutState, Screen};
 use crate::store::Store;
 use crate::store::{Catalog, MAX_CATALOG_FIELD_BYTES, MAX_CATALOG_URL_BYTES, MAX_CATALOGS};
@@ -621,7 +621,7 @@ pub(super) struct CatalogPage {
     /// The field being typed, with its panel open (built only then).
     editing: Option<(Field, InputPanel)>,
     /// *Remove*'s confirmation, while open.
-    confirming_remove: Option<ConfirmDelete<String>>,
+    confirming_remove: Option<Question<String>>,
     /// *Test connection*'s worker and its in-flight id.
     test: Option<TestWorker>,
     testing: Option<u64>,
@@ -725,7 +725,7 @@ impl CatalogPage {
             }
             Err(e) => {
                 log::error!("saving a catalogue: {e:#}");
-                cx.toast(cx.l10n.t("catalog-save-failed"), None);
+                cx.toast_error(cx.l10n.t("catalog-save-failed"));
                 false
             }
         }
@@ -783,7 +783,7 @@ impl CatalogPage {
                     self.catalog.url = address;
                 }
                 Err(why) => {
-                    cx.toast(sync_address_error(why, cx.l10n).into_owned(), None);
+                    cx.toast_error(sync_address_error(why, cx.l10n).into_owned());
                     return;
                 }
             },
@@ -874,7 +874,7 @@ impl CatalogPage {
             Err(e) => {
                 log::error!("removing a catalogue: {e:#}");
                 self.confirming_remove = None;
-                cx.toast(cx.l10n.t("catalog-save-failed"), None);
+                cx.toast_error(cx.l10n.t("catalog-save-failed"));
                 Action::None
             }
         }
@@ -887,16 +887,8 @@ impl CatalogPage {
             self.catalog.name.clone()
         };
         let message = cx.l10n.fmt("catalog-remove-message", &[("name", name.into())]);
-        self.confirming_remove = Some(ConfirmDelete::with_action(
-            cx.theme,
-            cx.screen,
-            self.catalog.id.clone(),
-            cx.l10n.t("catalog-remove-title"),
-            message,
-            cx.l10n.t("catalog-remove"),
-            crate::gfx::Icon::Trash,
-            cx.l10n,
-        ));
+        let (id, title) = (self.catalog.id.clone(), Title::plain(cx.l10n.t("catalog-remove-title")));
+        self.confirming_remove = Some(Question::removing(id, title, message, "catalog-remove", cx.l10n));
     }
 }
 
@@ -1042,14 +1034,14 @@ impl Page for CatalogPage {
         if let Some((_, panel)) = &mut self.editing {
             panel.draw(cx);
         }
-        if let Some(confirm) = &self.confirming_remove {
+        if let Some(confirm) = &mut self.confirming_remove {
             confirm.draw(cx);
         }
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
         if let Some(confirm) = &mut self.confirming_remove {
-            match confirm.on_gesture(g) {
+            match confirm.on_gesture(g).map(Reply::accepts) {
                 Some(true) => {
                     self.confirming_remove.take();
                     return self.remove(cx);
@@ -1095,7 +1087,7 @@ impl Page for CatalogPage {
             self.testing = None;
             match &result {
                 Ok(()) => cx.toast(cx.l10n.t("catalog-connected-toast"), None),
-                Err(e) => cx.toast(e.message(cx.l10n), None),
+                Err(e) => cx.toast_error(e.message(cx.l10n)),
             }
             self.tested = Some(result);
             cx.redraw();
@@ -1191,7 +1183,7 @@ impl CatalogPresetScreen {
         }
         catalog.url = complete_address(&catalog.preset, &catalog.url);
         if !upsert(&self.env.store, &catalog) {
-            cx.toast(cx.l10n.t("catalog-save-failed"), None);
+            cx.toast_error(cx.l10n.t("catalog-save-failed"));
             return Action::None;
         }
         Action::Pop

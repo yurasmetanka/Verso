@@ -389,41 +389,18 @@ ssh-no-keys = No hi ha claus SSH: afegeix-ne una a { $path }
 
 exit-title = Vols sortir de Verso?
 exit-button = Surt
-exit-message = Tornaràs a la pantalla d’inici del { $device }.
-exit-ssh-title = L’SSH encara està actiu
-exit-ssh-message = L’SSH continuarà actiu quan es tanqui Verso. Atura’l per tancar les connexions remotes o surt i deixa’l actiu.
-exit-ssh-stopping = S’està aturant l’SSH…
-exit-stop-and-exit = Atura i surt
-exit-stop-ssh-failed = No s’ha pogut aturar l’SSH. Torna-ho a provar o tria «Surt».
 exit-dictionary-busy = Encara s’està desant la configuració dels diccionaris. Torna-ho a provar d’aquí a un moment.
-usb-title = USB connectat
-usb-message =
-    { $device ->
-        [Kindle] Pots continuar llegint mentre es carrega el dispositiu. Surt de Verso per transferir llibres des de l’ordinador.
-       *[other] Pots continuar llegint mentre es carrega el dispositiu. Torna al { $device } per connectar-te a l’ordinador i transferir llibres.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Surt per connectar-te a l’ordinador
-       *[other] Torna al { $device }
-    }
 usb-keep-reading = Continua llegint
 sleep-refused-downloading = No pot entrar en repòs mentre es baixa una actualització
 sleep-refused-kept-awake = No pot entrar en repòs amb «Mantén el dispositiu actiu» activat
 sleep-refused-failed = No s’ha pogut posar el { $device } en repòs
 report-saved = Informe desat: { $name }
 report-failed = No s’ha pogut crear l’informe de problemes
-report-sheet-title = Informe del problema desat
 report-sheet-saved =
     S’ha desat a:
     { $path }
 
     Copia’l des de Transferència per Wi-Fi → Fitxers → Informes (o per USB) i adjunta’l a un informe d’error. S’han eliminat els títols dels llibres.
-screenshot-countdown =
-    { $count ->
-        [one] Captura d’aquí a { $count } segon: toca per cancel·lar
-       *[other] Captura d’aquí a { $count } segons: toca per cancel·lar
-    }
 screenshot-still-saving = Encara s’està desant l’última captura
 screenshot-save-failed = No s’ha pogut desar la captura
 screenshot-saved = Captura desada: { $name }
@@ -1693,10 +1670,8 @@ transfer-stop-title = Vols aturar la transferència per Wi-Fi?
 transfer-stop-message = Encara s’està rebent un fitxer. Si atures la transferència ara, es cancel·larà.
 transfer-keep-waiting = Continua esperant
 transfer-stop-button = Atura
-transfer-restart-title = Reinicia Verso per aplicar els canvis
 transfer-restart-button = Reinicia
 transfer-exit-button = Surt
-transfer-restart-message = Has modificat les dades de Verso per Wi-Fi. Verso les llegeix en iniciar-se i, fins aleshores, pot sobreescriure els canvis. Reinicia’l ara per aplicar-los.
 transfer-exit-message = Has modificat les dades de Verso per Wi-Fi. Surt de Verso i torna’l a obrir per aplicar els canvis. Fins aleshores, Verso els pot sobreescriure. En sortir, no es desen les dades.
 transfer-later-toast = Verso pot sobreescriure els canvis fins que es torni a iniciar.
 transfer-restarting = S’està reiniciant…
@@ -2289,32 +2264,13 @@ reader-save-translate-lang-error = No s’ha pogut desar la llengua de traducci�
 reader-save-translate-service-error = No s’ha pogut desar el servei de traducció
 reader-save-card-size-error = No s’ha pogut desar la mida de la targeta
 reader-save-lookup-text-size-error = No s’ha pogut desar la mida del text
-reader-back-previous = Torna a la posició anterior
-reader-back-page = Torna a la pàg. { $page }
-end-read-in = Llegit en { $time }
-end-read-in-days =
-    Llegit en { $time } al llarg de { $days } { $days ->
-        [one] dia
-       *[other] dies
-    }
-end-undo = Desfés
 end-home = Inici
-end-next-book = Següent: { $title }
 end-finished = Acabat
 offer-lost = No s’ha trobat la teva posició de KOReader. S’ha obert el llibre pel començament.
 offer-another-device = Un altre dispositiu
-offer-card-title = { $device }: pàg. { $page } · { $percent } %
-offer-ahead = Més endavant
-offer-behind = Més enrere
-offer-ahead-at = { $age } · més endavant
-offer-behind-at = { $age } · més enrere
 offer-go-there = Ves-hi
 offer-stay-here = Queda’t aquí
-sync-pill-go-there = { $device }: pàg. { $page } · Ves-hi
 image-fit = Ajusta
-bookmark-remove-title = Vols treure el punt de llibre i la seva nota?
-bookmark-remove-several-message = Aquesta pàgina té diversos punts de llibre i un té una nota. Si els treus, també se suprimirà la nota.
-bookmark-remove-one-message = Aquest punt de llibre té una nota. Si el treus, també se suprimirà la nota.
 bookmark-remove-action = Treu
 search-placeholder = Paraula o expressió
 search-results = Llista

@@ -116,7 +116,7 @@ impl Screen for Reader {
             viewer.draw(cx);
             return;
         }
-        // These views paint the whole canvas. Keep the pill hit areas and
+        // These views paint the whole canvas. Keep the tab's hit areas and
         // shared notices up to date even when the page is hidden.
         let covered = match &self.overlay {
             Overlay::Contents(_) | Overlay::Search(_) => true,
@@ -126,22 +126,15 @@ impl Screen for Reader {
         if !covered {
             self.draw_page(cx);
         }
-        self.back_rect = Rect::default();
-        if self.peek {
-            // The page as while reading, until the finger lifts.
+        if self.peek || cx.bare && !covered {
+            // The page as while reading: until the finger lifts, or under a
+            // question that takes the place of what is over it.
+            self.ways.hide();
             return;
         }
-        if self.back_visible() {
-            // Over the bottom margin, where the search bar sits.
-            let pill = Toast { text: self.back_label(), icon: Some(Icon::ArrowLeft), until: Instant::now() };
-            self.back_rect = pill.draw_closable(cx, self.screen.bottom() - t.mm(1.5));
-        }
-        // The server's position, above the back pill when both show.
-        let bottom =
-            if self.back_rect.is_empty() { self.screen.bottom() - t.mm(1.5) } else { self.back_rect.y - t.mm(2.0) };
-        self.draw_pill(cx, bottom);
+        self.draw_ways(cx);
         if self.card_visible()
-            && let Some(card) = self.offer.card()
+            && let Some(card) = self.offer.card_mut()
         {
             card.draw(cx);
         }
@@ -198,7 +191,7 @@ impl Screen for Reader {
             Overlay::Footnote(note) => note.draw(cx),
             Overlay::RemoveBookmark(confirm) => confirm.draw(cx),
             Overlay::Install(sheet) => sheet.draw(cx),
-            Overlay::End(sheet) => sheet.draw(cx),
+            Overlay::End(end) => end.draw(cx),
             Overlay::ImageViewer(_) => {}
         }
         // Drawing the card may have taken a reply that matched another span.
@@ -215,9 +208,10 @@ impl Screen for Reader {
                 .or_else(|| self.save_error.as_ref().map(|_| cx.l10n.t("reader-save-place-error")))
                 .or_else(|| settings_failed.then(|| cx.l10n.t("reader-save-text-error")))
                 .unwrap_or_else(|| cx.l10n.t("reader-laying-out"));
-            // Styled like the back pill, its top where the plain line's was.
-            let pill = Toast { text: message.into_owned(), icon: None, until: Instant::now() };
-            pill.draw_above(cx, t.mm(26.0));
+            // The app's own message has the same place.
+            if !cx.said {
+                Toast::working(message).draw(cx);
+            }
         }
     }
     /// Page buttons turn pages in plain reading, like a tap on a page-turn
@@ -229,7 +223,7 @@ impl Screen for Reader {
         if self.card_visible() {
             self.offer_answer(offer::Answer::Stay, Some(cx));
         }
-        // Over the end-of-book sheet, back closes it and turns back.
+        // Over the end-of-book panel, back closes it and turns back.
         if matches!(self.overlay, Overlay::End(_)) {
             if key.step() < 0 {
                 self.overlay = Overlay::None;
@@ -280,6 +274,7 @@ impl Screen for Reader {
     fn busy(&self) -> bool {
         self.annotations.resolving
             || self.offer.busy()
+            || matches!(&self.overlay, Overlay::End(end) if end.busy())
             || self.language.busy()
             || self.annotations.paint_pending
             || self.annotations.importing
@@ -466,6 +461,11 @@ impl Screen for Reader {
             self.sync_lookup_size(&saved, cx);
         }
         self.follow_hand(cx);
+        if let Overlay::End(end) = &mut self.overlay
+            && end.cover_arrived()
+        {
+            cx.redraw();
+        }
         if let Overlay::Lookup(lookup) = &mut self.overlay {
             lookup.receive(cx);
         }
@@ -496,7 +496,7 @@ impl Screen for Reader {
             if self.save_error.is_some() {
                 // Report even a failure followed by a successful later save
                 // in this same batch of worker replies.
-                cx.toast(cx.l10n.t("reader-save-place-error"), None);
+                cx.toast_error(cx.l10n.t("reader-save-place-error"));
             }
         }
         // A failure that persists stays in the pill `draw` shows; it isn't toasted again on every wakeup.

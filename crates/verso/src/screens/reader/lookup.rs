@@ -69,7 +69,7 @@ impl Reader {
     pub(super) fn save_lookup_size(&self, pt: Option<i32>, cx: &mut EventCx) {
         if let Err(error) = self.store.update_settings(|settings| settings.dictionary_size_pt = pt) {
             log::error!("saving the lookup text size: {error:#}");
-            cx.toast(cx.l10n.t("reader-save-lookup-text-size-error"), None);
+            cx.toast_error(cx.l10n.t("reader-save-lookup-text-size-error"));
         }
     }
     pub(in crate::screens) fn lookup(&mut self, query: &str, tab: Tab, cx: &mut EventCx) {

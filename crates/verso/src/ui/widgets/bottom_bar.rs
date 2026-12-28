@@ -140,6 +140,7 @@ impl BottomBar {
 
     pub fn draw(&self, cx: &mut DrawCx) {
         cx.fill(self.rect, BAR);
+        cx.page_ends(self.rect.y);
         for (i, b) in self.buttons.iter().enumerate() {
             b.draw(cx, self.open == Some(i));
         }

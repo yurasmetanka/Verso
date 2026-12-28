@@ -3,7 +3,7 @@
 part (folded to the top level, the current part unfolded and marked), another
 part unfolded with its arrow, and the same on a 6" screen; a part left out of
 progress (gray) with its panel open, on both sides; the choice for footnotes;
-a PDF's bar; the back pill with its × after a jump.
+a PDF's bar; the way back with its cross after a jump.
 
 Run cargo build first. Outputs go to gitignored screenshots/contents/.
 
@@ -46,9 +46,9 @@ def main():
         # Part 1's chapters fill the first page: the second page starts with Part 2's.
         sim.run(OUT / f'{device}-unfold.png', [*opened, *s.contents_arrow(1)], state('unfold'), library,
                 device=device)
-        # Jump to Part 2: the back pill, its × at the right end.
+        # Jump to Part 2: the way back and its cross.
         jumped = [*opened, *s.tap(*s.contents_row(1))]
-        sim.run(OUT / f'{device}-back-pill.png', jumped, state('back-pill'), library, device=device)
+        sim.run(OUT / f'{device}-way-back.png', jumped, state('way-back'), library, device=device)
         if device == 'pw5':
             # Leave Part 3 out, then hold it again: gray, with Count in
             # progress in its panel. On the other hand's side too.

@@ -3,8 +3,8 @@
 //! Finished asks before it marks them all.
 use super::actions::held;
 use super::panels::HeldText;
-use super::question::{Title, Wording};
 use super::*;
+use crate::screens::question::Title;
 
 /// Whose books are marked finished.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,7 +136,7 @@ impl Books {
             FolderAction::Select => self.start_selection(Target::Folder(path), cx),
             FolderAction::MarkAll(finished) => {
                 let ids = self.folder_book_ids(&path);
-                self.ask_mark_books(Marked::Named(folder_name(&path, self.l10n)), ids, finished, cx.theme);
+                self.ask_mark_books(Marked::Named(folder_name(&path, self.l10n)), ids, finished);
             }
             FolderAction::Rename => self.start_name(NameOperation::Rename(path), cx.theme),
             FolderAction::Move => self.start_move(vec![Target::Folder(path)], cx),
@@ -206,7 +206,7 @@ impl Books {
         match action {
             GroupAction::MarkAll(finished) => {
                 let ids = self.markable_ids(&held.books);
-                self.ask_mark_books(Marked::Named(held.name), ids, finished, cx.theme);
+                self.ask_mark_books(Marked::Named(held.name), ids, finished);
             }
             GroupAction::Search if series.is_some() => {
                 let ids = held.books.iter().filter_map(|&i| self.index.books.get(i)).map(|b| b.id.clone());
@@ -223,7 +223,7 @@ impl Books {
     /// Asks before marking `ids`, the books of what is `marked` (a folder's
     /// include its subfolders'). It says how many change, unless the worker is
     /// still loading their states.
-    pub(super) fn ask_mark_books(&mut self, marked: Marked, ids: Vec<String>, finished: bool, t: &Theme) {
+    pub(super) fn ask_mark_books(&mut self, marked: Marked, ids: Vec<String>, finished: bool) {
         let change = self.ensure_states(&ids).then(|| ids.iter().filter(|id| self.is_finished(id) != finished).count());
         let l10n = self.l10n;
         let text = match (finished, change) {
@@ -240,12 +240,11 @@ impl Books {
         let title = match &marked {
             &Marked::Several(count) if finished => Title::Plain(l10n.count("library-finish-several-title", count)),
             Marked::Several(_) => Title::Plain(l10n.t(key).into_owned()),
-            Marked::Book(name) | Marked::Named(name) => Title::Named { key, name: name.clone() },
+            Marked::Book(name) | Marked::Named(name) => Title::named(key, name),
         };
-        let wording = Wording { title, text, answer, leave: l10n.t("library-leave-as-is").into_owned() };
         let request = ConfirmRequest::Mark(marked, ids, finished);
-        let question = Question::new(self.hand(), self.page_area(), request, wording, t);
-        self.overlay = Some(Overlay::Ask(question));
+        let leave = l10n.t("library-leave-as-is").into_owned();
+        self.overlay = Some(Overlay::Ask(question::ask(request, title, text, answer, leave)));
     }
     /// The question was answered: say so first, then act in
     /// `run_pending_work` once that frame is on screen. One book is gone in a

@@ -433,6 +433,12 @@ pub(super) trait Page {
         false
     }
 
+    /// The overlay is a question, which takes the place of the panel it was
+    /// asked from.
+    fn asks(&self) -> bool {
+        false
+    }
+
     fn draw_overlay(&mut self, _cx: &mut DrawCx) {}
 
     fn overlay_gesture(&mut self, _g: &Gesture, _cx: &mut EventCx) -> Action {

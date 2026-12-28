@@ -12,7 +12,7 @@ use crate::net::FetchError;
 use crate::opds::downloads::{DownloadError, Key, Status, Step};
 use crate::opds::feed::Entry;
 use crate::platform::KeyAction;
-use crate::screens::books::{cover_outline, draw_divider, draw_lines, draw_title_card, synopsis_html};
+use crate::screens::books::{cover_outline, draw_divider, draw_title_card, synopsis_html};
 use crate::screens::dictionary::styled_blocks;
 use crate::screens::format::language_label;
 use crate::screens::paged_text::PagedText;
@@ -330,7 +330,8 @@ impl BookPage {
         self.draw_cover(cx);
         let line = self.draw_beside(cx);
         self.draw_text(cx, line, frame.area(self.screen, cx.theme).bottom());
-        if let Some(panel) = &self.panel {
+        // A question over everything takes the panel's place.
+        if let Some(panel) = self.panel.as_ref().filter(|_| !cx.bare) {
             panel.draw(cx);
         }
         frame.draw_bar(cx);
@@ -374,13 +375,13 @@ impl BookPage {
         let mut y = column.y - t.mm(1.0);
         let title = t.text.book_title;
         let rect = Rect { y, h: lines(cx.text, &self.entry.title, title, column.w, if low { 2 } else { 3 }), ..column };
-        draw_lines(cx, &self.entry.title, title, INK, rect);
+        cx.lines(&self.entry.title, title, INK, rect);
         y = rect.bottom();
         let (author, authors) = (t.text.author, self.entry.authors.join(", "));
         if !authors.is_empty() {
             y += t.mm(ROW_GAP_MM);
             let rect = Rect { y, h: lines(cx.text, &authors, author, column.w, if low { 1 } else { 2 }), ..column };
-            draw_lines(cx, &authors, author, INK_SOFT, rect);
+            cx.lines(&authors, author, INK_SOFT, rect);
             y = rect.bottom();
         }
         y += t.mm(ABOUT_TOP_MM);
@@ -417,7 +418,7 @@ impl BookPage {
         let quiet = matches!(self.state, BookState::Available | BookState::Gone);
         if quiet {
             let rect = Rect { h: lines(cx.text, &says, detail, column.w, 2), ..column };
-            draw_lines(cx, &says, detail, INK_SOFT, rect);
+            cx.lines(&says, detail, INK_SOFT, rect);
             return rect.bottom();
         }
         let first = Rect { h: head.line, ..column };
@@ -428,7 +429,7 @@ impl BookPage {
                 let why = reason(error, cx.l10n);
                 let y = first.bottom();
                 let rect = Rect { y, h: lines(cx.text, &why, detail, column.w, REASON_LINES), ..column };
-                draw_lines(cx, &why, detail, INK_SOFT, rect);
+                cx.lines(&why, detail, INK_SOFT, rect);
                 rect.bottom()
             }
             BookState::Working(_) | BookState::Waiting => {
