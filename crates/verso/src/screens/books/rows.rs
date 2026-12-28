@@ -51,8 +51,9 @@ fn cover_rows(screen: Rect, h: i32, t: &Theme) -> (i32, i32) {
     (rows, w.min(cover_h * 2 / 3).max(1))
 }
 
-/// Library's grid of `count` items in `area`: covers, or rows in List. Shared by `refresh` and Home's off-thread warm-up, so a warmed page
-/// is the page `refresh` shows.
+/// Library's grid of `count` items in `area`: covers, or rows in List. Shared
+/// by `refresh` and Home's off-thread warm-up, so a warmed page is the page
+/// `refresh` shows.
 pub(super) fn library_grid(screen: Rect, area: Rect, count: usize, view: LibraryView, t: &Theme) -> Grid {
     match view {
         LibraryView::Tiles => {

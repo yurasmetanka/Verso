@@ -86,7 +86,8 @@ impl Books {
         self.apply_settings_changes(cx);
     }
     /// Takes a catalogue added or removed in Settings or the web app while
-    /// Books was under it: the ways to get books change. Cheap when nothing changed (`catalog_saves` is a counter).
+    /// Books was under it: the ways to get books change. Cheap when nothing
+    /// changed (`catalog_saves` is a counter).
     pub(super) fn sync_catalogs_action(&mut self, cx: &mut EventCx) {
         if self.store.catalog_saves() == self.catalogs_seen {
             return;
@@ -387,7 +388,8 @@ impl Books {
         Scope::Collection { folder, store_books }
     }
     /// A check finished, or Later or Skip was chosen: the notice follows,
-    /// once no finger or overlay is on Home (see `apply_pending`). The notice takes the place of Home's last row.
+    /// once no finger or overlay is on Home (see `apply_pending`). The notice
+    /// takes the place of Home's last row.
     fn apply_update_status(&mut self, cx: &mut EventCx) {
         if self.updates.revision() == self.update_revision {
             return;

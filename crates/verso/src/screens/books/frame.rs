@@ -1,8 +1,8 @@
 //! Library around its grid: the title row (`PageHeader`, which Search has
-//! too), and in the bottom
-//! bar's upper row the current book's strip, Back inside a folder or group,
-//! and the controls while selecting or moving. Also what Library says when
-//! there is nothing to show (`Empty`), with Home's ways to get books.
+//! too), and in the bottom bar's upper row the current book's strip, Back
+//! inside a folder or group, and the controls while selecting or moving. Also
+//! what Library says when there is nothing to show (`Empty`), with Home's ways
+//! to get books.
 //!
 //! The grid never moves with that row: `rows::library_area` leaves its room
 //! whether it is there or not.
