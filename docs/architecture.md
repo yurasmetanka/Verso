@@ -285,9 +285,9 @@ drops queued refreshes and fast debt.
   for its page. Never fence the clean-up: the next turn would wait for it.
   Periodic and chapter flashes wait for the first turn after a pause. Pictures,
   jumps, open sheets and dark mode keep their usual refresh.
-- **Screen cadence (`App::pace_screen_flash`):** outside the reader
-  (`Screen::paces_flashes`), every `screen_flash`th push, pop or unflashed
-  list page (`Screen::take_page_change`) becomes a whole-screen `Full`; a
+- **Screen cadence (`App::pace_screen_flash`):** every `screen_flash`th push or
+  pop outside the reader (`Screen::paces_flashes`), or unflashed list page
+  anywhere (`Screen::take_page_change`), becomes a whole-screen `Full`; a
   forced `Clean`/`Full` over half the screen restarts the count. Library
   List pages of only folders are otherwise `Ui`, in either mode.
 

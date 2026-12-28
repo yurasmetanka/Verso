@@ -183,6 +183,10 @@ struct Typing {
     keyboard: Keyboard,
 }
 
+/// The page of a catalog that shows: how deep its list is, that list and its
+/// first row, or a book's text and its page.
+type Shown = (usize, String, usize, Option<usize>);
+
 pub struct Catalog {
     screen: Rect,
     store: Store,
@@ -212,6 +216,8 @@ pub struct Catalog {
     search: SearchTile,
     retry: Tile,
     grid: Grid,
+    /// The page last counted (`Screen::take_page_change`).
+    counted: Shown,
     /// Wi-Fi is held while the page is open.
     hold: Option<Hold>,
     waker: Waker,
@@ -258,6 +264,7 @@ impl Catalog {
             search: SearchTile::new(l10n.fmt("catalog-search-in", &[("name", name.as_str().into())])),
             retry,
             grid: Grid::new(0, 1, 1),
+            counted: Shown::default(),
             hold: service.hold_wifi(),
             name,
             store,
@@ -267,7 +274,14 @@ impl Catalog {
         // The records of finished downloads load on the download thread.
         this.downloads.activate(&this.waker);
         this.request(url, Step::Here, t);
+        this.counted = this.shown();
         this
+    }
+
+    /// Which page shows. Not the grid's: that has fewer rows over a keyboard.
+    fn shown(&self) -> Shown {
+        let top = self.top();
+        (self.levels.len(), top.url.clone(), top.first, self.book.as_ref().map(BookPage::page))
     }
 
     fn top(&self) -> &Level {
@@ -832,6 +846,13 @@ impl Screen for Catalog {
 
     fn fills_canvas(&self) -> bool {
         true
+    }
+
+    fn take_page_change(&mut self) -> bool {
+        let shown = self.shown();
+        let changed = shown != self.counted;
+        self.counted = shown;
+        changed
     }
 
     fn allows_top_drawer(&self) -> bool {

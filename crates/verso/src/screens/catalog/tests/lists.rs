@@ -85,6 +85,44 @@ fn paged(counts: &'static str) -> impl Fn(&Request) -> Http + Send + Sync + 'sta
     }
 }
 
+/// For `screen_flash`: each page of a list, a list opened or left, and each
+/// page of a book's text, once.
+#[test]
+fn every_page_counts_once() {
+    let server = Server::answering(|req| {
+        let text = format!("<content type=\"text\">{}</content>", "Long words about this book. ".repeat(400));
+        let long = entry("long", "Long", &(file("application/epub+zip", "/long.epub") + &text));
+        Http::Ok(match req.path.as_str() {
+            "/feed?page=2" => feed("Two", &(link("previous", XML, "/feed") + &books(0..2))),
+            _ => feed("One", &(link("next", XML, "/feed?page=2") + &long + &books(0..11))),
+        })
+    });
+    let mut test = Test::open(&server);
+    assert!(!test.page.take_page_change(), "opening it is a screen change already");
+    let mut counts = |what: &str, step: &mut dyn FnMut(&mut Test)| {
+        step(&mut test);
+        test.settle();
+        assert!(test.page.take_page_change(), "{what}");
+        assert!(!test.page.take_page_change(), "{what}, only once");
+    };
+    let later = |test: &mut Test| test.swipe(Direction::Left);
+    let earlier = |test: &mut Test| test.swipe(Direction::Right);
+    counts("a page of the list", &mut { later });
+    counts("the server's next page", &mut { later });
+    counts("back to the page before it", &mut { earlier });
+    counts("the first page", &mut { earlier });
+    counts("a book", &mut |test| test.row(0));
+    counts("a page of its text", &mut { later });
+    counts("Back to the list", &mut |test| {
+        test.back();
+    });
+    test.touch(Gesture::Down(SCREEN.center()));
+    assert!(!test.page.take_page_change(), "a touch alone");
+    test.touch(Gesture::Cancel(SCREEN.center()));
+    test.swipe(Direction::Right);
+    assert!(!test.page.take_page_change(), "nothing before the first page");
+}
+
 #[test]
 fn pages_here_and_pages_from_the_server_are_one_row() {
     let counts = "<o:totalResults>24</o:totalResults><o:itemsPerPage>12</o:itemsPerPage><o:startIndex>1</o:startIndex>";
@@ -272,6 +310,7 @@ fn the_list_of_catalogs_shows_hosts_and_never_a_login() {
         .update_catalogs(|catalogs| {
             catalogs.push(catalog("a", "Kavita", "http://me:secret@192.168.1.20:5000/api/opds/0123-key"));
             catalogs.push(catalog("b", "", "https://www.gutenberg.org/ebooks.opds/"));
+            catalogs.push(catalog("c", "No address yet", ""));
         })
         .unwrap();
     let t = Theme::for_dpi(300);

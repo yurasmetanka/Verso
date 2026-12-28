@@ -200,7 +200,8 @@ pub trait Screen {
     }
 
     /// True for a screen with its own flash cadence (the reader's
-    /// `page_flash`): the app's `screen_flash` count skips it.
+    /// `page_flash`): the app's `screen_flash` count skips opening and
+    /// closing it, but not the lists in it (`take_page_change`).
     fn paces_flashes(&self) -> bool {
         false
     }

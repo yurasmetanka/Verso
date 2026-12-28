@@ -220,6 +220,8 @@ Stats opens on this week. A row of tabs above the bottom bar has five pages:
   them all.
 - **All time:** your totals since you started, a bar for each year, and the
   days and times of day when you read most. A bigger dot means more time.
+  If the clock was ahead for a while, what you read then counts here too, under
+  the later year.
 - **Books:** every book you've read or finished, with the most time first. It
   includes books you've deleted, which say *Removed*. Tap the title at the top
   to see only the **Finished** books.
@@ -610,7 +612,8 @@ server that isn't in the list, choose **Other** and enter its full OPDS address.
 
 Give the catalogue a **Name**, and if the server requires a login, tap **Name and
 password**. It asks for the user name first and then for the password. Each one
-saves when you finish typing it. **Test the connection** checks the address and
+saves when you finish typing it. If you go back without entering anything, the
+new catalogue isn't kept. **Test the connection** checks the address and
 the login without downloading anything, and shows **Works** or what went wrong.
 **Remove** asks first. To change a catalogue later, tap it in the list. You can
 also paste these
@@ -623,7 +626,8 @@ others on the network can read your password. Only enter credentials over HTTP o
 Wi-Fi transfer web app on a network you trust.
 
 Open Library's [browse panel](#browse-panel) and tap **Catalogs**. If you have
-one catalogue, it opens. If you have several, choose one from the list.
+one catalogue, it opens. If you have several, choose one from the list. A
+catalogue without an address isn't there until you enter one.
 **Add a catalog** under that list opens the page in Settings.
 
 A row with an arrow opens another list, and the other rows are books. Turn the
@@ -1430,7 +1434,8 @@ the panel goes back too.
     pictures unless the page turn animation is on. When you flip pages quickly,
     the regular flashes wait until you stop.
   - **In lists and menus, after this many** counts each screen you open or
-    close, such as a page of Settings, and each page of a list. It has the same
+    close, such as a page of Settings, and each page of a list. The lists in a
+    book, such as Contents, Notes and Search, count too. It has the same
     choices, and *Never* is the default. Library covers already flash when their
     page changes.
   - Dark mode has its own choices for books: see [Dark mode](#dark-mode).

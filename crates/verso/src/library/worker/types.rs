@@ -177,6 +177,8 @@ pub(super) struct Shared {
     pub(super) latest: Option<Snapshot>,
     /// The worker's current index, readable without emptying `latest`.
     pub(super) current: Option<Arc<LibraryIndex>>,
+    /// `current` was read that way, and nothing has replaced it since.
+    pub(super) current_read: bool,
     pub(super) status: Option<Status>,
     pub(super) home_requested: bool,
     pub(super) latest_home: Option<(Summary, u64)>,
@@ -371,8 +373,10 @@ impl Channel {
         let current = snapshot.index.clone();
         let mut state = self.lock();
         state.current = Some(current);
-        // A replaced, unconsumed publication already has a pending wake.
-        let wake = state.latest.replace(snapshot).is_none();
+        // A replaced, unconsumed publication already has a pending wake, unless
+        // a screen over Library reads `current` and leaves `latest` to it.
+        let read = std::mem::take(&mut state.current_read);
+        let wake = state.latest.replace(snapshot).is_none() || read;
         drop(state);
         self.notify_applied();
         if wake {

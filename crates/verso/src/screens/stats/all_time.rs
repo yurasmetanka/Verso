@@ -8,7 +8,7 @@ use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Weight};
 use crate::i18n::L10n;
 use crate::stats::Day;
-use crate::stats::aggregate::{DayPart, Habit, Span, YearLine, busiest, mins};
+use crate::stats::aggregate::{DayPart, Habit, Span, YearLine, Years, busiest, mins};
 use crate::ui::theme::{INK, INK_FILL, INK_SOFT, LINE, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 
@@ -132,14 +132,19 @@ fn number_columns(t: &Theme, row: Rect, n: i32) -> Vec<Rect> {
     (0..n).map(cell).collect()
 }
 
-/// A year ahead of today, read in while the clock was wrong, has its bar but
-/// doesn't open: no page goes past today.
+/// What was read while the clock was ahead of today has its bar but doesn't
+/// open: no page goes past today.
 pub fn targets(t: &Theme, v: &View) -> Vec<(Rect, Hit)> {
     let this = v.history.today().year();
     let years = v.history.year_lines();
     let l = Layout::new(t, v.body, years.len());
-    let first = |y: &YearLine| Hit::Year(Day(days_from_civil(y.year, 1, 1)));
-    l.years.iter().zip(&years).filter(|(_, y)| y.year <= this).map(|(&rect, y)| (rect, first(y))).collect()
+    let opens = |line: &YearLine| match line.years {
+        Years::One(year) => Some(year).filter(|&year| year <= this),
+        Years::Before(year) => Some(year - 1),
+        Years::After(_) => None,
+    };
+    let hit = |(&rect, line)| Some((rect, Hit::Year(Day(days_from_civil(opens(line)?, 1, 1)))));
+    l.years.iter().zip(&years).filter_map(hit).collect()
 }
 
 pub fn draw(cx: &mut DrawCx, v: &View) {
@@ -158,18 +163,19 @@ pub fn draw(cx: &mut DrawCx, v: &View) {
     draw_numbers(cx, v, &l);
 }
 
-fn year_name(y: &YearLine, l10n: L10n) -> String {
-    if y.and_before {
-        l10n.fmt("stats-before-year", &[("year", (y.year + 1).to_string().into())])
-    } else {
-        y.year.to_string()
+fn year_name(years: Years, l10n: L10n) -> String {
+    let around = |key, year: i32| l10n.fmt(key, &[("year", year.to_string().into())]);
+    match years {
+        Years::One(year) => year.to_string(),
+        Years::Before(year) => around("stats-before-year", year),
+        Years::After(year) => around("stats-after-year", year),
     }
 }
 
 fn draw_years(cx: &mut DrawCx, l: &Layout, years: &[YearLine]) {
     let (t, l10n) = (cx.theme, cx.l10n);
     let style = t.text.row_title;
-    let names: Vec<String> = years.iter().map(|y| year_name(y, l10n)).collect();
+    let names: Vec<String> = years.iter().map(|y| year_name(y.years, l10n)).collect();
     let amounts: Vec<String> = years.iter().map(|y| hours(y.secs, l10n)).collect();
     let mut widest =
         |texts: &[String]| texts.iter().map(|n| cx.text.width(n, style.style).ceil() as i32).max().unwrap_or(0);

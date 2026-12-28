@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::screens::question::{Question, Reply, Title};
-use crate::screens::stats::{GoalControl, GoalPick, reset_ended, save_goal, start_reset};
+use crate::screens::stats::{GoalControl, GoalPick, Resets, save_goal};
 use crate::screens::{Action, EventCx};
 use crate::store::{FolderPreview, GoalKind, ProgressStyle, Settings, Store};
 use crate::ui::gesture::Gesture;
@@ -141,14 +141,14 @@ pub(super) struct HomePage {
     goal_open: bool,
     /// "Reset all reading stats?"
     confirm_reset: Option<Question<()>>,
-    /// The reset running on its thread.
-    resetting: Option<std::sync::mpsc::Receiver<anyhow::Result<()>>>,
+    /// Resets running on their threads.
+    resetting: Resets,
 }
 
 impl HomePage {
     pub(super) fn new(env: Env) -> Self {
         let goal = GoalControl::new(&env.store.settings());
-        Self { env, goal, goal_open: false, confirm_reset: None, resetting: None }
+        Self { env, goal, goal_open: false, confirm_reset: None, resetting: Resets::default() }
     }
 
     fn save_goal(&mut self, pick: GoalPick, cx: &mut EventCx) {
@@ -191,7 +191,7 @@ impl Page for HomePage {
         rows.push(
             Row::button("reset_stats", l10n.t("home-reset-stats"))
                 .icon(Icon::Trash)
-                .enabled(self.resetting.is_none())
+                .enabled(!self.resetting.running())
                 .search(l10n.t("library-reset-stats"))
                 .keywords(l10n.keywords("library-kw-reset-stats")),
         );
@@ -215,7 +215,7 @@ impl Page for HomePage {
             }
             ("goal", RowEvent::Step(step)) => self.goal.step(step),
             ("goal", RowEvent::Release) if self.goal.is_unsaved() => self.save_goal(GoalPick::Value, cx),
-            ("reset_stats", RowEvent::Tap) if self.resetting.is_none() => {
+            ("reset_stats", RowEvent::Tap) if !self.resetting.running() => {
                 let title = Title::plain(cx.l10n.t("library-reset-stats-title"));
                 let message = cx.l10n.t("library-reset-stats-message");
                 self.confirm_reset = Some(Question::removing((), title, message, "stats-reset", cx.l10n));
@@ -265,7 +265,7 @@ impl Page for HomePage {
             match confirm.on_gesture(g).map(Reply::accepts) {
                 Some(true) => {
                     self.confirm_reset = None;
-                    self.resetting = start_reset(&self.env.store, None, &self.env.waker);
+                    self.resetting.start(&self.env.store, None, &self.env.waker);
                 }
                 Some(false) => self.confirm_reset = None,
                 None => {}
@@ -276,13 +276,13 @@ impl Page for HomePage {
     }
 
     fn on_background(&mut self, cx: &mut EventCx) {
-        if reset_ended(&mut self.resetting, cx) {
+        if self.resetting.ended(cx) {
             cx.redraw();
         }
     }
 
     fn busy(&self) -> bool {
-        self.resetting.is_some()
+        self.resetting.running()
     }
 }
 

@@ -422,7 +422,9 @@ fn the_list_comes_back_from_contents_as_it_was_left() {
     page.open_list_panel(&state);
     page.tile(Tap::Show(Show::Highlights), &state);
     page.view.close_panel();
+    assert!(!page.view.take_turned());
     assert!(page.view.on_key(crate::platform::KeyAction::PageNext));
+    assert!(page.view.take_turned() && !page.view.take_turned(), "counts towards `screen_flash`, once");
     let kept = page.view.kept();
     let back = Page::new(&state, PW5, Opened { here: Some(0), kept, ..Default::default() });
     assert_eq!((back.view.show, back.view.shell.header.page), (Show::Highlights, 1));

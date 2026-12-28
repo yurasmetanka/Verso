@@ -116,7 +116,7 @@ fn details_reset_asks_then_clears_the_books_stats_off_the_ui_thread() -> anyhow:
         assert!(page.busy() && books.busy(), "resets on a thread of its own");
         // Closed before it is done: Books takes it in.
     });
-    let toasts = wait_while(&mut books, &t, screen, |b| b.stats_reset.borrow().is_some());
+    let toasts = wait_while(&mut books, &t, screen, |b| b.stats_reset.borrow().running());
     assert_eq!(toasts, ["Reading stats reset"]);
     assert_eq!((store.book("0").stats, store.book("0").finished), (None, true));
     assert!(books.states.get("0").is_none_or(|state| state.stats.is_none()), "the cached state is read again");

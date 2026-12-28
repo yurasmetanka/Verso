@@ -199,6 +199,10 @@ impl Screen for CatalogFolderScreen {
         state.settings.push(SettingsScreen::Page(self.page));
     }
 
+    fn take_page_change(&mut self) -> bool {
+        self.picker.take_turned()
+    }
+
     fn can_auto_turn(&self) -> bool {
         true
     }

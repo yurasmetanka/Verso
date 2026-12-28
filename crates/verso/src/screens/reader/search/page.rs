@@ -110,6 +110,10 @@ impl SearchView {
     pub fn close_panel(&mut self) {
         self.held = None;
     }
+    /// See `PageHeader::take_turned`.
+    pub fn take_turned(&mut self) -> bool {
+        self.shell.header.take_turned()
+    }
     pub fn deadline(&self) -> Instant {
         self.shell.deadline()
     }

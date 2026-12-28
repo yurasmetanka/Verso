@@ -238,6 +238,10 @@ impl FolderPicker {
 }
 
 impl Screen for FolderPicker {
+    fn take_page_change(&mut self) -> bool {
+        self.pager.take_turned()
+    }
+
     fn draw(&mut self, cx: &mut DrawCx) {
         let t = cx.theme;
         self.top.draw(cx);

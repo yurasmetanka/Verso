@@ -79,6 +79,7 @@ pub struct PageHeader {
     prev: Press,
     next: Press,
     count: Press,
+    turned: bool,
 }
 
 /// Where the page buttons and the count between them are.
@@ -106,6 +107,7 @@ impl PageHeader {
             prev: Press::default(),
             next: Press::default(),
             count: Press::default(),
+            turned: false,
         }
     }
 
@@ -218,7 +220,14 @@ impl PageHeader {
     fn go(&mut self, delta: isize) -> Option<usize> {
         self.clamp();
         self.page = self.page.checked_add_signed(delta).filter(|&p| p < self.pages)?;
+        self.turned = true;
         Some(self.page)
+    }
+
+    /// Whether a page was turned here since this was last asked, for
+    /// `Screen::take_page_change`.
+    pub fn take_turned(&mut self) -> bool {
+        std::mem::take(&mut self.turned)
     }
 
     pub fn draw(&mut self, cx: &mut DrawCx) {

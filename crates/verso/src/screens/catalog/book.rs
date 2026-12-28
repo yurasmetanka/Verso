@@ -274,6 +274,11 @@ impl BookPage {
         open
     }
 
+    /// The page of the text.
+    pub(super) fn page(&self) -> usize {
+        self.text.pager.page
+    }
+
     pub(super) fn has_panel(&self) -> bool {
         self.panel.is_some()
     }

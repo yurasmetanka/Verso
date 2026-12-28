@@ -63,13 +63,20 @@ pub struct Highlights<'a> {
     pub book: Option<BookTime<'a>>,
 }
 
+/// The years one line of All time stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Years {
+    One(i32),
+    /// Every year before this one.
+    Before(i32),
+    /// Every year after this one, read in while the clock was ahead.
+    After(i32),
+}
+
 /// One line of All time's years.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct YearLine {
-    /// The year, or the newest of the years before the listed ones.
-    pub year: i32,
-    /// It stands for every year up to `year`.
-    pub and_before: bool,
+    pub years: Years,
     pub secs: u64,
 }
 
@@ -188,19 +195,29 @@ impl History {
     }
 
     /// The years read in, newest first, from the first one with reading to
-    /// this one: three at most, or the last two and everything before them.
+    /// this one: three lines at most, the last for everything before. What was
+    /// read while the clock was ahead takes one line, however far that was.
     pub fn year_lines(&self) -> Vec<YearLine> {
-        let all = self.period(Span::AllTime);
-        let first = self.first_read().unwrap_or(self.today).year().max(all.first.year()).min(self.today.year());
-        let last = self.days.keys().next_back().map_or(self.today.year(), |d| d.year()).max(self.today.year());
-        let year = |y: i32| YearLine { year: y, and_before: false, secs: self.year_secs(y, y) };
-        let years: Vec<i32> = (first..=last.min(all.last.year())).rev().collect();
-        if years.len() <= MAX_YEARS {
-            return years.into_iter().map(year).collect();
+        let this = self.today.year();
+        let year = |y: i32| YearLine { years: Years::One(y), secs: self.year_secs(y, y) };
+        let mut lines = Vec::new();
+        let ahead = |(day, _): (&Day, &Totals)| Some(day.year()).filter(|&y| y > this);
+        if let Some(last) = self.days.last_key_value().and_then(ahead) {
+            let secs = self.year_secs(this + 1, last);
+            let only = self.year_secs(last, last) == secs;
+            lines.push(YearLine { years: if only { Years::One(last) } else { Years::After(this) }, secs });
         }
-        let (listed, rest) = years.split_at(MAX_YEARS - 1);
-        let before = YearLine { year: rest[0], and_before: true, secs: self.year_secs(first, rest[0]) };
-        listed.iter().map(|&y| year(y)).chain([before]).collect()
+        let first = self.first_read().unwrap_or(self.today).year().min(this);
+        let years: Vec<i32> = (first..=this).rev().collect();
+        let room = MAX_YEARS - lines.len();
+        if years.len() <= room {
+            lines.extend(years.into_iter().map(year));
+            return lines;
+        }
+        let (listed, rest) = years.split_at(room - 1);
+        lines.extend(listed.iter().map(|&y| year(y)));
+        lines.push(YearLine { years: Years::Before(rest[0] + 1), secs: self.year_secs(first, rest[0]) });
+        lines
     }
 
     fn year_secs(&self, first: i32, last: i32) -> u64 {
@@ -311,15 +328,19 @@ mod tests {
             // An old finish without reading lists no year of its own.
             let h = history(sessions, &[("old", record("Kim", true, &["2015-03-01"]))], "2026-12-01");
             let lines = h.year_lines();
-            lines.iter().map(|l| (l.year, l.and_before, l.secs / 60)).collect::<Vec<_>>()
+            lines.iter().map(|l| (l.years, l.secs / 60)).collect::<Vec<_>>()
         };
-        assert_eq!(lines(&["2026-01-01"]), [(2026, false, 10)]);
-        assert_eq!(lines(&["2024-01-01", "2026-01-01"]), [(2026, false, 10), (2025, false, 0), (2024, false, 10)]);
-        assert_eq!(
-            lines(&["2022-01-01", "2023-05-01", "2024-01-01", "2025-01-01", "2026-01-01"]),
-            [(2026, false, 10), (2025, false, 10), (2024, true, 30)]
-        );
-        assert_eq!(lines(&[]), [(2026, false, 0)], "only finished books");
+        use Years::{After, Before, One};
+        assert_eq!(lines(&["2026-01-01"]), [(One(2026), 10)]);
+        assert_eq!(lines(&["2024-01-01", "2026-01-01"]), [(One(2026), 10), (One(2025), 0), (One(2024), 10)]);
+        let five = ["2022-01-01", "2023-05-01", "2024-01-01", "2025-01-01", "2026-01-01"];
+        assert_eq!(lines(&five), [(One(2026), 10), (One(2025), 10), (Before(2025), 30)]);
+        assert_eq!(lines(&[]), [(One(2026), 0)], "only finished books");
+        // Read while the clock was ahead, by a year or by decades: one line.
+        assert_eq!(lines(&["2026-01-01", "2027-01-01"]), [(One(2027), 10), (One(2026), 10)]);
+        assert_eq!(lines(&["2026-01-01", "2090-01-01"]), [(One(2090), 10), (One(2026), 10)]);
+        let ahead = [&five[..], &["2027-01-01", "2090-01-01"]].concat();
+        assert_eq!(lines(&ahead), [(After(2026), 20), (One(2026), 10), (Before(2026), 40)]);
     }
 
     #[test]

@@ -57,7 +57,7 @@ impl Catalogs {
     }
 
     fn reload(&mut self, t: &Theme) {
-        self.catalogs = self.store.catalogs();
+        self.catalogs = self.store.openable_catalogs();
         let row = |catalog: &SavedCatalog| Row {
             name: name_of(catalog),
             line: shown_host(&catalog.url).filter(|_| !catalog.name.trim().is_empty()).unwrap_or_default(),
@@ -111,6 +111,10 @@ impl Catalogs {
 impl Screen for Catalogs {
     fn fills_canvas(&self) -> bool {
         true
+    }
+
+    fn take_page_change(&mut self) -> bool {
+        self.frame.head.take_turned()
     }
 
     fn allows_top_drawer(&self) -> bool {

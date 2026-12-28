@@ -100,6 +100,29 @@ fn the_list_opens_a_catalog_and_adds_one_from_its_kind() {
     assert_eq!(b.frame.name(), "Catalog");
 }
 
+/// calibre has no address of its own to begin with. Left like that, the new
+/// catalog goes again; with something typed it stays, for Settings only.
+#[test]
+fn a_new_catalog_is_dropped_when_nothing_was_typed_for_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store_with(dir.path(), []);
+    let mut b = Bench::new(&store, PageId::Catalogs);
+    for (typed, left) in [(None, 0), (Some("Home"), 1)] {
+        b.press("add");
+        b.choose("kinds", 0);
+        assert_eq!((b.frame.name(), store.catalogs().len()), ("Catalog", 1));
+        if let Some(name) = typed {
+            b.press("name");
+            b.type_and_save(name);
+        }
+        let back = b.frame.back_button();
+        b.tap(back);
+        assert_eq!((b.frame.name(), store.catalogs().len()), ("Catalogs", left), "{typed:?}");
+    }
+    assert_eq!(b.rows()[0], ("Home".into(), "No address yet".into(), String::new()));
+    assert!(!store.has_catalogs());
+}
+
 /// Another kind brings its address only where the reader has typed none.
 #[test]
 fn a_kind_fills_an_untouched_address() {
