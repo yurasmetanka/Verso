@@ -98,8 +98,10 @@ impl<'a> Facts<'a> {
     fn of(book: &'a Book, status: &'a Status, l10n: L10n) -> Self {
         let info = status.reading_info.as_deref();
         // Not by the chapter's name: without Contents that is the book's title
-        // as its file has it, which needn't be the Library's.
-        let has_chapters = info.is_some_and(|info| !info.marks.is_empty());
+        // as its file has it, which needn't be the Library's. Only a save from
+        // before the marks, which has no main pages either, goes by it.
+        let named = |info: &ReadingInfo| info.main_pages == 0 && info.chapter(&book.metadata.title).is_some();
+        let has_chapters = info.is_some_and(|info| !info.marks.is_empty() || named(info));
         Self { book, progress: status.progress.min(10_000), info, has_chapters, l10n }
     }
 

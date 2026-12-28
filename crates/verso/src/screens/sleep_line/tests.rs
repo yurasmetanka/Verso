@@ -44,6 +44,8 @@ fn each_choice_says_what_is_known_or_the_next_best() {
     let no_time = ReadingInfo { chapter_minutes: None, book_minutes: None, ..known() };
     // Without Contents the name is the book's, as a text file's first line has it.
     let no_chapters = ReadingInfo { chapter_head: "Chapter 1. A Case".into(), marks: Vec::new(), ..known() };
+    // As an older Verso saved it.
+    let old = ReadingInfo { main_page: 0, main_pages: 0, marks: Vec::new(), ..known() };
     let nothing = Status { has_position: true, progress: 1853, ..Default::default() };
     for (book, status, choice, said) in [
         (&epub, at(known()), ChapterTime, "31 min left in this chapter"),
@@ -60,6 +62,8 @@ fn each_choice_says_what_is_known_or_the_next_best() {
         (&epub, at(no_chapters.clone()), ChapterTime, "7 h 30 min left in the book"),
         (&epub, at(no_chapters.clone()), ChapterPages, "1,458 pages left in the book"),
         (&epub, at(no_chapters.clone()), ChapterTitle, "The Adventures"),
+        (&epub, at(old.clone()), ChapterTime, "31 min left in this chapter"),
+        (&epub, at(old), ChapterTitle, "A Case of Identity"),
         (&comic, at(no_chapters), ChapterTime, "1,458 pages left in the book"),
         (&epub, nothing.clone(), BookTime, "18%"),
         (&epub, nothing, ChapterTitle, "The Adventures"),
