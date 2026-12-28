@@ -139,14 +139,17 @@ fn a_page_from_outside_goes_back_there_until_the_reader_goes_elsewhere() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let mut b = Bench::new(&store, PageId::About);
-    b.frame = SettingsFrame::at(&b.t, b.screen, env(&store), PageId::About).alone();
-    b.draw();
-    let mut state = RelayoutState::default();
-    b.frame.relayout_state(&mut state);
-    assert_eq!(state.settings, [SettingsScreen::Alone(Box::new(PageId::About.into()))]);
-    let mut turned = rebuild(&state.settings, &b.t, b.screen, &env(&store)).remove(0);
-    draw(turned.as_mut(), &b.t, b.screen);
-    assert!(matches!(tap(turned.as_mut(), &b.t, b.screen, b.frame.back_button()).0, Action::Pop));
+    // Folders too, which is behind Library when opened in Settings.
+    for id in [PageId::LibraryFolders, PageId::About] {
+        b.frame = SettingsFrame::at(&b.t, b.screen, env(&store), id).alone();
+        b.draw();
+        let mut state = RelayoutState::default();
+        b.frame.relayout_state(&mut state);
+        assert_eq!(state.settings, [SettingsScreen::Alone(Box::new(id.into()))]);
+        let mut turned = rebuild(&state.settings, &b.t, b.screen, &env(&store)).remove(0);
+        draw(turned.as_mut(), &b.t, b.screen);
+        assert!(matches!(tap(turned.as_mut(), &b.t, b.screen, b.frame.back_button()).0, Action::Pop), "{id:?}");
+    }
 
     b.tap(b.frame.nav_button(4));
     b.tap(b.frame.find_button(&b.t));

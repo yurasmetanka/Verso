@@ -106,13 +106,17 @@ fn every_number_of_tiles_fits_every_screen_with_a_gap_between_all() {
                 assert!(screen.contains_rect(&panel), "{at}");
                 let picker = r.picker.rect();
                 assert!(r.card.contains_rect(&picker) && r.card.contains_rect(&r.hint), "{at}: {picker:?}");
-                assert!(r.hint.bottom() <= picker.y && r.back.rect().bottom() < r.card.y, "{at}");
+                assert!(r.hint.bottom() <= picker.y, "{at}");
+                // Back in the corner at the hand, under everything else.
+                let (back, content) = (r.back.rect(), d.panel.content());
+                let corner = if side == Side::Left { back.x == content.x } else { back.right() == content.right() };
+                assert!(corner && back.bottom() == content.bottom() && back.h >= t.mm(8.0), "{at}: {back:?}");
                 let modes: Vec<Rect> = r.modes.iter().map(|(_, tile)| tile.rect()).collect();
                 assert_eq!(modes.len(), if sensor { AutoRotate::ALL.len() } else { 0 });
-                assert!(modes.iter().all(|m| panel.contains_rect(m) && m.y > r.card.bottom()), "{at}");
+                assert!(modes.iter().all(|m| m.y > r.card.bottom() && m.bottom() < back.y), "{at}");
                 if let Some(light) = d.columns()[0] {
                     let above = modes.last().map_or(r.card, |m| *m).bottom();
-                    assert!(light.rect().y > above && panel.contains_rect(&light.rect()), "{at}");
+                    assert!(light.rect().y > above && light.rect().bottom() < back.y, "{at}");
                 }
                 if (w, h) == (PW5.w, PW5.h) {
                     assert!(d.columns()[0].is_some(), "{at}: a Paperwhite has room for both");

@@ -58,7 +58,7 @@ use crate::ui::widgets::{BottomBar, StatusBar};
 pub(crate) use covers::Covers;
 pub(crate) use goal::{GoalControl, GoalPick};
 use page::{Hit, View};
-use panels::{Do, Kind, Panel};
+use panels::{Do, Kind, OpenDay, Panel};
 pub(crate) use shelf::draw_picture;
 use shelf::{Marks, Shelf, read_marks};
 pub use tabs::Tab;
@@ -76,8 +76,8 @@ pub struct Resume {
     filter: Filter,
     /// The first book on the page of Books shown.
     first_book: usize,
-    /// The panel open, its side and its page.
-    panel: Option<(Kind, Side, usize)>,
+    /// The panel open, its side, its page and where its Back leads.
+    panel: Option<(Kind, Side, usize, Option<OpenDay>)>,
 }
 
 /// What a read brings: the history, and how far its books are read.
@@ -368,9 +368,9 @@ impl StatsScreen {
         (self.week, self.month, self.year) = (resume.week, resume.month, resume.year);
         self.filter = resume.filter;
         self.page = resume.first_book / self.per_page;
-        self.panel = resume.panel.filter(|(kind, ..)| self.exists(kind)).map(|(kind, side, page)| {
+        self.panel = resume.panel.filter(|(kind, ..)| self.exists(kind)).map(|(kind, side, page, from)| {
             let mut panel = Panel::new(kind, side);
-            panel.page = page;
+            (panel.page, panel.from) = (page, from);
             panel
         });
     }
@@ -488,12 +488,15 @@ impl StatsScreen {
             self.week = self.history.period(Span::Week);
             self.month = self.history.period(Span::Month);
             self.year = self.history.period(Span::Year);
-            if self.panel.as_ref().is_some_and(|p| p.day().is_some()) {
+            if self.panel.as_ref().is_some_and(|p| p.day().is_some() || p.from.is_some()) {
                 self.panel = None;
             }
         }
         if self.panel.as_ref().is_some_and(|p| !self.exists(&p.kind)) {
             self.panel = None;
+        }
+        if let Some(panel) = &mut self.panel {
+            panel.from = panel.from.filter(|from| self.history.totals_on(from.day).secs > 0);
         }
     }
 
@@ -648,7 +651,13 @@ impl StatsScreen {
 
 impl Screen for StatsScreen {
     fn allows_top_drawer(&self) -> bool {
-        self.panel.is_none() && self.confirm.is_none()
+        self.confirm.is_none()
+    }
+
+    fn top_drawer_opened(&mut self, cx: &mut EventCx) {
+        if self.panel.take().is_some() {
+            cx.redraw();
+        }
     }
 
     /// Another page of what a tab lists, or of what the open panel does. The
@@ -690,7 +699,7 @@ impl Screen for StatsScreen {
             year: self.year,
             filter: self.filter,
             first_book: self.first_book(),
-            panel: self.panel.as_ref().map(|p| (p.kind.clone(), p.side, p.page)),
+            panel: self.panel.as_ref().map(|p| (p.kind.clone(), p.side, p.page, p.from)),
         });
     }
 
@@ -837,7 +846,8 @@ impl StatsScreen {
                 place => Action::OpenPlace(place),
             };
         }
-        if self.status.on_gesture(&g) && self.allows_top_drawer() {
+        // Over a panel the battery is only a place beside it.
+        if self.status.on_gesture(&g) && self.panel.is_none() {
             return Action::OpenTopDrawer;
         }
         if let Some(panel) = &mut self.panel {
@@ -921,10 +931,8 @@ impl StatsScreen {
     fn panel_asked(&mut self, what: Do, cx: &mut EventCx) -> Action {
         match what {
             Do::Close => self.panel = None,
-            Do::Show(id) => {
-                let side = self.panel.as_ref().map_or_else(|| self.hand(), |p| p.side);
-                self.panel = Some(Panel::new(Kind::Book(id), side));
-            }
+            Do::Show(id) => self.panel = self.panel.as_ref().map(|day| day.show_book(id)),
+            Do::Back => self.panel = self.panel.as_ref().and_then(Panel::back),
             Do::List(filter) => {
                 if self.filter != filter {
                     (self.filter, self.page) = (filter, 0);

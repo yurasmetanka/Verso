@@ -119,10 +119,16 @@ impl App {
         if self.drawer.is_some() || self.asleep || self.exit_prompt.is_some() || self.usb_prompt.is_some() {
             return;
         }
-        let Some(services) = &self.services else {
+        if self.services.is_none() {
             log::warn!("Top Drawer: no services");
             return;
-        };
+        }
+        // First: closing a panel can save what the tiles show.
+        self.with_screen(|screen, cx| {
+            screen.top_drawer_opened(cx);
+            Action::None
+        });
+        let Some(services) = &self.services else { return };
         let net = self.net.get_or_insert_with(|| services.drawer_worker());
         // SSH is read here (no subprocess); Wi-Fi and Bluetooth in the background.
         net.read_ssh();
@@ -163,10 +169,6 @@ impl App {
         }
         self.drawer = Some(drawer);
         self.needs_redraw = true;
-        self.with_screen(|screen, cx| {
-            screen.top_drawer_opened(cx);
-            Action::None
-        });
     }
 
     /// Closes the drawer back to the screen below and flashes the area it

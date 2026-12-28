@@ -93,11 +93,44 @@ fn a_held_stepper_saves_once_however_it_ends() {
     assert!(b.frame.panel().is_none());
     assert_eq!((store.settings_saves(), store.settings().page_chars()), (saves, from + 100), "closed");
 
+    // Quick settings take the panel's place.
+    let mut b = Bench::new(&store, PageId::Pages);
+    let (saves, from) = hold(&mut b);
+    assert!(b.frame.allows_top_drawer());
+    let mut redraw = false;
+    with_cx(&b.t, b.screen, &mut redraw, |cx| b.frame.top_drawer_opened(cx));
+    assert!(redraw && b.frame.panel().is_none());
+    assert_eq!((store.settings_saves(), store.settings().page_chars()), (saves, from + 100), "swiped down over");
+
     for (chars, end) in [(500, less), (5_000, more)] {
         store.update_settings(|s| s.page_chars = Some(chars)).unwrap();
         let mut b = Bench::new(&store, PageId::Pages);
         b.tap(end);
         assert_eq!(store.settings().page_chars(), chars);
+    }
+}
+
+/// Text and Layout look like panels over a book's page, so they make room for quick
+/// settings too.
+#[test]
+fn quick_settings_take_the_place_of_text_and_layout() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    for row in ["text", "page_layout"] {
+        let mut b = Bench::new(&store, PageId::Reading);
+        let reading = b.frame.name();
+        b.press(row);
+        assert_ne!(b.frame.name(), reading, "{row}");
+        assert!(b.frame.allows_top_drawer(), "{row}");
+        let mut redraw = false;
+        with_cx(&b.t, b.screen, &mut redraw, |cx| b.frame.top_drawer_opened(cx));
+        b.draw();
+        assert!(redraw, "{row}");
+        assert_eq!(b.frame.name(), reading, "{row}");
+        assert!(b.ids().contains(&row), "{row}");
+        // A page of rows stays.
+        with_cx(&b.t, b.screen, &mut false, |cx| b.frame.top_drawer_opened(cx));
+        assert_eq!(b.frame.name(), reading, "{row}");
     }
 }
 
@@ -331,6 +364,7 @@ fn reset_stats_asks_first() {
     let mut b = Bench::new(&store, PageId::Home);
     b.press("reset_stats");
     assert!(!b.frame.can_auto_turn() && !b.frame.busy(), "it only asks");
+    assert!(!b.frame.allows_top_drawer(), "quick settings wait for the answer");
     b.gesture(Gesture::Down(Point::new(5, 5)));
     b.gesture(Gesture::Tap(Point::new(5, 5)));
     assert!(b.frame.panel().is_some() && b.frame.can_auto_turn(), "the question goes, not the panel");

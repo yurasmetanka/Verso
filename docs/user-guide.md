@@ -243,7 +243,8 @@ Tap something to see more of it:
 
 These details open in a panel on the side of the hand you hold the device with.
 That is the right side, or the left one when **Settings → General → Your hand**
-is **Left**. Tap anywhere outside the panel to close it.
+is **Left**. A book you opened from a day has **Back**, which returns to the
+day. Tap anywhere outside the panel to close it.
 
 #### Daily goal
 
@@ -305,10 +306,10 @@ tell you when there are some.
 
 If a library folder is renamed, moved or deleted, for example from a computer,
 Verso can no longer find it. When that leaves your library empty, Home and
-Library say so and show **Choose folders**, so you can pick your library
-folders again. You can't make new folders inside the missing one. If the
-folder comes back, tap **Rescan** in the browse panel. Verso also looks for it
-again each time the Kindle wakes.
+Library say so and show **Choose folders**. It opens the list of folders, so
+you can pick your library folders again. You can't make new folders inside the
+missing one. If the folder comes back, tap **Rescan** in the browse panel. Verso
+also looks for it again each time the Kindle wakes.
 
 A library folder without any books in it still shows in Library, marked
 **No books**. This happens when it's empty or holds only files Verso doesn't
@@ -913,16 +914,20 @@ Library doesn't list a protected AZW3 at all.
 ### Quick settings
 
 **Quick settings** is a panel at the side of the screen with tiles and the
-light. To open it, swipe down anywhere on Home, in Library, in Stats, on a
-page of a book or in its Contents and Notes. You can also tap the battery on
-Home, in Library or in the book menu.
+light. To open it, swipe down anywhere on Home, in Library, in Stats, in
+Settings, on a page of a book or in its Contents and Notes. If a panel is open
+there, it closes and quick settings takes its place. You can also tap the
+battery on Home, in Library or in the book menu.
 
 It opens on the right. If **Settings → General → Your hand** is **Left**, it
 opens on the left. To open it on the other side, swipe down near that edge of
 the screen. To close it, tap beside it or swipe up.
 
 While you select text, look at a zoomed picture or drag something, a swipe down
-does what it always does there, and quick settings stays closed.
+does what it always does there, and quick settings stays closed. It also stays
+closed while the keyboard is open, while Verso asks you a question, and while
+Wi-Fi transfer or calibre is connected in Settings. On the page where you choose
+the tiles of quick settings, swiping down doesn't open it either.
 
 - Up to 12 tiles, the same on every screen. Up to 8 stand in two columns,
   and more than 8 in three. When the Kindle is turned to landscape, they are
@@ -937,8 +942,9 @@ does what it always does there, and quick settings stays closed.
   - **Dark**, which switches dark mode. Covers, pictures and QR codes stay as
     they are, and coloured text is adjusted so it stays readable.
   - **Rotate**, which shows four arrows in place of the tiles. Tap the side that
-    should be the top of the screen. On Kindles with a motion sensor you also
-    choose **Auto-rotate** here.
+    should be the top of the screen. The arrow in the bottom corner goes back to
+    the tiles. On Kindles with a motion sensor you also choose **Auto-rotate**
+    here.
   - **Refresh**, a full-screen flash that clears ghosting
   - **Transfer**
   - **Tap turns**, which switches turning pages by tap (**Settings → Reading →
