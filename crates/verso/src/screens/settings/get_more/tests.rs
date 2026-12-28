@@ -141,7 +141,7 @@ fn open(dir: &tempfile::TempDir, packs: Vec<Pack>, at: impl Into<SettingsScreen>
     (b, store)
 }
 
-fn pretend(store: &Store, change: impl FnOnce(&mut Status)) {
+pub(crate) fn pretend(store: &Store, change: impl FnOnce(&mut Status)) {
     store.dictionary_downloads().pretend(change);
 }
 
@@ -398,7 +398,7 @@ fn two_wait_in_line_and_stop_ends_them() {
 }
 
 /// Dictionaries with one of the reader's own and the pack "fr-en" installed.
-fn with_french(dir: &tempfile::TempDir) -> (Bench, Store) {
+pub(crate) fn with_french(dir: &tempfile::TempDir) -> (Bench, Store) {
     use crate::screens::settings::dictionaries::tests::install;
     let store = Store::at(dir.path().join("data"));
     store.save_dictionary_folders(&[]).unwrap();
