@@ -741,7 +741,7 @@ fn a_books_reset_asks_then_forgets_only_its_sessions_and_reads_again() {
     x.s.resetting.running.push(outcome);
     first.send(Err(anyhow::anyhow!("no room"))).unwrap();
     x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
-    assert_eq!(x.toast.take().as_deref(), Some("Couldn't reset the reading stats"));
+    assert_eq!(x.toast.take().as_deref(), Some("Couldn’t reset the reading stats"));
     third.send(Ok(())).unwrap();
     x.s.waker.wake();
     assert_eq!(x.settle(&woke), [""; 0]);
