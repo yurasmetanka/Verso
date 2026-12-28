@@ -81,15 +81,15 @@ fn online_lookups_use_the_saved_languages() {
     r.store.save_settings(&settings).unwrap();
     r.store = Store::at(std::env::temp_dir().join(format!("verso-online-languages-{}", std::process::id())));
     assert_eq!(languages(&r), ("fr", Some("de")));
-    // The card's language list saves it: the book's own comes first.
+    // The lookup's language list saves it: the book's own comes first.
     let offline = || Ok(crate::platform::wifi::Link::Off);
     let service = crate::online::Service::for_test("http://127.0.0.1:9", Duration::ZERO, Box::new(offline));
     r.store = r.store.clone().with_online(service);
     let theme = Theme::for_dpi(150);
     test_cx(&theme, |cx| r.lookup("word", Tab::Wikipedia, cx));
-    for point in [Lookup::edition_point as fn(&Lookup) -> _, |lookup| lookup.choice_point(0)] {
-        let Overlay::Lookup(lookup) = &r.overlay else { panic!("no lookup") };
-        let p = point(lookup);
+    for point in [Lookup::edition_point as fn(&mut Lookup, &Theme) -> _, |lookup, t| lookup.choice_point(0, t)] {
+        let Overlay::Lookup(lookup) = &mut r.overlay else { panic!("no lookup") };
+        let p = point(lookup, &theme);
         test_cx(&theme, |cx| {
             r.on_gesture(Gesture::Down(p), cx);
             r.on_gesture(Gesture::Tap(p), cx);
@@ -102,8 +102,8 @@ fn online_lookups_use_the_saved_languages() {
     r.store.save_settings(&settings).unwrap();
     assert_eq!(languages(&r).1, None);
     test_cx(&theme, |cx| r.lookup("word", Tab::Translate, cx));
-    let Overlay::Lookup(lookup) = &r.overlay else { panic!("no lookup") };
-    let p = lookup.list_point(0);
+    let Overlay::Lookup(lookup) = &mut r.overlay else { panic!("no lookup") };
+    let p = lookup.list_point(0, &theme);
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Down(p), cx);
         r.on_gesture(Gesture::Tap(p), cx);

@@ -52,9 +52,7 @@ impl Screen for Dictionaries {
             Some(Item::Found(d)) if self.pack(d) => Some("dicts-note-dictionary-pack"),
             _ => None,
         };
-        let note_key = if card {
-            "dicts-note-card"
-        } else if self.pending {
+        let note_key = if self.pending {
             "dicts-note-checking"
         } else if !self.warnings.is_empty() {
             // A tap on the note opens the problems whenever there are warnings.
@@ -70,12 +68,14 @@ impl Screen for Dictionaries {
         } else {
             "dicts-note-sets"
         };
-        cx.paragraph(&cx.l10n.t(note_key), cx.theme.small.gray(INK2), self.note, HAlign::Left);
+        if !card {
+            cx.paragraph(&cx.l10n.t(note_key), cx.theme.small.gray(INK2), self.note, HAlign::Left);
+        }
         if card {
             cx.line(&cx.l10n.t("dicts-card-text-size"), cx.theme.body, self.size_caption, HAlign::Left);
             self.size_row.draw(cx);
             let hint = cx.theme.small.gray(INK2);
-            cx.paragraph(&cx.l10n.t("dicts-card-text-size-hint"), hint, self.size_hint, HAlign::Left);
+            cx.paragraph(&cx.l10n.t("dicts-card-text-size-note"), hint, self.size_hint, HAlign::Left);
         } else {
             self.rescan.enabled = !self.pending;
             self.rescan.draw(cx);

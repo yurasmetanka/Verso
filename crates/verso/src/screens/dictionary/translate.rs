@@ -1,7 +1,8 @@
 //! The Translate tab for one word or passage: its translation, and what keeps
 //! it from being asked for.
 use super::{
-    content::plain,
+    choices::Choice,
+    content::{plain, say, spaced},
     tabs::{Languages, Slot, error_message, message},
 };
 use crate::{
@@ -14,10 +15,7 @@ use crate::{
             same_language,
         },
     },
-    ui::{
-        theme::{INK2, Theme},
-        widgets::Row,
-    },
+    ui::theme::{INK2, Theme},
 };
 
 #[derive(Default)]
@@ -100,9 +98,9 @@ impl Translate {
         }
     }
 
-    /// What shows under the tab's row once a language is chosen.
+    /// What shows once a language is chosen.
     pub fn content(&self, languages: &Languages, t: &Theme, l10n: L10n) -> Vec<StyledBlock> {
-        let line = |s: &str| vec![plain(s.into(), t.body, true)];
+        let line = |s: &str| vec![say(s.into(), false, t)];
         if let Some(language) = self.already_in(languages) {
             let title = l10n.fmt(
                 "lookup-translate-already-in",
@@ -111,15 +109,14 @@ impl Translate {
             return message(&title, &l10n.t("lookup-translate-already-in-body"), t);
         }
         match &self.0 {
-            Slot::Unasked => line(&l10n.t("lookup-translate-unasked")),
-            Slot::Waiting(_) => line(&l10n.t("lookup-translate-waiting")),
+            Slot::Unasked | Slot::Waiting(_) => line(&l10n.t("lookup-translate-waiting")),
             Slot::Done(Ok(translation)) => {
                 let mut blocks = Vec::new();
                 for text in translation.text.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                    blocks.push(plain(text.into(), t.dictionary_body, true));
+                    blocks.push(spaced(plain(text.into(), t.dictionary_body, true)));
                     blocks.push(StyledBlock::Gap(t.dictionary_body.line_height() / 2.0));
                 }
-                blocks.push(plain(attribution(translation, languages, l10n), t.small.gray(INK2), true));
+                blocks.extend(instead(translation, languages, l10n).map(|why| plain(why, t.small.gray(INK2), true)));
                 blocks
             }
             Slot::Done(Err(e)) => {
@@ -133,66 +130,53 @@ impl Translate {
     }
 }
 
-/// The service that answered and, when DeepL is chosen but Google answered,
-/// why: otherwise the switch goes unnoticed.
-fn attribution(translation: &Translation, l: &Languages, l10n: L10n) -> String {
+/// Why Google answered when DeepL is chosen: otherwise the switch goes
+/// unnoticed.
+fn instead(translation: &Translation, l: &Languages, l10n: L10n) -> Option<String> {
     let service = crate::screens::format::translate_service(translation.provider, l10n);
     let why = match (l.provider, translation.provider, l.target) {
         (Provider::DeepL, Provider::Google, Some(target)) => {
-            deepl_fallback(l.deepl_api_key.as_deref(), l.source, target)
+            deepl_fallback(l.deepl_api_key.as_deref(), l.source, target)?
         }
-        _ => None,
+        _ => return None,
     };
-    match why {
-        None => service.into_owned(),
-        Some(Fallback::NoKey) => l10n.fmt("lookup-translate-fallback-no-key", &[("service", service.as_ref().into())]),
-        Some(Fallback::Into(language)) => l10n.fmt(
-            "lookup-translate-fallback-into",
-            &[
-                ("service", service.as_ref().into()),
-                ("language", crate::screens::format::language_name(language, l10n).into_owned().into()),
-            ],
-        ),
-        Some(Fallback::From(language)) => l10n.fmt(
-            "lookup-translate-fallback-from",
-            &[
-                ("service", service.as_ref().into()),
-                ("language", crate::screens::format::language_name(language, l10n).into_owned().into()),
-            ],
-        ),
-    }
+    let (key, language) = match why {
+        Fallback::NoKey => {
+            return Some(l10n.fmt("lookup-translate-fallback-no-key", &[("service", service.as_ref().into())]));
+        }
+        Fallback::Into(language) => ("lookup-translate-fallback-into", language),
+        Fallback::From(language) => ("lookup-translate-fallback-from", language),
+    };
+    let language = crate::screens::format::language_name(language, l10n).into_owned();
+    Some(l10n.fmt(key, &[("service", service.as_ref().into()), ("language", language.into())]))
 }
 
 /// The services to translate with, in `Provider::ALL`'s order. Only shown
 /// with a DeepL key: DeepL's row says beforehand when Google answers instead.
-pub fn provider_rows(l: &Languages, l10n: L10n) -> Vec<Row> {
-    let chosen_label = l10n.t("lookup-choice-chosen");
-    let chosen = |p: Provider| if l.provider == p { chosen_label.as_ref() } else { "" };
-    Provider::ALL
-        .iter()
-        .map(|&provider| match provider {
-            Provider::Google => Row::new(l10n.t("lookup-provider-google"))
-                .sub(l10n.t("lookup-provider-google-sub"))
-                .value(chosen(provider)),
-            Provider::DeepL => {
-                let key = l.deepl_api_key.as_deref();
-                let name = format!("DeepL {}", key.map_or("", |k| deepl_tier(k).label()));
-                let why = l.target.and_then(|target| deepl_fallback(key, l.source, target));
-                let sub = match why {
-                    Some(Fallback::Into(language)) => l10n.fmt(
-                        "lookup-provider-deepl-no-into",
-                        &[("language", crate::screens::format::language_name(language, l10n).into_owned().into())],
-                    ),
-                    Some(Fallback::From(language)) => l10n.fmt(
-                        "lookup-provider-deepl-no-from",
-                        &[("language", crate::screens::format::language_name(language, l10n).into_owned().into())],
-                    ),
-                    Some(Fallback::NoKey) | None => l10n.t("lookup-provider-deepl-api-key").into_owned(),
-                };
-                Row::new(name.trim_end()).sub(sub).value(chosen(provider))
-            }
-        })
-        .collect()
+pub fn providers(l: &Languages, l10n: L10n) -> Vec<Choice> {
+    let row = |provider: Provider| match provider {
+        Provider::Google => {
+            (l10n.t("lookup-provider-google").into_owned(), l10n.t("lookup-provider-google-sub").into())
+        }
+        Provider::DeepL => {
+            let key = l.deepl_api_key.as_deref();
+            let name = format!("DeepL {}", key.map_or("", |k| deepl_tier(k).label()));
+            let (id, language) = match l.target.and_then(|target| deepl_fallback(key, l.source, target)) {
+                Some(Fallback::Into(language)) => ("lookup-provider-deepl-no-into", language),
+                Some(Fallback::From(language)) => ("lookup-provider-deepl-no-from", language),
+                Some(Fallback::NoKey) | None => {
+                    return (name.trim_end().to_owned(), l10n.t("lookup-provider-deepl-api-key").into_owned());
+                }
+            };
+            let language = crate::screens::format::language_name(language, l10n).into_owned();
+            (name.trim_end().to_owned(), l10n.fmt(id, &[("language", language.into())]))
+        }
+    };
+    let choice = |&provider: &Provider| {
+        let (name, sub) = row(provider);
+        Choice::new(name, sub, l.provider == provider)
+    };
+    Provider::ALL.iter().map(choice).collect()
 }
 
 /// The languages to translate into, the likely ones first: the one in use,
@@ -215,4 +199,12 @@ fn likely_first(likely: [Option<&'static str>; 3]) -> Vec<&'static str> {
         }
     }
     all
+}
+
+#[cfg(test)]
+impl Translate {
+    pub fn answer(&mut self, reply: Reply) {
+        self.0 = Slot::Waiting(reply.id);
+        self.receive(reply);
+    }
 }

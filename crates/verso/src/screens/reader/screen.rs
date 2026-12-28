@@ -177,7 +177,7 @@ impl Screen for Reader {
                 );
                 contents.draw(cx, &data, way_back.as_deref());
             }
-            Overlay::Lookup(lookup) => lookup.draw(cx),
+            Overlay::Lookup(_) => self.draw_lookup(cx),
             Overlay::SelectionActions(actions) => actions.draw(cx),
             Overlay::Search(view) => {
                 let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
@@ -306,7 +306,6 @@ impl Screen for Reader {
             Overlay::Text(panel) => Some(panel.deadline()),
             Overlay::View(panel) => Some(panel.deadline()),
             Overlay::Layout(panel) => panel.deadline(),
-            Overlay::Lookup(lookup) => lookup.deadline(),
             _ => None,
         };
         let opening_dots =
@@ -387,11 +386,6 @@ impl Screen for Reader {
                 cx.redraw();
             }
         }
-        if let Overlay::Lookup(lookup) = &mut self.overlay
-            && let Some(LookupEvent::TextSize(pt)) = lookup.on_tick(cx)
-        {
-            self.save_lookup_size(pt, cx);
-        }
         // A failure shows in the pill.
         if self.settings_save_at.is_some_and(|t| cx.now >= t) && self.flush_text_settings().is_err() {
             cx.redraw();
@@ -444,6 +438,13 @@ impl Screen for Reader {
             cx.redraw();
         }
         self.follow_hand(cx);
+        // Dictionaries may have been downloaded.
+        if matches!(self.overlay, Overlay::Lookup(_)) {
+            let has_language = self.has_dictionary_for_book();
+            if let Overlay::Lookup(lookup) = &mut self.overlay {
+                lookup.set_language(has_language);
+            }
+        }
         // A pull *Sync now* asked for while Settings was on top.
         self.receive_sync(cx);
     }
