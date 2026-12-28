@@ -28,6 +28,8 @@ pub(super) enum TypingEvent {
 pub(super) struct Typing {
     field: SearchField,
     keyboard: Keyboard,
+    /// Only digits are taken.
+    numbers: bool,
 }
 
 impl Typing {
@@ -37,7 +39,14 @@ impl Typing {
         let mut keyboard = Keyboard::new(store);
         keyboard.set_submit(store.l10n().t("action-save"));
         keyboard.visible = true;
-        Self { field, keyboard }
+        Self { field, keyboard, numbers: false }
+    }
+
+    /// For a number: the keyboard opens on its digits, and takes no others.
+    pub(super) fn numbers(mut self) -> Self {
+        self.numbers = true;
+        self.keyboard.set_symbols(true);
+        self
     }
 
     pub(super) fn value(&self) -> &str {
@@ -79,6 +88,10 @@ impl Typing {
         match input {
             TextInput::Submit => TypingEvent::Save,
             TextInput::Dismiss => TypingEvent::Away,
+            TextInput::Insert(text) if self.numbers => {
+                self.field.edit(&TextInput::Insert(text.chars().filter(char::is_ascii_digit).collect()));
+                TypingEvent::Changed
+            }
             _ => {
                 self.field.edit(input);
                 TypingEvent::Changed
@@ -90,4 +103,47 @@ impl Typing {
         self.keyboard.draw(cx);
         self.field.draw(cx, true, "");
     }
+}
+
+/// The keyboard with each name its field has in Settings, and the label of its
+/// last key, for `screens/fit_tests.rs`.
+#[cfg(test)]
+pub(super) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    text: &mut crate::gfx::TextRenderer,
+    l10n: crate::i18n::L10n,
+) -> Vec<crate::ui::fit::Parts> {
+    use crate::ui::fit::Parts;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::at(dir.path().join("data"));
+    store.update_settings(|s| s.language = l10n.code().to_owned()).unwrap();
+    let mut typing = Typing::new(&store, SearchField::named(""), "");
+    typing.place(screen, t);
+    let (key, needed) = typing.keyboard.submit_fit(text, l10n, t);
+    let mut parts = vec![
+        Parts::new("Typing, the keyboard", screen, []).body(typing.rect(), typing.rect().h),
+        Parts::new("Typing, the last key", screen, []).title(key, needed),
+    ];
+    let field = typing.keyboard.head(t);
+    for name in [
+        "text-files-min-heading",
+        "translate-deepl-key",
+        "calibre-row-address",
+        "calibre-password",
+        "catalog-name",
+        "catalog-address",
+        "catalog-username",
+        "catalog-password",
+        "dicts-title-new-set",
+        "dicts-set-name",
+        "dicts-editor-languages-placeholder",
+        "sync-address",
+        "sync-username",
+        "sync-password",
+    ] {
+        let needed = text.width(&l10n.t(name), t.text.detail.style).ceil() as i32 + 1;
+        parts.push(Parts::new("Typing, the field's name", screen, []).title(Rect { w: field.w / 2, ..field }, needed));
+    }
+    parts
 }

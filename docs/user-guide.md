@@ -512,6 +512,8 @@ and Finnish), **Русский**, **Українська**, **العربية** (
 - **Symbols:** `123` shows numbers and symbols, and `ABC` brings the letters
   back.
 - **Cursor:** `←` and `→` move the cursor.
+- **In Settings:** what you type stands above the keys, with its name. **×**
+  empties it, and **Save** keeps it. A tap anywhere else leaves it as it was.
 
 ### Book actions, multi-select and moving
 

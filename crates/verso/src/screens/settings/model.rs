@@ -13,7 +13,6 @@ use std::time::Instant;
 use crate::geom::Rect;
 use crate::gfx::{Icon, TextRenderer, Tint};
 use crate::i18n::L10n;
-use crate::platform::TextInput;
 use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
@@ -618,21 +617,29 @@ pub(super) trait Page: Any {
     fn on_page_button(&mut self, _cx: &mut EventCx) {}
 
     /// The field being typed in above the keyboard, with the page's rows
-    /// still over it.
+    /// still over it. A panel makes room for it, and is back after it.
     fn typing(&self) -> Option<&Typing> {
-        None
+        self.over().and_then(Overlay::typing)
     }
 
     fn typing_mut(&mut self) -> Option<&mut Typing> {
-        None
+        self.over_mut().and_then(Overlay::typing_mut)
     }
 
     /// What was typed is to be saved. The field stays until the page puts it
     /// away: a value that can't be saved is typed on.
-    fn on_typed(&mut self, _cx: &mut EventCx) {}
+    fn on_typed(&mut self, cx: &mut EventCx) {
+        if let Some(typed) = self.typing().map(|typing| typing.value().to_owned()) {
+            self.answer(Answer::Typed(typed), cx);
+        }
+    }
 
     /// The reader tapped beside the field: it goes, and nothing is saved.
-    fn stop_typing(&mut self) {}
+    fn stop_typing(&mut self) {
+        if let Some(over) = self.over_mut() {
+            over.close();
+        }
+    }
 
     /// The field that finds something among its rows, while it is open: the
     /// frame shows it, and types in it.
@@ -763,16 +770,6 @@ pub(super) trait Page: Any {
         if let Some(over) = self.over_mut() {
             over.on_key(key, cx);
         }
-    }
-
-    /// Typed text, when the page has a field focused.
-    fn on_text_input(&mut self, input: &TextInput, cx: &mut EventCx) -> bool {
-        let Some(answer) = self.over_mut().and_then(|over| over.on_text_input(input)) else { return false };
-        cx.redraw();
-        if let Some(answer) = answer {
-            self.answer(answer, cx);
-        }
-        true
     }
 
     /// A worker has news for the page.

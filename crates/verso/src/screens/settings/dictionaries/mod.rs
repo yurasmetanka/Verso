@@ -20,10 +20,11 @@ use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::screens::{Action, EventCx};
 use crate::store::Store;
+use crate::ui::widgets::SearchField;
 
-use super::input_panel::InputPanel;
 use super::model::{End, Next, Page, Row, RowEvent, RowId, Section, row_for, row_key};
 use super::overlay::{Answer, Overlay};
+use super::typing::Typing;
 use super::{Env, PageId, SettingsScreen};
 
 pub(super) use folders::{FolderPanel, FoldersPage};
@@ -61,10 +62,10 @@ fn read_problems(shelf: &Shelf, over: &mut Overlay, cx: &EventCx) {
     over.read(&cx.l10n.t("dicts-problems-title"), text, cx);
 }
 
-/// The field for a set's name.
-fn name_field(heading: &str, env: &Env, cx: &EventCx) -> InputPanel {
-    let (heading, placeholder) = (cx.l10n.t(heading), cx.l10n.t("dicts-editor-set-placeholder"));
-    InputPanel::new(cx.theme, cx.screen, &env.store, heading, placeholder, cx.l10n)
+/// The field for a set's name, called `label`, with `name` in it.
+fn name_field(label: &str, name: &str, env: &Env) -> Typing {
+    let field = SearchField::named(env.store.l10n().t(label)).limited(NAME_LIMIT);
+    Typing::new(&env.store, field, name)
 }
 
 /// What the page's overlay is for.
@@ -246,7 +247,7 @@ impl Page for SetPage {
                 let shelf = self.shelf.borrow();
                 let Some(set) = shelf.current_set() else { return Action::None };
                 self.asking = Asking::Name;
-                self.over.type_in(name_field("dicts-title-rename-set", &self.env, cx), &set.name, NAME_LIMIT, cx);
+                self.over.type_in(name_field("dicts-set-name", &set.name, &self.env));
             }
             "languages" => {
                 let page = LanguagesPage::new(self.env.clone(), self.shelf.clone());
