@@ -5,9 +5,9 @@ use super::*;
 
 impl View {
     /// Text input for the import path or the note. Returns whether it was
-    /// consumed and, for the note's Save key, the save request.
+    /// consumed and what the note's keys ask for.
     pub fn input(&mut self, input: &TextInput) -> (bool, Option<Event>) {
-        match &self.mode {
+        match &mut self.mode {
             Mode::Import if self.field.focused => {
                 match input {
                     TextInput::Dismiss | TextInput::Submit => {
@@ -20,36 +20,32 @@ impl View {
                 }
                 (true, None)
             }
-            Mode::Note(target) if self.note.focused => {
-                match input {
-                    TextInput::Submit => {
-                        return (true, Some(Event::SaveNote(target.clone(), self.note.value().into())));
-                    }
-                    TextInput::Dismiss => {
-                        self.note.focused = false;
-                        self.keyboard.visible = false;
-                    }
-                    _ => {
-                        self.note.edit(input);
-                    }
-                }
-                (true, None)
+            Mode::Note(editor) => {
+                let event = editor.input(input, self.l10n);
+                (true, event.and_then(|event| self.note_event(event)))
             }
             _ => (false, None),
         }
     }
-    /// Leaves the note editor: back to where it was opened, or (for a new
-    /// highlight) the caller closes the view.
-    pub fn close_note(&mut self, t: &Theme) {
-        if let Mode::Note(NoteTarget::Existing(_)) = self.mode {
-            self.focus_note(false, t);
-            self.mode = Mode::List;
+    fn note_event(&mut self, event: NoteEvent) -> Option<Event> {
+        let Mode::Note(editor) = &self.mode else { return None };
+        match (event, &editor.target) {
+            (NoteEvent::Save, target) => Some(Event::SaveNote(target.clone(), editor.text().into())),
+            (NoteEvent::Full, _) => Some(Event::NoteFull),
+            (NoteEvent::Delete, NoteTarget::Existing(i)) => Some(Event::DeleteNote(*i)),
+            (NoteEvent::Close, NoteTarget::Existing(_)) => {
+                self.close_note();
+                self.astray().then_some(Event::Close)
+            }
+            (NoteEvent::Close | NoteEvent::Delete, NoteTarget::New(_)) => Some(Event::Close),
         }
     }
-    /// Leaves it without saving.
-    fn leave_note(&mut self, t: &Theme) -> Option<Event> {
-        self.close_note(t);
-        self.astray().then_some(Event::Close)
+    /// Leaves the note editor: back to where it was opened, or (for a new
+    /// highlight) the caller closes the view.
+    pub fn close_note(&mut self) {
+        if matches!(&self.mode, Mode::Note(editor) if matches!(editor.target, NoteTarget::Existing(_))) {
+            self.mode = Mode::List;
+        }
     }
     /// Pages the list as a swipe would, with no panel over it.
     pub fn on_key(&mut self, key: crate::platform::KeyAction) -> bool {
@@ -60,31 +56,20 @@ impl View {
         true
     }
     /// What shows pressed, picked or open: every control a touch can hold,
-    /// the filter, and the editor's field and keyboard. The list's rows
+    /// the filter, the editor and the import's field and keyboard. The list's rows
     /// follow from the filter, so they aren't listed again.
     pub fn visual_state(&self) -> impl PartialEq + use<> {
-        let mode = match self.mode {
-            Mode::List => 0,
-            Mode::Import => 1,
-            Mode::Note(_) => 2,
+        let (importing, editor) = match &self.mode {
+            Mode::List => (false, None),
+            Mode::Import => (true, None),
+            Mode::Note(editor) => (false, Some(editor.visual_state())),
         };
         let open = self.open.as_ref().map(|open| (open.about, open.panel.as_ref().map(|panel| panel.visual_state())));
         (
             (self.shell.visual_state(), self.held.filter(|_| self.press.is_down()), self.show, self.chip),
             (open, self.confirm.as_ref().map(Question::pressed)),
-            (
-                [
-                    self.top.is_pressed(),
-                    self.retry.is_pressed(),
-                    self.primary.is_pressed(),
-                    self.delete_note.is_pressed(),
-                    self.save_note.is_pressed(),
-                    self.cancel_note.is_pressed(),
-                ],
-                self.field.focused,
-                self.note.focused,
-            ),
-            ((self.keyboard.rect(), self.keyboard.visual_state()), mode),
+            ([self.top.is_pressed(), self.retry.is_pressed(), self.primary.is_pressed()], self.field.focused),
+            ((self.keyboard.rect(), self.keyboard.visual_state()), importing, editor),
         )
     }
 
@@ -97,6 +82,10 @@ impl View {
         layout_busy: bool,
         now: Instant,
     ) -> Option<Event> {
+        if let Mode::Note(editor) = &mut self.mode {
+            let event = editor.gesture(g, t, self.l10n)?;
+            return self.note_event(event);
+        }
         if self.keyboard.visible {
             if let Some(i) = self.keyboard.on_gesture(g, t) {
                 return self.input(&i).1;
@@ -107,59 +96,22 @@ impl View {
             return self.touch_list(g, state, numbering, t, layout_busy, now);
         }
         if self.top.on_gesture(g) {
-            return match &self.mode {
-                Mode::List => None,
-                Mode::Import => {
-                    self.mode = Mode::List;
-                    Some(Event::CancelImport)
-                }
-                Mode::Note(NoteTarget::New(_)) => Some(Event::Close),
-                Mode::Note(NoteTarget::Existing(_)) => self.leave_note(t),
-            };
+            self.mode = Mode::List;
+            return Some(Event::CancelImport);
         }
-        match &self.mode {
-            Mode::List => {}
-            Mode::Import => {
-                if self.field.on_gesture(g) {
-                    self.field.focused = true;
-                    self.keyboard.visible = true;
-                }
-                if self.primary.on_gesture(g) {
-                    return Some(
-                        if state.preview.is_some()
-                            && self.preview_path.as_ref().is_some_and(|p| p == std::path::Path::new(self.field.value()))
-                        {
-                            Event::Confirm
-                        } else {
-                            self.preview_path = Some(self.field.value().into());
-                            Event::Preview(self.field.value().into())
-                        },
-                    );
-                }
-            }
-            Mode::Note(target) => {
-                let target = target.clone();
-                if self.note.on_gesture(g) {
-                    self.focus_note(true, t);
-                }
-                if self.save_note.on_gesture(g) {
-                    return Some(Event::SaveNote(target, self.note.value().into()));
-                }
-                if self.can_delete
-                    && self.delete_note.on_gesture(g)
-                    && let NoteTarget::Existing(i) = target
-                {
-                    return Some(Event::DeleteNote(i));
-                }
-                if self.cancel_note.on_gesture(g) {
-                    return match target {
-                        NoteTarget::New(_) => Some(Event::Close),
-                        NoteTarget::Existing(_) => self.leave_note(t),
-                    };
-                }
-            }
+        if self.field.on_gesture(g) {
+            self.field.focused = true;
+            self.keyboard.visible = true;
         }
-        None
+        if !self.primary.on_gesture(g) {
+            return None;
+        }
+        let path = PathBuf::from(self.field.value());
+        if state.preview.is_some() && self.preview_path.as_ref() == Some(&path) {
+            return Some(Event::Confirm);
+        }
+        self.preview_path = Some(path.clone());
+        Some(Event::Preview(path))
     }
 
     fn touch_list(

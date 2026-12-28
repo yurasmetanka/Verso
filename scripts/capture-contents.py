@@ -3,6 +3,7 @@
 part (folded to the top level, the current part unfolded and marked), another
 part unfolded with its arrow, and the same on a 6" screen; a part left out of
 progress (gray) with its panel open, on both sides; the choice for footnotes;
+a short and a long footnote over its page, on both sides and in landscape;
 a PDF's bar; the way back with its cross after a jump.
 
 Run cargo build first. Outputs go to gitignored screenshots/contents/.
@@ -32,7 +33,27 @@ def book():
     return html, toc
 
 
+def footnotes():
+    """A page that begins with the numbers of a short and of a long note."""
+    library = OUT / 'footnote-books'
+    text = 'The lamps along the quay came on one by one as the tide turned. '
+    page = ''.join(f'<p><a href="text1.xhtml#n{n}"><sup>{n}</sup></a> {text * 5}</p>' for n in (1, 2)) + f'<p>{text * 40}</p>'
+    notes = f'<h1>Notes</h1><p id="n1">1. {text}</p><p id="n2">2. {text * 40}</p>'
+    sim.epub(library / 'quay.epub', 'The Quay', body=[page, notes])
+    s = sim.Screen(*sim.DEVICES['pw5'])
+    turned = sim.Screen(s.h, s.w, s.dpi)
+    for side, zones in (('right', 'standard'), ('left', 'mirrored')):
+        for name, y in (('short', 62), ('long', 502)):
+            data = sim.state(OUT / 'state' / f'footnote-{name}-{side}', library, {'tap_zones': zones})
+            sim.run(OUT / f'footnote-{name}-{side}.png', [*s.open_book(), *s.tap(85, y)], data, library, device='pw5')
+        data = sim.state(OUT / 'state' / f'footnote-landscape-{side}', library,
+                         {'tap_zones': zones, 'orientation': 'landscape'})
+        sim.run(OUT / f'footnote-landscape-{side}.png', [*turned.tap(200, 250), *turned.tap(85, 62)], data, library,
+                device='pw5')
+
+
 def main():
+    footnotes()
     library = OUT / 'books'
     html, toc = book()
     sim.epub(library / 'harbour.epub', 'The Harbour Years', body=html, toc=toc)

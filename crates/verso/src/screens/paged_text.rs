@@ -1,4 +1,4 @@
-//! Styled text in pages with a pager under it, for sheets: footnotes,
+//! Styled text in pages with a pager under it, for sheets:
 //! synopses and release notes. While the text fits one page it gets the
 //! whole area and no pager; otherwise the pager takes the bottom of the area
 //! (‹ 1 of 3 ›) and swipes anywhere turn pages too. Laid out on the first

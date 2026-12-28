@@ -88,7 +88,7 @@ fn the_page_ends_at_the_bars_of_the_reader() {
     let bar = menu.bars.bar.rect();
     assert_eq!((ends(&mut r), bar.bottom()), (bar.y, 800), "the menu");
     r.overlay = Overlay::None;
-    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, L10n::default(), false));
+    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, Side::Right, L10n::default(), false));
     assert!(ends(&mut r) < 800 - theme.target, "extending");
     r.extension = None;
     test_cx(&theme, |cx| r.open_hit(1, true, cx));

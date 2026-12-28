@@ -5,7 +5,6 @@
 //! (`draw_heading`), `resolve_word`, the idle pagination `on_idle`, `busy`,
 //! `paginating`, and a dictionary's `title`.
 use super::*;
-use crate::ui::theme::BAR;
 use content::{Shown, headword, said};
 
 /// From the title to its pencil, and how far that is below the middle.
@@ -324,59 +323,18 @@ impl Lookup {
     /// the page is moved up, and over the keyboard. The page's own `bars`
     /// too. Before the selection is drawn, whose handles may reach there.
     pub fn clear_cut_lines(&self, bars: &[Rect], cx: &mut DrawCx) {
-        let t = cx.theme;
-        let lift = self.lift(t);
-        let cut = |y: i32| bars.iter().find(|bar| bar.y < y && y < bar.bottom());
-        if lift > 0 {
-            let line = lift + self.cut_line(lift, t);
-            let h = cut(self.screen.y + lift).map_or(line, |bar| line.max(bar.bottom() - self.screen.y));
-            cx.fill(Rect { h, ..self.screen }, PAPER);
+        if !self.keyboard.visible {
+            return self.stand().clear_cut_lines(self.block, bars, cx);
         }
         // On the page, before it is moved up.
-        let end = lift
-            + if self.keyboard.visible {
-                self.keyboard.rect().y
-            } else if self.landscape() {
-                self.page().bottom()
-            } else {
-                self.block.y
-            };
-        let line = if self.keyboard.visible { self.page_end(lift, t) + lift } else { end };
-        let from = cut(end).map_or(line, |bar| line.min(bar.y));
-        cx.fill(Rect { y: from, h: end - from, ..self.screen }, PAPER);
-    }
-    /// The page as it is, moved up so that the word stays in view.
-    fn draw_moved_page(&self, cx: &mut DrawCx) {
-        let t = cx.theme;
-        let lift = self.lift(t);
-        if lift > 0 {
-            cx.canvas.shift_up(lift, PAPER);
-        }
-        if !self.landscape() && !self.keyboard.visible {
-            // Nothing of the page shows beside the round corners.
-            let top = self.block.y;
-            cx.fill(Rect { y: top, h: self.screen.bottom() - top, ..self.screen }, PAPER);
-        }
+        let lift = self.lift(cx.theme);
+        let end = lift + self.keyboard.rect().y;
+        let whole = self.lines.whole_above(end, cx.theme);
+        self.lines.clear_cut_lines(self.screen, bars, lift, whole..end, cx);
     }
     fn draw_block(&self, cx: &mut DrawCx) {
         let t = cx.theme;
-        let b = self.block;
-        if self.landscape() {
-            SidePanel::new(
-                self.side(t),
-                From::Bottom,
-                b.w,
-                b.h,
-                Rect { h: b.bottom() - self.screen.y, ..self.screen },
-                t,
-            )
-            .draw(cx);
-        } else {
-            let radius = t.sizes.radius_panel;
-            cx.canvas.fill_rounded_rect(Rect { h: b.h + radius, ..b }, radius as f32, BAR);
-            cx.ground.sheet = Some(b.y);
-        }
-        cx.canvas.fill_rounded_rect(self.field_rect, t.sizes.radius_tile as f32, PAPER);
+        self.stand().draw(self.block, self.field_rect, cx);
         if let Some(line) = self.pull_line(t) {
             let ink = if self.pull.is_some() { INK } else { INK_OFF };
             cx.canvas.fill_rounded_rect(line, line.h as f32 / 2.0, ink);
@@ -394,8 +352,8 @@ impl Lookup {
     /// Over the page, after `prepare`.
     pub fn draw(&mut self, cx: &mut DrawCx) {
         let t = cx.theme;
-        self.draw_moved_page(cx);
         if self.keyboard.visible {
+            cx.canvas.shift_up(self.lift(t), PAPER);
             self.keyboard.draw(cx);
             self.typed.draw(cx, true, "");
             return;
@@ -426,10 +384,7 @@ impl Lookup {
         if let Some(error) = &self.layout_error {
             cx.text.draw(cx.canvas, error, t.body, self.body, HAlign::Left);
         }
-        match &self.style_picker {
-            Some(picker) => picker.draw(cx),
-            None => self.foot.draw(cx, !self.landscape()),
-        }
+        self.foot.draw(cx, !self.landscape());
         self.bar.draw(cx);
         if let Some((_, choices)) = &self.choices {
             choices.draw(cx);

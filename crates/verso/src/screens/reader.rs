@@ -49,7 +49,7 @@ use crate::reader::speed::{ReadingSpeed, Sampler, Turn};
 use crate::reader::{self, PageCache, Refresh, TextMap, Zone};
 use crate::screens::contents::{Contents, ContentsEvent};
 use crate::screens::dictionary::{
-    Languages, Lookup, LookupEvent, PageLines, Place, SelectionAction, SelectionActions, Tab, Tabs, TextSize,
+    Languages, Lookup, LookupEvent, PageLines, Passage, Place, SelectionAction, SelectionActions, Tab, Tabs, TextSize,
 };
 use crate::screens::downloads::ModuleSheet;
 use crate::screens::footnote::{Footnote, FootnoteEvent};
@@ -81,7 +81,7 @@ use panels::{
 use search::{Origin, SearchBar, SearchEvent, SearchView, Session};
 use selection::SelectionState;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub struct Reader {
@@ -132,9 +132,11 @@ pub struct Reader {
     shown: Option<Arc<Page>>,
     refresh: Refresh,
     overlay: Overlay,
-    /// How far the page stays moved up while a handle is dragged that was
-    /// taken over a lookup, which moved it.
+    /// How far the page is moved up while a selection is extended, and while a
+    /// handle is dragged that was taken over a lookup, which moved it.
     held_lift: i32,
+    /// The lines of the page they were last asked for.
+    lines: (Weak<Page>, Rc<PageLines>),
     /// The side a panel last opened on: for coming back to the menu, and for
     /// panels a tap opens. None until one has.
     menu_side: Option<Side>,
@@ -547,6 +549,7 @@ impl Reader {
             refresh,
             overlay: Overlay::None,
             held_lift: 0,
+            lines: Default::default(),
             menu_side: None,
             kept_contents: None,
             kept_notes: None,
@@ -846,7 +849,8 @@ impl Reader {
         self.annotations.l10n = l10n;
         self.rebuild_search_bar(t);
         if let Some(bar) = &mut self.extension {
-            *bar = annotations::ExtendBar::new(t, self.screen, l10n, self.adjusting.is_some());
+            let hand = Side::of_hand(self.settings.hand());
+            *bar = annotations::ExtendBar::new(t, self.screen, hand, l10n, self.adjusting.is_some());
         }
     }
     /// For the rebuild test in `books/tests`: shows the search bar, as a
@@ -903,8 +907,13 @@ pub(super) fn fit_samples(
     samples.extend(layout::fit_samples(t, screen, text, l10n));
     samples.extend(panels::fit_samples(t, screen, text, l10n));
     samples.extend(annotations::fit_samples(t, screen, text, l10n));
+    samples.extend(fits::fit_samples(t, screen, text, l10n));
     samples
 }
+#[cfg(test)]
+mod fits;
+#[cfg(test)]
+pub(super) use fits::fills;
 
 #[cfg(test)]
 mod tests;

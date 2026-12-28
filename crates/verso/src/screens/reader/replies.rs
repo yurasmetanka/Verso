@@ -45,7 +45,7 @@ impl Reader {
                     if let Overlay::Highlights(view) = &mut self.overlay {
                         let numbering =
                             notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                        view.records_removed(&removed, cx.theme);
+                        view.records_removed(&removed);
                         view.refresh(&self.annotations, numbering);
                     }
                     self.close_astray_panel();
@@ -536,6 +536,7 @@ impl Reader {
         if self.selection.extending
             && let Some(context) = self.selection_context()
         {
+            self.held_lift = 0;
             self.selection.page(context, &self.worker);
         }
         self.save_pending = true;

@@ -1,6 +1,6 @@
-//! Selection and lookup glue: `selection_context`, `selected_rect`,
-//! `handle_covers`, `page_lift`, `selection_released` and `open_passage_actions` for the
-//! selection; `lookup` opens the block and `fit_selection` resizes the
+//! Selection and lookup glue: `selection_context`, `selected_lines`,
+//! `handle_covers`, `page_lift`, `page_lines`, `selection_released`,
+//! `open_passage_actions` and `select_more` for the selection; `lookup` opens the block and `fit_selection` resizes the
 //! selection to its match, with `dictionary_service`,
 //! `dictionary_selection`, `online_languages` and `save_choice`.
 use super::*;
@@ -30,12 +30,13 @@ impl Reader {
                 let lift = lookup.lift(t);
                 lookup.covers().into_iter().map(|cover| cover.moved(0, lift)).collect()
             }
-            Overlay::SelectionActions(bar) => vec![bar.bounds(t)],
+            Overlay::SelectionActions(panel) => vec![panel.rect()],
             _ => Vec::new(),
         }
     }
     /// How far up the page is drawn: over a lookup that would hide the word,
-    /// and while a handle taken there is dragged.
+    /// while a handle taken there is dragged, and over the bar while the
+    /// selection is extended.
     pub(super) fn page_lift(&self, t: &Theme) -> i32 {
         match &self.overlay {
             Overlay::Lookup(lookup) => lookup.lift(t),
@@ -44,7 +45,7 @@ impl Reader {
         }
     }
     /// The selection's lines on the page.
-    fn selected_lines(&self) -> Vec<Rect> {
+    pub(super) fn selected_lines(&self) -> Vec<Rect> {
         self.selection.selected.as_ref().map_or_else(Vec::new, |s| s.rects.clone())
     }
     /// The lookup keeps clear of all that is selected now: a match may have
@@ -68,17 +69,18 @@ impl Reader {
         let installed = Installed::read(&Folder::new(self.store.dictionary_downloads_dir()));
         language.is_empty() || installed.packs.iter().any(|pack| normalize_language(&pack.languages.from) == language)
     }
-    /// The lines of the page shown, for a block that starts between two.
-    fn page_lines(&self) -> PageLines {
-        let Some(page) = self.shown.as_ref().filter(|page| page.dark == self.dark) else { return PageLines::default() };
-        let bytes = if page.color == crate::gfx::ColorMode::Color32 { 4 } else { 1 };
-        PageLines::read(&page.pixels, self.screen.w as usize, bytes, 0..self.screen.w)
+    /// The lines of the page shown, for what starts between two. They are read
+    /// once for a page.
+    pub(super) fn page_lines(&mut self) -> Rc<PageLines> {
+        let Some(page) = self.shown.as_ref().filter(|page| page.dark == self.dark) else { return Rc::default() };
+        if !std::ptr::eq(self.lines.0.as_ptr(), Arc::as_ptr(page)) {
+            let bytes = if page.color == crate::gfx::ColorMode::Color32 { 4 } else { 1 };
+            let lines = PageLines::read(&page.pixels, self.screen.w as usize, bytes, 0..self.screen.w);
+            self.lines = (Arc::downgrade(page), Rc::new(lines));
+        }
+        self.lines.1.clone()
     }
 
-    /// Where the selection is on the page: the box around its rectangles.
-    fn selected_rect(&self) -> Option<Rect> {
-        self.selection.selected.as_ref().and_then(|s| s.rects.iter().copied().reduce(|a, b| a.union(&b)))
-    }
     /// What the lookup's online tabs look things up in.
     pub(super) fn online_languages(&self, state: &crate::store::BookState, settings: &Settings) -> Languages {
         use crate::online::{translate, wikipedia::Edition};
@@ -115,8 +117,8 @@ impl Reader {
         let service = self.dictionary_service().clone();
         let settings = self.store.settings();
         self.held_lift = 0;
-        let place =
-            Place { screen: self.screen, hand: self.hand(), word: self.selected_lines(), lines: self.page_lines() };
+        let lines = self.page_lines();
+        let place = Place { screen: self.screen, hand: self.hand(), word: self.selected_lines(), lines };
         let state = self.store.book(&self.id);
         let selection = self.dictionary_selection(&state);
         let languages = self.online_languages(&state, &settings);
@@ -145,10 +147,10 @@ impl Reader {
     }
     pub(super) fn selection_released(&mut self, cx: &mut EventCx) {
         if let Some(text) = self.selection.take_released() {
-            self.held_lift = 0;
             if self.selection.extending {
                 return;
             }
+            self.held_lift = 0;
             if text.split_whitespace().count() == 1 && text.trim().chars().count() <= LONGEST_WORD {
                 self.lookup(&text, Tab::Dictionary, cx);
             } else {
@@ -156,13 +158,26 @@ impl Reader {
             }
         }
     }
-    /// The floating bar beside the selected passage; centred when its
-    /// rectangles are unknown.
+    /// The panel for the selected passage.
     pub(super) fn open_passage_actions(&mut self, cx: &mut EventCx) {
-        let passage = self.selected_rect().unwrap_or_else(|| Rect::centered(self.screen.center(), 0, 0));
-        let text = self.selection.selected.as_ref().map_or("", |s| s.text.as_str());
-        let bar = SelectionActions::new(cx.theme, self.screen, passage, text, cx.l10n);
-        self.overlay = Overlay::SelectionActions(Box::new(bar));
+        let (rects, lines) = (self.selected_lines(), self.page_lines());
+        let passage = Passage {
+            screen: self.screen,
+            hand: self.hand(),
+            rects: &rects,
+            lines: &lines,
+            text: self.selection.selected.as_ref().map_or("", |s| s.text.as_str()),
+            mark: self.store.settings().highlight,
+            color: self.store.color_mode() == crate::gfx::ColorMode::Color32,
+        };
+        self.overlay = Overlay::SelectionActions(Box::new(SelectionActions::new(cx.theme, &passage, cx.l10n)));
+        cx.redraw();
+    }
+    /// Selects more of the book than one page shows.
+    pub(super) fn select_more(&mut self, cx: &mut EventCx) {
+        self.selection.extend();
+        self.extension = Some(annotations::ExtendBar::new(cx.theme, self.screen, self.hand(), cx.l10n, false));
+        self.overlay = Overlay::None;
         cx.redraw();
     }
     /// The page text can be selected on; PDFs have no selection (or lookup).

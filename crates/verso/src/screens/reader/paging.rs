@@ -271,14 +271,19 @@ impl Reader {
         match result {
             Ok(Some(Link { target, note: Some(note) })) => {
                 let font = self.note_font();
+                let place = crate::screens::footnote::Place {
+                    screen: self.screen,
+                    hand: self.hand(),
+                    marker,
+                    lines: self.page_lines(),
+                };
                 self.overlay = Overlay::Footnote(Box::new(Footnote::new(
                     &note,
                     target,
                     font,
                     self.settings.typography.companion_pt(),
                     cx.theme,
-                    self.screen,
-                    marker,
+                    place,
                     cx.l10n,
                 )));
                 cx.redraw();
@@ -289,7 +294,7 @@ impl Reader {
         }
     }
     /// The book's font for a footnote's text. None is Literata, which is
-    /// built in and also stands for the publisher's fonts: the sheet can't
+    /// built in and also stands for the publisher's fonts: the block can't
     /// draw fonts embedded in a book.
     fn note_font(&self) -> Option<FontFace> {
         let name = &self.settings.typography.font;

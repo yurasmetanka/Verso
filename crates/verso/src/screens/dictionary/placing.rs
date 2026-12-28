@@ -1,8 +1,10 @@
-//! Where everything goes: `place` for the block, its field, tiles and bar,
+//! Where everything goes: `place` for the block (`page_block`), its field,
+//! tiles and bar,
 //! `lift` for how far the page is moved up, `covers` for what is hidden of
 //! it, and what shows when: `brief`, `title_shown`, `forms_hint`,
 //! `gets_dictionaries`, `foot_chips` and `turns`.
 use super::*;
+use crate::screens::page_block::{FIELD_BOTTOM_MM, FIELD_TOP_MM, PageBlock};
 use lookups::target_rows;
 
 /// The block down to its bar, in millimetres as every size here: low, pulled
@@ -11,19 +13,6 @@ const LOW_MM: f32 = 65.87;
 const TALL_MM: f32 = 109.7;
 const LANDSCAPE_MM: f32 = 68.6;
 const BRIEF_MM: f32 = 34.5;
-/// The block's width in landscape.
-const WIDTH_MM: f32 = 69.8;
-/// At least this much of the page shows above the block, and two lines.
-const PAGE_MM: f32 = 12.0;
-const PAGE_LANDSCAPE_MM: f32 = 8.0;
-/// The tiles beside the field.
-const TILE_MM: f32 = 16.6;
-const TILE_LANDSCAPE_MM: f32 = 16.1;
-/// Around what is in the field: above, beside and below.
-const FIELD_TOP_MM: f32 = 1.86;
-const FIELD_SIDE_MM: f32 = 3.05;
-const FIELD_SIDE_LANDSCAPE_MM: f32 = 2.2;
-const FIELD_BOTTOM_MM: f32 = 0.85;
 /// The title's row, and from it to the text.
 const HEADING_MM: f32 = 6.1;
 const UNDER_HEADING_MM: f32 = 0.5;
@@ -63,76 +52,27 @@ impl Lookup {
     pub(super) fn page(&self) -> Rect {
         Rect { h: self.bar.rect().y - self.screen.y, ..self.screen }
     }
-    /// The block at `height` over the bar, on `side` in landscape. It starts
-    /// between two lines of the page.
-    fn block_at(&self, height: i32, side: Side, t: &Theme) -> Rect {
-        let page = self.page();
-        let line = self.word.iter().map(|r| r.h).max().unwrap_or(0).min(page.h / 4);
-        let least = if self.landscape() { t.mm(PAGE_LANDSCAPE_MM) } else { t.mm(PAGE_MM).max(2 * line) };
-        let least = page.y + least;
-        // The lines as they stand once the page is moved up for its bar.
-        let up = self.bar_lift(t);
-        let top = self.lines.nearest((page.bottom() - height).max(least) + up, least + up, t) - up;
-        let top = top.min(page.bottom() - t.target);
-        let block = Rect { y: top, h: page.bottom() - top, ..page };
-        match side {
-            _ if !self.landscape() => block,
-            Side::Left => block.split_left(t.mm(WIDTH_MM).min(page.w * 2 / 3)).0,
-            Side::Right => block.split_right(t.mm(WIDTH_MM).min(page.w * 2 / 3)).0,
+    /// Where the block goes, over the bar.
+    pub(super) fn stand(&self) -> PageBlock<'_> {
+        PageBlock {
+            screen: self.screen,
+            foot: self.bar.rect().y,
+            hand: self.hand,
+            word: &self.word,
+            lines: &self.lines,
         }
     }
-    /// The side of the block in landscape: the hand's, unless it would hide
-    /// the word there, or the line under it.
-    pub(super) fn side(&self, t: &Theme) -> Side {
-        let hidden = |side| {
-            let block = self.block_at(t.mm(LANDSCAPE_MM), side, t);
-            let up = self.bar_lift(t);
-            let word = self.word.iter().map(|line| Rect { h: 2 * line.h, ..line.moved(0, -up) });
-            word.filter_map(|line| line.intersect(&block)).map(|r| i64::from(r.w) * i64::from(r.h)).sum::<i64>()
-        };
-        if self.landscape() && hidden(self.hand) > hidden(self.hand.across()) { self.hand.across() } else { self.hand }
-    }
-    /// How far up the page is drawn: as far as the word's line and the one
-    /// under it need, and no further than the selection's first line goes.
-    /// The block goes to the other side instead in landscape.
+    /// How far up the page is drawn, over the block or the keyboard.
     pub fn lift(&self, t: &Theme) -> i32 {
         if self.keyboard.visible {
-            self.lift_over(self.keyboard.rect().y, t)
-        } else if self.landscape() {
-            self.bar_lift(t)
+            self.stand().lift_over(self.keyboard.rect().y, t)
         } else {
-            self.lift_over(self.block.y, t)
+            self.stand().lift(self.block, t)
         }
-    }
-    /// In landscape: 0 unless the bar, which is on both sides, hides the word.
-    fn bar_lift(&self, t: &Theme) -> i32 {
-        let bar = self.page().bottom();
-        if self.landscape() && self.word.iter().any(|r| r.bottom() > bar) { self.lift_over(bar, t) } else { 0 }
-    }
-    /// How far the page goes up for the word to stay above `top`.
-    fn lift_over(&self, top: i32, t: &Theme) -> i32 {
-        let (Some(first), Some(last)) =
-            (self.word.iter().map(|r| r.y).min(), self.word.iter().max_by_key(|r| r.bottom()))
-        else {
-            return 0;
-        };
-        let needed = self.lines.below_next(last.y..last.bottom(), t) - top;
-        // An accent may stand out of the selection's rectangle.
-        needed.min(self.lines.whole_above(first, t) - self.screen.y).max(0)
     }
     /// What is hidden of the page, as it is on the screen.
     pub fn covers(&self) -> Vec<Rect> {
         if self.keyboard.visible { vec![self.keyboard.rect()] } else { vec![self.block, self.bar.rect()] }
-    }
-    /// The rest of a line cut at the top of the screen once the page is moved
-    /// up by `lift`: rows to leave empty there.
-    pub(super) fn cut_line(&self, lift: i32, t: &Theme) -> i32 {
-        self.lines.cut_line(self.screen.y + lift, t)
-    }
-    /// Where what shows of the page ends, on the screen: the keyboard's top
-    /// goes through a line of it, which is left out.
-    pub(super) fn page_end(&self, lift: i32, t: &Theme) -> i32 {
-        self.lines.whole_above(self.keyboard.rect().y + lift, t) - lift
     }
     /// The short line at the top of the block. Not in landscape, where the
     /// block has one height.
@@ -303,7 +243,7 @@ impl Lookup {
         for i in 0..self.bar.buttons.len() {
             self.bar.buttons[i].off = long && self.bar_tab(i) == Some(Tab::Wikipedia);
         }
-        self.block = self.block_at(self.height(t), self.side(t), t);
+        self.block = self.stand().about(self.height(t), t);
         let (gap, pad) = (t.sizes.gap, t.sizes.pad_panel);
         let inner = Rect { h: self.block.h - pad, ..self.block.inset(pad) };
         // The tiles stand on the bar, on the hand's side.
@@ -311,20 +251,13 @@ impl Lookup {
             self.tools.iter_mut().chain([&mut self.back]).for_each(|tile| tile.place(Rect::default()));
             inner
         } else {
-            let w = t.mm(if self.landscape() { TILE_LANDSCAPE_MM } else { TILE_MM });
-            let (column, field) = match self.hand {
-                Side::Left => inner.split_left(w),
-                Side::Right => inner.split_right(w),
-            };
+            let (column, field) = self.stand().split(inner, t);
             let h = t.sizes.tile_h_quick.min((column.h - 3 * gap) / 4);
             for (i, tile) in self.tools.iter_mut().enumerate() {
                 let up = 4 - i as i32;
                 tile.place(Rect { y: column.bottom() - up * h - (up - 1) * gap, h, ..column });
             }
-            match self.hand {
-                Side::Left => Rect { x: field.x + gap, w: field.w - gap, ..field },
-                Side::Right => Rect { w: field.w - gap, ..field },
-            }
+            field
         };
         let (landscape, page) = (self.landscape(), self.page());
         let deeper = self.history.last().map(|v| one_line(&v.query.chars().take(QUERY_LIMIT).collect::<String>()));
@@ -337,11 +270,7 @@ impl Lookup {
         for tool in [NOTE, EXTEND] {
             self.tools[tool].dimmed = deeper.is_some();
         }
-        if deeper.is_some() || self.on_wikipedia() || self.keyboard.visible {
-            self.style_picker = None;
-        }
-        let side = t.mm(if self.landscape() { FIELD_SIDE_LANDSCAPE_MM } else { FIELD_SIDE_MM });
-        let c = self.field_rect.inset_xy(side, 0);
+        let c = self.field_rect.inset_xy(self.stand().field_side(t), 0);
         self.heading = Rect::new(c.x, c.y + t.mm(FIELD_TOP_MM), c.w, t.mm(HEADING_MM));
         let title = if self.title_shown() { self.heading.h } else { 0 };
         let top = self.heading.y + title + t.mm(UNDER_HEADING_MM);
@@ -352,11 +281,6 @@ impl Lookup {
         (self.body_full, self.body_paged) = (body(tops[0]), body(tops[1]));
         self.place_list(t);
         self.body = if self.paged { self.body_paged } else { self.body_full };
-        if let Some(picker) = &mut self.style_picker {
-            let two = foot.w < t.mm(60.0);
-            let h = if two { 2 * t.target } else { t.target } - t.mm(2.0);
-            picker.place(t, Rect { y: foot.bottom() - t.mm(1.0) - h, h, ..foot });
-        }
         if let Some((_, choices)) = &mut self.choices {
             let most = if landscape { self.block.h - pad } else { t.mm(TALL_MM) };
             choices.place(Rect { x: self.block.x, w: self.block.w, ..page }, self.hand.across(), most, t);

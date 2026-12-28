@@ -1096,12 +1096,14 @@ a remote may disconnect for a moment when Wi-Fi turns off.
     covers no text. Tap its middle or swipe up on it to make it large again. If
     you turned the page's bottom bar off, only the short line stays, at the edge
     of the screen. The bar opens small when it would cover the match.
-- **Footnotes and links:** tapping a footnote marker opens the note in a
-  **Note** sheet, with pages if it's long. The note's text is in your reading
-  font. With **Publisher font** it is in Literata. It is a little smaller than
-  the book's text, from 9 to 14 pt. **Go to note** shows the full
-  passage in the book. Other links inside the book jump straight to their target, and
-  the way back brings you back.
+- **Footnotes and links:** tap a footnote's number to read the note at the
+  bottom of the page. The number is gray on the page while the note is open. If
+  the note would cover it, the page moves up. A long note has pages: use the
+  arrows under it or swipe sideways. The note's text is in your reading font.
+  With **Publisher font** it is in Literata. It is a little smaller than the
+  book's text, from 9 to 14 pt. **Go to it** shows the note in its own place in
+  the book. **Close**, or a tap on the page, closes it. Other links inside the
+  book jump straight to their target, and the way back brings you back.
 - **Image viewer:** long-press a diagram, illustration or inline SVG to open it
   full screen. Long-pressing a tiny inline icon, or text near an image, still
   selects text, and tapping an image that is a link follows the link. The
@@ -1160,8 +1162,8 @@ read. Verso can leave them out.
   In **Contents** and search results it shows as `[3]`.
 - **Turning pages:** you can still turn through left-out pages. To jump over
   them, turn on **Skip them when turning** in **Settings → Reading → Page
-  numbers** (off by default). Links, **Contents** and **Go to note** still take
-  you there. From there, you turn through that section and then return to the
+  numbers** (off by default). Links, **Contents** and **Go to it** in a footnote
+  still take you there. From there, you turn through that section and then return to the
   pages that count.
 
 ---
@@ -1406,24 +1408,37 @@ the panel goes back too.
   word. Each dictionary can match a
   different length, so the selection follows the dictionary you pick. Words
   you tap inside a definition are looked up the same way.
-- **Passage:** long-press and drag across the text, or adjust the handles after
-  you lift your finger, to open the floating bar: **Highlight**, **Note**,
-  **Search**, **Dict**, **Wiki**, **Translate** and **Extend**. To select
-  across pages, tap **Extend**, turn pages, tap where the passage ends, then tap
-  **Done**.
+- **Passage:** long-press and drag across the text. When you lift your finger, a
+  panel opens at the edge of the screen, on the side of your hand. Look the
+  passage up with **Dictionary**, **Wikipedia** or **Translate**. Tap **Note**
+  to write a note about it, or **Search** to find it in the book.
+  **Highlight**, **Underline** and **Strike** mark it at once. The panel opens
+  below the passage, or above it when there is no room below. You can still drag
+  the two ends of the selection while it is open. Tap the page to give the
+  selection up.
+- **Selecting more than one page:** tap **Select more** in the panel. Four
+  buttons at the bottom take its place. Turn pages with **Page back** and
+  **Page on**. Then drag an end, or tap where the passage should end. If an end
+  would be behind the buttons, the page moves up. **Done** brings the panel
+  back, and **Cancel** gives the selection up.
+- **Writing a note:** the keyboard opens with a field above it, and you still see
+  the passage. **Save** on the keyboard keeps the note and highlights the
+  passage. The × empties the field. Tap the page to close the keyboard. If you
+  changed something, Verso asks whether to keep it. A note can hold up to 4,000
+  characters.
 - **Changing a highlight:** tap it on the page. A panel opens beside the text,
   and does not cover the highlight if there is room elsewhere. Your note is at
   the top of the panel. **Remove** deletes the highlight, and **Add note** or
   **Edit note** opens the note. Tap beside the panel to close it. If several
   highlights are under your finger, the Notes page opens with only those.
-- **Deleting a note:** open it with **Edit note** and tap outside the keyboard to
-  hide it. Then tap **Delete note**. The highlight or bookmark stays.
+- **Deleting a note:** open it with **Edit note** and tap **Delete note** beside
+  the field. The note goes at once. The highlight or bookmark stays.
 - **Adjusting a highlight:** to change where a highlight starts or ends, tap
   it and then tap **Adjust**. You can also start from the highlight's panel on
   the Notes page. The highlight becomes a selection with two
   handles, on the page where it starts. Its shading is hidden while you
   adjust, so you see only the new range. Drag a handle to make the highlight
-  longer or shorter. To carry it onto another page, tap **Next**, then tap
+  longer or shorter. To carry it onto another page, tap **Page on**, then tap
   where it should end. Tap **Save** to keep the change. The highlight keeps
   its note, style, colour and creation date, and its place on the Notes
   page. Tap **Cancel** to leave it as it was. If the Kindle goes to sleep
@@ -1442,20 +1457,15 @@ the panel goes back too.
   strikethroughs are black (white in dark mode). A highlight that has a
   colour, such as one imported from KOReader, keeps it. The colour shows in
   the export and on a colour Kindle.
-- **Your last choice is remembered:** **Highlight** in the floating bar and
-  in the lookup saves with the style and colour you last picked, either
-  in a highlight's panel, by long-pressing **Highlight** (see below) or in
-  **Settings → Reading → Highlights and marks**. On a Kindle without a colour
-  screen, only the style is there. A new highlight still takes one tap. New
+- **Choosing a style as you highlight:** the panel for a passage has the three
+  styles. On a colour Kindle, the five colours are in a row above them. Tap a
+  style to mark the passage in that style with your current colour. Tap a colour
+  to mark it in that colour with your current style.
+- **Your last choice is remembered:** **Highlight** in the lookup saves with the
+  style and colour you last picked. You can pick them in the panel for a
+  passage, in a highlight's panel or in **Settings → Reading → Highlights and
+  marks**. On a Kindle without a colour screen, only the style is there. New
   highlights start as yellow shaded highlights until you pick something else.
-- **Choosing a style as you highlight:** long-press **Highlight** in the
-  floating bar to see the three styles in its place, or in the lookup to see
-  them under the text.
-  On a colour Kindle, the five colours appear beside them. Your current choice
-  is selected. Tap a style to highlight in that style with your current colour,
-  or tap a colour to highlight in that colour with your current style. Your new
-  choice is remembered for the next **Highlight**. To keep the selection
-  without highlighting, tap anywhere outside the styles.
 - **Bookmarks:** tap the top-right corner of the page, or **Bookmark** in the
   Reader Menu, to add or remove a bookmark. If the bookmark has a note, Verso
   asks before it removes both.

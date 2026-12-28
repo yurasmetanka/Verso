@@ -184,11 +184,8 @@ impl Screen for Reader {
                 let numbers = (!self.search.stale(self.cache.generation)).then_some(numbering);
                 view.draw(cx, &mut self.search, &self.toc, way_back.as_deref(), numbers);
             }
-            Overlay::Highlights(view) => {
-                let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                view.draw(cx, &self.annotations, numbering, self.layout.busy(), way_back.as_deref());
-            }
-            Overlay::Footnote(note) => note.draw(cx),
+            Overlay::Highlights(_) => self.draw_notes(cx, way_back.as_deref()),
+            Overlay::Footnote(_) => self.draw_footnote(cx),
             Overlay::RemoveBookmark(confirm) => confirm.draw(cx),
             Overlay::Install(sheet) => sheet.draw(cx),
             Overlay::End(end) => end.draw(cx),

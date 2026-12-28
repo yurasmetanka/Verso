@@ -1,9 +1,9 @@
 //! The reader's highlights, notes and bookmarks. `State` holds the book's
 //! annotation collection, its saves, imports and page resolutions; `View` is
-//! the Notes page (`list`, with its panels in `panel`), the import, the note
-//! editor, and the panel over a highlight tapped while reading;
-//! `ExtendBar` is the Previous/Next/Done/Cancel bar while a selection is
-//! extended across pages.
+//! the Notes page (`list`, with its panels in `panel`), the import, and what
+//! stands over the page being read: the panel of a highlight tapped there and
+//! the note editor (`note_editor`), which opens over the list too;
+//! `ExtendBar` is the bar while a selection is extended across pages.
 
 mod bookmarks;
 mod draw;
@@ -12,15 +12,16 @@ mod extend_bar;
 mod import_export;
 mod input;
 mod list;
+mod note_editor;
 mod panel;
 mod replies;
 mod state;
 mod view;
 
+pub(super) use extend_bar::Extend;
 use import_export::import_summary;
 use list::{Layout, LineCache, Row};
-#[cfg(test)]
-pub(super) use panel::fit_samples;
+use note_editor::{NoteEditor, NoteEvent};
 use panel::{About, Show, Tap};
 use view::{Message, What, bookmark_label};
 
@@ -45,9 +46,9 @@ use crate::{
     store::Store,
     ui::{
         gesture::Gesture,
-        theme::{INK2, PAPER, Theme},
+        theme::{PAPER, Theme},
         widget::{DrawCx, Press, PressEvent},
-        widgets::{Button, ButtonKind, Keyboard, TextArea, TextField, Tile, TopBar},
+        widgets::{BottomBar, Button, ButtonKind, Keyboard, TextArea, TextField, Tile, Toast, TopBar},
     },
 };
 use std::borrow::Cow;
@@ -178,6 +179,8 @@ pub(super) enum Event {
     /// Save the editor's note (raw text; blank means no note).
     SaveNote(NoteTarget, String),
     DeleteNote(usize),
+    /// Say that the note is as long as it can be.
+    NoteFull,
     /// Restyle highlight `.0`: what the panel now shows picked.
     Style(usize, Style, Color),
     /// Adjust highlight `.0`'s range in the reader.
@@ -196,7 +199,8 @@ enum Mode {
     /// The list with its panels, or a panel over the page being read.
     List,
     Import,
-    Note(NoteTarget),
+    /// Over either of them.
+    Note(Box<NoteEditor>),
 }
 impl Mode {
     fn is_list(&self) -> bool {
@@ -250,8 +254,8 @@ pub(super) struct View {
     rtl: bool,
     /// The entries of a tapped overlap, by index, rather than the full list.
     subset: Option<Vec<usize>>,
-    /// The highlight's place on the page being read, when the view is only
-    /// its panel over that page.
+    /// The passage's place on the page being read, when the view is only its
+    /// panel or its note over that page.
     over_page: Option<Vec<Rect>>,
     message: Message,
     press: Press,
@@ -261,29 +265,42 @@ pub(super) struct View {
     /// "Remove the bookmark?", for the entry, in the place of its panel.
     confirm: Option<Question<usize>>,
     mode: Mode,
-    /// The import's and the editor's title bar, with its way back.
+    /// The import's title bar, with its way back.
     top: TopBar,
     retry: Tile,
     primary: Button,
-    save_note: Button,
-    cancel_note: Button,
-    delete_note: Button,
-    /// The note in the editor is a saved one.
-    can_delete: bool,
     field: TextField,
-    note: TextArea,
+    /// The import's; the note editor has its own.
     keyboard: Keyboard,
+    store: Store,
     screen: Rect,
     /// The import's text.
     body: Rect,
     preview_path: Option<PathBuf>,
 }
 pub(super) struct ExtendBar {
-    buttons: Vec<Button>,
-    rect: Rect,
+    bar: BottomBar,
+    /// What each button does; Done is by the hand.
+    order: [Extend; 4],
+    hint: Toast,
     /// The current touch started on the bar (and not on a selection handle).
     owns: bool,
 }
 
 #[cfg(test)]
 mod tests;
+
+/// The panels of the Notes page, and the note editor's question and tile.
+#[cfg(test)]
+pub(super) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    text: &mut crate::gfx::TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Parts> {
+    let mut samples = panel::fit_samples(t, screen, text, l10n);
+    samples.extend(note_editor::fit_samples(t, screen, text, l10n));
+    samples
+}
+#[cfg(test)]
+pub(super) use note_editor::fills as note_fills;
