@@ -458,6 +458,11 @@ pub(super) trait Page {
         self.id().log_name()
     }
 
+    /// Its title in the frame.
+    fn heading(&self, l10n: L10n) -> Cow<'static, str> {
+        self.id().heading(l10n)
+    }
+
     /// The settings screen remembered across a screen turn; defaults to
     /// `SettingsScreen::Page(self.id())`.
     fn relayout_screen(&self) -> SettingsScreen {
@@ -515,6 +520,9 @@ pub(super) trait Page {
 
     /// `area` is what it fills of `screen`, below the title.
     fn place_fill(&mut self, _screen: Rect, _area: Rect, _t: &Theme) {}
+
+    /// Before its parts are counted and it is drawn.
+    fn lay_out_fill(&mut self, _text: &mut TextRenderer) {}
 
     fn draw_fill(&mut self, _cx: &mut DrawCx) {}
 

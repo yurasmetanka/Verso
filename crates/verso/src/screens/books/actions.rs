@@ -3,6 +3,7 @@
 use super::held_place::Marked;
 use super::panels::HeldText;
 use super::selection::selection_delete_message;
+use super::stopped::{Stopped, Work};
 use super::*;
 
 /// A held item's action, neither on nor off.
@@ -387,7 +388,6 @@ impl Books {
             }
         }
         let books = counted(count, CountNoun::Book, cx.l10n);
-        let failed = error.is_some();
         let msg = match error {
             // Several things have no name.
             None if name.is_empty() => {
@@ -399,15 +399,29 @@ impl Books {
                 let key = if finished { "library-marked-group-finished" } else { "library-marked-group-unfinished" };
                 cx.l10n.fmt(key, &[("books", books.as_str().into()), ("name", name.as_str().into())])
             }
-            Some(e) => {
-                let err = format!("{e:#}");
-                cx.l10n.fmt(
-                    "library-marked-group-partial",
-                    &[("error", err.as_str().into()), ("books", books.as_str().into())],
-                )
+            Some((e, left)) => {
+                log::warn!("marking books: {e:#}");
+                let total = count + left.len();
+                if total <= 1 {
+                    return toast_save_status_error(cx, &format!("{e:#}"));
+                }
+                let left = {
+                    let lookup = self.batch_books(left.len(), &self.index.books);
+                    let title = |id: &String| lookup(id).map_or_else(|| id.clone(), |book| book.metadata.title.clone());
+                    left.iter().map(title).collect()
+                };
+                let why = format!("{e:#}");
+                let stopped = Stopped { work: Work::Mark { finished }, done: count, total, left, also: None, why };
+                if self.overlay.is_none() && self.reader.is_none() {
+                    self.overlay = Some(Overlay::Stopped(stopped.panel(cx.l10n)));
+                    cx.redraw();
+                } else {
+                    cx.toast_error(stopped.title(cx.l10n));
+                }
+                return;
             }
         };
-        if failed { cx.toast_error(msg) } else { cx.toast(msg, None) }
+        cx.toast(msg, None);
     }
     /// Folders that can be neither selected, moved nor deleted: the
     /// ancestors of a library root (moving one would move the root) and the

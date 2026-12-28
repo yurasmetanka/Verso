@@ -639,7 +639,7 @@ pub(super) mod tests {
     /// a second move after the lift, change no pressed state and redraw
     /// nothing. The press point is each screen's back arrow unless its
     /// name says otherwise (UsbPrompt's Exit, SetupScreen's language
-    /// button on Welcome, UpdateScreen's Cancel while it waits).
+    /// button on Welcome, UpdateScreen's Stop while it waits).
     #[test]
     fn move_redraws_only_when_pressed_state_changes() {
         use crate::geom::Point;
@@ -681,8 +681,7 @@ pub(super) mod tests {
         let mut update_redraw = false;
         let mut update = None;
         with_cx(&t, screen, &mut update_redraw, |cx| {
-            update =
-                Some(UpdateScreen::new(&t, screen, store.updates(), waker(), crate::update::Job::Update(version), cx));
+            update = Some(UpdateScreen::new(store.updates(), waker(), crate::update::Job::Update(version), cx));
         });
 
         let settings_close = Point::new(screen.w * 11 / 12, screen.bottom() - t.sizes.nav_bar_h / 2);
@@ -746,7 +745,8 @@ pub(super) mod tests {
             (
                 "Update",
                 Box::new(update.expect("built above")),
-                Point::new(screen.w / 2, screen.bottom() - t.margin - t.button_h / 2),
+                // Stop, at the bottom of its panel.
+                Point::new(screen.right() - t.mm(20.0), screen.bottom() - t.mm(7.0)),
             ),
             ("Drawer", Box::new(super::super::drawer::DrawerScreen::new(&t, screen, store.clone())), back_p),
             (

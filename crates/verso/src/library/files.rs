@@ -295,7 +295,8 @@ pub struct BatchDeletion {
     pub deleted: usize,
     pub removed_books: Vec<String>,
     pub changes: Vec<super::PathChange>,
-    pub errors: Vec<String>,
+    /// What couldn't be deleted, or not all of it, and why.
+    pub errors: Vec<(PathBuf, String)>,
     /// Deleted books whose KOReader sidecar stayed behind. Like a single book
     /// delete, these count as deleted: the book itself is gone.
     pub sidecar_errors: Vec<String>,
@@ -309,7 +310,7 @@ pub fn delete_selection(items: &[DeleteItem], index: &LibraryIndex, store: &Stor
     for item in items {
         let path = item.path();
         if in_store_books(path) {
-            result.errors.push(format!("{}: Store books are read-only", path.display()));
+            result.errors.push((path.to_owned(), "Store books are read-only".into()));
             continue;
         }
         if let Some(parent) = path.parent() {
@@ -351,7 +352,8 @@ pub fn delete_selection(items: &[DeleteItem], index: &LibraryIndex, store: &Stor
             }
         };
         if let Some(error) = error {
-            result.errors.push(format!("{}: {error:#}", path.display()));
+            log::warn!("deleting {}: {error:#}", path.display());
+            result.errors.push((path.to_owned(), format!("{error:#}")));
         } else {
             result.deleted += 1;
         }
@@ -877,7 +879,7 @@ mod tests {
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755))?;
         assert_eq!(result.deleted, 3, "a book whose sidecar stayed behind is still deleted");
         assert_eq!(result.errors.len(), 1);
-        assert!(result.errors[0].contains("blocked.epub"));
+        assert!(result.errors[0].0.ends_with("blocked.epub"));
         assert_eq!(result.sidecar_errors.len(), 1);
         assert!(result.sidecar_errors[0].contains("kept.epub"));
         assert!(!root.join("kept.epub").exists());

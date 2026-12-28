@@ -96,12 +96,18 @@ on desktop; condvar in headless mode).
 ### Overlay stack (`crates/verso/src/app.rs`, Top Drawer in `app/drawer.rs`)
 
 `App` owns `stack: Vec<Box<dyn Screen>>` and draws app-wide layers in fixed
-z-order (bottom to top): active `Screen` → `TopDrawer` → queued startup
-`Notice` (`RollbackSheet`, `WhatsNewSheet`, `UntestedSheet`) → `UsbPrompt` → `ExitPrompt` →
-`Toast`. Screens return `screens::Action` (`Push`, `Pop`, `Exit`,
-`ExitWith(i32)`, `Orientation`, `OpenTopDrawer`) instead of mutating `App`.
+z-order (bottom to top): active `Screen` → `TopDrawer` → `UsbPrompt` →
+`ExitPrompt` → `Toast`. A screen that is `over()` (`UpdateScreen`) is a panel:
+the page under it is drawn first and stays as it was. Screens return
+`screens::Action` (`Push`, `Pop`, `Exit`, `ExitWith(i32)`, `Orientation`,
+`OpenTopDrawer`) instead of mutating `App`.
 Under `UsbPrompt` or `ExitPrompt` only the page is drawn (`DrawCx::bare`):
 panels and other questions stay open but unseen, and get no touches.
+
+Nothing opens by itself: what Verso has to tell (a crash, a rollback, what's
+new, an untested model, an update) is a row on Home, one at a time
+(`screens/books/news.rs`), and each is remembered where it is ended. Work that
+takes a while says how far it is in a `screens/progress.rs` panel.
 
 A message or panel never names a side. Each frame sets `DrawCx::hand` from the
 settings, and widgets note what they cover in `DrawCx::ground`; `Toast` and
@@ -413,7 +419,8 @@ stays for builds up to beta.10, which reject over `MAX_NOTES` (2000 bytes):
 headings, about 8 lines / 600 bytes, then a pointer to What’s new). At start
 `Updates::whats_new()` compares this version with `update/seen-version` (else
 the launcher’s previous version): a fresh, dev or older install remembers
-quietly; a newer one shows up to five versions’ notes until OK. `build.rs`
+quietly; a newer one tells of up to five versions’ notes on Home until they are
+opened. `build.rs`
 embeds every `dist/release-notes/*.txt`, so What’s new works offline.
 
 ### Position-writer ordering rule (`store/position.rs`)

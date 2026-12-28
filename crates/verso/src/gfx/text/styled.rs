@@ -613,9 +613,9 @@ impl TextRenderer {
                 let offset = rect.y as f32 + part.y - *top.get_or_insert(run.line_top);
                 let x = rect.x as f32 + paragraph.indent;
                 if std::mem::take(&mut bullet) {
-                    // Centred in the indent, at about half the x-height.
+                    // Where and as large as Inter's own, at the start of the indent.
                     let size = paragraph.base.size;
-                    let (cx, cy, r) = (x - paragraph.indent / 2.0, offset + run.line_y - size * 0.25, size * 0.11);
+                    let (cx, cy, r) = (rect.x as f32 + size * 0.27, offset + run.line_y - size * 0.36, size * 0.14);
                     if clip.contains(Point::new(cx as i32, cy as i32)) {
                         canvas.fill_circle(cx, cy, r, paragraph.base.gray);
                     }

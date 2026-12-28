@@ -57,14 +57,14 @@ pub(super) struct HomeView {
     /// What Home says in place of a book, as it is laid out.
     pub message: Option<HomeMessage>,
     pub ways: Vec<WayRow>,
-    /// The crash or update notice, a row of its own while there is one.
-    pub notice: Option<Rect>,
-    pub notice_press: Press,
+    /// The news (`news`), a row of its own while there is some.
+    pub news: Option<Rect>,
+    pub news_press: Press,
 }
 impl HomeView {
     /// What is pressed, for `NormalVisual`.
     pub fn visual_state(&self) -> (bool, bool, Option<usize>) {
-        (self.lead_press.is_down(), self.notice_press.is_down(), self.ways.iter().position(|w| w.press.is_down()))
+        (self.lead_press.is_down(), self.news_press.is_down(), self.ways.iter().position(|w| w.press.is_down()))
     }
 }
 
@@ -147,9 +147,9 @@ impl Books {
             Rect::new(page.x, y, page.w, page.bottom() - y)
         };
         let fit = ((rows.h / s.row_h).max(1) as usize).min(ROWS);
-        let noticed = self.crash_notice.is_some() || self.notice.is_some();
-        // The notice takes the last row's place, or the one after the last.
-        let room = if noticed { fit - 1 } else { fit };
+        let told = self.news.first().is_some();
+        // The news takes the last row's place, or the one after the last.
+        let room = if told { fit - 1 } else { fit };
 
         let lead = self.home_lead().map(|e| e.book.id.clone());
         let mut others: Vec<Book> = Vec::new();
@@ -176,11 +176,11 @@ impl Books {
             .iter()
             .take(room)
             .enumerate()
-            .map(|(i, &way)| WayRow { way, rect: row(i), press: Press::default() })
+            // Without books the news is over the ways to get some.
+            .map(|(i, &way)| WayRow { way, rect: row(i + usize::from(told)), press: Press::default() })
             .collect();
-        let used = self.books.len() + self.home_view.ways.len();
-        self.home_view.notice = noticed.then(|| row(used));
-        let beside = landscape && (used > 0 || noticed);
+        self.home_view.news = told.then(|| row(self.books.len()));
+        let beside = landscape && (self.books.len() + self.home_view.ways.len() > 0 || told);
         let lead_w = if beside { page.w * LEAD_SHARE / 100 } else { page.w };
         self.home_view.lead = Rect::new(page.x, page.y, lead_w, cover_h);
         self.home_view.lead_cover = Rect::new(page.x, page.y, cover_h * 2 / 3, cover_h);
@@ -267,20 +267,12 @@ impl Books {
             }
         }
         self.draw_ways(cx);
-        if let Some(rect) = self.home_view.notice {
-            let l10n = cx.l10n;
-            let (icon, titles, line) = if self.crash_notice.is_some() {
-                (Icon::Report, crash_titles(l10n), l10n.t("home-crash-details"))
-            } else if let Some((offer, file)) = &self.notice {
-                (Icon::Refresh, notice_titles(offer, file.is_some(), l10n), l10n.t("home-update-action"))
-            } else {
-                return;
-            };
-            let look = IconRow { icon, titles: &titles, line: &line, on: true };
+        if let Some((rect, news)) = self.home_view.news.zip(self.news.row(cx.l10n)) {
             if rect.y > lead_top {
                 draw_divider(cx, rect);
             }
-            look.draw(cx, rect, self.home_view.notice_press.is_down());
+            let look = IconRow { icon: news.icon, titles: &news.titles, line: &news.line, on: true, opens: true };
+            look.draw(cx, rect, self.home_view.news_press.is_down());
         }
     }
 
@@ -295,7 +287,7 @@ impl Books {
             };
             let on = row.way != Way::Folders || !Store::library_folders_overridden();
             let line = cx.l10n.fmt(line, &[("device", crate::platform::device_name().into())]);
-            let look = IconRow { icon, titles: &[cx.l10n.t(title).into_owned()], line: &line, on };
+            let look = IconRow { icon, titles: &[cx.l10n.t(title).into_owned()], line: &line, on, opens: false };
             look.draw(cx, row.rect, row.press.is_down());
         }
     }
@@ -594,6 +586,8 @@ struct IconRow<'a> {
     titles: &'a [String],
     line: &'a str,
     on: bool,
+    /// Ends in ›.
+    opens: bool,
 }
 impl IconRow<'_> {
     fn draw(&self, cx: &mut DrawCx, cell: Rect, pressed: bool) {
@@ -607,15 +601,26 @@ impl IconRow<'_> {
         }
         cx.icon(self.icon, square, t.sizes.icon, ink);
         let [mut first, mut second, _] = row_lines(cell, false, t);
-        if cx.text.width(self.line, t.text.detail.style) > second.w as f32 {
-            // Two lines where the row is narrow, still centred.
-            let up = t.text.detail.line / 2;
-            first.y -= up;
-            second = Rect { y: second.y - up, h: 2 * t.text.detail.line, ..second };
+        if self.opens {
+            let arrow = t.sizes.icon_small;
+            cx.icon(Icon::ChevronRight, Rect::new(first.right() - arrow, cell.y, arrow, cell.h), arrow, INK);
+            first.w -= arrow + t.sizes.gap_row;
+            second.w = first.w;
         }
-        let (title, line) = if self.on { (INK, INK_SOFT) } else { (INK_OFF, INK_OFF) };
+        // More lines of either where the row is narrow, still centred.
         let shown = first_fitting(cx.text, self.titles, t.text.row_title.style, first.w);
-        cx.label(shown, t.text.row_title, title, first, HAlign::Left);
+        let more = |cx: &mut DrawCx, text: &str, style: LineStyle| {
+            (cx.text.line_starts(text, style.style, first.w).len() as i32 - 1).max(0) * style.line
+        };
+        let (above, below) = (more(cx, shown, t.text.row_title), more(cx, self.line, t.text.detail));
+        first = Rect { y: first.y - (above + below) / 2, h: first.h + above, ..first };
+        second = Rect { y: first.bottom(), h: second.h + below, ..second };
+        let (title, line) = if self.on { (INK, INK_SOFT) } else { (INK_OFF, INK_OFF) };
+        if above > 0 {
+            cx.lines(shown, t.text.row_title, title, first);
+        } else {
+            cx.label(shown, t.text.row_title, title, first, HAlign::Left);
+        }
         cx.lines(self.line, t.text.detail, line, second);
     }
 }
@@ -644,57 +649,4 @@ pub(super) fn draw_name(cx: &mut DrawCx, (head, tail): &(String, String), style:
     let fit = cuts.partition_point(|&cut| (cx.text.width(&line(cut), style.style).ceil() as i32) < rect.w);
     let cut = cuts.get(fit.saturating_sub(1)).copied().unwrap_or(0);
     cx.label(&line(cut), style, gray, rect, HAlign::Left);
-}
-
-/// "Verso 0.3.0 is available", or "Verso 0.3.0" where that is too long.
-pub(super) fn notice_titles(offer: &Offer, from_file: bool, l10n: L10n) -> Vec<String> {
-    let key = if from_file { "home-update-from-file" } else { "home-update-available" };
-    let version = offer.version.to_string();
-    vec![l10n.fmt(key, &[("version", version.as_str().into())]), format!("Verso {version}")]
-}
-
-/// "Verso closed unexpectedly. A report was saved.", or its first sentence.
-fn crash_titles(l10n: L10n) -> Vec<String> {
-    let full = l10n.t("home-crash-notice").into_owned();
-    let first = full.split_once(". ").map(|(first, _)| format!("{first}."));
-    std::iter::once(full).chain(first).collect()
-}
-
-/// Explanation sheet shown when tapping Home's crash notice.
-pub(super) struct CrashSheet {
-    pub sheet: Sheet,
-    pub notice: crate::report::CrashNotice,
-    pub body: Rect,
-    pub ok: Button,
-    l10n: L10n,
-}
-
-impl CrashSheet {
-    pub(super) fn new(t: &Theme, screen: Rect, notice: crate::report::CrashNotice, l10n: L10n) -> Self {
-        let sheet = Sheet::open(l10n.t("home-crash-title"), t.mm(68.0).min(screen.h), screen, t);
-        let c = sheet.content(t);
-        let mut ok = Button::new(l10n.t("common-ok"), ButtonKind::Primary);
-        ok.place(Rect::new(c.x, c.bottom() - t.margin - t.button_h, c.w, t.button_h), t);
-        let body = Rect { h: (ok.rect().y - c.y - t.mm(3.0)).max(0), ..c };
-        Self { sheet, notice, body, ok, l10n }
-    }
-
-    pub(super) fn message(&self) -> String {
-        format!(
-            "{}\n{}\n\n{}",
-            self.l10n.t("home-crash-saved-to"),
-            self.notice.display_path(),
-            self.l10n.t("home-crash-help-place"),
-        )
-    }
-
-    pub(super) fn draw(&self, cx: &mut DrawCx) {
-        self.sheet.draw(cx);
-        cx.paragraph(&self.message(), cx.theme.small.gray(INK2), self.body, HAlign::Left);
-        self.ok.draw(cx);
-    }
-
-    pub(super) fn on_gesture(&mut self, g: &Gesture) -> bool {
-        self.sheet.on_gesture(g) || self.ok.on_gesture(g)
-    }
 }

@@ -8,8 +8,9 @@
 //! `frame` (Library around its grid), `panels` (its two side panels),
 //! `held_place` (what held folders and groups offer), `question` and `jump`
 //! (two more panels), `selection`, `moving` with its page `move_page`,
-//! `navigation`, `opening` (books and the reader's replies), `actions` (what
-//! held books offer, naming with `name_field`, deleting), `gesture`,
+//! `stopped` (what was left undone), `navigation`, `news` (what Verso tells by
+//! itself, on Home), `opening` (books and the reader's replies), `actions`
+//! (what held books offer, naming with `name_field`, deleting), `gesture`,
 //! `screen` (`impl Screen`, `draw`), `sheets`, `text` and `cover_draw`;
 //! `rg -n '^//!'` lists the rest.
 use crate::document::{
@@ -39,7 +40,6 @@ use crate::platform::{RefreshMode, TextInput};
 use crate::screens::question::{Question, Stage};
 use crate::screens::reader::{Leave, Reader};
 use crate::screens::styled_sheet::StyledSheet;
-use crate::screens::update::{OfferEvent, OfferSheet, UpdateScreen};
 use crate::screens::{Action, EventCx, RelayoutState, SEARCH_DEBOUNCE, Screen, SleepArt};
 use crate::store::{
     BookState, FolderPreview, LibraryView, SleepOrder, SleepShow, Store,
@@ -55,7 +55,6 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
-use verso_update::check::Offer;
 
 mod action_bar;
 mod actions;
@@ -72,6 +71,7 @@ mod move_page;
 mod moving;
 mod name_field;
 mod navigation;
+mod news;
 mod opening;
 mod panels;
 mod progress;
@@ -84,6 +84,7 @@ mod screen;
 mod search_page;
 mod selection;
 mod sheets;
+mod stopped;
 mod synopsis;
 mod text;
 mod thumbnails;
@@ -95,12 +96,13 @@ use cover_draw::{
 pub(in crate::screens) use cover_draw::{cover_outline, draw_title_card};
 use frame::Frame;
 pub(in crate::screens) use home::draw_divider;
-use home::{CrashSheet, HomeView, Way, WayRow};
+use home::{HomeView, Way, WayRow};
 use jump::{JumpEvent, JumpPanel};
 use move_page::MoveVisual;
 use moving::{Moving, PasteEnd};
 use name_field::{NameEvent, NameField, NameOperation};
 pub use navigation::relayout_stack;
+use news::News;
 pub use opening::KeptReader;
 use panels::{BrowseChoice, BrowsePanel, HeldPanel, HeldTile, PanelEvent};
 use question::ConfirmRequest;
@@ -114,10 +116,10 @@ pub(super) use sheets::fit_samples;
 use sheets::refresh_sheet_page;
 pub(crate) use sheets::{Details, synopsis_html};
 use text::{
-    CountNoun, counted, folder_delete_message, folder_name, folder_subtitle, listed, missing_message, path_tail,
-    smart_counts, status,
+    CountNoun, counted, folder_delete_message, folder_name, folder_subtitle, missing_message, path_tail, smart_counts,
+    status,
 };
-pub(in crate::screens) use text::{cut_name, cut_where};
+pub(in crate::screens) use text::{cut_name, cut_where, listed};
 use thumbnails::{CoverSpec, Fit, Thumbnails};
 
 /// Untouched this long with the library settled, books likely to be opened
@@ -217,8 +219,10 @@ enum Overlay {
     SameName(SameNamePanel),
     /// A folder's name, being typed.
     Name(NameField),
-    Offer(OfferSheet),
-    Crash(CrashSheet),
+    /// The news on Home's row was tapped.
+    News(Question<news::Kind>),
+    /// Something for several books stopped halfway.
+    Stopped(Question<()>),
 }
 
 /// The books currently shown in the grid: Home holds its summary's copies,
@@ -417,14 +421,11 @@ pub struct Books {
     reader_path: Option<PathBuf>,
     generation: u64,
     engine_error: Option<String>,
-    // The update notice on Home.
     updates: Arc<crate::update::Updates>,
-    /// `Updates::revision` when the notice was last taken.
+    /// `Updates::revision` when its news was last taken.
     update_revision: u64,
-    /// The update Home's notice offers, and the file it comes from, if any.
-    notice: Option<(Offer, Option<Arc<crate::update::FileOffer>>)>,
-    /// Unseen crash report from the previous run, shown in Home's notice spot.
-    crash_notice: Option<crate::report::CrashNotice>,
+    /// What Verso tells by itself, on Home's last row.
+    news: News,
     /// Background pre-layout should run at the next idle moment: set on start,
     /// on returning from a book, on settings and library changes and on sleep.
     prelayout_due: bool,
@@ -496,15 +497,15 @@ impl Books {
         let has_catalogs = store.has_catalogs();
         let catalogs_seen = store.catalog_saves();
         let fonts = worker.fonts();
-        // Read with the first frame: a notice saved by an earlier check is
-        // drawn at once (two small files).
+        // Read before the first frame, so no book shows first where the news
+        // goes (a few small files).
         let t_upd = std::time::Instant::now();
         let updates = store.updates();
         let update_status = updates.status();
         let updates_us = t_upd.elapsed().as_micros();
-        let t_crash = std::time::Instant::now();
-        let crash_notice = crate::report::newest_unseen_crash(&store.root());
-        let crash_us = t_crash.elapsed().as_micros();
+        let t_news = std::time::Instant::now();
+        let news = News::read(&store, &update_status);
+        let news_us = t_news.elapsed().as_micros();
         let thumbnails = Thumbnails::new(store.clone());
         let nav = crate::screens::nav::bar(crate::screens::nav::Place::Home, &store);
         let mut s = Self {
@@ -591,10 +592,9 @@ impl Books {
             reader_path: None,
             generation: 0,
             engine_error: None,
-            notice: update_status.notice_with_file().map(|(offer, file)| (offer.clone(), file)),
             update_revision: update_status.revision,
             updates,
-            crash_notice,
+            news,
             prelayout_due: true,
             last_input: std::time::Instant::now(),
             warm_due: true,
@@ -621,7 +621,7 @@ impl Books {
         }
         let prefetch_us = t_pre.elapsed().as_micros();
         log::debug!(
-            "startup stage: books init nav_us={nav_us} worker_us={worker_us} updates_us={updates_us} crash_us={crash_us} refresh_us={refresh_us} prefetch_us={prefetch_us}"
+            "startup stage: books init nav_us={nav_us} worker_us={worker_us} updates_us={updates_us} news_us={news_us} refresh_us={refresh_us} prefetch_us={prefetch_us}"
         );
         s.library.prepare_last_sleep_cover();
         s

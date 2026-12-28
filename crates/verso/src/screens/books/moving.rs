@@ -6,6 +6,7 @@ use std::path::Path;
 use super::action_bar::ActionBar;
 use super::move_page::{MoveAction, MoveRow, move_bar};
 use super::same_name::{SameNamePanel, taken_by};
+use super::stopped::{Stopped, Work};
 use super::*;
 use crate::ui::widgets::page_header::PageHeader;
 use files::{ClashChoice, MoveItem, MoveOutcome};
@@ -151,8 +152,8 @@ impl Books {
                     paste.moved += 1;
                 }
                 Err(e) => {
-                    let error = format!("{}: {e:#}", item.path().display());
-                    self.finish_paste(PasteEnd::Failed(error), cx);
+                    log::warn!("moving {}: {e:#}", item.path().display());
+                    self.finish_paste(PasteEnd::Failed(format!("{e:#}")), cx);
                     return;
                 }
             }
@@ -161,13 +162,7 @@ impl Books {
         self.finish_paste(PasteEnd::Done, cx);
     }
     fn ask_same_name(&mut self, item: &MoveItem, taken: String, progress: (usize, usize), t: &Theme) {
-        let name = match item {
-            MoveItem::Book(path) => {
-                let book = self.index.books.iter().find(|book| &book.path == path);
-                book.map_or_else(|| collections::name(path), |book| book.metadata.title.clone())
-            }
-            MoveItem::Folder(path) => collections::name(path),
-        };
+        let name = self.title_at(item.path());
         let panel = SameNamePanel::new(self.hand(), self.page_area(), name, taken, progress, t, self.l10n);
         self.overlay = Some(Overlay::SameName(panel));
     }
@@ -187,6 +182,11 @@ impl Books {
         paste
             .changes
             .extend(parents.into_iter().filter(|p| files::is_empty(p)).map(|p| PathChange::AddEmpty(p.to_owned())));
+        // By their titles before the index changes.
+        let left: Vec<String> = match end {
+            PasteEnd::Failed(_) => paste.items[paste.next..].iter().map(|item| self.title_at(item.path())).collect(),
+            PasteEnd::Done | PasteEnd::Cancelled => Vec::new(),
+        };
         let mut changes = std::mem::take(&mut paste.sent);
         if !paste.changes.is_empty() {
             changes.extend(self.library.change_paths(std::mem::take(&mut paste.changes)));
@@ -203,16 +203,15 @@ impl Books {
             // Also reconcile the very rare case where a sidecar error and its
             // rollback both failed. The error names the surviving book path.
             self.library.rescan();
-            let header = cx.l10n.fmt(
-                "library-move-failed-header",
-                &[("moved", paste.moved.into()), ("total", total.into()), ("skipped", paste.skipped.into())],
-            );
-            let report = format!("{header}\n\n{error}");
-            let toast_msg =
-                cx.l10n.fmt("library-move-partial-toast", &[("moved", paste.moved.into()), ("total", total.into())]);
-            let title = cx.l10n.t("library-move-incomplete-title");
-            cx.toast_error(toast_msg);
-            self.overlay = Some(Overlay::Details(Details::from_text(cx.theme, self.screen, &title, report)));
+            let stopped = Stopped {
+                work: Work::Move,
+                done: paste.moved,
+                total,
+                left,
+                also: (paste.skipped > 0).then(|| cx.l10n.count("stopped-skipped", paste.skipped)),
+                why: error,
+            };
+            self.overlay = Some(Overlay::Stopped(stopped.panel(cx.l10n)));
         } else if end == PasteEnd::Cancelled {
             let msg = cx.l10n.fmt(
                 "library-move-cancelled",

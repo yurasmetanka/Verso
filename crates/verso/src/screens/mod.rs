@@ -24,6 +24,7 @@ pub mod koreader_import;
 pub mod light_columns;
 pub mod nav;
 pub mod paged_text;
+pub mod progress;
 pub mod prompts;
 pub(crate) mod question;
 pub mod reader;
@@ -186,6 +187,12 @@ pub trait Screen {
     /// True while drawing leaves the canvas as it is (the previous screen
     /// stays up while a book opens), so the app skips drawing and diffing.
     fn keeps_canvas(&self) -> bool {
+        false
+    }
+
+    /// True for a panel that stands on the screen below it, which is drawn
+    /// under it as it was.
+    fn over(&self) -> bool {
         false
     }
 

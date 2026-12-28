@@ -536,14 +536,7 @@ impl Reader {
                         let job = sheet.job();
                         self.overlay = Overlay::None;
                         let (updates, waker) = (self.store.updates(), self.worker.waker());
-                        return Action::Push(Box::new(UpdateScreen::new(
-                            cx.theme,
-                            self.screen,
-                            updates,
-                            waker,
-                            job,
-                            cx,
-                        )));
+                        return Action::Push(Box::new(UpdateScreen::new(updates, waker, job, cx)));
                     }
                     Some(false) => self.overlay = Overlay::None,
                     None => {}

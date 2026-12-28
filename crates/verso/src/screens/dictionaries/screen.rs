@@ -256,7 +256,7 @@ impl Dictionaries {
                     let job = install.job();
                     self.install = None;
                     let (updates, waker) = (self.store.updates(), self.waker.clone());
-                    return Action::Push(Box::new(UpdateScreen::new(cx.theme, self.screen, updates, waker, job, cx)));
+                    return Action::Push(Box::new(UpdateScreen::new(updates, waker, job, cx)));
                 }
                 Some(false) => self.install = None,
                 None => {}

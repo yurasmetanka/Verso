@@ -508,6 +508,12 @@ def settings_tab(size, dpi, name):
     return side + SETTINGS_TABS.index(name) * (button_w + gap) + button_w / 2, h - mm(NAV_BAR_MM, dpi) / 2
 
 
+def update_button(size, dpi, news):
+    """Update in the head of the Updates page, under `news` lines of what is
+    new, one or more."""
+    return mm(18, dpi), mm(32.1 + 4.23 * news, dpi)
+
+
 def settings_row(size, dpi, above, noted=False):
     """The row of a page of Settings under those in `above`: each 'row',
     'note' (a row with an explanation) or 'heading'. `noted` has one too."""

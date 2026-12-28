@@ -42,8 +42,8 @@ impl Books {
             Some(Overlay::ResetStats(confirm)) => confirm.draw(cx),
             Some(Overlay::SameName(panel)) => panel.draw(cx),
             Some(Overlay::Name(naming)) => naming.draw(cx),
-            Some(Overlay::Offer(offer)) => offer.draw(cx),
-            Some(Overlay::Crash(sheet)) => sheet.draw(cx),
+            Some(Overlay::News(panel)) => panel.draw(cx),
+            Some(Overlay::Stopped(panel)) => panel.draw(cx),
             Some(Overlay::Jump(jump)) => jump.draw(cx),
             Some(Overlay::Ask(question)) => question.draw(cx),
             None => {}
@@ -382,11 +382,6 @@ impl Screen for Books {
             Some(Overlay::Synopsis(synopsis)) => {
                 if synopsis.on_key(key) {
                     refresh_sheet_page(synopsis.sheet.rect(), cx);
-                }
-            }
-            Some(Overlay::Offer(offer)) => {
-                if offer.on_key(key) {
-                    cx.redraw();
                 }
             }
             Some(_) => {}

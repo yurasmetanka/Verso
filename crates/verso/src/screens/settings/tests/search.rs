@@ -136,7 +136,7 @@ fn a_page_from_outside_goes_back_there_until_the_reader_goes_elsewhere() {
     b.draw();
     let mut state = RelayoutState::default();
     b.frame.relayout_state(&mut state);
-    assert_eq!(state.settings, [SettingsScreen::Alone(PageId::About)]);
+    assert_eq!(state.settings, [SettingsScreen::Alone(Box::new(PageId::About.into()))]);
     let mut turned = rebuild(&state.settings, &b.t, b.screen, &env(&store)).remove(0);
     draw(turned.as_mut(), &b.t, b.screen);
     assert!(matches!(tap(turned.as_mut(), &b.t, b.screen, b.frame.back_button()).0, Action::Pop));

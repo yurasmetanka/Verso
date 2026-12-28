@@ -3,6 +3,9 @@
 //! and whether it is up to date, or what went wrong. Then the automatic check,
 //! *Check now*, going back to the previous version, and Downloads. The version
 //! tapped five times turns developer mode on or off.
+//!
+//! Home tells of an update until it is answered here: *Update* and *Skip this
+//! one* do, and leaving the page without them means Later.
 use std::cell::Cell;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,7 +16,7 @@ use crate::gfx::{TextRenderer, Weight, WrappedLine};
 use crate::i18n::L10n;
 use crate::platform::awake;
 use crate::screens::format;
-use crate::screens::update::{GoBackSheet, OfferEvent, OfferSheet, UpdateScreen, WhatsNewSheet, release_date};
+use crate::screens::update::{GoBackSheet, OfferEvent, OfferSheet, UpdateScreen, release_date};
 use crate::screens::{Action, EventCx, release_notes};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
@@ -23,7 +26,8 @@ use crate::update::{self, OfferSource, Updates, whats_new};
 use verso_update::Version;
 use verso_update::files::Reason;
 
-use super::model::{End, Page, Row, RowEvent, RowId, Section};
+use super::model::{End, Next, Page, Row, RowEvent, RowId, Section};
+use super::notes::{NotesPage, Subject};
 use super::rows::draw_gray_button;
 use super::{Env, PageId, ago, relabel_due, save};
 
@@ -76,7 +80,13 @@ pub(super) struct UpdatesPage {
     version_taps: (u8, Instant),
     offer: Option<OfferSheet>,
     go_back_sheet: Option<GoBackSheet>,
-    whats_new_sheet: Option<WhatsNewSheet>,
+    /// The page of what's new, asked for.
+    next: Option<NotesPage>,
+    /// The version Home tells of, once the head showed it here and while
+    /// nothing was chosen about it. Search has this page without showing it.
+    unanswered: Option<Version>,
+    /// *Update* was chosen, which leaves the news to Home if it didn't finish.
+    updating: bool,
     /// When "Checked …" next changes. Stored, not worked out from now in
     /// `deadline`: a deadline recomputed on every call never comes due.
     relabel_at: Cell<Option<Instant>>,
@@ -98,7 +108,9 @@ impl UpdatesPage {
             version_taps: (0, Instant::now()),
             offer: None,
             go_back_sheet: None,
-            whats_new_sheet: None,
+            next: None,
+            unanswered: None,
+            updating: false,
             relabel_at: Cell::new(None),
         }
     }
@@ -229,9 +241,7 @@ impl UpdatesPage {
         let Some(offer) = self.status.update().map(|(offer, _)| offer.clone()) else { return };
         match button {
             HeadButton::Update => self.open_offer(cx),
-            HeadButton::Changes => {
-                self.whats_new_sheet = Some(WhatsNewSheet::for_offer(cx.theme, cx.screen, &offer, cx.l10n));
-            }
+            HeadButton::Changes => self.next = Some(NotesPage::new(Subject::AllChanges, &self.env, cx.theme)),
             HeadButton::Skip => {
                 self.updates.skip(&offer.version);
                 self.refresh();
@@ -338,6 +348,19 @@ impl Page for UpdatesPage {
         PageId::Updates
     }
 
+    fn next(&mut self) -> Option<Next> {
+        self.next.take().map(|page| Next::Page(Box::new(page)))
+    }
+
+    /// Nothing chosen counts as Later.
+    fn on_leave(&mut self) {
+        if let Some(version) = self.unanswered.take()
+            && self.updates.status().notice().is_some_and(|(offer, _)| offer.version == version)
+        {
+            self.updates.postpone(&version);
+        }
+    }
+
     fn sections(&self) -> Vec<Section> {
         self.schedule_relabel();
         let l10n = self.env.store.l10n();
@@ -411,8 +434,8 @@ impl Page for UpdatesPage {
                 self.refresh();
             }
             ("whats_new", RowEvent::Tap) => {
-                self.whats_new_sheet =
-                    Some(WhatsNewSheet::for_version(cx.theme, cx.screen, &update::app_version(), cx.l10n));
+                let this = Subject::WhatsNew(vec![update::app_version()]);
+                self.next = Some(NotesPage::new(this, &self.env, cx.theme));
             }
             ("auto_check", RowEvent::Switch(on)) => {
                 save(&self.env.store, cx, "settings-what-update-checks", |s| s.check_updates = on);
@@ -437,6 +460,7 @@ impl Page for UpdatesPage {
             cx.label(&line.text, *style, *gray, at.moved(rect.x, rect.y), line.align());
         }
         self.version_h = head.version_h;
+        self.unanswered = self.status.notice().filter(|_| !self.updating).map(|(offer, _)| offer.version.clone());
         self.placed.clear();
         for ((label, at), (button, press)) in head.buttons.iter().zip(HeadButton::ALL.iter().zip(&self.buttons)) {
             let at = at.moved(rect.x, rect.y);
@@ -469,7 +493,7 @@ impl Page for UpdatesPage {
     }
 
     fn has_overlay(&self) -> bool {
-        self.offer.is_some() || self.go_back_sheet.is_some() || self.whats_new_sheet.is_some()
+        self.offer.is_some() || self.go_back_sheet.is_some()
     }
 
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
@@ -479,31 +503,17 @@ impl Page for UpdatesPage {
         if let Some(sheet) = &mut self.go_back_sheet {
             sheet.draw(cx);
         }
-        if let Some(sheet) = &mut self.whats_new_sheet {
-            sheet.draw(cx);
-        }
     }
 
     /// The open sheet's notes turn, as a swipe would turn them.
     fn overlay_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) {
-        let turned = match (&mut self.whats_new_sheet, &self.go_back_sheet, &mut self.offer) {
-            (Some(sheet), _, _) => sheet.on_key(key),
-            (None, Some(_), _) => false,
-            (None, None, Some(offer)) => offer.on_key(key),
-            (None, None, None) => false,
-        };
-        if turned {
+        let offer = self.offer.as_mut().filter(|_| self.go_back_sheet.is_none());
+        if offer.is_some_and(|offer| offer.on_key(key)) {
             cx.redraw();
         }
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        if let Some(sheet) = &mut self.whats_new_sheet {
-            if sheet.on_gesture(g) {
-                self.whats_new_sheet = None;
-            }
-            return Action::None;
-        }
         if let Some(sheet) = &mut self.go_back_sheet {
             if sheet.on_gesture(g, cx.l10n) == Some(false) {
                 self.go_back_sheet = None;
@@ -517,9 +527,11 @@ impl Page for UpdatesPage {
             offer.apply(&event, &self.updates);
             self.refresh();
             if event == OfferEvent::Update {
+                self.updating = true;
+                self.unanswered = None;
                 let (updates, waker) = (self.updates.clone(), self.env.waker.clone());
                 let job = offer.job();
-                return Action::Push(Box::new(UpdateScreen::new(cx.theme, cx.screen, updates, waker, job, cx)));
+                return Action::Push(Box::new(UpdateScreen::new(updates, waker, job, cx)));
             }
         }
         Action::None
@@ -559,7 +571,6 @@ impl Page for UpdatesPage {
 
     fn exit_refused(&mut self) {
         self.go_back_sheet = None;
-        self.whats_new_sheet = None;
     }
 
     /// Scripted screenshots wait for a running check.
@@ -585,7 +596,7 @@ mod tests {
 
     /// An update heads the page: what is new, *Update* asks, *All changes* has
     /// all of it, and *Skip this one* only once. Without one the page says it
-    /// is up to date, and What's new and Go back open their sheets, which hold
+    /// is up to date, and What's new opens its page and Go back asks, which holds
     /// a turn of the screen.
     #[test]
     fn the_head_offers_the_update() {
@@ -620,8 +631,7 @@ mod tests {
         page.page.offer = None;
         let changes = button(&page, 1);
         tap(&mut page, &t, screen, changes);
-        assert!(page.page.whats_new_sheet.is_some());
-        page.page.whats_new_sheet = None;
+        assert!(page.page.next.take().is_some());
         let skip = button(&page, 2);
         tap(&mut page, &t, screen, skip);
         assert!(store.updates().status().state.is_skipped(&ready.version));
@@ -637,8 +647,7 @@ mod tests {
         assert!(page.page.placed.is_empty());
         let whats_new = page.control("whats_new");
         tap(&mut page, &t, screen, whats_new);
-        assert!(page.page.whats_new_sheet.is_some() && !page.can_auto_turn());
-        page.page.whats_new_sheet = None;
+        assert!(page.page.next.take().is_some());
         let back = page.control("go_back");
         tap(&mut page, &t, screen, back);
         assert!(page.page.go_back_sheet.is_some());

@@ -17,7 +17,6 @@ action-ok = OK
 action-reset-default = Rétablir la valeur par défaut
 action-save = Enregistrer
 common-cancel = Annuler
-common-cancelling = Annulation…
 common-close = Fermer
 common-details = Détails
 common-ok = OK
@@ -415,7 +414,7 @@ toast-creating-report = Création du rapport de problème…
 toast-sync-setup-first = Configurez d’abord la synchronisation de la progression de lecture dans les Paramètres
 toast-syncing = Synchronisation en cours…
 toast-synced = Synchronisation terminée
-untested-title = Pas encore testé sur cet appareil ({ $device })
+untested-title = Pas encore testé sur ce { $device }
 developer-title = Développeur
 developer-keep-awake = Maintenir en éveil
 developer-keep-awake-note = La mise en veille automatique est désactivée jusqu’au redémarrage de { $device }. D’ici là, le bouton d’alimentation et l’étui de mise en veille ne fonctionnent pas.
@@ -531,7 +530,6 @@ dict-folders-list-heading = Dictionnaires :
 dict-folders-config-error = Impossible de lire la configuration des dossiers de dictionnaires. La recherche est limitée au dossier de Verso. Ajouter un dossier remplace cette configuration. { $error }
 dict-folders-note = Verso parcourt ces dossiers et leurs sous-dossiers. Retirer un dossier de la liste ne supprime aucun fichier. Touchez un dossier pour afficher ses détails.
 dict-folder-removed = Dossier retiré : { $name }
-ko-import-title = Importer depuis KOReader
 ko-import-action = Importer
 ko-import-read-failed = Impossible de lire les données de KOReader.
 ko-import-failed = Impossible d’importer les données de KOReader.
@@ -665,23 +663,15 @@ update-meta-file-two-lines =
 update-file-parts = Installe aussi : { $names }
 update-file-blocked = Copiez d’abord { $files } dans le même dossier que l’archive ZIP, ou supprimez ce téléchargement dans Téléchargements.
 update-whats-new = Nouveautés
-update-title = Mise à jour
 downloads-title = Téléchargements
 update-installing-module = Installation de { $name }
 update-removing-module = Suppression de { $name }
-update-waiting-check = En attente de la fin de la recherche de mises à jour…
 update-refused-title = Impossible de redémarrer
 update-refused-body = Verso n’a pas pu enregistrer votre position de lecture et est resté ouvert. La mise à jour est déjà téléchargée et s’installera lorsque vous réessayerez.
 update-preparing = Préparation…
-update-downloading-progress = Téléchargement… { $done } sur { $total }
-update-checking-files = Vérification des fichiers téléchargés…
-update-updating = Mise à jour en cours…
-update-restarting = Redémarrage…
 update-restarts-soon = Verso va redémarrer dans un instant.
 update-to-version = Mettre à jour vers la version { $version }
 update-note-unchanged = Aucun changement : Verso { $version } est toujours installé.
-update-note-kept = Vos livres, vos paramètres et vos positions de lecture sont conservés.
-update-note-restarts = Verso redémarrera automatiquement à la fin du téléchargement. Vos livres, vos paramètres et vos positions de lecture sont conservés.
 go-back-title = Revenir à Verso { $version } ?
 go-back-confirm = Revenir en arrière
 go-back-message = Verso redémarrera avec la version { $previous } et ne proposera plus la version { $current }. Vos livres, vos paramètres et vos positions de lecture sont conservés.
@@ -701,11 +691,7 @@ rollback-module-failed = Verso n’a pas démarré après la modification de vos
 rollback-title-previous = Retour à la version précédente
 rollback-title-version = Retour à Verso { $version }
 rollback-summary-requested = Verso est revenu à la version { $version } à votre demande.
-rollback-summary-failed = La version { $from } n’a pas démarré. Verso est donc revenu à la version { $to }.
 rollback-wont-offer-again = La version { $version } ne sera plus proposée.
-whats-new-from = Depuis Verso { $version }
-whats-new-updated-title = Mise à jour vers Verso { $version } effectuée
-whats-new-title = Nouveautés de Verso { $version }
 
 ## Settings: Top-Level, Pages & Shared
 
@@ -2129,19 +2115,12 @@ book-status-rereading = relecture : { $percent } %
 home-card-library = Bibliothèque
 home-card-stats-short = Stats
 home-choose-folders = Choisir les dossiers
-home-crash-details = Détails
-home-crash-notice = Verso s’est fermé de manière inattendue. Un rapport a été enregistré.
-home-crash-saved-to = Un rapport de problème a été enregistré dans :
-home-crash-title = Verso s’est fermé de manière inattendue
 home-folder-missing = Verso ne trouve pas le dossier de votre bibliothèque. Il a peut-être été renommé, déplacé ou supprimé.
 home-open-library-prompt = Ouvrez un livre dans la bibliothèque pour commencer à lire
 home-send-books = Envoyer des livres par Wi-Fi
 home-start-reading = Commencer à lire
 home-stats-goal-min-short = { $done }/{ $goal }
 home-title = Accueil
-home-update-action = Mettre à jour
-home-update-available = Verso { $version } est disponible
-home-update-from-file = Verso { $version } (fichier)
 library-action-delete = Effacer
 library-action-details = Détails
 library-action-move = Placer
@@ -2165,10 +2144,7 @@ library-deleted-book-keep-sidecar = « { $name } » a été supprimé, mais pas 
 library-deleted-items = Éléments supprimés : { $items }
 library-deleted-items-sidecars = Éléments supprimés : { $items } (données KOReader conservées pour { $books })
 library-deleted-name = « { $name } » supprimé
-library-deleted-partial-header = Éléments supprimés : { $deleted } sur { $total } :
-library-deleted-sidecars-stayed = Livres supprimés dont les données KOReader sont encore présentes :
 library-deleting = Suppression…
-library-deletion-incomplete-title = Suppression incomplète
 library-empty-folder = Ce dossier est vide
 library-empty-genres = Aucun genre. Les genres proviennent des étiquettes des livres : sujets EPUB, étiquettes calibre et Markdown.
 library-empty-group = Ce groupe est vide
@@ -2179,7 +2155,6 @@ library-folder-renamed = Dossier renommé
 library-loading-states = Chargement des statuts de lecture…
 library-marked-finished = Marqué comme terminé
 library-marked-group-finished = { $books } dans « { $name } » avec le statut Terminé
-library-marked-group-partial = Impossible d’enregistrer le statut du livre : { $error }. Statut modifié pour { $books }.
 library-marked-group-unfinished = { $books } dans « { $name } » avec le statut Non terminé
 library-marked-unfinished = Marqué comme non terminé
 library-marking-progress = Mise à jour des statuts dans « { $name } »…
@@ -2194,14 +2169,6 @@ library-move-cancelled =
         [one] Déplacement : { $moved } sur { $total } · { $skipped } ignoré · le reste est resté en place
        *[other] Déplacement : { $moved } sur { $total } · { $skipped } ignorés · le reste est resté en place
     }
-library-move-failed-header =
-    { $skipped ->
-        [0] Éléments déplacés avant l’arrêt : { $moved } sur { $total }.
-        [one] Éléments déplacés avant l’arrêt : { $moved } sur { $total } ({ $skipped } ignoré).
-       *[other] Éléments déplacés avant l’arrêt : { $moved } sur { $total } ({ $skipped } ignorés).
-    }
-library-move-incomplete-title = Déplacement incomplet
-library-move-partial-toast = Éléments déplacés avant l’arrêt : { $moved } sur { $total }
 library-moved-items =
     { $skipped ->
         [0] Éléments déplacés : { $items }

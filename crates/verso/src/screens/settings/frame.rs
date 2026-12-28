@@ -272,7 +272,7 @@ impl SettingsFrame {
     fn title(&self) -> String {
         let l10n = self.env.store.l10n();
         match &self.view {
-            View::Page(page) => page.id().heading(l10n),
+            View::Page(page) => page.heading(l10n),
             View::Search(_) => l10n.t("settings-search-placeholder"),
         }
         .into_owned()
@@ -334,8 +334,11 @@ impl SettingsFrame {
             Some(Reveal::Row(id)) => self.list.reveal(|row| row.id == Some(id)),
             None => {}
         }
-        (self.header.page, self.header.pages) = match &self.view {
-            View::Page(page) if page.fills() => page.parts(),
+        (self.header.page, self.header.pages) = match &mut self.view {
+            View::Page(page) if page.fills() => {
+                page.lay_out_fill(text);
+                page.parts()
+            }
             // The part of the list left over the keys is not for turning.
             View::Page(_) if self.typed => (0, 1),
             _ => (self.list.page, self.list.pages()),
@@ -858,11 +861,10 @@ impl Screen for SettingsFrame {
 
     fn relayout_state(&self, state: &mut RelayoutState) {
         let panel = self.panel.as_ref().map(|panel| panel.page.id());
+        let shown = |page| self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen();
         state.settings.push(match &self.view {
-            View::Page(page) if self.alone && self.under.is_empty() => {
-                SettingsScreen::Alone(panel.unwrap_or_else(|| page.id()))
-            }
-            View::Page(page) => self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen(),
+            View::Page(page) if self.alone && self.under.is_empty() => SettingsScreen::Alone(Box::new(shown(page))),
+            View::Page(page) => shown(page),
             View::Search(search) => {
                 SettingsScreen::Search { query: search.field.value().to_owned(), tab: self.tab, panel }
             }

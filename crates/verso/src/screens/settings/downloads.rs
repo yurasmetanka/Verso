@@ -188,7 +188,7 @@ impl Page for DownloadsPage {
             return Action::None;
         }
         let (updates, waker) = (self.updates.clone(), self.env.waker.clone());
-        Action::Push(Box::new(UpdateScreen::new(cx.theme, cx.screen, updates, waker, job, cx)))
+        Action::Push(Box::new(UpdateScreen::new(updates, waker, job, cx)))
     }
 
     /// A check finished.

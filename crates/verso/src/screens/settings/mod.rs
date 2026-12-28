@@ -31,6 +31,7 @@ mod layout;
 mod library;
 mod lookup;
 mod model;
+mod notes;
 mod page_layout;
 mod panel;
 mod picker;
@@ -54,6 +55,8 @@ mod wifi;
 
 use std::borrow::Cow;
 
+use verso_update::Version;
+
 use crate::geom::Rect;
 use crate::gfx::Icon;
 use crate::i18n::L10n;
@@ -64,6 +67,7 @@ use crate::ui::theme::Theme;
 
 pub(super) use layout::{draw_zones, switch_row};
 use model::{Page, Row, RowId, Section};
+use notes::{NotesPage, Subject};
 use screen::SettingsPage;
 
 /// Every settings page and panel: the five tabs, the pages behind their rows,
@@ -752,7 +756,13 @@ pub enum SettingsScreen {
     /// A page; one in the frame comes with its tab, and a panel with its page.
     Page(PageId),
     /// One opened from outside Settings, where Back returns.
-    Alone(PageId),
+    Alone(Box<SettingsScreen>),
+    /// What's new in these versions of the ones this build knows.
+    WhatsNew(Vec<Version>),
+    /// What's new in the version that can be installed.
+    AllChanges,
+    /// The log of the start after which the launcher went back.
+    RollbackLog,
     /// One catalogue's editor, by the catalogue's id: the editor is a
     /// screen of its own (a `PageId` cannot carry the id).
     Catalog(String),
@@ -774,15 +784,27 @@ impl SettingsScreen {
     /// of its own.
     fn frame_page(&self, t: &Theme, screen: Rect, env: &Env, opened: bool) -> Option<Box<dyn Page>> {
         match self {
-            Self::Page(id) | Self::Alone(id) => id.frame_page(t, screen, env, opened),
-            _ => None,
+            Self::Page(id) => id.frame_page(t, screen, env, opened),
+            Self::Alone(at) => at.frame_page(t, screen, env, opened),
+            Self::WhatsNew(versions) => Some(Self::notes_page(Subject::WhatsNew(versions.clone()), env, t)),
+            Self::AllChanges => Some(Self::notes_page(Subject::AllChanges, env, t)),
+            Self::RollbackLog => Some(Self::notes_page(Subject::RollbackLog, env, t)),
+            Self::Catalog(_) | Self::CatalogPreset(_) | Self::Search { .. } => None,
         }
+    }
+
+    fn notes_page(subject: Subject, env: &Env, t: &Theme) -> Box<dyn Page> {
+        Box::new(NotesPage::new(subject, env, t))
     }
 
     /// Its kind, for the log: never a name.
     pub fn log_name(&self) -> String {
         match self {
-            Self::Page(id) | Self::Alone(id) => format!("{id:?}"),
+            Self::Page(id) => format!("{id:?}"),
+            Self::Alone(at) => at.log_name(),
+            Self::WhatsNew(_) => "WhatsNew".into(),
+            Self::AllChanges => "AllChanges".into(),
+            Self::RollbackLog => "RollbackLog".into(),
             Self::Catalog(_) => "Catalog".into(),
             Self::CatalogPreset(_) => "CatalogPreset".into(),
             Self::Search { .. } => "Search".into(),
@@ -814,7 +836,13 @@ pub fn rebuild(stack: &[SettingsScreen], t: &Theme, screen: Rect, env: &Env) -> 
         .iter()
         .map(|shown| match shown {
             SettingsScreen::Page(id) => id.open(t, screen, env),
-            SettingsScreen::Alone(id) => open_alone(&SettingsScreen::Page(*id), t, screen, env),
+            SettingsScreen::Alone(at) => open_alone(at, t, screen, env),
+            SettingsScreen::WhatsNew(_) | SettingsScreen::AllChanges | SettingsScreen::RollbackLog => {
+                match frame::SettingsFrame::new(t, screen, env.clone(), shown) {
+                    Some(frame) => Box::new(frame),
+                    None => PageId::Updates.open(t, screen, env),
+                }
+            }
             SettingsScreen::Catalog(id) => Box::new(catalogs::CatalogPage::screen(t, screen, env.clone(), id.clone())),
             SettingsScreen::CatalogPreset(id) => {
                 Box::new(catalogs::CatalogPresetScreen::new(t, screen, env.clone(), id.clone()))
