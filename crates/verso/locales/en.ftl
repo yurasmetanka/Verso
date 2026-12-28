@@ -1057,7 +1057,6 @@ refresh-every-pages =
         [one] Every page
        *[other] Every { $count } pages
     }
-refresh-swipe-flashes = Swipe full refreshes
 refresh-kw-swipe-flashes = animation, flash, ghosting, full refresh, swipe full refreshes
 refresh-kw-fast-turns = speed, quick, flip, slow, ghosting, flash
 display-page-animation = Page turn animation

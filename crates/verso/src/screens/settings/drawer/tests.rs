@@ -9,6 +9,7 @@ use crate::gfx::ColorMode;
 use crate::screens::Screen;
 use crate::store::{Hand, MAX_DRAWER_TILES};
 use crate::ui::fit::SCREENS;
+use crate::ui::theme::PAPER;
 use Tile::*;
 
 /// Seven tiles in two columns, as in the design.
@@ -171,6 +172,8 @@ fn tapping_moves_a_tile_as_dragging_does() {
     assert_eq!(run(&|s| vec![s.tile(Sleep), s.beside(Refresh, true)]), before_refresh);
     let at_end = vec![DarkMode, TapTurns, Refresh, Transfer, Exit, Settings, Wifi];
     assert_eq!(run(&|s| vec![s.tile(Wifi), s.empty()]), at_end);
+    let under = |s: &Spots| Point { y: s.layout().panel.rect().bottom() - 5, ..s.beside(Settings, false) };
+    assert_eq!(run(&|s| vec![s.tile(Wifi), under(s)]), at_end);
     assert_eq!(run(&|s| vec![s.tile(Wifi), s.block()]), SEVEN[1..]);
     assert_eq!(run(&|s| vec![s.tile(Wifi), s.tile(Sleep)]), SEVEN[1..], "a tile there counts as the block");
     assert_eq!(run(&|s| vec![s.tile(About), s.tile(Sleep), s.tile(Refresh)]), before_refresh);
@@ -260,32 +263,45 @@ fn a_tile_without_room_does_not_turn_up_later() {
     assert_eq!(order.without(Wifi).unwrap(), [&tiles[..1], &tiles[2..MAX_DRAWER_TILES]].concat());
 }
 
-/// While a tile is dragged, only places in the two blocks are refreshed, in
-/// `Fast`: also the one the line has left. When it lands nothing asks for
-/// `Fast`, so the blocks get their one clean refresh.
+/// A tile turns black when it can be dragged, not before, and then the line
+/// follows the finger. Only places in the two blocks are refreshed, in `Fast`:
+/// also the one the line has left. When the tile lands nothing asks for `Fast`,
+/// so the blocks get their one clean refresh.
 #[test]
-fn a_drag_refreshes_fast_and_a_drop_does_not() {
+fn a_drag_shows_the_tile_and_the_line_in_fast() {
     use crate::gfx::{Canvas, IconRenderer};
     let dir = tempfile::tempdir().unwrap();
     let store = store_with(&dir, &SEVEN);
     let mut b = Bench::new(&store, PageId::TopDrawer);
     let spots = Spots::new(&b, &store);
-    let hints = |b: &mut Bench| {
+    let width = b.screen.w;
+    let at = |canvas: &Canvas, p: Point| canvas.gray_data()[(p.y * width + p.x) as usize];
+    let shot = |b: &mut Bench| {
         let (mut canvas, mut text, mut icons) =
             (Canvas::new(b.screen.w as u32, b.screen.h as u32), TextRenderer::new(), IconRenderer::default());
         let mut hints = Vec::new();
         b.frame.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &b.t, &mut hints));
-        hints
+        (canvas, hints)
     };
-    hold(&mut b, spots.tile(Sleep), spots.beside(Wifi, true));
-    let dragging = hints(&mut b);
+    let sleep = spots.beside(Sleep, true);
+    b.gesture(Gesture::Down(sleep));
+    let (canvas, hints) = shot(&mut b);
+    assert!(at(&canvas, sleep) == PAPER && hints.is_empty(), "only touched");
+    b.gesture(Gesture::LongPress(sleep));
+    assert_eq!(at(&shot(&mut b).0, sleep), INK_FILL, "held");
+    b.gesture(Gesture::Move(spots.beside(Wifi, true)));
+    let (canvas, dragging) = shot(&mut b);
     assert!(dragging.iter().all(|hint| hint.mode == RefreshMode::Fast));
     let line = spots.layout().gap_at(spots.beside(Wifi, true)).unwrap().1;
     for place in [line, spots.layout().block.rect()] {
         assert!(dragging.iter().any(|hint| hint.rect.contains_rect(&place)), "{place:?}");
     }
+    assert_eq!(at(&canvas, line.center()), INK_FILL);
+    b.gesture(Gesture::Move(spots.nowhere()));
+    assert_eq!(at(&shot(&mut b).0, line.center()), BAR, "it has left");
+    b.gesture(Gesture::Move(spots.beside(Wifi, true)));
     b.gesture(Gesture::End(spots.beside(Wifi, true)));
-    assert!(hints(&mut b).is_empty());
+    assert!(shot(&mut b).1.is_empty());
 }
 
 impl DrawerPage {

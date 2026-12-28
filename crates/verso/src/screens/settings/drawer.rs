@@ -169,9 +169,12 @@ impl DrawerPage {
         let tile = held.tile();
         match self.place_at(tile, p) {
             _ if hit == Some(tile) => {}
-            // On a tile: before that one, wherever on it.
+            // On a tile: before that one, wherever on it. Under them all: last.
             Some((Place::Panel(at), _)) => {
-                let at = hit.and_then(|hit| self.order.shown().iter().position(|&k| k == hit)).unwrap_or(at);
+                let shown = self.order.shown();
+                let under = self.tiles[..shown.len()].iter().all(|(_, button)| button.rect().bottom() <= p.y);
+                let on = hit.and_then(|hit| shown.iter().position(|&k| k == hit));
+                let at = on.unwrap_or(if under { shown.len() } else { at });
                 self.put(tile, Place::Panel(at), cx);
             }
             Some((Place::Out, _)) => self.put(tile, Place::Out, cx),
@@ -268,29 +271,22 @@ impl DrawerPage {
         cx.label(&label, t.text.status, INK_SOFT, layout.block_label, HAlign::Left);
     }
 
-    /// How the touch shows on each tile: the picked or dragged one is black,
-    /// and so is the one under the finger if a tap would use it.
+    /// Only the picked or dragged tile is black. A press doesn't show, unlike on
+    /// other tiles: black says that the hold is long enough to drag.
     fn mark_tiles(&mut self) {
         let held = self.held.map(Held::tile);
-        let pressed = self.pressed.filter(|&tile| {
-            // With a tile of the panel picked, a tap on the block takes it out.
-            self.is_in_panel(tile) || held.is_none_or(|held| !self.is_in_panel(held))
-        });
         for (tile, button) in &mut self.tiles {
-            button.on = (held == Some(*tile)) != (pressed == Some(*tile));
+            button.on = held == Some(*tile);
         }
     }
 
-    /// Everything a finger changes is black and white and must be quick. The
-    /// line leaves its old place too, so a drag asks for both blocks: only
-    /// what changed in them is refreshed.
-    fn hint_touch(&self, cx: &mut DrawCx, layout: &Layout) {
+    /// What a drag changes is black and white and must be quick. The line leaves
+    /// its old place too, so it asks for both blocks: only what changed in them
+    /// is refreshed.
+    fn hint_drag(&self, cx: &mut DrawCx, layout: &Layout) {
         if let Some(Held::Dragged(..)) = self.held {
             cx.hint(layout.panel.rect(), RefreshMode::Fast);
             cx.hint(layout.block.rect(), RefreshMode::Fast);
-        }
-        for (_, button) in self.tiles.iter().filter(|(tile, _)| self.pressed == Some(*tile)) {
-            cx.hint(button.rect(), RefreshMode::Fast);
         }
     }
 }
@@ -330,13 +326,13 @@ impl Page for DrawerPage {
         if let Some(Held::Dragged(_, Some((_, line)))) = self.held {
             cx.canvas.fill_rounded_rect(line, line.w as f32 / 2.0, INK_FILL);
         }
-        self.hint_touch(cx, layout);
+        self.hint_drag(cx, layout);
     }
 
     fn fill_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        let before = (self.held, self.pressed);
+        let before = self.held;
         self.gesture(g, cx);
-        if (self.held, self.pressed) != before {
+        if self.held != before {
             cx.redraw();
         }
         Action::None
