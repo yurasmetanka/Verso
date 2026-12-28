@@ -65,12 +65,14 @@ fn a_late_answer_never_lands_on_another_page() {
     // The page stays while the next is on its way, and Back stops that.
     test.tap(test.page.grid.cell_rect(0).unwrap());
     assert_eq!((test.title(), test.count(), test.names()), ("Fiction", "Loading…", vec!["Classics"]));
+    test.until(|_| server.paths().iter().any(|path| path == "/classics"));
     test.back();
     assert_eq!((test.title(), test.count()), ("Fiction", ""));
     test.back();
     assert_eq!(test.title(), "Home");
+    assert!(!test.page.service.is_idle(), "the answer is still to come");
     gate.open();
-    std::thread::sleep(Duration::from_millis(100));
+    test.until(|test| test.page.service.is_idle());
     test.background();
     assert_eq!((test.title(), test.names()), ("Home", vec!["Fiction"]));
 }

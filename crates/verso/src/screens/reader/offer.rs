@@ -561,6 +561,7 @@ impl Reader {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -573,7 +574,7 @@ pub(super) fn fit_samples(
     };
     let now = LocalDateTime::at(3 * 86400);
     let card = Card::new(Source::Koreader(progress), 213, "1214", false, 62, (1, 4), now, l10n);
-    card.question.fit_parts("Card", t, screen, text, l10n)
+    card.question.fit_parts("Card", t, screen, side, text, l10n)
 }
 
 #[cfg(test)]

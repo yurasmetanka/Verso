@@ -303,10 +303,6 @@ impl<E: Copy + PartialEq> ActionPanel<E> {
     pub fn rect(&self) -> Rect {
         self.panel.as_ref().map(SidePanel::rect).unwrap_or_default()
     }
-    #[cfg(test)]
-    pub fn side(&self) -> Side {
-        self.side
-    }
     /// The tile that sends `event`.
     #[cfg(test)]
     pub fn tile(&self, event: E) -> Option<&Tile> {

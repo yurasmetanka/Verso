@@ -526,15 +526,16 @@ fn draw_font_name(cx: &mut DrawCx, font: &FontFace, ink: u8, rect: Rect) {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::screens::reader_menu::BarSetup;
     use crate::ui::fit::Parts;
     let typography = Typography::default();
-    let bars = BookBars::new(t, screen, Side::Right, BarSetup::sample(), l10n, Instant::now());
+    let bars = BookBars::new(t, screen, side, BarSetup::sample(), l10n, Instant::now());
     let book = BookFonts { fonts: Vec::new(), publisher: true, language: String::new(), more: true };
-    let mut panel = TextPanel::new(t, Side::Right, Around::Book(Box::new(bars)), book, Part::Size, &typography, l10n);
+    let mut panel = TextPanel::new(t, side, Around::Book(Box::new(bars)), book, Part::Size, &typography, l10n);
     let mut samples = Vec::new();
     for (part, name) in
         [(Part::Font, "Text panel, Font"), (Part::Size, "Text panel, Size"), (Part::Lines, "Text panel, Lines")]

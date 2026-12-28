@@ -367,12 +367,18 @@ pub(super) fn slider_offset(
 /// The menu's labels and lines in this language, for `screens/fit_tests.rs`.
 /// Where the tiles and arrows go is in `tests`.
 #[cfg(test)]
-pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: L10n) -> Vec<crate::ui::fit::Parts> {
+pub(super) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    side: Side,
+    text: &mut TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::Parts;
     use crate::ui::widgets::tile::stacked_style;
     let mut samples = Vec::new();
     for kind in [BookKind::Text, BookKind::Pdf] {
-        let menu = ReaderMenu::new(t, screen, Side::Right, BarSetup::sample(), kind, l10n, Instant::now());
+        let menu = ReaderMenu::new(t, screen, side, BarSetup::sample(), kind, l10n, Instant::now());
         for (event, tile) in &menu.tiles {
             let label = l10n.t(kind.tile(*event).1);
             let style = match event {

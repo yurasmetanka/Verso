@@ -1,8 +1,8 @@
 //! The widget gallery (the Phase 3 milestone): every widget, working, on three
 //! pages. Page 1 follows the design mockups; page 2 has the stepper, a
-//! settings-style list and the sheet; page 3 has the cover grid and its
-//! long-press menu. The Phase 2 engine spike opens from page 1. The redesign's
-//! shared parts follow on pages of their own (`parts`).
+//! settings-style list and the sheet; page 3 has the cover grid. The Phase 2
+//! engine spike opens from page 1. The redesign's shared parts follow on pages
+//! of their own (`parts`).
 
 mod parts;
 
@@ -16,8 +16,8 @@ use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_FILL, INK2, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::{
-    Button, ButtonKind, Grid, GridEvent, IconButton, List, ListEvent, MenuEvent, Pager, PopupMenu, Row, Segment,
-    Segmented, Sheet, SideLabel, Slider, SliderEvent, Step, Stepper, Toggle, TopBar,
+    Button, ButtonKind, Grid, GridEvent, IconButton, List, ListEvent, Pager, Row, Sheet, SideLabel, Slider,
+    SliderEvent, Step, Stepper, Toggle, TopBar,
 };
 use parts::{Parts, PartsEvent};
 use std::rc::Rc;
@@ -31,13 +31,6 @@ const ICON_BUTTONS: [(Icon, &str); 6] = [
     (Icon::Settings, "Settings"),
     (Icon::Sun, "Light"),
     (Icon::Close, "Close"),
-];
-
-const MENU_ITEMS: [(Icon, &str); 4] = [
-    (Icon::BookOpen, "Open"),
-    (Icon::Info, "Details"),
-    (Icon::Check, "Mark as finished"),
-    (Icon::Close, "Remove from Continue reading"),
 ];
 
 /// Stand-in books for the grid: title, author, cover gray (`None` = a plain
@@ -68,7 +61,6 @@ pub struct Gallery {
     disabled_btn: Button,
     icon_buttons: Vec<IconButton>,
     toggles: [Toggle; 2],
-    sort: Segmented,
     slider_label: Rect,
     slider: Slider,
     spike_row: List,
@@ -87,7 +79,6 @@ pub struct Gallery {
     parts: Parts,
 
     // Overlays
-    popup: Option<PopupMenu>,
     sheet: Option<TextSheet>,
 }
 
@@ -132,12 +123,10 @@ impl Gallery {
             .collect();
         y += t.target + t.mm(5.0);
 
-        section(0, &mut y, "Toggle · Segmented");
+        section(0, &mut y, "Toggle");
         let mut toggles = [Toggle::new(true), Toggle::new(false)];
         toggles[0].place(m + t.mm(9.0), y + t.button_h / 2, t);
         toggles[1].place(m + t.mm(21.0), y + t.button_h / 2, t);
-        let mut sort = Segmented::texts(&["Recent", "Title", "Author"], 0);
-        sort.place(Rect::new(m + t.mm(28.0), y, w - 2 * m - t.mm(28.0), t.button_h));
         y += t.button_h + t.mm(6.0);
 
         let slider_label = Rect::new(m, y, w - 2 * m, t.mm(4.0));
@@ -181,7 +170,7 @@ impl Gallery {
 
         // ---- Page 3 ----
         let mut y = top;
-        section(2, &mut y, "Grid · long-press for a menu");
+        section(2, &mut y, "Grid");
         let mut grid = Grid::new(BOOKS.len(), 4, 2);
         // Cells are a 2:3 cover plus two lines of text under it.
         let (gap_x, gap_y) = (t.mm(3.5), t.mm(4.0));
@@ -201,7 +190,6 @@ impl Gallery {
             disabled_btn,
             icon_buttons,
             toggles,
-            sort,
             slider_label,
             slider,
             spike_row,
@@ -212,7 +200,6 @@ impl Gallery {
             sheet_btn,
             grid,
             parts: Parts::new(t, screen),
-            popup: None,
             sheet: None,
         }
     }
@@ -226,11 +213,6 @@ impl Gallery {
         self.page().checked_sub(PAGES)
     }
 
-    fn open_menu(&mut self, anchor: Point, t: &Theme) {
-        let items = MENU_ITEMS.iter().map(|(icon, label)| (Some(*icon), (*label).to_owned())).collect();
-        self.popup = Some(PopupMenu::open(items, anchor, self.screen, t));
-    }
-
     fn page1_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
         if self.continue_btn.on_gesture(g) {
             cx.toast("Position saved", Some(Icon::Check));
@@ -239,8 +221,7 @@ impl Gallery {
             cx.toast("Details", None);
         }
         if self.menu_btn.on_gesture(g) {
-            let r = self.menu_btn.rect();
-            self.open_menu(Point::new(r.center().x, r.bottom()), cx.theme);
+            cx.toast("Menu", Some(Icon::Menu));
         }
         self.disabled_btn.on_gesture(g);
         for (b, (_, name)) in self.icon_buttons.iter_mut().zip(ICON_BUTTONS) {
@@ -250,9 +231,6 @@ impl Gallery {
         }
         for toggle in &mut self.toggles {
             toggle.on_gesture(g);
-        }
-        if let Some(i) = self.sort.on_gesture(g) {
-            log::debug!("sort by segment {i}");
         }
         if let Some(SliderEvent::Released(v)) = self.slider.on_gesture(g) {
             log::debug!("slider released at {v}");
@@ -285,11 +263,7 @@ impl Gallery {
     fn page3_gesture(&mut self, g: &Gesture, cx: &mut EventCx) {
         match self.grid.on_gesture(g) {
             Some(GridEvent::Tapped(i)) => cx.toast(format!("Open {}", BOOKS[i].0), Some(Icon::BookOpen)),
-            Some(GridEvent::LongPressed(i)) => {
-                if let Some(r) = self.grid.cell_rect(i) {
-                    self.open_menu(r.center(), cx.theme);
-                }
-            }
+            Some(GridEvent::LongPressed(i)) => cx.toast(format!("Hold {}", BOOKS[i].0), None),
             Some(GridEvent::HeadingHeld(_)) | None => {}
         }
     }
@@ -367,7 +341,6 @@ impl Screen for Gallery {
                 for toggle in &self.toggles {
                     toggle.draw(cx);
                 }
-                self.sort.draw(cx);
                 cx.section_label(&format!("Slider · {}", self.slider.value), self.slider_label);
                 self.slider.draw(cx);
                 self.spike_row.draw(cx);
@@ -384,13 +357,10 @@ impl Screen for Gallery {
         if let Some(sheet) = &self.sheet {
             sheet.draw(cx);
         }
-        if let Some(popup) = &self.popup {
-            popup.draw(cx);
-        }
     }
 
     fn on_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) -> Action {
-        if self.sheet.is_none() && self.popup.is_none() && self.pager.on_key(key).is_some() {
+        if self.sheet.is_none() && self.pager.on_key(key).is_some() {
             cx.redraw();
         }
         Action::None
@@ -428,29 +398,19 @@ impl Screen for Gallery {
 }
 
 impl Gallery {
-    /// What shows pressed or picked: the open sheet or menu, the back
-    /// arrow, the pager, each page's controls and the grid's held cell.
+    /// What shows pressed or picked: the open sheet, the back arrow, the
+    /// pager, each page's controls and the grid's held cell.
     #[allow(clippy::type_complexity)]
     fn visual_state(
         &self,
     ) -> (
-        (
-            Option<(bool, bool, Option<crate::ui::widgets::Step>, i32, usize, usize, bool)>,
-            Option<(Option<usize>, Option<usize>)>,
-            bool,
-            (usize, usize, bool, bool),
-        ),
-        ([bool; 4], Vec<bool>, [bool; 2], usize, (u32, bool), (usize, Option<usize>, bool)),
+        (Option<(bool, bool, Option<crate::ui::widgets::Step>, i32, bool)>, bool, (usize, usize, bool, bool)),
+        ([bool; 4], Vec<bool>, [bool; 2], (u32, bool), (usize, Option<usize>, bool)),
         (Option<crate::ui::widgets::Step>, i32, (usize, Option<usize>, bool), bool, bool, Option<usize>, usize),
         Vec<i32>,
     ) {
         (
-            (
-                self.sheet.as_ref().map(|s| s.visual_state()),
-                self.popup.as_ref().map(|p| p.visual_state()),
-                self.top_bar.is_pressed(),
-                self.pager.visual_state(),
-            ),
+            (self.sheet.as_ref().map(|s| s.visual_state()), self.top_bar.is_pressed(), self.pager.visual_state()),
             (
                 [
                     self.continue_btn.is_pressed(),
@@ -460,7 +420,6 @@ impl Gallery {
                 ],
                 self.icon_buttons.iter().map(|b| b.is_pressed()).collect(),
                 [self.toggles[0].on, self.toggles[1].on],
-                self.sort.visual_state(),
                 self.slider.visual_state(),
                 self.spike_row.visual_state(),
             ),
@@ -481,17 +440,6 @@ impl Gallery {
         if let Some(sheet) = &mut self.sheet {
             if sheet.on_gesture(&g, cx) {
                 self.sheet = None;
-            }
-            return Action::None;
-        }
-        if let Some(popup) = &mut self.popup {
-            match popup.on_gesture(&g, cx.theme) {
-                Some(MenuEvent::Chosen(i)) => {
-                    cx.toast(MENU_ITEMS[i].1, Some(MENU_ITEMS[i].0));
-                    self.popup = None;
-                }
-                Some(MenuEvent::Dismissed) => self.popup = None,
-                Some(MenuEvent::Switched(_)) | None => {}
             }
             return Action::None;
         }
@@ -532,18 +480,16 @@ struct TextSheet {
     font_press: Press,
     size: Stepper,
     size_pt: i32,
-    spacing: Segmented,
-    margins: Segmented,
     justify: Toggle,
 }
 
 impl TextSheet {
     fn new(t: &Theme, screen: Rect) -> Self {
-        let sheet = Sheet::open("Text", t.mm(76.0), screen, t);
+        let sheet = Sheet::open("Text", t.mm(53.0), screen, t);
         let m = t.margin;
         let row_h = t.mm(11.5);
         let top = sheet.rect().y + t.mm(13.0);
-        let names = ["Font", "Size", "Spacing", "Margins", "Justify"];
+        let names = ["Font", "Size", "Justify"];
         let rows: Vec<(Rect, &str)> = names
             .iter()
             .enumerate()
@@ -561,32 +507,14 @@ impl TextSheet {
             format!("{size_pt} pt"),
         );
         size.place(control(1), t.mm(16.0));
-        let mut spacing = Segmented::new(
-            vec![Segment::Glyph(spacing_tight), Segment::Glyph(spacing_normal), Segment::Glyph(spacing_loose)],
-            1,
-        );
-        spacing.place(control(2));
-        let mut margins = Segmented::new(
-            vec![Segment::Glyph(margins_narrow), Segment::Glyph(margins_normal), Segment::Glyph(margins_wide)],
-            1,
-        );
-        margins.place(control(3));
         let mut justify = Toggle::new(true);
-        justify.place(screen.w - m, rows[4].0.center().y, t);
-        Self { font: control(0), sheet, rows, font_press: Press::default(), size, size_pt, spacing, margins, justify }
+        justify.place(screen.w - m, rows[2].0.center().y, t);
+        Self { font: control(0), sheet, rows, font_press: Press::default(), size, size_pt, justify }
     }
 
     /// What shows pressed or picked in the sheet.
-    fn visual_state(&self) -> (bool, bool, Option<crate::ui::widgets::Step>, i32, usize, usize, bool) {
-        (
-            self.sheet.is_pressed(),
-            self.font_press.is_down(),
-            self.size.pressed(),
-            self.size_pt,
-            self.spacing.visual_state(),
-            self.margins.visual_state(),
-            self.justify.on,
-        )
+    fn visual_state(&self) -> (bool, bool, Option<crate::ui::widgets::Step>, i32, bool) {
+        (self.sheet.is_pressed(), self.font_press.is_down(), self.size.pressed(), self.size_pt, self.justify.on)
     }
 
     /// True when the sheet should close.
@@ -600,8 +528,6 @@ impl TextSheet {
         if let Some(step) = self.size.on_gesture(g) {
             self.step(step);
         }
-        self.spacing.on_gesture(g);
-        self.margins.on_gesture(g);
         self.justify.on_gesture(g);
         false
     }
@@ -646,53 +572,6 @@ impl TextSheet {
         let chevron = inner.split_right(t.icon_small).0;
         cx.icon(Icon::ChevronRight, chevron, t.icon_small, fg2);
         self.size.draw(cx);
-        self.spacing.draw(cx);
-        self.margins.draw(cx);
         self.justify.draw(cx);
     }
-}
-
-/// Three lines, `gap` apart: the line spacing choices.
-fn spacing_glyph(cx: &mut DrawCx, seg: Rect, gray: u8, gap_mm: f32) {
-    let (w, gap) = (cx.theme.mm(5.0), cx.theme.mm(gap_mm));
-    let c = seg.center();
-    for k in -1..=1 {
-        cx.canvas.fill_rounded_rect(Rect::new(c.x - w / 2, c.y + k * gap - 2, w, 4), 2.0, gray);
-    }
-}
-
-fn spacing_tight(cx: &mut DrawCx, seg: Rect, gray: u8) {
-    spacing_glyph(cx, seg, gray, 1.1);
-}
-
-fn spacing_normal(cx: &mut DrawCx, seg: Rect, gray: u8) {
-    spacing_glyph(cx, seg, gray, 1.5);
-}
-
-fn spacing_loose(cx: &mut DrawCx, seg: Rect, gray: u8) {
-    spacing_glyph(cx, seg, gray, 1.9);
-}
-
-/// A page outline with text lines inset by `inset`: the margin choices.
-fn margins_glyph(cx: &mut DrawCx, seg: Rect, gray: u8, inset_mm: f32) {
-    let t = cx.theme;
-    let page = seg.center_box(t.mm(5.0), t.mm(6.0));
-    cx.canvas.stroke_rounded_rect(page, 4.0, 3.0, gray);
-    let inset = t.mm(inset_mm);
-    for k in 0..4 {
-        let y = page.y + t.mm(1.3) + k * t.mm(1.1);
-        cx.fill(Rect::new(page.x + inset, y, page.w - 2 * inset, 3), gray);
-    }
-}
-
-fn margins_narrow(cx: &mut DrawCx, seg: Rect, gray: u8) {
-    margins_glyph(cx, seg, gray, 0.6);
-}
-
-fn margins_normal(cx: &mut DrawCx, seg: Rect, gray: u8) {
-    margins_glyph(cx, seg, gray, 1.1);
-}
-
-fn margins_wide(cx: &mut DrawCx, seg: Rect, gray: u8) {
-    margins_glyph(cx, seg, gray, 1.6);
 }

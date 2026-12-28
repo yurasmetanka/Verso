@@ -31,7 +31,8 @@ while keeping `verso`, `crengine-sys`, `tiny-skia`, `image`, codec crates and
 
 ```
 ┌────────────────────────────────────────────────────────────────────┐
-│ Screens: Books (Home + Library + Reader) · Settings · Transfer     │
+│ Screens: Books (Home + Library + Reader) · Stats · Catalog ·       │
+│          Settings (Wi-Fi transfer is one of its pages)             │
 ├────────────────────────────────────────────────────────────────────┤
 │ App: screen stack, overlays, frame diffing, sleep/wake, rotation   │
 ├────────────────────────────────────────────────────────────────────┤

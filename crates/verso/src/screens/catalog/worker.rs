@@ -242,6 +242,12 @@ impl Service {
         Arc::new(Self { keeper, link, wait, auth, address, color, queue: Mutex::default() })
     }
 
+    /// Every fetch has ended, those nobody waits for any more too.
+    #[cfg(test)]
+    pub(super) fn is_idle(&self) -> bool {
+        self.queue.lock_unpoisoned().threads == 0
+    }
+
     /// Holds Wi-Fi in Automatic mode while the catalogue page is open:
     /// `None` in manual mode, where the reader's switch stands.
     pub(super) fn hold_wifi(&self) -> Option<Hold> {

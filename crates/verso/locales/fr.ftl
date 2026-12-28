@@ -616,7 +616,6 @@ rollback-wont-offer-again = La version { $version } ne sera plus proposée.
 
 ## Settings: Top-Level, Pages & Shared
 
-settings-title = Paramètres
 settings-search-placeholder = Rechercher dans les paramètres
 settings-no-match = Aucun paramètre ne correspond
 settings-save-failed = Impossible d’enregistrer { $what }
@@ -832,8 +831,6 @@ catalog-kw-address = url opds, adresse du serveur
 catalog-kw-login = nom d’utilisateur, mot de passe
 catalog-kw-test = vérifier la connexion
 catalog-kw-remove = supprimer le catalogue
-catalog-kw-folder = dossier de téléchargement
-catalog-kw-folder-default = dossier automatique
 settings-what-catalog-folder = le dossier des livres téléchargés
 catalog-loading = Chargement…
 catalog-truncated = Affichage des { $limit } premières entrées ; la liste se poursuit sur le serveur

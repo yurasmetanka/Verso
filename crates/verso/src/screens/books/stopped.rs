@@ -103,6 +103,7 @@ impl Books {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -117,7 +118,7 @@ pub(super) fn fit_samples(
         also: Vec::new(),
         why: "No space left on device (os error 28)".into(),
     };
-    let mut parts = astray.panel(l10n).fit_parts("Stopped", t, screen, text, l10n);
+    let mut parts = astray.panel(l10n).fit_parts("Stopped", t, screen, side, text, l10n);
     for (work, count) in works.into_iter().flat_map(|work| [1, 2, 3].map(|count| (work, count))) {
         let stopped = Stopped {
             work,
@@ -128,7 +129,7 @@ pub(super) fn fit_samples(
             also: vec![l10n.count("stopped-skipped", 12)],
             why: "No space left on device (os error 28)".into(),
         };
-        parts.extend(stopped.panel(l10n).fit_parts("Stopped", t, screen, text, l10n));
+        parts.extend(stopped.panel(l10n).fit_parts("Stopped", t, screen, side, text, l10n));
     }
     parts
 }

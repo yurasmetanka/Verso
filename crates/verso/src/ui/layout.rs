@@ -166,6 +166,7 @@ impl Paging {
     }
 
     /// The page that shows item `index`.
+    #[cfg(test)]
     pub fn page_of(&self, index: usize) -> usize {
         (index / self.per_page).min(self.pages() - 1)
     }

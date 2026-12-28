@@ -30,6 +30,7 @@ impl Toggle {
         self.hit = self.rect.at_least(theme.target, theme.target);
     }
 
+    #[cfg(test)]
     pub fn rect(&self) -> Rect {
         self.rect
     }

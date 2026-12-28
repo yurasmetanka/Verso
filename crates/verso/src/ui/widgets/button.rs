@@ -92,14 +92,6 @@ impl Button {
         self.rect
     }
 
-    /// A text button's label area and the width its label takes there,
-    /// shrunk as `draw` does, for `screens/fit_tests.rs`.
-    #[cfg(test)]
-    pub fn label_fit(&self, text: &mut TextRenderer, t: &Theme) -> (Rect, i32) {
-        let (style, pad) = fit_label(text, &self.label, t.button, self.rect.w, t);
-        (self.rect.inset_xy(pad, 0), text.width(&self.label, style).ceil() as i32)
-    }
-
     pub fn is_pressed(&self) -> bool {
         self.press.is_down()
     }
@@ -112,23 +104,6 @@ impl Button {
             return false;
         }
         matches!(self.press.on_gesture(g, self.hit), Some(PressEvent::Tap | PressEvent::LongPressEnd))
-    }
-
-    /// `on_gesture` for a button with a second action on a long-press:
-    /// `LongPress` as soon as the finger has been held still (the press
-    /// ends there, so lifting it does nothing more), `Tap` for a tap.
-    pub fn on_gesture_or_hold(&mut self, g: &Gesture) -> Option<PressEvent> {
-        if !self.enabled {
-            self.press = Press::default();
-            return None;
-        }
-        match self.press.on_gesture(g, self.hit)? {
-            PressEvent::LongPress => {
-                self.press = Press::default();
-                Some(PressEvent::LongPress)
-            }
-            _ => Some(PressEvent::Tap),
-        }
     }
 
     pub fn draw(&self, cx: &mut DrawCx) {
@@ -206,11 +181,6 @@ impl IconButton {
             rect: Rect::default(),
             press: Press::default(),
         }
-    }
-
-    /// `rect` is the touch target; the icon is centred in it.
-    pub fn place(&mut self, rect: Rect) {
-        self.rect = rect;
     }
 
     pub fn is_pressed(&self) -> bool {

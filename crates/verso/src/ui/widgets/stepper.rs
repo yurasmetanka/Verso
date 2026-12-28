@@ -64,6 +64,7 @@ impl Stepper {
         self.side_w = side_w;
     }
 
+    #[cfg(test)]
     pub fn rect(&self) -> Rect {
         self.rect
     }

@@ -506,12 +506,74 @@ fn a_gray_button_takes_taps_only_where_it_is_drawn() {
     assert!(matches!(b.press("add"), Action::Push(_)));
 }
 
-/// The settings that rows of the five pages and their panels change. A setting
-/// that a row no longer reaches is missing from what they changed.
+/// The names of everything `settings.json` can hold, also what is left out of
+/// it while it isn't set.
+fn setting_names() -> &'static [&'static str] {
+    use serde::de::{Deserialize, Deserializer, Visitor, value::Error};
+    struct Names<'a>(&'a mut &'static [&'static str]);
+    impl<'de> Deserializer<'de> for Names<'_> {
+        type Error = Error;
+        fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Error> {
+            Err(serde::de::Error::custom("only the names"))
+        }
+        fn deserialize_struct<V: Visitor<'de>>(
+            self,
+            _: &'static str,
+            names: &'static [&'static str],
+            visitor: V,
+        ) -> Result<V::Value, Error> {
+            *self.0 = names;
+            self.deserialize_any(visitor)
+        }
+        serde::forward_to_deserialize_any! {
+            bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf option unit
+            unit_struct newtype_struct seq tuple tuple_struct map enum identifier ignored_any
+        }
+    }
+    let mut names: &[&str] = &[];
+    Settings::deserialize(Names(&mut names)).unwrap_err();
+    names
+}
+
+/// The names of the settings that `store` has saved since `before`.
+fn changed_since(before: &serde_json::Value, store: &Store) -> Vec<String> {
+    let after = serde_json::to_value(store.settings()).unwrap();
+    let new = after.as_object().unwrap().iter().filter(|(key, value)| before.get(key.as_str()) != Some(value));
+    new.map(|(key, _)| key.clone()).collect()
+}
+
+/// Taps all over `area`, down and back up, until a tap saves a setting: what
+/// it saved. Up as well, since a quick settings tile that a tap picks goes
+/// before the next one tapped, which on the way down is where it is.
+fn tap_until_saved(store: &Store, t: &Theme, area: Rect, mut touch: impl FnMut(Gesture, &mut EventCx)) -> Vec<String> {
+    let before = serde_json::to_value(store.settings()).unwrap();
+    let step = t.target as usize / 2;
+    let down = (area.y..area.bottom())
+        .step_by(step)
+        .flat_map(|y| (area.x..area.right()).step_by(step).map(move |x| crate::geom::Point::new(x, y)));
+    let spots: Vec<_> = down.collect();
+    for &at in spots.iter().chain(spots.iter().rev()) {
+        with_cx(t, area, &mut false, |cx| {
+            touch(Gesture::Down(at), cx);
+            touch(Gesture::Tap(at), cx);
+        });
+        let changed = changed_since(&before, store);
+        if !changed.is_empty() {
+            return changed;
+        }
+    }
+    Vec::new()
+}
+
+/// The settings that the rows of the five pages and their panels change, and
+/// the pages without rows. A setting they no longer reach is missing from what
+/// they changed, and a new one from both lists.
 #[test]
 fn every_setting_can_still_be_changed() {
     let dir = tempfile::tempdir().unwrap();
     let fonts = vec![crate::document::FontFace { name: "Bookerly".into(), file: Some("/fonts/Bookerly.ttf".into()) }];
+    let folders = ["Books", "More"].map(|name| dir.path().join(name));
+    folders.iter().for_each(|folder| std::fs::create_dir(folder).unwrap());
     let store = store(&dir)
         .with_page_buttons(true)
         .with_frame_tap(true)
@@ -522,13 +584,16 @@ fn every_setting_can_still_be_changed() {
     let colour = store.clone().with_color(ColorMode::Color32);
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
     let saved = |store: &Store| serde_json::to_value(store.settings()).unwrap();
+    store.update_settings(|s| s.library_folders = Some(folders.into())).unwrap();
     let mut changed = std::collections::BTreeSet::new();
     let mut walk = |store: &Store, goal_kind| {
         let env = env(store);
         // Off, the server's panel has only its servers to choose.
         store.update_settings(|s| s.progress_sync.on = true).unwrap();
         for id in PageId::ALL {
-            let Some(mut page) = id.frame_page(&t, screen, &env, false) else { continue };
+            // Closed, Folders lists none.
+            let opened = id == PageId::LibraryFolders;
+            let Some(mut page) = id.frame_page(&t, screen, &env, opened) else { continue };
             if id == PageId::Home {
                 with_cx(&t, screen, &mut false, |cx| {
                     page.on_row("daily_goal", RowEvent::Tap, cx);
@@ -552,13 +617,9 @@ fn every_setting_can_still_be_changed() {
                     with_cx(&t, screen, &mut false, |cx| {
                         page.on_row(row.id, event, cx);
                     });
-                    let after = saved(store);
-                    for (key, value) in after.as_object().unwrap() {
-                        if before.get(key) != Some(value) {
-                            changed.insert(key.clone());
-                            any = true;
-                        }
-                    }
+                    let new = changed_since(&before, store);
+                    any |= !new.is_empty();
+                    changed.extend(new);
                 }
                 assert!(any, "{id:?}'s row {} changes nothing", row.id);
             }
@@ -574,18 +635,73 @@ fn every_setting_can_still_be_changed() {
     std::fs::create_dir_all(&kepub).unwrap();
     let _kobo = crate::platform::storage::override_store_books(&kepub);
     walk(&store, 1);
-    let expected = "amazon_books amazon_progress auto_rotate bookmark_corner confirm_exit daily_goal_kind \
+    // The pages that draw their own controls, and those outside the frame.
+    let worker = crate::library::worker::Worker::stub();
+    store.install_library_worker(&worker);
+    let picture = crate::library::sleep::Ready { name: "a.png".into(), path: PathBuf::new(), thumb: PathBuf::new() };
+    worker.set_sleep_pictures(crate::library::sleep::Pictures { ready: vec![picture], ..Default::default() });
+    let env = env(&store);
+    for id in PageId::ALL {
+        let new = if let Some(mut page) = id.frame_page(&t, screen, &env, false) {
+            if page.fill().is_none() {
+                continue;
+            }
+            page.place_fill(screen, screen, &t);
+            tap_until_saved(&store, &t, screen, |g, cx| {
+                page.fill_gesture(&g, cx);
+            })
+        } else {
+            let mut page = id.open(&t, screen, &env);
+            draw(page.as_mut(), &t, screen);
+            tap_until_saved(&store, &t, screen, |g, cx| {
+                page.on_gesture(g, cx);
+            })
+        };
+        assert!(!new.is_empty(), "nothing on {id:?} changes a setting");
+        changed.extend(new);
+    }
+    let expected = "amazon_books amazon_progress auto_rotate bookmark_corner calibre catalog_folder check_updates \
+         confirm_exit daily_goal_kind \
          daily_reading_goal_mins daily_reading_goal_pages dark_chapter_flash dark_full_updates dark_mode \
-         dark_page_flash dark_pictures deep_blacks double_tap_turn fast_page_turns folder_preview font_hinting \
+         dark_page_flash dark_pictures deep_blacks dictionary_size_pt double_tap_turn drawer_tiles fast_page_turns folder_preview font_hinting \
          format_tags hand hanging_punctuation hide_notes highlight home_reading_stats home_recent_books \
-         keyboard_layouts koreader_progress language library_progress_by_length library_progress_style orientation \
-         page_animation page_chars page_flash page_numbers prelayout progress_sync reading_mark rtl_page_turns screen_flash \
+         keyboard_layouts koreader_progress language library_folders library_progress_by_length library_progress_style orientation \
+         page_animation page_chars page_flash page_layout page_numbers prelayout progress_sync reading_mark rtl_page_turns screen_flash \
          series_badges show_store_books skip_hidden sleep_background sleep_cover_background sleep_cover_fit \
-         sleep_fit sleep_line sleep_line_progress sleep_line_texts sleep_order sleep_show stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
-         tap_turns tap_zones text_files text_files_min_kb text_shaping ui_font wifi_auto";
+         sleep_fit sleep_line sleep_line_progress sleep_line_texts sleep_order sleep_picture sleep_show stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
+         tap_turns tap_zones text_files text_files_min_kb text_shaping transfer_code translate_provider typography ui_font wifi_auto";
     let changed: Vec<_> = changed.iter().map(String::as_str).collect();
     let missing: Vec<_> = expected.split_whitespace().filter(|key| !changed.contains(key)).collect();
     assert_eq!(missing, Vec::<&str>::new(), "changed: {changed:?}");
+    let elsewhere = [
+        // Quick settings and the light beside a page.
+        "auto_brightness",
+        "light",
+        // A lookup.
+        "lookup_tall",
+        "translate_language",
+        // Library's own panels.
+        "library_sort",
+        "library_view",
+        // Typed in Translate (`tests/typing.rs`).
+        "deepl_api_key",
+        // Five taps on the version in Updates.
+        "developer",
+        // Only in the file itself.
+        "hostname",
+        // What Verso notes for itself.
+        "exit_tile_offered",
+        "setup_done",
+        "untested_seen",
+        // Read from old files, never written.
+        "footer",
+        "library_folder",
+    ];
+    let listed = |name: &&str| expected.split_whitespace().chain(elsewhere).any(|known| known == *name);
+    let unlisted: Vec<_> = setting_names().iter().copied().filter(|name| !listed(name)).collect();
+    assert_eq!(unlisted, Vec::<&str>::new(), "a new setting: say above where the reader changes it");
+    let both: Vec<_> = elsewhere.into_iter().filter(|name| changed.contains(name)).collect();
+    assert_eq!(both, Vec::<&str>::new(), "a page changes them after all");
 }
 
 /// The five pages, Advanced and every panel, in every language, with Inter and

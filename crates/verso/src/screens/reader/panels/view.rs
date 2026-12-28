@@ -198,13 +198,14 @@ impl ViewPanel {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::screens::reader_menu::BarSetup;
     use crate::ui::fit::Parts;
-    let bars = BookBars::new(t, screen, Side::Right, BarSetup::sample(), l10n, Instant::now());
-    let panel = ViewPanel::new(t, Side::Right, bars, &PdfView::default(), true, true, l10n);
+    let bars = BookBars::new(t, screen, side, BarSetup::sample(), l10n, Instant::now());
+    let panel = ViewPanel::new(t, side, bars, &PdfView::default(), true, true, l10n);
     let mut samples = super::fit_parts("View panel", panel.rect(), &panel.controls, t, text);
     let (needed, room) = panel.contrast.name_fit(t, text);
     samples.push(Parts::new("View panel", panel.rect(), []).title(Rect { w: room, ..panel.contrast.rect() }, needed));

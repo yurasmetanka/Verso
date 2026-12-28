@@ -48,6 +48,7 @@ impl RotationPicker {
         self.rect = Rect::new(at.x, at.y, w, h);
     }
 
+    #[cfg(test)]
     pub fn rect(&self) -> Rect {
         self.rect
     }
