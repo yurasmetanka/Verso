@@ -20,7 +20,7 @@ pub struct Preset {
 }
 
 pub const PRESETS: [Preset; 8] = [
-    Preset { key: "calibre", name: "Calibre", pattern: "http://", placeholder: "http://<computer>:8080/opds" },
+    Preset { key: "calibre", name: "calibre", pattern: "http://", placeholder: "http://<computer>:8080/opds" },
     Preset { key: "calibre-web", name: "calibre-web", pattern: "http://", placeholder: "http://<server>/opds" },
     Preset { key: "cops", name: "COPS", pattern: "http://", placeholder: "http://<server>/feed.php" },
     Preset { key: "kavita", name: "Kavita", pattern: "", placeholder: "http://<server>/api/opds/<key>" },

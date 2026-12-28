@@ -127,8 +127,27 @@ opens on **Home**:
 - **No books yet:** Home offers **Send books over Wi-Fi** and **Choose
   folders**, and your catalogues if you have added any. While Verso is still
   looking through your folders, Home says so.
-- **Notices:** the last row tells you when an update is available, or when
-  Verso saved a crash report after an unexpected exit. Tap it for more.
+- **News from Verso:** when Verso has something to tell you, it shows a row in
+  place of the last book. Tap the row for more. If there is more than one piece
+  of news, the next one shows when you're done with the first.
+
+Verso never opens a message over your book or over Home when it starts. If it
+starts in a book, you see the news the next time you're on Home. These are the
+things it tells you:
+
+- **Verso closed by itself:** Verso crashed and saved a report. The panel says
+  where the report is. **Wi-Fi transfer** opens the page to copy it to your
+  computer.
+- **Back to an older version:** the new version didn't start, or you asked to go
+  back. The panel says why. **Details** shows what the new version wrote before
+  it stopped.
+- **Verso is now** a newer version: the row opens **What's new**.
+- **Not tested on this Kindle yet:** nobody has tried Verso on your Kindle model.
+  The panel says what to do if something looks wrong.
+- **An update is ready:** the row opens the page **Updates**.
+
+**OK** in a panel ends that piece of news. A tap beside the panel closes it and
+keeps the row.
 
 In **Settings → Library → Home** you can turn **Recent books** off, to see only
 the current book. Pinning isn't offered then.
@@ -248,11 +267,13 @@ books.
 
 **Settings → Library → Folders** lists these folders, along with any
 other folders where books were found. Each shows its number of books and a
-switch. Switching a folder off hides its books without deleting any files or
-reading progress. When a switched-on folder holds other listed folders, as the
-whole Kindle storage does, they show as on too. Switching one of them off
-switches the wider folder off and keeps the others on. To add another folder,
-tap **Add folder** and open the folder you want. You can also open a folder
+switch. When two folders have the same name, each also shows where it is.
+**Not found** means that the folder isn't there any more. Switching a folder off
+hides its books without deleting any files or reading progress. When a
+switched-on folder holds other listed folders, as the whole Kindle storage does,
+they show as on too. Switching one of them off switches the wider folder off and
+keeps the others on. To add another folder,
+tap **Add a folder** and open the folder you want. You can also open a folder
 inside one of your library folders and tap **Use this folder instead**. The
 library then shows only that folder's books. This is how you narrow a library
 that was set to the whole Kindle storage. Books sitting loose at the top of the
@@ -546,27 +567,36 @@ do:
 
 Moving keeps your place in each book, and its `.sdr` folder goes along.
 
+If a book can't be moved, Verso stops there and tells you which book it was, how
+many were moved, and what stayed where it was. It does the same when it can't
+mark several books as finished. When it can't delete one of several books, it
+still deletes the others, and then tells you what is left.
+
 ### Catalogs
 
 You can browse an OPDS 1 or OPDS 2 catalogue over Wi-Fi and download books
 straight to your library. For example, you can use Calibre's content server
 on a computer connected to the same network.
 
-Open **Settings → Library → Catalogs → Add catalogue**. Choose a **Preset**
-to fill in all or part of the address. For Calibre, enter the computer's
-address and the server's port followed by `/opds`, for example
+Open **Settings → Library → Catalogs** and tap **Add a catalog**. First choose
+its **Kind**, which fills in all or part of the address. For calibre, enter the
+computer's address and the server's port followed by `/opds`, for example
 `http://192.168.1.20:8080/opds`. If you leave out `/opds`, Verso adds it.
 Keep Calibre's server running while you browse and download. For a
-server without a preset, choose **Other** and enter its full OPDS address.
+server that isn't in the list, choose **Other** and enter its full OPDS address.
 
-Give the catalogue a name and enter a username and password if the server
-requires them. Each field saves when you finish editing it. Tap **Test
-connection** to check the address and login. You can also paste these
+Give the catalogue a **Name**, and if the server requires a login, tap **Name and
+password**. It asks for the user name first and then for the password. Each one
+saves when you finish typing it. **Test the connection** checks the address and
+the login without downloading anything, and shows **Works** or what went wrong.
+**Remove** asks first. To change a catalogue later, tap it in the list. You can
+also paste these
 details into **Catalogs** on the **Settings** tab of the Wi-Fi transfer
 web app. Leave the password blank there to keep the saved password.
 
 Verso stores catalogue passwords in plain text on the Kindle. Use HTTPS
-when the server offers it. Only enter credentials over HTTP or in the
+when the server offers it. A catalogue with a login and without HTTPS says that
+others on the network can read your password. Only enter credentials over HTTP or in the
 Wi-Fi transfer web app on a network you trust.
 
 Open Library's [browse panel](#browse-panel) and tap **Catalogs**. If you have
@@ -604,8 +634,8 @@ Markdown download that turns out to be a web page, such as the server's login
 page, is refused. Once the book is in your library, its page has **Open**.
 
 By default, Verso saves downloads in the library folder with the most
-books. To change that, open **Settings → Library → Catalogs → Save books
-to**. If the chosen folder becomes unavailable, Verso uses the default.
+books. To change that, tap **Save books to** in **Settings → Library →
+Catalogs**. If the chosen folder becomes unavailable, Verso uses the default.
 Removing a catalogue leaves its downloaded books in your library.
 
 ---
@@ -929,13 +959,13 @@ it. These tiles have settings to open:
 | Rotate | **Screen → Rotation** |
 | Refresh, Swipe flash | **Screen → Clear the page** |
 | Deep black | **Screen** |
-| Sleep | **Screen → Sleep screen** |
+| Sleep | **Screen → Show**, under *When it sleeps* |
 | Tap turns | **Reading → By tap** |
 | Animation, Swap keys | **Reading** |
 | Sync | **Sync** |
 
 The settings open over the screen you are on, so **Close** or **Back** returns
-you to it. From **Advanced**, tap **Back** and then **Close**. You can lift your
+you to it. You can lift your
 finger anywhere, and nothing in Settings changes. The other tiles do nothing when
 held.
 
@@ -965,9 +995,9 @@ it stays out.
 **Screenshot** isn't in the drawer on a new install: add it as described above.
 Tapping it closes the Top Drawer and shows "Screenshot in 5 seconds". Tap that
 message to cancel. The five seconds give you time to open what you want in the
-picture, such as a dictionary card, a menu or the Top Drawer itself. The picture shows the screen as it is when the time is up,
-without the countdown or other messages. Verso saves it as a PNG named by the
-date and time, such as `2026-12-08 14-03-21.png`, in the
+picture, such as a lookup, a menu or the Top Drawer itself. The picture shows the
+screen as it is when the time is up, without the countdown or other messages.
+Verso saves it as a PNG named by the date and time, such as `2026-12-08 14-03-21.png`, in the
 `verso/data/screenshots` folder. You can copy it over USB, or from the
 **Screenshots** tab of Wi-Fi transfer. Sleep cancels the countdown.
 
@@ -1101,19 +1131,31 @@ a remote may disconnect for a moment when Wi-Fi turns off.
     covers no text. Tap its middle or swipe up on it to make it large again. If
     you turned the page's bottom bar off, only the short line stays, at the edge
     of the screen. The bar opens small when it would cover the match.
-- **Footnotes and links:** tapping a footnote marker opens the note in a
-  **Note** sheet, with pages if it's long. The note's text is in your reading
-  font. With **Publisher font** it is in Literata. It is a little smaller than
-  the book's text, from 9 to 14 pt. **Go to note** shows the full
-  passage in the book. Other links inside the book jump straight to their target, and
-  the way back brings you back.
+- **Footnotes and links:** tap a footnote's number to read the note at the
+  bottom of the page. The number is gray on the page while the note is open. If
+  the note would cover it, the page moves up. A long note has pages: use the
+  arrows under it or swipe sideways. The note's text is in your reading font.
+  With **Publisher font** it is in Literata. It is a little smaller than the
+  book's text, from 9 to 14 pt. **Go to it** shows the note in its own place in
+  the book. **Close**, or a tap on the page, closes it. Other links inside the
+  book jump straight to their target, and the way back brings you back.
 - **Image viewer:** long-press a diagram, illustration or inline SVG to open it
   full screen. Long-pressing a tiny inline icon, or text near an image, still
-  selects text, and tapping an image that is a link follows the link. Blank
-  margins are trimmed when the image opens; tap **Trim** to bring them back.
-  **Rotate** turns the image 90°, and **−** and **+** zoom in steps from `Fit`
-  to `4×`. Drag to pan; the image moves when you lift your finger. Tap
-  anywhere else to show or hide the bar.
+  selects text, and tapping an image that is a link follows the link. The
+  buttons are in a bar at the bottom:
+  - **Bigger** and **Smaller** zoom in steps, up to `4×`.
+  - **Fit** is white while the whole picture shows. When you zoom in, it shows
+    how close you are, such as `2×`, and becomes **Fit again**. Tap it to see
+    the whole picture.
+  - **Turn** turns the picture 90°, and a second tap turns it back.
+  - **Trim** is there only when the picture has wide empty edges. They are cut
+    off when the picture opens, and the button is white. Tap it to bring them
+    back.
+  - **Close** is at the side of your hand.
+
+  Drag to move a zoomed picture. It moves when you lift your finger. A small map
+  on the other side from your hand shows which part you see. Tap the picture to
+  hide the bar and the map, and tap again to bring them back.
 - **End of book:** turning to the last page marks the book **Finished**.
   Tapping forward once more opens the **Finished** panel. It has the next book
   in the folder, if there is one, then **Home** and **Not finished**, which takes
@@ -1155,8 +1197,8 @@ read. Verso can leave them out.
   In **Contents** and search results it shows as `[3]`.
 - **Turning pages:** you can still turn through left-out pages. To jump over
   them, turn on **Skip them when turning** in **Settings → Reading → Page
-  numbers** (off by default). Links, **Contents** and **Go to note** still take
-  you there. From there, you turn through that section and then return to the
+  numbers** (off by default). Links, **Contents** and **Go to it** in a footnote
+  still take you there. From there, you turn through that section and then return to the
   pages that count.
 
 ---
@@ -1183,8 +1225,11 @@ menu is on.
   when you lift your finger. While a panel is open, holding the page doesn't
   select a word.
 
-The same settings are in **Settings → Reading**, under **Text** and **Layout**,
-with an example page.
+The same panels are in **Settings → Reading**, under **Text** and **Layout**. The
+page beside them is from the book you have open, or from the one you read last.
+When there is none, or when that book is a PDF or a comic, it is a page of sample
+text. **Back** is in the bar at the bottom of the screen there, and tapping beside
+the panel goes back too.
 
 - **Text:** the panel has three parts, **Font**, **Size** and **Lines**. The
   buttons at the bottom switch between them, and the open one is black. The
@@ -1257,13 +1302,19 @@ with an example page.
     There is no whole-page view first, so the next panels aren't spoiled. A
     page where Verso finds no panels, such as a splash page or a page of text,
     shows whole.
+    While a comic is zoomed like this, **Whole page** is at the bottom, at the
+    side of your hand. Tap it to go back to the view you had before. The page
+    number at the bottom also says which panel you're on, such as *48 / 192,
+    panel 2 of 6*.
     Steps between panels of the same page don't flash; the first panel of a
     new page does, as comic page turns always have.
   - **Long-press a panel** in any view, while the View panel is closed, to zoom
     straight into it: the comic switches to *Panels* at that panel. Long-press
-    again to go back to the view you had before. When Verso finds no panels on the page, the long-press
-    zooms into the quarter you pressed instead, in *Grid*. Long-press again to
-    go back. In *Grid* itself, a page without panels shows a message and
+    again, or tap **Whole page**, to go back to the view you had before. When
+    Verso finds no panels on the page, the long-press zooms into the quarter
+    you pressed instead, in *Grid*. The page number then says *part 2 of 4*.
+    Long-press again, or tap **Whole page**, to go back. When you choose *Grid*
+    yourself, a long-press on a page without panels shows a message and
     nothing changes.
   - **Right to left**, for comics: reads the comic as manga. Panels go right
     to left, *Columns* shows the right half first, *Grid* shows the right
@@ -1375,15 +1426,15 @@ with an example page.
 
 ## 5. Highlights, notes, bookmarks and export
 
-- **Single word:** long-press a word and lift your finger to open the
-  dictionary card. The card also has *Highlight*, *Note*, *Search* and
-  *Extend*.
+- **Single word:** long-press a word and lift your finger to look it up. A
+  block opens at the bottom of the page. Beside the text it has *Highlight*,
+  *Note*, *Search* and *Select more*.
 - **Longer matches:** when a dictionary has a phrase that starts with the
-  word you pressed, such as *in spite of*, the card shows the phrase and the
+  word you pressed, such as *in spite of*, the lookup shows the phrase and the
   selection grows to cover it. In Japanese, Thai and other languages written
-  without spaces, a long-press selects one character, and the card shows the
+  without spaces, a long-press selects one character, and the lookup shows the
   longest dictionary word around it. In Chinese, a long-press also selects one
-  character, and the card shows the word that character belongs to in the
+  character, and the lookup shows the word that character belongs to in the
   sentence. For example, pressing 生 in 研究生命 finds 生命 ("life"), not
   研究生 ("graduate student"). Words of up to eight characters, such as
   four-character idioms, are found from any of their characters. In
@@ -1392,24 +1443,37 @@ with an example page.
   word. Each dictionary can match a
   different length, so the selection follows the dictionary you pick. Words
   you tap inside a definition are looked up the same way.
-- **Passage:** long-press and drag across the text, or adjust the handles after
-  you lift your finger, to open the floating bar: **Highlight**, **Note**,
-  **Search**, **Dict**, **Wiki**, **Translate** and **Extend**. To select
-  across pages, tap **Extend**, turn pages, tap where the passage ends, then tap
-  **Done**.
+- **Passage:** long-press and drag across the text. When you lift your finger, a
+  panel opens at the edge of the screen, on the side of your hand. Look the
+  passage up with **Dictionary**, **Wikipedia** or **Translate**. Tap **Note**
+  to write a note about it, or **Search** to find it in the book.
+  **Highlight**, **Underline** and **Strike** mark it at once. The panel opens
+  below the passage, or above it when there is no room below. You can still drag
+  the two ends of the selection while it is open. Tap the page to give the
+  selection up.
+- **Selecting more than one page:** tap **Select more** in the panel. Four
+  buttons at the bottom take its place. Turn pages with **Page back** and
+  **Page on**. Then drag an end, or tap where the passage should end. If an end
+  would be behind the buttons, the page moves up. **Done** brings the panel
+  back, and **Cancel** gives the selection up.
+- **Writing a note:** the keyboard opens with a field above it, and you still see
+  the passage. **Save** on the keyboard keeps the note and highlights the
+  passage. The × empties the field. Tap the page to close the keyboard. If you
+  changed something, Verso asks whether to keep it. A note can hold up to 4,000
+  characters.
 - **Changing a highlight:** tap it on the page. A panel opens beside the text,
   and does not cover the highlight if there is room elsewhere. Your note is at
   the top of the panel. **Remove** deletes the highlight, and **Add note** or
   **Edit note** opens the note. Tap beside the panel to close it. If several
   highlights are under your finger, the Notes page opens with only those.
-- **Deleting a note:** open it with **Edit note** and tap outside the keyboard to
-  hide it. Then tap **Delete note**. The highlight or bookmark stays.
+- **Deleting a note:** open it with **Edit note** and tap **Delete note** beside
+  the field. The note goes at once. The highlight or bookmark stays.
 - **Adjusting a highlight:** to change where a highlight starts or ends, tap
   it and then tap **Adjust**. You can also start from the highlight's panel on
   the Notes page. The highlight becomes a selection with two
   handles, on the page where it starts. Its shading is hidden while you
   adjust, so you see only the new range. Drag a handle to make the highlight
-  longer or shorter. To carry it onto another page, tap **Next**, then tap
+  longer or shorter. To carry it onto another page, tap **Page on**, then tap
   where it should end. Tap **Save** to keep the change. The highlight keeps
   its note, style, colour and creation date, and its place on the Notes
   page. Tap **Cancel** to leave it as it was. If the Kindle goes to sleep
@@ -1428,19 +1492,15 @@ with an example page.
   strikethroughs are black (white in dark mode). A highlight that has a
   colour, such as one imported from KOReader, keeps it. The colour shows in
   the export and on a colour Kindle.
-- **Your last choice is remembered:** **Highlight** in the floating bar and on
-  the dictionary card saves with the style and colour you last picked, either
-  in a highlight's panel, by long-pressing **Highlight** (see below) or in
-  **Settings → Reading → Highlights and marks**. On a Kindle without a colour
-  screen, only the style is there. A new highlight still takes one tap. New
+- **Choosing a style as you highlight:** the panel for a passage has the three
+  styles. On a colour Kindle, the five colours are in a row above them. Tap a
+  style to mark the passage in that style with your current colour. Tap a colour
+  to mark it in that colour with your current style.
+- **Your last choice is remembered:** **Highlight** in the lookup saves with the
+  style and colour you last picked. You can pick them in the panel for a
+  passage, in a highlight's panel or in **Settings → Reading → Highlights and
+  marks**. On a Kindle without a colour screen, only the style is there. New
   highlights start as yellow shaded highlights until you pick something else.
-- **Choosing a style as you highlight:** long-press **Highlight** in the
-  floating bar or on the dictionary card to see the three styles in its place.
-  On a colour Kindle, the five colours appear beside them. Your current choice
-  is selected. Tap a style to highlight in that style with your current colour,
-  or tap a colour to highlight in that colour with your current style. Your new
-  choice is remembered for the next **Highlight**. To keep the selection
-  without highlighting, tap anywhere outside the styles.
 - **Bookmarks:** tap the top-right corner of the page, or **Bookmark** in the
   Reader Menu, to add or remove a bookmark. If the bookmark has a note, Verso
   asks before it removes both.
@@ -1482,20 +1542,28 @@ with an example page.
 
 ## 6. Dictionaries, Wikipedia and Translate
 
-The lookup card has three tabs: **Dictionary**, **Wikipedia** and
-**Translate**. The Dictionary tab works offline; you can download free
+A lookup has three parts: **Dictionary**, **Wikipedia** and **Translate**.
+**Dictionary** works offline; you can download free
 dictionaries straight from Verso or add your own **StarDict** files.
 
 ### Installing dictionaries
 
-- **Get dictionaries:** open **Settings → Reading → Dictionaries → Get
-  dictionaries**, or go there from **Manage dictionaries**. It lists free packs
+- **Get more:** open **Settings → Reading → Dictionaries → Get more**. It lists free packs
   (Wiktionary, WordNet, Webster's 1913 and Moby Thesaurus, plus Chinese–English
   (CC-CEDICT), Vietnamese–English and Thai–English), with your books'
-  languages first. You can search for a language by its English or native name.
-  Packs download in the background and pick up where they left off if
-  interrupted. They unpack into `/mnt/us/verso/dictionaries/` and are ready the
-  next time you look a word up.
+  languages first. Tap one to see what is in it, how big it is, where it is
+  from and its licence, then tap **Get**. You can get several: they wait for
+  each other, and go on when you leave the page. The row shows how far each one
+  is. To end one, tap its row and then **Stop**. An interrupted download picks
+  up where it left off. Packs unpack into `/mnt/us/verso/dictionaries/` and are
+  ready the next time you look a word up.
+- **Finding a pack:** tap `🔍` on that page and type a language, by its English or
+  native name, or a pair such as `de-en`.
+- **A pack you have:** a new version shows as **Update**. The panel of an
+  installed pack says where it is in your list of dictionaries. **Dictionaries**
+  there opens that list, where you can put them in order. **Remove** deletes the
+  pack at once, without a question; you can get it again. To remove a pack that
+  shows **Update**, open it in **Dictionaries**.
 - **Your own StarDict files:** Verso reads `.ifo`, `.idx` and `.dict` files
   (with an optional `.syn`), plain or gzipped, with plain-text, HTML, XDXF or
   Pango entries. Put unpacked dictionary folders in
@@ -1503,12 +1571,12 @@ dictionaries straight from Verso or add your own **StarDict** files.
   archives (or loose files) in the **Dictionaries** tab of the Wi-Fi transfer
   web app. Verso also uses KOReader's dictionaries in
   `/mnt/us/koreader/data/dict`. Add or remove folders in **Dictionaries →
-  Folders**, and tap **Rescan** after copying files over USB.
-- **Deleting a dictionary:** in **Manage dictionaries**, tap a dictionary to
-  open its page. A dictionary in `/mnt/us/verso/data/dictionaries/`, whether
-  you uploaded it or copied it there, has **Delete…**. Deleting removes its
-  files and forgets it in every set, and it can't be undone. A pack from Get
-  dictionaries is removed in **Get dictionaries** instead. A dictionary in
+  Folders**, and tap **Look again** there after copying files over USB.
+- **Deleting a dictionary:** in **Settings → Reading → Dictionaries**, tap the
+  dictionary's name, then **Delete** in the panel that opens. This removes its
+  files, and every set forgets it. A dictionary from **Get more** can be
+  downloaded again. One that you uploaded or copied into
+  `/mnt/us/verso/data/dictionaries/` can't be brought back. A dictionary in
   KOReader's folder or another folder you added can only be turned off in
   Verso.
 
@@ -1516,14 +1584,31 @@ If you exit Verso while a pack is still installing or being removed, Verso
 may stay open and show *"Still saving dictionary settings. Try again in a
 moment."* Wait a moment, then exit again.
 
-### Sets, languages and word forms
+### Order, sets and word forms
 
-Open **Settings → Reading → Dictionaries → Dictionaries**, or **Manage
-dictionaries** from any lookup, to turn dictionaries on and off and put them in
-order. You can also create **sets** of dictionaries for particular languages
-and assign language codes. To pick the set for a lookup, Verso tries these in
-order: the set you chose for the book, the book's detected language, the
-script of the word, and finally **Default**.
+**Settings → Reading → Dictionaries** lists your dictionaries in the order Verso
+tries them. The one at the top is tried first. To open the list from a lookup, tap
+the dictionary's name and then **Dictionaries**. If the book uses another set, this
+opens that set's list.
+
+- Use the switch in a dictionary's row to turn it on or off. Those that are off
+  come last in the list.
+- To move a dictionary, put your finger on the three lines at the start of its
+  row and drag it up or down. You can also hold anywhere on the row and then
+  drag.
+- To move it without dragging, tap its name. The panel that opens has **Move up**
+  and **Move down**. It also says how many words the dictionary has and where it
+  is from.
+- **Missing** means that the dictionary's files aren't there any more. Verso
+  remembers its place in case they come back. To remove it from the list, tap its
+  name, then **Forget**.
+
+**Sets for languages** gives books in some languages dictionaries of their own.
+Tap **New set**, type a name, and turn on the dictionaries you want. Then tap
+**Languages** and turn on the languages the set is for. A language has only one
+set, so turning it on here takes it from the other one. To pick the set for a
+lookup, Verso tries these in order: the set you chose for the book, the book's
+detected language, the script of the word, and finally **Default**.
 
 Verso matches inflected words (such as *ran* or *mice*) to their dictionary
 headwords automatically:
@@ -1535,72 +1620,96 @@ headwords automatically:
   matches plain dictionary entries.
 - **German, Dutch, Scandinavian languages, Afrikaans and Finnish:** an
   unlisted compound such as *Lebensversicherung* is split into its parts,
-  shown under "Parts of" in the card.
+  shown under "Parts of" in the lookup.
 - **Other languages:** copy **Hunspell** `.aff` and `.dic` files, in UTF-8 or
   ISO-8859-1, into `/mnt/us/verso/data/hunspell/` or one subfolder below it.
   Name them by language, for example `de_DE.aff` and `de_DE.dic`. Each file
   can be up to 16 MiB.
 
-### Using the lookup card
+### Looking up a word
 
-Tap the word in the card's header to edit it. Use `‹` and `›`, or tap the
-dictionary's name, to switch between matches. Hold the dictionary's name to
-open **Manage dictionaries**; Back returns to the card. In portrait, `⤢`
-expands the card. **Tap any word in a definition** to look that word up too, up to 24 levels
-deep; `←` steps back.
+Long-press a word in a book. The block with its definition stands at the bottom
+of the page, on a bar with **Dictionary**, **Wikipedia**, **Translate** and
+**Close**. **Close** is at the edge near your hand, and so are the four buttons
+beside the text. If the block would hide the word, the page moves up until you
+can see the word and the line under it. The page moves back when you close the
+lookup, and your place in the book stays the same. To close it, tap **Close** or
+the page above it.
 
-The card first opens expanded. After that, it opens at the size you last chose
-with `⤢`. The small card stays at the bottom of the screen (on the right in
-landscape). To have it open away from the word you looked up instead, turn off
-**Dictionaries → Lookup card → Always at the bottom**.
+- **A taller block:** tap the short line at the top of the block, or drag it up.
+  Tap it again, or drag it down, for the low block. The next lookup opens at the
+  height you left.
+- **Long definitions:** `‹` and `›` turn the pages. After the last page, `›`
+  goes on to the next dictionary that has the word. Swiping does the same.
+- **Choosing a dictionary:** tap the dictionary's name under the text. The list
+  shows the dictionaries that have the word, and in gray the ones that don't.
+  If you have more than one set, you can choose the set for this book there
+  too. **Dictionaries**, under the list, opens their settings. Holding the name
+  opens them directly.
+- **A word in a definition:** tap any word in the text to look it up too, up to
+  24 levels deep. The first button then has an arrow and the word before it,
+  and goes back one step.
+- **Another word:** tap the word at the top, which has a pencil beside it, to
+  change it. Type the word and tap **Look up**. To leave without looking
+  anything up, tap `×` until the field closes, or tap the page.
+- **No result:** if you have no dictionary for the book's language, **Get
+  dictionaries** opens the page with the ones you can download.
 
-To change the size of the card's text, tap `Aa` in its header, then `−` or
-`+`. Verso uses the size you choose, from 7 to 32 pt, for every book. It applies
-to definitions, Wikipedia articles and translations. **Automatic**, the default,
-makes the text a little smaller than the book's, from 9 to 14 pt. The same
-setting is in **Dictionaries → Lookup card**.
+In landscape the block is at the side of the screen near your hand. It opens on
+the other side if it would hide the word, and it has one height.
+
+You choose the size of the text in **Settings → Reading → Dictionaries → Text
+size**, from 7 to 32 pt, for every book. It applies to definitions, Wikipedia
+articles and translations. **Same as the book**, the default, follows the book's
+text and makes this one a little smaller, from 9 to 14 pt.
 
 ### Wikipedia and Translate
 
-These tabs send the word or passage to Wikipedia or Google only when you open
-them. If the request fails, tap **Retry**. With Automatic Wi-Fi on, opening a
-tab turns Wi-Fi on (“Connecting to Wi-Fi…”). With it off, the tabs only work
-when Wi-Fi is already on.
+These send the word or passage to Wikipedia or Google only when you open them.
+If the request fails, tap **Try again**. With Automatic Wi-Fi on, opening one of
+them turns Wi-Fi on (“Connecting to Wi-Fi…”). With it off and Wi-Fi off, tap
+**Turn on Wi-Fi**. Wi-Fi then stays on until you turn it off.
 
 - **Wikipedia** opens the article when there's a clear match, and otherwise
-  lists the results; **Other matches** switches between them. It searches in
+  lists the results; **Other matches** switches between them. An article opens
+  in a tall block. You can make it lower with the short line at the top, until
+  you leave Wikipedia. It searches in
   the book's language, or in English if that's unknown, and remembers the
   language you pick for each book. It takes up to 300 characters, while
   dictionaries take any length.
 - **Translate** uses Google Translate, for up to 4,000 characters. It can use
   **DeepL** instead if you add a DeepL Free or Pro API key in **Settings →
-  Reading → Dictionaries → Translate**, or paste one in the **Settings**
-  tab of Wi-Fi transfer. Keys ending in `:fx` use DeepL Free. When DeepL
-  doesn't support a language, or the key is empty, Verso uses Google instead,
-  and the line under the translation says why. With a key saved, the **Google ▾
-  / DeepL ▾** button beside the languages switches the service for every book
-  and translates again. The first time, Translate asks which language to
-  translate into; it detects the source language itself. Google may refuse some
-  shared or VPN connections, saying it's busy.
+  Reading → Dictionaries → Translate with**, or paste one in the **Settings** tab
+  of Wi-Fi transfer. Keys ending in `:fx` use DeepL Free. When DeepL doesn't
+  support a language, or the key is empty, Verso uses Google instead, and a line
+  under the translation says why. The service's name is under the translation,
+  beside the languages. With a key saved it is a button that switches the
+  service for every book and translates again. The first time, Translate asks
+  which language to translate into; it detects the source language itself.
+  Google may refuse some shared or VPN connections, saying it's busy.
 
 ---
 
 ## 7. Wi-Fi transfer web app
 
-Start it from **Top Drawer → Transfer**, or from **Settings → Library → Wi-Fi
-transfer → Open Wi-Fi transfer**.
+Open **Settings → Library → Wi-Fi transfer**, or tap **Transfer** in the Top
+Drawer, which opens the same page. Transfer starts when the page opens and stops
+when you leave it.
 
 On a phone or computer on the same Wi-Fi network, scan the **QR code** on the
 Kindle's screen to sign straight in, or open **`http://verso.local`** (or the
 IP address shown) in a browser and enter the **4-digit pairing code**. If you
-don't want to type the code each time, turn **Require code** off in
-**Settings → Library → Wi-Fi transfer**. Then anyone on the same Wi-Fi network can
-open the page without a code, so only do that on a network you trust. The
-change applies the next time you open Wi-Fi transfer.
+don't want to type the code each time, turn **Ask for a code** off on the same
+page. Then anyone on the same Wi-Fi network can open the web page without a code,
+so only do that on a network you trust. Changing the switch starts transfer again,
+so a phone or computer that is already connected has to open the page again.
+
+**Received**, lower on the page, lists what has arrived while the page is open, and
+how much of a file has arrived while it is on its way.
 
 After 50 wrong codes in one transfer session, from any device, sign-in
 locks. The Kindle then shows **Sign-in locked** instead of the code. To get a
-new code, tap **Done** and open Wi-Fi transfer again. Browsers that are
+new code, tap **Back** and open Wi-Fi transfer again. Browsers that are
 already signed in keep working.
 
 The page uses the same language as Verso's interface.
@@ -1614,7 +1723,7 @@ bookmarked, takes you back to where you were.
 
 Verso turns Wi-Fi on if needed; if it turned Wi-Fi on itself, it turns it off
 again afterwards (right away when Automatic Wi-Fi is off, or after 90 seconds
-when it's on). Transfer stops when you tap **Done**, when the Kindle sleeps,
+when it's on). Transfer stops when you leave its page, when the Kindle sleeps,
 when you exit to connect over USB, or after 10 minutes without activity.
 
 - **Books:** drag and drop EPUB, FB2, MOBI, AZW3, KFX, PDF, CBZ, CBT, Markdown or text files
@@ -1644,7 +1753,7 @@ when you exit to connect over USB, or after 10 minutes without activity.
   to the previous and next picture. Long-press the picture to use your
   phone's own menu for it, such as saving it to your photos or sharing it.
 - **Dictionaries:** upload StarDict archives or loose files, and remove
-  installed dictionaries. Verso rescans its dictionaries when you tap **Done**.
+  installed dictionaries. Verso rescans its dictionaries when you leave the page on the Kindle.
 - **Files:** browse `/mnt/us`, with shortcuts to *Books*, *Fonts*,
   *Dictionaries*, *Exports*, *Sleep pictures*, *Screenshots*, *Reports* and
   *Everything*. You can upload, download, rename, move and delete files.
@@ -1674,14 +1783,15 @@ must be on the same Wi-Fi network.
    connection**. The first time, calibre asks you to confirm its settings;
    the defaults work.
 2. On the Kindle, open **Settings → Library → calibre** and tap **Connect to
-   calibre**. You can also add a **Calibre** tile to the Top Drawer.
+   calibre**. You can also add a **Calibre** tile to the Top Drawer, which opens
+   the page and connects at once.
 3. Verso finds calibre on its own and shows **Connected to** with the name of
    your calibre library. Calibre shows the Kindle as a connected device.
 4. In calibre, select books and click **Send to device**. Each book shows on
    the Kindle as it arrives, and it joins your library straight away.
 
-The connection stays open while the Calibre screen is open. It ends when you
-tap **Disconnect**, leave the screen, or the Kindle sleeps. Verso keeps Wi-Fi
+The connection stays open while the calibre page is open. It ends when you
+tap **Disconnect**, leave the page, or the Kindle sleeps. Verso keeps Wi-Fi
 on while it's connected. The Kindle stays awake while calibre sends or asks for
 something. When calibre has sent nothing for a while, the Kindle goes to sleep
 as usual, which ends the connection.
@@ -1697,13 +1807,14 @@ Books calibre sent to the Kindle earlier over USB or an MTP app are
 recognised too, as long as they're in the folder Verso sends books to. Calibre
 then won't send them again as copies.
 
-**Settings → Library → calibre** has these options:
+The same page has these options:
 
-- **Calibre address:** *Automatic* (the default) finds calibre on your
-  network. Some routers block this. If Verso can't find calibre, type the
-  address calibre shows in its **Connect/share** menu, such as
+- **Address:** *Automatic* (the default) finds calibre on your
+  network. Some routers block this. If Verso can't find calibre, tap **Address**
+  and type the address calibre shows in its **Connect/share** menu, such as
   `192.168.1.20:9090`. The address of calibre's content server, which ends in
-  `/opds`, goes in [Catalogs](#catalogs) instead.
+  `/opds`, goes in [Catalogs](#catalogs) instead. To go back to *Automatic*,
+  leave the field empty.
 - **Password:** if you set a password in calibre's wireless connection
   settings, type the same one here.
 - **Send books to:** the folder that new books go into. By default it's a
@@ -1726,13 +1837,14 @@ KOReader's files.
   KOReader has saved a newer reading position on a different page, Verso offers
   **Go there** or **Stay here**.
 - **Whole library** (**Settings → Sync → From KOReader**): Verso reads each
-  book's `.sdr` folder and `/mnt/us/koreader/history.lua`. It first shows a
-  preview: how many books will be updated or marked as finished or given up,
-  and how many new highlights, notes and bookmarks it found. Then it imports
-  everything in one pass. It never overwrites a newer position in Verso, and
-  never re-marks a book you unmarked yourself. Highlights are placed in each
-  book the next time you open it, and any bookmark past the end of the book is
-  skipped.
+  book's `.sdr` folder and `/mnt/us/koreader/history.lua`. You can stop it while
+  it looks. Then it says what it found: how many books have a newer place, how
+  many are finished or given up, and how many new highlights, notes and
+  bookmarks there are. **Bring over** copies all of it to Verso, and **Not now**
+  changes nothing. Once Verso has started copying, you can't stop it. It never
+  overwrites a newer position in Verso, and never re-marks a book you unmarked
+  yourself. Highlights are placed in each book the next time you open it, and
+  any bookmark past the end of the book is skipped.
 - **One book:** open it and choose **Reader Menu → Notes**, tap the title
   and then **Import** to preview and import its highlights and bookmarks.
 
@@ -1755,7 +1867,8 @@ leave the book first.
 
 To bring over your place in every such book at once, choose **From Amazon's
 reader** in the first-time setup or in **Settings → Sync**. Verso looks for the
-places, shows how many it found, and changes nothing until you tap **Import**.
+places, shows how many it found, and changes nothing until you tap **Bring
+over** (**Import** in the first-time setup).
 The library then shows each book's progress, and the book opens on that page
 without asking. A place you reached later in Verso stays. A book that Amazon's
 reader left on its last pages (99% or more) is marked finished, unless you
@@ -1775,128 +1888,130 @@ time you open the book.
 Progress sync keeps your place in a book the same on every device that reads
 against the same server: Verso on this Kindle, KOReader on another reader,
 BookOrbit's web reader in a browser, or the Readest apps. Reading positions are
-synced. With *CrossPoint*, *Readest* or *Other*, Verso can also send your
-highlights (see **Send highlights** below). Books, bookmarks and reading statistics never leave the
+synced. With *CrossPoint*, *Readest* or *Another*, Verso can also send your
+highlights (see **What to send** below). Books, bookmarks and reading statistics never leave the
 Kindle.
 
 On a Kindle, **Settings → Sync** also has **Amazon’s reader**, which needs no
 server (see *With Amazon's own reader* above).
 
-Open **Settings → Sync → A server** and turn on **Server sync**. The page shows
-the two directions of sync, each
-**Automatic** (the default) or **Manual**:
+Open **Settings → Sync → A server** and tap **Server** to choose yours. The page
+has everything about it: the address and login, a test, and how it syncs.
+**Off**, in the same panel, turns sync off. The rest of the page is then gray,
+and keeps your choices for when you turn sync on again.
 
-- **Check the server** looks for a place in the book that another device read
-  further to.
-- **Send my position** sends your place in the book to the server.
+**Sync now**, at the bottom of the page, sends your place in the open book, sends
+any other positions that haven't been sent yet, and checks the open book. The
+words beside it say when that last worked, or what went wrong. If the server's
+record for one book can't be read, that book is skipped and tried again next
+time, and the others are still sent. The same happens when the server answers
+409 for a book, as Komga does when its library holds two copies of it, and when
+the server accepts a book's first position but then has no record of it. This
+usually means the address or name isn't the account you look at elsewhere. If
+the server keeps none of the books Verso sends, automatic sync waits longer
+between tries, and the words read *"The server didn't keep the position"*.
 
-Below them are the **Server** page, the **Sync options** page and **Sync now**.
-**Sync now** sends your place in the open book, sends any other positions that
-haven't been sent yet, and checks the open book. If the server's record for one
-book can't be read, that book is skipped and tried again next time, and the
-others are still sent. The same happens when the server answers 409 for a book,
-as Komga does when its library holds two copies of it, and when the server accepts a book's first
-position but then has no record of it. This usually means the address or
-username isn't the account you look at elsewhere, and the line under **Sync
-now** says so. If the server keeps none of the books Verso sends, automatic
-sync waits longer between tries, and the last result reads *"The server
-didn't keep the position"*. The line under it shows the last result. Turning sync Off keeps your
-choices for when you turn it on again.
-
-On the **Server** page:
+The first rows of the page set up the server:
 
 - **Server:** *BookOrbit* (add `/api/v1/koreader` to its address for you),
   *KOReader* (the public server KOReader's own plugin uses), *CrossPoint*
   (CrossPoint Sync's hosted server, sync.crosspointreader.com), *Readest*
-  (your account on readest.com), or *Other* for any server that speaks the same
+  (your account on readest.com), or *Another* for any server that speaks the same
   protocol. With *KOReader* or *CrossPoint*, you don't type an address. With
   *Readest*, you sign in with a code instead (see *Syncing with Readest*
   below).
-- **Address, username and password:** create the account on the server itself
+- **Address**, and **Name and password:** create the account on the server itself
   (in BookOrbit's settings, in KOReader for the public server, or in the
-  CrossPoint Sync app or website); Verso never creates one. The password is saved only as a hash, never itself. **Test
-  connection** checks the address and login without syncing. If the server
-  says the login is wrong, automatic sync waits until you change it.
-  BookOrbit's sync login is separate from the one you sign in to its website
-  with. Create it in BookOrbit under **Settings → KOReader**, and enter that
-  username and password in Verso.
-  Choose *BookOrbit* for a BookOrbit server, not *Other* with its address.
-  With *Other*, **Test connection** says *"The address answered, but not as a
-  sync server"*, because Verso reaches BookOrbit's website instead of its sync
-  service.
-  For Komga, choose *Other* and enter your Komga address with `/koreader` at
-  the end. The username is an API key from your Komga account, and the password
-  can be anything. In Komga, the library needs its option to compute hashes for
-  KOReader turned on (see *Syncing with Komga* below).
-  Enter the address the server finally answers at. If the server sends Verso
-  on to another address, for example from `http://` to `https://` or to the
-  same address with a slash at the end, **Test connection** and **Sync now**
-  show *"The server answered 301"* (or another number starting with 3). In
-  that case, enter the address it sends you to.
-- **Send book details** is available only for *CrossPoint*, *Readest* and
-  *Other*. It defaults to on for *CrossPoint* and *Readest*, and off for
-  *Other*.
-  If you set up CrossPoint Sync's hosted server under *Other* before the
-  *CrossPoint* option existed, Verso moves it to *CrossPoint* once, so book
+  CrossPoint Sync app or website); Verso never creates one. Tap a row and type
+  above the keys. The name comes first, and the password after it. To change only
+  the name, leave the password empty and tap **Save**. The password is saved only
+  as a hash, never itself.
+- **Test the connection** checks the address and login without syncing, and says
+  *Works* or what is wrong. A login the server refuses is also marked under
+  **Name and password**, and automatic sync then waits until you change it.
+
+BookOrbit's sync login is separate from the one you sign in to its website
+with. Create it in BookOrbit under **Settings → KOReader**, and enter that
+username and password in Verso.
+
+Choose *BookOrbit* for a BookOrbit server, not *Another* with its address.
+With *Another*, **Test the connection** says *"The address answered, but not as a
+sync server"*, because Verso reaches BookOrbit's website instead of its sync
+service.
+
+For Komga, choose *Another* and enter your Komga address with `/koreader` at
+the end. The username is an API key from your Komga account, and the password
+can be anything. In Komga, the library needs its option to compute hashes for
+KOReader turned on (see *Syncing with Komga* below).
+
+Enter the address the server finally answers at. If the server sends Verso
+on to another address, for example from `http://` to `https://` or to the
+same address with a slash at the end, **Test the connection** and **Sync now**
+show *"The server answered 301"* (or another number starting with 3). In
+that case, enter the address it sends you to.
+
+Under **Syncing**, **What to send** has two choices:
+
+- **Title and author** is available only for *CrossPoint*, *Readest* and
+  *Another*. It defaults to on for *CrossPoint* and *Readest*, and off for
+  *Another*.
+  If you set up CrossPoint Sync's hosted server under *Other*, as *Another* was
+  called before the *CrossPoint* option existed, Verso moves it to *CrossPoint* once, so book
   details are sent until you turn them off.
   Verso remembers your choice separately for each option.
-  All addresses you enter under *Other* share one choice.
+  All addresses you enter under *Another* share one choice.
   When this is on, Verso sends the book's title, author, language and file name
   with each position.
   When it is off or unavailable, Verso sends only the code that matches the
   book, your place in it, how far through it you are, and the device's name
   and random code.
-- **Send highlights** is available only for *CrossPoint*, *Readest* and
-  *Other*, and is off until you turn it on. Verso remembers the choice separately for each option,
-  like **Send book details**. When it is on, Verso sends each highlight's text,
+- **Highlights and notes** is available only for *CrossPoint*, *Readest* and
+  *Another*, and is off until you turn it on. Verso remembers the choice separately for each option,
+  like **Title and author**. When it is on, Verso sends each highlight's text,
   its note and the chapter it is in to the server, so the server can show them
   with the book. Highlights are sent one way only: nothing comes back, so
   highlights from the server never appear in Verso. Bookmarks aren't sent. If
-  the server doesn't take highlights, a note under the switch says so. See
+  the server doesn't take highlights, the panel says so. See
   *Sending highlights* below for when they go out and what to expect. Readest
   keeps less of a highlight: see *Syncing with Readest*.
 
 CrossPoint Sync hides books without a title or file name by default. To see
 them without sharing book details, turn on **Show books without metadata**
 under **Settings → Preferences** in the CrossPoint Sync app on each device.
-To add details to an earlier entry, turn on **Send book details** in Verso,
+To add details to an earlier entry, turn on **Title and author** in Verso,
 open the book and choose **Sync now**.
 
 You can also paste the address, username and password from a phone or computer
 in the **Sync** section of the Wi-Fi transfer web app's **Settings** tab,
 which never shows them again.
 
-With **Check the server** on Automatic, Verso checks when you open a book and
-when the Kindle wakes with a book open. With **Send my position** on Automatic,
-it sends your position when you close the book, when the Kindle sleeps, and
-while you read. While you read and when the Kindle goes to sleep, Verso
-can only send if Wi-Fi is already connected. Otherwise, it saves your place
-and tries again when Wi-Fi connects or the Kindle wakes. If you're switching
-devices, use **Sync now** before putting the Kindle to sleep.
+**When** sets what happens without you asking:
 
-A direction on **Manual** does nothing by itself. **Sync now** in Settings
-or the Top Drawer does both a send and a check.
-
-The **Sync options** page sets when the Automatic directions run:
-
-- **Check when a book opens** and **Check when the Kindle wakes** are both on by
-  default. With both off, only **Sync now** checks.
-- **Send while reading** sets how often your position is sent while you read:
-  *Off*, *1 min*, *5 min* (the default) or *15 min*. The send happens on the
-  first page turn after that time. Verso also saves your place for sending
-  when you close the book or put the Kindle to sleep.
-- **Turn Wi-Fi on to sync** works with Automatic Wi-Fi (**Settings → General →
-  Wi-Fi**). Opening, waking and closing a book turn Wi-Fi on for the sync
-  when the battery is at the level you pick or charging: *Never*, *10%+*,
-  *20%+* (the default), *30%+* or *Always*. Wi-Fi goes off again about 90
+- **Get the newer place** looks for a place in the book that another device read
+  further to: **Opening a book**, and **Waking up** with a book open. Both are on
+  by default. With both off, only **Sync now** checks.
+- **Send my place** sends your place **When I close a book or it sleeps** (on by
+  default), and while you read.
+- **And while reading, after minutes** sets how often it is sent while you read:
+  *Off*, *1*, *5* (the default) or *15* minutes. The send happens on the first
+  page turn after that time. It is gray while **Send my place** is off.
+- **Turn Wi-Fi on for it, from this battery level** works with Automatic Wi-Fi
+  (**Settings → General → Wi-Fi**). Opening, waking and closing a book turn Wi-Fi
+  on for the sync when the battery is at the level you pick or charging: *Never*,
+  *10%*, *20%* (the default), *30%* or *Always*. Wi-Fi goes off again about 90
   seconds later. **Sync now** always turns Wi-Fi on. Without Automatic Wi-Fi,
-  this option is greyed out and sync uses Wi-Fi only when it's already on.
-- **Match books by** sets how the server tells which book is which: *File
-  contents* (the default) or *File name*. Pick the same as your other devices.
-  In KOReader this is the **Document matching method**, and its *Binary*
-  setting is *File contents*. With *File name*, renaming a book's file makes
-  it a different book on the server: its position goes out under the new
-  name.
+  this choice is gray and sync uses Wi-Fi only when it's already on.
+
+While you read and when the Kindle goes to sleep, Verso can only send if Wi-Fi is
+already connected. Otherwise, it saves your place and tries again when Wi-Fi
+connects or the Kindle wakes. If you're switching devices, use **Sync now** before
+putting the Kindle to sleep. It is also a tile in the Top Drawer.
+
+**Find books by** sets how the server tells which book is which: *Their contents*
+(the default) or *Their file name*. Pick the same as on your other devices. In
+KOReader this is the **Document matching method**, and its *Binary* setting is
+*Their contents*. With *Their file name*, renaming a book's file makes it a
+different book on the server: its position goes out under the new name.
 
 When another device has a newer position, Verso says so, for
 example *"Phone is ahead"*, with the page, the percentage and when it was saved.
@@ -1910,7 +2025,7 @@ that moves you, and it leaves a way back.
 A newer position can be earlier in the book. If another device has a new
 position you haven't seen, Verso keeps it on the server. **Sync now** tells
 you when this happens in the open book. Verso remembers the position so it
-can offer it the next time you open the book, even with checking on Manual
+can offer it the next time you open the book, even with both checks off
 or without a network.
 
 The first **Sync now** for an account also sends the position of every book
@@ -1933,7 +2048,7 @@ Things to know:
 
 ### Syncing with Readest
 
-Choose *Readest* on the **Server** page and tap **Sign in with Readest**. Verso
+Choose *Readest* under **Server** and tap **Sign in with Readest**. Verso
 shows a QR code, a link and a code. Scan the QR code with a phone that is signed
 in to Readest, or open the link on any device and type the code. Once you
 approve it there, the Kindle is signed in. The code works for 10 minutes; after
@@ -1955,13 +2070,13 @@ Things to know:
   book there, and only forward. If you went back in Verso, Readest stays where
   it was.
 - The book has to be in your Readest library. If your copy there is a different
-  file, Readest finds it by the title and author, so keep **Send book details**
+  file, Readest finds it by the title and author, so keep **Title and author**
   on.
 - Readest saves the start of its own page, which often holds more text than the
   Kindle's. Verso therefore doesn't offer a place in Readest that is only up to
   three pages behind yours. A place just behind the one Verso sent last counts
   as yours too, so it doesn't stop Verso from sending your position.
-- With **Send highlights** on, your highlights appear in Readest in yellow.
+- With **Highlights and notes** on, your highlights appear in Readest in yellow.
   Verso doesn't send their notes and colours, because Readest doesn't keep them.
   Removing a highlight in Verso removes it in Readest too, but a change to one
   that was already sent doesn't reach it.
@@ -1970,7 +2085,7 @@ Things to know:
 
 ### Sending highlights
 
-With **Send highlights** on, a new, edited or removed highlight goes out at the
+With **Highlights and notes** on, a new, edited or removed highlight goes out at the
 same moments as a position: when you close the book, when the Kindle sleeps,
 when it wakes, and while you read. Verso sends a book's highlights only after
 that book's position is on the server, because the server needs to know the
@@ -1986,7 +2101,7 @@ Kindle wakes. Until then it isn't on the server.
 
 Things to know:
 
-- Changing **Match books by**, or changing a book's file when matching by file
+- Changing **Find books by**, or changing a book's file when matching by file
   contents, makes a new book on the server. The old one keeps its highlights.
 - A highlight you remove while signed in to another account isn't removed from
   this one.
@@ -1994,10 +2109,10 @@ Things to know:
   that time.
 - CrossPoint Sync passes new highlights on to the services connected there, such as Readwise.
 
-With *File contents*, the server compares the first few kilobytes of the
+With *Their contents*, the server compares the first few kilobytes of the
 file, so only byte-identical copies of the same book sync with each other. Use
-*File name* when your devices have different copies of a book, such as the ones
-Calibre converts for each device. With *File name*, copies sync when their file
+*Their file name* when your devices have different copies of a book, such as the ones
+Calibre converts for each device. With *Their file name*, copies sync when their file
 names are the same, extension included. After you change this setting, the
 next **Sync now** sends all your books again under their new names. On a plain
 kosync server that's all it takes. BookOrbit syncs
@@ -2005,8 +2120,8 @@ only books uploaded to its own library, so upload the book there too. Verso
 skips a book BookOrbit doesn't have and goes on with the others. Only EPUB,
 PDF, CBZ and CBT books sync.
 
-An `http://` address (one without encryption) works, with a warning under the
-field: your login and reading positions can be read on the network. Only
+An `http://` address (one without encryption) works, with a warning in **What to
+send**: your login and reading positions can be read on the network. Only
 progress sync accepts such an address; everything else in Verso that talks to
 a server stays encrypted.
 
@@ -2018,7 +2133,8 @@ Verso checks for updates at `updates.verso-reader.app`, a mirror of the
 GitHub Releases, over HTTPS. It checks when it starts and when the Kindle
 wakes, at most every 6 hours, and only over Wi-Fi that is already on. You can
 turn this off with **Settings → General → Updates → Check automatically**,
-and check at any time with **Check for updates**.
+and check at any time with **Check now**. The page says what is wrong when
+a check fails.
 
 With Automatic Wi-Fi, Verso also checks whenever Wi-Fi comes on for something
 else. And if a day has passed since the last check when Verso starts or the
@@ -2035,19 +2151,27 @@ day, and not below 20% battery unless the Kindle is charging.
   is safe. It keeps the previous version in `/mnt/us/verso/update/previous/`
   and starts the new one on a 2-minute trial. If the new version crashes,
   hangs, or fails to start twice in a row across a power loss, the launcher
-  **rolls back automatically** and tells you why.
+  **rolls back automatically**. A row on Home then tells you why.
 - **If switching fails:** if the launcher can't finish switching versions at
   all (for example, because storage is full), Verso doesn't start. Instead,
   plain text on the screen says *Verso couldn't finish switching versions* for
   8 seconds, and a problem report is saved. Free some space or restart the
   Kindle and try again, or install Verso again from its zip or KPM package.
-- **Release notes:** an update offer shows the release notes, split into pages
-  when they're long (swipe, or use ‹ and ›). The first time Verso opens after
-  an update, **What’s new** shows the notes for up to five versions since the
-  one you had. **Settings → General → Updates → What’s new** shows the
-  current version's notes again.
-- **Go back:** **Settings → General → Updates → Go back** undoes the last
-  update. After you install or remove a download, Go back is hidden until the
+- **When an update is ready**, the top of **Settings → General → Updates** says
+  what is new. **Update** installs it, **All changes** shows its release notes,
+  and **Skip this one** stops the news about this version. If you leave the page
+  without choosing, the row on Home goes away until Verso next checks for
+  updates.
+- **While it downloads**, a panel on the same page shows how much has arrived.
+  **Stop** ends the download. When everything is here, Verso checks the files
+  and restarts by itself. If the download fails, the panel says why, and that
+  nothing was changed. **Try again** is there when trying again can help.
+- **Release notes:** after an update, a row on Home opens **What’s new**, with
+  the notes for up to five versions since the one you had, the newest first.
+  Long notes have pages: swipe, or use ‹ and ›. **Settings → General →
+  Updates → What’s new** shows the current version's notes again.
+- **Go back:** **Settings → General → Updates → Go back to** the version before
+  undoes the last update. After you install or remove a download, Go back is hidden until the
   next update.
 - **Highlight styles after going back:** if you go back to a version from
   before highlight styles and colours, its books show underlines,
@@ -2064,7 +2188,7 @@ If your Kindle never goes online, you can update it from a file. This works from
 3. If you installed any downloads from the list below, such as fonts or Russian word forms, copy their files from the same release beside the zip. They are named like `fonts-serif-<version>.tar.gz` (`kobo-fonts-serif-<version>.tar.gz` on a Kobo). A download you installed keeps the old version of its files until you do this, so the update waits for the file of any installed download that the new release changes. A file for a download you haven't installed is installed along with the update.
 4. Eject the Kindle and start Verso.
 
-Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. **Skip this version** works as it does for an online update. **Later** hides the offer until you start Verso again or copy a different file.
+Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. Skipping works as it does for an online update. If you leave the page without choosing, the offer is hidden on Home until you start Verso again or copy a different file.
 
 Once the new version has started, Verso deletes the files the next time it starts, you open **Settings → General → Updates** or you install another update from a file. If the update is rolled back, it keeps them. Only the files the update used are deleted: other copies, such as an older zip or a second copy in another folder, stay until you delete them.
 
@@ -2081,15 +2205,16 @@ A damaged download file stops the update before anything changes. A message name
 
 ### Downloads
 
-**Settings → General → Updates → Downloads** links to **Get dictionaries**,
-and lists optional extras that updates then keep up to date:
+**Settings → General → Updates → Downloads** lists optional extras that updates
+then keep up to date. Dictionaries have their own list, under **Settings →
+Reading → Dictionaries → Get more**. The extras are:
 
 - Russian word forms
 - serif fonts: Charis, Source Serif 4, EB Garamond and Libron
 - Atkinson Hyperlegible Next
 - **Scripts** fonts for Thai, Armenian, Georgian, Khmer, Myanmar, Ethiopic,
   Sinhala, Gurmukhi and Odia. Arabic, Hebrew, Indic and CJK text already uses
-  the Kindle's own fonts, in the interface, the lookup card and books.
+  the Kindle's own fonts, in the interface, lookups and books.
 
 When Verso is up to date, it also offers these downloads right where they're
 needed:
@@ -2154,7 +2279,8 @@ The guide is in English.
 *night* finds Dark mode. Names from earlier versions of Verso work too. In
 another interface language, so do the English names and words. Under each result
 you see where it lives. The results are the settings themselves, so you can
-change one right there.
+change one right there. The ones that open a page or a panel open it, and
+**Back** then goes to the settings page it belongs to.
 
 ### Dark mode
 
@@ -2229,27 +2355,23 @@ what it is using now, so a problem report can carry real numbers. On a Kobo or a
 Tolino, the page is called **About this Kobo** or **About this Tolino**. It
 shows no firmware version there yet.
 
-- **Device:** the model, the firmware version, the Verso version with its
-  build, and the uptime since the Kindle last restarted (on older Kindles
-  that is time awake, as their clock stops while asleep). **IP address** is
-  the Kindle's address on your Wi-Fi network, or **Not connected** when Wi-Fi
-  is off or hasn't joined a network.
-- **Resources:** **RAM free / total** is the memory still available to
-  apps, then all the memory the Kindle has. **Verso RAM used** is how much
-  of it Verso itself holds. **Storage free / total** is the space left for
-  your books and files, then the size of that storage. The RAM and storage
-  rows also show the percentage that is free. **Verso RAM used** shows
-  Verso's percentage of all the memory. A percentage is left out when the
-  row has no room for it. The processor rows show how busy it is and how
-  much of it Verso is using, and **Load** shows the load average. Where
-  the kernel is too old to report available memory (the Paperwhite 2,
-  Basic 1 and Voyage), Verso works out the free figure itself and marks it
-  *(est.)*. Auto-refresh re-reads the memory, processor and load figures;
-  storage is read when the page opens and when you tap **Refresh**.
-- **Auto-refresh:** *Off* or *3s*. It starts Off every time the page opens,
-  and again if you turn the screen. Verso does not remember it, because
-  re-reading costs battery and a little screen wear, and the readings then
-  include the cost of taking them. **Refresh** re-reads once.
+- **At the top** are the model, the firmware version, the Verso version with its
+  build, and how long the Kindle has been running since it last restarted (on
+  older Kindles that is time awake, as their clock stops while asleep).
+  **IP address** is the Kindle's address on your Wi-Fi network, or
+  **Not connected** when Wi-Fi is off or hasn't joined a network.
+- **Memory and storage:** **Free memory** is what is still available to apps, of
+  all the Kindle has. **Used by Verso** is how much of it Verso itself holds.
+  **Free storage** is the space left for your books and files. The processor
+  lines show how busy it is and how much of it Verso is using, and **Load** shows
+  the load average. Where the kernel is too old to report available memory (the
+  Paperwhite 2, Basic 1 and Voyage), Verso works out the free figure itself and
+  marks it *(est.)*.
+- **Measuring again:** the button at the top right reads everything once more.
+  **Keep measuring** reads memory, processor and load every 3 seconds. It is off
+  every time the page opens, and again if you turn the screen, because measuring
+  costs battery and a little screen wear, and the readings then include the cost
+  of taking them.
 
 The page shows no serial number, network details or account information, so
 it is safe to photograph for a [problem report](#problem-reports).
@@ -2262,62 +2384,75 @@ over the screen you are on, such as an open book.
 When the Kindle sleeps, it shows the cover of the book you're reading (or read
 last), or the book's title. To use your own pictures, put PNG or JPEG files in
 `/mnt/us/verso/sleep/`, without subfolders, over USB or through Wi-Fi
-transfer's **Files → Sleep pictures**. Pictures inside a subfolder aren't used,
-and the Sleep screen page says so when the folder has one. Then open
-**Settings → Screen → Sleep screen**:
+transfer's **Files → Sleep pictures**. Then open **Settings → Screen**. The rows
+under **When it sleeps** each open a panel:
 
-- **Show:** *Book cover* (default), *Pictures*, or *Cover while reading*, which
-  shows the cover if the Kindle goes to sleep in a book, and a picture
-  otherwise.
-- **Fill the screen with the cover:** off by default, so the whole cover shows
-  with bars on two sides. Turn it on to enlarge the cover until it fills the
-  screen. Covers seldom have the screen's shape, so a little of the cover's top
-  and bottom, or of its sides, is cut off.
-- **Cover background:** the colour of the bars around a cover that doesn't
-  fill the screen, and of any transparent part of a cover: *White* or *Black*
-  (default). It applies whenever a cover shows, so it stays enabled with
-  **Show** set to *Pictures*. Right after a change, the next sleep may still
-  show the other colour while the new one is prepared.
-- **Pictures:** opens a page with the picture settings, **Order**, **Picture**,
-  **Fit** and **Background**. The **Pictures** row shows the current choices in
-  one line.
+- **Show:** *Book cover* (default), *Pictures*, or *Cover in a book, else
+  pictures*, which shows the cover if the Kindle goes to sleep in a book, and a
+  picture otherwise.
+- **Cover:** *Whole* (default) shows the whole cover, with bars on two sides, and
+  *Fill* enlarges it until it fills the screen. Covers seldom have the screen's
+  shape, so *Fill* cuts off a little of the cover's top and bottom, or of its
+  sides. *Black sides* (default) and *White sides* set the colour of the bars,
+  and of any transparent part of a cover. Right after a change, the next sleep
+  may still show the other colour while the new one is prepared.
+- **Line under the cover:** how far you are in the book, on a line under the
+  cover. See below.
+- **Pictures:** how your own pictures show.
 
-On the **Pictures** page:
+The **Cover** and **Line under the cover** rows are gray while no cover can
+show. The **Pictures** row is gray with **Show** on *Book cover*, but it still
+opens, because it says where to put pictures.
 
-- **Order:** *Shuffle* (default), which shows every picture once before any
-  repeats, *In order*, by file name, or *Selected*, which always shows the one
-  picture named by the **Picture** row.
-- **Picture:** the file name of the picture *Selected* shows, or *None* until
-  one is picked. It is enabled only when **Show** is not *Book cover* and
-  **Order** is *Selected*. Tapping it opens a grid of the pictures that are
-  ready, each shown small with its file name under it, and a check mark on the
-  chosen one. The bars and transparent parts show in the **Background** you
-  chose, as they will at sleep. Tap the pager at the bottom to turn pages.
-  Tapping a picture saves it and returns to the **Pictures** page. Tapping the
-  checked picture returns without changing anything. A picture added a moment
-  ago can show as an empty frame until its small version is ready. Its name
-  is still there, and you can pick it.
-- **Fit:** *Fill* (default), which crops a picture to fill the screen, or
-  *Fit*, which shows the whole picture.
-- **Background:** what shows through the transparent parts of a PNG, and in the
-  bars around a fitted picture: *Transparent* (default, leaving the screen you
-  were on visible behind it in light or dark mode), *White* or *Black*.
+The line under the cover says how long is left in the chapter, with a progress
+line of the whole book over it. The cover is a little smaller to make room. The
+panel shows the lower part of your sleep screen, and every change shows there at
+once:
 
-**Fit** and **Background** apply to the selected picture exactly as to the
-others. Choosing *Selected* does not open the picture grid by itself. The
-**Picture** row is the way in.
+- **Show it** turns the line on or off. It is on by default. Turned off, it
+  keeps what you chose.
+- **In this chapter** and **In the book** are what the line can say: the time or
+  the pages left, the chapter's title, and the percent read. Under each is what
+  it says now for the book you read last. Tap one to add it, and tap it again to
+  take it away. The line has room for two, the first on the left and the second
+  on the right. A third takes the place of the one you chose first.
+- **Progress line:** *None*, *Chapter* or *Book* (default), which has a part for
+  each chapter.
 
-If the chosen file is deleted, renamed or damaged, the book cover shows
-instead, and the **Picture** row keeps naming the missing file, so you can see
-what to fix. Nothing silently falls back to another picture. A file deleted
-after the last library pass still shows from the prepared cache until the next
-pass runs, the same lag every order has. Switching back to *Shuffle* or
-*In order* resumes where those orders left off.
+When Verso doesn't know the time left yet, the line says the pages. In a book
+without chapters it tells of the whole book. A finished book says *Finished*, and
+a book you haven't started has no line. Two long texts may not fit side by side.
+They then leave out *in this chapter* and *in the book*, and a long title ends in
+"…". The line never shows on your own pictures.
 
-The page shows how many pictures are ready and how many were skipped. A
-picture is skipped when it is damaged, in another format, more than 8,192
-pixels on a side, or larger than 25 megapixels (16 megapixels on Kindles with
-512 MB of memory).
+In the **Pictures** panel:
+
+- **Show them:** *Shuffled* (default), which shows every picture once before any
+  repeats, or *In order*, by file name.
+- **Always the same one** opens a grid of the pictures that are ready, each shown
+  small with its file name under it, and a check mark on the chosen one. Tap a
+  picture to choose it. The bars and transparent parts show as they will at
+  sleep. A picture added a moment ago can show as an empty frame until its small
+  version is ready. You can still pick it.
+- **Size:** *Fill* (default), which crops a picture to fill the screen, or
+  *Whole*, which shows the whole picture.
+- **Behind the picture:** what shows through the transparent parts of a PNG, and
+  in the bars around a whole picture: *White*, *Black* or *Page* (default), which
+  leaves the page you were on visible behind it, in light or dark mode.
+
+If the file of the one picture is deleted, renamed or damaged, the book cover
+shows instead. The **Pictures** row keeps naming the missing file, so you can see
+what to fix. Verso never shows another picture in its place. A file you just
+deleted can still show until Verso next looks through the folder. Going back to
+*Shuffled* or *In order* goes on where those left off.
+
+The panel says how many pictures there are, and how many were skipped. With
+**Show** on *Book cover* Verso doesn't look in the folder, so it may only say
+where to put them. A picture
+is skipped when it is damaged, in another format, more than 8,192 pixels on a
+side, or larger than 25 megapixels (16 megapixels on Kindles with 512 MB of
+memory). Pictures inside a subfolder aren't used, and the panel says so when the
+folder has one.
 
 If your Kindle has a passcode, waking it shows the Kindle's own passcode
 screen over its own lock screen, the same as without Verso. After you enter
@@ -2326,8 +2461,8 @@ a second.
 
 ### Problem reports
 
-To save a problem report, use **Settings → General → Help → Create problem
-report**, or **KUAL → Verso → Create problem report** if Verso can't start. It
+To save a problem report, use **Settings → General → Help → Report a
+problem**, or **KUAL → Verso → Create problem report** if Verso can't start. It
 writes `report-<date>-<time>.txt` to `/mnt/us/verso/reports/`. When Verso exits
 unexpectedly, it saves a `crash-*.txt` there too, keeping the newest five.
 
@@ -2369,5 +2504,5 @@ read through the text file before sharing it publicly.
   as UTF-8 or UTF-16. Older Arabic and Hebrew encodings aren't recognised in
   text files.
 - **Wi-Fi transfer** uses plain HTTP on your local network. By default it is
-  protected only by the pairing code, and with **Require code** off it isn't
+  protected only by the pairing code, and with **Ask for a code** off it isn't
   protected at all, so use it only on networks you trust.

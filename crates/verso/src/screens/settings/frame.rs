@@ -1,9 +1,18 @@
 //! The frame of Settings: the bottom bar with the five tabs and Close, the
 //! page's title with 🔍 beside it, the page's rows, and the panel a row
-//! opened. Advanced shows in it one step deeper, and Search in place of a
-//! page; there Back takes the place of Close, and the tab stays white. Close is
-//! at the edge where the hand is: last, or first for the left hand. A page can
-//! fill the space between the bars itself (`Page::fills`), as Quick settings does.
+//! opened. The pages behind rows show in it one or more steps deeper, and
+//! Search in place of a page; there Back takes the place of Close, and the tab
+//! stays white. Close is at the edge where the hand is: last, or first for the
+//! left hand. The pages a deeper one was opened from stay under it (`under`),
+//! as they were. One opened from elsewhere (a quick settings tile, a lookup)
+//! has none, and Back returns there (`alone`).
+//!
+//! A page can fill the space between the bars itself (`Page::fill`), and can
+//! hold the reader who leaves it, to ask or to end something (`Page::holds`).
+//! While a value of the page is typed (`Page::typing`), its field and the
+//! keyboard take the place of the bottom bar. A page can also have a field to
+//! find something among its rows (`Page::finder`), which works as Search's
+//! does; Back, and its × once it is empty, close it.
 //!
 //! The rows and the panel are built again when a page may have changed: after
 //! every call into it, a save, or a new font. A panel's page and the page under
@@ -22,15 +31,17 @@ use crate::ui::theme::{INK, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::page_header::{HeaderEvent, draw_page_button};
 use crate::ui::widgets::side_panel::Side;
-use crate::ui::widgets::{BottomBar, NavButton, PageHeader, SearchFieldEvent, StatusBar};
+use crate::ui::widgets::{BottomBar, NavButton, PageHeader, StatusBar};
 
-use super::model::{Page, RowEvent};
+use super::finder::{Finder, FinderEvent};
+use super::model::{Fill, Next, Page, RowEvent, RowId};
 use super::panel::{PanelEvent, PanelView};
-use super::rows::{RowItem, RowList, items};
+use super::rows::{ListEvent, RowItem, RowList, items};
 use super::search::Search;
+use super::typing::{Typing, TypingEvent};
 use super::{Env, PageId, SettingsScreen, Shape};
 
-/// Above "No settings match".
+/// Above what says that nothing matches.
 const NOTHING_TOP_MM: f32 = 2.7;
 
 /// What the rows show besides their page's own state.
@@ -47,6 +58,21 @@ enum View {
     Search(Box<Search>),
 }
 
+/// A row of the list to show.
+#[derive(Clone, Copy)]
+pub(super) enum Reveal {
+    /// The one that opens this page.
+    Opens(PageId),
+    Row(RowId),
+}
+
+/// Where the reader is going.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Goal {
+    Back,
+    Tab(PageId),
+}
+
 pub(super) struct SettingsFrame {
     env: Env,
     screen: Rect,
@@ -61,30 +87,63 @@ pub(super) struct SettingsFrame {
     /// The tab that is white.
     tab: PageId,
     view: View,
+    /// The pages the one shown was opened from, with the part of their list
+    /// that showed.
+    under: Vec<(Box<dyn Page>, usize)>,
+    /// Opened from elsewhere on a page behind a row: Back returns there.
+    alone: bool,
+    /// Only Back in the bar: there are no other settings to go to yet.
+    only_back: bool,
+    /// Where the reader goes now that the page is done.
+    goal: Option<Goal>,
+    /// Where they go once the page that holds them lets them.
+    waiting: Option<Goal>,
     list: RowList,
+    /// The page's own button at the end of its title.
+    page_button: Press,
+    /// The field over the keyboard had its place when all was placed last.
+    typed: bool,
+    /// So had the finder: whether it was typed in.
+    finding: Option<bool>,
     panel: Option<PanelView>,
     key: Option<Key>,
     /// A page was called, so its rows may have changed.
     stale: bool,
     /// The list goes to this row once it is laid out.
-    reveal: Option<PageId>,
+    reveal: Option<Reveal>,
     /// Another page shows, or another part of a list, since the app last
     /// asked (`Screen::take_page_change`).
     page_changed: bool,
 }
 
 impl SettingsFrame {
-    /// Settings with `id` showing: a tab, Advanced, or a panel over the page
-    /// its row is on.
-    pub(super) fn new(t: &Theme, screen: Rect, env: Env, id: PageId) -> Self {
-        let under = if id.shape() == Shape::Panel { id.parent().unwrap_or(PageId::Reading) } else { id };
-        let page = under.frame_page(t, screen, &env, true).expect("a page of the frame");
-        let mut this = Self::with_view(t, screen, env, id.tab(), View::Page(page));
-        if under != id {
-            this.show_panel(id, t);
-            this.reveal = Some(id);
+    /// Settings with `at` showing: a page, or a panel over the page its row
+    /// is on. None for a page that isn't in the frame.
+    pub(super) fn new(t: &Theme, screen: Rect, env: Env, at: &SettingsScreen) -> Option<Self> {
+        let page = at.frame_page(t, screen, &env, true)?;
+        if !at.is_panel() {
+            return Some(Self::with_view(t, screen, env, page.id().tab(), View::Page(page)));
         }
-        this
+        let under = page.up().unwrap_or(SettingsScreen::Page(PageId::Reading));
+        let mut below = under.frame_page(t, screen, &env, true)?;
+        let page = below.panel_at(at).unwrap_or(page);
+        let mut this = Self::with_view(t, screen, env, below.id().tab(), View::Page(below));
+        this.panel = Some(PanelView::new(page));
+        this.reveal = at.row();
+        Some(this)
+    }
+
+    /// Opened from outside Settings: Back on a page behind a row returns there.
+    pub(super) fn alone(mut self) -> Self {
+        self.alone = true;
+        self
+    }
+
+    /// For first-time setup: only the page and Back.
+    pub(super) fn only_back(mut self, t: &Theme) -> Self {
+        (self.alone, self.only_back) = (true, true);
+        self.place(t);
+        self
     }
 
     /// Search for `query`, opened on `tab`.
@@ -116,7 +175,15 @@ impl SettingsFrame {
             close_first: false,
             tab,
             view,
+            under: Vec::new(),
+            alone: false,
+            only_back: false,
+            goal: None,
+            waiting: None,
             list: RowList::default(),
+            page_button: Press::default(),
+            typed: false,
+            finding: None,
             panel: None,
             key: None,
             stale: true,
@@ -142,9 +209,11 @@ impl SettingsFrame {
         }
     }
 
-    /// The page fills the frame itself.
-    fn fills(&self) -> bool {
-        matches!(&self.view, View::Page(page) if page.fills())
+    fn fills(&self) -> Option<Fill> {
+        match &self.view {
+            View::Page(page) => page.fill(),
+            View::Search(_) => None,
+        }
     }
 
     /// One of the five pages shows, with nothing deeper.
@@ -152,8 +221,39 @@ impl SettingsFrame {
         self.page_id() == Some(self.tab)
     }
 
+    /// The field that finds something: Search's, or the page's.
+    fn finder(&self) -> Option<&Finder> {
+        match &self.view {
+            View::Page(page) => page.finder(),
+            View::Search(search) => Some(&search.finder),
+        }
+    }
+
+    fn finder_mut(&mut self) -> Option<&mut Finder> {
+        match &mut self.view {
+            View::Page(page) => page.finder_mut(),
+            View::Search(search) => Some(&mut search.finder),
+        }
+    }
+
     fn typing(&self) -> bool {
-        matches!(&self.view, View::Search(search) if search.typing())
+        self.finder().is_some_and(Finder::is_typing)
+    }
+
+    /// The field a value of the page is typed in.
+    fn field(&self) -> Option<&Typing> {
+        match &self.view {
+            View::Page(page) => page.typing(),
+            View::Search(_) => None,
+        }
+    }
+
+    /// The page's own button, where 🔍 is on the five pages.
+    fn page_icon(&self) -> Option<Icon> {
+        match &self.view {
+            View::Page(page) => page.page_button(),
+            View::Search(_) => None,
+        }
     }
 
     /// Where 🔍 takes touches.
@@ -166,13 +266,9 @@ impl SettingsFrame {
     fn place(&mut self, t: &Theme) {
         let l10n = self.env.store.l10n();
         self.status.place(self.screen, t);
-        self.header.title = match self.page_id() {
-            Some(id) => id.heading(l10n),
-            None => l10n.t("settings-search-placeholder"),
-        }
-        .into_owned();
+        self.header.title = self.title();
         self.header.place(self.screen, t);
-        if self.at_tab() {
+        if self.at_tab() || self.page_icon().is_some() {
             self.header.leave_right(t.target + t.sizes.gap);
         }
         let button = |icon, label: &str| NavButton::new(icon, vec![label.to_owned()]);
@@ -183,33 +279,46 @@ impl SettingsFrame {
             button(Icon::ArrowLeft, &l10n.t("book-page-back"))
         };
         self.close_first = self.left_handed();
+        if self.only_back {
+            buttons.clear();
+        }
         buttons.insert(if self.close_first { 0 } else { buttons.len() }, close);
-        let at = PageId::TABS.iter().position(|&tab| tab == self.tab);
+        let at = PageId::TABS.iter().position(|&tab| tab == self.tab).filter(|_| !self.only_back);
         self.nav = BottomBar::new(buttons, at.map(|i| i + usize::from(self.close_first)));
-        let searching = matches!(self.view, View::Search(_));
-        self.nav.place(self.screen, searching && !self.typing(), t);
+        self.finding = self.finder().map(Finder::is_typing);
+        self.nav.place(self.screen, self.finding == Some(false), t);
         let mut bottom = self.nav.rect().y;
-        let strip = self.nav.strip().unwrap_or_default();
-        if let View::Search(search) = &mut self.view {
-            search.keyboard.set_head(t.sizes.strip_h);
-            search.keyboard.place(self.screen, t);
-            if search.typing() {
-                search.field.place(search.keyboard.head(t));
-                bottom = search.keyboard.rect().y;
-            } else {
-                search.field.place(strip);
-            }
+        let (screen, strip) = (self.screen, self.nav.strip().unwrap_or_default());
+        if let Some(keys) = self.finder_mut().and_then(|finder| finder.place(screen, strip, t)) {
+            bottom = keys;
+        }
+        self.typed = false;
+        if let View::Page(page) = &mut self.view
+            && let Some(typing) = page.typing_mut()
+        {
+            typing.place(self.screen, t);
+            bottom = typing.rect().y;
+            self.typed = true;
         }
         let top = self.screen.y + t.sizes.content_y;
         let row = self.screen.inset_xy(t.sizes.margin_page, 0);
         self.list.place(Rect::new(row.x, top, row.w, bottom - top));
-        let between = self.panel_area();
+        let (between, below) = (self.panel_area(), self.fill_area(t));
         if let View::Page(page) = &mut self.view
-            && page.fills()
+            && let Some(fill) = page.fill()
         {
-            page.place_fill(self.screen, between, t);
+            page.place_fill(self.screen, if fill == Fill::All { between } else { below }, t);
         }
         self.stale = true;
+    }
+
+    fn title(&self) -> String {
+        let l10n = self.env.store.l10n();
+        match &self.view {
+            View::Page(page) => page.heading(l10n),
+            View::Search(_) => l10n.t("settings-search-placeholder"),
+        }
+        .into_owned()
     }
 
     fn left_handed(&self) -> bool {
@@ -222,8 +331,17 @@ impl SettingsFrame {
         Rect { y: top, h: self.nav.rect().y - top, ..self.screen }
     }
 
+    /// What a page that fills the frame has below its title.
+    pub(super) fn fill_area(&self, t: &Theme) -> Rect {
+        let (between, top) = (self.panel_area(), self.screen.y + t.sizes.content_y);
+        Rect { y: top, h: between.bottom() - top, ..between }
+    }
+
     /// Builds and places again what may have changed since the last frame.
     fn lay_out(&mut self, text: &mut TextRenderer, t: &Theme) {
+        if self.typed != self.field().is_some() || self.finding != self.finder().map(Finder::is_typing) {
+            self.place(t);
+        }
         let key = self.key(text.ui_font_changes());
         if self.key != Some(key) {
             let font_changed = self.key.is_none_or(|old| old.font != key.font);
@@ -246,15 +364,41 @@ impl SettingsFrame {
             let page = self.list.page;
             self.sync_rows(t);
             self.list.page = page;
+            // A page can be renamed on itself.
+            self.header.title = self.title();
             if let Some(panel) = &mut self.panel {
                 panel.stale = true;
             }
         }
-        self.list.lay_out(text, t);
-        if let Some(id) = self.reveal.take() {
-            self.list.reveal(|row| row.opens == Some(id));
+        match &self.view {
+            View::Page(page) => self.list.lay_out(text, t, &|id, w, text| page.custom_height(id, w, t, text)),
+            View::Search(_) => self.list.lay_out(text, t, &|_, _, _| 0),
         }
-        (self.header.page, self.header.pages) = (self.list.page, self.list.pages());
+        let revealed = match self.reveal {
+            Some(Reveal::Opens(id)) => self.list.reveal(|row| row.opens == Some(id)),
+            Some(Reveal::Row(id)) => self.list.reveal(|row| row.id == Some(id)),
+            None => true,
+        };
+        // A list that is still being read can have it yet.
+        if revealed || !matches!(&self.view, View::Page(page) if page.busy()) {
+            self.reveal = None;
+        }
+        (self.header.page, self.header.pages) = match &mut self.view {
+            View::Page(page) if page.fill().is_some() => {
+                page.lay_out_fill(text);
+                page.parts()
+            }
+            // The part of the list left over the keys is not for turning.
+            View::Page(_) if self.typed => (0, 1),
+            _ => (self.list.page, self.list.pages()),
+        };
+        let (needs, room) = self.header.title_fit(t, text);
+        if needs > room
+            && let View::Page(page) = &self.view
+            && let Some(short) = page.short_heading(self.env.store.l10n())
+        {
+            self.header.title = short.into_owned();
+        }
         let area = self.panel_area();
         if let Some(panel) = self.panel.as_mut().filter(|panel| panel.stale) {
             let side = Side::of_hand(self.env.store.settings().hand());
@@ -262,13 +406,35 @@ impl SettingsFrame {
         }
     }
 
-    /// Goes to page `id` of the frame, with its rows from the top.
-    fn show(&mut self, id: PageId, cx: &mut EventCx) {
+    /// Goes to page `at` of the frame, with its rows from the top and nothing
+    /// under it.
+    fn show(&mut self, at: &SettingsScreen, cx: &mut EventCx) {
+        let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) else { return };
         self.leave_page(cx);
-        let Some(page) = id.frame_page(cx.theme, self.screen, &self.env, true) else { return };
+        self.alone = false;
+        self.under.drain(..).rev().for_each(|(mut page, _)| leave(&mut page, cx));
+        self.tab = page.id().tab();
         self.view = View::Page(page);
-        self.tab = id.tab();
         self.remember_tab();
+        self.start_over(cx.theme);
+    }
+
+    /// Goes one step deeper, to `page`; the one shown stays under it.
+    fn go_deeper(&mut self, page: Box<dyn Page>, cx: &mut EventCx) {
+        if let View::Search(_) = &self.view {
+            self.leave_page(cx);
+            self.tab = page.id().tab();
+            self.remember_tab();
+            self.view = View::Page(page);
+            return self.start_over(cx.theme);
+        }
+        self.close_panel(cx);
+        if let View::Page(under) = std::mem::replace(&mut self.view, View::Page(page)) {
+            let mut under = under;
+            // A failed save has said so in a toast.
+            let _ = under.flush(Some(cx));
+            self.under.push((under, self.list.page));
+        }
         self.start_over(cx.theme);
     }
 
@@ -297,7 +463,12 @@ impl SettingsFrame {
     }
 
     fn show_panel(&mut self, id: PageId, t: &Theme) {
-        self.panel = id.frame_page(t, self.screen, &self.env, true).map(PanelView::new);
+        let at = SettingsScreen::Page(id);
+        let shared = match &mut self.view {
+            View::Page(page) => page.panel_at(&at),
+            View::Search(_) => None,
+        };
+        self.panel = shared.or_else(|| at.frame_page(t, self.screen, &self.env, true)).map(PanelView::new);
     }
 
     /// Opens `id`, from a row: a panel over it, a page in the frame, or a
@@ -305,52 +476,181 @@ impl SettingsFrame {
     fn go(&mut self, id: PageId, cx: &mut EventCx) -> Action {
         match id.shape() {
             Shape::Panel => {
-                if let View::Search(search) = &mut self.view {
-                    search.keyboard.visible = false;
-                    search.apply();
-                    self.place(cx.theme);
-                }
+                self.put_keyboard_away(cx.theme);
                 self.show_panel(id, cx.theme);
                 self.stale = true;
                 Action::None
             }
-            Shape::Tab | Shape::Deeper => {
-                self.show(id, cx);
+            Shape::Tab => {
+                self.show(&SettingsScreen::Page(id), cx);
                 Action::None
             }
-            Shape::Page => self.open_screen(id, None, cx),
+            Shape::Deeper => {
+                if let Some(page) = id.frame_page(cx.theme, self.screen, &self.env, true) {
+                    self.go_deeper(page, cx);
+                }
+                Action::None
+            }
+            Shape::Page => self.open_screen(id, cx),
         }
     }
 
-    /// Opens page `id` in the old look, over those it is under, with `row`
-    /// marked.
-    fn open_screen(&mut self, id: PageId, row: Option<&'static str>, cx: &mut EventCx) -> Action {
-        if let View::Search(search) = &mut self.view {
-            search.keyboard.visible = false;
-            search.apply();
-            self.place(cx.theme);
+    fn put_keyboard_away(&mut self, t: &Theme) {
+        let Some(finder) = self.finder_mut() else { return };
+        if finder.put_away() {
+            self.find();
         }
+        self.close_empty_finder();
+        self.place(t);
+    }
+
+    /// Finds what was typed.
+    fn find(&mut self) {
+        match &mut self.view {
+            View::Page(page) => page.on_find(),
+            View::Search(search) => search.find(),
+        }
+    }
+
+    /// A page's finder with nothing in it and no keyboard is of no use.
+    fn close_empty_finder(&mut self) {
+        if let View::Page(page) = &mut self.view
+            && page.finder().is_some_and(|finder| !finder.is_typing() && finder.value().is_empty())
+        {
+            page.stop_finding();
+        }
+    }
+
+    /// Goes back to page `at`, or a step deeper to it.
+    fn go_to_page(&mut self, at: &SettingsScreen, row: Option<RowId>, cx: &mut EventCx) {
+        self.close_panel(cx);
+        let before = match (self.under.last(), &self.view) {
+            (Some((page, _)), _) => Some(page.relayout_screen()),
+            (None, View::Page(page)) if !self.alone => page.up(),
+            _ => None,
+        };
+        if before.as_ref() == Some(at) {
+            self.back(cx);
+        } else if let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) {
+            self.go_deeper(page, cx);
+        }
+        self.reveal = row.map(Reveal::Row);
+    }
+
+    /// Does what the pages asked for in the last call into them.
+    fn follow(&mut self, cx: &mut EventCx) {
+        let asked = self.panel.as_mut().and_then(|panel| panel.page.next());
+        match asked {
+            Some(Next::Back | Next::Leave) => {
+                self.close_panel(cx);
+                // What it asked a worker for shows before the worker's news.
+                if let View::Page(page) = &mut self.view {
+                    page.on_background(cx);
+                }
+            }
+            Some(Next::Page(page)) => self.go_deeper(page, cx),
+            Some(Next::To(page, row)) => self.go_to_page(&page, row, cx),
+            Some(Next::Show(row)) => self.reveal = Some(Reveal::Row(row)),
+            Some(Next::Panel(page)) => {
+                self.close_panel(cx);
+                self.panel = Some(PanelView::new(page));
+            }
+            None => {
+                let asked = match &mut self.view {
+                    View::Page(page) => page.next(),
+                    View::Search(search) => search.live.iter_mut().find_map(|page| page.next()),
+                };
+                match asked {
+                    None => return,
+                    Some(Next::Page(page)) => self.go_deeper(page, cx),
+                    Some(Next::To(page, row)) => self.go_to_page(&page, row, cx),
+                    Some(Next::Show(row)) => self.reveal = Some(Reveal::Row(row)),
+                    Some(Next::Panel(page)) => {
+                        self.put_keyboard_away(cx.theme);
+                        self.panel = Some(PanelView::new(page));
+                    }
+                    Some(Next::Back) => self.goal = Some(Goal::Back),
+                    Some(Next::Leave) => self.goal = Some(self.goal.unwrap_or(Goal::Back)),
+                }
+            }
+        }
+        self.stale = true;
+        cx.redraw();
+    }
+
+    /// The reader goes to `goal`, unless the page holds them.
+    fn leave_for(&mut self, goal: Goal, cx: &mut EventCx) -> Action {
+        cx.redraw();
+        self.goal = None;
+        if let View::Page(page) = &mut self.view
+            && page.holds(cx)
+        {
+            self.stale = true;
+            // Kept until the page says `Next::Leave`.
+            self.waiting = Some(goal);
+            return Action::None;
+        }
+        self.go_to(goal, cx)
+    }
+
+    fn go_to(&mut self, goal: Goal, cx: &mut EventCx) -> Action {
+        self.goal = None;
+        self.waiting = None;
+        match goal {
+            Goal::Back => self.back(cx),
+            Goal::Tab(tab) => {
+                self.show(&SettingsScreen::Page(tab), cx);
+                Action::None
+            }
+        }
+    }
+
+    /// Ends a call into the pages: what they asked for, and where they let
+    /// the reader go now.
+    fn settle(&mut self, action: Action, cx: &mut EventCx) -> Action {
+        self.follow(cx);
+        match self.goal.take() {
+            Some(goal) if matches!(action, Action::None) => self.go_to(self.waiting.unwrap_or(goal), cx),
+            _ => action,
+        }
+    }
+
+    /// Opens page `id`, a screen of its own, over those it is under.
+    fn open_screen(&mut self, id: PageId, cx: &mut EventCx) -> Action {
+        self.put_keyboard_away(cx.theme);
         let path: Vec<_> = id.path().into_iter().filter(|id| !id.in_frame()).collect();
-        let open =
-            |id: PageId| id.open_marked(cx.theme, cx.screen, &self.env, row.filter(|_| Some(&id) == path.last()));
+        let open = |id: PageId| id.open(cx.theme, cx.screen, &self.env);
         if path.len() == 1 || self.page_id().is_some() {
             return Action::Push(open(id));
         }
         Action::PushAll(path.iter().map(|&id| open(id)).collect())
     }
 
-    /// A row was tapped.
-    fn on_row(&mut self, row: RowItem, cx: &mut EventCx) -> Action {
+    /// A row was tapped, switched or moved.
+    fn on_row(&mut self, event: ListEvent, cx: &mut EventCx) -> Action {
+        let (row, event): (RowItem, _) = match event {
+            ListEvent::Tap(row) => (row, RowEvent::Tap),
+            ListEvent::Switch(row) => {
+                let on = row.switch == Some(true);
+                (row, RowEvent::Switch(!on))
+            }
+            ListEvent::Move(row, to) => (row, RowEvent::Move(to)),
+        };
         self.stale = true;
         cx.redraw();
         if let Some(id) = row.opens {
             return self.go(id, cx);
         }
         let Some(id) = row.id else { return Action::None };
-        if !row.page.in_frame() {
-            return self.open_screen(row.page, Some(id), cx);
+        // What a search finds behind a row is done there, in sight.
+        if matches!(self.view, View::Search(_)) && event == RowEvent::Tap && row.page.shape() == Shape::Deeper {
+            let action = self.go(row.page, cx);
+            self.reveal = Some(Reveal::Row(id));
+            return action;
         }
-        let event = row.switch.map_or(RowEvent::Tap, |on| RowEvent::Switch(!on));
+        if !row.page.in_frame() {
+            return self.open_screen(row.page, cx);
+        }
         match &mut self.view {
             View::Page(page) => page.on_row(id, event, cx),
             View::Search(search) => match search.live_page(row.page, cx.theme, self.screen, &self.env) {
@@ -367,6 +667,17 @@ impl SettingsFrame {
             View::Search(search) => (None, Some(search.live.iter_mut())),
         };
         self.panel.as_mut().map(|panel| &mut panel.page).into_iter().chain(page).chain(live.into_iter().flatten())
+    }
+
+    /// Those, and the pages under the one shown.
+    fn all_pages(&mut self) -> impl Iterator<Item = &mut Box<dyn Page>> {
+        let (page, live) = match &mut self.view {
+            View::Page(page) => (Some(page), None),
+            View::Search(search) => (None, Some(search.live.iter_mut())),
+        };
+        let panel = self.panel.as_mut().map(|panel| &mut panel.page).into_iter();
+        let under = self.under.iter_mut().rev().map(|(page, _)| page);
+        panel.chain(page).chain(live.into_iter().flatten()).chain(under)
     }
 
     fn each_page(&self) -> impl Iterator<Item = &dyn Page> {
@@ -405,36 +716,76 @@ impl SettingsFrame {
     fn turn(&mut self, page: Option<usize>, cx: &mut EventCx) {
         if let Some(page) = page {
             self.page_changed |= self.list.page != page;
+            self.reveal = None;
             self.list.page = page;
+            cx.redraw();
+        }
+    }
+
+    /// Another part of what fills the frame.
+    fn turn_part(&mut self, part: Option<usize>, cx: &mut EventCx) {
+        if let (Some(part), View::Page(page)) = (part, &mut self.view) {
+            page.show_part(part, cx);
+            self.page_changed = true;
             cx.redraw();
         }
     }
 
     /// Back, or Close on one of the five pages.
     fn back(&mut self, cx: &mut EventCx) -> Action {
-        if self.at_tab() {
+        if let Some((page, shown)) = self.under.pop() {
             self.leave_page(cx);
-            return Action::Pop;
+            self.view = View::Page(page);
+            self.start_over(cx.theme);
+            self.list.page = shown;
+            if let View::Page(page) = &mut self.view {
+                page.on_return(cx);
+            }
+            return Action::None;
         }
-        self.show(self.tab, cx);
-        Action::None
+        let up = match &self.view {
+            View::Page(page) => page.up().filter(|_| !self.alone),
+            View::Search(_) => Some(SettingsScreen::Page(self.tab)),
+        };
+        match up {
+            Some(up) => {
+                self.show(&up, cx);
+                Action::None
+            }
+            None => {
+                self.leave_page(cx);
+                Action::Pop
+            }
+        }
     }
 
     fn open_search(&mut self, cx: &mut EventCx) {
         self.leave_page(cx);
+        self.alone = false;
         self.view = View::Search(Box::new(Search::new(cx.theme, self.screen, &self.env, "")));
         self.start_over(cx.theme);
     }
 
+    /// The page's finder goes; its rows are all there again, from the top.
+    fn stop_finding(&mut self, cx: &mut EventCx) {
+        if let View::Page(page) = &mut self.view {
+            page.stop_finding();
+            self.new_results(cx.theme);
+            self.place(cx.theme);
+            cx.redraw();
+        }
+    }
+
     /// Words typed in the search field.
     fn edit(&mut self, input: &TextInput, cx: &mut EventCx) {
-        let View::Search(search) = &mut self.view else { return };
-        let was_typing = search.typing();
-        if search.edit(input, cx) {
+        let Some(finder) = self.finder_mut() else { return };
+        if finder.edit(input, cx.now) {
+            self.find();
             self.new_results(cx.theme);
         }
+        self.close_empty_finder();
         self.stale = true;
-        if was_typing != self.typing() {
+        if self.finding != self.finder().map(Finder::is_typing) {
             self.place(cx.theme);
         }
         cx.redraw();
@@ -444,31 +795,67 @@ impl SettingsFrame {
     /// leaves the touch to the page.
     fn typing_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Option<Action> {
         let t = cx.theme;
-        let View::Search(search) = &mut self.view else { return None };
-        if !search.typing() {
-            match search.field.on_gesture(g, t)? {
-                SearchFieldEvent::Clear => self.edit(&TextInput::Clear, cx),
-                SearchFieldEvent::Type => {
-                    search.keyboard.visible = true;
+        let finder = self.finder_mut()?;
+        match finder.on_gesture(g, t)? {
+            FinderEvent::Type => {
+                finder.type_on();
+                self.place(t);
+                cx.redraw();
+            }
+            FinderEvent::Taken { input, moved } => {
+                if moved {
                     self.place(t);
                     cx.redraw();
                 }
+                if let Some(input) = input {
+                    self.edit(&input, cx);
+                }
             }
-            return Some(Action::None);
-        }
-        let clear = !search.keyboard.is_listing() && search.field.on_gesture(g, t) == Some(SearchFieldEvent::Clear);
-        let before = search.keyboard.rect();
-        let input = search.keyboard.on_gesture_inside(g, t)?;
-        // Another language can add a row of keys.
-        let moved = search.keyboard.rect() != before;
-        if moved {
-            self.place(t);
-            cx.redraw();
-        }
-        if let Some(input) = input.or(clear.then_some(TextInput::Clear)) {
-            self.edit(&input, cx);
+            FinderEvent::Cross if finder.value().is_empty() => self.stop_finding(cx),
+            FinderEvent::Cross => self.edit(&TextInput::Clear, cx),
         }
         Some(Action::None)
+    }
+
+    /// What came of a touch, or a key, while a value of the page is typed.
+    fn typed(&mut self, event: TypingEvent, cx: &mut EventCx) {
+        let View::Page(page) = &mut self.view else { return };
+        match event {
+            TypingEvent::None => return,
+            TypingEvent::Changed => {}
+            TypingEvent::Moved => self.place(cx.theme),
+            TypingEvent::Save => {
+                page.on_typed(cx);
+                // Another field can have taken its place.
+                self.place(cx.theme);
+            }
+            TypingEvent::Away => page.stop_typing(),
+        }
+        self.stale = true;
+        cx.redraw();
+    }
+
+    /// A touch that a page filling the frame, or its parts among the rows,
+    /// may take.
+    fn page_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
+        let customs = self.list.customs();
+        let View::Page(page) = &mut self.view else { return Action::None };
+        let mut asked = Action::None;
+        if page.fill().is_some() {
+            return page.fill_gesture(g, cx);
+        }
+        let before = page.custom_pressed();
+        for (id, rect) in customs {
+            match page.custom_gesture(id, rect, g, cx) {
+                Action::None => {}
+                action => asked = action,
+            }
+        }
+        if page.custom_pressed() != before || !matches!(asked, Action::None) {
+            self.stale = true;
+            cx.redraw();
+        }
+        asked
     }
 
     fn gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
@@ -498,6 +885,19 @@ impl SettingsFrame {
             cx.redraw();
             return action;
         }
+        if matches!(&self.view, View::Page(page) if page.covers_bar()) {
+            return self.page_gesture(&g, cx);
+        }
+        if self.list.is_dragging() {
+            return self.list.on_gesture(&g, cx.theme).map_or(Action::None, |event| self.on_row(event, cx));
+        }
+        if let View::Page(page) = &mut self.view
+            && let Some(typing) = page.typing_mut()
+        {
+            let event = typing.on_gesture(&g, cx.theme);
+            self.typed(event, cx);
+            return Action::None;
+        }
         let was_typing = self.typing();
         if let Some(action) = self.typing_gesture(&g, cx) {
             return action;
@@ -508,11 +908,12 @@ impl SettingsFrame {
             return match tab.and_then(|i| PageId::TABS.get(i)) {
                 // The white tab: its page again, from one step deeper.
                 Some(&tab) if tab == self.tab && self.at_tab() => Action::None,
-                Some(&tab) => {
-                    self.show(tab, cx);
+                Some(&tab) if !self.only_back => self.leave_for(Goal::Tab(tab), cx),
+                _ if self.page_id().is_some() && self.finder().is_some() => {
+                    self.stop_finding(cx);
                     Action::None
                 }
-                None => self.back(cx),
+                _ => self.leave_for(Goal::Back, cx),
             };
         }
         if self.at_tab() {
@@ -523,10 +924,34 @@ impl SettingsFrame {
                 return Action::None;
             }
         }
-        if let View::Page(page) = &mut self.view
-            && page.fills()
-        {
-            return page.fill_gesture(&g, cx);
+        if self.page_icon().is_some() {
+            let area = self.find_rect(cx.theme);
+            if matches!(self.page_button.on_gesture(&g, area), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+                if let View::Page(page) = &mut self.view {
+                    page.on_page_button(cx);
+                }
+                // It can have opened a field.
+                if self.finding.is_some() != self.finder().is_some() {
+                    self.list.page = 0;
+                    self.place(cx.theme);
+                }
+                self.stale = true;
+                cx.redraw();
+                return Action::None;
+            }
+        }
+        if self.fills().is_some() {
+            if self.header.pages > 1 {
+                if let Some(HeaderEvent::Changed(part)) = self.header.on_gesture(&g, cx.theme) {
+                    self.turn_part(Some(part), cx);
+                    return Action::None;
+                }
+                if let Gesture::Swipe { dir: dir @ (Direction::Left | Direction::Right), .. } = g {
+                    let part = self.header.on_swipe(dir);
+                    self.turn_part(part, cx);
+                }
+            }
+            return self.page_gesture(&g, cx);
         }
         if let Some(HeaderEvent::Changed(page)) = self.header.on_gesture(&g, cx.theme) {
             self.turn(Some(page), cx);
@@ -536,8 +961,12 @@ impl SettingsFrame {
             let page = self.header.on_swipe(dir);
             self.turn(page, cx);
         }
-        match self.list.on_gesture(&g) {
-            Some(row) => self.on_row(row, cx),
+        match self.page_gesture(&g, cx) {
+            Action::None => {}
+            asked => return asked,
+        }
+        match self.list.on_gesture(&g, cx.theme) {
+            Some(event) => self.on_row(event, cx),
             // A tap on nothing puts the keyboard away.
             None if was_typing && matches!(g, Gesture::Tap(_)) => {
                 self.edit(&TextInput::Dismiss, cx);
@@ -549,13 +978,10 @@ impl SettingsFrame {
 
     /// What a touch can change without a page noticing.
     fn visual_state(&self) -> impl PartialEq + use<> {
-        let search = match &self.view {
-            View::Search(search) => {
-                Some((search.keyboard.visual_state(), search.keyboard.rect(), search.field.is_pressed()))
-            }
-            View::Page(_) => None,
-        };
-        (self.nav.pressed(), self.find.is_down(), self.header.pressed(), self.list.pressed(), search)
+        let search = self.finder().map(Finder::visual_state);
+        let buttons = (self.find.is_down(), self.page_button.is_down());
+        let typing = self.field().map(Typing::visual_state);
+        (self.nav.pressed(), buttons, self.header.pressed(), self.list.pressed(), search, typing)
     }
 
     fn key(&self, font: u32) -> Key {
@@ -568,16 +994,24 @@ impl SettingsFrame {
         }
     }
 
-    fn draw_field(&self, cx: &mut DrawCx, search: &Search) {
-        let count = if search.has_query() {
-            cx.l10n.fmt("lookup-found-count", &[("count", search.results.len().into())])
-        } else {
-            String::new()
+    /// The field that finds something, with how much it found, and what stands
+    /// in place of the rows when that is nothing.
+    fn draw_finder(&self, cx: &mut DrawCx, finder: &Finder) {
+        let t = cx.theme;
+        let (count, nothing) = match &self.view {
+            View::Page(page) => page.found(cx.l10n),
+            View::Search(search) => (
+                cx.l10n.fmt("lookup-found-count", &[("count", search.results.len().into())]),
+                search.finds_nothing().then(|| cx.l10n.t("settings-no-match")),
+            ),
         };
-        if search.typing() {
-            search.keyboard.draw(cx);
+        if let Some(nothing) = nothing {
+            let row = self.screen.inset_xy(t.sizes.margin_page, 0);
+            let top = self.screen.y + t.sizes.content_y + t.mm(NOTHING_TOP_MM);
+            let line = Rect::new(row.x, top, row.w, t.text.row_title.line);
+            cx.label(&nothing, t.text.row_title, INK, line, HAlign::Left);
         }
-        search.field.draw(cx, search.typing(), &count);
+        finder.draw(cx, if finder.has_query() { &count } else { "" });
     }
 }
 
@@ -597,12 +1031,29 @@ impl Screen for SettingsFrame {
         }
     }
 
+    /// Not from under a row being dragged down, a key or a dialog, nor over a
+    /// live connection.
+    fn allows_top_drawer(&self) -> bool {
+        !self.list.is_dragging()
+            && !self.typing()
+            && self.field().is_none()
+            && self.each_page().all(|page| !page.has_overlay() && page.allows_drawer())
+    }
+
     fn relayout_state(&self, state: &mut RelayoutState) {
+        // Setup comes back, without what was opened over it.
+        if self.only_back {
+            return;
+        }
         let panel = self.panel.as_ref().map(|panel| panel.page.id());
         state.settings.push(match &self.view {
-            View::Page(page) => SettingsScreen::Page(panel.unwrap_or(page.id())),
+            View::Page(page) => {
+                let at = self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen();
+                let returns = self.alone && self.under.is_empty();
+                if returns { SettingsScreen::Alone(Box::new(at)) } else { at }
+            }
             View::Search(search) => {
-                SettingsScreen::Search { query: search.field.value().to_owned(), tab: self.tab, panel }
+                SettingsScreen::Search { query: search.finder.value().to_owned(), tab: self.tab, panel }
             }
         });
     }
@@ -611,12 +1062,15 @@ impl Screen for SettingsFrame {
         std::mem::take(&mut self.page_changed)
     }
 
-    /// Not while typing, and not when a page would lose something.
+    /// Not while typing, and not when a page would lose something, the ones
+    /// under it too: a turn makes only the page shown again.
     fn can_auto_turn(&self) -> bool {
-        let searching = matches!(&self.view, View::Search(search) if search.typing() || search.debounce_at.is_some());
-        !searching
+        !self.finder().is_some_and(|finder| finder.is_typing() || finder.deadline().is_some())
+            && !self.list.is_dragging()
+            && self.field().is_none()
             && self.panel.as_ref().is_none_or(PanelView::is_settled)
             && self.each_page().all(|page| !page.has_overlay() && !page.has_pending_work() && page.can_auto_turn())
+            && self.under.iter().all(|(page, _)| page.can_auto_turn())
     }
 
     fn draw(&mut self, cx: &mut DrawCx) {
@@ -625,28 +1079,47 @@ impl Screen for SettingsFrame {
 
         self.status.time = nav::clock(&self.env.store);
         self.clock_due = Some(nav::next_minute(Instant::now()));
+        let fills = self.fills();
+        // It draws the whole screen, and the bars go over it.
+        if let View::Page(page) = &mut self.view
+            && fills == Some(Fill::All)
+            && !page.covers_bar()
+        {
+            page.draw_fill(cx);
+        }
         self.status.draw(cx);
-        if !self.fills() {
+        if fills != Some(Fill::All) {
             self.header.draw(cx);
         }
         if self.at_tab() {
             draw_page_button(cx, self.find_rect(t), Icon::Search, self.find.is_down(), true);
+        } else if let Some(icon) = self.page_icon() {
+            draw_page_button(cx, self.find_rect(t), icon, self.page_button.is_down(), true);
         }
-        match &mut self.view {
-            View::Page(page) if page.fills() => page.draw_fill(cx),
-            _ => self.list.draw(cx),
+        let mut covered = false;
+        if fills.is_none() {
+            self.list.draw(cx);
         }
-        if !self.typing() {
+        let customs = self.list.customs();
+        if let View::Page(page) = &mut self.view {
+            covered = page.covers_bar();
+            if fills.is_none() {
+                customs.into_iter().for_each(|(id, rect)| page.draw_custom(id, rect, cx));
+            } else if !covered && fills == Some(Fill::BelowTitle) {
+                page.draw_fill(cx);
+            }
+        }
+        if let Some(typing) = self.field() {
+            typing.draw(cx);
+        } else if !self.typing() && !covered {
             self.nav.draw(cx);
         }
-        if let View::Search(search) = &self.view {
-            if search.finds_nothing() {
-                let row = self.screen.inset_xy(t.sizes.margin_page, 0);
-                let top = self.screen.y + t.sizes.content_y + t.mm(NOTHING_TOP_MM);
-                let line = Rect::new(row.x, top, row.w, t.text.row_title.line);
-                cx.label(&cx.l10n.t("settings-no-match"), t.text.row_title, INK, line, HAlign::Left);
-            }
-            self.draw_field(cx, search);
+        // Its keyboard is over where the bar was.
+        if covered && let View::Page(page) = &mut self.view {
+            page.draw_fill(cx);
+        }
+        if let Some(finder) = self.finder() {
+            self.draw_finder(cx, finder);
         }
         if cx.bare {
             return;
@@ -662,16 +1135,27 @@ impl Screen for SettingsFrame {
         let taken = self.pages().find(|page| page.has_overlay()).map(|page| page.overlay_key(key, cx));
         if taken.is_some() {
             self.stale = true;
+        } else if self.panel.is_none()
+            && let View::Page(page) = &mut self.view
+            && page.fill().is_some()
+        {
+            if self.header.pages > 1 {
+                let part = self.header.on_key(key);
+                self.turn_part(part, cx);
+            } else {
+                page.fill_key(key, cx);
+            }
         } else if self.panel.is_none() && !self.typing() {
             let page = self.header.on_key(key);
             self.turn(page, cx);
         }
-        Action::None
+        self.settle(Action::None, cx)
     }
 
     fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
         let before = self.visual_state();
         let action = self.gesture(g, cx);
+        let action = self.settle(action, cx);
         if self.visual_state() != before {
             cx.redraw();
         }
@@ -681,6 +1165,15 @@ impl Screen for SettingsFrame {
     fn on_text_input(&mut self, input: &TextInput, cx: &mut EventCx) -> bool {
         if self.pages().any(|page| page.on_text_input(input, cx)) {
             self.stale = true;
+            self.follow(cx);
+            return true;
+        }
+        if let View::Page(page) = &mut self.view
+            && let Some(typing) = page.typing_mut()
+        {
+            let event = typing.on_text_input(input);
+            self.typed(event, cx);
+            self.follow(cx);
             return true;
         }
         if !self.typing() || self.panel.is_some() {
@@ -693,7 +1186,8 @@ impl Screen for SettingsFrame {
     /// Settings saved elsewhere (Wi-Fi transfer) and workers' news show at
     /// once.
     fn on_background(&mut self, cx: &mut EventCx) {
-        self.pages().for_each(|page| page.on_background(cx));
+        self.all_pages().for_each(|page| page.on_background(cx));
+        self.follow(cx);
         let saved = self.key.is_some_and(|old| old != self.key(old.font));
         if self.sync_rows(cx.theme) || saved {
             cx.redraw();
@@ -706,6 +1200,7 @@ impl Screen for SettingsFrame {
     /// Back from a screen: it may have changed anything.
     fn on_return(&mut self, cx: &mut EventCx) {
         self.pages().for_each(|page| page.on_return(cx));
+        self.follow(cx);
         if let View::Search(search) = &mut self.view {
             search.reindex(cx.theme, self.screen, &self.env);
         }
@@ -714,14 +1209,11 @@ impl Screen for SettingsFrame {
     }
 
     fn on_leave(&mut self) {
-        self.pages().for_each(|page| page.on_leave());
+        self.all_pages().for_each(|page| page.on_leave());
     }
 
     fn deadline(&self) -> Option<Instant> {
-        let search = match &self.view {
-            View::Search(search) => search.debounce_at,
-            View::Page(_) => None,
-        };
+        let search = self.finder().and_then(Finder::deadline);
         let pages = self.each_page().filter_map(|page| page.deadline());
         let panel = self.panel.as_ref().and_then(PanelView::deadline);
         pages.chain(panel).chain(search).chain(self.clock_due).min()
@@ -732,10 +1224,11 @@ impl Screen for SettingsFrame {
             self.clock_due = None;
             cx.redraw();
         }
-        if let View::Search(search) = &mut self.view
-            && search.debounce_at.is_some_and(|at| cx.now >= at)
+        if let Some(finder) = self.finder_mut()
+            && finder.deadline().is_some_and(|at| cx.now >= at)
         {
-            if search.apply() {
+            if finder.apply() {
+                self.find();
                 self.new_results(cx.theme);
             }
             self.stale = true;
@@ -760,19 +1253,22 @@ impl Screen for SettingsFrame {
                 keep(page.on_tick(cx));
             }
         }
-        asked
+        self.settle(asked, cx)
     }
 
     fn on_sleep(&mut self) {
         self.stale = true;
-        self.pages().for_each(|page| page.on_sleep());
+        self.list.let_go();
+        self.all_pages().for_each(|page| page.on_sleep());
         if let Some(panel) = &mut self.panel {
             panel.let_go();
         }
     }
 
+    // Not `on_leave`: quitting answers nothing, so an update that is ready is
+    // still told at the next start.
     fn on_quit(&mut self) -> anyhow::Result<()> {
-        self.pages().try_for_each(|page| page.flush(None))
+        self.all_pages().try_for_each(|page| page.flush(None))
     }
 
     fn after_present(&mut self) {
@@ -788,21 +1284,24 @@ impl Screen for SettingsFrame {
         self.pages().for_each(|page| page.set_covered(covered));
     }
 
+    /// Also a page that goes without a touch (its set was deleted, its transfer
+    /// ended): leaving it needs an action, which news and typed text can't give.
     fn has_pending_work(&self) -> bool {
-        self.each_page().any(|page| page.has_pending_work())
+        self.goal.is_some() || self.each_page().any(|page| page.has_pending_work())
     }
 
     fn run_pending_work(&mut self, cx: &mut EventCx) -> Action {
         self.stale = true;
-        match self.pages().find(|page| page.has_pending_work()) {
+        let action = match self.pages().find(|page| page.has_pending_work()) {
             Some(page) => page.run_pending_work(cx),
             None => Action::None,
-        }
+        };
+        self.settle(action, cx)
     }
 
     /// Scripted screenshots wait for the results, too.
     fn busy(&self) -> bool {
-        let searching = matches!(&self.view, View::Search(search) if search.debounce_at.is_some());
+        let searching = self.finder().is_some_and(|finder| finder.deadline().is_some());
         searching || self.each_page().any(|page| page.busy())
     }
 
@@ -837,9 +1336,80 @@ impl SettingsFrame {
         }
     }
 
+    /// The rows of the page or panel that takes the touches.
+    pub(super) fn row_ids(&self) -> Vec<super::model::RowId> {
+        let sections = self.top_page().expect("a page").sections();
+        sections.iter().flat_map(|s| s.rows.iter().map(|r| r.id)).collect()
+    }
+
+    /// The page under any panel, as the type it is.
+    pub(super) fn page<P: Page>(&self) -> Option<&P> {
+        let View::Page(page) = &self.view else { return None };
+        (page.as_ref() as &dyn std::any::Any).downcast_ref()
+    }
+
+    pub(super) fn page_mut<P: Page>(&mut self) -> Option<&mut P> {
+        self.stale = true;
+        let View::Page(page) = &mut self.view else { return None };
+        (page.as_mut() as &mut dyn std::any::Any).downcast_mut()
+    }
+
     /// The tab `i`, or Close after the last of them.
     pub(super) fn nav_button(&self, i: usize) -> Rect {
         self.nav.button_rect(if self.close_first { (i + 1) % (PageId::TABS.len() + 1) } else { i })
+    }
+
+    /// Back, or Close.
+    pub(super) fn back_button(&self) -> Rect {
+        self.nav_button(PageId::TABS.len())
+    }
+
+    /// The frame with `at` showing.
+    pub(super) fn at(t: &Theme, screen: Rect, env: Env, at: impl Into<SettingsScreen>) -> Self {
+        Self::new(t, screen, env, &at.into()).expect("a page of the frame")
+    }
+
+    /// The frame with `page`, which a test made.
+    pub(super) fn showing(t: &Theme, screen: Rect, env: Env, page: Box<dyn Page>) -> Self {
+        let tab = page.id().tab();
+        Self::with_view(t, screen, env, tab, View::Page(page))
+    }
+
+    /// All that takes a tap and has a fill, as it shows now, and the texts
+    /// beside it.
+    pub(super) fn tappable_fills(&mut self, name: &str, text: &mut TextRenderer, t: &Theme) -> crate::ui::fit::Fills {
+        self.lay_out(text, t);
+        let mut buttons = Vec::new();
+        let mut texts = Vec::new();
+        if let Some(finder) = self.finder().filter(|finder| finder.is_typing()) {
+            buttons.push(finder.rect());
+        } else {
+            let count = if self.only_back { 1 } else { PageId::TABS.len() + 1 };
+            buttons.extend((0..count).map(|i| self.nav.button_rect(i)));
+            buttons.extend(self.finder().map(Finder::rect));
+        }
+        match &self.panel {
+            Some(panel) => {
+                buttons.extend(panel.tiles());
+                texts.extend(panel.words());
+            }
+            None => {
+                let arrows = if self.header.pages > 1 { self.header.arrow_rects(t) } else { Vec::new() };
+                let beside_title = self.page_icon().map(|_| self.find_rect(t)).into_iter().chain(arrows);
+                buttons.extend(beside_title.map(|area| crate::ui::widgets::page_header::page_button_fill(area, t)));
+                texts.extend(self.list.rows_shown());
+            }
+        }
+        crate::ui::fit::Fills { name: name.into(), buttons, texts }
+    }
+
+    pub(super) fn finder_shown(&self) -> Option<&Finder> {
+        self.finder()
+    }
+
+    /// The next part of the list, or the first after the last.
+    pub(super) fn turn_list(&mut self) {
+        self.list.page = (self.list.page + 1) % self.list.pages();
     }
 
     pub(super) fn find_button(&self, t: &Theme) -> Rect {

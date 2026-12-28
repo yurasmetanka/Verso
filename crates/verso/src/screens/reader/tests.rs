@@ -13,6 +13,7 @@ mod jumping;
 mod languages;
 mod menus;
 mod offers;
+mod over_page;
 mod panels;
 mod pdf_view;
 mod reading_mark;
@@ -66,7 +67,9 @@ fn test_page(generation: u64, number: usize) -> Arc<Page> {
         offset: None,
         images: false,
         panels: false,
+        on_panel: false,
         grid: false,
+        zoomed: false,
         part_at: None,
         annotation_revision: 0,
         contrast: 0,

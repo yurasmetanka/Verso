@@ -36,6 +36,24 @@ impl BarStyle {
     }
 }
 
+/// What is at the screen's bottom edge keeps clear of `tab`, which stands in
+/// one of its corners, by the space there is between items.
+pub fn beside(geometry: PageGeometry, tab: Rect, t: &Theme) -> PageGeometry {
+    let clear = |rect: Rect| {
+        if rect.intersect(&tab).is_none() {
+            return rect;
+        }
+        let gap = t.mm(GAP_MM);
+        let (x, right) = if tab.x <= rect.x { (tab.right() + gap, rect.right()) } else { (rect.x, tab.x - gap) };
+        Rect { x, w: (right - x).max(0), ..rect }
+    };
+    PageGeometry {
+        bottom_bar: geometry.bottom_bar.map(clear),
+        progress_line: geometry.progress_line.map(clear),
+        ..geometry
+    }
+}
+
 /// Draws every bar that is on, and the progress line. Bars are part of the
 /// page frame, so they cost no extra screen update.
 pub fn draw(cx: &mut DrawCx, layout: &PageLayout, geometry: &PageGeometry, data: &BarData, rtl: bool) {
@@ -55,7 +73,7 @@ pub fn draw(cx: &mut DrawCx, layout: &PageLayout, geometry: &PageGeometry, data:
 
 /// Each slot's text and gray: what the bar shows for its items.
 fn texts(bar: &Bar, data: &BarData, gray: u8) -> [Option<(ItemText, u8)>; 3] {
-    bar.slots.map(|slot| slot.and_then(|item| data.text(item)).map(|text| (text, gray)))
+    bar.slots.map(|slot| slot.and_then(|item| data.on_page(item)).map(|text| (text, gray)))
 }
 
 /// Draws three slot texts across `rect`, fitted as on the page. Text is

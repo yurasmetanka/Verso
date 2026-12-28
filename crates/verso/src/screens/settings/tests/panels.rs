@@ -79,7 +79,7 @@ fn a_held_stepper_saves_once_however_it_ends() {
     let (saves, from) = hold(&mut b);
     b.frame.on_sleep();
     ended(&b, (saves, from + 100), "asleep");
-    assert!(b.frame.deadline().is_none_or(|at| at > repeat + std::time::Duration::from_secs(1)), "nothing repeats");
+    assert_eq!(b.frame.panel().unwrap().deadline(), None, "nothing repeats");
     b.draw();
     b.gesture(Gesture::End(more.center()));
     let (saves, from) = hold(&mut b);

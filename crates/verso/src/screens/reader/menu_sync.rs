@@ -149,6 +149,7 @@ impl Reader {
             Overlay::Contents(contents) => contents.follow_hand(hand, places, cx.theme),
             Overlay::Highlights(view) => view.follow_hand(hand, places, cx.theme),
             Overlay::Search(view) => view.follow_hand(hand, places, cx.theme),
+            Overlay::Lookup(lookup) => lookup.follow_hand(hand, cx.theme),
             _ => false,
         };
         if moved {
@@ -198,6 +199,33 @@ impl Reader {
             Some(_) => BookKind::Pdf,
         }
     }
+    /// Whether a text map of this generation is of this reader's book: its own,
+    /// or one Settings' page of the book took first, never the last book's.
+    pub(super) fn is_own_text_map(&self, generation: u64) -> bool {
+        let borrowed = generation >= crate::document::thread::FIRST_BORROWER;
+        if borrowed { generation > self.bars.borrower } else { generation >= self.bars.opened }
+    }
+    /// By its name, which says so before the book has opened.
+    fn is_fixed_file(&self) -> bool {
+        use crate::library::format::BookFormat;
+        let format = self.book_path.as_deref().and_then(BookFormat::from_path);
+        matches!(format, Some(BookFormat::Pdf | BookFormat::Comic))
+    }
+    /// What a screen over the book needs to show a page of it.
+    pub fn open_book(&self) -> crate::document::thread::OpenBook {
+        crate::document::thread::OpenBook {
+            fixed: self.pdf.is_some() || self.is_fixed_file(),
+            opened: self.bars.opened,
+            metadata: self.metadata.clone(),
+            language: self.book_language(),
+            toc: self.toc.clone(),
+            page_map: self.page_map.clone(),
+            pages: self.pages,
+            current: self.target,
+            text: self.bars.text.clone(),
+            page: self.shown.clone(),
+        }
+    }
     /// Opens Text in the place of the menu.
     pub(super) fn text(&mut self, t: &Theme, now: Instant) {
         let (side, l10n) = (self.last_side(), self.store.l10n());
@@ -205,11 +233,19 @@ impl Reader {
             fonts: self.fonts.clone(),
             publisher: self.metadata.publisher_fonts,
             language: self.book_language(),
-            more: MoreFonts::new(&self.store.updates().offers(), l10n).is_some(),
+            more: more_fonts(&self.store.updates().offers()),
         };
         let bars = BookBars::new(t, self.screen, side, self.bar_setup(), l10n, now);
         let part = panels::text::Part::at(self.store.text_part());
-        let panel = TextPanel::new(t, side, bars, book, part, &self.settings.typography, l10n);
+        let panel = TextPanel::new(
+            t,
+            side,
+            panels::text::Around::Book(Box::new(bars)),
+            book,
+            part,
+            &self.settings.typography,
+            l10n,
+        );
         self.overlay = Overlay::Text(Box::new(panel));
     }
     /// The engine's fonts are known, or changed.
@@ -266,9 +302,6 @@ impl Reader {
             .is_some_and(|old| old.panels != view.panels || old.direction != view.direction || grid(old) != grid(&view))
         {
             self.anchor = pdf::position(self.target, 0);
-        }
-        if view.view != pdf::View::Grid {
-            self.grid_return = None;
         }
         self.saved_pdf = Some(view.clone());
         self.persistence.save_pdf_view(view.clone());

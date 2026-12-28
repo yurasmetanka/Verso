@@ -271,14 +271,19 @@ impl Reader {
         match result {
             Ok(Some(Link { target, note: Some(note) })) => {
                 let font = self.note_font();
+                let place = crate::screens::footnote::Place {
+                    screen: self.screen,
+                    hand: self.hand(),
+                    marker,
+                    lines: self.page_lines(),
+                };
                 self.overlay = Overlay::Footnote(Box::new(Footnote::new(
                     &note,
                     target,
                     font,
                     self.settings.typography.companion_pt(),
                     cx.theme,
-                    self.screen,
-                    marker,
+                    place,
                     cx.l10n,
                 )));
                 cx.redraw();
@@ -289,7 +294,7 @@ impl Reader {
         }
     }
     /// The book's font for a footnote's text. None is Literata, which is
-    /// built in and also stands for the publisher's fonts: the sheet can't
+    /// built in and also stands for the publisher's fonts: the block can't
     /// draw fonts embedded in a book.
     fn note_font(&self) -> Option<FontFace> {
         let name = &self.settings.typography.font;
@@ -320,8 +325,24 @@ impl Reader {
         self.worker.send(Command::Image(request));
         true
     }
-    /// A long-press on a comic page: in Panels it goes back to the
-    /// underlying view at once; otherwise it asks the book thread which
+    /// Whether a comic's page is on screen zoomed in: the tab with "Whole
+    /// page" is there for as long as it is.
+    pub(super) fn whole_visible(&self) -> bool {
+        matches!(self.overlay, Overlay::None) && !self.card_visible() && self.shown.as_ref().is_some_and(|p| p.zoomed)
+    }
+    /// Goes from a panel, or from the quarters a hold zoomed into, back to
+    /// the view before. False when it isn't zoomed, or a layout is under way.
+    pub(super) fn show_whole_page(&mut self) -> bool {
+        if self.layout.busy() || self.kind() != BookKind::Comic {
+            return false;
+        }
+        let Some(view) = self.pdf.as_ref().and_then(PdfView::zoomed_out) else { return false };
+        self.pdf_changed(view);
+        self.anchor = pdf::position(self.target, 0);
+        true
+    }
+    /// A long-press on a comic page: zoomed in, it goes back to the
+    /// view before at once; otherwise it asks the book thread which
     /// detected panel is under the press (detection runs there, off the
     /// UI thread, where the part geometry that maps the point back is).
     /// False when there is nothing to do: not a comic, a layout under
@@ -330,18 +351,7 @@ impl Reader {
         if self.layout.busy() || self.kind() != BookKind::Comic {
             return false;
         }
-        if self.pdf.as_ref().is_some_and(|v| v.panels) {
-            let mut view = self.pdf.clone().unwrap_or_default();
-            view.panels = false;
-            self.pdf_changed(view);
-            self.panel_touch = true;
-            return true;
-        }
-        if let Some(back) = self.grid_return.take() {
-            let mut view = self.pdf.clone().unwrap_or_default();
-            view.view = back;
-            self.pdf_changed(view);
-            self.anchor = pdf::position(self.target, 0);
+        if self.show_whole_page() {
             self.panel_touch = true;
             return true;
         }
@@ -399,9 +409,7 @@ impl Reader {
                 self.anchor = pdf::position(request.page, part);
             }
             Some(pdf::Zoom::Quarter(part)) if view.view != pdf::View::Grid => {
-                let back = view.view;
-                self.pdf_changed(pdf::PdfView { view: pdf::View::Grid, ..view });
-                self.grid_return = Some(back);
+                self.pdf_changed(PdfView { view: pdf::View::Grid, zoomed_from: Some(view.view), ..view });
                 // As for a panel: the layout goes to the pressed quarter,
                 // and `display` keeps a stale page from moving it back.
                 self.anchor = pdf::position(request.page, part);
@@ -427,7 +435,13 @@ impl Reader {
         match result {
             Ok(image) => {
                 self.bars.sampler.reset();
-                self.overlay = Overlay::ImageViewer(Box::new(ImageViewer::new(image, self.screen, cx.theme)));
+                self.overlay = Overlay::ImageViewer(Box::new(ImageViewer::new(
+                    image,
+                    self.screen,
+                    self.hand(),
+                    cx.theme,
+                    cx.l10n,
+                )));
                 cx.refresh(self.screen, RefreshMode::Clean);
             }
             Err(message) => {

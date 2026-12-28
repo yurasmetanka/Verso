@@ -146,7 +146,7 @@ pub(super) fn folder_delete_message(contents: &files::Contents, l10n: L10n) -> S
     format!("{books} {}", l10n.fmt("library-delete-folder-rest", &[("items", rest.into())]))
 }
 /// "1 folder", "1 folder and 4 books", "1 folder, 4 books and 2 other files".
-pub(super) fn listed(mut parts: Vec<String>, l10n: L10n) -> String {
+pub(in crate::screens) fn listed(mut parts: Vec<String>, l10n: L10n) -> String {
     let last = parts.pop().unwrap_or_default();
     if parts.is_empty() {
         return last;

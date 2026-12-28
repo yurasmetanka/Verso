@@ -5,6 +5,7 @@
 //! `tests/hands.rs`.
 mod hands;
 mod panels;
+mod redraw;
 mod search;
 
 use std::path::PathBuf;
@@ -12,7 +13,7 @@ use std::sync::Arc;
 
 use super::frame::SettingsFrame;
 use super::model::{Kind, RowEvent, RowId};
-use super::screen::tests::{back, draw, env, tap, with_cx};
+use super::testing::{back, draw, env, tap, with_cx};
 use super::*;
 use crate::gfx::{ColorMode, TextRenderer};
 use crate::screens::top_drawer::DrawerWorker;
@@ -36,14 +37,22 @@ pub(super) struct Bench {
 
 impl Bench {
     /// Page or panel `id` on the Paperwhite 5.
-    pub(super) fn new(store: &Store, id: PageId) -> Self {
-        Self::with_env(env(store), id)
+    pub(super) fn new(store: &Store, at: impl Into<SettingsScreen>) -> Self {
+        Self::with_env(env(store), at)
     }
 
-    pub(super) fn with_env(env: Env, id: PageId) -> Self {
+    pub(super) fn with_env(env: Env, at: impl Into<SettingsScreen>) -> Self {
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-        let frame = SettingsFrame::new(&t, screen, env, id);
+        let frame = SettingsFrame::at(&t, screen, env, at);
         let mut this = Self { t, screen, frame };
+        this.draw();
+        this
+    }
+
+    /// The frame with `page`, which a test made.
+    pub(super) fn of_page(store: &Store, page: impl Page + 'static) -> Self {
+        let mut this = Self::new(store, PageId::Reading);
+        this.frame = SettingsFrame::showing(&this.t, this.screen, env(store), Box::new(page));
         this.draw();
         this
     }
@@ -56,7 +65,12 @@ impl Bench {
     }
 
     pub(super) fn draw(&mut self) {
-        draw(&mut self.frame, &self.t, self.screen);
+        self.shown();
+    }
+
+    /// What the screen shows, drawn anew.
+    pub(super) fn shown(&mut self) -> crate::gfx::Canvas {
+        draw(&mut self.frame, &self.t, self.screen)
     }
 
     /// A tap in the middle of `rect`: what it asked for, and its toast.
@@ -87,6 +101,63 @@ impl Bench {
         selected
     }
 
+    /// Waits for the workers' answers; the last toast.
+    pub(super) fn settle(&mut self) -> Option<String> {
+        let toast = super::testing::settle(&mut self.frame, &self.t, self.screen);
+        self.draw();
+        toast
+    }
+
+    /// Types `value` in the open field in place of what is there, and saves it.
+    pub(super) fn type_and_save(&mut self, value: &str) -> Option<String> {
+        use crate::platform::TextInput;
+        let mut toast = None;
+        for input in [TextInput::Clear, TextInput::Insert(value.into()), TextInput::Submit] {
+            let (taken, said) = super::testing::type_text(&mut self.frame, &self.t, self.screen, input);
+            assert!(taken, "a field is open");
+            toast = said;
+        }
+        self.draw();
+        toast
+    }
+
+    /// Types `words` in the field that finds something, and waits for what it
+    /// finds.
+    pub(super) fn type_words(&mut self, words: &str) {
+        with_cx(&self.t, self.screen, &mut false, |cx| {
+            assert!(self.frame.on_text_input(&crate::platform::TextInput::Insert(words.into()), cx));
+            cx.now += crate::screens::SEARCH_DEBOUNCE;
+            self.frame.on_tick(cx);
+        });
+        self.draw();
+    }
+
+    /// The next part of the list, or the first after the last.
+    pub(super) fn turn_page(&mut self) {
+        self.frame.turn_list();
+        self.draw();
+    }
+
+    pub(super) fn close_panel(&mut self) {
+        let beside = self.frame.panel().expect("a panel").rect();
+        let x = if beside.x > self.screen.x { self.screen.x + 1 } else { self.screen.right() - 2 };
+        self.tap(Rect::new(x, beside.y, 1, 1));
+        assert!(self.frame.panel().is_none());
+    }
+
+    /// Answers the question asked.
+    pub(super) fn answer(&mut self, yes: bool) -> (Action, Option<String>) {
+        let over = self.frame.top_page().and_then(|page| page.over()).expect("something asks");
+        let button = if yes { over.yes() } else { over.cancel() };
+        self.tap(button)
+    }
+
+    /// The rows of the list: their names, the lines under them, and values.
+    pub(super) fn rows(&self) -> Vec<(String, String, String)> {
+        let rows = self.frame.list().rows();
+        rows.map(|r| (r.name.clone(), r.sub.clone().unwrap_or_default(), r.value.clone().unwrap_or_default())).collect()
+    }
+
     pub(super) fn gesture(&mut self, g: Gesture) {
         with_cx(&self.t, self.screen, &mut false, |cx| {
             self.frame.on_gesture(g, cx);
@@ -96,8 +167,7 @@ impl Bench {
 
     /// The rows shown, or the open panel's.
     pub(super) fn ids(&self) -> Vec<RowId> {
-        let sections = self.frame.top_page().expect("a page").sections();
-        sections.iter().flat_map(|s| s.rows.iter().map(|r| r.id)).collect()
+        self.frame.row_ids()
     }
 
     /// The value on the row `id`.
@@ -205,9 +275,15 @@ fn every_page_opens_from_its_row() {
         let Some(parent) = id.parent() else { continue };
         if parent.in_frame() {
             let mut b = Bench::new(&store, parent);
-            let row =
-                b.frame.list().rect_of(|row| row.opens == Some(id)).unwrap_or_else(|| panic!("no row for {id:?}"));
-            let action = b.tap(row).0;
+            // The pictures to choose from open from a panel's tile.
+            if id == PageId::SleepPicture {
+                b.press("sleep_pictures");
+            }
+            let row = b.frame.list().rect_of(|row| row.opens == Some(id));
+            let action = match row {
+                None if id == PageId::SleepPicture => b.press("picture"),
+                row => b.tap(row.unwrap_or_else(|| panic!("no row for {id:?}"))).0,
+            };
             if id.in_frame() {
                 assert!(matches!(action, Action::None), "{id:?}");
                 assert_eq!(b.frame.name(), id.log_name());
@@ -223,27 +299,8 @@ fn every_page_opens_from_its_row() {
         draw(page.as_mut(), &t, screen);
         assert!(matches!(tap(page.as_mut(), &t, screen, back(&t)).0, Action::Pop), "{id:?}'s Back");
     }
-    // The links between pages in the old look.
-    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-    fn opens<P: Page>(page: P, row: RowId, id: PageId, store: &Store, (t, screen): (&Theme, Rect)) {
-        let mut page = SettingsPage::new(t, screen, store.clone(), page);
-        draw(&mut page, t, screen);
-        let rect = page.control(row);
-        let (Action::Push(opened), _) = tap(&mut page, t, screen, rect) else { panic!("{row} opens {id:?}") };
-        assert_eq!(opened.name(), id.log_name());
-    }
-    let on = (&t, screen);
-    opens(sleep::SleepPage::new(env.clone()), "pictures", PageId::SleepOptions, &store, on);
-    opens(sleep::SleepOptionsPage::new(env.clone()), "picture", PageId::SleepPicture, &store, on);
-    opens(lookup::LookupPage::new(env.clone()), "translate", PageId::Translate, &store, on);
-    opens(help::HelpPage::new(env.clone()), "about", PageId::About, &store, on);
-    opens(progress_sync::ServerSettingsPage::new(env.clone()), "server", PageId::SyncServer, &store, on);
-    opens(progress_sync::ServerSettingsPage::new(env.clone()), "options", PageId::ProgressSyncOptions, &store, on);
-    let mut help = SettingsPage::new(&t, screen, store.clone(), help::HelpPage::new(env.clone()));
-    draw(&mut help, &t, screen);
-    let guide = help.control("guide");
-    let (action, _) = tap(&mut help, &t, screen, guide);
-    assert!(matches!(action, Action::OpenUserGuide), "Help's guide row asks the app to open the guide");
+    let mut help = Bench::new(&store, PageId::Help);
+    assert!(matches!(help.press("guide"), Action::OpenUserGuide), "Help's guide row asks the app to open the guide");
 }
 
 /// A link from elsewhere (a quick settings tile's long press, a notice) opens the
@@ -266,16 +323,17 @@ fn links_from_elsewhere_open_the_tab_and_the_panel() {
         (Tile::PageAnimation, PageId::Reading, None),
         (Tile::SwapPageButtons, PageId::Reading, None),
         (Tile::Sync, PageId::Sync, None),
+        (Tile::Sleep, PageId::Screen, Some(PageId::SleepShow)),
         (Tile::Ssh, PageId::General, None),
     ] {
         let id = tile.settings_page().unwrap();
-        let frame = SettingsFrame::new(&t, screen, env.clone(), id);
+        let frame = SettingsFrame::at(&t, screen, env.clone(), id);
         assert_eq!((frame.tab(), frame.panel().map(|p| p.page.id())), (tab, panel), "{tile:?}");
         if tile == Tile::Ssh {
             assert_eq!(frame.name(), "Advanced");
         }
     }
-    for tile in [Tile::Transfer, Tile::Calibre, Tile::Sleep] {
+    for tile in [Tile::Transfer, Tile::Calibre] {
         let id = tile.settings_page().unwrap();
         assert_eq!(id.open(&t, screen, &env).name(), id.log_name(), "{tile:?}: a page of its own");
     }
@@ -296,13 +354,16 @@ fn settings_screens_turn_with_the_screen() {
         search(None),
         search(Some(PageId::Refresh)),
         SettingsScreen::Catalog("cat-1".into()),
-        SettingsScreen::CatalogPreset("cat-1".into()),
+        SettingsScreen::CatalogKind(Some("cat-1".into())),
+        SettingsScreen::CatalogKind(None),
+        SettingsScreen::DictionaryPack("en-wordnet".into()),
     ];
     stack.extend(PageId::ALL.map(SettingsScreen::Page));
     let screens = rebuild(&stack, &t, screen, &env);
     let mut state = RelayoutState::default();
     for s in &screens {
-        assert!(s.can_auto_turn(), "{}", s.name());
+        // Turned, Wi-Fi transfer would start again.
+        assert_eq!(s.can_auto_turn(), s.name() != PageId::Transfer.log_name(), "{}", s.name());
         s.relayout_state(&mut state);
     }
     assert_eq!(state.settings, stack);
@@ -313,8 +374,8 @@ fn settings_screens_turn_with_the_screen() {
     assert_eq!(simulator_stack("settings"), pages(&[Reading]));
     assert_eq!(simulator_stack("settings/dark-mode"), pages(&[DarkMode]));
     assert_eq!(simulator_stack("settings/text-shaping"), pages(&[Shaping]));
-    assert_eq!(simulator_stack("settings/text"), pages(&[Reading, Text]));
-    assert_eq!(simulator_stack("settings/sleep-picture"), pages(&[Screen, SleepScreen, SleepOptions, SleepPicture]));
+    assert_eq!(simulator_stack("settings/text"), pages(&[Text]));
+    assert_eq!(simulator_stack("settings/sleep-picture"), pages(&[SleepPicture]));
     let search = SettingsScreen::Search { query: String::new(), tab: Reading, panel: None };
     assert_eq!(simulator_stack("settings/search"), Some(vec![search]));
     assert_eq!(simulator_stack("settings/nowhere"), None);
@@ -339,6 +400,8 @@ fn every_setting_can_still_be_changed() {
     let mut changed = std::collections::BTreeSet::new();
     let mut walk = |store: &Store, goal_kind| {
         let env = env(store);
+        // Off, the server's panel has only its servers to choose.
+        store.update_settings(|s| s.progress_sync.on = true).unwrap();
         for id in PageId::ALL {
             let Some(mut page) = id.frame_page(&t, screen, &env, false) else { continue };
             if id == PageId::Home {
@@ -349,8 +412,8 @@ fn every_setting_can_still_be_changed() {
             let rows: Vec<_> = page.sections().into_iter().flat_map(|s| s.rows).collect();
             for row in rows {
                 let events = match row.kind {
-                    // The device's own, not saved here.
-                    Kind::Switch { .. } if matches!(row.id, "wifi" | "ssh") => continue,
+                    // The device's own, or the page's, not saved here.
+                    Kind::Switch { .. } if matches!(row.id, "wifi" | "ssh" | "repeat") => continue,
                     Kind::Switch { on } => vec![RowEvent::Switch(!on), RowEvent::Switch(on)],
                     // Each kind of goal has its own amount.
                     Kind::Choice { .. } if row.id == "goal_kind" => vec![RowEvent::Choose(goal_kind)],
@@ -391,17 +454,13 @@ fn every_setting_can_still_be_changed() {
          dark_page_flash dark_pictures deep_blacks double_tap_turn fast_page_turns folder_preview font_hinting \
          format_tags hand hanging_punctuation hide_notes highlight home_reading_stats home_recent_books \
          keyboard_layouts koreader_progress language library_progress_by_length library_progress_style orientation \
-         page_animation page_chars page_flash page_numbers prelayout reading_mark rtl_page_turns screen_flash \
-         series_badges show_store_books skip_hidden stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
+         page_animation page_chars page_flash page_numbers prelayout progress_sync reading_mark rtl_page_turns screen_flash \
+         series_badges show_store_books skip_hidden sleep_background sleep_cover_background sleep_cover_fit \
+         sleep_fit sleep_line sleep_line_progress sleep_line_texts sleep_order sleep_show stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
          tap_turns tap_zones text_files text_files_min_kb text_shaping ui_font wifi_auto";
     let changed: Vec<_> = changed.iter().map(String::as_str).collect();
     let missing: Vec<_> = expected.split_whitespace().filter(|key| !changed.contains(key)).collect();
     assert_eq!(missing, Vec::<&str>::new(), "changed: {changed:?}");
-}
-
-/// What doesn't fit of old-look `page` on `screen`.
-fn fit<P: Page>(t: &Theme, screen: Rect, store: &Store, page: P) -> Vec<String> {
-    SettingsPage::new(t, screen, store.clone(), page).fit_errors(t, screen)
 }
 
 /// The five pages, Advanced and every panel, in every language, with Inter and
@@ -423,6 +482,31 @@ fn every_page_and_panel_fits_every_screen() {
         "/../../assets/font-packs/sans/AtkinsonHyperlegibleNext-Regular.ttf"
     ));
     let sizes = [(1236, 1648), (1648, 1236), (1860, 2480), (2480, 1860)].map(|(w, h)| (w, h, 300));
+    // Pages of one thing: a set, a dictionary, a folder.
+    super::dictionaries::tests::install(&store.dictionary_dir(), &["Oxford"]);
+    let sets = r#"{"sets": [{"id": "default", "name": "Default", "languages": [], "dictionaries": []},
+        {"id": "x", "name": "Ukrainian books", "languages": ["uk"], "dictionaries": []}]}"#;
+    std::fs::write(store.dictionary_preferences(), sets).unwrap();
+    let dictionary = SettingsScreen::Dictionary { set: "default".into(), dictionary: "Oxford.ifo".into() };
+    let folder = SettingsScreen::DictionaryFolder("verso".into());
+    let catalog = crate::store::Catalog {
+        id: "home".into(),
+        name: "Home server".into(),
+        url: "http://192.168.100.200:8083/opds".into(),
+        username: "reader".into(),
+        password: "test-only".into(),
+        preset: "calibre".into(),
+    };
+    store.update_catalogs(|catalogs| catalogs.push(catalog)).unwrap();
+    let of_one = [
+        SettingsScreen::DictionarySet("x".into()),
+        dictionary,
+        folder,
+        SettingsScreen::Catalog("home".into()),
+        SettingsScreen::CatalogKind(None),
+    ];
+    let pages = PageId::ALL.into_iter().filter(|id| id.in_frame()).map(SettingsScreen::from).chain(of_one);
+    let pages: Vec<_> = pages.collect();
     let mut errors = Vec::new();
     for font in [None, Some(("Atkinson", wide.as_path()))] {
         let mut text = TextRenderer::new();
@@ -433,10 +517,10 @@ fn every_page_and_panel_fits_every_screen() {
             store.update_settings(|s| s.language = l10n.code().into()).unwrap();
             for (w, h, dpi) in SCREENS.into_iter().chain(sizes) {
                 let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
-                for id in PageId::ALL.into_iter().filter(|id| id.in_frame()) {
-                    let mut frame = SettingsFrame::new(&t, screen, env.clone(), id);
+                for at in &pages {
+                    let mut frame = SettingsFrame::at(&t, screen, env.clone(), at.clone());
                     errors.extend(frame.fit_errors(&mut text, &t));
-                    if id == PageId::Home {
+                    if *at == PageId::Home.into() {
                         let goal = frame.control("daily_goal");
                         tap(&mut frame, &t, screen, goal);
                         errors.extend(frame.fit_errors(&mut text, &t));
@@ -457,7 +541,7 @@ fn panels_keep_their_size_in_millimetres() {
     for (w, h) in [(1236, 1648), (1860, 2480), (2480, 1860)] {
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, w, h));
         for (id, width) in [(PageId::Hand, 500), (PageId::Refresh, 660)] {
-            let mut frame = SettingsFrame::new(&t, screen, env(&store), id);
+            let mut frame = SettingsFrame::at(&t, screen, env(&store), id);
             assert_eq!(frame.fit_errors(&mut text, &t), Vec::<String>::new());
             let rect = frame.panel().unwrap().rect();
             assert!((rect.w - width).abs() <= 2, "{id:?} is {} wide on {w}x{h}", rect.w);
@@ -476,135 +560,60 @@ pub(super) fn offer() -> verso_update::check::Offer {
     }
 }
 
-/// Every page still in the old look in its fullest state: an update and a
-/// version to go back to (and Go back without the update), developer mode, many
-/// sleep pictures, Translate with DeepL with and without a key.
+/// The pages of the frame in the states the walk above doesn't meet: an update
+/// ready, one from a file with a line for each kind of refused file, the longest
+/// readings a device gives, and a thousand sleep pictures with a long name.
 #[test]
-fn every_old_page_fits_every_screen() {
+fn pages_fit_in_their_fullest_states() {
     use crate::library::sleep::{Pictures, Ready};
+    use verso_update::files::Reason::*;
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
-    store.update_settings(|s| (s.developer, s.sleep_show) = (true, SleepShow::Pictures)).unwrap();
-    let key = Some("12345678-1234-1234-1234-1234567890ab:fx".to_owned());
+    let worker = crate::library::worker::Worker::stub();
+    store.install_library_worker(&worker);
+    let picture = Ready { name: "a.png".into(), path: PathBuf::new(), thumb: PathBuf::new() };
+    worker.set_sleep_pictures(Pictures { ready: vec![picture; 1000], skipped: 1000, subfolders: 1 });
+    store
+        .update_settings(|s| {
+            (s.sleep_show, s.sleep_order) = (SleepShow::Pictures, crate::store::SleepOrder::Selected);
+            s.sleep_picture = Some("صورة-ذات-اسم-عربي-طويل-جداً-للاختبار-في-صف-الصورة-المحددة.png".into());
+        })
+        .unwrap();
+    let refused = [OlderVersion, NotReleaseZip, NeedsNewer, NotSigned, Damaged]
+        .map(|reason| ("verso-10.12.3-kobo-copy-of-the-release-zip.zip", reason));
+    let mut text = TextRenderer::new();
     let mut errors = Vec::new();
     for &l10n in crate::i18n::locales() {
         store.update_settings(|s| s.language = l10n.code().into()).unwrap();
         for (w, h, dpi) in SCREENS {
             let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
             let env = env(&store);
-            errors.extend(fit(&t, screen, &store, lookup::LookupPage::new(env.clone())));
-            errors.extend(fit(&t, screen, &store, transfer::TransferPage::new(env.clone())));
+            let mut pages: Vec<Box<dyn Page>> =
+                vec![Box::new(about::AboutPage::new(env.clone()).with_longest_readings())];
             let mut status = store.updates().status();
             let go_back = Some(("0.2.0".parse().unwrap(), "0.1.0".parse().unwrap()));
-            for available in [Some(offer()), None] {
-                status.state.available = available;
+            for (available, file) in [
+                (Some(offer()), None),
+                (None, Some(crate::screens::update::sample_file(&[], &[], &refused))),
+                (None, None),
+            ] {
+                (status.state.available, status.file) = (available, file);
                 let mut updates = updates::UpdatesPage::new(env.clone());
                 updates.set_status(status.clone(), go_back.clone());
-                errors.extend(fit(&t, screen, &store, updates));
+                pages.push(Box::new(updates));
             }
-            // An update from a file, and one line for each kind of refused file.
-            use verso_update::files::Reason::*;
-            let refused = [OlderVersion, NotReleaseZip, NeedsNewer, NotSigned, Damaged]
-                .map(|reason| ("verso-10.12.3-kobo-copy-of-the-release-zip.zip", reason));
-            status.state.available = None;
-            status.file = Some(crate::screens::update::sample_file(&[], &[], &refused));
-            let mut updates = updates::UpdatesPage::new(env.clone());
-            updates.set_status(status.clone(), go_back.clone());
-            errors.extend(fit(&t, screen, &store, updates));
-            status.file = None;
-            errors.extend(fit(&t, screen, &store, help::HelpPage::new(env.clone())));
-            // Its fullest state: the longest readings any supported Kindle gives.
-            errors.extend(fit(&t, screen, &store, about::AboutPage::new(env.clone()).with_longest_readings()));
-            // Progress sync, its Server page and Sync options with every row: an
-            // http address shows its warning; both checks off shows its note;
-            // status notes are checked with both the 401 stop and a long network error.
-            let sync = store.clone();
-            let sync_cfg = crate::sync::Config {
-                on: true,
-                check_on_open: false,
-                check_on_wake: false,
-                preset: crate::sync::Preset::BookOrbit,
-                address: "http://192.168.100.200:3000".into(),
-                username: "a-long-user-name@example.com".into(),
-                key: "5f4dcc3b5aa765d61d8327deb882cf99".into(),
-                ..Default::default()
-            };
-            sync.update_settings(|s| s.progress_sync = sync_cfg.clone()).unwrap();
-            let long_net = crate::sync::SyncError::Network(
-            "dns error: failed to lookup address information for very-long-hostname.local.example.com: Name or service not known".into(),
-        );
-            let login = sync_cfg.login();
-            let statuses = [
-                crate::sync::service::Status { stopped: Some(login.clone()), ..Default::default() },
-                crate::sync::service::Status {
-                    last: Some((0, Err(long_net.clone()))),
-                    last_login: Some(login),
-                    stopped: None,
-                    ..Default::default()
-                },
-            ];
-            for status in statuses {
-                sync.sync().set_status(status);
-                errors.extend(fit(&t, screen, &sync, progress_sync::ServerSettingsPage::new(env.clone())));
-            }
-            sync.sync().set_status(Default::default());
-            let mut server = progress_sync::SyncServerPage::new(screen, env.clone());
-            server.set_tested(Err(long_net.clone()));
-            errors.extend(fit(&t, screen, &sync, server));
-            errors.extend(fit(&t, screen, &sync, progress_sync::SyncOptionsPage::new(sync.clone())));
-            sync.update_settings(|s| s.progress_sync = Default::default()).unwrap();
-            // Readest signed out and signed in (with a long account label and
-            // the longest test error).
-            let readest = store.clone();
-            readest
-                .update_settings(|s| {
-                    s.progress_sync =
-                        crate::sync::Config { on: true, preset: crate::sync::Preset::Readest, ..Default::default() };
-                })
-                .unwrap();
-            errors.extend(fit(
-                &t,
-                screen,
-                &readest,
-                progress_sync::SyncServerPage::new(screen, super::screen::tests::env(&readest)),
-            ));
-            readest
-                .update_settings(|s| {
-                    s.progress_sync.readest = crate::sync::ReadestLogin {
-                        username: "a-very-long-readest-account-name@example.com".into(),
-                        key: "5f4dcc3b5aa765d61d8327deb882cf99".into(),
-                        key_id: "12345678-1234-5678-9abc-def012345678".into(),
-                    };
-                })
-                .unwrap();
-            let mut server = progress_sync::SyncServerPage::new(screen, super::screen::tests::env(&readest));
-            server.set_tested(Err(long_net));
-            errors.extend(fit(&t, screen, &readest, server));
-            // Selected, with a long RTL name in the Picture row: the longest
-            // untrusted string on the page.
-            store
-                .update_settings(|s| {
-                    s.sleep_order = crate::store::SleepOrder::Selected;
-                    s.sleep_picture = Some("صورة-ذات-اسم-عربي-طويل-جداً-للاختبار-في-صف-الصورة-المحددة.png".into());
-                })
-                .unwrap();
-            let mut sleep = sleep::SleepPage::new(super::screen::tests::env(&store));
-            let ready = Ready { name: "a.png".into(), path: PathBuf::new(), thumb: PathBuf::new() };
-            sleep.pictures = Arc::new(Pictures { ready: vec![ready; 1000], skipped: 1000, subfolders: 0 });
-            errors.extend(fit(&t, screen, &store, sleep));
-            errors.extend(fit(&t, screen, &store, sleep::SleepOptionsPage::new(super::screen::tests::env(&store))));
-            for key in [key.clone(), None] {
-                store
-                    .update_settings(|s| (s.translate_provider, s.deepl_api_key) = (TranslateProvider::DeepL, key))
-                    .unwrap();
-                let page = translate::TranslatePage::new(&t, screen, store.clone(), Waker::new(|| {}));
-                let translate = SettingsPage::new(&t, screen, store.clone(), page);
-                assert!(translate.row_ids().contains(&"transfer"));
-                errors.extend(translate.fit_errors(&t, screen));
+            let mut frames: Vec<_> =
+                pages.into_iter().map(|page| SettingsFrame::showing(&t, screen, env.clone(), page)).collect();
+            frames.extend(
+                [PageId::Screen, PageId::SleepPictures].map(|id| SettingsFrame::at(&t, screen, env.clone(), id)),
+            );
+            for mut frame in frames {
+                let found = frame.fit_errors(&mut text, &t);
+                errors.extend(found.into_iter().map(|e| format!("[{}] {} {w}x{h}: {e}", l10n.code(), frame.name())));
             }
         }
     }
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
+    assert!(errors.is_empty(), "{} errors:\n{}", errors.len(), errors.join("\n"));
 }
 
 #[test]
@@ -640,7 +649,6 @@ fn summaries_follow_the_settings() {
     is(PageId::ServerSettings, "Off");
     set(|s| s.progress_sync.on = true);
     is(PageId::ServerSettings, "BookOrbit");
-    is(PageId::SleepOptions, "Shuffle · Fill · Transparent");
 }
 
 #[test]
@@ -648,17 +656,12 @@ fn back_on_pickers_shows_pressed_and_pops_on_lift() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-    let env = env(&store);
     let back_pt = back(&t).center();
 
-    let mut pickers: Vec<(&str, Box<dyn Screen>)> = vec![
-        ("SleepPicture", Box::new(sleep::SleepPictureScreen::new(&t, screen, env.clone()))),
-        ("CatalogPreset", Box::new(catalogs::CatalogPresetScreen::new(&t, screen, env.clone(), String::new()))),
-        (
-            "CatalogFolder",
-            Box::new(catalogs::CatalogFolderScreen::new(PageId::CatalogFolder, &t, screen, store.clone(), None)),
-        ),
-    ];
+    let mut pickers: Vec<(&str, Box<dyn Screen>)> = vec![(
+        "CatalogFolder",
+        Box::new(catalogs::CatalogFolderScreen::new(PageId::CatalogFolder, &t, screen, store.clone(), None)),
+    )];
 
     for (label, picker) in &mut pickers {
         let before = draw(picker.as_mut(), &t, screen);

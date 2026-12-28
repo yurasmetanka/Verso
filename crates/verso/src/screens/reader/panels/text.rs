@@ -1,9 +1,10 @@
 //! The Text panel, in the place of the Reader Menu: Font, Size and Lines, one
 //! at a time, over a row that picks the part and has Back. The row stays where
-//! it is; only the panel's height changes with the part.
+//! it is; only the panel's height changes with the part. In Settings, whose own
+//! bar has Back, the parts have the row to themselves.
 //!
 //! The numbers, the paragraph choices and the fonts listed are those of
-//! Settings (`screens/text_sheet`). "Ignore the book's" is worded the other
+//! Settings (`screens/text_choices`). "Ignore the book's" is worded the other
 //! way round from what is saved: a black Margins means `book_margins` is off.
 
 use super::{CHOICE_MM, Controls, PageTouch, PanelEvent, WIDE_MM, two_and_one};
@@ -13,7 +14,7 @@ use crate::gfx::{HAlign, Icon, TextStyle, Weight};
 use crate::i18n::L10n;
 use crate::platform::KeyAction;
 use crate::screens::reader_menu::{BookBars, MenuBook};
-use crate::screens::text_sheet::{
+use crate::screens::text_choices::{
     FirstFont, Setting, choose_paragraphs, listed_fonts, paragraph_choice, paragraph_labels,
 };
 use crate::ui::gesture::{Direction, Gesture};
@@ -41,7 +42,7 @@ const NUMBER_END_MM: f32 = 12.7;
 const LINES_CAPTION_MM: f32 = 2.37;
 
 /// The fonts the open book can be read in.
-pub(in crate::screens::reader) struct BookFonts {
+pub(in crate::screens) struct BookFonts {
     pub fonts: Vec<FontFace>,
     /// The book has fonts of its own.
     pub publisher: bool,
@@ -52,13 +53,13 @@ pub(in crate::screens::reader) struct BookFonts {
 }
 impl BookFonts {
     fn listed(&self, typography: &Typography) -> Vec<FontFace> {
-        let first = if self.publisher { FirstFont::Publisher } else { FirstFont::None };
+        let first = self.publisher.then_some(FirstFont::Publisher);
         listed_fonts(&self.fonts, first, &self.language, &typography.font)
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::screens::reader) enum Part {
+pub(in crate::screens) enum Part {
     Font,
     Size,
     Lines,
@@ -78,7 +79,7 @@ impl Part {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::screens::reader) enum Control {
+pub(in crate::screens) enum Control {
     /// Shows a part in the place of the one open.
     Open(Part),
     /// To the menu.
@@ -95,10 +96,21 @@ pub(in crate::screens::reader) enum Control {
     IgnoreStyles,
 }
 
-pub(in crate::screens::reader) struct TextPanel {
+/// What stands above and below the panel.
+pub(in crate::screens) enum Around {
+    /// The status bar and the reading bar, which are the panel's.
+    Book(Box<BookBars>),
+    /// The bars of Settings, which leave this.
+    Frame(Rect),
+}
+
+pub(in crate::screens) struct TextPanel {
     l10n: L10n,
     side: Side,
-    pub bars: BookBars,
+    /// None in Settings.
+    pub bars: Option<BookBars>,
+    /// The screen between the bars.
+    area: Rect,
     panel: SidePanel,
     part: Part,
     controls: Controls<Control>,
@@ -119,18 +131,23 @@ impl TextPanel {
     pub fn new(
         t: &Theme,
         side: Side,
-        bars: BookBars,
+        around: Around,
         book: BookFonts,
         part: Part,
         typography: &Typography,
         l10n: L10n,
     ) -> Self {
         let listed = book.listed(typography);
+        let (area, bars) = match around {
+            Around::Book(bars) => (bars.page(t), Some(*bars)),
+            Around::Frame(area) => (area, None),
+        };
         let mut panel = Self {
             l10n,
             side,
-            panel: SidePanel::new(side, From::Bottom, 0, 0, bars.page(t), t),
+            panel: SidePanel::new(side, From::Bottom, 0, 0, area, t),
             bars,
+            area,
             part,
             controls: Controls::new(),
             numbers: Vec::new(),
@@ -174,7 +191,7 @@ impl TextPanel {
     /// page is too low, the rows from `split` on go beside the first ones.
     /// The row of parts keeps its size and its place at the screen's edge.
     fn stand(&mut self, heights: &[i32], apart: i32, split: usize, t: &Theme) -> Vec<Rect> {
-        let (page, below, gap) = (self.bars.page(t), Self::below(t), t.sizes.gap);
+        let (page, below, gap) = (self.area, Self::below(t), t.sizes.gap);
         let (side, w) = (self.side, t.mm(WIDE_MM));
         let least = SidePanel::height(From::Bottom, heights, t) + apart;
         let above = page.split_bottom(below).1;
@@ -185,7 +202,11 @@ impl TextPanel {
         let x = if side == Side::Left { content.x } else { content.right() - row_w };
         let row = Rect { x, w: row_w, ..content.split_bottom(t.mm(CHOICE_MM)).0 };
         let parts = Part::ALL.map(|(part, name)| (Control::Open(part), Tile::choice(self.l10n.t(name))));
-        self.controls.row_with_back(row, gap, side, 4, parts, Control::Back);
+        if self.bars.is_some() {
+            self.controls.row_with_back(row, gap, side, 4, parts, Control::Back);
+        } else {
+            self.controls.row(row, gap, parts);
+        }
         rows
     }
 
@@ -238,7 +259,7 @@ impl TextPanel {
     fn font_rows(&self, t: &Theme) -> (usize, bool) {
         let fits = |rows: usize, turns: bool| {
             let (heights, apart) = Self::font_heights(rows, turns, t);
-            SidePanel::height(From::Bottom, &heights, t) + apart + Self::below(t) <= self.bars.page(t).h
+            SidePanel::height(From::Bottom, &heights, t) + apart + Self::below(t) <= self.area.h
         };
         let all = self.choices().div_ceil(FONT_COLUMNS).max(1);
         if all <= FONT_ROWS && fits(all, false) {
@@ -346,13 +367,14 @@ impl TextPanel {
         }
     }
 
-    pub fn deadline(&self) -> Instant {
-        self.numbers.iter().filter_map(|(_, c)| c.deadline()).fold(self.bars.deadline(), Instant::min)
+    pub fn deadline(&self) -> Option<Instant> {
+        let clock = self.bars.as_ref().map(BookBars::deadline);
+        self.numbers.iter().filter_map(|(_, c)| c.deadline()).chain(clock).min()
     }
 
     /// Whether the clock moved on, and whether a held button stepped.
     pub fn on_tick(&mut self, now: Instant, typography: &mut Typography) -> (bool, bool) {
-        let clock = self.bars.on_tick(now);
+        let clock = self.bars.as_mut().is_some_and(|bars| bars.on_tick(now));
         let mut stepped = false;
         for (setting, column) in &mut self.numbers {
             if let Some(LevelEvent::Step(step)) = column.on_tick(now) {
@@ -368,9 +390,11 @@ impl TextPanel {
 
     /// What touches can change without an event.
     #[allow(clippy::type_complexity)]
-    pub fn visual_state(&self) -> (Part, usize, Option<usize>, Vec<Option<LevelEvent>>, ([bool; 2], (u32, bool))) {
+    pub fn visual_state(
+        &self,
+    ) -> (Part, usize, Option<usize>, Vec<Option<LevelEvent>>, Option<([bool; 2], (u32, bool))>) {
         let held = self.numbers.iter().map(|(_, c)| c.pressed()).collect();
-        (self.part, self.page, self.controls.pressed(), held, self.bars.bar.visual_state())
+        (self.part, self.page, self.controls.pressed(), held, self.bars.as_ref().map(|bars| bars.bar.visual_state()))
     }
 
     /// Page buttons turn the font list's pages.
@@ -380,12 +404,14 @@ impl TextPanel {
 
     pub fn on_gesture(&mut self, g: &Gesture, t: &Theme, typography: &mut Typography) -> Option<PanelEvent> {
         let (panel, bars) = (&self.panel, &self.bars);
-        if let Some(event) = self.touch.take(g, |p| panel.contains(p) || bars.contains(p)) {
+        if let Some(event) =
+            self.touch.take(g, |p| panel.contains(p) || bars.as_ref().is_some_and(|bars| bars.contains(p)))
+        {
             return event;
         }
         // The bar is of use while a change is previewed: the reader closes
         // the panel first, and what was asked for waits for the layout.
-        if let Some(event) = self.bars.on_gesture(g, true) {
+        if let Some(event) = self.bars.as_mut().and_then(|bars| bars.on_gesture(g, true)) {
             return Some(PanelEvent::Bars(event));
         }
         if let Gesture::Swipe { dir, from, .. } = *g
@@ -434,8 +460,11 @@ impl TextPanel {
         Some(PanelEvent::Changed)
     }
 
-    pub fn draw(&mut self, cx: &mut DrawCx, book: &MenuBook) {
-        self.bars.draw(cx, book);
+    /// `book`: for the bars around it.
+    pub fn draw(&mut self, cx: &mut DrawCx, book: Option<&MenuBook>) {
+        if let Some((bars, book)) = self.bars.as_mut().zip(book) {
+            bars.draw(cx, book);
+        }
         self.panel.draw(cx);
         self.controls.draw(cx);
         self.numbers.iter().for_each(|(_, column)| column.draw(cx));
@@ -505,7 +534,7 @@ pub(super) fn fit_samples(
     let typography = Typography::default();
     let bars = BookBars::new(t, screen, Side::Right, BarSetup::sample(), l10n, Instant::now());
     let book = BookFonts { fonts: Vec::new(), publisher: true, language: String::new(), more: true };
-    let mut panel = TextPanel::new(t, Side::Right, bars, book, Part::Size, &typography, l10n);
+    let mut panel = TextPanel::new(t, Side::Right, Around::Book(Box::new(bars)), book, Part::Size, &typography, l10n);
     let mut samples = Vec::new();
     for (part, name) in
         [(Part::Font, "Text panel, Font"), (Part::Size, "Text panel, Size"), (Part::Lines, "Text panel, Lines")]
@@ -533,7 +562,7 @@ mod tests {
         let bars = BookBars::new(&t, screen, side, BarSetup::sample(), l10n, Instant::now());
         let fonts = (0..fonts).map(|i| FontFace { name: format!("Font {i:02}"), file: None }).collect();
         let book = BookFonts { fonts, publisher: true, language: "en".into(), more: true };
-        let panel = TextPanel::new(&t, side, bars, book, Part::Size, typography, l10n);
+        let panel = TextPanel::new(&t, side, Around::Book(Box::new(bars)), book, Part::Size, typography, l10n);
         (t, panel)
     }
     fn tap(p: &mut TextPanel, t: &Theme, typography: &mut Typography, at: Point) -> Option<PanelEvent> {
@@ -579,7 +608,7 @@ mod tests {
             for part in [Part::Font, Part::Size, Part::Lines] {
                 p.show(part, &t, &typography);
                 loop {
-                    let (targets, page) = (p.targets(), p.bars.page(&t));
+                    let (targets, page) = (p.targets(), p.area);
                     listed += p.controls.tiles.iter().filter(|(c, _)| matches!(c, Control::Font(_))).count();
                     for (i, a) in targets.iter().enumerate() {
                         assert!(page.contains_rect(a) && a.h >= t.mm(CHOICE_MM), "{w}x{h} {part:?}: {a:?}");

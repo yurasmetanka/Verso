@@ -388,7 +388,7 @@ pub(super) mod tests {
         assert_eq!(body["restart"], false);
         assert_eq!(body["presets"].as_array().unwrap().len(), PRESETS.len());
         assert_eq!(body["presets"][0]["key"], "calibre");
-        assert_eq!(body["presets"][0]["name"], "Calibre");
+        assert_eq!(body["presets"][0]["name"], "calibre");
         assert_eq!(body["presets"][0]["pattern"], "http://");
         assert_eq!(body["presets"][0]["placeholder"], "http://<computer>:8080/opds");
         assert_eq!(body["presets"][5]["pattern"], "https://www.gutenberg.org/ebooks/search.opds/");

@@ -88,7 +88,7 @@ impl Catalogs {
             None => {}
         }
         if tapped(self.add.on_gesture(&g)) {
-            return Action::OpenSettings(Some(PageId::Catalogs));
+            return Action::OpenSettings(Some(PageId::Catalogs.into()));
         }
         if let Some(HeaderEvent::Changed(page)) = self.frame.head.on_gesture(&g, cx.theme) {
             self.grid.page = page;

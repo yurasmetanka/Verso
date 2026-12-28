@@ -36,8 +36,14 @@ pub struct PageInfo {
     pub has_images: bool,
     /// A PDF page shown as a panel (Panels view on a comic).
     pub panels: bool,
+    /// The part is one of the page's panels: Panels shows a page without any
+    /// as the view under it does.
+    pub on_panel: bool,
     /// A PDF page shown as a Grid quarter (Grid view, Panels off).
     pub grid: bool,
+    /// A comic zoomed in by holding it (or by choosing Panels), with room
+    /// left for the way out.
+    pub zoomed: bool,
     pub links: Vec<(usize, crate::geom::Rect)>,
     /// Where each image is drawn; the index is the image's number for
     /// `CreDocument::image`.
@@ -272,9 +278,6 @@ pub enum Alignment {
     Left,
     /// Justified (replaces `left`/`start` on `p, li`, keeps `center` and `right`).
     Justify,
-}
-impl Alignment {
-    pub const ALL: [Alignment; 3] = [Alignment::Book, Alignment::Left, Alignment::Justify];
 }
 
 /// A setting's range and step.

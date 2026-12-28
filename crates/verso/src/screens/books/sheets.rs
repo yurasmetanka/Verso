@@ -131,11 +131,6 @@ impl Details {
         let (id, button) = self.reset.as_mut()?;
         button.on_gesture(g).then(|| id.clone())
     }
-    /// What shows pressed: the close button, the pager and Reset.
-    pub(crate) fn visual_state(&self) -> (bool, (usize, usize, bool, bool), bool) {
-        (self.sheet.is_pressed(), self.pager.visual_state(), self.reset.as_ref().is_some_and(|(_, b)| b.is_pressed()))
-    }
-
     /// True when the sheet should close.
     pub(crate) fn on_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> bool {
         if self.sheet.on_gesture(g) {
@@ -200,10 +195,8 @@ pub(in crate::screens) fn fit_samples(
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    use crate::ui::fit::{Parts, text_h};
+    use crate::ui::fit::Parts;
     let line = |style: crate::gfx::TextStyle| style.line_height().ceil() as i32;
-    let crash =
-        CrashSheet::new(t, screen, crate::report::CrashNotice { filename: "crash-20261122-123000.txt".into() }, l10n);
     let details = Details::from_text(t, screen, &l10n.t("book-details-title"), "A long line of details. ".repeat(200));
     let read = BookState {
         stats: Some(crate::stats::BookStats { read_secs: 600, ..Default::default() }),
@@ -212,8 +205,6 @@ pub(in crate::screens) fn fit_samples(
     let book_details = Details::new(t, screen, &crate::library::selection_tests::book(1), &read, l10n);
     let reset = book_details.reset.as_ref().unwrap().1.rect();
     let mut samples = vec![
-        Parts::new("CrashSheet", crash.sheet.rect(), [crash.ok.rect()])
-            .body(crash.body, text_h(text, &crash.message(), t.small, crash.body.w)),
         Parts::new("Details", details.sheet.rect(), [details.pager.rect()]).body(details.text, line(t.body)),
         Parts::new("Book Details", book_details.sheet.rect(), [book_details.pager.rect(), reset])
             .body(book_details.text, line(t.body)),
@@ -224,5 +215,7 @@ pub(in crate::screens) fn fit_samples(
     samples.extend(same_name::fit_samples(t, screen, text, l10n));
     samples.extend(panels::fit_samples(t, screen, text, l10n));
     samples.extend(question::fit_samples(t, screen, text, l10n));
+    samples.extend(news::fit_samples(t, screen, text, l10n));
+    samples.extend(stopped::fit_samples(t, screen, text, l10n));
     samples
 }

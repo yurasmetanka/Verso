@@ -16,21 +16,18 @@
 //!
 //! The results are rows that work where they are: a switch switches, on a
 //! page kept for it (`live`), and what is in a panel opens that panel over
-//! the results. Under each name is its place. Results follow
-//! `SEARCH_DEBOUNCE` after the last key, so a key redraws only the field.
-use std::time::Instant;
-
+//! the results. Under each name is its place. The field and its keyboard are
+//! a `Finder`.
 use crate::geom::Rect;
 use crate::i18n::L10n;
 use crate::library::search::fold;
-use crate::platform::TextInput;
-use crate::screens::{EventCx, SEARCH_DEBOUNCE};
 use crate::store::Store;
 use crate::ui::theme::Theme;
-use crate::ui::widgets::{Keyboard, SearchField};
+use crate::ui::widgets::SearchField;
 
-use super::model::{Kind, Page, Row, RowId};
-use super::rows::{Item, RowItem};
+use super::finder::Finder;
+use super::model::{End, Kind, Page, Row, RowId};
+use super::rows::{Form, Item, RowItem};
 use super::{Env, PageId, Shape};
 
 /// One thing search finds: a page, or a row on one.
@@ -54,9 +51,10 @@ pub(super) struct Entry {
 impl Entry {
     fn page(id: PageId, store: &Store) -> Self {
         let l10n = store.l10n();
-        let name = id.row_name(l10n).into_owned();
-        // A page or panel with a longer title is found by that too.
-        let words = words(&name).into_iter().chain(words(&id.title(l10n))).collect();
+        let name = id.found_name(l10n).into_owned();
+        // A page or panel is found by its row and its title too.
+        let names = [id.row_name(l10n), id.title(l10n)];
+        let words = words(&name).into_iter().chain(names.iter().flat_map(|name| words(name))).collect();
         Self {
             page: id,
             row: None,
@@ -70,7 +68,7 @@ impl Entry {
     }
 
     fn row(page: PageId, row: &Row, name: &str, l10n: L10n) -> Self {
-        let switches = matches!(row.kind, Kind::Switch { .. }) && page.in_frame();
+        let switches = matches!(row.kind, Kind::Switch { .. }) && !row.here && page.in_frame();
         Self {
             page,
             row: Some(row.id),
@@ -198,14 +196,9 @@ pub(super) fn find(index: &[Entry], query: &str) -> Vec<usize> {
 
 /// A search under way.
 pub(super) struct Search {
-    pub(super) field: SearchField,
-    pub(super) keyboard: Keyboard,
+    pub(super) finder: Finder,
     index: Vec<Entry>,
-    /// What was typed when the results were found.
-    query: String,
     pub(super) results: Vec<usize>,
-    /// When the results follow what's typed.
-    pub(super) debounce_at: Option<Instant>,
     /// The pages of the switches found: they switch there, and say how they
     /// are now.
     pub(super) live: Vec<Box<dyn Page>>,
@@ -214,62 +207,28 @@ pub(super) struct Search {
 impl Search {
     /// Search for `query`; with none, the keyboard is up to type one.
     pub(super) fn new(t: &Theme, screen: Rect, env: &Env, query: &str) -> Self {
-        let mut field = SearchField::new(env.store.l10n().t("settings-search-placeholder"));
-        field.set(query);
-        let mut keyboard = Keyboard::new(&env.store);
-        keyboard.visible = query.is_empty();
+        let field = SearchField::new(env.store.l10n().t("settings-search-placeholder"));
         let index = index(t, screen, env);
         let results = find(&index, query);
-        Self { field, keyboard, index, query: query.to_owned(), results, debounce_at: None, live: Vec::new() }
-    }
-
-    pub(super) fn typing(&self) -> bool {
-        self.keyboard.visible
+        Self { finder: Finder::new(&env.store, field, query), index, results, live: Vec::new() }
     }
 
     /// Something was asked for that nothing matches.
     pub(super) fn finds_nothing(&self) -> bool {
-        self.results.is_empty() && !self.query.trim().is_empty()
-    }
-
-    pub(super) fn has_query(&self) -> bool {
-        !self.query.trim().is_empty()
+        self.results.is_empty() && self.finder.has_query()
     }
 
     /// The index again, for settings changed since, and the results in it;
     /// the keyboard's languages too (Keyboard languages is found from here).
     pub(super) fn reindex(&mut self, t: &Theme, screen: Rect, env: &Env) {
-        self.keyboard.catch_up(t);
+        self.finder.catch_up(t);
         self.index = index(t, screen, env);
-        self.results = find(&self.index, &self.query);
+        self.find();
     }
 
-    /// The results for what's typed now. Whether that is something new.
-    pub(super) fn apply(&mut self) -> bool {
-        self.debounce_at = None;
-        if self.field.value() == self.query {
-            return false;
-        }
-        self.query = self.field.value().to_owned();
-        self.results = find(&self.index, &self.query);
-        true
-    }
-
-    /// Types `input`. Whether the results are new.
-    pub(super) fn edit(&mut self, input: &TextInput, cx: &EventCx) -> bool {
-        match input {
-            TextInput::Submit | TextInput::Dismiss => {
-                self.keyboard.visible = false;
-                self.apply()
-            }
-            TextInput::Clear if self.field.edit(input) => self.apply(),
-            _ => {
-                if self.field.edit(input) {
-                    self.debounce_at = Some(cx.now + SEARCH_DEBOUNCE);
-                }
-                false
-            }
-        }
+    /// The results for what was typed.
+    pub(super) fn find(&mut self) {
+        self.results = find(&self.index, self.finder.query());
     }
 
     /// The live page `id`, opened when it isn't yet.
@@ -277,7 +236,9 @@ impl Search {
         let at = match self.live.iter().position(|page| page.id() == id) {
             Some(at) => at,
             None => {
-                self.live.push(id.frame_page(t, screen, env, true)?);
+                // Its server runs only while the page itself shows.
+                let opened = id != PageId::Transfer;
+                self.live.push(id.frame_page(t, screen, env, opened)?);
                 self.live.len() - 1
             }
         };
@@ -307,16 +268,31 @@ impl Search {
             let entry = &self.index[i];
             let sub = entry.place(l10n);
             items.push(Item::Row(match now {
-                Some(now) => RowItem { name: entry.name.clone(), sub, dot: false, ..now },
+                Some(now) => RowItem {
+                    name: entry.name.clone(),
+                    sub,
+                    dot: false,
+                    grip: false,
+                    split: false,
+                    indent: false,
+                    ..now
+                },
                 None => RowItem {
                     page,
                     id: row,
+                    form: Form::Row,
                     name: entry.name.clone(),
                     sub,
                     value: entry.value.clone(),
                     switch: None,
                     enabled: true,
+                    gray: false,
                     dot: false,
+                    grip: false,
+                    split: false,
+                    indent: false,
+                    low: false,
+                    end: End::Arrow,
                     opens: (row.is_none() || page.shape() == Shape::Panel).then_some(page),
                 },
             }));

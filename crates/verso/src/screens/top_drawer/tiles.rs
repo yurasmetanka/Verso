@@ -99,7 +99,7 @@ impl Tile {
             Tile::Orientation => Some(PageId::Rotation),
             Tile::Refresh | Tile::SwipeFlashes => Some(PageId::Refresh),
             Tile::DeepBlacks => Some(PageId::Screen),
-            Tile::Sleep => Some(PageId::SleepScreen),
+            Tile::Sleep => Some(PageId::SleepShow),
             Tile::PageAnimation | Tile::SwapPageButtons => Some(PageId::Reading),
             Tile::TapTurns => Some(PageId::TapZones),
             Tile::Sync => Some(PageId::Sync),

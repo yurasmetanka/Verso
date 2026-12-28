@@ -1,6 +1,10 @@
-//! The page beneath the overlays (`draw_page`), what the bars show
+//! The page beneath the overlays (`draw_page`), the lookup over it
+//! (`draw_lookup`), Notes or a note (`draw_notes`), the bar while a selection is extended
+//! (`draw_extending`), what the bars show
 //! (`bar_data`) and whether a page draws as the one shown (`same_pixels`).
+use super::selection::HANDLE_REACH_MM;
 use super::*;
+use crate::ui::theme::{BAR, PAPER};
 
 impl Reader {
     pub(super) fn draw_page(&mut self, cx: &mut DrawCx) {
@@ -35,7 +39,12 @@ impl Reader {
                     ticks = Some(data.chapter_starts());
                     data.ticks = ticks.as_deref();
                 }
-                let own = if tiled { LayoutPanel::takes(layout, geometry) } else { geometry };
+                let own = match self.whole_covers(cx) {
+                    _ if tiled => LayoutPanel::takes(layout, geometry),
+                    // Also while the tab is away, so the bars don't move.
+                    Some(tab) => bars::beside(geometry, tab, t),
+                    None => geometry,
+                };
                 bars::draw(cx, layout, &own, &data, self.is_rtl());
                 if let Some(ticks) = ticks {
                     self.bars.ticks = Some(ticks);
@@ -74,23 +83,117 @@ impl Reader {
         if self.page_bookmarked() {
             cx.icons.draw(cx.canvas, Icon::BookmarkRibbon, mark, INK);
         }
-        if let Some(bar) = &mut self.extension {
-            bar.draw(cx, self.target, self.pages, self.selection.busy() || self.layout.running());
+        if self.extension.is_some() {
+            return self.draw_extending(cx, matching_page);
         }
-        // After the bar, so a handle over its buttons stays visible.
-        if matching_page {
-            self.selection.draw(cx, self.handle_cover(t));
+        // A lookup says first how much of the page it hides (`draw_lookup`).
+        if matching_page && !matches!(self.overlay, Overlay::Lookup(_)) {
+            self.selection.draw(cx, &self.handle_covers(t));
         }
         // Small, the search bar stands under the text, in the place of the
         // page's bottom bar, or is a line on the bottom edge; with no page
         // there is nothing to stand under.
         let search_began = self.search_bar.as_ref().and_then(|_| self.search_began());
-        if !self.selection.extending
-            && self.search_bar.as_ref().is_some_and(|bar| !bar.folded() || self.shown.is_some())
+        if self.search_bar.as_ref().is_some_and(|bar| !bar.folded() || self.shown.is_some())
             && let Some(bar) = &mut self.search_bar
         {
             bar.place_folded(&geometry, t);
             bar.draw(cx, &self.search, search_began.as_deref());
+        }
+        // Where a lookup left the page, for the handle taken there.
+        if matching_page && matches!(self.overlay, Overlay::None) {
+            cx.canvas.shift_up(self.page_lift(t), PAPER);
+        }
+    }
+    /// The page's own bars, which go whole where the page is cut, each with
+    /// the progress line on it.
+    fn own_bars(&self, t: &Theme) -> Vec<Rect> {
+        let geometry = self.page_geometry(t.dpi);
+        let line = geometry.progress_line;
+        let mut bars: Vec<_> = [geometry.top_bar, geometry.bottom_bar].into_iter().flatten().collect();
+        match bars.iter_mut().find(|bar| line.is_some_and(|line| line.y == bar.bottom() || line.bottom() == bar.y)) {
+            Some(bar) => *bar = line.map_or(*bar, |line| bar.union(&line)),
+            None => bars.extend(line),
+        }
+        bars
+    }
+    /// The bar over the page while the selection is extended. The page moves
+    /// up when the selection's end would be under it, but not during a touch,
+    /// which would lose the text under the finger.
+    fn draw_extending(&mut self, cx: &mut DrawCx, matching_page: bool) {
+        let (lines, bars) = (self.page_lines(), self.own_bars(cx.theme));
+        let busy = self.selection.busy() || self.layout.running();
+        let Some(bar) = &mut self.extension else { return };
+        bar.follow(self.target, self.pages, busy);
+        if !matching_page {
+            return bar.draw(cx);
+        }
+        let (t, hint) = (cx.theme, bar.hint_rect(cx));
+        if !busy && !self.selection.owns_touch() {
+            let lift = self.selection.low_end().map(|(line, handle)| {
+                let reach = t.mm(HANDLE_REACH_MM);
+                // Its words, or its handle and what is touched around that.
+                let (from, to) = (line.x.min(handle - reach), line.right().max(handle + reach));
+                let under_hint = from < hint.right() && to > hint.x;
+                lines.lift_over(line.y..line.bottom(), if under_hint { hint.y } else { bar.rect().y }, t)
+            });
+            self.held_lift = lift.unwrap_or(0);
+        }
+        self.selection.shade(cx);
+        let (lift, end) = (self.held_lift, bar.rect().y + self.held_lift);
+        lines.clear_cut_lines(self.screen, &bars, lift, lines.whole_above(end, t)..end, cx);
+        cx.canvas.shift_up(lift, PAPER);
+        // Nor does the top of a line stick out over the short message.
+        let whole = lines.whole_above(hint.y + lift, t) - lift;
+        cx.fill(Rect { y: whole, h: hint.y - whole, ..hint }, PAPER);
+        bar.draw(cx);
+        // Over the bar, so that one dragged there stays visible.
+        self.selection.draw_handles(cx, &[], lift);
+    }
+    /// Notes, or what it has over the page: an open note moves that up when it
+    /// would hide the passage.
+    pub(super) fn draw_notes(&mut self, cx: &mut DrawCx, way_back: Option<&str>) {
+        let (lines, bars, t) = (self.page_lines(), self.own_bars(cx.theme), cx.theme);
+        let Overlay::Highlights(view) = &mut self.overlay else { return };
+        if let Some((passage, top, new)) = view.note_over_page()
+            && self.shown.as_ref().is_some_and(|page| page.dark == self.dark)
+        {
+            for rect in passage.iter().filter(|_| new) {
+                cx.canvas.shade_rect(*rect, BAR);
+            }
+            if let Some(top) = top {
+                let lift = lines.lift_to_show(passage, top, self.screen, t);
+                let end = top + lift;
+                lines.clear_cut_lines(self.screen, &bars, lift, lines.whole_above(end, t)..end, cx);
+                cx.canvas.shift_up(lift, PAPER);
+            }
+        }
+        let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
+        view.draw(cx, &self.annotations, numbering, self.layout.busy(), way_back);
+    }
+    /// The footnote over the page, which it moves up when it would hide the
+    /// note's number.
+    pub(super) fn draw_footnote(&mut self, cx: &mut DrawCx) {
+        let bars = self.own_bars(cx.theme);
+        let Overlay::Footnote(note) = &mut self.overlay else { return };
+        note.prepare(cx);
+        if self.shown.as_ref().is_some_and(|page| page.dark == self.dark) {
+            note.mark_page(&bars, cx);
+        }
+        note.draw(cx);
+    }
+    /// The lookup over the page, which it moves up when it would hide the word.
+    pub(super) fn draw_lookup(&mut self, cx: &mut DrawCx) {
+        self.follow_selection();
+        let bars = self.own_bars(cx.theme);
+        let Overlay::Lookup(lookup) = &mut self.overlay else { return };
+        lookup.prepare(cx);
+        if self.shown.as_ref().is_some_and(|page| page.dark == self.dark) {
+            lookup.clear_cut_lines(&bars, cx);
+            self.selection.draw(cx, &self.handle_covers(cx.theme));
+        }
+        if let Overlay::Lookup(lookup) = &mut self.overlay {
+            lookup.draw(cx);
         }
     }
 }
@@ -150,6 +253,7 @@ pub(super) fn bar_data<'a>(
         clock: bars.clock,
         battery: bars.battery,
         pages_stale: bars.pages_stale,
+        piece: page.and_then(reader::bars::Piece::of),
         l10n,
     }
 }

@@ -481,10 +481,11 @@ fn sleep_covers_prepare_while_reading_pauses_the_library() -> Result<()> {
     std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library3.epub"), books.join("book.epub"))?;
     let index = scan(&books, &LibraryIndex::default(), false, &|| false, |_| {}).unwrap().index;
     let book = index.books[0].clone();
-    let store = Store::at(dir.path().join("data")).with_panel((60, 80));
+    let store = Store::at(dir.path().join("data")).with_panel((60, 80)).with_panel_dpi(20.0);
     store.save_library(&index)?;
     store.save_book(&book.id, &BookState { last_opened: 10, ..Default::default() })?;
     store.rebuild_home_summary(&index)?;
+    store.update_settings(|settings| settings.sleep_line = false)?;
     let worker = Worker::new(store.clone(), vec![books], Waker::new(|| {}));
     worker.pause(true);
     worker.prepare_sleep_cover(book.clone());
@@ -504,7 +505,17 @@ fn sleep_covers_prepare_while_reading_pauses_the_library() -> Result<()> {
     assert!(worker.paused());
     assert!(covers::load_sleep(&fit, 60, 80, store.color_mode()).is_ok());
     assert!(
-        !covers::prepare_sleep(&book, &store, 60, 80, false, crate::store::SleepBackground::Black)?,
+        !covers::prepare_sleep(
+            &book,
+            &store,
+            covers::SleepFrame {
+                width: 60,
+                height: 80,
+                fill: false,
+                background: crate::store::SleepBackground::Black,
+                strip: 0
+            }
+        )?,
         "a valid cache is not rendered again"
     );
 
@@ -547,6 +558,38 @@ fn sleep_covers_prepare_while_reading_pauses_the_library() -> Result<()> {
     let white = covers::load_sleep(&white, 60, 80, store.color_mode())?;
     let covers::CoverImage::Gray(white) = white else { panic!("the white sleep cover should be gray") };
     assert_eq!(white.get_pixel(0, 0)[0], 255, "the white cover's bars are white");
+
+    // The line has room under the cover once there is something to tell.
+    let strips = || {
+        let key = covers::key(&book, store.color_mode(), false);
+        let mut strips: Vec<_> =
+            covers::prepared_sleep(&store, &key, 60, 80, false).iter().map(|ready| ready.strip).collect();
+        strips.sort_unstable();
+        strips
+    };
+    let position = crate::document::Position("anchor".into());
+    store.save_book(&book.id, &BookState { last_opened: 10, position, ..Default::default() })?;
+    store.rebuild_home_summary(&index)?;
+    store.update_settings(|settings| settings.sleep_line = true)?;
+    worker.prepare_last_sleep_cover();
+    while strips() != [0, 0, 7] {
+        assert!(Instant::now() < deadline, "no cover with room for the line: {:?}", strips());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    // Its panel's picture is made while a book is open too, and goes with it.
+    worker.prepare_sleep_preview(30, 40);
+    let preview = loop {
+        assert!(Instant::now() < deadline, "no preview");
+        match worker.sleep_preview() {
+            Some(preview) => break preview,
+            None => std::thread::sleep(Duration::from_millis(10)),
+        }
+    };
+    let size = preview.cover.as_ref().map(covers::CoverImage::dimensions);
+    assert_eq!((preview.id.as_str(), size), (book.id.as_str(), Some((27, 40))));
+    worker.drop_sleep_preview();
+    assert!(worker.sleep_preview().is_none());
     Ok(())
 }
 

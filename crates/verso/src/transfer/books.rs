@@ -16,6 +16,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 use serde_json::{Value, json};
 
@@ -173,9 +174,9 @@ impl Books {
         }
 
         let display_stem = crate::library::format::split_name(&name).0.to_owned();
-        let guard = UploadGuard::start(&*self.activity, display_stem);
+        let mut guard = UploadGuard::start(&*self.activity, display_stem, request.content_length);
         let (target, metadata, fingerprint) =
-            match receive_book(body, &mut buf, first_len, &mut reserved, &dest_dir, &name, format) {
+            match receive_book(body, &mut buf, first_len, &mut reserved, &mut guard, &dest_dir, &name, format) {
                 Ok(received) => received,
                 Err(response) => return response,
             };
@@ -195,7 +196,12 @@ impl Books {
         };
 
         let activity_folder = activity_folder_label(&dest_dir, &roots);
-        guard.finish(Activity::Received { name: book.metadata.title.clone(), folder: activity_folder });
+        guard.finish(Activity::Received {
+            name: book.metadata.title.clone(),
+            folder: activity_folder,
+            format: BookFormat::label(&target),
+            size: request.content_length,
+        });
 
         let (group, loose) = group_label(&dest_dir, &roots, self.store.l10n());
         let filename = book.path.file_name().unwrap_or_default().to_string_lossy();
@@ -584,11 +590,13 @@ fn preview_records(collection: &Collection) -> Vec<Value> {
 /// Saves a book's body (`buf` holds its first `first_len` bytes) under a
 /// free name in `dir`, once it reads as a book the way the library scanner
 /// reads it. Its path, metadata and SHA-256 fingerprint.
+#[allow(clippy::too_many_arguments)]
 fn receive_book(
     body: &mut Body<'_>,
     buf: &mut [u8],
     first_len: usize,
     reserved: &mut Reservation,
+    guard: &mut UploadGuard<'_>,
     dir: &Path,
     name: &str,
     format: BookFormat,
@@ -602,7 +610,11 @@ fn receive_book(
     hasher.update(&buf[..first_len]);
     part.write_all(&buf[..first_len]).map_err(|e| write_error("Couldn't write the book", e))?;
     reserved.wrote(first_len as u64);
-    receive(body, &mut part, buf, "the book", reserved, |chunk| hasher.update(chunk))?;
+    guard.received(first_len, Instant::now());
+    receive(body, &mut part, buf, "the book", reserved, |chunk| {
+        hasher.update(chunk);
+        guard.received(chunk.len(), Instant::now());
+    })?;
     part.sync().map_err(|e| write_error("Couldn't finish writing the book", e))?;
 
     let metadata = intake::read_book_metadata(part.path(), format).map_err(intake_error)?;
@@ -702,8 +714,13 @@ fn group_label(folder: &Path, roots: &[PathBuf], l10n: L10n) -> (String, bool) {
     (collections::name(folder), false)
 }
 
+/// The folder a sent book is in, for the page's list: empty when it went
+/// straight into the only library folder.
 fn activity_folder_label(folder: &Path, roots: &[PathBuf]) -> String {
     let roots = collections::distinct_roots(roots);
+    if roots.len() == 1 && roots[0] == folder {
+        return String::new();
+    }
     if roots.iter().any(|r| r == folder) {
         let labels = root_labels(&roots);
         return labels.get(folder).cloned().unwrap_or_else(|| collections::name(folder));

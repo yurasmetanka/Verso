@@ -41,18 +41,13 @@ impl View {
         shell.header.menu = true;
         let mut top = TopBar::new(l10n.t("notes-title"), true);
         top.place(screen, t);
-        // The import and the editor have no bottom bar: their buttons stand
-        // above the foot of the screen, as they always did.
+        // The import has no bottom bar: its button stands above the foot of
+        // the screen, as it always did.
         let gap = t.mm(3.0);
         let width = (screen.w - 2 * t.margin - gap) / 2;
         let y = screen.bottom() - t.mm(11.0) - t.target - gap;
-        let left = Rect::new(t.margin, y, width, t.target);
         let mut primary = Button::new(l10n.t("notes-import-preview"), ButtonKind::Primary);
-        primary.place(left, t);
-        let mut save_note = Button::new(l10n.t("action-save"), ButtonKind::Primary);
-        let cancel_note = Button::new(l10n.t("action-cancel"), ButtonKind::Secondary);
-        let delete_note = Button::new(l10n.t("notes-delete-note"), ButtonKind::Secondary);
-        save_note.place(left, t);
+        primary.place(Rect::new(t.margin, y, width, t.target), t);
         let body_y = t.top_bar + t.mm(2.0) + t.target + gap;
         let body = Rect::new(t.margin, body_y, screen.w - 2 * t.margin, y - body_y - t.mm(2.0));
         let mut field = TextField::new(l10n.t("notes-koreader-path-placeholder"));
@@ -87,13 +82,9 @@ impl View {
             top,
             retry: Tile::choice(l10n.t("notes-retry-saving")).switched(true),
             primary,
-            save_note,
-            cancel_note,
-            delete_note,
-            can_delete: false,
             field,
-            note: TextArea::new(l10n.t("notes-write-placeholder"), NOTE_LIMIT),
             keyboard,
+            store: open.store.clone(),
             screen,
             body,
             preview_path: None,
@@ -104,13 +95,22 @@ impl View {
         v.refresh(state, numbering);
         v
     }
-    /// A panel about highlight `index` beside its `rects` on the page being
-    /// read, which stays in view.
-    pub fn over_page(mut self, index: usize, rects: Vec<Rect>) -> Self {
+    /// The view is about the passage at `rects` on the page being read, which
+    /// stays in view: the panel of saved highlight `index` beside it, or
+    /// without one the note it gets next (`edit_note`).
+    pub fn over_page(mut self, index: Option<usize>, rects: Vec<Rect>) -> Self {
         self.over_page = Some(rects);
         self.shell.hide_bars();
-        self.open = Some(panel::Open::new(About::Entry(index)));
+        self.open = index.map(|index| panel::Open::new(About::Entry(index)));
         self
+    }
+    /// The passage whose note is written over the page being read, where what
+    /// shows of the page ends, and whether the page needs to show which it is:
+    /// a saved highlight does already. Nowhere once the text moved.
+    pub fn note_over_page(&self) -> Option<(&[Rect], Option<i32>, bool)> {
+        let Mode::Note(editor) = &self.mode else { return None };
+        let rects = self.over_page.as_deref()?;
+        Some((rects, editor.top(), matches!(editor.target, NoteTarget::New(_))))
     }
     /// The book was laid out again and is read at page `here`: a highlight
     /// isn't where it was.
@@ -123,7 +123,9 @@ impl View {
     /// A panel over the page that has to go: its highlight was removed, or
     /// moved with the text (`page_changed`).
     pub fn astray(&self) -> bool {
-        self.shows_page() && (self.open.is_none() || self.over_page.as_ref().is_some_and(Vec::is_empty))
+        self.mode.is_list()
+            && self.over_page.is_some()
+            && (self.open.is_none() || self.over_page.as_ref().is_some_and(Vec::is_empty))
     }
     /// The buttons of the bar, when the book turns out to have others.
     pub fn set_places(&mut self, places: Vec<Place>, t: &Theme) {
@@ -149,7 +151,7 @@ impl View {
     }
     /// The page being read shows under it.
     pub fn shows_page(&self) -> bool {
-        self.over_page.is_some() && self.mode.is_list()
+        self.over_page.is_some()
     }
     pub fn close_panel(&mut self) {
         if self.over_page.is_none() {
@@ -167,31 +169,15 @@ impl View {
         self.on_list() && self.shell.on_tick(now)
     }
 
-    /// Opens the note editor with the keyboard up.
+    /// Opens the note editor.
     pub fn edit_note(&mut self, target: NoteTarget, state: &State, t: &Theme) {
-        let current = match &target {
-            NoteTarget::New(a) => a.note.clone(),
-            NoteTarget::Existing(i) => state.collection.records.get(*i).and_then(|a| a.note.clone()),
+        let note = match &target {
+            NoteTarget::New(a) => a.note.as_deref(),
+            NoteTarget::Existing(i) => state.collection.records.get(*i).and_then(|a| a.note.as_deref()),
         };
-        // Delete note shares the row only when there is one.
-        let (row, gap) = (Rect { w: self.body.w, ..self.save_note.rect() }, t.mm(3.0));
-        let count = if current.is_some() { 3 } else { 2 };
-        let columns = row.columns(count, gap);
-        let buttons = [&mut self.save_note, &mut self.cancel_note, &mut self.delete_note];
-        for (button, rect) in buttons.into_iter().zip(columns) {
-            button.place(rect, t);
-        }
-        self.can_delete = current.is_some();
-        self.note.set_value(current.as_deref().unwrap_or(""));
-        self.mode = Mode::Note(target);
-        self.field.focused = false;
-        self.focus_note(true, t);
-    }
-    pub(super) fn focus_note(&mut self, focused: bool, t: &Theme) {
-        self.note.focused = focused;
-        self.keyboard.set_submit(if focused { self.l10n.t("action-save") } else { Cow::Borrowed("") });
-        self.keyboard.catch_up(t);
-        self.keyboard.visible = focused;
+        let place = (self.screen, self.shell.hand());
+        let editor = NoteEditor::new(target.clone(), note, place, &self.store, t, self.l10n);
+        self.mode = Mode::Note(Box::new(editor));
     }
     /// The note editor is open; it survives sleep so typed text isn't lost.
     pub fn editing_note(&self) -> bool {
@@ -200,7 +186,7 @@ impl View {
     /// Follows entries that are gone (numbered before that): later indices
     /// shift down, so an open entry, its note editor and a tapped subset keep
     /// their records. An open entry that is gone itself closes.
-    pub fn records_removed(&mut self, removed: &[usize], t: &Theme) {
+    pub fn records_removed(&mut self, removed: &[usize]) {
         if removed.is_empty() {
             return;
         }
@@ -225,20 +211,19 @@ impl View {
                 None => self.confirm = None,
             }
         }
-        if let Mode::Note(NoteTarget::Existing(i)) = &mut self.mode {
+        if let Mode::Note(editor) = &mut self.mode
+            && let NoteTarget::Existing(i) = &mut editor.target
+        {
             match shift(*i) {
                 Some(moved) => *i = moved,
-                None => {
-                    self.focus_note(false, t);
-                    self.mode = Mode::List;
-                }
+                None => self.mode = Mode::List,
             }
         }
     }
     /// After `index` was removed: the rest of the list, all of it when it was
     /// a tapped subset.
-    pub fn after_remove(&mut self, index: usize, state: &State, numbering: PageNumbering<'_>, t: &Theme) {
-        self.records_removed(&[index], t);
+    pub fn after_remove(&mut self, index: usize, state: &State, numbering: PageNumbering<'_>) {
+        self.records_removed(&[index]);
         self.subset = None;
         self.refresh(state, numbering);
     }
@@ -345,21 +330,6 @@ impl View {
             _ => What::Nothing,
         }
     }
-    /// The editor's quotation line, note box and (with the keyboard hidden)
-    /// its row of buttons. A short screen with the keyboard up drops the
-    /// quotation to keep room for typing; the keyboard's Save key saves.
-    pub(super) fn note_layout(&self, t: &Theme) -> (Option<Rect>, Rect) {
-        let top = self.top.rect().bottom() + t.mm(3.0);
-        let bottom = if self.keyboard.visible { self.keyboard.rect().y } else { self.save_note.rect().y } - t.mm(3.0);
-        let excerpt_h = 2 * t.small.line_height() as i32;
-        let w = self.screen.w - 2 * t.margin;
-        if !self.keyboard.visible || bottom - top >= excerpt_h + t.mm(28.0) {
-            let area_y = top + excerpt_h + t.mm(3.0);
-            (Some(Rect::new(t.margin, top, w, excerpt_h)), Rect::new(t.margin, area_y, w, bottom - area_y))
-        } else {
-            (None, Rect::new(t.margin, top, w, bottom - top))
-        }
-    }
 }
 
 /// The line above the bottom bar. Its room is always kept, so a short message
@@ -428,6 +398,12 @@ impl View {
     pub fn shell(&self) -> &Shell {
         &self.shell
     }
+    pub fn editor(&mut self) -> Option<&mut NoteEditor> {
+        if let Mode::Note(editor) = &mut self.mode { Some(editor) } else { None }
+    }
+}
+
+impl View {
     /// The row of entry `index`, when it is on the page that shows.
     pub fn row_rect(&self, index: usize) -> Option<Rect> {
         let row = self.rows.iter().position(|row| row.index == index)?;

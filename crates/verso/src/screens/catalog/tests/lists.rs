@@ -283,7 +283,8 @@ fn the_list_of_catalogs_shows_hosts_and_never_a_login() {
         event(&mut page, &t, |page, cx| page.on_gesture(Gesture::Down(rect.center()), cx));
         event(&mut page, &t, |page, cx| page.on_gesture(Gesture::Tap(rect.center()), cx)).0
     };
-    assert!(matches!(tap(add), Action::OpenSettings(Some(crate::screens::settings::PageId::Catalogs))));
+    let catalogs = crate::screens::settings::PageId::Catalogs.into();
+    assert!(matches!(tap(add), Action::OpenSettings(Some(page)) if page == catalogs));
     assert!(matches!(tap(back), Action::Pop));
     let Action::Push(opened) = tap(row) else { panic!("a tap opens the catalog") };
     assert_eq!(opened.name(), "Catalogue");

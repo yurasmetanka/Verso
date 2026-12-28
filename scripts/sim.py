@@ -83,16 +83,15 @@ class Screen:
     def swipe(self, x1, y1, x2, y2):
         return ['--swipe', f'{round(x1)},{round(y1)},{round(x2)},{round(y2)}']
 
-    def image_viewer_bar(self):
-        """The image viewer's bar buttons ('out', 'in', 'rotate', 'trim',
-        'close'), as taps. Trim is shown only for pictures with blank
-        margins; without it, Rotate takes its place."""
-        y = self.h - self.mm(14) / 2
-        size, gap, margin = self.mm(10), self.mm(2), self.mm(5)
-        close = self.w - margin - size / 2
-        trim = close - gap - size
-        return {'out': self.tap(margin + size / 2, y), 'in': self.tap(margin + size + self.mm(14) + size / 2, y),
-                'rotate': self.tap(trim - gap - size, y), 'trim': self.tap(trim, y), 'close': self.tap(close, y)}
+    def image_viewer_bar(self, side='right', trim=True):
+        """The buttons under a picture shown full screen, as taps by name.
+        `trim`: it has blank margins, and so a Trim button."""
+        names = ['smaller', 'fit', 'bigger', 'turn', *(['trim'] if trim else [])]
+        names = ['close', *names] if side == 'left' else [*names, 'close']
+        gap, pad = self.mm(1.0), self.mm(2.2)
+        w = (self.w - 2 * pad - gap * (len(names) - 1)) / len(names)
+        y = self.h - self.mm(13.9) / 2
+        return {name: self.tap(pad + i * (w + gap) + w / 2, y) for i, name in enumerate(names)}
 
     def open_book(self):
         """The bottom bar's Library, then the first book in the grid."""
@@ -239,14 +238,42 @@ class Screen:
         """The battery in the Reader Menu's status bar."""
         return self.tap(self.w - self.mm(8.0), self.mm(4.0) / 2)
 
-    def passage_highlight(self, top, bottom, hold=False):
-        """The passage bar's Highlight cell for a selection spanning `top` to
-        `bottom`: the bar sits below it, or above when it doesn't fit.
-        `hold` long-presses it, which opens the style picker."""
-        h, clearance = self.mm(11.5), self.mm(4.5)
-        y = bottom + clearance if bottom + clearance + h <= self.h - self.mm(5) else top - clearance - h
-        width = min(self.w - 2 * self.mm(5), self.mm(115))
-        return (self.long_press if hold else self.tap)(self.mm(5) + width / 14, y + h / 2)
+    def passage_tile(self, name, top, bottom, side='right', colors=False, line=74):
+        """A tile of the panel for the selected text: 'dictionary',
+        'wikipedia', 'translate', 'note', 'search', 'more', 'highlight',
+        'underline', 'strike', or a colour (0 to 4) on colour screens.
+        `top` and `bottom` are the middles of the first and the last line
+        selected, `line` pixels apart: the panel is under the line after
+        them, or above the one before when it doesn't fit there."""
+        gap, pad, width = self.mm(1.0), self.mm(2.2), self.mm(52.5)
+        heights = [self.mm(12.45)] * 3
+        if colors:
+            heights.insert(2, self.mm(9.0))
+        h = 2 * pad + sum(heights) + (len(heights) - 1) * gap
+        y = bottom + 1.5 * line
+        if y + h > self.h - pad:
+            y = top - 1.5 * line - h
+        if y < pad:
+            y = self.h - pad - h
+        names = ['dictionary', 'wikipedia', 'translate', 'note', 'search', 'more', 'highlight', 'underline', 'strike']
+        row, index, count = (2, name, 5) if isinstance(name, int) else (*divmod(names.index(name), 3), 3)
+        if colors and not isinstance(name, int) and row == 2:
+            row = 3
+        y += pad + sum(heights[:row]) + row * gap + heights[row] / 2
+        left = 0 if side == 'left' else self.w - width
+        tile = (width - 2 * pad - (count - 1) * gap) / count
+        return self.tap(left + pad + index * (tile + gap) + tile / 2, y)
+
+    def extend_bar(self, name, side='right'):
+        """A button of the bar of Select more: 'back', 'on', 'cancel' or
+        'done'."""
+        names = ['back', 'on', 'cancel', 'done'] if side == 'right' else ['done', 'cancel', 'back', 'on']
+        return self.tap(*nav_button_center(self.size, self.dpi, names.index(name)))
+
+    def delete_note(self, side='right'):
+        """Delete note, beside the field a saved note is changed in."""
+        x = self.mm(2.2 + 8.3)
+        return self.tap(x if side == 'left' else self.w - x, self.h - self.mm(51))
 
     def book_bar(self, index, count=4):
         """Button `index` of the bottom bar on Contents, Notes and Search:
@@ -255,6 +282,44 @@ class Screen:
         pad, gap = self.mm(2.2), self.mm(1.0)
         width = (self.w - 2 * pad - (count - 1) * gap) / count
         return self.tap(pad + index * (width + gap) + width / 2, self.h - self.mm(13.9) / 2)
+
+    def lookup(self, part, side='right', tall=False, wide=False):
+        """A part of the lookup over the page: 'dictionary', 'wikipedia',
+        'translate' or 'close' on its bar; the tiles 'highlight' (the way back
+        to an earlier word), 'note', 'search' and 'more'; the 'title', the
+        short 'line' at the top, the first 'row' of a list in the field; and at
+        its foot the 'first' button and the arrows 'back' and 'next'. `tall`:
+        pulled up, or an article. `wide`: Wikipedia, without the tiles. In
+        landscape the block is on the hand's side. `side`: the hand."""
+        landscape, right = self.w > self.h, side == 'right'
+        tabs = ['dictionary', 'wikipedia', 'translate']
+        tabs = [*tabs, 'close'] if right else ['close', *tabs]
+        if part in tabs:
+            return self.tap(*nav_button_center(self.size, self.dpi, tabs.index(part)))
+        bar = self.h - self.mm(NAV_BAR_MM)
+        width = self.mm(69.8) if landscape else self.w
+        left = self.w - width if landscape and right else 0
+        if landscape:
+            top = max(bar - self.mm(68.6), self.mm(8))
+        else:
+            top = max(bar - self.mm(109.7 if tall else 65.87), self.mm(12))
+        pad, gap, tile = self.mm(2.2), self.mm(1.0), self.mm(16.1 if landscape else 16.6)
+        tiles = ['highlight', 'note', 'search', 'more']
+        if part in tiles:
+            up = 4 - tiles.index(part)
+            x = left + width - pad - tile / 2 if right else left + pad + tile / 2
+            return self.tap(x, bar - up * self.mm(11.5) - (up - 1) * gap + self.mm(5.75))
+        if part == 'line':
+            return self.tap(left + width / 2, top + self.mm(0.5))
+        inner = pad + self.mm(2.2 if landscape else 3.05)
+        start = left + inner + (0 if right or wide else tile + gap)
+        end = left + width - inner - (tile + gap if right and not wide else 0)
+        if part in ('title', 'row'):
+            return self.tap(start + self.mm(4), top + self.mm(7 if part == 'title' else 15.2))
+        target, y = self.mm(9), bar - self.mm(5.35)
+        count = self.mm(1.35 if landscape else 9.3)
+        x = {'first': start + self.mm(5), 'next': end - target / 2, 'back': end - target * 1.5 - count}[part]
+        return self.tap(x, y)
 
     def search_bar(self, name):
         """A part of the bar over the page of a search result: 'page',
@@ -507,6 +572,12 @@ def settings_tab(size, dpi, name):
     side, gap = mm(2.2, dpi), mm(1.1, dpi)
     button_w = (w - 2 * side - 5 * gap) / 6
     return side + SETTINGS_TABS.index(name) * (button_w + gap) + button_w / 2, h - mm(NAV_BAR_MM, dpi) / 2
+
+
+def update_button(size, dpi, news):
+    """Update in the head of the Updates page, under `news` lines of what is
+    new, one or more."""
+    return mm(18, dpi), mm(32.1 + 4.23 * news, dpi)
 
 
 def settings_row(size, dpi, above, noted=False):
@@ -1003,12 +1074,13 @@ def dictionary(root, name, words):
     (folder / 'test.dict').write_bytes(data)
 
 
-def dictionary_catalog(folder, sizes=None, generated='2026-12-01'):
+def dictionary_catalog(folder, sizes=None, generated='2026-12-01', newer=()):
     """The packs of dist/dictionaries/packs.toml as a dictionary catalog in
     `folder`, signed with a throwaway key (needs minisign). `sizes` maps
-    pack ids to download sizes; others get a few MB. Archives are named but
-    not made. Returns the catalog and the key's path, for
-    VERSO_DICTIONARY_KEY; serve it with `serve_dictionaries`."""
+    pack ids to download sizes; others get a few MB. Those in `newer` need a
+    newer Verso. Archives are named but not made. Returns the catalog and the
+    key's path, for VERSO_DICTIONARY_KEY; serve it with
+    `serve_dictionaries`."""
     import hashlib
     import tomllib
     spec = tomllib.loads((ROOT / 'dist/dictionaries/packs.toml').read_text())
@@ -1022,7 +1094,8 @@ def dictionary_catalog(folder, sizes=None, generated='2026-12-01'):
                       'variant': p.get('variant', 'full'), 'download': download, 'unpacked': download * 3,
                       'sha256': sha, 'archive': f"{p['id']}-{sha[:16]}.tar.gz", 'index_format': 2,
                       'licence': spec['licences'][source['licence']]['name'], 'attribution': source['attribution'],
-                      'source_url': source['home'], 'min_app': '0.0.1'})
+                      'source_url': source['home'],
+                      'min_app': '99.0.0' if p['id'] in newer else '0.0.1'})
     catalog = {'format': 1, 'generated': generated, 'packs': sorted(packs, key=lambda p: p['id'])}
     folder.mkdir(parents=True, exist_ok=True)
     write_json(folder / 'catalog.json', catalog)
@@ -1061,6 +1134,8 @@ def serve_dictionaries(folder, catalog, stall=None, part=0.4):
             self.end_headers()
             sent = int(size * part) if pack == stall else size
             for start in range(0, sent, 1 << 20):
+                if pack == stall and start + (1 << 20) >= sent:
+                    time.sleep(1.2)  # Verso shows progress once a second.
                 self.wfile.write(bytes(min(1 << 20, sent - start)))
             self.wfile.flush()
             if sent < size:

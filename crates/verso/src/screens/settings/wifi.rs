@@ -276,8 +276,8 @@ fn ssh_note(pending: Option<bool>, s: &ssh::Status, wifi: Option<bool>, rechecki
 #[cfg(test)]
 mod tests {
     use super::super::advanced::AdvancedPage;
-    use super::super::screen::SettingsPage;
-    use super::super::screen::tests::{draw, env, tap};
+    use super::super::testing::Held;
+    use super::super::testing::{draw, env, tap};
     use super::*;
     use crate::geom::Rect;
     use crate::screens::Screen;
@@ -290,23 +290,26 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), WifiPage::new(env(&store), true));
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env(&store), WifiPage::new(env(&store), true));
+        draw(&mut *page, &t, screen);
         assert!(store.wifi().auto());
         for on in [false, true] {
             let switch = page.control("wifi_auto");
-            tap(&mut page, &t, screen, switch);
-            assert_eq!((store.settings().wifi_auto, store.wifi().auto(), page.page.net.state.wifi_auto), (on, on, on));
-            draw(&mut page, &t, screen);
+            tap(&mut *page, &t, screen, switch);
+            assert_eq!(
+                (store.settings().wifi_auto, store.wifi().auto(), page.page().net.state.wifi_auto),
+                (on, on, on)
+            );
+            draw(&mut *page, &t, screen);
         }
         assert!(page.can_auto_turn());
-        page.page.net.state.wifi_pending = Some(true);
+        page.page_mut().net.state.wifi_pending = Some(true);
         assert!(!page.can_auto_turn() && page.busy());
     }
 
     #[test]
     fn ssh_switch_runs_through_the_shared_worker() {
-        use super::super::screen::tests::settle;
+        use super::super::testing::settle;
         use crate::platform::Waker;
         use crate::screens::top_drawer::DrawerWorker;
         use crate::screens::top_drawer::tests::FakeNet;
@@ -317,33 +320,33 @@ mod tests {
         let ops = Arc::new(FakeNet::new(true, false));
         let waker = Waker::new(|| {});
         let worker = Arc::new(DrawerWorker::new(ops.clone(), ops.keeper(), waker.clone()));
-        let env = Env { store: store.clone(), waker, net: worker.clone(), open_book: None, library: None };
+        let env = Env { store: store.clone(), waker, net: worker.clone(), open_book: None, library: None, book: None };
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), AdvancedPage::new(env, true));
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env.clone(), AdvancedPage::new(env, true));
+        draw(&mut *page, &t, screen);
 
         let hostname = store.settings().hostname;
         let gate = ops.gated();
         let switch = page.control("ssh");
-        tap(&mut page, &t, screen, switch);
+        tap(&mut *page, &t, screen, switch);
         // The tap returns immediately; the worker thread is blocked on the gate.
-        assert_eq!(page.page.net().state.ssh_pending, Some(true));
+        assert_eq!(page.page().net().state.ssh_pending, Some(true));
         assert!(page.busy() && !page.can_auto_turn());
         assert!(ops.calls().is_empty(), "SSH start runs off the UI thread");
 
         gate.send(()).unwrap();
-        settle(&mut page, &t, screen);
-        assert!(!page.busy() && page.page.net().state.ssh.running && page.page.net().state.ssh_pending.is_none());
+        settle(&mut *page, &t, screen);
+        assert!(!page.busy() && page.page().net().state.ssh.running && page.page().net().state.ssh_pending.is_none());
         assert_eq!(ops.calls(), [format!("ssh start {hostname}")]);
         assert_eq!(store.settings().hostname, "verso-2", "claimed hostname is remembered");
 
-        draw(&mut page, &t, screen);
+        draw(&mut *page, &t, screen);
         let switch = page.control("ssh");
-        tap(&mut page, &t, screen, switch);
-        assert_eq!(page.page.net().state.ssh_pending, Some(false));
+        tap(&mut *page, &t, screen, switch);
+        assert_eq!(page.page().net().state.ssh_pending, Some(false));
         gate.send(()).unwrap();
-        settle(&mut page, &t, screen);
-        assert!(!page.busy() && !page.page.net().state.ssh.running && page.page.net().state.ssh_pending.is_none());
+        settle(&mut *page, &t, screen);
+        assert!(!page.busy() && !page.page().net().state.ssh.running && page.page().net().state.ssh_pending.is_none());
         assert_eq!(ops.calls(), [format!("ssh start {hostname}"), "ssh stop".into()]);
     }
 

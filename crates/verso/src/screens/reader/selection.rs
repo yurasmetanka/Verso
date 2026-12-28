@@ -7,7 +7,10 @@ use crate::document::{
 use crate::geom::{Point, Rect};
 use crate::platform::RefreshMode;
 use crate::screens::EventCx;
-use crate::ui::{gesture::Gesture, widget::DrawCx};
+use crate::ui::{gesture::Gesture, theme::BAR, widget::DrawCx};
+
+/// How far from a handle's dot a touch still takes it.
+pub(super) const HANDLE_REACH_MM: f32 = 4.0;
 
 /// A selection's range, text and anchor from before `fit` changed them.
 struct Fitted {
@@ -62,6 +65,18 @@ impl SelectionState {
         self.selected.is_some() || self.busy() || self.dragging
     }
 
+    /// The end a bar at the bottom must leave in view, as its line and where
+    /// along that its handle is: the last one on the page.
+    pub fn low_end(&self) -> Option<(Rect, i32)> {
+        let selection = self.selected.as_ref()?;
+        let [start, end] = self.handles(0, &[])?.map(|(dot, _)| dot);
+        match () {
+            _ if selection.end_visible => Some((*selection.rects.last()?, end.x)),
+            _ if selection.start_visible => Some((*selection.rects.first()?, start.x)),
+            _ => None,
+        }
+    }
+
     /// The current touch is the selection's, as one that dismissed it is.
     pub fn owns_touch(&self) -> bool {
         self.captured
@@ -75,7 +90,7 @@ impl SelectionState {
         self.selected.as_ref().map(|s| s.text.clone())
     }
 
-    pub fn adjusting(&self, g: Gesture, theme: &crate::ui::theme::Theme, cover: Option<Rect>) -> bool {
+    pub fn adjusting(&self, g: Gesture, theme: &crate::ui::theme::Theme, cover: &[Rect]) -> bool {
         if self.captured {
             return !matches!(g, Gesture::Down(_));
         }
@@ -84,9 +99,10 @@ impl SelectionState {
 
     /// Whether a touch at `p` would grab one of the selection's handles.
     /// `cover` is an overlay over the page: see `handles`.
-    pub fn on_handle(&self, p: Point, theme: &crate::ui::theme::Theme, cover: Option<Rect>) -> bool {
-        self.handles(theme.mm(1.2).max(2), cover)
-            .is_some_and(|handles| handles.iter().any(|(center, _)| center.distance(p) <= theme.mm(4.0) as f32))
+    pub fn on_handle(&self, p: Point, theme: &crate::ui::theme::Theme, cover: &[Rect]) -> bool {
+        self.handles(theme.mm(1.2).max(2), cover).is_some_and(|handles| {
+            handles.iter().any(|(center, _)| center.distance(p) <= theme.mm(HANDLE_REACH_MM) as f32)
+        })
     }
 
     fn finish(&mut self, context: SelectionRequest, worker: &Worker) {
@@ -180,11 +196,11 @@ impl SelectionState {
     /// Each handle's dot and the point on its line it drags. A handle whose
     /// line is under `cover` is hidden like one off the page: its dot sits
     /// outside the line and would otherwise stick out of the overlay.
-    fn handles(&self, radius: i32, cover: Option<Rect>) -> Option<[(Point, Point); 2]> {
+    fn handles(&self, radius: i32, cover: &[Rect]) -> Option<[(Point, Point); 2]> {
         let selection = self.selected.as_ref()?;
         let first = selection.rects.first()?;
         let last = selection.rects.last()?;
-        let shown = |line: &Rect| cover.is_none_or(|c| !c.contains(line.center()));
+        let shown = |line: &Rect| !cover.iter().any(|c| c.contains(line.center()));
         let (start_x, start_target_x) =
             if selection.start_rtl { (first.right(), first.right() - 1) } else { (first.x, first.x + 1) };
         let (end_x, end_target_x) =
@@ -209,18 +225,37 @@ impl SelectionState {
         ])
     }
 
-    pub fn draw(&self, cx: &mut DrawCx, cover: Option<Rect>) {
+    pub fn draw(&self, cx: &mut DrawCx, cover: &[Rect]) {
+        self.shade(cx);
+        self.draw_handles(cx, cover, 0);
+    }
+
+    /// Gray, the words as they are; inverted while it is dragged, which only
+    /// has black and white.
+    pub fn shade(&self, cx: &mut DrawCx) {
         let Some(selection) = &self.selected else { return };
         for rect in &selection.rects {
-            cx.canvas.invert_rect(*rect);
+            if self.dragging {
+                cx.canvas.invert_rect(*rect);
+            } else {
+                cx.canvas.shade_rect(*rect, BAR);
+            }
         }
+    }
+
+    /// The handles, on a page that is already moved up by `lift`.
+    pub fn draw_handles(&self, cx: &mut DrawCx, cover: &[Rect], lift: i32) {
+        let Some(selection) = &self.selected else { return };
         let radius = cx.theme.mm(1.2).max(2);
         if let Some(handles) = self.handles(radius, cover) {
-            for (center, target) in handles {
+            // Down to the edge of the line it holds.
+            let edges = [selection.rects.first().map_or(0, |r| r.y), selection.rects.last().map_or(0, |r| r.bottom())];
+            for ((center, _), edge) in handles.into_iter().zip(edges) {
                 if center.x < 0 {
                     continue;
                 }
-                cx.fill(Rect::new(center.x - 1, target.y.min(center.y), 3, (center.y - target.y).abs()), 0);
+                let (center, edge) = (Point::new(center.x, center.y - lift), edge - lift);
+                cx.fill(Rect::new(center.x - 1, edge.min(center.y), 3, (center.y - edge).abs()), 0);
                 cx.canvas.fill_circle(center.x as f32, center.y as f32, radius as f32, 0);
             }
         }
@@ -264,11 +299,11 @@ impl SelectionState {
                 self.dragging = false;
                 self.moved = false;
                 let radius = cx.theme.mm(1.2).max(2);
-                let handle = self.handles(radius, None).and_then(|handles| {
+                let handle = self.handles(radius, &[]).and_then(|handles| {
                     handles
                         .into_iter()
                         .enumerate()
-                        .filter(|(_, (center, _))| center.distance(p) <= cx.theme.mm(4.0) as f32)
+                        .filter(|(_, (center, _))| center.distance(p) <= cx.theme.mm(HANDLE_REACH_MM) as f32)
                         .min_by(|(_, (a, _)), (_, (b, _))| a.distance(p).total_cmp(&b.distance(p)))
                 });
                 if let Some((index, (_, target))) = handle {
@@ -456,7 +491,7 @@ mod tests {
     fn handles_keep_opposite_endpoint_and_consume_swipes_and_dismissal() {
         with_context(|state, worker, commands, cx| {
             state.selected = Some(selected("passage"));
-            let end = state.handles(cx.theme.mm(1.2), None).unwrap()[1].0;
+            let end = state.handles(cx.theme.mm(1.2), &[]).unwrap()[1].0;
             assert!(state.on_gesture(Gesture::Down(end), CONTEXT, worker, cx));
             let to = Point::new(end.x - 250, end.y);
             assert!(state.on_gesture(Gesture::Move(to), CONTEXT, worker, cx));
@@ -486,7 +521,7 @@ mod tests {
             while commands.try_recv().is_ok() {}
             state.selected = Some(Selection { start_rtl: true, ..selected("passage") });
             let first = state.selected.as_ref().unwrap().rects[0];
-            let start = state.handles(cx.theme.mm(1.2), None).unwrap()[0].0;
+            let start = state.handles(cx.theme.mm(1.2), &[]).unwrap()[0].0;
             assert_eq!(start.x, first.right());
             assert!(state.on_gesture(Gesture::Down(start), CONTEXT, worker, cx));
             assert!(state.on_gesture(Gesture::Move(Point::new(start.x - 100, start.y)), CONTEXT, worker, cx));
@@ -500,7 +535,7 @@ mod tests {
             }
             let reply = Selection { text: String::new(), start_rtl: true, end_rtl: true, ..selected("") };
             state.receive(request, Ok(Some(reply)), Some(CONTEXT), worker, cx);
-            assert_eq!(state.handles(cx.theme.mm(1.2), None).unwrap()[1].0.x, first.x, "end handle follows the reply");
+            assert_eq!(state.handles(cx.theme.mm(1.2), &[]).unwrap()[1].0.x, first.x, "end handle follows the reply");
         });
     }
 
@@ -575,16 +610,16 @@ mod tests {
             let (geometry, query) = next(commands);
             assert!(matches!(query,SelectionQuery::Geometry(ref r) if *r==initial.range));
             assert_eq!(state.selected.as_ref().unwrap().range, initial.range);
-            assert!(state.handles(3, None).is_none());
+            assert!(state.handles(3, &[]).is_none());
             let mut visible = initial.clone();
             visible.start_visible = false;
             visible.text.clear();
             state.receive(geometry, Ok(Some(visible)), Some(next_page), worker, cx);
             assert_eq!(state.selected.as_ref().unwrap().text, "passage");
-            assert!(state.handles(3, None).unwrap()[0].0.x < 0);
+            assert!(state.handles(3, &[]).unwrap()[0].0.x < 0);
             let last = *state.selected.as_ref().unwrap().rects.last().unwrap();
-            assert!(state.handles(3, None).unwrap()[1].0.x >= 0);
-            assert!(state.handles(3, Some(last)).unwrap()[1].0.x < 0, "its line is under an overlay");
+            assert!(state.handles(3, &[]).unwrap()[1].0.x >= 0);
+            assert!(state.handles(3, &[last]).unwrap()[1].0.x < 0, "its line is under an overlay");
             state.on_gesture(Gesture::Down(Point::new(350, 110)), next_page, worker, cx);
             let (request, query) = next(commands);
             assert!(matches!(query,SelectionQuery::Extend{anchor,..} if anchor==initial.range));
@@ -607,11 +642,11 @@ mod tests {
             let (word, _) = next(commands);
             state.receive(word, Ok(Some(selected("word"))), Some(CONTEXT), worker, cx);
             let mut hints = Vec::new();
-            state.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, cx.theme, &mut hints), None);
+            state.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, cx.theme, &mut hints), &[]);
             assert!(hints.iter().any(|h| h.mode == RefreshMode::Fast), "dragging should hint Fast refresh");
             state.on_gesture(Gesture::End(Point::new(120, 110)), CONTEXT, worker, cx);
             hints.clear();
-            state.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, cx.theme, &mut hints), None);
+            state.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, cx.theme, &mut hints), &[]);
             assert!(hints.is_empty(), "releasing should stop hinting Fast refresh");
         });
     }
@@ -636,7 +671,7 @@ mod tests {
                 selected: Some(Selection { rects: vec![first, last], start_rtl, end_rtl, ..selected("text") }),
                 ..Default::default()
             };
-            assert_eq!(state.handles(r, None), Some(expected), "{start_rtl} {end_rtl}");
+            assert_eq!(state.handles(r, &[]), Some(expected), "{start_rtl} {end_rtl}");
         }
     }
 }

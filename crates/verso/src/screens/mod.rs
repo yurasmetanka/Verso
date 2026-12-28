@@ -4,13 +4,10 @@
 
 pub mod book_page;
 pub mod books;
-pub mod calibre;
 pub mod catalog;
 pub mod contents;
 pub mod developer;
-pub mod dictionaries;
 pub mod dictionary;
-pub mod dictionary_folders;
 pub mod downloads;
 #[cfg(test)]
 mod fit_tests;
@@ -19,11 +16,12 @@ pub mod folders;
 pub mod footnote;
 pub mod format;
 pub mod gallery;
-pub mod get_dictionaries;
 pub mod koreader_import;
 pub mod light_columns;
 pub mod nav;
+pub mod page_block;
 pub mod paged_text;
+pub mod progress;
 pub mod prompts;
 pub(crate) mod question;
 pub mod reader;
@@ -32,11 +30,11 @@ pub mod release_notes;
 pub mod searched;
 pub mod settings;
 pub mod setup;
+pub mod sleep_line;
 pub mod stats;
 pub mod styled_sheet;
-pub mod text_sheet;
+pub mod text_choices;
 pub mod top_drawer;
-pub mod transfer;
 pub mod untested;
 pub mod update;
 
@@ -83,8 +81,9 @@ pub enum Action {
     PrelayoutChanged,
     /// Open the Top Drawer (quick settings) over this screen.
     OpenTopDrawer,
-    /// Open Settings (the list when `None`, or a specific page).
-    OpenSettings(Option<settings::PageId>),
+    /// Open Settings on the tab used last, or at a page of it: Back then
+    /// returns to this screen.
+    OpenSettings(Option<settings::SettingsScreen>),
     /// Open the user guide as a book, from Help: Settings pops back to the
     /// Books screen, leaving any book open under it through the normal
     /// leave path, and the guide opens there. If the guide is already the
@@ -155,16 +154,7 @@ impl RelayoutState {
     /// title, authors and series, and a settings search's text, which the
     /// problem report's path redaction can't catch.
     pub fn summary(&self) -> String {
-        let settings: Vec<String> = self
-            .settings
-            .iter()
-            .map(|s| match s {
-                settings::SettingsScreen::Page(page) => format!("{page:?}"),
-                settings::SettingsScreen::Catalog(_) => "Catalog".to_owned(),
-                settings::SettingsScreen::CatalogPreset(_) => "CatalogPreset".to_owned(),
-                settings::SettingsScreen::Search { .. } => "Search".to_owned(),
-            })
-            .collect();
+        let settings: Vec<String> = self.settings.iter().map(settings::SettingsScreen::log_name).collect();
         format!(
             "book {}, next {}, library {}, settings [{}], stats {}, setup {}, generation {}",
             self.open_book.as_deref().unwrap_or("-"),
@@ -194,6 +184,12 @@ pub trait Screen {
     /// True while drawing leaves the canvas as it is (the previous screen
     /// stays up while a book opens), so the app skips drawing and diffing.
     fn keeps_canvas(&self) -> bool {
+        false
+    }
+
+    /// True for a panel that stands on the screen below it, which is drawn
+    /// under it as it was.
+    fn over(&self) -> bool {
         false
     }
 
@@ -261,7 +257,7 @@ pub trait Screen {
     fn on_leave(&mut self) {}
 
     /// Whether the app shows something over this screen: the Top Drawer, a
-    /// prompt or notice, or a screen pushed on top. Set before each
+    /// prompt, or a screen pushed on top. Set before each
     /// `after_present` and when a screen is pushed, so the reader's timer
     /// pauses under them and frames drawn under them never restart it.
     fn set_covered(&mut self, _covered: bool) {}
@@ -281,6 +277,12 @@ pub trait Screen {
     /// never waited on: `None` where no index is held yet, so the caller
     /// falls back to the library folders alone.
     fn library_snapshot(&self) -> Option<std::sync::Arc<crate::library::LibraryIndex>> {
+        None
+    }
+
+    /// The book thread, and the book open in it, for a screen opened over
+    /// this one that shows a page (Settings' Text and Layout).
+    fn book_thread(&self) -> Option<crate::document::thread::BookThread> {
         None
     }
 
@@ -395,9 +397,14 @@ pub trait Screen {
 /// The sleep screen: the book's cover, a sleep picture over its background,
 /// or the book's title and authors when it has no cover that decodes.
 pub enum SleepArt {
-    Cover(crate::library::covers::CoverImage),
+    /// The cover, with the line to draw under it.
+    Cover(crate::library::covers::CoverImage, Option<(sleep_line::SleepLine, sleep_line::Under)>),
     Picture(crate::library::sleep::Picture, crate::store::SleepBackground),
-    Title { title: String, authors: String },
+    Title {
+        title: String,
+        authors: String,
+        line: Option<sleep_line::SleepLine>,
+    },
 }
 
 /// What a screen can use while handling an event.

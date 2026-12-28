@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Simulator screenshots, and an end-to-end check, of updating from a file
 (Settings → General → Updates, "Updating without Wi-Fi"). Kindle (pw6,
-portrait): Home with the "from a file" notice, the Updates & downloads page
-with the file's card and the files Verso refused, the offer sheet with its
+portrait): Home with the news of it, "From a file", the Updates page it opens,
+with the files Verso refused, the offer sheet with its
 part ("Also installs: Serif fonts"), and the blocked sheet when the part file
-is missing. Kobo (clara-bw): the notice, and the same install and clean-up.
+is missing. Kobo (clara-bw): the news, and the same install and clean-up.
 
 Run cargo build first (it builds verso-release too); needs minisign. Each
 device gets a signed next-version release zip and its serif fonts part file on its
@@ -129,8 +129,8 @@ def env(root, key):
             'VERSO_UPDATE_URL': 'http://127.0.0.1:9/', 'VERSO_STORAGE_ROOT': str(root)}
 
 
-def home_notice(s):
-    """Home's update notice, in the row after the two books under the large one."""
+def home_news(s):
+    """Home's row about the update, after the two books under the large one."""
     rows = min(3, int((s.h - s.mm(sim.NAV_BAR_MM) - s.mm(50.1)) / s.mm(17.95)))
     return sim.tap(sim.home_row_center(s.size, s.dpi, rows - 1))
 
@@ -141,8 +141,9 @@ def sheet_update(s):
 
 
 def open_sheet(s):
+    """From Home's row to the Updates page, and its Update."""
     # Taps run before the scan's result is in, so settle first.
-    return ['--settle', *home_notice(s), '--settle']
+    return ['--settle', *home_news(s), '--settle', *s.tap(*sim.update_button(s.size, s.dpi, 1)), '--settle']
 
 
 def read(path):
@@ -222,9 +223,9 @@ def launcher_then_settings(name, kobo, play, shots):
 
 
 def install_button(row):
-    """The Install button of Downloads' list row `row` (portrait; row 0 is Get dictionaries)."""
-    s = sim.Screen(*sim.DEVICES[KINDLE])
-    return s.tap(s.w - s.mm(5) - s.mm(26) / 2, s.mm(13) + s.mm(5) + row * s.mm(15) + s.mm(15) / 2)
+    """The Install button of Downloads' list row `row` (portrait)."""
+    w, h, dpi = sim.DEVICES[KINDLE]
+    return sim.tap(sim.settings_row((w, h), dpi, ('note',) * row, noted=True))
 
 
 def downloads_row():
@@ -234,7 +235,7 @@ def downloads_row():
     there: opened cold, Downloads runs its online check before the scan has
     found the kept release, and shows a Wi-Fi line no reader would see."""
     s = sim.Screen(*sim.DEVICES[KINDLE])
-    return ['--settle', *s.tap(s.w / 2, 978), '--settle']
+    return ['--settle', *s.tap(s.w / 2, 884), '--settle']
 
 
 def downloads_from_file(play):
@@ -248,13 +249,13 @@ def downloads_from_file(play):
     stat = (drive / sans).stat()
     before = read(root / 'verso/update/state.json')
     others = {p.name: p.read_bytes() for p in drive.iterdir() if p.is_file() and p.name != sans}
-    row = install_button(2)
+    row = install_button(1)
     sim.run(OUT / 'kindle-downloads-from-file.png', downloads_row(), data, books, device=dev,
             screen='settings/updates', env=e, quiet=False)
     sim.run(OUT / 'kindle-downloads-from-file-sheet.png', [*downloads_row(), *row, '--settle'], data, books, device=dev,
             screen='settings/updates', env=e, quiet=False)
     sim.run(OUT / 'kindle-downloads-from-file-install.png',
-            [*downloads_row(), *row, '--settle', *s.question_answer(0), '--settle'],
+            [*downloads_row(), *row, '--settle', *s.question_answer(0, bar=sim.NAV_BAR_MM), '--settle'],
             data, books, device=dev, screen='settings/updates', env=e, codes=(85,), quiet=False)
     check(True, 'Kindle: Install on the Downloads row from a file exits with 85')
     staged = sim.read_json(root / 'verso/update/staged/staged.json')

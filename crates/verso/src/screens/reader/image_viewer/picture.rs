@@ -30,8 +30,13 @@ pub(super) struct Picture {
     center: (f32, f32),
     /// Where the picture is shown.
     area: Rect,
+    /// White around the fitted picture; closer, it runs to the area's edges.
+    /// A trimmed one has kept white of its own.
+    margin: i32,
     /// The last scaled view and what it shows.
     view: Option<(View, CoverImage)>,
+    /// All of it, small (`draw_map`).
+    map: Option<(View, CoverImage)>,
 }
 
 /// The part of the image on screen and where it goes.
@@ -45,8 +50,9 @@ pub(super) struct View {
 }
 
 impl Picture {
-    /// The image shown in `area`, fitted and trimmed when that helps.
-    pub fn new(image: ViewerImage, area: Rect) -> Self {
+    /// The image shown in `area`, fitted `margin` inside it and trimmed when
+    /// that helps.
+    pub fn new(image: ViewerImage, area: Rect, margin: i32) -> Self {
         let ViewerImage { width, height, pixels } = image;
         let image = match pixels {
             ViewerPixels::Gray8(p) => {
@@ -63,7 +69,9 @@ impl Picture {
             zoom: 0,
             center: (0.0, 0.0),
             area,
+            margin,
             view: None,
+            map: None,
         };
         let b = viewer.bounds();
         viewer.center = (b.x as f32 + b.w as f32 / 2.0, b.y as f32 + b.h as f32 / 2.0);
@@ -118,6 +126,14 @@ impl Picture {
         changed
     }
 
+    /// Back to the whole picture. False when it shows already.
+    pub fn fit(&mut self) -> bool {
+        let changed = self.zoom != 0;
+        self.zoom = 0;
+        self.clamp();
+        changed
+    }
+
     /// Moves the picture with a finger drag of `dx`, `dy` screen pixels.
     pub fn pan(&mut self, dx: i32, dy: i32) {
         let s = self.scale();
@@ -133,7 +149,8 @@ impl Picture {
     /// Screen pixels per image pixel.
     fn scale(&self) -> f32 {
         let (w, h) = self.shown_size();
-        let fit = (self.area.w as f32 / w as f32).min(self.area.h as f32 / h as f32);
+        let room = self.area.inset(if self.trimmed { 0 } else { self.margin });
+        let fit = (room.w.max(1) as f32 / w as f32).min(room.h.max(1) as f32 / h as f32);
         fit * ZOOMS[self.zoom]
     }
 
@@ -177,7 +194,9 @@ impl Picture {
         let x = ((self.center.0 - cw as f32 / 2.0).round() as i32).clamp(b.x, b.right() - cw);
         let y = ((self.center.1 - ch as f32 / 2.0).round() as i32).clamp(b.y, b.bottom() - ch);
         let dest = Rect::new(self.area.x + (self.area.w - dw) / 2, self.area.y + (self.area.h - dh) / 2, dw, dh);
-        View { crop: Rect::new(x, y, cw, ch), dest, rotated: self.rotated }
+        // Rounding must not cut a row off a picture that fits.
+        let crop = if self.zoom == 0 { b } else { Rect::new(x, y, cw, ch) };
+        View { crop, dest, rotated: self.rotated }
     }
 
     /// The shown part as fractions `[x, y, w, h]` of the whole picture as
@@ -205,6 +224,18 @@ impl Picture {
         }
         if let Some((view, picture)) = &self.view {
             picture.blit(canvas, view.dest);
+        }
+    }
+
+    /// Paints all of the picture, as it is turned and trimmed, into `at`:
+    /// scaled once, and again only when that changes.
+    pub fn draw_map(&mut self, canvas: &mut Canvas, at: Rect) {
+        let view = View { crop: self.bounds(), dest: at, rotated: self.rotated };
+        if self.map.as_ref().is_none_or(|(v, _)| *v != view) {
+            self.map = Some((view, self.render(view)));
+        }
+        if let Some((_, map)) = &self.map {
+            map.blit(canvas, at);
         }
     }
 
@@ -277,20 +308,20 @@ mod tests {
             ("blank", gray(200, 100, Rect::default()), None),
         ];
         for (name, image, want) in cases {
-            let viewer = Picture::new(image, AREA);
+            let viewer = Picture::new(image, AREA, 0);
             assert_eq!(viewer.trim, want, "{name}");
             assert_eq!((viewer.can_trim(), viewer.trimmed()), (want.is_some(), want.is_some()), "{name}");
         }
         // Color images trim by luma, so a light tint is paper.
         let mut rgb = vec![250u8; 200 * 100 * 3];
         rgb[(50 * 200 + 100) * 3] = 0;
-        let viewer = Picture::new(ViewerImage { width: 200, height: 100, pixels: ViewerPixels::Rgb8(rgb) }, AREA);
+        let viewer = Picture::new(ViewerImage { width: 200, height: 100, pixels: ViewerPixels::Rgb8(rgb) }, AREA, 0);
         assert_eq!(viewer.trim, Some(Rect::new(96, 46, 9, 9)));
     }
 
     #[test]
     fn trim_toggle_restores_full_bounds() {
-        let mut viewer = Picture::new(gray(200, 100, Rect::new(50, 20, 100, 60)), AREA);
+        let mut viewer = Picture::new(gray(200, 100, Rect::new(50, 20, 100, 60)), AREA, 0);
         assert_eq!(viewer.view().crop, Rect::new(46, 16, 108, 68));
         viewer.toggle_trim();
         assert!(!viewer.trimmed());
@@ -303,7 +334,7 @@ mod tests {
     fn zooms_around_centre_and_clamps_pan() {
         for rotated in [false, true] {
             // A 300 × 300 square fills the 300-wide area at Fit either way.
-            let mut viewer = Picture::new(gray(300, 300, Rect::new(0, 0, 300, 300)), AREA);
+            let mut viewer = Picture::new(gray(300, 300, Rect::new(0, 0, 300, 300)), AREA, 0);
             if rotated {
                 viewer.rotate();
             }
@@ -335,7 +366,7 @@ mod tests {
     fn crop_stays_in_bounds_at_max_zoom() {
         for (w, h) in [(997u32, 13u32), (13, 997), (641, 479)] {
             for (rotated, untrim) in [(false, false), (true, false), (false, true), (true, true)] {
-                let mut viewer = Picture::new(gray(w, h, Rect::new(6, 2, 7, 9)), Rect::new(7, 11, 333, 451));
+                let mut viewer = Picture::new(gray(w, h, Rect::new(6, 2, 7, 9)), Rect::new(7, 11, 333, 451), 0);
                 if untrim {
                     viewer.toggle_trim();
                 }
@@ -366,7 +397,7 @@ mod tests {
                 let mut canvas = Canvas::with_mode(300, 400, mode);
                 canvas.set_dark(dark);
                 canvas.fill(0x80);
-                let mut viewer = Picture::new(gray(40, 20, Rect::new(0, 0, 20, 20)), AREA);
+                let mut viewer = Picture::new(gray(40, 20, Rect::new(0, 0, 20, 20)), AREA, 0);
                 viewer.toggle_trim();
                 viewer.rotate();
                 viewer.draw(&mut canvas);

@@ -1,28 +1,19 @@
 //! The Sync tab: what keeps a book's place the same (on a Kindle, Amazon's own
 //! reader; KOReader; a server, with a page of its own), and what is brought over
 //! once for the whole library, from KOReader and Amazon's reader. An import
-//! opens its sheet (`koreader_import`) over the page.
-use crate::i18n::L10n;
+//! opens its panel (`koreader_import`) over the page.
 use crate::koreader::bulk::Origin;
-use crate::screens::koreader_import::{ImportSheet, Outcome};
+use crate::screens::koreader_import::{ImportPanel, Outcome};
 use crate::screens::{Action, EventCx};
-use crate::store::Settings;
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::progress_sync::server_name;
 use super::{Env, PageId, save};
-
-/// The server's name, or Off.
-pub(super) fn server_value(s: &Settings, l10n: L10n) -> String {
-    let sync = &s.progress_sync;
-    if sync.on { server_name(sync, l10n).into_owned() } else { l10n.t("switch-off").into_owned() }
-}
 
 pub(super) struct SyncPage {
     env: Env,
-    import: Option<ImportSheet>,
+    import: Option<ImportPanel>,
 }
 
 impl SyncPage {
@@ -32,7 +23,7 @@ impl SyncPage {
 
     fn open_import(&mut self, origin: Origin, cx: &mut EventCx) {
         let (store, waker, open) = (self.env.store.clone(), self.env.waker.clone(), self.env.open_book.clone());
-        self.import = Some(ImportSheet::open(origin, cx.theme, cx.screen, store, waker, open, cx.l10n));
+        self.import = Some(ImportPanel::open(origin, store, waker, open, cx.l10n));
     }
 
     fn import_closed(&mut self, outcome: Outcome, cx: &mut EventCx) {
@@ -107,39 +98,39 @@ impl Page for SyncPage {
     }
 
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
-        if let Some(sheet) = &self.import {
-            sheet.draw(cx);
+        if let Some(panel) = &mut self.import {
+            panel.draw(cx);
         }
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        if let Some(sheet) = &mut self.import
-            && let Some(outcome) = sheet.on_gesture(g, cx.theme)
-        {
-            self.import_closed(outcome, cx);
+        let Some(panel) = &mut self.import else { return Action::None };
+        match panel.on_gesture(g) {
+            (_, Some(outcome)) => self.import_closed(outcome, cx),
+            (true, None) => cx.redraw(),
+            (false, None) => {}
         }
         Action::None
     }
 
     fn on_background(&mut self, cx: &mut EventCx) {
-        let Some(sheet) = &mut self.import else { return };
-        let mut changed = false;
-        if let Some(outcome) = sheet.on_background(cx.theme, &mut changed) {
-            self.import_closed(outcome, cx);
-        } else if changed {
-            cx.redraw();
+        let Some(panel) = &mut self.import else { return };
+        match panel.on_background() {
+            (_, Some(outcome)) => self.import_closed(outcome, cx),
+            (true, None) => cx.redraw(),
+            (false, None) => {}
         }
     }
 
     fn busy(&self) -> bool {
-        self.import.as_ref().is_some_and(ImportSheet::busy)
+        self.import.as_ref().is_some_and(ImportPanel::busy)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::screen::SettingsPage;
-    use super::super::screen::tests::{draw, env, settle, tap};
+    use super::super::testing::Held;
+    use super::super::testing::{draw, env, settle, tap};
     use super::*;
     use crate::geom::Rect;
     use crate::screens::Screen;
@@ -153,24 +144,24 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-        let page = SettingsPage::new(&t, screen, store.clone(), SyncPage::new(env(&store)));
+        let page = Held::new(&t, screen, env(&store), SyncPage::new(env(&store)));
         assert_eq!(page.row_ids(), ["koreader", "server_settings", "import_koreader"]);
         let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
-        let mut page = SettingsPage::new(&t, screen, store.clone(), SyncPage::new(env(&store)));
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env(&store), SyncPage::new(env(&store)));
+        draw(&mut *page, &t, screen);
         assert_eq!(page.row_ids(), ["amazon", "koreader", "server_settings", "import_koreader", "import_amazon"]);
         let amazon = page.control("amazon");
-        tap(&mut page, &t, screen, amazon);
+        tap(&mut *page, &t, screen, amazon);
         assert!(!store.settings().amazon_progress && store.settings().koreader_progress);
         let koreader = page.control("koreader");
-        tap(&mut page, &t, screen, koreader);
+        tap(&mut *page, &t, screen, koreader);
         assert!(!store.settings().koreader_progress);
         let row = page.control("import_amazon");
-        tap(&mut page, &t, screen, row);
-        assert!(page.page.import.is_some());
+        tap(&mut *page, &t, screen, row);
+        assert!(page.page().import.is_some());
     }
 
-    /// The import from KOReader: Cancel writes nothing, Import leaves out
+    /// The import from KOReader: Not now writes nothing, Bring over leaves out
     /// the book open under Settings.
     #[test]
     fn koreader_import_leaves_out_the_open_book() -> anyhow::Result<()> {
@@ -191,26 +182,27 @@ mod tests {
         store.save_library(&crate::library::LibraryIndex { books, ..Default::default() })?;
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
         let env = Env { open_book: Some("1".into()), ..env(&store) };
-        let mut page = SettingsPage::new(&t, screen, store.clone(), SyncPage::new(env));
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env.clone(), SyncPage::new(env));
+        draw(&mut *page, &t, screen);
         let row = page.control("import_koreader");
-        // Cancel: nothing written.
-        tap(&mut page, &t, screen, row);
-        assert!(page.page.import.is_some() && !page.can_auto_turn());
-        settle(&mut page, &t, screen);
-        draw(&mut page, &t, screen);
-        let cancel = page.page.import.as_ref().unwrap().button("Cancel").unwrap();
-        tap(&mut page, &t, screen, cancel);
-        assert!(page.page.import.is_none());
+        // Not now: nothing written.
+        tap(&mut *page, &t, screen, row);
+        assert!(page.page().import.is_some() && !page.can_auto_turn());
+        settle(&mut *page, &t, screen);
+        draw(&mut *page, &t, screen);
+        let cancel = page.page().import.as_ref().unwrap().button("Not now").unwrap();
+        tap(&mut *page, &t, screen, cancel);
+        assert!(page.page().import.is_none());
         assert!(store.book("0").position.0.is_empty());
-        // Import: the open book is left out.
-        tap(&mut page, &t, screen, row);
-        settle(&mut page, &t, screen);
-        let import = page.page.import.as_ref().unwrap().button("Import").unwrap();
-        assert_eq!(tap(&mut page, &t, screen, import).1, None);
-        let toast = settle(&mut page, &t, screen);
+        // Bring over: the open book is left out.
+        tap(&mut *page, &t, screen, row);
+        settle(&mut *page, &t, screen);
+        draw(&mut *page, &t, screen);
+        let import = page.page().import.as_ref().unwrap().button("Bring over").unwrap();
+        assert_eq!(tap(&mut *page, &t, screen, import).1, None);
+        let toast = settle(&mut *page, &t, screen);
         assert_eq!(toast.as_deref(), Some("Imported KOReader progress for 1 book"));
-        assert!(page.page.import.is_none());
+        assert!(page.page().import.is_none());
         assert_eq!((store.book("0").position.0.as_str(), store.book("1").position.0.as_str()), ("/k", ""));
         Ok(())
     }

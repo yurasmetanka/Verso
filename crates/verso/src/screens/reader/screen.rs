@@ -68,7 +68,7 @@ impl Screen for Reader {
         match &self.overlay {
             _ if self.peek => false,
             Overlay::Menu(menu) => !knob_held(&menu.bars),
-            Overlay::Text(panel) => !knob_held(&panel.bars),
+            Overlay::Text(panel) => !panel.bars.as_ref().is_some_and(knob_held),
             Overlay::View(panel) => !knob_held(&panel.bars),
             Overlay::Layout(_) | Overlay::Contents(_) => true,
             Overlay::Highlights(view) => view.on_list(),
@@ -177,18 +177,15 @@ impl Screen for Reader {
                 );
                 contents.draw(cx, &data, way_back.as_deref());
             }
-            Overlay::Lookup(lookup) => lookup.draw(cx),
+            Overlay::Lookup(_) => self.draw_lookup(cx),
             Overlay::SelectionActions(actions) => actions.draw(cx),
             Overlay::Search(view) => {
                 let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
                 let numbers = (!self.search.stale(self.cache.generation)).then_some(numbering);
                 view.draw(cx, &mut self.search, &self.toc, way_back.as_deref(), numbers);
             }
-            Overlay::Highlights(view) => {
-                let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                view.draw(cx, &self.annotations, numbering, self.layout.busy(), way_back.as_deref());
-            }
-            Overlay::Footnote(note) => note.draw(cx),
+            Overlay::Highlights(_) => self.draw_notes(cx, way_back.as_deref()),
+            Overlay::Footnote(_) => self.draw_footnote(cx),
             Overlay::RemoveBookmark(confirm) => confirm.draw(cx),
             Overlay::Install(sheet) => sheet.draw(cx),
             Overlay::End(end) => end.draw(cx),
@@ -303,10 +300,9 @@ impl Screen for Reader {
             Overlay::Contents(contents) => Some(contents.deadline()),
             Overlay::Highlights(view) => view.deadline(),
             Overlay::Search(view) => Some(view.deadline()),
-            Overlay::Text(panel) => Some(panel.deadline()),
+            Overlay::Text(panel) => panel.deadline(),
             Overlay::View(panel) => Some(panel.deadline()),
             Overlay::Layout(panel) => panel.deadline(),
-            Overlay::Lookup(lookup) => lookup.deadline(),
             _ => None,
         };
         let opening_dots =
@@ -387,11 +383,6 @@ impl Screen for Reader {
                 cx.redraw();
             }
         }
-        if let Overlay::Lookup(lookup) = &mut self.overlay
-            && let Some(LookupEvent::TextSize(pt)) = lookup.on_tick(cx)
-        {
-            self.save_lookup_size(pt, cx);
-        }
         // A failure shows in the pill.
         if self.settings_save_at.is_some_and(|t| cx.now >= t) && self.flush_text_settings().is_err() {
             cx.redraw();
@@ -440,10 +431,21 @@ impl Screen for Reader {
         if self.store.settings_saves() != self.settings_seen {
             let saved = self.store.settings();
             self.sync_settings(&saved);
-            self.sync_lookup_size(&saved, cx);
+            self.sync_lookup(&saved, cx);
             cx.redraw();
         }
+        // Settings showed a page of the book in the look it was changing.
+        if self.worker.take_borrowed() {
+            self.relayout();
+        }
         self.follow_hand(cx);
+        // Dictionaries may have been downloaded.
+        if matches!(self.overlay, Overlay::Lookup(_)) {
+            let has_language = self.has_dictionary_for_book();
+            if let Overlay::Lookup(lookup) = &mut self.overlay {
+                lookup.set_language(has_language);
+            }
+        }
         // A pull *Sync now* asked for while Settings was on top.
         self.receive_sync(cx);
     }
@@ -458,7 +460,7 @@ impl Screen for Reader {
             if self.is_rtl() != before_rtl || self.effective_hide_notes() != before_hide {
                 cx.redraw();
             }
-            self.sync_lookup_size(&saved, cx);
+            self.sync_lookup(&saved, cx);
         }
         self.follow_hand(cx);
         if let Overlay::End(end) = &mut self.overlay
@@ -660,7 +662,7 @@ impl Reader {
             }
             // The page itself shows each change: the bar never waits.
             Overlay::Text(panel) => {
-                panel.draw(cx, &MenuBook { pages_ready: true, ..book });
+                panel.draw(cx, Some(&MenuBook { pages_ready: true, ..book }));
             }
             Overlay::View(panel) => panel.draw(cx, &book),
             _ => {}

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::screens::book_page::Place;
-use crate::screens::text_sheet::Setting;
+use crate::screens::text_choices::Setting;
 use crate::store::TapZones;
 use crate::ui::widgets::side_panel::SidePanel;
 
@@ -131,7 +131,9 @@ fn grayscale_pages_restore_after_menus_usb_and_wake_with_or_without_bars() {
                 offset: None,
                 images: false,
                 panels: false,
+                on_panel: false,
                 grid: false,
+                zoomed: false,
                 part_at: None,
                 annotation_revision: 0,
                 contrast: 0,
@@ -247,7 +249,9 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
             offset: None,
             images: false,
             panels: false,
+            on_panel: false,
             grid: false,
+            zoomed: false,
             part_at: None,
             annotation_revision: 0,
             contrast: 0,

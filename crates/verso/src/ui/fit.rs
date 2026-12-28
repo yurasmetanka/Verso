@@ -1,7 +1,8 @@
 //! The shared check behind `screens/fit_tests.rs`: every sheet fits every
 //! screen. Each screen module builds its sheets in their fullest state in a
 //! `#[cfg(test)] fn fit_samples` and describes each one as `Parts`; the sweep
-//! runs `check` on every sample at every size in `SCREENS`.
+//! runs `check` on every sample at every size in `SCREENS`. `crowded` checks
+//! that buttons keep apart (`Fills`), in a sweep of its own beside it.
 
 use crate::geom::Rect;
 use crate::gfx::{TextRenderer, TextStyle};
@@ -22,22 +23,11 @@ pub struct Parts {
     pub keyboard: Option<Rect>,
     /// The title's one-line area and the width its text needs.
     pub title: Option<(Rect, i32)>,
-    /// Buttons may be lower than a touch target, down to this: rows of a
-    /// dense card, whose gaps make up for it.
-    pub dense: Option<i32>,
 }
 
 impl Parts {
     pub fn new(name: &'static str, panel: Rect, buttons: impl IntoIterator<Item = Rect>) -> Self {
-        Self {
-            name,
-            panel,
-            buttons: buttons.into_iter().collect(),
-            bodies: Vec::new(),
-            keyboard: None,
-            title: None,
-            dense: None,
-        }
+        Self { name, panel, buttons: buttons.into_iter().collect(), bodies: Vec::new(), keyboard: None, title: None }
     }
 
     pub fn body(mut self, rect: Rect, needed: i32) -> Self {
@@ -47,11 +37,6 @@ impl Parts {
 
     pub fn title(mut self, rect: Rect, needed: i32) -> Self {
         self.title = Some((rect, needed));
-        self
-    }
-
-    pub fn dense(mut self, height: i32) -> Self {
-        self.dense = Some(height);
         self
     }
 
@@ -79,9 +64,8 @@ pub fn check(t: &Theme, screen: Rect, p: &Parts) -> Vec<String> {
         if !p.panel.contains_rect(b) || !margins.contains_rect(b) {
             fail(format!("button {b:?} leaves the panel {:?} or the margins", p.panel));
         }
-        let lowest = p.dense.unwrap_or(t.target);
-        if b.h < lowest {
-            fail(format!("button {b:?} is lower than a touch target ({lowest})"));
+        if b.h < t.target {
+            fail(format!("button {b:?} is lower than a touch target ({})", t.target));
         }
         if b.bottom() > keyboard_y {
             fail(format!("button {b:?} runs under the keyboard at {keyboard_y}"));
@@ -105,6 +89,34 @@ pub fn check(t: &Theme, screen: Rect, p: &Parts) -> Vec<String> {
         }
         if let Some(b) = p.buttons.iter().find(|b| b.intersect(&text).is_some()) {
             fail(format!("text {text:?} runs under button {b:?}"));
+        }
+    }
+    errors
+}
+
+/// All that takes a tap on one screen, as it is drawn, and the text beside it.
+pub struct Fills {
+    pub name: String,
+    pub buttons: Vec<Rect>,
+    pub texts: Vec<Rect>,
+}
+
+/// The buttons that touch or nearly do, one line for each pair: between two
+/// of them, and between one and the text next to it, is `sizes.gap`, across
+/// or down.
+pub fn crowded(t: &Theme, screen: Rect, fills: &Fills) -> Vec<String> {
+    let mut errors = Vec::new();
+    let mut fail = |what: String| errors.push(format!("{} at {}x{}: {what}", fills.name, screen.w, screen.h));
+    // Clear of it on one of the four sides.
+    let apart = |a: &Rect, b: &Rect| (b.x - a.right()).max(a.x - b.right()).max(b.y - a.bottom()).max(a.y - b.bottom());
+    for (i, a) in fills.buttons.iter().enumerate() {
+        if a.is_empty() || !screen.contains_rect(a) {
+            fail(format!("button {a:?} isn't on the screen"));
+        }
+        for b in fills.buttons[i + 1..].iter().chain(&fills.texts) {
+            if apart(a, b) < t.sizes.gap {
+                fail(format!("{a:?} and {b:?} are {} apart, not {}", apart(a, b), t.sizes.gap));
+            }
         }
     }
     errors

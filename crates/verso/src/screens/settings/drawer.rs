@@ -24,7 +24,7 @@ use crate::ui::widget::DrawCx;
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::Tile as TileButton;
 
-use super::model::{Page, RowEvent, RowId, Section};
+use super::model::{Fill, Page, RowEvent, RowId, Section};
 use super::{PageId, save};
 use layout::{Block, Layout};
 use order::Order;
@@ -304,8 +304,8 @@ impl Page for DrawerPage {
         Action::None
     }
 
-    fn fills(&self) -> bool {
-        true
+    fn fill(&self) -> Option<Fill> {
+        Some(Fill::All)
     }
 
     fn place_fill(&mut self, screen: Rect, area: Rect, t: &Theme) {
@@ -340,6 +340,11 @@ impl Page for DrawerPage {
 
     fn on_background(&mut self, cx: &mut EventCx) {
         self.reload(cx);
+    }
+
+    /// A swipe down from the panel is a drag that began too early.
+    fn allows_drawer(&self) -> bool {
+        false
     }
 
     fn on_sleep(&mut self) {

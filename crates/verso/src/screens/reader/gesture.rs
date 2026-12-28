@@ -33,41 +33,21 @@ impl Reader {
             return action;
         }
         if self.selection.extending {
+            // Where the finger is on the page, which may be drawn higher.
+            let on_page = g.moved(0, self.held_lift);
             if let Some(bar) = &mut self.extension {
-                let on_handle = matches!(g, Gesture::Down(p) if self.selection.on_handle(p, cx.theme, None));
+                let on_handle = matches!(on_page, Gesture::Down(p) if self.selection.on_handle(p, cx.theme, &[]));
                 let (owned, event) = bar.gesture(&g, on_handle);
+                if let Some(event) = event {
+                    self.extend_event(event, cx);
+                }
                 if owned {
-                    if let Some(e) = event {
-                        match e {
-                            0 => self.go(self.target.saturating_sub(1), cx),
-                            1 => self.go(self.target + 1, cx),
-                            2 => {
-                                if self.adjusting.is_some() {
-                                    self.save_adjustment(cx);
-                                } else {
-                                    // Back to a plain passage selection, with the
-                                    // usual actions; their Extend returns here.
-                                    self.selection.extending = false;
-                                    self.extension = None;
-                                    self.open_passage_actions(cx);
-                                }
-                            }
-                            _ => {
-                                if self.adjusting.is_some() {
-                                    self.end_adjustment(true);
-                                } else {
-                                    self.selection.clear();
-                                    self.extension = None;
-                                }
-                            }
-                        }
-                    }
                     cx.redraw();
                     return Action::None;
                 }
             }
             if let Some(context) = self.selection_context() {
-                self.selection.on_gesture(g, context, &self.worker, cx);
+                self.selection.on_gesture(on_page, context, &self.worker, cx);
                 self.selection_released(cx);
             }
             return Action::None;
@@ -221,18 +201,25 @@ impl Reader {
             cx.redraw();
             return Action::None;
         }
-        // A selection handle beside the dictionary card or the passage bar:
-        // the overlay closes and the drag adjusts the selection, which
-        // reopens the card for a single word or the bar for a passage on
-        // release.
+        // A selection handle beside the lookup or the passage's panel: the
+        // overlay closes and the drag adjusts the selection, which opens the
+        // lookup for a single word or the panel for a passage on release.
+        if matches!((&self.overlay, g), (Overlay::None, Gesture::Down(_))) {
+            self.held_lift = 0;
+        }
+        let lift = self.page_lift(cx.theme);
         let beside = match &self.overlay {
             Overlay::Lookup(lookup) => {
-                lookup.allows_handles() && matches!(g, Gesture::Down(p) if !lookup.rect(cx.theme).contains(p))
+                let covered = |p| lookup.covers().iter().any(|cover| cover.contains(p));
+                lookup.allows_handles() && matches!(g, Gesture::Down(p) if !covered(p))
             }
-            Overlay::SelectionActions(bar) => matches!(g, Gesture::Down(p) if !bar.bounds(cx.theme).contains(p)),
+            Overlay::SelectionActions(panel) => matches!(g, Gesture::Down(p) if !panel.rect().contains(p)),
             _ => false,
         };
-        if beside && self.selection.adjusting(g, cx.theme, self.handle_cover(cx.theme)) {
+        // Where the finger is on the page, which may be drawn higher.
+        let on_page = g.moved(0, lift);
+        if beside && self.selection.adjusting(on_page, cx.theme, &self.handle_covers(cx.theme)) {
+            self.held_lift = lift;
             if matches!(self.overlay, Overlay::Lookup(_))
                 && let Some(worker) = &self.dictionary
             {
@@ -243,7 +230,7 @@ impl Reader {
         }
         if matches!(self.overlay, Overlay::None)
             && let Some(context) = self.selection_context()
-            && self.selection.on_gesture(g, context, &self.worker, cx)
+            && self.selection.on_gesture(on_page, context, &self.worker, cx)
         {
             if self.highlight.take().is_some() {
                 cx.redraw();
@@ -289,44 +276,25 @@ impl Reader {
                         }
                         return Action::None;
                     }
-                    if let LookupEvent::TextSize(pt) = event {
-                        self.save_lookup_size(pt, cx);
-                        return Action::None;
-                    }
-                    if let LookupEvent::Resized(expanded) = event {
-                        if let Err(error) =
-                            self.store.update_settings(|settings| settings.dictionary_expanded = expanded)
-                        {
+                    if let LookupEvent::Resized(tall) = event {
+                        if let Err(error) = self.store.update_settings(|settings| settings.lookup_tall = tall) {
                             log::error!("saving the lookup card size: {error:#}");
                             cx.toast_error(cx.l10n.t("reader-save-card-size-error"));
                         }
                         return Action::None;
                     }
-                    if let LookupEvent::PickStyle = event {
-                        let color = self.store.color_mode() == crate::gfx::ColorMode::Color32;
-                        lookup.pick_style(cx.theme, self.store.settings().highlight, color);
-                        return Action::None;
-                    }
                     if let LookupEvent::Manage(set) = &event {
-                        return Action::Push(Box::new(crate::screens::dictionaries::Dictionaries::new(
-                            cx.theme,
-                            self.screen,
-                            self.store.clone(),
-                            self.worker.waker(),
-                            set.as_deref(),
-                        )));
+                        return Action::OpenSettings(Some(crate::screens::settings::dictionaries_of(set.as_deref())));
+                    }
+                    if let LookupEvent::GetDictionaries = event {
+                        return Action::OpenSettings(Some(crate::screens::settings::PageId::GetMore.into()));
                     }
                     match event {
                         // Each opens its own screen or closes the card on success.
                         LookupEvent::Highlight => self.save_highlight(None, cx),
-                        LookupEvent::HighlightAs(mark) => self.save_highlight(Some(mark), cx),
                         LookupEvent::Note => self.note_selection(cx),
                         LookupEvent::Search(query) => self.open_search(Some(&query), cx),
-                        LookupEvent::Extend => {
-                            self.selection.extend();
-                            self.extension = Some(annotations::ExtendBar::new(cx.theme, self.screen, cx.l10n, false));
-                            self.overlay = Overlay::None;
-                        }
+                        LookupEvent::Extend => self.select_more(cx),
                         LookupEvent::Install(module) => {
                             self.overlay = Overlay::Install(Box::new(ModuleSheet::new(module, false, None, cx.l10n)));
                             self.selection.clear();
@@ -350,18 +318,9 @@ impl Reader {
                     cx.redraw();
                 }
                 match event {
-                    Some(SelectionAction::Highlight) => self.save_highlight(None, cx),
-                    Some(SelectionAction::PickStyle) => {
-                        let color = self.store.color_mode() == crate::gfx::ColorMode::Color32;
-                        actions.pick_style(cx.theme, self.store.settings().highlight, color);
-                    }
-                    Some(SelectionAction::HighlightAs(mark)) => self.save_highlight(Some(mark), cx),
+                    Some(SelectionAction::Highlight(mark)) => self.save_highlight(Some(mark), cx),
                     Some(SelectionAction::Note) => self.note_selection(cx),
-                    Some(SelectionAction::Extend) => {
-                        self.selection.extend();
-                        self.extension = Some(annotations::ExtendBar::new(cx.theme, self.screen, cx.l10n, false));
-                        self.overlay = Overlay::None;
-                    }
+                    Some(SelectionAction::Extend) => self.select_more(cx),
                     Some(
                         action
                         @ (SelectionAction::Dictionary | SelectionAction::Wikipedia | SelectionAction::Translate),
@@ -464,10 +423,7 @@ impl Reader {
                 match event {
                     Some(PanelEvent::Changed) => self.text_changed(&typography),
                     Some(PanelEvent::MoreFonts) => {
-                        let (store, waker) = (self.store.clone(), self.worker.waker());
-                        let downloads =
-                            crate::screens::downloads::DownloadsScreen::new(cx.theme, self.screen, store, waker);
-                        return Action::Push(Box::new(downloads));
+                        return Action::OpenSettings(Some(crate::screens::settings::PageId::Downloads.into()));
                     }
                     // The panel closes first: what was asked for waits for
                     // the full layout, as a page turn does.
@@ -539,14 +495,7 @@ impl Reader {
                         let job = sheet.job();
                         self.overlay = Overlay::None;
                         let (updates, waker) = (self.store.updates(), self.worker.waker());
-                        return Action::Push(Box::new(UpdateScreen::new(
-                            cx.theme,
-                            self.screen,
-                            updates,
-                            waker,
-                            job,
-                            cx,
-                        )));
+                        return Action::Push(Box::new(UpdateScreen::new(updates, waker, job, cx)));
                     }
                     Some(false) => self.overlay = Overlay::None,
                     None => {}
@@ -768,7 +717,8 @@ impl Reader {
     /// does nothing for a PDF or comic. `from_menu`: Back returns to the menu.
     pub(super) fn open_layout(&mut self, from_menu: bool, t: &Theme, l10n: crate::i18n::L10n) {
         let (side, fixed) = (self.last_side(), self.pdf.is_some());
-        let panel = LayoutPanel::new(t, self.screen, side, fixed, from_menu, &self.settings.page_layout, l10n);
+        let way = if from_menu { Way::Menu } else { Way::Page };
+        let panel = LayoutPanel::new(t, self.screen, side, fixed, way, &self.settings.page_layout, l10n);
         self.overlay = Overlay::Layout(Box::new(panel));
     }
     /// True while a book is opening within the brief grace period before

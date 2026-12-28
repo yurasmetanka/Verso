@@ -1,4 +1,4 @@
-//! Drawing the Notes page, its panels, the import and the note editor.
+//! Drawing the Notes page, its panels and the import.
 
 use super::panel::{EntryText, Frame, place_and_date};
 use super::view::{one_line, page_with_book};
@@ -15,84 +15,82 @@ impl View {
         layout_busy: bool,
         way_back: Option<&str>,
     ) {
-        let t = cx.theme;
-        if self.mode.is_list() {
-            if self.over_page.is_none() {
-                self.shell.header.menu = state.load_error.is_none();
-                self.lay_out(state, cx);
-                self.shell.draw(cx, way_back);
-                self.draw_list(cx, state);
-            }
-            self.sync_panel(state, numbering, layout_busy, cx);
-            if let Some(confirm) = &mut self.confirm {
-                confirm.draw(cx);
-            } else if let Some(panel) = self.open.as_mut().and_then(|open| open.panel.as_mut()).filter(|_| !cx.bare) {
-                panel.draw(cx);
+        if matches!(self.mode, Mode::Import) {
+            return self.draw_import(cx, state);
+        }
+        if self.over_page.is_none() {
+            self.shell.header.menu = state.load_error.is_none();
+            self.lay_out(state, cx);
+            self.shell.draw(cx, way_back);
+            self.draw_list(cx, state);
+        }
+        if self.editing_note() {
+            self.lift_to_note(cx);
+            if let Mode::Note(editor) = &mut self.mode {
+                editor.draw(cx);
             }
             return;
         }
-        cx.canvas.fill(PAPER);
-        self.top.title = cx.l10n.t(if self.editing_note() { "notes-note-title" } else { "notes-title" }).into_owned();
-        self.top.draw(cx);
-        match &self.mode {
-            Mode::List => {}
-            Mode::Import => {
-                self.field.draw(cx);
-                let stale = self.preview_path.as_ref().is_none_or(|p| p != std::path::Path::new(self.field.value()));
-                let status = if state.importing {
-                    cx.l10n.t("notes-import-validating").into_owned()
-                } else if let Some(e) = &state.import_error {
-                    cx.l10n.fmt("notes-import-error", &[("error", e.as_str().into())])
-                } else if state.preview.is_some() && stale {
-                    cx.l10n.t("notes-import-path-changed").into_owned()
-                } else if state.preview.is_some() {
-                    import_summary(&state.preview_counts(), cx.l10n)
-                } else {
-                    cx.l10n.t("notes-import-choose-file").into_owned()
-                };
-                cx.paragraph(
-                    &status,
-                    t.body,
-                    Rect { y: self.body.y + t.target + t.mm(4.0), h: self.body.h - t.target - t.mm(4.0), ..self.body },
-                    HAlign::Left,
-                );
-                let ready_to_confirm = state.preview.is_some()
-                    && self.preview_path.as_ref().is_some_and(|p| p == std::path::Path::new(self.field.value()));
-                self.primary.label = cx
-                    .l10n
-                    .t(if ready_to_confirm { "notes-import-confirm" } else { "notes-import-preview" })
-                    .into_owned();
-                self.primary.enabled = !state.importing && !state.pending && !state.resolving;
-                self.primary.draw(cx);
-                self.keyboard.draw(cx);
-            }
-            Mode::Note(target) => {
-                let quotation = match target {
-                    NoteTarget::New(a) => a.quotation.as_str(),
-                    NoteTarget::Existing(i) => state.collection.records.get(*i).map_or("", |a| a.quotation.as_str()),
-                };
-                let (excerpt, area) = self.note_layout(t);
-                if let Some(r) = excerpt {
-                    let text = if self.note.full() {
-                        cx.l10n.fmt("notes-limit-note", &[("limit", NOTE_LIMIT.into())])
-                    } else {
-                        format!("“{}”", quotation.split_whitespace().collect::<Vec<_>>().join(" "))
-                    };
-                    cx.paragraph(&text, t.small.gray(INK2), r, HAlign::Left);
-                }
-                self.note.place(area);
-                self.note.draw(cx);
-                if !self.keyboard.visible {
-                    self.save_note.draw(cx);
-                    self.cancel_note.draw(cx);
-                    if self.can_delete {
-                        self.delete_note.enabled = state.can_save();
-                        self.delete_note.draw(cx);
-                    }
-                }
-                self.keyboard.draw(cx);
-            }
+        self.sync_panel(state, numbering, layout_busy, cx);
+        if let Some(confirm) = &mut self.confirm {
+            confirm.draw(cx);
+        } else if let Some(panel) = self.open.as_mut().and_then(|open| open.panel.as_mut()).filter(|_| !cx.bare) {
+            panel.draw(cx);
         }
+    }
+
+    /// Moves the list up for the entry whose note is written to stay above the
+    /// editor, by whole entries. One that is cut there isn't shown.
+    fn lift_to_note(&self, cx: &mut DrawCx) {
+        let Mode::Note(editor) = &self.mode else { return };
+        let (NoteTarget::Existing(index), Some(top), None, false) =
+            (&editor.target, editor.top(), &self.over_page, cx.bare)
+        else {
+            return;
+        };
+        let (Some(entry), Some(laid)) = (self.row_rect(*index), &self.laid) else { return };
+        let page = self.shell.header.page;
+        let rows = || (0..self.rows.len()).filter_map(|row| laid.row_rect(page, row));
+        let hidden = (entry.bottom() - top).max(0);
+        let starts = std::iter::once(0).chain(rows().map(|row| row.y));
+        let lift = starts.filter(|y| *y >= hidden).min().unwrap_or(entry.y).min(entry.y);
+        let end = top + lift;
+        if let Some(cut) = rows().find(|row| *row != entry && row.y < end && end < row.bottom()) {
+            cx.fill(Rect { x: self.screen.x, y: cut.y, w: self.screen.w, h: end - cut.y }, PAPER);
+        }
+        cx.canvas.shift_up(lift, PAPER);
+    }
+
+    fn draw_import(&mut self, cx: &mut DrawCx, state: &State) {
+        let t = cx.theme;
+        cx.canvas.fill(PAPER);
+        self.top.draw(cx);
+        self.field.draw(cx);
+        let stale = self.preview_path.as_ref().is_none_or(|p| p != std::path::Path::new(self.field.value()));
+        let status = if state.importing {
+            cx.l10n.t("notes-import-validating").into_owned()
+        } else if let Some(e) = &state.import_error {
+            cx.l10n.fmt("notes-import-error", &[("error", e.as_str().into())])
+        } else if state.preview.is_some() && stale {
+            cx.l10n.t("notes-import-path-changed").into_owned()
+        } else if state.preview.is_some() {
+            import_summary(&state.preview_counts(), cx.l10n)
+        } else {
+            cx.l10n.t("notes-import-choose-file").into_owned()
+        };
+        cx.paragraph(
+            &status,
+            t.body,
+            Rect { y: self.body.y + t.target + t.mm(4.0), h: self.body.h - t.target - t.mm(4.0), ..self.body },
+            HAlign::Left,
+        );
+        let ready_to_confirm = state.preview.is_some()
+            && self.preview_path.as_ref().is_some_and(|p| p == std::path::Path::new(self.field.value()));
+        self.primary.label =
+            cx.l10n.t(if ready_to_confirm { "notes-import-confirm" } else { "notes-import-preview" }).into_owned();
+        self.primary.enabled = !state.importing && !state.pending && !state.resolving;
+        self.primary.draw(cx);
+        self.keyboard.draw(cx);
     }
 
     fn draw_list(&mut self, cx: &mut DrawCx, state: &State) {

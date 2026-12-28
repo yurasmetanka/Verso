@@ -3,7 +3,7 @@
 //! (`Keyboard::head`), or in the bottom bar while the keyboard is away; its
 //! owner places it, and holds the keyboard that types in it. A field for
 //! something else (a folder's name) says what it is for in the magnifier's
-//! place (`SearchField::named`).
+//! place (`SearchField::named`), or shows another icon there (`with_icon`).
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextStyle, Weight};
@@ -40,6 +40,10 @@ pub struct SearchField {
     text: TextField,
     /// Stands at the left in place of the magnifier. Empty in a search.
     name: String,
+    icon: Icon,
+    /// The × is there with nothing typed too: it then closes what the field
+    /// is for.
+    closes: bool,
     placeholder: String,
     rect: Rect,
     press: Press,
@@ -52,15 +56,53 @@ impl SearchField {
         Self { name: name.into(), ..Self::new("") }
     }
 
+    /// What is typed shows as dots.
+    pub fn masked(mut self) -> Self {
+        self.text.masked = true;
+        self
+    }
+
+    /// It takes at most `limit` characters.
+    pub fn limited(mut self, limit: usize) -> Self {
+        self.text.limit = Some(limit);
+        self
+    }
+
+    /// In gray while it is empty.
+    pub fn hint(mut self, words: impl Into<String>) -> Self {
+        self.placeholder = words.into();
+        self
+    }
+
     pub fn new(placeholder: impl Into<String>) -> Self {
         Self {
             text: TextField::default(),
             name: String::new(),
+            icon: Icon::Search,
+            closes: false,
             placeholder: placeholder.into(),
             rect: Rect::default(),
             press: Press::default(),
             clear: Press::default(),
         }
+    }
+
+    /// Shows `icon` in the magnifier's place.
+    pub fn with_icon(mut self, icon: Icon) -> Self {
+        self.icon = icon;
+        self
+    }
+
+    /// Takes at most `limit` characters.
+    pub fn with_limit(mut self, limit: usize) -> Self {
+        self.text.limit = Some(limit);
+        self
+    }
+
+    /// Keeps its × when it is empty, to close it with.
+    pub fn closing(mut self) -> Self {
+        self.closes = true;
+        self
     }
 
     pub fn value(&self) -> &str {
@@ -92,9 +134,9 @@ impl SearchField {
         self.clear.is_down()
     }
 
-    /// The ×, which there is only with something to empty.
+    /// The ×, which there is only with something to empty or to close.
     pub fn clear_rect(&self, t: &Theme) -> Option<Rect> {
-        (!self.value().is_empty()).then(|| self.rect.split_right(t.mm(CLEAR_W_MM)).0)
+        (self.closes || !self.value().is_empty()).then(|| self.rect.split_right(t.mm(CLEAR_W_MM)).0)
     }
 
     pub fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<SearchFieldEvent> {
@@ -117,7 +159,7 @@ impl SearchField {
         cx.canvas.fill_rounded_rect(r, t.sizes.radius_tile as f32, PAPER);
         let start = Rect::new(r.x + t.mm(PAD_MM), r.y, icon, r.h);
         let x = if self.name.is_empty() {
-            cx.icon(Icon::Search, start, icon, INK);
+            cx.icon(self.icon, start, icon, INK);
             start.right() + gap
         } else {
             let style = t.text.detail;

@@ -52,8 +52,8 @@ required), pausing Amazon's UI while you read and restoring it cleanly on exit.
 - **Offline dictionaries:** StarDict lookup with sets, language routing,
   built-in English and Russian word forms, and optional Hunspell dictionaries
   for other languages. Reuses KOReader's dictionary folder automatically.
-- **Wikipedia and Translate:** tabs on the same lookup card, over your Wi-Fi,
-  only when you ask.
+- **Wikipedia and Translate:** beside the dictionaries in every lookup, over
+  your Wi-Fi, only when you ask.
 - **Built-in Wi-Fi transfer:** a local web app on `http://verso.local` to add
   books, upload dictionaries, export highlights and manage files from a phone
   or computer, with a 4-digit pairing code and QR code.
@@ -85,9 +85,9 @@ supported-devices list is at [verso-reader.app/install#devices](https://verso-re
 | **Not supported** | Kindle Touch (2011), Paperwhite (2012) and older |
 
 **Reported working** models passed beta testers' everyday checks but aren't
-fully verified yet. On any model not marked Tested, Verso shows a one-time
-notice at launch. If you try it on another Kindle, **Settings → General → Help →
-Create problem report** (or **KUAL → Verso → Create problem report**) writes a
+fully verified yet. On any model not marked Tested, Home says so in a row until
+you've read it. If you try it on another Kindle, **Settings → General → Help →
+Report a problem** (or **KUAL → Verso → Create problem report**) writes a
 redacted hardware and log report to `verso/reports/` that helps mark your
 model tested.
 
@@ -115,8 +115,8 @@ model tested.
   **KUAL → Verso → Start Verso** (included in the same zip).
 
 Once installed, Verso checks for signed updates over HTTPS (every 6 hours when Wi-Fi is
-connected, or manually from **Settings → General → Updates → Check for
-updates**). Updates verify minisign signatures and SHA-256 hashes, switch files
+connected, or manually from **Settings → General → Updates → Check
+now**). Updates verify minisign signatures and SHA-256 hashes, switch files
 atomically through the launcher and roll back automatically if a new version
 fails to start. You can also revert manually from **Settings → General →
 Updates → Go back**. Optional font packs and Russian word forms install from

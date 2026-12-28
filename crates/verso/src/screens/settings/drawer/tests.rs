@@ -2,7 +2,7 @@
 //! page fits every screen is in `settings/tests.rs`, with `fit_errors` here for
 //! every number of tiles.
 use super::super::frame::SettingsFrame;
-use super::super::screen::tests::{env, with_cx};
+use super::super::testing::{env, with_cx};
 use super::super::tests::Bench;
 use super::*;
 use crate::gfx::ColorMode;
@@ -363,7 +363,8 @@ fn any_number_of_tiles_fits_every_screen() {
             let tiles: Vec<Tile> = others.take(n - 1).chain([Settings]).collect();
             store.update_settings(|s| s.set_hand(hand)).unwrap();
             set(&store, &tiles);
-            errors.extend(SettingsFrame::new(&t, screen, env(&store), PageId::TopDrawer).fit_errors(&mut text, &t));
+            let mut frame = SettingsFrame::at(&t, screen, env(&store), PageId::TopDrawer);
+            errors.extend(frame.fit_errors(&mut text, &t));
         }
     }
     assert!(errors.is_empty(), "{} errors:\n{}", errors.len(), errors.join("\n"));

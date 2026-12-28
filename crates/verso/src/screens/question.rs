@@ -10,7 +10,7 @@
 //!
 //! Once accepted it can say so and take no touches (`start_working`), and one
 //! that must count first opens at once with its first answer gray
-//! (`Stage::Counting`).
+//! (`Stage::Counting`). Work that takes longer has `screens::progress`.
 
 use crate::geom::Rect;
 use crate::gfx::{Icon, TextRenderer};
@@ -24,6 +24,8 @@ use crate::ui::widgets::tile::Tile;
 
 /// The widths a question has: 500, 544 and 660 px at 300 dpi.
 pub(crate) const WIDTHS_MM: [f32; 3] = [42.3, 46.1, 55.9];
+/// The width of one that is too long for a low screen.
+const LOW_SCREEN_MM: f32 = 84.0;
 /// The most lines its text has in a width before it takes the next one.
 const GOOD_LINES: usize = 3;
 /// The most lines a title takes, where a translation is long.
@@ -138,14 +140,22 @@ impl Head {
         w - 2 * t.mm(TEXT_SIDE_MM)
     }
 
+    /// How many lines `s` takes as its text, in content `w` wide.
+    pub fn lines_of(&self, text: &mut TextRenderer, s: &str, w: i32, t: &Theme) -> usize {
+        Self::lines(text, s, t, Self::inner(w, t))
+    }
+
+    /// Whether its title is one line in content `w` wide.
+    pub fn title_fits(&self, text: &mut TextRenderer, w: i32, t: &Theme) -> bool {
+        match &self.title {
+            Title::Plain(title) => text.width(title, t.text.row_title.style) <= Self::inner(w, t) as f32,
+            Title::Named { .. } => true,
+        }
+    }
+
     /// Whether all of it is short in content `w` wide.
     pub fn reads_well(&self, text: &mut TextRenderer, w: i32, t: &Theme) -> bool {
-        let w = Self::inner(w, t);
-        let titled = match &self.title {
-            Title::Plain(title) => text.width(title, t.text.row_title.style) <= w as f32,
-            Title::Named { .. } => true,
-        };
-        titled && self.shown_lines(text, t, w).iter().sum::<usize>() <= GOOD_LINES
+        self.title_fits(text, w, t) && self.shown_lines(text, t, Self::inner(w, t)).iter().sum::<usize>() <= GOOD_LINES
     }
 
     /// The heights of its two rows, the title's and the text's, in content `w`
@@ -322,11 +332,18 @@ impl<T> Question<T> {
             self.head.reads_well(text, w, t) && self.answers.iter().all(|tile| tile.has_room(text, w, t))
         };
         let last = self.widths[self.widths.len() - 1];
-        let mm = self.widths.iter().copied().find(|&mm| good(text, content(mm))).unwrap_or(last);
+        let mut mm = self.widths.iter().copied().find(|&mm| good(text, content(mm))).unwrap_or(last);
         self.head.quote(text, content(mm), t, l10n);
-        let [title_h, mut text_h] = self.head.heights(text, content(mm), t.mm(self.room_mm), t);
         let count = self.answers.len() as i32;
-        let rest = 2 * s.pad_panel + title_h + count * s.nav_h + (count + 1) * s.gap;
+        let tiles = 2 * s.pad_panel + count * s.nav_h + (count + 1) * s.gap;
+        let mut heights = self.head.heights(text, content(mm), t.mm(self.room_mm), t);
+        if tiles + heights.iter().sum::<i32>() > page.h {
+            // Too long for a low screen, which has room beside it.
+            mm = LOW_SCREEN_MM;
+            heights = self.head.heights(text, content(mm), t.mm(self.room_mm), t);
+        }
+        let [title_h, mut text_h] = heights;
+        let rest = tiles + title_h;
         // On a low screen the text is cut before a tile gets lower.
         text_h = text_h.min((page.h - rest).max(t.mm(TEXT_ABOVE_MM) + t.text.detail.line));
         let panel = SidePanel::new(side, From::Bottom, t.mm(mm), rest + text_h, page, t).with_pad_below(s.pad_panel);
@@ -335,6 +352,11 @@ impl<T> Question<T> {
         self.head.place(text, [rows[0], rows[1]], t);
         self.answers.iter_mut().zip(&rows[2..]).for_each(|(tile, row)| tile.place(*row));
         self.panel = Some(panel);
+    }
+
+    /// How many answers it has.
+    pub fn count(&self) -> usize {
+        self.answers.len()
     }
 
     pub fn pressed(&self) -> Option<usize> {

@@ -45,7 +45,7 @@ impl Reader {
                     if let Overlay::Highlights(view) = &mut self.overlay {
                         let numbering =
                             notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                        view.records_removed(&removed, cx.theme);
+                        view.records_removed(&removed);
                         view.refresh(&self.annotations, numbering);
                     }
                     self.close_astray_panel();
@@ -175,6 +175,9 @@ impl Reader {
                 let places = self.bar_places();
                 self.target = current.min(self.pages - 1);
                 self.target_part = part;
+                if let Overlay::Footnote(note) = &mut self.overlay {
+                    note.page_changed();
+                }
                 if matches!(self.overlay, Overlay::Contents(_)) {
                     self.reopen_contents(cx.theme, cx.now);
                     cx.redraw();
@@ -216,7 +219,7 @@ impl Reader {
                 }
                 cx.redraw();
             }
-            Reply::TextMap { generation, map } if generation >= self.bars.opened => {
+            Reply::TextMap { generation, map } if self.is_own_text_map(generation) => {
                 self.annotations.offsets = map.annotations.clone();
                 self.bars.text = Some(map);
                 self.latch_stable_screen();
@@ -536,6 +539,7 @@ impl Reader {
         if self.selection.extending
             && let Some(context) = self.selection_context()
         {
+            self.held_lift = 0;
             self.selection.page(context, &self.worker);
         }
         self.save_pending = true;

@@ -42,6 +42,8 @@ pub struct Folder {
     /// Found by the walk rather than listed anyway: it starts ticked on a
     /// first setup.
     pub discovered: bool,
+    /// Listed anyway, and not there.
+    pub missing: bool,
 }
 
 /// Where to look.
@@ -165,7 +167,8 @@ pub fn discover(sources: &Sources, cancelled: &dyn Fn() -> bool, mut send: impl 
     let mut list = |listed: &mut Vec<PathBuf>, path: PathBuf, books: usize, discovered: bool| {
         let koreader_home = home.as_ref() == Some(&path);
         listed.push(path.clone());
-        send(Folder { path, books, koreader_home, discovered });
+        let missing = !discovered && books == 0 && !path.is_dir();
+        send(Folder { path, books, koreader_home, discovered, missing });
     };
     let inside = |listed: &[PathBuf], path: &Path| listed.iter().any(|l| path.starts_with(l));
     for path in &sources.fixed {

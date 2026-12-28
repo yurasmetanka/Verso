@@ -336,7 +336,9 @@ fn mixed_selection_delete_confirms_once_and_batches_updates() -> anyhow::Result<
         books.start_selection(Target::Book("2".into()), cx);
         books.delete_selection(vec![Target::Book("2".into())], cx);
         wait_deleting(&mut books, cx);
-        assert!(books.details().unwrap().content.starts_with("Deleted 0 of 1:"));
+        let (title, text) = books.stopped().unwrap();
+        assert_eq!(title, "Deleted 0 of 1");
+        assert!(text.ends_with("couldn’t be deleted. It is still there."), "{text}");
         assert!(books.index.books.iter().any(|b| b.id == "2"));
     });
     drop(books);

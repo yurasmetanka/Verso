@@ -3,8 +3,8 @@
 that offers KOReader's newer position when a book opens, in portrait,
 landscape and on a 6" screen; Go there with the way back, Stay here, a page
 turn, the setting off, a position that isn't in the book, and the Settings
-row. Then the bulk import: Settings → Sync's From KOReader row, the preview
-sheet with highlights, Import, and the saved states and highlights. Then
+row. Then the bulk import: Settings → Sync's From KOReader row, the panel
+of what was found, Bring over, and the saved states and highlights. Then
 progress sync's offers from a local kosync server (`sync` runs only
 these): the panel naming the device, and the tab for a late answer.
 
@@ -152,12 +152,9 @@ def import_row(s):
     return sim.tap(sim.settings_row(s.size, s.dpi, ('heading', 'note', 'note', 'heading'), noted=True))
 
 
-def sheet_buttons(s):
-    """Cancel and Import at the bottom of the import sheet."""
-    margin = s.mm(5)
-    w = (s.w - 2 * margin - s.mm(3)) / 2
-    y = s.h - s.mm(10)
-    return s.tap(margin + w / 2, y), s.tap(margin + w + s.mm(3) + w / 2, y)
+def found_answers(s):
+    """Bring over and Not now, in the panel that says what was found."""
+    return [s.question_answer(i, width=55.9, bar=sim.NAV_BAR_MM) for i in (0, 1)]
 
 
 def bulk_import():
@@ -219,14 +216,14 @@ def bulk_import():
             screen='settings/sync', books=library, env_extra=env)
         assert not list((state / 'books').glob('*.json')), 'the preview writes nothing'
 
-    # Import, then the toast over Settings.
+    # Bring over, then the message over Settings.
     s = sim.Screen(*sim.DEVICES['pw6'])
-    cancel, import_ = sheet_buttons(s)
+    bring_over, not_now = found_answers(s)
     state = scanned('import-done', 'pw6', {})
-    run('import-cancelled', 'pw6', {}, [*import_row(s), *cancel], state=state, screen='settings/sync',
+    run('import-not-now', 'pw6', {}, [*import_row(s), *not_now], state=state, screen='settings/sync',
         books=library, env_extra=env)
-    assert not list((state / 'books').glob('*.json')), 'Cancel writes nothing'
-    run('import-done', 'pw6', {}, [*import_row(s), *import_], state=state, screen='settings/sync',
+    assert not list((state / 'books').glob('*.json')), 'Not now writes nothing'
+    run('import-done', 'pw6', {}, [*import_row(s), *bring_over], state=state, screen='settings/sync',
         books=library, env_extra=env)
     ids = {b['path'].rsplit('/', 1)[1]: b['id'] for b in json.loads((state / 'library.json').read_text())['books']}
     saved_state = lambda name: json.loads((state / 'books' / f'{ids[name]}.json').read_text())

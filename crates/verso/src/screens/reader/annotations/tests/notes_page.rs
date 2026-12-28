@@ -2,6 +2,7 @@
 //! editor.
 
 use super::*;
+use crate::geom::Point;
 use crate::gfx::{Canvas, ColorMode, IconRenderer, TextRenderer};
 use crate::screens::reader_menu::BookKind;
 use crate::ui::widgets::side_panel::Side;
@@ -112,18 +113,18 @@ fn an_open_entry_follows_its_record_past_a_removal_and_a_removed_one_closes() {
     let state = ready(&["a", "lost", "b", "c"]);
     let mut page = Page::pw5(&state);
     page.open(3, &state);
-    page.view.records_removed(&[1], &page.t);
+    page.view.records_removed(&[1]);
     assert_eq!(page.view.open.as_ref().map(|open| open.about), Some(About::Entry(2)), "still \"c\"");
-    page.view.records_removed(&[2], &page.t);
+    page.view.records_removed(&[2]);
     assert!(page.view.open.is_none(), "its record is gone");
     let view = &mut page.view;
     view.edit_note(NoteTarget::Existing(2), &state, &page.t);
-    view.records_removed(&[1], &page.t);
-    assert!(matches!(view.mode, Mode::Note(NoteTarget::Existing(1))), "Save writes to \"b\"");
-    view.records_removed(&[1], &page.t);
-    assert!(view.mode.is_list() && !view.keyboard.visible, "its record is gone");
+    view.records_removed(&[1]);
+    assert!(matches!(view.editor().unwrap().target, NoteTarget::Existing(1)), "Save writes to \"b\"");
+    view.records_removed(&[1]);
+    assert!(view.mode.is_list(), "its record is gone");
     let mut subset = Page::new(&state, PW5, Opened { ids: Some(vec![0, 1, 3]), ..Default::default() });
-    subset.view.records_removed(&[1], &subset.t);
+    subset.view.records_removed(&[1]);
     assert_eq!(subset.view.subset, Some(vec![0, 2]));
 }
 
@@ -328,7 +329,7 @@ fn removing_a_bookmark_with_a_note_asks_first() {
     state.remove_with(1, 1, &mut |_| {});
     page.view.confirm = None;
     let pages = numbering(&page.map, page.mode, page.stable);
-    page.view.after_remove(1, &state, pages, &page.t);
+    page.view.after_remove(1, &state, pages);
     page.draw(&state);
     assert!(page.view.open.is_none());
     assert_eq!(page.view.entries(), [0, 2, 3, 1]);
@@ -410,7 +411,7 @@ fn a_panel_over_the_page_shows_the_note_keeps_off_the_highlight_and_closes_besid
     for y in [100, 700, 1500] {
         let line = Rect::new(400, y, 700, 74);
         let mut page = Page::pw5(&state);
-        page.view = page.view.over_page(0, vec![line]);
+        page.view = page.view.over_page(Some(0), vec![line]);
         page.draw(&state);
         assert!(page.view.shows_page() && !page.view.on_list());
         let panel = page.view.panel().unwrap();
@@ -430,13 +431,13 @@ fn a_panel_over_the_page_goes_when_its_highlight_does_or_moves() {
     let state = with_bookmarks();
     let over = || {
         let mut page = Page::pw5(&state);
-        page.view = page.view.over_page(0, vec![Rect::new(400, 700, 700, 74)]);
+        page.view = page.view.over_page(Some(0), vec![Rect::new(400, 700, 700, 74)]);
         page.draw(&state);
         assert!(!page.view.astray());
         page
     };
     let mut page = over();
-    page.view.records_removed(&[0], &page.t);
+    page.view.records_removed(&[0]);
     assert!(page.view.astray());
     let mut page = over();
     page.view.page_changed(4);
@@ -446,55 +447,113 @@ fn a_panel_over_the_page_goes_when_its_highlight_does_or_moves() {
     page.view.edit_note(NoteTarget::Existing(0), &state, &page.t);
     page.view.page_changed(4);
     assert!(!page.view.astray());
-    page.view.input(&TextInput::Dismiss);
-    page.draw(&state);
-    let cancel = page.view.cancel_note.rect().center();
-    assert!(matches!(page.tap(cancel, &state), Some(Event::Close)));
+    assert_eq!(page.view.note_over_page().unwrap().0, [], "nowhere to keep in view");
+    let above = Point::new(600, 300);
+    assert!(matches!(page.tap(above, &state), Some(Event::Close)));
 }
 
 #[test]
-fn the_note_editor_fits_short_screens_saves_with_its_key_and_deletes_a_saved_note() {
+fn the_note_editor_saves_with_its_key_and_deletes_a_saved_note() {
     let mut state = ready(&["first", "second"]);
     state.collection.records[0].note = Some("Old\nnote".into());
-    for size in [(1072, 1448, 300), (1448, 1072, 300), PW5, (1648, 1236, 300)] {
-        let mut page = Page::new(&state, size, Opened::default());
-        page.view.edit_note(NoteTarget::Existing(0), &state, &page.t);
-        page.draw(&state);
-        let area = page.view.note.rect();
-        assert!(area.h >= 3 * page.t.body.line_height() as i32, "{size:?}: room to type");
-        assert!(area.bottom() <= page.view.keyboard.rect().y, "{size:?}: above the keyboard");
-        page.view.input(&TextInput::Dismiss);
-        page.draw(&state);
-        assert!(page.view.note.rect().bottom() <= page.view.save_note.rect().y, "{size:?}");
-        assert!(page.view.save_note.rect().h >= page.t.target, "{size:?}");
-    }
-    // The flow, once.
     let mut page = Page::pw5(&state);
     page.open(0, &state);
     assert!(page.tile(Tap::EditNote, &state).is_none());
     let view = &mut page.view;
-    assert!(view.editing_note() && view.keyboard.visible);
-    assert_eq!(view.note.value(), "Old\nnote", "existing text (with its break) is editable");
+    assert!(view.editing_note() && !view.on_list());
+    assert_eq!(view.editor().unwrap().text(), "Old\nnote", "existing text (with its break) is editable");
     assert!(matches!(view.input(&TextInput::Insert(" more".into())), (true, None)));
-    assert!(matches!(view.input(&TextInput::Dismiss), (true, None)));
-    assert!(!view.keyboard.visible && view.editing_note(), "Hide keeps the editor");
-    assert!(matches!(view.input(&TextInput::Insert("x".into())), (false, None)), "unfocused");
-    let delete = view.delete_note.rect().center();
-    page.draw(&state);
-    assert!(matches!(page.tap(delete, &state), Some(Event::DeleteNote(0))));
-    page.view.focus_note(true, &page.t);
+    let delete = view.editor().unwrap().delete_tile().unwrap().rect().center();
+    assert!(matches!(page.tap(delete, &state), Some(Event::DeleteNote(0))), "at once");
     match page.view.input(&TextInput::Submit) {
         (true, Some(Event::SaveNote(NoteTarget::Existing(0), text))) => assert_eq!(text, "Old\nnote more"),
         _ => panic!("Submit saves"),
     }
-    page.view.close_note(&page.t);
-    assert!(!page.view.editing_note() && !page.view.keyboard.visible);
+    assert!(page.view.editing_note(), "until it is saved");
+    page.view.close_note();
+    assert!(!page.view.editing_note());
     assert!(page.view.open.is_some(), "back at the entry's panel");
-    // An entry without a note has none to delete.
-    page.view.edit_note(NoteTarget::Existing(1), &state, &page.t);
-    page.view.input(&TextInput::Dismiss);
+    // The × empties it; an entry without a note has none to delete.
+    page.view.edit_note(NoteTarget::Existing(0), &state, &page.t);
     page.draw(&state);
-    assert!(!matches!(page.tap(delete, &state), Some(Event::DeleteNote(_))));
+    let clear = page.view.editor().unwrap().clear_rect(&page.t).unwrap().center();
+    assert!(page.tap(clear, &state).is_none());
+    assert_eq!(page.view.editor().unwrap().text(), "");
+    assert!(page.view.editor().unwrap().clear_rect(&page.t).is_none());
+    page.view.edit_note(NoteTarget::Existing(1), &state, &page.t);
+    assert!(page.view.editor().unwrap().delete_tile().is_none());
+}
+
+#[test]
+fn a_changed_note_asks_before_it_closes() {
+    let mut state = ready(&["first"]);
+    state.collection.records[0].note = Some("Kept".into());
+    let above = Point::new(600, 300);
+    // What is typed, and whether that is a change.
+    for (typed, asks) in [("", false), ("  ", false), (" more", true)] {
+        let mut page = Page::pw5(&state);
+        let mut edit = || {
+            page.view.edit_note(NoteTarget::Existing(0), &state, &page.t);
+            page.view.input(&TextInput::Insert(typed.into()));
+            page.draw(&state);
+            assert!(page.tap(above, &state).is_none());
+            assert_eq!(page.view.editor().is_some_and(|editor| editor.asks().is_some()), asks, "{typed:?}");
+            assert_eq!(page.view.editing_note(), asks);
+        };
+        edit();
+        if !asks {
+            continue;
+        }
+        let answer = |page: &mut Page, i: usize| {
+            let p = page.view.editor().unwrap().asks().unwrap().answers()[i].rect().center();
+            page.tap(p, &state)
+        };
+        // Beside the question: back to the keys, with what was typed.
+        assert!(page.tap(Point::new(20, 20), &state).is_none());
+        assert_eq!(page.view.editor().unwrap().text(), "Kept more");
+        assert!(page.tap(above, &state).is_none());
+        assert!(matches!(answer(&mut page, 0), Some(Event::SaveNote(_, text)) if text == "Kept more"));
+        assert!(page.view.editor().unwrap().asks().is_none(), "a save that fails leaves it open");
+        assert!(page.tap(above, &state).is_none());
+        assert!(answer(&mut page, 1).is_none());
+        assert!(!page.view.editing_note(), "left as it was");
+    }
+}
+
+#[test]
+fn a_note_takes_4000_characters_and_then_says_so() {
+    let mut state = ready(&["first"]);
+    state.collection.records[0].note = Some("word ".repeat(NOTE_LIMIT / 5));
+    let mut page = Page::pw5(&state);
+    page.view.edit_note(NoteTarget::Existing(0), &state, &page.t);
+    page.draw(&state);
+    assert_eq!(page.view.editor().unwrap().text().len(), 4000);
+    assert!(matches!(page.view.input(&TextInput::Insert("x".into())), (true, Some(Event::NoteFull))));
+    page.view.input(&TextInput::Backspace);
+    assert!(matches!(page.view.input(&TextInput::Insert("x".into())), (true, None)));
+    assert!(page.view.editor().unwrap().text().ends_with("wordx"));
+}
+
+#[test]
+fn the_list_moves_up_for_the_entry_whose_note_is_written() {
+    let state = ready(&["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"]);
+    let mut page = Page::pw5(&state);
+    let before = page.draw(&state);
+    let last = (0..12).rev().find(|&i| page.view.row_rect(i).is_some()).unwrap();
+    let rows = [page.view.row_rect(0).unwrap(), page.view.row_rect(last).unwrap()];
+    let ink = |pixels: &[u8], y: i32| {
+        let w = PW5.0 as usize;
+        pixels[y as usize * w..(y as usize + 60) * w].to_vec()
+    };
+    // Its first line is drawn where the list was, or on the last row above.
+    page.view.edit_note(NoteTarget::Existing(0), &state, &page.t);
+    let top = page.view.editor().unwrap().top().unwrap();
+    assert!(rows[0].bottom() < top && top < rows[1].bottom(), "the last one would be hidden");
+    assert!(ink(&page.draw(&state), rows[0].y) == ink(&before, rows[0].y));
+    page.view.edit_note(NoteTarget::Existing(last), &state, &page.t);
+    let moved = page.draw(&state);
+    let start = (0..top - 60).find(|&y| ink(&moved, y) == ink(&before, rows[1].y));
+    assert!(start.is_some_and(|y| y + rows[1].h <= top), "{start:?}");
 }
 
 #[test]

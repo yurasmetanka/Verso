@@ -12,6 +12,22 @@ pub(super) fn prelayout_allowed(mode: PrelayoutMode, battery: Option<Battery>) -
     }
 }
 
+/// The page and the text a book opens with, `rtl` and `shaping` still to be
+/// set for the book.
+pub(in crate::screens) fn book_layout(settings: &crate::store::Settings, screen: Rect, t: &Theme) -> Layout {
+    let margin = (7.0 * t.dpi / 25.4).round() as u32;
+    Layout {
+        width: screen.w as u32,
+        height: screen.h as u32,
+        margins: [margin; 4],
+        font_size: t.pt(settings.typography.size_pt) as u32,
+        shaping: settings.text_shaping,
+        // Per book, set at open and in pre-layout candidates.
+        rtl: false,
+        hanging_punctuation: settings.hanging_punctuation,
+    }
+}
+
 impl Books {
     fn listed_books(&self) -> impl Iterator<Item = &Book> {
         self.shown_books().chain(self.home.books.iter().map(|e| &e.book))
@@ -310,18 +326,7 @@ impl Books {
     /// What a book opens with. Background pre-layout uses the same, so the
     /// layout it caches is the one the reader asks for.
     fn open_settings(&self, settings: &crate::store::Settings, t: &Theme) -> (Layout, Typography, PageLayout) {
-        let margin = (7.0 * t.dpi / 25.4).round() as u32;
-        let layout = Layout {
-            width: self.screen.w as u32,
-            height: self.screen.h as u32,
-            margins: [margin; 4],
-            font_size: t.pt(settings.typography.size_pt) as u32,
-            shaping: settings.text_shaping,
-            // Per book, set at open and in pre-layout candidates.
-            rtl: false,
-            hanging_punctuation: settings.hanging_punctuation,
-        };
-        (layout, settings.typography.clone(), settings.page_layout.clone())
+        (book_layout(settings, self.screen, t), settings.typography.clone(), settings.page_layout.clone())
     }
     /// When background pre-layout should start, if it's due: once the engine
     /// is up, the library has settled and nothing was touched for a while.
