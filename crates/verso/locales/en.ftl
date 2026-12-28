@@ -2853,6 +2853,7 @@ search-first-matches =
 notes-title = Notes
 notes-note-title = Note
 notes-bookmark-label = Bookmark
+bookmark-not-ready = Bookmarks aren’t ready yet. Try again in a moment.
 notes-not-ready = Highlights aren’t ready to save yet. Try again in a moment.
 notes-highlight-missing = This highlight is no longer here.
 notes-filter-all = All
@@ -2898,9 +2899,12 @@ notes-empty-highlights = No highlights yet
 notes-empty-bookmarks = No bookmarks yet
 notes-empty-title = No notes yet
 notes-empty-hint = Hold a word and drag to highlight. Tap the top right corner of a page to bookmark it.
+# The same in a PDF or a comic, which has no highlights.
+notes-empty-bookmark-hint = Tap the top right corner of a page to bookmark it.
 notes-loading = Loading notes…
 notes-load-error = Couldn’t load highlights: { $error }
 notes-saved = Saved
+notes-removed = Removed
 notes-saved-after-retry = Saved after retry
 notes-save-error = Couldn’t save highlights and notes: { $error }
 notes-bookmark-error = Couldn’t bookmark the page: { $error }
@@ -2910,6 +2914,7 @@ notes-import-error =
     Couldn’t preview this import: { $error }
 
     Preview again to continue.
+notes-import-nothing = No KOReader notes found for this book.
 notes-import-path-changed = The path changed. Preview the new file to see what it contains.
 notes-import-choose-file = Choose a metadata.epub.lua file and preview the import.
 notes-import-confirm = Confirm import

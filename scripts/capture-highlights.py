@@ -64,7 +64,7 @@ def main():
                         'removed-import': [*listing, *second, *pw6.entry_panel('remove')],
                         'duplicates-after-removal': importing,
                         # Editing the path hides the old counts; a missing file
-                        # reports an import error, never "Retry saving".
+                        # says that there are no notes, never "Retry saving".
                         'stale-path': [*importing, '--tap', '600,370', '--text', 'x', '--edit', 'submit'],
                         'import-error': [*importing, '--tap', '600,370', '--text', 'x', '--edit', 'submit',
                                          '--tap', '300,1500'],

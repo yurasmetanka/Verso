@@ -40,6 +40,7 @@ impl Reader {
             store: &self.store,
             color: self.store.color_mode() == crate::gfx::ColorMode::Color32,
             rtl: self.book_rtl(),
+            fixed: self.pdf.is_some(),
         };
         annotations::View::new(cx.theme, self.page_setup(cx.now), open, &self.annotations, self.notes_numbering())
     }
@@ -481,7 +482,7 @@ impl Reader {
     /// after asking; `from_menu` returns there after the question.
     pub(super) fn toggle_bookmark(&mut self, confirmed: bool, from_menu: bool, cx: &mut EventCx) {
         let Some(page) = self.bookmark_page() else {
-            cx.toast(annotations::not_ready(cx.l10n), None);
+            cx.toast(cx.l10n.t("bookmark-not-ready"), None);
             return;
         };
         match self.annotations.toggle_bookmark(self.cache.generation, page, confirmed, &self.worker) {

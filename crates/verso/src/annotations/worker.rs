@@ -22,7 +22,8 @@ pub enum Command {
 pub enum Reply {
     Loaded(Result<(Collection, String), String>),
     Saved(Result<(), String>),
-    Preview(u64, Result<Preview, String>),
+    /// What there is to import; None when KOReader has nothing for the book.
+    Preview(u64, Result<Option<Preview>, String>),
     /// The export's destination, or why it couldn't be written.
     Exported(Result<PathBuf, String>),
     /// KOReader's position for the book (`koreader::check`), sent before
@@ -274,7 +275,7 @@ mod tests {
         let replies: Vec<_> = worker.drain().collect();
         assert!(matches!(
             replies.as_slice(),
-            [Reply::Loaded(Ok(_)), Reply::Saved(Err(_)), Reply::Preview(1, Ok(p)), Reply::Saved(Ok(()))]
+            [Reply::Loaded(Ok(_)), Reply::Saved(Err(_)), Reply::Preview(1, Ok(Some(p))), Reply::Saved(Ok(()))]
                 if p.records.len() == 1
         ));
         assert_eq!(Collection::load(&store, "book")?.records.len(), 1);

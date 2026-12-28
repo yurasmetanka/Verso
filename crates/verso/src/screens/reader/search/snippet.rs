@@ -5,6 +5,7 @@
 use crate::document::SearchHit;
 use crate::gfx::{before_ellipsis, is_rtl_char};
 use std::collections::VecDeque;
+use unicode_linebreak::linebreaks;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Must match `SNIPPET_BEFORE` and `SNIPPET_AFTER` in the crengine shim:
@@ -76,6 +77,38 @@ fn cut_at(text: &str, matched: bool, room: i32, from_end: bool, measure: Measure
     } else {
         cuts[cuts.partition_point(fits).max(1) - 1]
     }
+}
+
+/// The last place within the first `most` bytes of `text` where a line may
+/// end.
+fn last_break(text: &str, most: usize) -> Option<usize> {
+    linebreaks(text).map(|(at, _)| at).take_while(|&at| at <= most).last()
+}
+
+/// The start of `text` that no line may end in.
+fn head(text: &str) -> &str {
+    &text[..linebreaks(text).next().map_or(text.len(), |(at, _)| at)]
+}
+
+/// Whether no line may end between `token` and `next`: a comma stays with the
+/// word before it, and the parts of a word with each other.
+fn joined(token: &Token, next: &Token) -> bool {
+    !next.spaced && last_break(&format!("{}{}", token.text, next.text), token.text.len()) != Some(token.text.len())
+}
+
+/// Where the end of `line` begins that has to go on to the next line with
+/// `next`, which begins that one. None when nothing has to, or when it
+/// wouldn't fit there or is all there is.
+fn taken_along(line: &[Token], next: &Token, room: &Room, dots: i32, measure: Measure) -> Option<usize> {
+    let mut from = line.len();
+    while from > 0 && joined(&line[from - 1], line.get(from).unwrap_or(next)) {
+        from -= 1;
+    }
+    if from == 0 || from == line.len() {
+        return None;
+    }
+    let words = line[from..].iter().map(|t| t.w).sum::<i32>() + width(head(&next.text), next.matched, measure);
+    (words + 2 * room.pad + dots <= room.width).then_some(from)
 }
 
 /// The words before the match, cut from the front: at most a line of them, or
@@ -185,10 +218,16 @@ fn wrap(mut tokens: VecDeque<Token>, room: &Room, dots: i32, measure: Measure) -
             continue;
         }
         let mut cut = false;
-        if line.is_empty() || token.w + 2 * room.pad > room.width {
+        let too_wide = line.is_empty() || token.w + 2 * room.pad > room.width;
+        // Text right after the match may be cut too, where a line may end.
+        if too_wide || !token.spaced {
             // Wider than a line: it goes on in the next one.
             let limit = if last_line { room.width - dots } else { room.width };
-            let mut at = cut_at(&token.text, token.matched, limit - x - gap - pads, false, measure);
+            let fits = cut_at(&token.text, token.matched, limit - x - gap - pads, false, measure);
+            // A word is cut between its letters only when it has to be.
+            let whole = head(&token.text);
+            let splits = line.is_empty() || width(whole, token.matched, measure) + 2 * room.pad > room.width;
+            let mut at = last_break(&token.text, fits).unwrap_or(if splits { fits } else { 0 });
             if at == 0 && line.is_empty() {
                 at = token.text.graphemes(true).next().map_or(0, str::len);
             }
@@ -213,6 +252,11 @@ fn wrap(mut tokens: VecDeque<Token>, room: &Room, dots: i32, measure: Measure) -
             break;
         }
         debug_assert!(cut || !line.is_empty());
+        if !cut && let Some(from) = tokens.front().and_then(|next| taken_along(line, next, room, dots, measure)) {
+            for token in line.drain(from..).rev() {
+                tokens.push_front(token);
+            }
+        }
         lines.push(Vec::new());
         x = 0;
     }
@@ -375,6 +419,26 @@ mod tests {
                 assert!(!line.starts_with('\u{0301}') && !line.starts_with("…\u{0301}"), "{line}");
             }
         }
+    }
+
+    #[test]
+    fn a_mark_stays_with_the_word_it_belongs_to() {
+        // The match ends the line, but its comma doesn't fit there.
+        let narrow = Room { width: 20, ..ROOM };
+        assert_eq!(laid(narrow, "the mothers of ", "Ada", ", who left"), ["the mothers of", "[Ada], who left"]);
+        assert_eq!(laid(narrow, "a mother of ", "Ada", ", who left"), ["a mother of [Ada],", "who left"]);
+        // Only its last word goes along, and what it begins with too.
+        assert_eq!(laid(narrow, "I met ", "Mr. Lovelace", "! Then"), ["I met [Mr.]", "[Lovelace]! Then"]);
+        assert_eq!(laid(narrow, "she was called “", "Ada", "”."), ["she was called", "“[Ada]”."]);
+        assert_eq!(laid(narrow, "the famous Love", "lace", "s left"), ["the famous", "Love[lace]s left"]);
+        // Chinese has no spaces: a line may end after any sign but before a mark.
+        let narrow = Room { width: 10, ..ROOM };
+        assert_eq!(laid(narrow, "字字字字字字", "匹配", "。后后后"), ["字字字字字字", "[匹配]。后后后"]);
+        assert_eq!(laid(narrow, "字字字字字", "匹配", "。后后后"), ["字字字字字[匹配]。", "后后后"]);
+        // A word that has to be cut anyway keeps no mark.
+        assert_eq!(laid(narrow, "", "abcdefgh", ", z"), ["[abcdefgh]", ", z"]);
+        // In the last line there is nowhere to go.
+        assert_eq!(laid(Room { lines: 1, ..narrow }, "see ", "Ada", ", who"), ["see [Ada]…"]);
     }
 
     #[test]

@@ -52,7 +52,7 @@ use crate::{
     },
 };
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::time::Instant;
 #[derive(Default)]
@@ -88,8 +88,9 @@ pub(super) struct State {
     pub load_error: Option<String>,
     /// The latest save failed and its snapshot is waiting for a retry.
     pub save_error: Option<String>,
-    /// Saves whose reply wasn't read yet.
-    pub unread_saves: usize,
+    /// The saves whose reply wasn't read yet, in order, each with the message
+    /// that says it is done (`State::save_saying`).
+    pub unread_saves: VecDeque<Option<&'static str>>,
     /// An edit sync wasn't told about, its reply unread or its save failed:
     /// close, sleep and quit tell it once their flush has saved it.
     pub changed: bool,
@@ -98,6 +99,8 @@ pub(super) struct State {
     /// Reading, parsing or validating the chosen KOReader file failed, or its
     /// preview became stale. Shown only in Import, separate from save retries.
     pub import_error: Option<String>,
+    /// KOReader has nothing for this book where Import looked.
+    pub nothing_to_import: bool,
     pub preview: Option<Preview>,
     pub preview_resolved: Vec<Resolved>,
     pub import_id: u64,
@@ -111,9 +114,6 @@ pub(super) struct State {
     pub bookmark_request: Option<(OpeningRequest, u64)>,
     /// The last opening-words request ID; IDs are never reused.
     bookmark_id: u64,
-    /// The running save toggled a bookmark: its success shows no "Saved"
-    /// (the mark or the ribbon is the confirmation). Failures still show.
-    quiet: bool,
     /// The KOReader check's reply, for the reader to take
     /// (`Reader::koreader_checked`).
     pub koreader: Option<Result<Option<(crate::koreader::OnOpen, crate::koreader::Progress)>, String>>,
@@ -150,7 +150,8 @@ pub(super) struct ImportCounts {
 /// What toggling the bookmark on a page did or needs.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Toggle {
-    /// Every bookmark on the page was removed.
+    /// Every bookmark on the page was removed, or the one asked for isn't
+    /// wanted any more.
     Removed,
     /// A bookmark on the page has a note: ask before removing it.
     Confirm,
@@ -229,6 +230,8 @@ pub(super) struct ViewSetup<'a> {
     pub color: bool,
     /// The book reads right to left, and its rows with it.
     pub rtl: bool,
+    /// A PDF or a comic, which has bookmarks but no highlights.
+    pub fixed: bool,
 }
 /// The state that lasts while the reader looks at Contents and comes back.
 pub(super) struct Kept {
@@ -252,6 +255,7 @@ pub(super) struct View {
     chip: Option<Color>,
     color: bool,
     rtl: bool,
+    fixed: bool,
     /// The entries of a tapped overlap, by index, rather than the full list.
     subset: Option<Vec<usize>>,
     /// The passage's place on the page being read, when the view is only its

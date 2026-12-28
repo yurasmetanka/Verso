@@ -71,6 +71,7 @@ impl View {
             chip: None,
             color: open.color,
             rtl: open.rtl,
+            fixed: open.fixed,
             subset: open.ids,
             over_page: None,
             message: Message::default(),

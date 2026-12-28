@@ -965,7 +965,7 @@ mod tests {
         let per_book = |i: usize| {
             let b = &index.books[i];
             let known = annotations::sources(&store, &b.annotation_id).unwrap();
-            annotations::import::read(&b.annotation_id, "content", &paths[i], &known, &|| false).unwrap()
+            annotations::import::read(&b.annotation_id, "content", &paths[i], &known, &|| false).unwrap().unwrap()
         };
         let mut c = Collection::load(&store, "a0")?;
         for a in per_book(0).records.into_iter().filter(|a| a.kind == Kind::Bookmark) {
@@ -1014,7 +1014,8 @@ mod tests {
         // What an import before styles were kept wrote: the first only.
         let mut c = Collection::load(&store, &b.annotation_id)?;
         let known = std::collections::BTreeSet::new();
-        let earlier = annotations::import::read(&b.annotation_id, "content", &path, &known, &|| false)?.records;
+        let earlier =
+            annotations::import::read(&b.annotation_id, "content", &path, &known, &|| false)?.unwrap().records;
         for mut a in earlier.into_iter().take(1) {
             (a.style, a.color) = Default::default();
             c.add(a);

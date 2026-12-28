@@ -297,6 +297,20 @@ fn switching_panels_reanchors_to_the_pages_first_part() {
 }
 
 #[test]
+fn right_to_left_turns_the_reading_bar_at_once() {
+    let theme = Theme::for_dpi(150);
+    let (mut r, _commands) = test_reader("comic-direction");
+    r.book_path = Some("comic.cbz".into());
+    r.pdf = Some(PdfView::default());
+    r.page_view(&theme, Instant::now());
+    for rtl in [true, false] {
+        tap_view(&mut r, &theme, Control::RightToLeft);
+        assert_eq!(r.overlay.book_bars().unwrap().bar.progress.rtl, rtl);
+    }
+    remove_store("comic-direction");
+}
+
+#[test]
 fn a_long_press_zooms_into_the_pressed_panel_and_back_out() {
     let theme = Theme::for_dpi(150);
     let (mut r, commands) = test_reader("pdf-panel-long-press");

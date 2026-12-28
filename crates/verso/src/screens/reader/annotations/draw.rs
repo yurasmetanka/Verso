@@ -85,6 +85,8 @@ impl View {
             cx.l10n.t("notes-import-validating").into_owned()
         } else if let Some(e) = &state.import_error {
             cx.l10n.fmt("notes-import-error", &[("error", e.as_str().into())])
+        } else if state.nothing_to_import && !stale {
+            cx.l10n.t("notes-import-nothing").into_owned()
         } else if state.preview.is_some() && stale {
             cx.l10n.t("notes-import-path-changed").into_owned()
         } else if state.preview.is_some() {
@@ -134,6 +136,11 @@ impl View {
         }
     }
 
+    /// How to make the first entry.
+    pub(super) fn empty_hint(&self) -> Cow<'static, str> {
+        self.l10n.t(if self.fixed { "notes-empty-bookmark-hint" } else { "notes-empty-hint" })
+    }
+
     /// What stands in the first row's place when there is none.
     fn draw_empty(&self, cx: &mut DrawCx, state: &State) {
         let t = cx.theme;
@@ -154,7 +161,7 @@ impl View {
             match self.show {
                 Show::Highlights => (l10n.t("notes-empty-highlights"), None),
                 Show::Bookmarks => (l10n.t("notes-empty-bookmarks"), None),
-                Show::All => (l10n.t("notes-empty-title"), Some(l10n.t("notes-empty-hint"))),
+                Show::All => (l10n.t("notes-empty-title"), Some(self.empty_hint())),
             }
         };
         cx.label(&text, t.text.row_title, INK, title, HAlign::Left);
