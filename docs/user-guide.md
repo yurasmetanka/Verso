@@ -320,8 +320,7 @@ seconds of opening it, you may see the Kindle's Home for a moment.
 - **Ordering:** subfolders come first, by name, including empty ones. Books
   follow, in the order you chose under **Sort**.
 - **Counts:** beside the page number, Library says how many folders and books
-  are on the pages you're looking at. Books inside those folders aren't
-  counted.
+  the list has on all its pages. Books inside those folders aren't counted.
 - **Going to a letter or a page:** tap the page number. When the list is in
   alphabetical order, such as sorted by title or author, **Go to a letter** has
   a button for every letter a name starts with. Tap one to go to the page where

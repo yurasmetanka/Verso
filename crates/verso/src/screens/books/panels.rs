@@ -3,8 +3,8 @@
 //! book's, folder's or group's actions, which Home and Search open too.
 //!
 //! Both only lay out tiles and say which was tapped; `actions` and
-//! `held_place` decide what they hold and what a tap does. A tap outside closes a panel
-//! and does nothing else.
+//! `held_place` decide what they hold and what a tap does. A tap outside
+//! closes a panel and does nothing else.
 use super::home::draw_lines;
 use super::*;
 use crate::store::TapZones;

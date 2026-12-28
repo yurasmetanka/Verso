@@ -577,8 +577,8 @@ pub(super) fn fill(image: &CoverImage, w: u32, h: u32) -> CoverImage {
 }
 
 /// Bilinearly samples only the visible top (`w × dy`) and right
-/// (`dx × (h - dy)`) strips of a Stack behind cover directly from its small thumbnail, skipping
-/// what is hidden behind the cover in front.
+/// (`dx × (h - dy)`) strips of a Stack behind cover directly from its small
+/// thumbnail, skipping what is hidden behind the cover in front.
 pub(super) fn sample_behind_strip(src: &CoverImage, (w, h): (u32, u32), (dx, dy): (u32, u32)) -> CachedCover {
     let (dx, dy) = (dx.clamp(1, w), dy.clamp(1, h));
     let (iw, ih) = (src.width().max(1) as u64, src.height().max(1) as u64);

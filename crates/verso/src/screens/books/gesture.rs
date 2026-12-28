@@ -536,8 +536,9 @@ impl Books {
                 cx.redraw();
             }
             match answer {
-                // A selection or a folder tree can be large: show progress first, then act in `run_pending_work` once
-                // that frame is on screen.
+                // A selection or a folder tree can be large: show progress
+                // first, then act in `run_pending_work` once that frame is on
+                // screen.
                 Some(true)
                     if !matches!(
                         confirm.target,
