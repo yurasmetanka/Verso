@@ -21,14 +21,13 @@ pub struct Parts {
     pub buttons: Vec<Rect>,
     /// Text areas, each with the height its text needs.
     pub bodies: Vec<(Rect, i32)>,
-    pub keyboard: Option<Rect>,
     /// The title's one-line area and the width its text needs.
     pub title: Option<(Rect, i32)>,
 }
 
 impl Parts {
     pub fn new(name: &'static str, panel: Rect, buttons: impl IntoIterator<Item = Rect>) -> Self {
-        Self { name, panel, buttons: buttons.into_iter().collect(), bodies: Vec::new(), keyboard: None, title: None }
+        Self { name, panel, buttons: buttons.into_iter().collect(), bodies: Vec::new(), title: None }
     }
 
     pub fn body(mut self, rect: Rect, needed: i32) -> Self {
@@ -38,11 +37,6 @@ impl Parts {
 
     pub fn title(mut self, rect: Rect, needed: i32) -> Self {
         self.title = Some((rect, needed));
-        self
-    }
-
-    pub fn keyboard(mut self, rect: Rect) -> Self {
-        self.keyboard = Some(rect);
         self
     }
 }
@@ -60,16 +54,12 @@ pub fn check(t: &Theme, screen: Rect, p: &Parts) -> Vec<String> {
         fail(format!("panel {:?} leaves the screen", p.panel));
     }
     let margins = Rect { x: screen.x + t.margin, w: screen.w - 2 * t.margin, ..screen };
-    let keyboard_y = p.keyboard.map_or(i32::MAX, |k| k.y);
     for (i, b) in p.buttons.iter().enumerate() {
         if !p.panel.contains_rect(b) || !margins.contains_rect(b) {
             fail(format!("button {b:?} leaves the panel {:?} or the margins", p.panel));
         }
         if b.h < t.target {
             fail(format!("button {b:?} is lower than a touch target ({})", t.target));
-        }
-        if b.bottom() > keyboard_y {
-            fail(format!("button {b:?} runs under the keyboard at {keyboard_y}"));
         }
         if let Some(other) = p.buttons[i + 1..].iter().find(|o| o.intersect(b).is_some()) {
             fail(format!("buttons {b:?} and {other:?} overlap"));
@@ -85,8 +75,8 @@ pub fn check(t: &Theme, screen: Rect, p: &Parts) -> Vec<String> {
         if needed > body.h {
             fail(format!("text needs {needed} px, its area {body:?} has {}", body.h));
         }
-        if !p.panel.contains_rect(&text) || text.bottom() > keyboard_y {
-            fail(format!("text {text:?} leaves the panel {:?} or runs under the keyboard", p.panel));
+        if !p.panel.contains_rect(&text) {
+            fail(format!("text {text:?} leaves the panel {:?}", p.panel));
         }
         if let Some(b) = p.buttons.iter().find(|b| b.intersect(&text).is_some()) {
             fail(format!("text {text:?} runs under button {b:?}"));

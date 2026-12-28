@@ -8,14 +8,15 @@ use crate::dictionary::languages::all_languages;
 use crate::dictionary::sets::{DEFAULT, Edit, Set};
 use crate::i18n::L10n;
 use crate::screens::format::{language_label, language_name};
-use crate::screens::settings::input_panel::InputPanel;
 use crate::screens::settings::model::{Next, Page, Row, RowEvent, RowId, Section, row_for, row_key};
 use crate::screens::settings::overlay::{Answer, Overlay};
+use crate::screens::settings::typing::Typing;
 use crate::screens::settings::{Env, PageId, SettingsScreen};
 use crate::screens::{Action, EventCx};
+use crate::ui::widgets::SearchField;
 
 use super::shelf::{Shared, Shelf, set_display_name};
-use super::{NAME_LIMIT, SetPage, name_field};
+use super::{SetPage, name_field};
 
 const SET: &str = "set";
 const LANGUAGE: &str = "language";
@@ -101,11 +102,11 @@ impl Page for SetsPage {
         self.next.take()
     }
 
-    fn on_row(&mut self, id: RowId, _event: RowEvent, cx: &mut EventCx) -> Action {
+    fn on_row(&mut self, id: RowId, _event: RowEvent, _cx: &mut EventCx) -> Action {
         if let Some(set) = row_key(id, SET) {
             self.open(set);
         } else if id == "new_set" {
-            self.over.type_in(name_field("dicts-title-new-set", &self.env, cx), "", NAME_LIMIT, cx);
+            self.over.type_in(name_field("dicts-title-new-set", "", &self.env));
         }
         Action::None
     }
@@ -241,15 +242,8 @@ impl Page for LanguagesPage {
         let current = self.shelf.borrow().current_set().cloned();
         let Some(set) = current else { return Action::None };
         if id == "codes" {
-            let field = InputPanel::new(
-                cx.theme,
-                cx.screen,
-                &self.env.store,
-                cx.l10n.t("dicts-title-set-languages"),
-                cx.l10n.t("dicts-editor-languages-placeholder"),
-                cx.l10n,
-            );
-            self.over.type_in(field, &set.languages.join(", "), CODES_LIMIT, cx);
+            let field = SearchField::named(cx.l10n.t("dicts-editor-languages-placeholder")).limited(CODES_LIMIT);
+            self.over.type_in(Typing::new(&self.env.store, field, &set.languages.join(", ")));
         }
         if let (Some(code), RowEvent::Switch(on)) = (row_key(id, LANGUAGE), event) {
             let others = set.languages.into_iter().filter(|l| l != code);

@@ -16,10 +16,11 @@ use crate::i18n::L10n;
 use crate::library::worker::{CoverPause, Worker as LibraryWorker};
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, Store};
+use crate::ui::widgets::SearchField;
 
-use super::input_panel::InputPanel;
 use super::model::{End as RowEnd, Page, Row, RowEvent, RowId, Section, row_for};
 use super::overlay::{Answer, Overlay};
+use super::typing::Typing;
 use super::{Env, PageId, catalogs, save};
 
 /// The longest address or password the fields take.
@@ -148,19 +149,17 @@ impl CalibrePage {
     }
 
     /// Opens a field with its saved value.
-    fn edit(&mut self, field: Field, cx: &EventCx) {
-        let s = self.env.store.settings();
-        let (heading, placeholder, value) = match field {
-            Field::Address => ("calibre-address", "calibre-address-automatic", s.calibre.address.clone()),
-            Field::Password => ("calibre-password", "calibre-password", s.calibre.password.clone()),
+    fn edit(&mut self, field: Field, l10n: L10n) {
+        let saved = self.env.store.settings().calibre;
+        let (named, value) = match field {
+            Field::Address => {
+                let named = SearchField::named(l10n.t("calibre-row-address"));
+                (named.hint(l10n.t("calibre-address-automatic")), saved.address)
+            }
+            Field::Password => (SearchField::named(l10n.t("calibre-password")).masked(), saved.password),
         };
-        let (heading, placeholder) = (cx.l10n.t(heading), cx.l10n.t(placeholder));
-        let mut panel = InputPanel::new(cx.theme, cx.screen, &self.env.store, heading, placeholder, cx.l10n);
-        if field == Field::Password {
-            panel = panel.masked();
-        }
         self.field = field;
-        self.over.type_in(panel, &value, LIMIT, cx);
+        self.over.type_in(Typing::new(&self.env.store, named.limited(LIMIT), &value));
     }
 
     /// Saves what was typed; an address that can't be one stays, with a
@@ -362,8 +361,8 @@ impl Page for CalibrePage {
         match (id, event) {
             ("connect", RowEvent::Tap) => self.connect(),
             ("disconnect", RowEvent::Tap) => self.disconnect(),
-            ("address", RowEvent::Tap) => self.edit(Field::Address, cx),
-            ("password", RowEvent::Tap) => self.edit(Field::Password, cx),
+            ("address", RowEvent::Tap) => self.edit(Field::Address, cx.l10n),
+            ("password", RowEvent::Tap) => self.edit(Field::Password, cx.l10n),
             _ => {}
         }
         Action::None
