@@ -41,7 +41,7 @@ pub use grid::{Grid, GridEvent, Headings};
 pub use light_popup::{LightPart, LightPopup};
 pub use list::{List, ListEvent, Row};
 pub use page_header::PageHeader;
-pub use pager::{Pager, PagerEvent};
+pub use pager::Pager;
 pub use popup_menu::{MenuEvent, PopupMenu};
 pub use progress::{BarLook, Mark, draw_chapter_bar, draw_progress};
 pub use qr::draw_qr;

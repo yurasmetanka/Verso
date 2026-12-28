@@ -181,40 +181,41 @@ pub(super) struct SettingsFrame {
 
 impl SettingsFrame {
     /// Settings with `at` showing: a page, a panel over the page its row is
-    /// on, or Search. None for a page that isn't in the frame.
-    pub(super) fn new(t: &Theme, screen: Rect, env: Env, at: &SettingsScreen) -> Option<Self> {
+    /// on, or Search.
+    pub(super) fn new(t: &Theme, screen: Rect, env: Env, at: &SettingsScreen) -> Self {
         match at {
-            SettingsScreen::Alone(at) => return Some(Self::new(t, screen, env, at)?.alone()),
+            SettingsScreen::Alone(at) => return Self::new(t, screen, env, at).alone(),
             SettingsScreen::From { at, row } => {
-                let mut this = Self::new(t, screen, env, at)?;
+                let mut this = Self::new(t, screen, env, at);
                 this.reveal = this.reveal.or(Some(Reveal::Top(*row)));
-                return Some(this);
+                return this;
             }
             SettingsScreen::Found { under, at } => {
-                let mut this = Self::new(t, screen, env.clone(), at)?;
+                let mut this = Self::new(t, screen, env.clone(), at);
                 for at in under {
-                    let from = Self::new(t, screen, env.clone(), at)?;
+                    let from = Self::new(t, screen, env.clone(), at);
                     let top = if let Some(Reveal::Top(top)) = from.reveal { Some(top) } else { None };
                     this.under.push(Under { view: from.view, tab: from.tab, shown: 0, top });
                 }
                 // A tab has Back now.
                 this.place(t);
-                return Some(this);
+                return this;
             }
             SettingsScreen::Search { query, tab, panel } => {
-                return Some(Self::searching(t, screen, env, *tab, query, *panel));
+                return Self::searching(t, screen, env, *tab, query, *panel);
             }
             _ => {}
         }
-        let page = at.frame_page(t, screen, &env, true)?;
+        let expect = "only Search has no page";
+        let page = at.frame_page(t, screen, &env, true).expect(expect);
         if !at.is_panel() {
-            return Some(Self::with_view(t, screen, env, page.id().tab(), View::Page(page)));
+            return Self::with_view(t, screen, env, page.id().tab(), View::Page(page));
         }
         let under = page.up().unwrap_or(SettingsScreen::Page(PageId::Reading));
-        let below = under.frame_page(t, screen, &env, true)?;
+        let below = under.frame_page(t, screen, &env, true).expect(expect);
         let mut this = Self::with_view(t, screen, env, below.id().tab(), View::Page(below));
         this.put_panel(at, page);
-        Some(this)
+        this
     }
 
     /// Puts panel `at` over the page its row is on: the one that page shares
@@ -632,27 +633,18 @@ impl SettingsFrame {
         self.panel = shared.or_else(|| at.frame_page(t, self.screen, &self.env, true)).map(PanelView::new);
     }
 
-    /// Opens `id`, from a row: a panel over it, a page in the frame, or a
-    /// screen.
-    fn go(&mut self, id: PageId, cx: &mut EventCx) -> Action {
+    /// Opens `id`, from a row: a panel over it, or a page.
+    fn go(&mut self, id: PageId, cx: &mut EventCx) {
         match id.shape() {
             Shape::Panel => {
                 self.put_keyboard_away(cx.theme);
                 self.show_panel(id, cx.theme);
                 self.stale = true;
-                Action::None
             }
-            Shape::Tab if self.page_id().is_some() => {
-                self.show(&SettingsScreen::Page(id), cx);
-                Action::None
-            }
+            Shape::Tab if self.page_id().is_some() => self.show(&SettingsScreen::Page(id), cx),
             Shape::Tab | Shape::Deeper => {
-                if let Some(page) = id.frame_page(cx.theme, self.screen, &self.env, true) {
-                    self.go_deeper(page, cx);
-                }
-                Action::None
+                self.go_deeper(id.frame_page(cx.theme, self.screen, &self.env, true), cx);
             }
-            Shape::Page => self.open_screen(id, cx),
         }
     }
 
@@ -791,17 +783,6 @@ impl SettingsFrame {
         }
     }
 
-    /// Opens page `id`, a screen of its own, over those it is under.
-    fn open_screen(&mut self, id: PageId, cx: &mut EventCx) -> Action {
-        self.put_keyboard_away(cx.theme);
-        let path: Vec<_> = id.path().into_iter().filter(|id| !id.in_frame()).collect();
-        let open = |id: PageId| id.open(cx.theme, cx.screen, &self.env);
-        if path.len() == 1 || self.page_id().is_some() {
-            return Action::Push(open(id));
-        }
-        Action::PushAll(path.iter().map(|&id| open(id)).collect())
-    }
-
     /// A row was tapped, switched or moved.
     fn on_row(&mut self, event: ListEvent, cx: &mut EventCx) -> Action {
         let (row, event): (RowItem, _) = match event {
@@ -815,24 +796,19 @@ impl SettingsFrame {
         self.stale = true;
         cx.redraw();
         if let Some(id) = row.opens {
-            return self.go(id, cx);
+            self.go(id, cx);
+            return Action::None;
         }
         let Some(id) = row.id else { return Action::None };
         // What a search finds behind a row is done there, in sight.
         if matches!(self.view, View::Search(_)) && event == RowEvent::Tap && row.page.shape() == Shape::Deeper {
-            let action = self.go(row.page, cx);
+            self.go(row.page, cx);
             self.reveal = Some(Reveal::Row(id));
-            return action;
-        }
-        if !row.page.in_frame() {
-            return self.open_screen(row.page, cx);
+            return Action::None;
         }
         match &mut self.view {
             View::Page(page) => page.on_row(id, event, cx),
-            View::Search(search) => match search.live_page(row.page, cx.theme, self.screen, &self.env) {
-                Some(page) => page.on_row(id, event, cx),
-                None => Action::None,
-            },
+            View::Search(search) => search.live_page(row.page, cx.theme, self.screen, &self.env).on_row(id, event, cx),
         }
     }
 
@@ -1225,12 +1201,13 @@ impl Screen for SettingsFrame {
     }
 
     /// Not from under a row being dragged down, a key or a dialog, nor over a
-    /// live connection. A panel makes room for it.
+    /// live connection, also of a page under the one shown. A panel makes room for it.
     fn allows_top_drawer(&self) -> bool {
         !self.list.is_dragging()
             && !self.typing()
             && self.field().is_none()
             && self.each_page().all(|page| !page.has_overlay() && page.allows_drawer())
+            && self.under.iter().filter_map(|under| under.view.page()).all(|page| page.allows_drawer())
     }
 
     fn top_drawer_opened(&mut self, cx: &mut EventCx) {
@@ -1588,7 +1565,7 @@ impl SettingsFrame {
 
     /// The frame with `at` showing.
     pub(super) fn at(t: &Theme, screen: Rect, env: Env, at: impl Into<SettingsScreen>) -> Self {
-        Self::new(t, screen, env, &at.into()).expect("a page of the frame")
+        Self::new(t, screen, env, &at.into())
     }
 
     /// The frame with `page`, which a test made.

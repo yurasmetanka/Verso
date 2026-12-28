@@ -15,7 +15,7 @@ use std::sync::Arc;
 use super::dictionaries::About;
 use super::frame::SettingsFrame;
 use super::model::{Kind, RowEvent, RowId};
-use super::testing::{back, draw, env, tap, with_cx};
+use super::testing::{draw, env, tap, with_cx};
 use super::*;
 use crate::gfx::{ColorMode, TextRenderer};
 use crate::screens::top_drawer::DrawerWorker;
@@ -271,8 +271,7 @@ fn a_tap_outside_a_panel_only_closes_it() {
     assert_eq!(b.frame.tab(), PageId::Reading, "the bar too");
 }
 
-/// Every page and panel opens from the row that links to it, and one in the old
-/// look goes back by its arrow.
+/// Every page and panel opens from the row that links to it.
 #[test]
 fn every_page_opens_from_its_row() {
     let dir = tempfile::tempdir().unwrap();
@@ -283,35 +282,22 @@ fn every_page_opens_from_its_row() {
             (s.sleep_show, s.sleep_order) = (SleepShow::Pictures, crate::store::SleepOrder::Selected);
         })
         .unwrap();
-    let env = env(&store);
     for id in PageId::ALL {
         assert_eq!(id.parent().is_none(), PageId::TABS.contains(&id), "{id:?}");
         let Some(parent) = id.parent() else { continue };
-        if parent.in_frame() {
-            let mut b = Bench::new(&store, parent);
-            // The pictures to choose from open from a panel's tile.
-            if id == PageId::SleepPicture {
-                b.press("sleep_pictures");
-            }
-            let row = b.frame.list().rect_of(|row| row.opens == Some(id));
-            let action = match row {
-                None if id == PageId::SleepPicture => b.press("picture"),
-                row => b.tap(row.unwrap_or_else(|| panic!("no row for {id:?}"))).0,
-            };
-            if id.in_frame() {
-                assert!(matches!(action, Action::None), "{id:?}");
-                assert_eq!(b.frame.name(), id.log_name());
-                assert_eq!(b.frame.panel().is_some(), id.shape() == Shape::Panel, "{id:?}");
-                continue;
-            }
-            let Action::Push(page) = action else { panic!("{id:?} is pushed") };
-            assert_eq!(page.name(), id.log_name());
+        let mut b = Bench::new(&store, parent);
+        // The pictures to choose from open from a panel's tile.
+        if id == PageId::SleepPicture {
+            b.press("sleep_pictures");
         }
-        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-        let mut page = id.open(&t, screen, &env);
-        assert_eq!(page.name(), id.log_name());
-        draw(page.as_mut(), &t, screen);
-        assert!(matches!(tap(page.as_mut(), &t, screen, back(&t)).0, Action::Pop), "{id:?}'s Back");
+        let row = b.frame.list().rect_of(|row| row.opens == Some(id));
+        let action = match row {
+            None if id == PageId::SleepPicture => b.press("picture"),
+            row => b.tap(row.unwrap_or_else(|| panic!("no row for {id:?}"))).0,
+        };
+        assert!(matches!(action, Action::None), "{id:?}");
+        assert_eq!(b.frame.name(), id.log_name());
+        assert_eq!(b.frame.panel().is_some(), id.shape() == Shape::Panel, "{id:?}");
     }
     let mut help = Bench::new(&store, PageId::Help);
     assert!(matches!(help.press("guide"), Action::OpenUserGuide), "Help's guide row asks the app to open the guide");
@@ -412,7 +398,7 @@ fn a_turned_list_stays_at_its_row() {
 fn turned_lists_stay(env: &Env, t: &Theme) {
     let (upright, wide) = (Rect::new(0, 0, 600, 800), Rect::new(0, 0, 800, 600));
     let frame = |at: &SettingsScreen, screen| {
-        let mut frame = SettingsFrame::new(t, screen, env.clone(), at).expect("a page of the frame");
+        let mut frame = SettingsFrame::new(t, screen, env.clone(), at);
         draw(&mut frame, t, screen);
         frame
     };
@@ -423,7 +409,7 @@ fn turned_lists_stay(env: &Env, t: &Theme) {
     };
     let search = SettingsScreen::Search { query: "e".into(), tab: PageId::Library, panel: None };
     let alone = SettingsScreen::Alone(Box::new(PageId::Advanced.into()));
-    let pages = PageId::ALL.into_iter().filter(|id| id.in_frame() && id.shape() != Shape::Panel);
+    let pages = PageId::ALL.into_iter().filter(|id| id.shape() != Shape::Panel);
     let mut turned = 0;
     for at in pages.map(SettingsScreen::Page).chain([search, alone]) {
         let mut before = frame(&at, upright);
@@ -501,9 +487,10 @@ fn a_gray_button_takes_taps_only_where_it_is_drawn() {
     let mut b = Bench::new(&store, PageId::LibraryFolders);
     let button = b.frame.control("add");
     let beside = b.screen.w - b.t.sizes.margin_page - 1;
-    let (action, _) = b.tap(Rect::new(beside, button.y, 1, button.h));
-    assert!(matches!(action, Action::None), "beside it");
-    assert!(matches!(b.press("add"), Action::Push(_)));
+    b.tap(Rect::new(beside, button.y, 1, button.h));
+    assert_eq!(b.frame.name(), "Library folders", "beside it");
+    b.press("add");
+    assert_eq!(b.frame.name(), "Add folder");
 }
 
 /// The settings that rows of the five pages and their panels change. A setting
@@ -528,7 +515,7 @@ fn every_setting_can_still_be_changed() {
         // Off, the server's panel has only its servers to choose.
         store.update_settings(|s| s.progress_sync.on = true).unwrap();
         for id in PageId::ALL {
-            let Some(mut page) = id.frame_page(&t, screen, &env, false) else { continue };
+            let mut page = id.frame_page(&t, screen, &env, false);
             if id == PageId::Home {
                 with_cx(&t, screen, &mut false, |cx| {
                     page.on_row("daily_goal", RowEvent::Tap, cx);
@@ -641,8 +628,10 @@ fn every_page_and_panel_fits_every_screen() {
         folder,
         SettingsScreen::Catalog("home".into()),
         SettingsScreen::CatalogKind(None),
+        SettingsScreen::AddFolder { to: AddTo::Library, at: None },
+        SettingsScreen::AddFolder { to: AddTo::Dictionaries, at: None },
     ];
-    let pages = PageId::ALL.into_iter().filter(|id| id.in_frame()).map(SettingsScreen::from).chain(of_one);
+    let pages = PageId::ALL.into_iter().map(SettingsScreen::from).chain(of_one);
     let pages = pages.chain(details.map(SettingsScreen::DictionaryDetails));
     let pages: Vec<_> = pages.collect();
     let mut errors = Vec::new();
@@ -789,38 +778,6 @@ fn summaries_follow_the_settings() {
     is(PageId::ServerSettings, "BookOrbit");
 }
 
-#[test]
-fn back_on_pickers_shows_pressed_and_pops_on_lift() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = store(&dir);
-    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-    let back_pt = back(&t).center();
-
-    let mut pickers: Vec<(&str, Box<dyn Screen>)> = vec![(
-        "CatalogFolder",
-        Box::new(catalogs::CatalogFolderScreen::new(PageId::CatalogFolder, &t, screen, store.clone(), None)),
-    )];
-
-    for (label, picker) in &mut pickers {
-        let before = draw(picker.as_mut(), &t, screen);
-        let mut redraw = false;
-        let mut action = Action::None;
-        with_cx(&t, screen, &mut redraw, |cx| {
-            action = picker.on_gesture(Gesture::Down(back_pt), cx);
-        });
-        assert!(matches!(action, Action::None), "{label}: Down should not pop");
-        assert!(redraw, "{label}: Down on Back should redraw for pressed feedback");
-        let pressed = draw(picker.as_mut(), &t, screen);
-        assert_ne!(before.raw(), pressed.raw(), "{label}: Back should draw pressed");
-
-        let mut lift_action = Action::None;
-        with_cx(&t, screen, &mut redraw, |cx| {
-            lift_action = picker.on_gesture(Gesture::Tap(back_pt), cx);
-        });
-        assert!(matches!(lift_action, Action::Pop), "{label}: Tap on Back should pop");
-    }
-}
-
 /// Every page and panel, with all the rows a device can have, and Search.
 pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: Hand) -> Vec<crate::ui::fit::Fills> {
     let dir = tempfile::tempdir().unwrap();
@@ -835,7 +792,7 @@ pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: Hand) -> Vec
         all.push(fills);
         all.push(frame.tappable_fills(name, &mut TextRenderer::new(), t));
     };
-    for id in PageId::ALL.into_iter().filter(|id| id.in_frame()) {
+    for id in PageId::ALL {
         add(&format!("Settings {id:?}"), SettingsFrame::at(t, screen, env(&store), id));
     }
     add("Settings search", SettingsFrame::searching(t, screen, env(&store), PageId::Reading, "page", None));

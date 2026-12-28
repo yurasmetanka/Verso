@@ -296,8 +296,8 @@ switch. When two folders have the same name, each also shows where it is.
 hides its books without deleting any files or reading progress. When a
 switched-on folder holds other listed folders, as the whole Kindle storage does,
 they show as on too. Switching one of them off switches the wider folder off and
-keeps the others on. To add another folder,
-tap **Add a folder** and open the folder you want. You can also open a folder
+keeps the others on. To add another folder, tap **Add a folder**, open the
+folder you want, and tap **Add this folder**. You can also open a folder
 inside one of your library folders and tap **Use this folder instead**. The
 library then shows only that folder's books. This is how you narrow a library
 that was set to the whole Kindle storage. Books sitting loose at the top of the

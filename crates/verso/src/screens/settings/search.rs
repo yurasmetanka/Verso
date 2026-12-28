@@ -80,7 +80,7 @@ impl Entry {
     /// A row of `page` that is found, under `heading`.
     fn row(page: PageId, row: &Row, heading: Option<&str>, l10n: L10n) -> Option<Self> {
         let full = row.search_name()?;
-        let switches = matches!(row.kind, Kind::Switch { .. }) && !row.here && page.in_frame();
+        let switches = matches!(row.kind, Kind::Switch { .. }) && !row.here;
         let label = Some(row.label.as_str()).filter(|label| !label.is_empty());
         let name = label.or(heading).unwrap_or(full);
         Some(Self {
@@ -302,17 +302,17 @@ impl Search {
     }
 
     /// The live page `id`, opened when it isn't yet.
-    pub(super) fn live_page(&mut self, id: PageId, t: &Theme, screen: Rect, env: &Env) -> Option<&mut Box<dyn Page>> {
+    pub(super) fn live_page(&mut self, id: PageId, t: &Theme, screen: Rect, env: &Env) -> &mut Box<dyn Page> {
         let at = match self.live.iter().position(|page| page.id() == id) {
             Some(at) => at,
             None => {
                 // Its server runs only while the page itself shows.
                 let opened = id != PageId::Transfer;
-                self.live.push(id.frame_page(t, screen, env, opened)?);
+                self.live.push(id.frame_page(t, screen, env, opened));
                 self.live.len() - 1
             }
         };
-        self.live.get_mut(at)
+        &mut self.live[at]
     }
 
     /// The results as rows.
@@ -324,10 +324,8 @@ impl Search {
         for &i in &results {
             let (page, row, switches) = (self.index[i].page, self.index[i].row, self.index[i].switches);
             let now = if switches {
-                if !built.iter().any(|(id, _)| *id == page)
-                    && let Some(live) = self.live_page(page, t, screen, env)
-                {
-                    let sections = live.sections();
+                if !built.iter().any(|(id, _)| *id == page) {
+                    let sections = self.live_page(page, t, screen, env).sections();
                     built.push((page, sections.iter().flat_map(|s| &s.rows).map(|r| RowItem::new(page, r)).collect()));
                 }
                 let rows = built.iter().find(|(id, _)| *id == page).map(|(_, rows)| rows);

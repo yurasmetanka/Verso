@@ -13,7 +13,7 @@ mod one;
 #[cfg(test)]
 mod tests;
 
-pub(super) use folder::{CatalogFolderScreen, calibre_folder_summary, catalog_folder_summary};
+pub(super) use folder::{CatalogFolderPage, calibre_folder_summary, catalog_folder_summary};
 pub(super) use one::{CatalogPage, KindPanel};
 
 use crate::i18n::L10n;

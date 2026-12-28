@@ -1,6 +1,6 @@
 //! Where Verso looks for StarDict dictionaries. Verso's own folder and
 //! Downloads (where Get more installs) are always searched; others can be
-//! added, through the folder picker, and removed in a folder's panel. Saves
+//! added (`add_folder`), and removed in a folder's panel. Saves
 //! are immediate, and the page always shows what is on disk.
 
 use std::borrow::Cow;
@@ -13,7 +13,8 @@ use crate::dictionary::{Dictionary, Source, SourceStatus};
 use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::library::collections::normalize;
-use crate::screens::folders::{FolderPicker, FolderTarget, display_folder};
+use crate::screens::folders::{FolderTarget, display_folder};
+use crate::screens::settings::add_folder::{AddFolderPage, AddTo};
 use crate::screens::settings::model::{Next, Page, Row, RowEvent, RowId, Section, row_for, row_key};
 use crate::screens::settings::{Env, PageId, SettingsScreen};
 use crate::screens::{Action, EventCx};
@@ -53,47 +54,43 @@ fn same_folder(a: &Path, b: &Path) -> bool {
         || std::fs::canonicalize(a).is_ok_and(|a| std::fs::canonicalize(b).is_ok_and(|b| a == b))
 }
 
-/// Adds a dictionary folder from the picker. Starts from the list the screen
-/// shows and rereads the file before saving.
-pub(super) struct DictionaryTarget {
-    store: Store,
-    folders: Vec<PathBuf>,
-    preset: Option<PathBuf>,
+/// Dictionary folders, saved in `dictionary-folders.json`.
+pub(in crate::screens::settings) struct DictionaryTarget {
+    pub(in crate::screens::settings) store: Store,
 }
+
 impl DictionaryTarget {
-    /// Why `folder` can't be added, if it can't.
-    fn refusal(&self, folder: &Path, l10n: L10n) -> Option<String> {
+    /// Why `folder` can't be added to `folders`, if it can't.
+    fn refusal(&self, folders: &[PathBuf], folder: &Path, l10n: L10n) -> Option<String> {
         if same_folder(folder, &self.store.dictionary_dir()) {
             return Some(l10n.t("dict-folder-verso-always").into_owned());
         }
-        if let Some(i) = find_dictionary_folder(&self.folders, folder) {
-            let name = folder_label(&self.folders[i], self.preset.as_deref(), l10n);
+        if let Some(i) = find_dictionary_folder(folders, folder) {
+            let name = folder_label(&folders[i], koreader_dictionary_folder().as_deref(), l10n);
             return Some(l10n.fmt("dict-folder-already", &[("name", name.into())]));
         }
-        (self.folders.len() >= MAX_DICTIONARY_FOLDERS)
+        (folders.len() >= MAX_DICTIONARY_FOLDERS)
             .then(|| l10n.fmt("dict-folder-max", &[("max", MAX_DICTIONARY_FOLDERS.into())]))
     }
 }
 impl FolderTarget for DictionaryTarget {
     fn check(&self, folder: &Path, l10n: L10n) -> (bool, String) {
-        match self.refusal(folder, l10n) {
+        match self.refusal(&self.store.dictionary_folders().folders, folder, l10n) {
             Some(why) => (false, why),
             None => (true, l10n.t("dict-folder-search-note").into_owned()),
         }
     }
-    fn add(&mut self, folder: &Path, l10n: L10n) -> Result<String, String> {
-        // Build on what is on disk, not on what the picker opened with.
-        self.folders = self.store.dictionary_folders().folders;
-        if let Some(why) = self.refusal(folder, l10n) {
+    fn add(&self, folder: &Path, l10n: L10n) -> Result<String, String> {
+        let saved = self.store.dictionary_folders().folders;
+        if let Some(why) = self.refusal(&saved, folder, l10n) {
             return Err(why);
         }
-        let Ok(folders) = with_dictionary_folder(&self.folders, folder) else {
+        let Ok(folders) = with_dictionary_folder(&saved, folder) else {
             return Err(l10n.t("dict-folder-already-simple").into_owned());
         };
         match self.store.save_dictionary_folders(&folders) {
             Ok(()) => {
-                self.folders = folders;
-                let name = folder_label(folder, self.preset.as_deref(), l10n);
+                let name = folder_label(folder, koreader_dictionary_folder().as_deref(), l10n);
                 Ok(l10n.fmt("folder-added", &[("name", name.into())]))
             }
             Err(e) => {
@@ -314,10 +311,6 @@ impl Places {
             self.save(&folders, cx.l10n.fmt("folder-added", &[("name", "KOReader".into())]), cx);
         }
     }
-
-    pub(super) fn target(&self) -> DictionaryTarget {
-        DictionaryTarget { store: self.env.store.clone(), folders: self.added.clone(), preset: self.preset.clone() }
-    }
 }
 
 pub(in crate::screens::settings) struct FoldersPage {
@@ -390,8 +383,8 @@ impl Page for FoldersPage {
         match id {
             PROBLEMS => self.next = Some(problems_page(&self.env, &places.shelf, PageId::DictionaryFolders)),
             "add" => {
-                let picker = FolderPicker::with_target(cx.theme, cx.screen, Box::new(places.target()), cx.l10n);
-                return Action::Push(Box::new(picker));
+                let page = AddFolderPage::new(self.env.clone(), AddTo::Dictionaries, None);
+                self.next = Some(Next::Page(Box::new(page)));
             }
             "add_koreader" => places.add_preset(cx),
             "look_again" => places.shelf.borrow_mut().catalog(true),
@@ -400,7 +393,7 @@ impl Page for FoldersPage {
         Action::None
     }
 
-    /// The picker closed (it may have saved), or the scan ended.
+    /// A folder was added, or the scan ended.
     fn on_background(&mut self, cx: &mut EventCx) {
         self.places.borrow_mut().on_background(cx);
     }

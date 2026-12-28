@@ -464,7 +464,6 @@ folder-library-already = Esta carpeta ya está en tu biblioteca.
 folder-added = Añadida { $name }
 folder-library-uses = La biblioteca ahora usa { $name }
 folder-save-library-error = Error al guardar carpetas de biblioteca
-folder-picker-title = Añadir carpeta
 folder-open-error = No se pudo abrir esta carpeta.
 folder-up-to = Subir a { $folder }
 folder-no-subfolders = Sin subcarpetas
