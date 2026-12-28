@@ -2,20 +2,22 @@
 //! progress line (`SleepLine::of`), in the rows its cover leaves free at the
 //! bottom of the screen (`library::covers::sleep_strip`).
 //!
-//! Sleep only decodes the prepared cover, so the line is drawn into that
-//! picture (`put_under`), not baked into its file: from there it turns, inverts
-//! and takes colour as the cover does. A book without a cover has the line on
-//! the page with its title (`draw`). The settings panel draws the same line in
-//! its small picture, at a `scale`.
+//! Sleep only decodes the prepared cover, so the line isn't baked into its file
+//! but drawn as a picture of those rows (`strip`), which turns and inverts as
+//! the cover does. It isn't drawn into the cover: Deeper blacks would darken it.
+//! A book without a cover has the line on the page with its title (`draw`). The
+//! settings panel draws the same line in its small picture, at a `scale`.
 //!
 //! What isn't known gives way: no time, the pages; no chapters, the same for
 //! the book; nothing at all, no line.
+
+use image::GrayImage;
 
 use crate::geom::Rect;
 use crate::gfx::{Canvas, ColorMode, HAlign, IconRenderer, TextRenderer, TextStyle, Weight};
 use crate::i18n::L10n;
 use crate::library::Book;
-use crate::library::covers::{CoverImage, strip_px};
+use crate::library::covers::strip_px;
 use crate::library::format::BookFormat;
 use crate::library::home::Status;
 use crate::reader::reading_info::ReadingInfo;
@@ -225,21 +227,19 @@ impl SleepLine {
         Some(Self { texts, bar })
     }
 
-    /// Draws it into the lowest rows of a prepared cover. `scale` is the
-    /// picture's to the screen's.
-    pub fn put_under(&self, cover: &mut CoverImage, under: Under, scale: f32, pens: &mut Pens) {
-        let (w, strip) = (cover.width(), under.strip.min(cover.height()));
-        if strip == 0 {
-            return;
-        }
-        let mut canvas = Canvas::with_mode(w, strip, ColorMode::Gray8);
+    /// The rows under a cover with the line in them, `w` wide, for
+    /// `Canvas::blit_dithered_gray_picture`. `scale` is the picture's to the
+    /// screen's.
+    pub fn strip(&self, w: u32, under: Under, scale: f32, pens: &mut Pens) -> GrayImage {
+        let h = under.strip.max(1);
+        let mut canvas = Canvas::with_mode(w, h, ColorMode::Gray8);
         let (ground, colours) = if under.white { (PAPER, ON_WHITE) } else { (0, ON_BLACK) };
         canvas.fill(ground);
         let mut hints = Vec::new();
         let mut cx = DrawCx::new(&mut canvas, pens.text, pens.icons, pens.theme, pens.l10n, &mut hints);
         let (x, width) = span(w as i32, under.cover_width as i32, scale, pens.theme);
-        self.draw_at(&mut cx, Rect::new(x, 0, width, strip as i32), colours, scale);
-        cover.set_lowest_rows(canvas.gray_data());
+        self.draw_at(&mut cx, Rect::new(x, 0, width, h as i32), colours, scale);
+        GrayImage::from_raw(w, h, canvas.gray_data().to_vec()).expect("sized")
     }
 
     /// Draws it black at the bottom of the page, for a book without a cover.

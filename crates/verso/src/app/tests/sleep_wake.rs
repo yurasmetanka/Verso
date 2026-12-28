@@ -183,6 +183,8 @@ fn the_sleep_line_turns_with_its_cover() {
                 let mut app = App::new(&info, Theme::for_dpi(150), Box::new(Lined(mode)));
                 app.set_orientation(orientation);
                 app.set_dark(dark);
+                // It is no picture: Deeper blacks leaves its grays alone.
+                app.canvas.set_deep_blacks(true);
                 app.draw_sleep_screen();
                 let bpp = app.canvas.bytes_per_pixel();
                 let mut panel = vec![9u8; 600 * 800 * bpp];
@@ -205,12 +207,11 @@ fn the_sleep_line_turns_with_its_cover() {
                     };
                     assert_eq!(white(0..744), 0, "the line keeps to its strip");
                     let (bar, text) = (white(744..762), white(763..800));
+                    assert_eq!(pixels[755 * 600 + 520][0], 0x55, "the bar's unread part");
                     assert!(bar > 400 && text > 10, "the progress line {bar}, and the text under it {text}");
                     upright = pixels;
                 } else {
-                    // The panel's 16 grays dither the edges of the letters by where they are.
-                    let near = |(a, b): (&Vec<u8>, &Vec<u8>)| a.iter().zip(b).all(|(&a, &b)| a.abs_diff(b) <= 17);
-                    assert!(pixels.iter().zip(&upright).all(near), "{orientation:?} dark {dark} {mode:?}");
+                    assert!(pixels[744 * 600..] == upright[744 * 600..], "{orientation:?} dark {dark} {mode:?}");
                 }
             }
         }

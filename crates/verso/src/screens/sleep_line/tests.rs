@@ -130,38 +130,26 @@ fn texts_give_way_in_turn() {
 }
 
 /// The line is as wide as the cover, but never too narrow or at the edges; it
-/// is white on black and black on white, and only in the strip.
+/// is white on black and black on white.
 #[test]
-fn the_line_keeps_to_the_strip_and_the_cover() {
+fn the_line_is_as_wide_as_the_cover() {
     let t = Theme::for_dpi(300);
     assert_eq!(span(1236, 1024, 1.0, &t), (106, 1024));
     assert_eq!(span(1236, 1236, 1.0, &t), (48, 1140), "a cover that fills the screen");
     assert_eq!(span(1236, 300, 1.0, &t), (247, 741), "a very narrow one");
     let (mut text, mut icons) = (TextRenderer::new(), IconRenderer::default());
     let line = SleepLine::of(&Settings::default(), &book(), &at(known()), L10n::default()).unwrap();
-    for (white, rgb) in [(false, false), (true, false), (false, true)] {
-        let mut cover = if rgb {
-            CoverImage::Rgb(image::RgbImage::from_pixel(1236, 1648, image::Rgb([90, 60, 30])))
-        } else {
-            CoverImage::Gray(image::GrayImage::from_pixel(1236, 1648, image::Luma([90])))
-        };
-        let above = cover.clone();
+    for white in [false, true] {
         let mut pens = Pens { text: &mut text, icons: &mut icons, theme: &t, l10n: L10n::default() };
-        line.put_under(&mut cover, Under { strip: 112, cover_width: 1024, white }, 1.0, &mut pens);
-        let pixel = |cover: &CoverImage, x: u32, y: u32| match cover {
-            CoverImage::Gray(i) => i.get_pixel(x, y)[0],
-            CoverImage::Rgb(i) => i.get_pixel(x, y)[0],
-        };
-        for (x, y) in [(0, 0), (600, 1535), (1235, 1535)] {
-            assert_eq!(pixel(&cover, x, y), pixel(&above, x, y), "the cover stays");
-        }
+        let strip = line.strip(1236, Under { strip: 112, cover_width: 1024, white }, 1.0, &mut pens);
+        let pixel = |x: u32, y: u32| strip.get_pixel(x, y)[0];
         let (ground, read, rest) = if white { (255, 0, TRACK) } else { (0, 255, TRACK_ON_BLACK) };
         // Right under the cover, in the bar's first and last pieces, and beside it.
-        for (x, y, gray) in [(110, 1536, ground), (106, 1560, read), (1129, 1560, rest), (1131, 1560, ground)] {
-            assert_eq!(pixel(&cover, x, y), gray, "{x}, {y} on white {white}");
+        for (x, y, gray) in [(110, 0, ground), (106, 24, read), (1129, 24, rest), (1131, 24, ground)] {
+            assert_eq!(pixel(x, y), gray, "{x}, {y} on white {white}");
         }
-        let row = |y| (0..1236).filter(|&x| pixel(&cover, x, y) != ground).collect::<Vec<_>>();
-        let words: Vec<u32> = (1574..1626).flat_map(row).collect();
+        let row = |y| (0..1236).filter(|&x| pixel(x, y) != ground).collect::<Vec<_>>();
+        let words: Vec<u32> = (38..90).flat_map(row).collect();
         assert!(words.iter().all(|&x| (106..620).contains(&x)) && words.len() > 1000, "one text, on the left");
     }
 }

@@ -6,6 +6,8 @@
 //! scales it again.
 use std::sync::Arc;
 
+use image::GrayImage;
+
 use super::*;
 use crate::geom::Rect;
 use crate::library::covers::{self, CoverImage};
@@ -61,8 +63,11 @@ pub(in super::super) struct SleepLinePage {
     book: Option<Entry>,
     cover: Option<Arc<SleepPreview>>,
     /// The picture drawn last, and what it was drawn from.
-    picture: Option<(Drawn, CoverImage)>,
+    picture: Option<(Drawn, Picture)>,
 }
+
+/// The cover's part, and the line's rows under it.
+type Picture = (CoverImage, Option<GrayImage>);
 
 /// All a picture depends on.
 #[derive(Clone, PartialEq)]
@@ -100,7 +105,7 @@ impl SleepLinePage {
     }
 
     /// The lower part of the sleep screen, `width` × `height`.
-    fn picture(&self, drawn: &Drawn, scale: f32, pens: &mut Pens) -> CoverImage {
+    fn picture(&self, drawn: &Drawn, scale: f32, pens: &mut Pens) -> Picture {
         let (w, h) = drawn.size;
         let ground = if drawn.white { 255 } else { 0 };
         let whole = (self.screen.1 as f32 * scale).round() as u32;
@@ -116,27 +121,27 @@ impl SleepLinePage {
         // From the top of the part that shows.
         let at = |room: u32, side: u32| (i64::from(room) - i64::from(side)) / 2;
         let (x, y) = (at(room.0, cw), at(room.1, ch) - (i64::from(whole) - i64::from(h)));
-        let mut picture = match cover.map(|cover| covers::resize(cover, cw, ch)) {
+        let part = h.saturating_sub(strip).max(1);
+        let picture = match cover.map(|cover| covers::resize(cover, cw, ch)) {
             Some(CoverImage::Rgb(cover)) => {
-                let mut picture = image::RgbImage::from_pixel(w, h, image::Rgb([ground; 3]));
+                let mut picture = image::RgbImage::from_pixel(w, part, image::Rgb([ground; 3]));
                 image::imageops::replace(&mut picture, &cover, x, y);
                 CoverImage::Rgb(picture)
             }
             cover => {
-                let mut picture = image::GrayImage::from_pixel(w, h, image::Luma([ground]));
+                let mut picture = GrayImage::from_pixel(w, part, image::Luma([ground]));
                 if let Some(CoverImage::Gray(cover)) = cover {
                     image::imageops::replace(&mut picture, &cover, x, y);
                 }
                 CoverImage::Gray(picture)
             }
         };
-        picture.set_lowest_rows(&vec![ground; w as usize * strip.min(h) as usize]);
-        if let Some(line) = &drawn.line {
+        let line = drawn.line.as_ref().map(|line| {
             let none = self.cover.as_ref().is_some_and(|preview| preview.cover.is_none());
             let cover_width = if none { w } else { cw.min(w) };
-            line.put_under(&mut picture, Under { strip, cover_width, white: drawn.white }, scale, pens);
-        }
-        picture
+            line.strip(w, Under { strip, cover_width, white: drawn.white }, scale, pens)
+        });
+        (picture, line)
     }
 }
 
@@ -224,8 +229,12 @@ impl Page for SleepLinePage {
             let picture = self.picture(&drawn, rect.w as f32 / self.screen.0 as f32, &mut pens);
             self.picture = Some((drawn, picture));
         }
-        if let Some((_, picture)) = &self.picture {
-            picture.blit(cx.canvas, rect);
+        if let Some((_, (cover, line))) = &self.picture {
+            let (above, under) = rect.split_top(cover.height() as i32);
+            cover.blit(cx.canvas, above);
+            if let Some(line) = line {
+                cx.canvas.blit_dithered_gray_picture(under, line.as_raw(), line.width() as usize);
+            }
         }
     }
 

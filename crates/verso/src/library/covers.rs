@@ -104,24 +104,6 @@ impl CoverImage {
         }
     }
 
-    /// Replaces its lowest rows with `rows`, gray and as wide as it is.
-    pub fn set_lowest_rows(&mut self, rows: &[u8]) {
-        match self {
-            Self::Gray(i) => {
-                let from = i.as_raw().len() - rows.len();
-                i.as_flat_samples_mut().samples[from..].copy_from_slice(rows);
-            }
-            Self::Rgb(i) => {
-                let from = i.as_raw().len() - rows.len() * 3;
-                for (pixel, &gray) in
-                    i.as_flat_samples_mut().samples[from..].as_chunks_mut::<3>().0.iter_mut().zip(rows)
-                {
-                    pixel.fill(gray);
-                }
-            }
-        }
-    }
-
     fn write_to_png(&self, out: &mut Cursor<Vec<u8>>) -> Result<()> {
         use image::codecs::png::{CompressionType, FilterType, PngEncoder};
         // Adaptive filters: one fixed filter (Sub) encodes about 30% faster,

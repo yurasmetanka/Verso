@@ -1587,9 +1587,15 @@ impl App {
                 };
                 picture.draw(&mut self.canvas, bounds);
             }
-            Some(SleepArt::Cover(mut cover, line)) => {
+            Some(SleepArt::Cover(cover, line)) => {
                 self.canvas.fill(PAPER);
-                // Before the turn, so the line turns with the cover.
+                let width = cover.width();
+                let cover = match self.orientation {
+                    Orientation::Landscape => cover.rotate90(),
+                    Orientation::LandscapeFlipped => cover.rotate270(),
+                    Orientation::Portrait | Orientation::PortraitFlipped => cover,
+                };
+                cover.blit(&mut self.canvas, bounds);
                 if let Some((line, under)) = line {
                     let started = std::time::Instant::now();
                     let mut pens = crate::screens::sleep_line::Pens {
@@ -1598,15 +1604,24 @@ impl App {
                         theme: &self.theme,
                         l10n: self.l10n,
                     };
-                    line.put_under(&mut cover, under, 1.0, &mut pens);
+                    let strip = line.strip(width, under, 1.0, &mut pens);
+                    // It turns with the cover, whose lowest rows it takes.
+                    let deep = strip.height() as i32;
+                    let (strip, rect) = match self.orientation {
+                        Orientation::Landscape => {
+                            (image::imageops::rotate90(&strip), Rect::new(bounds.x, bounds.y, deep, bounds.h))
+                        }
+                        Orientation::LandscapeFlipped => {
+                            let rect = Rect::new(bounds.right() - deep, bounds.y, deep, bounds.h);
+                            (image::imageops::rotate270(&strip), rect)
+                        }
+                        Orientation::Portrait | Orientation::PortraitFlipped => {
+                            (strip, Rect::new(bounds.x, bounds.bottom() - deep, bounds.w, deep))
+                        }
+                    };
+                    self.canvas.blit_dithered_gray_picture(rect, strip.as_raw(), strip.width() as usize);
                     log::info!("sleep line drawn us={}", started.elapsed().as_micros());
                 }
-                let cover = match self.orientation {
-                    Orientation::Landscape => cover.rotate90(),
-                    Orientation::LandscapeFlipped => cover.rotate270(),
-                    Orientation::Portrait | Orientation::PortraitFlipped => cover,
-                };
-                cover.blit(&mut self.canvas, bounds);
             }
             Some(SleepArt::Title { title, authors, line }) => {
                 self.canvas.fill(PAPER);
