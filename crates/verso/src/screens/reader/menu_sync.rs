@@ -307,6 +307,7 @@ impl Reader {
         self.saved_pdf = Some(view.clone());
         self.persistence.save_pdf_view(view.clone());
         self.pdf = Some(view);
+        self.sync_overlay_rtl();
         if contrast_only && !self.layout.busy() {
             self.send_contrast();
         } else {

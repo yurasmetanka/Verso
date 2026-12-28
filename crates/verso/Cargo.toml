@@ -46,6 +46,8 @@ md-5 = "0.10"
 sha1 = "0.10"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 unicode-segmentation = "1.13.3"
+# Where a line may break: the same rules cosmic-text wraps by, which it doesn't re-export.
+unicode-linebreak = "0.1.5"
 # Book language detection from its text.
 whatlang = "0.18.0"
 pulldown-cmark = { version = "0.13", default-features = false }

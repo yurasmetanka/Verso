@@ -44,7 +44,7 @@ fn committed_resolution_invalidates_queued_running_and_completed_import_previews
             painted: 0,
         };
         if stage >= 1 {
-            state.apply(worker::Reply::Preview(old, Ok(preview.clone())), 1, &mut |c| sent.push(c));
+            state.apply(worker::Reply::Preview(old, Ok(Some(preview.clone()))), 1, &mut |c| sent.push(c));
             assert!(matches!(sent.pop(), Some(Command::Resolve { preview: true, .. })));
         }
         if stage == 2 {
@@ -59,7 +59,7 @@ fn committed_resolution_invalidates_queued_running_and_completed_import_previews
         assert!(state.import_error.as_deref().unwrap().contains("Preview the import again"));
         assert_ne!(state.import_id, old);
         // Either worker may finish obsolete work after cancellation.
-        state.apply(worker::Reply::Preview(old, Ok(preview.clone())), 1, &mut |c| sent.push(c));
+        state.apply(worker::Reply::Preview(old, Ok(Some(preview.clone()))), 1, &mut |c| sent.push(c));
         assert!(sent.is_empty(), "stale I/O cannot restart preview resolution");
         assert!(!state.receive(resolved(old, true)));
         assert!(state.preview.is_none(), "an invalidated preview cannot be confirmed");
@@ -69,7 +69,7 @@ fn committed_resolution_invalidates_queued_running_and_completed_import_previews
         state.start_import("/metadata.epub.lua".into());
         let retried = state.import_id;
         assert!(state.importing && state.import_error.is_none());
-        state.apply(worker::Reply::Preview(retried, Ok(preview)), 1, &mut |c| sent.push(c));
+        state.apply(worker::Reply::Preview(retried, Ok(Some(preview))), 1, &mut |c| sent.push(c));
         assert!(matches!(sent.pop(), Some(Command::Resolve { preview: true, .. })));
         assert!(state.receive(resolved(retried, true)));
         assert!(!state.importing && state.preview.is_some(), "retry reaches a confirmable preview");
@@ -172,8 +172,7 @@ fn toggling_adds_one_bookmark_and_removes_every_bookmark_on_the_page() {
     assert!(!state.bookmarked(4));
     assert_eq!(state.ordered(), vec![0, 2, 3, 1], "reading order kept, indices shifted");
     assert_eq!((state.highlight(0), state.highlight(1)), (Some(0), Some(1)));
-    assert_eq!(state.toggle_with(1, 6, false, &mut |c| sent.push(c)), Err(not_ready(L10n::default())), "while saving");
-    state.pending = false;
+    assert_eq!(state.apply(worker::Reply::Saved(Ok(())), 1, &mut |c| sent.push(c)), None);
 
     // Several bookmarks on one page: all go, after asking when one has a note.
     state.collection.records[3].note = Some("typed".into());
@@ -182,13 +181,12 @@ fn toggling_adds_one_bookmark_and_removes_every_bookmark_on_the_page() {
     assert_eq!(state.toggle_with(1, 6, true, &mut |c| sent.push(c)), Ok(Toggle::Removed));
     assert_eq!(state.collection.manifest.records, ["h0", "h1"]);
     assert_eq!(state.ordered(), vec![0, 1]);
-    state.pending = false;
 
-    // No bookmark: the page's opening words are asked for, then added.
+    // No bookmark: the page's opening words are asked for, then added, also
+    // while the removal is saved.
     assert_eq!(state.toggle_with(1, 6, false, &mut |c| sent.push(c)), Ok(Toggle::Requested));
     let Some(Command::Opening(request)) = sent.pop() else { panic!("asks for the opening words") };
     assert_eq!((request.generation, request.page), (1, 6));
-    assert!(!state.can_toggle(), "one request at a time");
     assert!(state.receive_opening(request, Ok(opening("/p[9]")), 1, "Chapter 2".into()).is_none());
     let added = state.collection.records.last().unwrap();
     assert_eq!(added.kind, Kind::Bookmark);
@@ -198,7 +196,10 @@ fn toggling_adds_one_bookmark_and_removes_every_bookmark_on_the_page() {
     assert_eq!(state.ordered(), vec![0, 2, 1], "the page start comes before a highlight on that page");
     // Bookmark saves are quiet: the mark is the confirmation. A failure
     // still says so, and a highlight's save still says "Saved".
-    assert_eq!(state.apply(worker::Reply::Saved(Ok(())), 1, &mut |c| sent.push(c)), None);
+    for running in [true, false] {
+        assert_eq!(state.apply(worker::Reply::Saved(Ok(())), 1, &mut |c| sent.push(c)), None);
+        assert_eq!(state.pending, running, "two saves were under way");
+    }
     assert_eq!(state.toggle_with(1, 6, false, &mut |c| sent.push(c)), Ok(Toggle::Removed));
     let failed = state.apply(worker::Reply::Saved(Err("disk full".into())), 1, &mut |c| sent.push(c));
     assert!(failed.unwrap().contains("disk full"));
@@ -210,6 +211,52 @@ fn toggling_adds_one_bookmark_and_removes_every_bookmark_on_the_page() {
     state.save();
     assert_eq!(state.apply(worker::Reply::Saved(Ok(())), 1, &mut |c| sent.push(c)).as_deref(), Some("Saved"));
     assert_eq!(state.highlight(1), Some(1));
+}
+#[test]
+fn a_second_quick_tap_takes_the_bookmark_away_again() {
+    let mut state = with_bookmarks();
+    let mut sent = vec![];
+    let mut tap = |state: &mut State, page| state.toggle_with(1, page, false, &mut |c| sent.push(c));
+    // Before the page's opening words are there: nothing is added or saved.
+    assert_eq!(tap(&mut state, 3), Ok(Toggle::Requested));
+    let (request, _) = state.bookmark_request.unwrap();
+    let other = tap(&mut state, 5);
+    assert_eq!(other, Err("Bookmarks aren’t ready yet. Try again in a moment.".into()), "one request at a time");
+    assert_eq!(tap(&mut state, 3), Ok(Toggle::Removed));
+    assert!(state.receive_opening(request, Ok(opening("/p[3]")), 1, String::new()).is_none());
+    assert!(!state.bookmarked(3) && !state.pending);
+    // While the bookmark is being saved: the save of the removal follows.
+    assert_eq!(tap(&mut state, 3), Ok(Toggle::Requested));
+    let (request, _) = state.bookmark_request.unwrap();
+    assert!(state.receive_opening(request, Ok(opening("/p[3]")), 1, String::new()).is_none());
+    assert!(state.bookmarked(3) && state.pending);
+    assert_eq!(tap(&mut state, 3), Ok(Toggle::Removed));
+    assert!(!state.bookmarked(3) && state.unread_saves.len() == 2);
+    for _ in 0..2 {
+        assert_eq!(state.apply(worker::Reply::Saved(Ok(())), 1, &mut |_| ()), None);
+    }
+    assert!(!state.pending && state.collection.records.len() == 5);
+}
+#[test]
+fn removing_an_entry_says_so_and_not_that_it_is_saved() {
+    let mut state = with_bookmarks();
+    // A highlight, then a bookmark, with a note saved after them.
+    for index in [2, 1] {
+        assert!(state.remove_with(index, 1, &mut |_| ()));
+    }
+    state.save();
+    for said in ["Removed", "Removed", "Saved"] {
+        assert_eq!(state.apply(worker::Reply::Saved(Ok(())), 1, &mut |_| ()).as_deref(), Some(said));
+    }
+}
+#[test]
+fn an_import_of_nothing_says_that_there_are_no_notes() {
+    let mut state = State { ready: true, ..Default::default() };
+    state.start_import("/book.sdr/metadata.epub.lua".into());
+    state.apply(worker::Reply::Preview(state.import_id, Ok(None)), 1, &mut |_| ());
+    assert!(!state.importing && state.nothing_to_import && state.import_error.is_none());
+    state.start_import("/other.lua".into());
+    assert!(!state.nothing_to_import, "another file is looked at");
 }
 #[test]
 fn stale_or_failed_opening_replies_add_nothing() {
@@ -252,7 +299,7 @@ fn stale_or_failed_opening_replies_add_nothing() {
     assert_eq!(state.collection.records.len(), count);
     assert!(!state.pending && state.can_toggle());
     // Not ready: before loading, and while resolving.
-    let nr = not_ready(L10n::default());
+    let nr = L10n::default().t("bookmark-not-ready");
     assert_eq!(State::default().toggle_with(1, 3, false, &mut |c| sent.push(c)), Err(nr.clone()));
     state.resolving = true;
     assert_eq!(state.toggle_with(1, 3, false, &mut |c| sent.push(c)), Err(nr));
@@ -298,7 +345,7 @@ fn imported_bookmarks_take_their_opening_words_and_unresolved_ones_are_left_out(
         a.quotation.clear();
     }
     let preview = Preview { records, duplicates: 4, unsupported: 1, ..Default::default() };
-    state.apply(worker::Reply::Preview(id, Ok(preview)), 1, &mut |c| sent.push(c));
+    state.apply(worker::Reply::Preview(id, Ok(Some(preview))), 1, &mut |c| sent.push(c));
     assert!(matches!(sent.pop(), Some(Command::Resolve { preview: true, .. })));
     let found = [(0, None), (1, Some(7)), (2, None)];
     assert!(
@@ -377,7 +424,7 @@ fn bulk_imported_bookmarks_are_placed_on_open_and_lost_ones_removed() {
     assert_eq!(records[2].id, "own");
     assert!(state.collection.manifest.sources.contains("lost"), "not imported again");
     assert_eq!(state.pages(), [Some(2), Some(5), None]);
-    assert!(state.pending && state.quiet, "saved without a message");
+    assert!(state.pending && state.unread_saves.back() == Some(&None), "saved without a message");
     assert_eq!(state.removed, [2], "for the open Notes view to remap");
 }
 #[test]
@@ -458,7 +505,7 @@ fn restyling_a_highlight_swaps_its_record_quietly_and_resolves_again() {
         (Style::Underline, Color::Blue, "Quote second")
     );
     assert_eq!(state.collection.manifest.records, ["first", restyled.id.as_str()]);
-    assert!(state.pending && state.quiet, "saved without a message");
+    assert!(state.pending && state.unread_saves.back() == Some(&None), "saved without a message");
     assert!(matches!(sent.pop(), Some(Command::Resolve { preview: false, .. })), "pages paint it again");
     assert_eq!(
         state.set_style_with(0, Style::Strikethrough, Color::Yellow, 1, &mut |c| sent.push(c)),
@@ -518,7 +565,7 @@ fn editing_a_highlight_range_keeps_metadata_and_skips_unchanged() {
         before.provenance.as_ref().map(|p| (&p.source, &p.entry))
     );
     assert_eq!(state.collection.manifest.records, ["first", edited.id.as_str()]);
-    assert!(state.pending && !state.quiet);
+    assert!(state.pending && state.unread_saves.back() == Some(&Some("notes-saved")));
     assert!(matches!(sent.pop(), Some(Command::Resolve { preview: false, .. })));
     assert_eq!(
         state.set_range_with(1, grown.clone(), "q".into(), "c".into(), 1, &mut |c| sent.push(c)),
