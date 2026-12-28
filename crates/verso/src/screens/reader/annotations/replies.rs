@@ -29,7 +29,7 @@ impl State {
         let changed = !replies.is_empty();
         for reply in replies {
             if let Some(message) = self.apply(reply, generation, &mut |c| worker.send(c)) {
-                cx.toast(message, None);
+                cx.toast_error(message);
             }
         }
         changed

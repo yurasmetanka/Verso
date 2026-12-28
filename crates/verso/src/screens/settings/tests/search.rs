@@ -89,6 +89,9 @@ fn old_names_and_other_words_find_the_new_places() {
         ("sleep screen", SleepCover),
         ("sleep screen", SleepPictures),
         ("txt", TextFiles),
+        ("sync options", SyncWhen),
+        ("server settings", ServerSettings),
+        ("updates & downloads", Updates),
         ("landscape", PageLayout),
         ("bars", PageLayout),
     ] {
@@ -102,6 +105,7 @@ fn old_names_and_other_words_find_the_new_places() {
         ("daily goal", (Home, "daily_goal")),
         ("confirm exit", (General, "confirm_exit")),
         ("require code", (Transfer, "transfer_code")),
+        ("create problem report", (Help, "report")),
     ] {
         let hits = found(&index, query);
         assert!(hits.contains(&(row.0, Some(row.1))), "{query}: {hits:?}");
@@ -119,6 +123,37 @@ fn old_names_and_other_words_find_the_new_places() {
         assert_eq!(names(&index, query), wifi, "{query}");
     }
     assert!(names(&index, "ifi").is_empty() && names(&index, "").is_empty());
+}
+
+/// A page opened from outside Settings has Back to where it was, also after the
+/// screen turned, until the reader goes elsewhere in Settings.
+#[test]
+fn a_page_from_outside_goes_back_there_until_the_reader_goes_elsewhere() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let mut b = Bench::new(&store, PageId::About);
+    b.frame = SettingsFrame::at(&b.t, b.screen, env(&store), PageId::About).alone();
+    b.draw();
+    let mut state = RelayoutState::default();
+    b.frame.relayout_state(&mut state);
+    assert_eq!(state.settings, [SettingsScreen::Alone(PageId::About)]);
+    let mut turned = rebuild(&state.settings, &b.t, b.screen, &env(&store)).remove(0);
+    draw(turned.as_mut(), &b.t, b.screen);
+    assert!(matches!(tap(turned.as_mut(), &b.t, b.screen, b.frame.back_button()).0, Action::Pop));
+
+    b.tap(b.frame.nav_button(4));
+    b.tap(b.frame.find_button(&b.t));
+    with_cx(&b.t, b.screen, &mut false, |cx| {
+        b.frame.on_text_input(&TextInput::Insert("updates".into()), cx);
+        cx.now += SEARCH_DEBOUNCE;
+        b.frame.on_tick(cx);
+        b.frame.on_text_input(&TextInput::Submit, cx);
+    });
+    b.draw();
+    b.tap(b.frame.list().rect_of(|row| row.name == "Updates").unwrap());
+    assert_eq!(b.frame.name(), "Updates");
+    assert!(matches!(b.tap(b.frame.back_button()).0, Action::None));
+    assert_eq!(b.frame.name(), "General settings");
 }
 
 /// What has the words in its name comes first, and a panel's choices found only

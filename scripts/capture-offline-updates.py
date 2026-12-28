@@ -7,7 +7,7 @@ part ("Also installs: Serif fonts"), and the blocked sheet when the part file
 is missing. Kobo (clara-bw): the notice, and the same install and clean-up.
 
 Run cargo build first (it builds verso-release too); needs minisign. Each
-device gets a signed newer release zip and its serif fonts part file on its
+device gets a signed next-version release zip and its serif fonts part file on its
 "drive", and an older install recorded in installed.json. Tapping Update
 must stage the release and exit with 85 for the launcher; the script checks
 what was staged and recorded, then plays the launcher (puts the staged
@@ -29,8 +29,8 @@ import sim
 OUT = sim.out_dir('offline-updates', clean=True)
 RELEASE = sim.ROOT / 'target/debug/verso-release'
 APP_VERSION = re.search(r'^version = "(.+)"', (sim.ROOT / 'Cargo.toml').read_text(), re.M).group(1)
-# Newer than any version of the app.
-NEW = '99.0.0'
+# One patch after the app's own version, so that it is always an update.
+NEW = '{}.{}.{}'.format(*(lambda a, b, c: (a, b, c + 1))(*map(int, APP_VERSION.split('.'))))
 COMPONENTS = [
     {'id': 'app', 'install': 'verso', 'required': True, 'description': 'Verso'},
     {'id': 'fonts-serif', 'install': 'verso/fonts/serif', 'required': False,
@@ -130,8 +130,8 @@ def env(root, key):
 
 
 def home_notice(s):
-    """Home's update notice, in the last row: books fill the ones above it."""
-    rows = min(4, int((s.h - s.mm(sim.NAV_BAR_MM) - s.mm(50.1)) / s.mm(17.95)))
+    """Home's update notice, in the row after the two books under the large one."""
+    rows = min(3, int((s.h - s.mm(sim.NAV_BAR_MM) - s.mm(50.1)) / s.mm(17.95)))
     return sim.tap(sim.home_row_center(s.size, s.dpi, rows - 1))
 
 
@@ -237,11 +237,6 @@ def downloads_row():
     return ['--settle', *s.tap(s.w / 2, 978), '--settle']
 
 
-def sheet_install(s):
-    """The module sheet's confirm button: right half of the bottom row."""
-    return s.tap(s.w - s.mm(5) - (s.w - s.mm(10) - s.mm(3)) / 4, s.h - s.mm(10))
-
-
 def downloads_from_file(play):
     """After the install (the kept release of the installed version is in
     place): a part file of a component that isn't installed makes its Downloads
@@ -259,7 +254,7 @@ def downloads_from_file(play):
     sim.run(OUT / 'kindle-downloads-from-file-sheet.png', [*downloads_row(), *row, '--settle'], data, books, device=dev,
             screen='settings/updates', env=e, quiet=False)
     sim.run(OUT / 'kindle-downloads-from-file-install.png',
-            [*downloads_row(), *row, '--settle', *sheet_install(s), '--settle'],
+            [*downloads_row(), *row, '--settle', *s.question_answer(0, bar=sim.NAV_BAR_MM), '--settle'],
             data, books, device=dev, screen='settings/updates', env=e, codes=(85,), quiet=False)
     check(True, 'Kindle: Install on the Downloads row from a file exits with 85')
     staged = sim.read_json(root / 'verso/update/staged/staged.json')

@@ -89,9 +89,7 @@ def main():
     resume = portrait.tap(200, 300)
     run('confirm', 'pw6', {}, [*resume, *corner], state=state)
     assert len(records(state)) == 1, 'nothing removed before confirming'
-    margin, button_h = portrait.mm(5), portrait.mm(10)
-    width = (portrait.w - 2 * margin - portrait.mm(3)) / 2
-    remove = portrait.tap(portrait.w - margin - width / 2, portrait.h - margin - button_h / 2)
+    remove = portrait.question_answer(0)
     run('confirm-menu', 'pw6', {}, [*resume, *menu, *tile], state=state)
     run('confirmed', 'pw6', {}, [*resume, *corner, *remove], state=state)
     assert records(state) == []

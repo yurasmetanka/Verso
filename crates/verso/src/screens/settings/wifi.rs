@@ -102,7 +102,7 @@ impl Net {
             cx.redraw();
         }
         if let Some(error) = self.env.net.take_errors().pop() {
-            cx.toast(format::net_error(error, cx.l10n), None);
+            cx.toast_error(format::net_error(error, cx.l10n));
         }
     }
 

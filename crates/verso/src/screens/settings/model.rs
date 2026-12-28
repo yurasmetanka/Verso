@@ -85,6 +85,9 @@ pub(super) struct Row {
     /// The settings page a link opens: search lists that page in its place
     /// and indexes its rows too.
     pub(super) opens: Option<PageId>,
+    /// A switch that only does something while its page shows: search opens the
+    /// page.
+    pub(super) here: bool,
     /// How a panel or one of the five pages shows it.
     pub(super) look: Look,
 }
@@ -189,6 +192,7 @@ impl Row {
             search: None,
             keywords: Vec::new(),
             opens: None,
+            here: false,
             look: Look::default(),
         }
     }
@@ -236,6 +240,11 @@ impl Row {
 
     pub(super) fn variants(mut self, notes: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.variants = notes.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub(super) fn here(mut self) -> Self {
+        self.here = true;
         self
     }
 
@@ -554,6 +563,12 @@ pub(super) trait Page {
 
     /// A dialog over the page, drawn last and touched first, while open.
     fn has_overlay(&self) -> bool {
+        false
+    }
+
+    /// The overlay is a question, which takes the place of the panel it was
+    /// asked from.
+    fn asks(&self) -> bool {
         false
     }
 

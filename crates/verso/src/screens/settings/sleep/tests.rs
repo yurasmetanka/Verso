@@ -56,6 +56,8 @@ fn old_sleep_settings_keep_their_meaning_in_the_rows() {
         "a name no picture has now is a hint of what to fix",
     );
     assert_eq!(shown(&|s| s.sleep_picture = None)[2], black("Always the same one"));
+    assert_eq!(shown(&|s| s.sleep_show = SleepShow::Pictures)[1], black("Fill"), "the cover shows for none chosen");
+    assert_eq!(shown(&|s| s.sleep_picture = Some("cat.png".into()))[1], gray("Fill"));
 }
 
 /// Each choice saves and has the worker prepare what it changed. A tap on a
@@ -104,11 +106,13 @@ fn the_note_counts_the_pictures() {
     let note = |ready_: usize, skipped, subfolders| {
         let mut pictures = (*ready(&vec!["a.png"; ready_])).clone();
         (pictures.skipped, pictures.subfolders) = (skipped, subfolders);
-        pictures_note(&pictures, en)
+        pictures_note(&pictures, true, en)
     };
     assert_eq!(note(24, 0, 0), "24 pictures. Put more in verso/sleep by USB or Wi-Fi transfer.");
     assert_eq!(note(1, 2, 0), "1 picture, 2 skipped. Put more in verso/sleep by USB or Wi-Fi transfer.");
     assert!(note(0, 0, 0).starts_with("No pictures yet, so the book cover shows. Put"));
+    let unknown = pictures_note(&ready(&[]), false, en);
+    assert_eq!(unknown, "Put pictures in verso/sleep by USB or Wi-Fi transfer.", "nobody looked in the folder");
     assert!(note(3, 0, 1).ends_with(" Pictures in subfolders of verso/sleep aren’t used."));
 }
 

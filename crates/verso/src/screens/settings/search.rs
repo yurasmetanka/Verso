@@ -71,7 +71,7 @@ impl Entry {
     }
 
     fn row(page: PageId, row: &Row, name: &str, l10n: L10n) -> Self {
-        let switches = matches!(row.kind, Kind::Switch { .. }) && page.in_frame();
+        let switches = matches!(row.kind, Kind::Switch { .. }) && !row.here && page.in_frame();
         Self {
             page,
             row: Some(row.id),

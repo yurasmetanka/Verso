@@ -366,7 +366,7 @@ impl SelectionState {
             Ok(None) => {} // Blank space leaves the last valid selection intact.
             Err(message) => {
                 log::warn!("selection: {message}");
-                cx.toast(cx.l10n.t("reader-select-text-error"), None);
+                cx.toast_error(cx.l10n.t("reader-select-text-error"));
             }
         }
         if let Some(focus) = self.queued.take()

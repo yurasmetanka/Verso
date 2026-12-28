@@ -289,7 +289,8 @@ impl Page for AboutPage {
             Section::new(vec![
                 Row::switch("repeat", l10n.t("about-keep-measuring"), self.repeating)
                     .note(l10n.t("about-keep-measuring-note"))
-                    .keywords(l10n.keywords("about-kw-interval")),
+                    .keywords(l10n.keywords("about-kw-interval"))
+                    .here(),
             ]),
         ]
     }

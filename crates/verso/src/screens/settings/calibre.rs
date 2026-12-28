@@ -86,7 +86,7 @@ impl CalibrePage {
         };
         let store = &self.env.store;
         let saved = match field {
-            Field::Address if let Some(why) = address_problem(&typed) => return cx.toast(cx.l10n.t(why), None),
+            Field::Address if let Some(why) = address_problem(&typed) => return cx.toast_error(cx.l10n.t(why)),
             Field::Address => save(store, cx, "settings-what-calibre-address", |s| s.calibre.address = typed),
             Field::Password => save(store, cx, "settings-what-calibre-password", |s| s.calibre.password = typed),
         };

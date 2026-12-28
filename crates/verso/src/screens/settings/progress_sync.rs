@@ -49,9 +49,12 @@ fn index<T: PartialEq>(all: &[T], value: &T) -> usize {
     all.iter().position(|v| v == value).unwrap_or(0)
 }
 
-/// The last request's outcome, beside *Sync now*.
+/// When a sync ended, and how.
+type Synced = (u64, Result<(), SyncError>);
+
+/// The outcome of the last sync (`last`), beside *Sync now*.
 /// Another login's or server's result isn't shown: it says nothing about this one.
-fn status_note(status: Option<&Status>, sync: &Config, now: u64, l10n: L10n) -> String {
+fn status_note(status: Option<&Status>, last: Option<&Synced>, sync: &Config, now: u64, l10n: L10n) -> String {
     if status.is_some_and(|s| waits_for_login(s, sync)) {
         return match sync.preset {
             Preset::Readest => {
@@ -60,7 +63,7 @@ fn status_note(status: Option<&Status>, sync: &Config, now: u64, l10n: L10n) -> 
             _ => l10n.t("sync-note-wrong-login").into_owned(),
         };
     }
-    match status.and_then(|s| s.last_for(sync)) {
+    match last {
         Some((at, Ok(()))) => l10n.fmt("sync-note-synced", &[("when", ago(*at, now, l10n).into())]),
         Some((at, Err(crate::sync::SyncError::Network(_)))) => {
             l10n.fmt("sync-note-unreachable", &[("when", ago(*at, now, l10n).into())])
@@ -153,6 +156,11 @@ pub(super) struct ServerSettingsPage {
     tests: Login,
     /// The last test's answer, and what it tested.
     tested: Option<(Login, Result<(), SyncError>)>,
+    /// The login *Sync now* was asked with.
+    syncs: Login,
+    /// Its answer. The service's own `last` has none for a sync that never
+    /// went out: no Wi-Fi, or nothing to send and no book open.
+    synced: Option<(Login, Synced)>,
     /// *Sync now*, until its answer comes.
     syncing: Asking,
     /// When the request whose "… ago" the page last showed was made.
@@ -172,6 +180,8 @@ impl ServerSettingsPage {
             testing: Asking::new(&env, Ask::Check),
             tests: env.store.settings().progress_sync.login(),
             tested: None,
+            syncs: env.store.settings().progress_sync.login(),
+            synced: None,
             syncing: Asking::new(&env, Ask::SyncNow),
             shown_at: Cell::new(None),
             relabel_at: Cell::new(None),
@@ -352,12 +362,14 @@ impl ServerSettingsPage {
         let running = self.syncing.id.is_some();
         let status = self.env.store.sync_started().filter(|_| !running).map(|service| service.status());
         let shown = status.as_ref().filter(|s| sync.on && !waits_for_login(s, sync));
-        self.shown_at.set(shown.and_then(|s| s.last_for(sync)).map(|(at, _)| *at));
+        let answered = self.synced.as_ref().filter(|(login, _)| sync.on && *login == sync.login()).map(|(_, last)| last);
+        let last = [shown.and_then(|s| s.last_for(sync)), answered].into_iter().flatten().max_by_key(|(at, _)| *at);
+        self.shown_at.set(last.filter(|_| shown.is_some()).map(|(at, _)| *at));
         self.schedule_relabel();
         let note = if running {
             l10n.t("toast-syncing").into_owned()
         } else {
-            status_note(status.as_ref(), sync, crate::update::unix_now(), l10n)
+            status_note(status.as_ref(), last, sync, crate::update::unix_now(), l10n)
         };
         let row = Row::button("sync_now", l10n.t("sync-now"), ButtonKind::Secondary)
             .keywords(l10n.keywords("sync-kw-actions"))
@@ -422,7 +434,10 @@ impl Page for ServerSettingsPage {
                 self.tests = self.sync().login();
                 self.testing.ask(&self.env, cx);
             }
-            "sync_now" => self.syncing.ask(&self.env, cx),
+            "sync_now" => {
+                self.syncs = self.sync().login();
+                self.syncing.ask(&self.env, cx);
+            }
             "sign_in" => self.begin_sign_in(cx),
             "sign_out" => self.begin_sign_out(cx),
             "sign_out_anyway" => self.forget_readest(cx),
@@ -448,7 +463,7 @@ impl Page for ServerSettingsPage {
         let saved = match field {
             Field::Address => match parse_address(&typed) {
                 Ok(address) => save(store, cx, "settings-what-sync-address", |s| s.progress_sync.address = address),
-                Err(why) => return cx.toast(format::sync_address_error(why, cx.l10n), None),
+                Err(why) => return cx.toast_error(format::sync_address_error(why, cx.l10n)),
             },
             Field::Username => {
                 let username = typed.trim().to_owned();
@@ -523,7 +538,8 @@ impl Page for ServerSettingsPage {
             self.tested = Some((self.tests.clone(), result));
             cx.redraw();
         }
-        if self.syncing.answer(&self.env).is_some() {
+        if let Some(result) = self.syncing.answer(&self.env) {
+            self.synced = Some((self.syncs.clone(), (crate::update::unix_now(), result)));
             cx.redraw();
         }
     }

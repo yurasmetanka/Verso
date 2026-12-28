@@ -484,6 +484,13 @@ fn jumps_never_mark_the_book_and_a_forward_turn_onto_the_last_page_does() {
     remove_store("end-jumps-open");
 }
 
+/// Not finished, Home and the next book on the open end panel.
+fn end_buttons(r: &mut Reader, theme: &Theme) -> (Rect, Rect, Option<Rect>) {
+    let screen = r.screen;
+    let Overlay::End(panel) = &mut r.overlay else { panic!("the panel opens") };
+    panel.buttons(screen, theme)
+}
+
 #[test]
 fn a_tap_past_the_last_page_opens_the_sheet_with_undo_next_and_home() {
     use crate::geom::Point;
@@ -514,8 +521,7 @@ fn a_tap_past_the_last_page_opens_the_sheet_with_undo_next_and_home() {
     r.metadata.title = "The Book 2".into();
     let open = |r: &mut Reader| {
         tap_side(r, &theme, true, 4);
-        let Overlay::End(sheet) = &r.overlay else { panic!("the sheet opens") };
-        sheet.buttons()
+        end_buttons(r, &theme)
     };
 
     // Without a snapshot-provided next_book, opening the sheet does not parse
@@ -530,8 +536,7 @@ fn a_tap_past_the_last_page_opens_the_sheet_with_undo_next_and_home() {
     tap_unpresented(&mut r, &theme, true, 4);
     assert!(!saved_state(&mut r).finished, "not before the sheet shows");
     r.after_present();
-    let Overlay::End(sheet) = &r.overlay else { panic!("the sheet opens") };
-    let (undo, _, next) = sheet.buttons();
+    let (undo, _, next) = end_buttons(&mut r, &theme);
     assert!(next.is_some(), "the folder has a next book");
     assert_eq!(r.next_book.as_ref().map(|b| b.metadata.title.as_str()), Some("The Book 10"));
     let marked = saved_state(&mut r);
@@ -583,8 +588,7 @@ fn a_tap_past_the_last_page_opens_the_sheet_with_undo_next_and_home() {
     let (mut r, _commands) = end_reader(name, 1, 0, BookState::default());
     r.book_path = Some(folder.join("Book 10.epub"));
     tap_side(&mut r, &theme, true, 0);
-    let Overlay::End(sheet) = &r.overlay else { panic!("a one-page book's sheet") };
-    let (_, home, next) = sheet.buttons();
+    let (_, home, next) = end_buttons(&mut r, &theme);
     assert!(next.is_none(), "no next book at the end of the folder");
     tap_at(&mut r, &theme, home.center());
     assert!(matches!(r.take_leave(), Leave::Home));
@@ -627,10 +631,10 @@ fn the_finished_sheet_counts_saved_and_unwritten_reading() {
         ..Default::default()
     };
     let saved = BookState { stats: Some(earlier), ..Default::default() };
-    assert_eq!(read_line(saved.clone(), 0).as_deref(), Some("Read in 1 h across 2 days"));
+    assert_eq!(read_line(saved.clone(), 0).as_deref(), Some("1 h, over 2 days"));
     // Today's sitting, not yet written, adds its time and its day.
-    assert_eq!(read_line(saved, 120).as_deref(), Some("Read in 1 h 2 min across 3 days"));
-    assert_eq!(read_line(BookState::default(), 120).as_deref(), Some("Read in 2 min"), "read in one sitting");
+    assert_eq!(read_line(saved, 120).as_deref(), Some("1 h 2 min, over 3 days"));
+    assert_eq!(read_line(BookState::default(), 120).as_deref(), Some("2 min"), "read in one sitting");
     assert_eq!(read_line(BookState::default(), 30), None, "under a minute");
 }
 

@@ -384,7 +384,7 @@ impl DictionaryFolders {
             Ok(()) => cx.toast(done, None),
             Err(e) => {
                 log::error!("saving dictionary folders: {e:#}");
-                cx.toast(cx.l10n.t("dict-folder-save-error"), None);
+                cx.toast_error(cx.l10n.t("dict-folder-save-error"));
             }
         }
         self.changed(cx.theme);

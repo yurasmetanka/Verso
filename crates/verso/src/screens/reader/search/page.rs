@@ -364,7 +364,7 @@ impl SearchView {
         }
         let count = if shown && !asks_nothing { session.found(cx.l10n) } else { String::new() };
         self.field.draw(cx, typing, &count);
-        if let Some((_, panel)) = &mut self.held {
+        if let Some((_, panel)) = self.held.as_mut().filter(|_| !cx.bare) {
             panel.draw(cx);
         }
     }

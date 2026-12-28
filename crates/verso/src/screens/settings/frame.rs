@@ -352,6 +352,7 @@ impl SettingsFrame {
     fn show(&mut self, at: &SettingsScreen, cx: &mut EventCx) {
         let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) else { return };
         self.leave_page(cx);
+        self.alone = false;
         self.under.drain(..).rev().for_each(|(mut page, _)| leave(&mut page, cx));
         self.tab = page.id().tab();
         self.view = View::Page(page);
@@ -606,6 +607,7 @@ impl SettingsFrame {
 
     fn open_search(&mut self, cx: &mut EventCx) {
         self.leave_page(cx);
+        self.alone = false;
         self.view = View::Search(Box::new(Search::new(cx.theme, self.screen, &self.env, "")));
         self.start_over(cx.theme);
     }
@@ -857,6 +859,9 @@ impl Screen for SettingsFrame {
     fn relayout_state(&self, state: &mut RelayoutState) {
         let panel = self.panel.as_ref().map(|panel| panel.page.id());
         state.settings.push(match &self.view {
+            View::Page(page) if self.alone && self.under.is_empty() && self.panel.is_none() => {
+                SettingsScreen::Alone(page.id())
+            }
             View::Page(page) => self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen(),
             View::Search(search) => {
                 SettingsScreen::Search { query: search.field.value().to_owned(), tab: self.tab, panel }
@@ -915,6 +920,9 @@ impl Screen for SettingsFrame {
                 cx.label(&cx.l10n.t("settings-no-match"), t.text.row_title, INK, line, HAlign::Left);
             }
             self.draw_field(cx, search);
+        }
+        if cx.bare {
+            return;
         }
         if let Some(panel) = &mut self.panel {
             panel.draw(cx);

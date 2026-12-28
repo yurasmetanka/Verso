@@ -24,7 +24,7 @@ use crate::ui::widgets::{Grid, GridEvent};
 
 use super::super::model::{Next, Page, RowEvent, RowId, Section};
 use super::super::{Env, PageId, save};
-use super::{pictures_note, ready_pictures};
+use super::{pictures_note, ready_pictures, shows_pictures};
 
 pub(in crate::screens::settings) struct SleepPicturePage {
     env: Env,
@@ -202,7 +202,7 @@ impl Page for SleepPicturePage {
     fn draw_fill(&mut self, cx: &mut DrawCx) {
         if self.pictures.ready.is_empty() {
             let t = cx.theme;
-            let note = pictures_note(&self.pictures, self.store().l10n());
+            let note = pictures_note(&self.pictures, shows_pictures(&self.store().settings()), self.store().l10n());
             let style = t.small.gray(INK2);
             let area = self.grid.rect();
             let (_, h) = cx.text.measure(&note, style, Some(area.w as f32));

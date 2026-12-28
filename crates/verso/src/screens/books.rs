@@ -36,6 +36,7 @@ use crate::library::{
 };
 use crate::page_layout::PageLayout;
 use crate::platform::{RefreshMode, TextInput};
+use crate::screens::question::{Question, Stage};
 use crate::screens::reader::{Leave, Reader};
 use crate::screens::styled_sheet::StyledSheet;
 use crate::screens::update::{OfferEvent, OfferSheet, UpdateScreen};
@@ -93,8 +94,8 @@ use cover_draw::{
 };
 pub(in crate::screens) use cover_draw::{cover_outline, draw_title_card};
 use frame::Frame;
+pub(in crate::screens) use home::draw_divider;
 use home::{CrashSheet, HomeView, Way, WayRow};
-pub(in crate::screens) use home::{draw_divider, draw_lines};
 use jump::{JumpEvent, JumpPanel};
 use move_page::MoveVisual;
 use moving::{Moving, PasteEnd};
@@ -102,7 +103,7 @@ use name_field::{NameEvent, NameField, NameOperation};
 pub use navigation::relayout_stack;
 pub use opening::KeptReader;
 use panels::{BrowseChoice, BrowsePanel, HeldPanel, HeldTile, PanelEvent};
-use question::{ConfirmRequest, Question, Stage};
+use question::ConfirmRequest;
 pub(in crate::screens) use rows::list_grid;
 use rows::{Items, library_area, library_grid};
 use same_name::{SameName, SameNamePanel};
@@ -111,11 +112,12 @@ use selection::Selection;
 #[cfg(test)]
 pub(super) use sheets::fit_samples;
 use sheets::refresh_sheet_page;
-pub(crate) use sheets::{ConfirmDelete, Details, synopsis_html};
+pub(crate) use sheets::{Details, synopsis_html};
 use text::{
     CountNoun, counted, folder_delete_message, folder_name, folder_subtitle, listed, missing_message, path_tail,
     smart_counts, status,
 };
+pub(in crate::screens) use text::{cut_name, cut_where};
 use thumbnails::{CoverSpec, Fit, Thumbnails};
 
 /// Untouched this long with the library settled, books likely to be opened
@@ -208,7 +210,7 @@ enum Overlay {
     /// A book's synopsis, opened from its menu.
     Synopsis(StyledSheet),
     /// Whether to reset the reading statistics of a book (its id).
-    ResetStats(ConfirmDelete<String>),
+    ResetStats(Question<String>),
     /// Something asked in a side panel.
     Ask(Question<ConfirmRequest>),
     /// A move found a name taken.

@@ -227,13 +227,19 @@ fn a_test_and_sync_now_answer_on_the_page() {
     assert_eq!(sync.fake.requests(), ["check"]);
     assert_eq!(line(&b, "Test the connection").1, "Works");
 
+    // Nothing to send and no book open: the service keeps no result of it.
+    let said = |b: &Bench| top_row(b, "sync_now").note;
+    b.press("sync_now");
+    b.settle();
+    assert_eq!(sync.fake.requests(), ["check"]);
+    assert_eq!(said(&b).as_deref(), Some("Synced just now"));
+
     // The reader's open book is checked too.
     sync.service.set_open(sync.book.clone(), 3);
     b.press("sync_now");
     b.settle();
     assert_eq!(sync.fake.requests(), ["check", "GET a.epub"]);
     assert!(matches!(&sync.service.take_pulls()[..], [Reply::Pulled { generation: 3, .. }]));
-    let said = |b: &Bench| top_row(b, "sync_now").note;
     assert_eq!(said(&b).as_deref(), Some("Synced just now"));
     // "just now" moves on with the clock: the page ticks within a minute.
     let due = |b: &Bench| b.frame.top_page().unwrap().deadline();
@@ -250,6 +256,19 @@ fn a_test_and_sync_now_answer_on_the_page() {
     assert_eq!(line(&b, "Test the connection").1, "Works");
     b.draw();
     assert_eq!(line(&b, "Test the connection").1, "", "another login's test neither");
+}
+
+/// Sync now without Wi-Fi says so, though nothing was sent that could fail.
+#[test]
+fn sync_now_without_wifi_says_so() {
+    let sync = setup_with(Some(Direction::Manual), Box::new(|_, _, _| Err(crate::sync::service::Offline)));
+    let store = Store::at(sync.data.clone()).with_sync(sync.service.clone());
+    store.update_settings(|s| s.progress_sync = config(Preset::Other)).unwrap();
+    let mut b = Bench::new(&store, PageId::ServerSettings);
+    b.press("sync_now");
+    b.settle();
+    assert_eq!(sync.fake.requests(), Vec::<String>::new());
+    assert_eq!(top_row(&b, "sync_now").note.as_deref(), Some("Couldn't reach the server. Tried just now."));
 }
 
 /// A wrong login shows under Name and password, whether the test or a sync
@@ -330,7 +349,7 @@ fn the_stopped_note_shows_while_either_direction_is_automatic() {
     let status = Status { stopped: Some(login.login()), ..Status::default() };
     for (check, send, stopped) in [(A, M, true), (M, A, true), (M, M, false)] {
         let sync = Config { on: true, check, send, ..login.clone() };
-        let note = status_note(Some(&status), &sync, 0, L10n::default());
+        let note = status_note(Some(&status), status.last_for(&sync), &sync, 0, L10n::default());
         assert_eq!(note.starts_with("Wrong username"), stopped, "{check:?} checking, {send:?} sending: {note}");
     }
     // Network errors stay concise rather than embedding raw transport text.
@@ -342,7 +361,7 @@ fn the_stopped_note_shows_while_either_direction_is_automatic() {
     };
     let sync = Config { on: true, ..login };
     assert_eq!(
-        status_note(Some(&net_status), &sync, 110, L10n::default()),
+        status_note(Some(&net_status), net_status.last_for(&sync), &sync, 110, L10n::default()),
         "Couldn't reach the server. Tried just now."
     );
 }
@@ -702,7 +721,7 @@ fn a_401_under_readest_says_readest_signed_this_device_out() {
     let stopped = Status { stopped: Some(sync.login()), ..Status::default() };
     let l10n = L10n::default();
     let device = crate::platform::device_name();
-    let stopped_note = status_note(Some(&stopped), &sync, 0, l10n);
+    let stopped_note = status_note(Some(&stopped), stopped.last_for(&sync), &sync, 0, l10n);
     assert!(stopped_note.starts_with(&format!("Readest signed this {device} out")), "{stopped_note}");
     assert_eq!(
         format::sync_error_for(&SyncError::Unauthorized, Preset::Readest, l10n),

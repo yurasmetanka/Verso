@@ -19,7 +19,7 @@ use crate::platform::{
     SleepRefusal, StartupLight, TextInput, TurnDirection, Update,
 };
 use crate::reader::FAST_TURN_PAUSE;
-use crate::screens::prompts::{ExitChoice, ExitPrompt};
+use crate::screens::prompts::{ExitChoice, ExitPrompt, UsbPrompt};
 use crate::screens::top_drawer::{DrawerWorker, TopDrawer};
 use crate::screens::untested::UntestedSheet;
 use crate::screens::update::{RollbackSheet, WhatsNewSheet};
@@ -28,7 +28,8 @@ use crate::store::{AutoRotate, SleepBackground};
 use crate::ui::damage::{self, FrameDiff};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, PAPER, Theme};
-use crate::ui::widget::{DrawCx, LightState};
+use crate::ui::widget::{DrawCx, Ground, LightState};
+use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{LightPart, Step, Toast};
 
 mod drawer;
@@ -89,10 +90,13 @@ pub struct App {
     toast: Option<Toast>,
     /// Where the toast was drawn last.
     toast_rect: Rect,
+    /// What the screen on top drew that messages keep clear of: a kept canvas
+    /// still shows it.
+    ground: Option<Ground>,
     /// The current touch started on the toast.
     toast_touch: bool,
-    /// The countdown whose pill that touch started on: a finish that replaces
-    /// the pill before the lift mustn't turn the cancel into a dismiss.
+    /// The countdown whose message that touch started on: a finish that replaces
+    /// the message before the lift mustn't turn the cancel into a dismiss.
     toast_touch_countdown: Option<Instant>,
     /// Refreshes asked for regardless of what changed.
     forced: Vec<Update>,
@@ -148,7 +152,7 @@ pub struct App {
     ambient: Window,
     ambient_last_summary: Option<Instant>,
     pub battery: Option<Battery>,
-    usb_prompt: Option<Box<dyn Screen>>,
+    usb_prompt: Option<UsbPrompt>,
     usb_connected: bool,
     wake_cleanup: Option<Instant>,
     dark_pending: Option<(bool, Instant)>,
@@ -219,6 +223,7 @@ impl App {
             stack: vec![screen],
             toast: None,
             toast_rect: Rect::default(),
+            ground: None,
             toast_touch: false,
             toast_touch_countdown: None,
             forced: Vec::new(),
@@ -463,7 +468,7 @@ impl App {
         });
         if let Err(e) = saved {
             log::error!("saving auto-rotate: {e:#}");
-            self.toast = Some(Toast::new(self.l10n.t("toast-save-auto-rotate-failed"), None, Instant::now()));
+            self.toast = Some(Toast::error(self.l10n.t("toast-save-auto-rotate-failed"), Instant::now()));
             self.needs_redraw = true;
             return false;
         }
@@ -544,7 +549,7 @@ impl App {
         for s in &mut self.stack {
             if let Err(e) = s.on_quit() {
                 log::error!("before turning the screen: {e:#}");
-                self.toast = Some(Toast::new(e.to_string(), None, Instant::now()));
+                self.toast = Some(Toast::error(e.to_string(), Instant::now()));
                 self.needs_redraw = true;
                 return false;
             }
@@ -595,9 +600,11 @@ impl App {
         self.stack = stack;
         assert!(!self.stack.is_empty(), "relayout needs at least one screen");
         if self.usb_prompt.is_some() {
-            self.usb_prompt =
-                Some(Box::new(crate::screens::prompts::UsbPrompt::new(&self.theme, self.canvas.bounds(), self.l10n)));
+            self.usb_prompt = Some(UsbPrompt::new(self.l10n));
         }
+        // Its screen is gone, and with it who would say that it is done.
+        self.end_working_toast();
+        self.ground = None;
         self.toast_touch = false;
         self.touch_down = false;
         self.refresh_all(RefreshMode::Full);
@@ -690,7 +697,7 @@ impl App {
         self.on_gesture(Gesture::Cancel(crate::geom::Point::default()));
         self.toast = None;
         self.toast_touch = false;
-        self.exit_prompt = Some(ExitPrompt::new(&self.theme, self.canvas.bounds(), ssh, self.l10n));
+        self.exit_prompt = Some(ExitPrompt::new(ssh, None, self.l10n));
         self.needs_redraw = true;
     }
 
@@ -770,6 +777,7 @@ impl App {
         self.kept_dirty = keeps && overlays;
         let mut hints = Vec::new();
         let light = self.light_state();
+        let hand = self.hand();
         self.text.trim_glyphs();
         let shot;
         {
@@ -777,19 +785,27 @@ impl App {
                 DrawCx::new(&mut self.canvas, &mut self.text, &mut self.icons, &self.theme, self.l10n, &mut hints);
             cx.battery = self.battery;
             cx.light = light;
+            cx.hand = hand;
+            cx.said = self.toast.is_some();
+            // A question over everything takes the place of what is open.
+            cx.bare = self.usb_prompt.is_some() || self.exit_prompt.is_some();
             if let Some(screen) = self.stack.last_mut() {
                 screen.draw(&mut cx);
             }
-            if let Some(drawer) = &mut self.drawer {
-                drawer.draw(&mut cx);
+            match self.ground {
+                Some(ground) if keeps => cx.ground = ground,
+                _ => self.ground = Some(cx.ground),
             }
-            if let Some(notice) = self.notices.front_mut() {
-                notice.draw(&mut cx);
-            }
-            if let Some(prompt) = &mut self.usb_prompt {
+            if !std::mem::take(&mut cx.bare) {
+                if let Some(drawer) = &mut self.drawer {
+                    drawer.draw(&mut cx);
+                }
+                if let Some(notice) = self.notices.front_mut() {
+                    notice.draw(&mut cx);
+                }
+            } else if let Some(prompt) = &mut self.exit_prompt {
                 prompt.draw(&mut cx);
-            }
-            if let Some(prompt) = &self.exit_prompt {
+            } else if let Some(prompt) = &mut self.usb_prompt {
                 prompt.draw(&mut cx);
             }
             // Before the toast layer, so this frame's toast isn't in the shot.
@@ -954,11 +970,28 @@ impl App {
             // the release itself changes no pixels.
             self.needs_redraw |= !self.fast_debt.is_empty();
         }
+        if self.toast_touch {
+            // Touches on a message are its own, whatever is under it, and
+            // only take it away.
+            if g.ends_touch() {
+                self.toast_touch = false;
+                if matches!(g, Gesture::Tap(_)) {
+                    // Only a press on the countdown's own toast cancels it;
+                    // another toast is just dismissed.
+                    if self.toast_touch_countdown.is_some() && self.toast_touch_countdown == self.screenshot_due {
+                        self.screenshot_due = None;
+                    }
+                    self.toast = None;
+                    self.needs_redraw = true;
+                }
+            }
+            return;
+        }
         if let Some(mut prompt) = self.exit_prompt.take() {
             let choice = prompt.on_gesture(&g);
             self.needs_redraw = true;
             match choice {
-                Some(ExitChoice::Cancel) => {}
+                Some(ExitChoice::Stay) => {}
                 Some(ExitChoice::Exit) => self.exit = true,
                 Some(ExitChoice::StopSsh) => {
                     self.exit = true;
@@ -987,22 +1020,6 @@ impl App {
             if notice.on_gesture(&g) {
                 self.notices.pop_front();
                 self.on_background();
-            }
-            return;
-        }
-        if self.toast_touch {
-            // Touches on the toast only dismiss it.
-            if g.ends_touch() {
-                self.toast_touch = false;
-                if matches!(g, Gesture::Tap(_)) {
-                    // Only a press on the countdown's own toast cancels it;
-                    // another toast is just dismissed.
-                    if self.toast_touch_countdown.is_some() && self.toast_touch_countdown == self.screenshot_due {
-                        self.screenshot_due = None;
-                    }
-                    self.toast = None;
-                    self.needs_redraw = true;
-                }
             }
             return;
         }
@@ -1086,7 +1103,7 @@ impl App {
         let idle = self.stack.last().filter(|s| s.has_idle_work()).map(|_| Instant::now());
         let drawer = self.drawer.as_ref().map(TopDrawer::deadline);
         let dark = self.dark_pending.map(|(_, due)| due);
-        let toast = self.toast.as_ref().map(|t| t.until);
+        let toast = self.toast.as_ref().and_then(|t| t.until);
         let turn = self.turn_clean_up_due();
         [screen, idle, drawer, toast, self.wake_cleanup, dark, self.screenshot_due, turn].into_iter().flatten().min()
     }
@@ -1119,8 +1136,7 @@ impl App {
         if self.screenshot_due.is_some_and(|due| now >= due) {
             self.screenshot();
         }
-        if self.toast.as_ref().is_some_and(|t| now >= t.until) {
-            self.toast = None;
+        if self.toast.take_if(|t| t.until.is_some_and(|until| now >= until)).is_some() {
             self.needs_redraw = true;
         }
         self.drawer_tick(now);
@@ -1198,15 +1214,15 @@ impl App {
             && let Err(e) = crate::platform::ssh::stop()
         {
             log::error!("stopping SSH on exit: {e:#}");
-            self.refuse_exit(self.l10n.t("exit-stop-ssh-failed").into_owned());
+            self.refuse_exit(self.l10n.t("exit-ssh-off-failed").into_owned());
             return false;
         }
         true
     }
 
-    /// Shows `message` over the first screen.
-    pub fn notify(&mut self, message: String) {
-        self.toast = Some(Toast::new(message, None, Instant::now()));
+    /// Shows over the first screen what didn't work before it.
+    pub fn notify_error(&mut self, message: String) {
+        self.toast = Some(Toast::error(message, Instant::now()));
     }
 
     /// Best-effort flush before handing the screen to the Kindle's PIN dialog.
@@ -1223,7 +1239,7 @@ impl App {
 
     /// Undoes everything a confirmed exit set, whichever step refused it.
     fn refuse_exit(&mut self, message: String) {
-        self.toast = Some(Toast::new(message, None, Instant::now()));
+        self.toast = Some(Toast::error(message, Instant::now()));
         self.exit = false;
         // A launcher code left behind would turn a later plain exit into it.
         self.exit_code = None;
@@ -1348,7 +1364,7 @@ impl App {
             .map_or(Ok(()), |services| services.store.update_settings(|s| s.auto_brightness = on).map(|_| ()));
         if let Err(e) = saved {
             log::error!("saving auto brightness: {e:#}");
-            self.toast = Some(Toast::new(self.l10n.t("toast-save-auto-brightness-failed"), None, Instant::now()));
+            self.toast = Some(Toast::error(self.l10n.t("toast-save-auto-brightness-failed"), Instant::now()));
             self.needs_redraw = true;
             // The platform was told `on`, so tell it back.
             self.auto_brightness = !on;
@@ -1391,7 +1407,7 @@ impl App {
         {
             log::error!("saving auto brightness: {e:#}");
         }
-        self.toast = Some(Toast::new(self.l10n.t("toast-auto-brightness-refused"), None, Instant::now()));
+        self.toast = Some(Toast::error(self.l10n.t("toast-auto-brightness-refused"), Instant::now()));
         self.needs_redraw = true;
     }
 
@@ -1479,7 +1495,7 @@ impl App {
         if let Some(area) = self.sleep_drawer.take() {
             self.flash_drawer_area(area);
         }
-        self.toast = Some(Toast::new(message, None, Instant::now()));
+        self.toast = Some(Toast::error(message, Instant::now()));
         self.needs_redraw = true;
     }
 
@@ -1488,14 +1504,14 @@ impl App {
     fn finish_report(&mut self) {
         let Some(result) = self.report.as_ref().and_then(crate::report::Building::finished) else { return };
         self.report = None;
-        let message = match result {
-            Ok(filename) => self.l10n.fmt("report-saved", &[("name", filename.into())]),
+        let now = Instant::now();
+        self.toast = Some(match result {
+            Ok(filename) => Toast::new(self.l10n.fmt("report-saved", &[("name", filename.into())]), None, now),
             Err(e) => {
                 log::error!("creating problem report: {e:#}");
-                self.l10n.t("report-failed").into_owned()
+                Toast::error(self.l10n.t("report-failed"), now)
             }
-        };
-        self.toast = Some(Toast::new(message, None, Instant::now()));
+        });
         self.needs_redraw = true;
     }
 
@@ -1506,7 +1522,7 @@ impl App {
         self.sleep_drawer = None;
         // The requested frame never drew; the wake frame is a different screen.
         self.screenshot_pending = false;
-        // `end_countdown` drops the pill too: `Instant` doesn't advance across
+        // `end_countdown` drops the message too: `Instant` doesn't advance across
         // suspend, so it would otherwise linger after waking.
         self.end_countdown();
         // First, because a pending switch keeps `frame` from drawing.
@@ -1672,10 +1688,7 @@ impl App {
         if !self.asleep {
             self.on_gesture(Gesture::Cancel(crate::geom::Point::default()));
         }
-        self.usb_prompt = connected.then(|| {
-            Box::new(crate::screens::prompts::UsbPrompt::new(&self.theme, self.canvas.bounds(), self.l10n))
-                as Box<dyn Screen>
-        });
+        self.usb_prompt = connected.then(|| UsbPrompt::new(self.l10n));
         self.needs_redraw = true;
         true
     }
@@ -1711,6 +1724,18 @@ impl App {
         // Use a bounded cleanup on every wake; firmware hibernation detection is
         // inconsistent on PW6, and this avoids reading Amazon's private state.
         self.schedule_wake_cleanup();
+    }
+
+    /// The side of the hand that holds the device: everything drawn asks here
+    /// each frame, so a change in Settings changes all of it at once.
+    fn hand(&self) -> Side {
+        self.services.as_ref().map_or(Side::Right, |s| Side::of_hand(s.store.settings().hand()))
+    }
+
+    /// Takes away the word that something is under way (`Toast::working`)
+    /// when the screen it is about goes under another.
+    fn end_working_toast(&mut self) {
+        self.toast.take_if(|t| t.until.is_none());
     }
 
     /// A screen is about to go on top of the current one.
@@ -1797,7 +1822,7 @@ impl App {
             // the page's *Download* again is the way on.
             if self.toast.is_none() {
                 let message = self.l10n.t("catalog-book-gone").into_owned();
-                self.toast = Some(crate::ui::widgets::Toast::new(message, None, Instant::now()));
+                self.toast = Some(crate::ui::widgets::Toast::error(message, Instant::now()));
             }
             self.needs_redraw = true;
         }
@@ -1834,12 +1859,14 @@ impl App {
         match action {
             Action::None => {}
             Action::Push(screen) => {
+                self.end_working_toast();
                 self.cover_top();
                 self.stack.push(screen);
                 self.needs_redraw = true;
                 self.screen_changed = true;
             }
             Action::PushAll(screens) => {
+                self.end_working_toast();
                 self.cover_top();
                 self.stack.extend(screens);
                 self.needs_redraw = true;

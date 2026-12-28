@@ -76,9 +76,9 @@ screen. Verso won't start while KOReader is running or while the Kindle is
 asleep.
 
 - **Connecting USB while reading:** when you plug the Kindle into a computer,
-  Verso asks what to do. **Exit to connect to computer** goes back to Amazon's
-  interface so you can transfer files over USB. **Keep reading** stays in Verso
-  and charges. A wall charger just charges, without asking.
+  Verso asks what to do. **Exit** goes back to Amazon's interface so you can
+  copy files over USB. **Keep reading**, or a tap beside the question, stays in
+  Verso and charges. A wall charger just charges, without asking.
 - **Where files live** (`/mnt/us/` on the Kindle is the top folder of the USB
   drive):
   - the app and its logs: `/mnt/us/verso/`
@@ -224,8 +224,8 @@ With a goal set, the **Stats** button shows today's reading against it, such as
 met*. With no goal, or with **Settings → Library → Home → Today’s reading** off,
 the button just says *Stats*. Your reading time is still recorded.
 
-A book's *Details* also show its stats, and the **Finished** sheet shows how
-long you spent reading the book.
+A book's *Details* also show its stats, and the **Finished** panel at the end of
+a book shows how long you spent reading it, and over how many days.
 
 To start a book's stats over, for example before rereading it, tap **Reset** in
 its *Details*, or tap the book in Stats and then **Reset** in its panel. To
@@ -834,13 +834,21 @@ Library doesn't list a protected AZW3 at all.
   Highlights and marks**. Then no tap waits.
   Comics and PDF pages without text have no reading mark.
 - **Ask before exit** (**Settings → General**, off by default): when on,
-  Exit asks before leaving, and offers to stop the SSH server if it is running.
-  When off, SSH keeps running after you exit.
-- **Back pill:** after you jump somewhere (from Contents, Notes, the chapter
-  arrows, the slider or a link), a `← Back to p. N` pill takes you back in one
-  tap. It follows **Settings → Reading → Page numbers** and goes away once you
-  turn pages again. To stay where you are and uncover the text under it, tap
-  the `×` at its right end.
+  Exit asks before leaving, and offers to turn the SSH server off if it is on.
+  **Stay**, or a tap beside the question, keeps Verso open. When the setting is
+  off, SSH keeps running after you exit.
+- **The way back:** after you jump somewhere (from Contents, Notes, the chapter
+  arrows, the slider or a link), a gray tab at the bottom of the screen has the
+  page you came from, such as `← Page 107`. Tap it to go back. It follows
+  **Settings → Reading → Page numbers** and goes away once you turn the page. To
+  stay where you are and uncover the text under it, tap its `×`.
+- **Messages and questions:** a short message is a gray tab at the bottom of the
+  screen, on the side where your hand isn't. It goes away by itself after a few
+  seconds, or when you tap it. A message about something that went wrong stays a
+  little longer. Questions, and messages with buttons, open on the side of your
+  hand, so that your thumb reaches them. The last button of a question is the
+  way out, and a tap beside the question leaves things as they are.
+  **Settings → General → Your hand** sets which hand you hold the device with.
 
 ### Top Drawer
 
@@ -899,7 +907,7 @@ does what it always does there, and the Top Drawer stays closed.
   - **About**, which opens [About this Kindle](#about-this-kindle) over the
     screen you are on: the device details, memory, storage and processor
     use. Back returns you to that screen.
-  - **Screenshot**, which saves a picture of the screen three seconds after
+  - **Screenshot**, which saves a picture of the screen five seconds after
     you tap it (see below).
   - **Calibre**, which connects to calibre on your computer (see [Sending
     books from calibre](#sending-books-from-calibre)).
@@ -927,7 +935,7 @@ it. These tiles have settings to open:
 | Sync | **Sync** |
 
 The settings open over the screen you are on, so **Close** or **Back** returns
-you to it. From **Advanced**, tap **Back** and then **Close**. You can lift your
+you to it. You can lift your
 finger anywhere, and nothing in Settings changes. The other tiles do nothing when
 held.
 
@@ -943,8 +951,8 @@ fewer than 12 tiles, it was added once, before **Settings**. If you turn it off,
 it stays off.
 
 **Screenshot** isn't in the drawer on a new install: add it from **More
-tiles**. Tapping it closes the Top Drawer and shows "Screenshot in 3 seconds —
-tap to cancel". Tap that message to cancel. The three seconds give you time to
+tiles**. Tapping it closes the Top Drawer and shows "Screenshot in 5
+seconds". Tap that message to cancel. The five seconds give you time to
 open what you want in the picture, such as a dictionary card, a menu or the Top
 Drawer itself. The picture shows the screen as it is when the time is up,
 without the countdown or other messages. Verso saves it as a PNG named by the
@@ -1026,8 +1034,8 @@ a remote may disconnect for a moment when Wi-Fi turns off.
     automatic brightness, on Kindles with a light sensor.
   - **The bar at the bottom** shows the chapter, how much of the book you have
     read, and the pages and time left. `‹` and `›` go to the chapter before and
-    after. Drag the knob to go anywhere in the book. The back pill then takes
-    you back to where you were. The bar is divided into chapters, or into parts
+    after. Drag the knob to go anywhere in the book. The way back then takes
+    you to where you were. The bar is divided into chapters, or into parts
     when the book has too many chapters to show. A book without chapters has a
     plain bar, and no `‹` and `›`.
   - Tap the battery in the top corner for the **Top Drawer**.
@@ -1087,7 +1095,7 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   font. With **Publisher font** it is in Literata. It is a little smaller than
   the book's text, from 9 to 14 pt. **Go to note** shows the full
   passage in the book. Other links inside the book jump straight to their target, and
-  the back pill brings you back.
+  the way back brings you back.
 - **Image viewer:** long-press a diagram, illustration or inline SVG to open it
   full screen. Long-pressing a tiny inline icon, or text near an image, still
   selects text, and tapping an image that is a link follows the link. Blank
@@ -1096,8 +1104,10 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   to `4×`. Drag to pan; the image moves when you lift your finger. Tap
   anywhere else to show or hide the bar.
 - **End of book:** turning to the last page marks the book **Finished**.
-  Tapping forward once more opens the **Finished** sheet, with **Undo**, **Next**
-  (the next book in the folder, if there is one) and **Home**.
+  Tapping forward once more opens the **Finished** panel. It has the next book
+  in the folder, if there is one, then **Home** and **Not finished**, which takes
+  the mark off again. A tap beside the panel closes it, and the book stays
+  finished.
 
 ### Leaving notes out of progress
 
@@ -1308,7 +1318,7 @@ with an example page.
     numbers** and reading stats count both pages. PDFs and comics aren't
     affected: they keep their own **View**.
 - **Page numbers** (**Settings → Reading → Page numbers**) chooses whether
-  Contents, the Reader Menu, the Notes page, Search results and the Back pill
+  Contents, the Reader Menu, the Notes page, Search results and the way back
   show *Screen pages* (default) or *Book pages*. *Book pages* uses the
   publisher's page numbers when the book has them. A book without them gets
   generated pages instead: one generated page per **Characters on a page**
@@ -1421,7 +1431,8 @@ with an example page.
   choice is remembered for the next **Highlight**. To keep the selection
   without highlighting, tap anywhere outside the styles.
 - **Bookmarks:** tap the top-right corner of the page, or **Bookmark** in the
-  Reader Menu, to add or remove a bookmark.
+  Reader Menu, to add or remove a bookmark. If the bookmark has a note, Verso
+  asks before it removes both.
 - **Notes page** (Reader Menu → **Notes**): your highlights and bookmarks in
   reading order, under the names of their chapters. It opens near the page
   you're reading. A highlight looks as it does in the book, with your note
@@ -1878,11 +1889,13 @@ KOReader this is the **Document matching method**, and its *Binary* setting is
 *Their contents*. With *Their file name*, renaming a book's file makes it a
 different book on the server: its position goes out under the new name.
 
-When another device has a newer position, Verso shows a card like
-*"Phone: p. 214 · 62% · 2 hours ago"*, with **Stay here**
-and **Go there**. An answer that arrives after you've turned the page, or after
-the Kindle wakes, shows as a small pill over the page instead. It goes away on
-the next turn, or when you tap its `×`. Verso never jumps on its own: **Go there** is the only thing
+When another device has a newer position, Verso says so, for
+example *"Phone is ahead"*, with the page, the percentage and when it was saved.
+**Go there** takes you to that page and **Stay here** keeps you on this one.
+Turning the page is the same as **Stay here**. An answer that arrives after
+you've turned the page, or after the Kindle wakes, shows as a gray tab at the
+bottom of the page instead, such as `Phone: page 214 ›`. Tap it to go there. It
+goes away on the next turn, or when you tap its `×`. Verso never jumps on its own: **Go there** is the only thing
 that moves you, and it leaves a way back.
 
 A newer position can be earlier in the book. If another device has a new
@@ -1893,8 +1906,8 @@ or without a network.
 
 The first **Sync now** for an account also sends the position of every book
 you've opened before, the most recently opened first. Verso skips books
-with a newer position on another device and shows the card when you next
-open them. Later taps send the open book's position and any other pending
+with a newer position on another device and tells you about it when you
+next open them. Later taps send the open book's position and any other pending
 positions. After you switch to another server or account, the first
 **Sync now** sends all your books again. If another device read further in a
 book on the new account, Verso offers that position instead of sending over
@@ -1907,7 +1920,7 @@ Things to know:
 - Komga remembers only the chapter in an EPUB, not the page. **Go there** takes
   you to the start of the chapter the other device was in. PDFs and comics sync
   to the page.
-- Komga doesn't say when a position was saved, so the card shows no time.
+- Komga doesn't say when a position was saved, so Verso shows no time for it.
 
 ### Syncing with Readest
 
@@ -2022,7 +2035,8 @@ day, and not below 20% battery unless the Kindle is charging.
   Kindle and try again, or install Verso again from its zip or KPM package.
 - **When an update is ready**, the top of **Settings → General → Updates** says
   what is new. **Update** installs it, **All changes** shows its release notes,
-  and **Skip this one** stops the notice about this version.
+  and **Skip this one** stops the notice about this version. From Home's notice,
+  the same button is **Skip this version**.
 - **Release notes:** an update offer shows the release notes, split into pages
   when they're long (swipe, or use ‹ and ›). The first time Verso opens after
   an update, **What’s new** shows the notes for up to five versions since the
@@ -2046,7 +2060,7 @@ If your Kindle never goes online, you can update it from a file. This works from
 3. If you installed any downloads from the list below, such as fonts or Russian word forms, copy their files from the same release beside the zip. They are named like `fonts-serif-<version>.tar.gz` (`kobo-fonts-serif-<version>.tar.gz` on a Kobo). A download you installed keeps the old version of its files until you do this, so the update waits for the file of any installed download that the new release changes. A file for a download you haven't installed is installed along with the update.
 4. Eject the Kindle and start Verso.
 
-Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. **Skip this one** works as it does for an online update. **Later** hides the offer until you start Verso again or copy a different file.
+Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. Skipping works as it does for an online update. **Later** hides the offer until you start Verso again or copy a different file.
 
 Once the new version has started, Verso deletes the files the next time it starts, you open **Settings → General → Updates** or you install another update from a file. If the update is rolled back, it keeps them. Only the files the update used are deleted: other copies, such as an older zip or a second copy in another folder, stay until you delete them.
 
@@ -2137,7 +2151,8 @@ The guide is in English.
 *night* finds Dark mode. Names from earlier versions of Verso work too. In
 another interface language, so do the English names and words. Under each result
 you see where it lives. The results are the settings themselves, so you can
-change one right there.
+change one right there. The ones that open a page or a panel open it, and
+**Back** then goes to the settings page it belongs to.
 
 ### Dark mode
 
@@ -2280,7 +2295,9 @@ what to fix. Verso never shows another picture in its place. A file you just
 deleted can still show until Verso next looks through the folder. Going back to
 *Shuffled* or *In order* goes on where those left off.
 
-The panel says how many pictures there are, and how many were skipped. A picture
+The panel says how many pictures there are, and how many were skipped. With
+**Show** on *Book cover* Verso doesn't look in the folder, so it may only say
+where to put them. A picture
 is skipped when it is damaged, in another format, more than 8,192 pixels on a
 side, or larger than 25 megapixels (16 megapixels on Kindles with 512 MB of
 memory). Pictures inside a subfolder aren't used, and the panel says so when the

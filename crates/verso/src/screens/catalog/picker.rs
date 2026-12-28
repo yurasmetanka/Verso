@@ -8,7 +8,7 @@ use crate::geom::Rect;
 use crate::gfx::Icon;
 use crate::opds::client::shown_host;
 use crate::platform::{KeyAction, Waker};
-use crate::screens::books::{draw_lines, list_grid};
+use crate::screens::books::list_grid;
 use crate::screens::settings::PageId;
 use crate::screens::{Action, EventCx, Screen};
 use crate::store::{Catalog as SavedCatalog, Store};
@@ -124,7 +124,7 @@ impl Screen for Catalogs {
             let t = cx.theme;
             let area = self.frame.area(self.screen, t);
             let note = cx.l10n.t("catalog-empty-note");
-            draw_lines(cx, &note, t.text.detail, INK_SOFT, Rect { y: area.y + t.mm(2.7), h: area.h / 2, ..area });
+            cx.lines(&note, t.text.detail, INK_SOFT, Rect { y: area.y + t.mm(2.7), h: area.h / 2, ..area });
         }
         rows::draw(cx, &self.grid, &self.rows, |_| String::new());
         self.frame.draw_bar(cx);

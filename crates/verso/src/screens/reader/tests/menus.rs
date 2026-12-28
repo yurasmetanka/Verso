@@ -263,9 +263,10 @@ fn the_corner_and_the_menu_ribbon_toggle_the_bookmark_without_rendering_the_page
     r.annotations.collection.records[0].note = Some("Opening image".into());
     for remove in [false, true] {
         test_cx(&theme, |cx| tap(&mut r, corner, cx));
-        let Overlay::RemoveBookmark(confirm) = &r.overlay else { panic!("asks first") };
-        let button = if remove { confirm.delete.rect() } else { confirm.cancel.rect() };
-        test_cx(&theme, |cx| tap(&mut r, button.center(), cx));
+        let screen = r.screen;
+        let Overlay::RemoveBookmark(question) = &mut r.overlay else { panic!("asks first") };
+        let at = question.stand(screen, &theme)[usize::from(!remove)];
+        test_cx(&theme, |cx| tap(&mut r, at, cx));
         assert!(matches!(r.overlay, Overlay::None));
         assert_eq!(r.annotations.bookmarked(3), !remove);
     }

@@ -341,7 +341,9 @@ impl Contents {
             if let About::Entry(i) = about {
                 panel.set_detail(entry_detail(book, i, self.after(i), self.is_left_out(i), cx.l10n));
             }
-            panel.draw(cx);
+            if !cx.bare {
+                panel.draw(cx);
+            }
             self.panel = Some((about, panel));
         }
     }

@@ -1,20 +1,19 @@
-//! The sheet that asks before an optional part of a release (fonts, word forms)
-//! is installed or removed: Settings → Updates → Downloads (`settings::downloads`)
-//! and the hints where a part would help open it.
-use std::borrow::Cow;
+//! The question before an optional part of a release (fonts, word forms) is
+//! installed or removed: Settings → General → Updates → Downloads
+//! (`settings::downloads`) and the hints where a part would help open it.
 use std::sync::Arc;
 
 use verso_update::check::Module;
 
 use crate::geom::Rect;
-use crate::gfx::HAlign;
+use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::screens::format::file_size;
-use crate::screens::update::sheet;
+use crate::screens::question::{Question, Reply, Title};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK2, Theme};
+#[cfg(test)]
+use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind, Sheet};
 use crate::update::{self, Job, ModuleFile};
 
 /// A module's short name, else its description, else its id.
@@ -24,30 +23,21 @@ pub(super) fn module_name(module: &Module) -> &str {
 
 /// Install or Remove, confirmed: the module, its sizes, what happens next
 /// and, for fonts, that books lay out again.
-pub struct ModuleSheet {
-    sheet: Sheet,
+pub(crate) struct ModuleSheet {
     module: Module,
     remove: bool,
     /// Install from this part file, not a download.
     file: Option<Arc<ModuleFile>>,
-    message: String,
-    text: Rect,
-    /// Why the button is off: Verso wasn't started by a launcher that installs.
-    blocked: Option<Cow<'static, str>>,
-    blocked_rect: Rect,
-    cancel: Button,
-    confirm: Button,
+    question: Question<()>,
 }
 
 impl ModuleSheet {
-    pub fn new(
-        t: &Theme,
-        screen: Rect,
-        module: Module,
-        remove: bool,
-        file: Option<Arc<ModuleFile>>,
-        l10n: L10n,
-    ) -> Self {
+    #[cfg(test)]
+    pub fn stand(&mut self, screen: Rect, t: &Theme) -> Vec<crate::geom::Point> {
+        self.question.stand(screen, t)
+    }
+
+    pub fn new(module: Module, remove: bool, file: Option<Arc<ModuleFile>>, l10n: L10n) -> Self {
         let name = module_name(&module).to_owned();
         // The description, unless it is the title already.
         let about = if module.name.is_empty() || module.description.is_empty() {
@@ -90,34 +80,23 @@ impl ModuleSheet {
             message.push(' ');
             message.push_str(&l10n.t("module-fonts-reopen-note"));
         }
-        let blocked = (!update::can_install())
-            .then(|| l10n.t(if remove { "module-blocked-remove" } else { "module-blocked-install" }));
-        let sheet = sheet(title, t.mm(62.0), screen, t);
-        let c = sheet.content(t);
-        let buttons_y = c.bottom() - t.margin - t.button_h;
-        let w = (c.w - t.mm(3.0)) / 2;
-        let mut cancel = Button::new(l10n.t("common-cancel"), ButtonKind::Secondary);
-        cancel.place(Rect::new(c.x, buttons_y, w, t.button_h), t);
-        let mut confirm =
-            Button::new(l10n.t(if remove { "downloads-remove" } else { "downloads-install" }), ButtonKind::Primary);
-        confirm.place(Rect::new(c.right() - w, buttons_y, w, t.button_h), t);
-        confirm.enabled = blocked.is_none();
-        let blocked_rect = Rect::new(c.x, buttons_y - t.mm(9.0), c.w, t.mm(7.0));
-        let bottom = if blocked.is_some() { blocked_rect.y } else { buttons_y } - t.mm(3.0);
-        let text = Rect { h: bottom - c.y, ..c };
-        Self { sheet, module, remove, file, message, text, blocked, blocked_rect, cancel, confirm }
+        let mut question = if remove {
+            Question::removing((), Title::plain(title), message, "downloads-remove", l10n)
+        } else {
+            let answers = [(Icon::Check, "downloads-install"), (Icon::ArrowLeft, "module-not-now")];
+            let answers = answers.map(|(icon, key)| (icon, l10n.t(key).into_owned()));
+            Question::new((), Title::plain(title), message, answers.into())
+        };
+        // Verso wasn't started by a launcher that installs.
+        if !update::can_install() {
+            let why = l10n.t(if remove { "module-blocked-remove" } else { "module-blocked-install" });
+            question = question.with_soft(why).refused();
+        }
+        Self { module, remove, file, question }
     }
 
-    pub fn draw(&self, cx: &mut DrawCx) {
-        let t = cx.theme;
-        self.sheet.draw(cx);
-        let h = cx.text.measure(&self.message, t.body, Some(self.text.w as f32)).1.ceil() as i32;
-        cx.paragraph(&self.message, t.body, Rect { h: h.min(self.text.h), ..self.text }, HAlign::Left);
-        if let Some(why) = &self.blocked {
-            cx.paragraph(why, t.small.gray(INK2), self.blocked_rect, HAlign::Left);
-        }
-        self.cancel.draw(cx);
-        self.confirm.draw(cx);
+    pub fn draw(&mut self, cx: &mut DrawCx) {
+        self.question.draw(cx);
     }
 
     /// What confirming starts.
@@ -130,17 +109,14 @@ impl ModuleSheet {
         }
     }
 
-    /// What shows pressed: the close, Cancel and confirm buttons.
-    pub fn visual_state(&self) -> [bool; 3] {
-        [self.sheet.is_pressed(), self.cancel.is_pressed(), self.confirm.is_pressed()]
+    /// The answer that shows pressed.
+    pub fn pressed(&self) -> Option<usize> {
+        self.question.pressed()
     }
 
     /// Some(true) to go ahead, Some(false) to close.
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<bool> {
-        if self.sheet.on_gesture(g) || self.cancel.on_gesture(g) {
-            return Some(false);
-        }
-        self.confirm.on_gesture(g).then_some(true)
+        self.question.on_gesture(g).map(Reply::accepts)
     }
 }
 
@@ -184,7 +160,6 @@ pub(super) fn fit_samples(
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    use crate::ui::fit::{Parts, text_h};
     let (module, file) = sample_module_file();
     [
         ("ModuleSheet install", false, None),
@@ -192,16 +167,8 @@ pub(super) fn fit_samples(
         ("ModuleSheet remove", true, None),
     ]
     .into_iter()
-    .map(|(name, remove, file)| {
-        let s = ModuleSheet::new(t, screen, module.clone(), remove, file.clone(), l10n);
-        let title = s.sheet.title_rect(t).unwrap_or_default();
-        let mut parts = Parts::new(name, s.sheet.rect(), [s.cancel.rect(), s.confirm.rect()])
-            .title(title, text.width(&s.sheet.title, t.heading).ceil() as i32)
-            .body(s.text, text_h(text, &s.message, t.body, s.text.w));
-        if let Some(why) = &s.blocked {
-            parts = parts.body(s.blocked_rect, text_h(text, why, t.small, s.blocked_rect.w));
-        }
-        parts
+    .flat_map(|(name, remove, file)| {
+        ModuleSheet::new(module.clone(), remove, file, l10n).question.fit_parts(name, t, screen, text, l10n)
     })
     .collect()
 }
@@ -212,13 +179,13 @@ mod tests {
 
     #[test]
     fn install_starts_the_file_job_for_a_row_with_a_file_and_the_online_one_otherwise() {
-        let (t, rect, l10n) = (Theme::for_dpi(300), Rect::new(0, 0, 1072, 1448), L10n::default());
+        let l10n = L10n::default();
         let (module, file) = sample_module_file();
-        let sheet = |file| ModuleSheet::new(&t, rect, module.clone(), false, file, l10n).job();
+        let sheet = |file| ModuleSheet::new(module.clone(), false, file, l10n).job();
         assert!(matches!(sheet(Some(file.clone())), Job::InstallModuleFromFile(f) if Arc::ptr_eq(&f, &file)));
         assert_eq!(sheet(None), Job::InstallModule("fonts-serif".into()));
         assert_eq!(
-            ModuleSheet::new(&t, rect, module.clone(), true, Some(file), l10n).job(),
+            ModuleSheet::new(module.clone(), true, Some(file), l10n).job(),
             Job::RemoveModule("fonts-serif".into())
         );
     }

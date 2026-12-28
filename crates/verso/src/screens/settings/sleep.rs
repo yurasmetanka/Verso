@@ -84,10 +84,13 @@ pub(super) fn pictures_summary(s: &Settings, l10n: L10n) -> String {
     }
 }
 
-/// A cover can show: always, in a book, or in place of pictures there are none
-/// of.
+/// A cover can show: always, in a book, or in place of a picture there isn't,
+/// as with the one chosen gone.
 fn shows_cover(s: &Settings, pictures: &sleep::Pictures) -> bool {
-    s.sleep_show != SleepShow::Pictures || pictures.ready.is_empty()
+    let chosen = |ready: &sleep::Ready| Some(&ready.name) == s.sleep_picture.as_ref();
+    s.sleep_show != SleepShow::Pictures
+        || pictures.ready.is_empty()
+        || (s.sleep_order == SleepOrder::Selected && !pictures.ready.iter().any(chosen))
 }
 
 fn shows_pictures(s: &Settings) -> bool {
@@ -108,9 +111,13 @@ pub(super) fn section(store: &Store) -> Section {
 }
 
 /// How many pictures are ready and skipped, where they go, and that those in
-/// subfolders aren't used when there are any.
-fn pictures_note(pictures: &sleep::Pictures, l10n: L10n) -> String {
+/// subfolders aren't used when there are any. While they aren't `used` nobody
+/// looks in the folder, so none ready doesn't mean there are none.
+fn pictures_note(pictures: &sleep::Pictures, used: bool, l10n: L10n) -> String {
     let (ready, skipped) = (pictures.ready.len(), pictures.skipped);
+    if !used && ready == 0 {
+        return l10n.t("sleep-pictures-where").into_owned();
+    }
     let note = if skipped == 0 {
         l10n.fmt("sleep-pictures-count", &[("ready", ready.into())])
     } else {
@@ -272,7 +279,7 @@ impl Page for SleepPicturesPage {
                         .search(l10n.t("sleep-background-search"))
                         .keywords(l10n.keywords("sleep-kw-background"))
                         .enabled(used),
-                    Row::text("count", pictures_note(&self.pictures, l10n)),
+                    Row::text("count", pictures_note(&self.pictures, used, l10n)),
                 ],
             ),
         ]

@@ -12,6 +12,8 @@
 //! edit ends. Save replaces the record by id only when a handle moved; sleep,
 //! close and relayout end the edit without saving.
 use super::*;
+use crate::i18n::L10n;
+use crate::screens::question::{Title, WIDTHS_MM};
 
 impl Reader {
     /// Opens Notes: every entry, as the reader left it for Contents or near
@@ -207,7 +209,7 @@ impl Reader {
                 true
             }
             Err(message) => {
-                cx.toast(message, None);
+                cx.toast_error(message);
                 false
             }
         }
@@ -260,7 +262,7 @@ impl Reader {
         let new_offset = self.selection.selected.as_ref().and_then(|s| s.offset);
         let new_start = a.range.start.0.clone();
         if let Err(message) = self.annotations.add(a) {
-            cx.toast(message, None);
+            cx.toast_error(message);
             return;
         }
         // Keep the selection's offset as a fallback while the text map is pending.
@@ -271,7 +273,7 @@ impl Reader {
             && let Err(e) = self.store.update_settings(|s| s.highlight = mark)
         {
             log::error!("saving the highlight style: {e:#}");
-            cx.toast(cx.l10n.t("reader-highlight-style-error"), None);
+            cx.toast_error(cx.l10n.t("reader-highlight-style-error"));
         }
         self.annotations.resolve(self.cache.generation, &self.worker);
         self.selection.clear();
@@ -375,7 +377,7 @@ impl Reader {
                     }),
                 };
                 if let Err(message) = result {
-                    cx.toast(message, None);
+                    cx.toast_error(message);
                 }
             }
             Event::DeleteNote(i) => match self.annotations.set_note(i, None) {
@@ -388,7 +390,7 @@ impl Reader {
                     }
                     self.close_astray_panel();
                 }
-                Err(message) => cx.toast(message, None),
+                Err(message) => cx.toast_error(message),
             },
             Event::Style(i, style, color) => {
                 let before = self.annotations.collection.records.get(i).map(|a| (a.style, a.color));
@@ -408,7 +410,7 @@ impl Reader {
                         });
                         if let Err(e) = saved {
                             log::error!("saving the highlight style: {e:#}");
-                            cx.toast(cx.l10n.t("reader-highlight-style-error"), None);
+                            cx.toast_error(cx.l10n.t("reader-highlight-style-error"));
                         }
                         if let Overlay::Highlights(view) = &mut self.overlay {
                             let numbering =
@@ -416,7 +418,7 @@ impl Reader {
                             view.refresh(&self.annotations, numbering);
                         }
                     }
-                    Err(message) => cx.toast(message, None),
+                    Err(message) => cx.toast_error(message),
                 }
             }
             Event::Export => {
@@ -453,23 +455,17 @@ impl Reader {
             return;
         };
         match self.annotations.toggle_bookmark(self.cache.generation, page, confirmed, &self.worker) {
-            Err(message) => cx.toast(message, None),
+            Err(message) => cx.toast_error(message),
             // Added when the page's opening words arrive (`Reply::Opening`).
             Ok(annotations::Toggle::Requested | annotations::Toggle::Removed) => {}
             Ok(annotations::Toggle::Confirm) => {
-                let several = self.annotations.bookmarks_on(page).len() > 1;
-                let message =
-                    cx.l10n.t(if several { "bookmark-remove-several-message" } else { "bookmark-remove-one-message" });
-                self.overlay = Overlay::RemoveBookmark(Box::new(ConfirmDelete::with_action(
-                    cx.theme,
-                    self.screen,
-                    from_menu,
-                    cx.l10n.t("bookmark-remove-title").into_owned(),
-                    message.into_owned(),
-                    cx.l10n.t("bookmark-remove-action").into_owned(),
-                    Icon::Trash,
-                    cx.l10n,
-                )));
+                let marks = self.annotations.bookmarks_on(page);
+                let note = marks.iter().find_map(|&i| self.annotations.collection.records[i].note.as_deref());
+                let mut question = remove_bookmark(from_menu, marks.len() > 1, note.unwrap_or_default(), cx.l10n);
+                if from_menu {
+                    question = question.on_side(self.last_side());
+                }
+                self.overlay = Overlay::RemoveBookmark(Box::new(question));
             }
         }
         cx.redraw();
@@ -500,4 +496,20 @@ impl Reader {
         reader::tap_zone(self.screen, p, self.settings.tap_zones, self.bookmark_corner(t), self.is_rtl())
             == Zone::Bookmark
     }
+}
+
+/// The first words of the note stand in the room they have in the drawing,
+/// 180 px at 300 dpi.
+const NOTE_ROOM_MM: f32 = 15.2;
+
+/// Asks before a bookmark goes with the note it has, or a page's bookmarks of
+/// which one has it.
+pub(super) fn remove_bookmark<T>(request: T, several: bool, note: &str, l10n: L10n) -> Question<T> {
+    let [title, text] = match several {
+        true => ["bookmark-remove-several", "bookmark-remove-several-note"],
+        false => ["bookmark-remove-question", "bookmark-remove-note"],
+    };
+    Question::removing(request, Title::plain(l10n.t(title)), "", "bookmark-remove-action", l10n)
+        .quoting(text, note)
+        .sized(&WIDTHS_MM[..1], NOTE_ROOM_MM)
 }

@@ -7,7 +7,7 @@
 //! The grid never moves with that row: `rows::library_area` leaves its room
 //! whether it is there or not.
 use super::cover_draw::draw_cover_fit;
-use super::home::{Reading, draw_divider, draw_lines, draw_name, draw_press};
+use super::home::{Reading, draw_divider, draw_name, draw_press};
 use super::panels::draw_strip_tile;
 use super::*;
 use crate::screens::nav::{self, Place};
@@ -218,7 +218,7 @@ impl Books {
         cx.label(&empty.title, t.text.row_title, INK, title, HAlign::Left);
         // Up to the first row.
         let bottom = self.home_view.ways.first().map_or(rest.bottom(), |way| way.rect.y);
-        draw_lines(cx, &empty.line, t.text.detail, INK_SOFT, Rect { h: bottom - rest.y, ..rest });
+        cx.lines(&empty.line, t.text.detail, INK_SOFT, Rect { h: bottom - rest.y, ..rest });
         for row in &self.home_view.ways {
             draw_divider(cx, row.rect);
         }

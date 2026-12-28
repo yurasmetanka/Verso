@@ -751,6 +751,8 @@ pub struct Env {
 pub enum SettingsScreen {
     /// A page; one in the frame comes with its tab, and a panel with its page.
     Page(PageId),
+    /// A page of the frame opened from outside Settings, where Back returns.
+    Alone(PageId),
     /// One catalogue's editor, by the catalogue's id: the editor is a
     /// screen of its own (a `PageId` cannot carry the id).
     Catalog(String),
@@ -772,7 +774,7 @@ impl SettingsScreen {
     /// of its own.
     fn frame_page(&self, t: &Theme, screen: Rect, env: &Env, opened: bool) -> Option<Box<dyn Page>> {
         match self {
-            Self::Page(id) => id.frame_page(t, screen, env, opened),
+            Self::Page(id) | Self::Alone(id) => id.frame_page(t, screen, env, opened),
             _ => None,
         }
     }
@@ -780,7 +782,7 @@ impl SettingsScreen {
     /// Its kind, for the log: never a name.
     pub fn log_name(&self) -> String {
         match self {
-            Self::Page(id) => format!("{id:?}"),
+            Self::Page(id) | Self::Alone(id) => format!("{id:?}"),
             Self::Catalog(_) => "Catalog".into(),
             Self::CatalogPreset(_) => "CatalogPreset".into(),
             Self::Search { .. } => "Search".into(),
@@ -812,6 +814,7 @@ pub fn rebuild(stack: &[SettingsScreen], t: &Theme, screen: Rect, env: &Env) -> 
         .iter()
         .map(|shown| match shown {
             SettingsScreen::Page(id) => id.open(t, screen, env),
+            SettingsScreen::Alone(id) => open_alone(&SettingsScreen::Page(*id), t, screen, env),
             SettingsScreen::Catalog(id) => Box::new(catalogs::CatalogPage::screen(t, screen, env.clone(), id.clone())),
             SettingsScreen::CatalogPreset(id) => {
                 Box::new(catalogs::CatalogPresetScreen::new(t, screen, env.clone(), id.clone()))
@@ -859,7 +862,7 @@ fn save(store: &Store, cx: &mut EventCx, what_key: &str, change: impl FnOnce(&mu
         Err(e) => {
             log::error!("saving {what_key}: {e:#}");
             let msg = cx.l10n.fmt("settings-save-failed", &[("what", cx.l10n.t(what_key).into())]);
-            cx.toast(msg, None);
+            cx.toast_error(msg);
             false
         }
     }

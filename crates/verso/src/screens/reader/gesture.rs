@@ -3,6 +3,7 @@
 //! the previous screen stays up while a book opens; `on_footer` and
 //! `open_layout` serve the footer hold and the menu's Layout button.
 use super::*;
+use crate::screens::question::Reply;
 
 /// How far beside a link a tap still follows it: footnote markers are small.
 const NEAR_LINK_MM: f32 = 2.0;
@@ -85,14 +86,18 @@ impl Reader {
             self.panel_touch = !g.ends_touch();
             return Action::None;
         }
-        // The KOReader card's buttons answer it. A touch elsewhere counts as
+        // The offer's answers. A touch elsewhere counts as
         // Stay here, and does what it would have done anyway.
         if self.card_visible()
             && let Some(card) = self.offer.card_mut()
         {
-            match card.on_gesture(&g) {
+            let before = card.pressed();
+            let taken = card.on_gesture(&g);
+            if card.pressed() != before {
+                cx.redraw();
+            }
+            match taken {
                 (true, answer) => {
-                    cx.redraw(); // pressed feedback
                     if let Some(answer) = answer {
                         self.offer_answer(answer, Some(cx));
                     }
@@ -104,30 +109,8 @@ impl Reader {
                 (false, _) => {}
             }
         }
-        // Touches on the pills never turn pages or select text.
-        if self.pill_gesture(&g, cx) {
-            return Action::None;
-        }
-        if let Gesture::Down(p) = g {
-            self.back_touch = self.back_visible() && self.back_rect.contains(p);
-        }
-        if self.back_touch {
-            // Touches on the back pill never turn pages or select text.
-            if g.ends_touch() {
-                self.back_touch = false;
-                if let Gesture::Tap(p) = g {
-                    if Toast::close_part(self.back_rect, cx.theme).contains(p) {
-                        // Its ×: stay here, as the next page turn would.
-                        self.back = None;
-                        cx.redraw();
-                    } else {
-                        if self.pending_turn {
-                            self.commit_turn(cx);
-                        }
-                        self.go_back(cx);
-                    }
-                }
-            }
+        // The ways to another page own theirs.
+        if self.ways_gesture(&g, cx) {
             return Action::None;
         }
         // The search bar owns its touches, before links and highlights under it.
@@ -276,7 +259,7 @@ impl Reader {
                     if let LookupEvent::Set(set) = event {
                         if let Err(error) = self.save_choice(crate::store::position::Choice::DictionarySet(set)) {
                             log::error!("saving dictionary set: {error:#}");
-                            cx.toast(cx.l10n.t("reader-save-dict-set-error"), None);
+                            cx.toast_error(cx.l10n.t("reader-save-dict-set-error"));
                         }
                         return Action::None;
                     }
@@ -284,7 +267,7 @@ impl Reader {
                         let code = edition.code().to_owned();
                         if let Err(error) = self.save_choice(crate::store::position::Choice::WikipediaLanguage(code)) {
                             log::error!("saving the Wikipedia language: {error:#}");
-                            cx.toast(cx.l10n.t("reader-save-wiki-lang-error"), None);
+                            cx.toast_error(cx.l10n.t("reader-save-wiki-lang-error"));
                         }
                         return Action::None;
                     }
@@ -293,7 +276,7 @@ impl Reader {
                             self.store.update_settings(|settings| settings.translate_language = Some(code.to_owned()))
                         {
                             log::error!("saving the translation language: {error:#}");
-                            cx.toast(cx.l10n.t("reader-save-translate-lang-error"), None);
+                            cx.toast_error(cx.l10n.t("reader-save-translate-lang-error"));
                         }
                         return Action::None;
                     }
@@ -302,7 +285,7 @@ impl Reader {
                             self.store.update_settings(|settings| settings.translate_provider = provider)
                         {
                             log::error!("saving the translation service: {error:#}");
-                            cx.toast(cx.l10n.t("reader-save-translate-service-error"), None);
+                            cx.toast_error(cx.l10n.t("reader-save-translate-service-error"));
                         }
                         return Action::None;
                     }
@@ -315,7 +298,7 @@ impl Reader {
                             self.store.update_settings(|settings| settings.dictionary_expanded = expanded)
                         {
                             log::error!("saving the lookup card size: {error:#}");
-                            cx.toast(cx.l10n.t("reader-save-card-size-error"), None);
+                            cx.toast_error(cx.l10n.t("reader-save-card-size-error"));
                         }
                         return Action::None;
                     }
@@ -345,14 +328,7 @@ impl Reader {
                             self.overlay = Overlay::None;
                         }
                         LookupEvent::Install(module) => {
-                            self.overlay = Overlay::Install(Box::new(ModuleSheet::new(
-                                cx.theme,
-                                self.screen,
-                                module,
-                                false,
-                                None,
-                                cx.l10n,
-                            )));
+                            self.overlay = Overlay::Install(Box::new(ModuleSheet::new(module, false, None, cx.l10n)));
                             self.selection.clear();
                         }
                         _ => {
@@ -550,9 +526,9 @@ impl Reader {
                 }
             }
             Overlay::Install(sheet) => {
-                let before = sheet.visual_state();
+                let before = sheet.pressed();
                 let event = sheet.on_gesture(&g);
-                if event.is_some() || sheet.visual_state() != before {
+                if event.is_some() || sheet.pressed() != before {
                     cx.redraw();
                 }
                 match event {
@@ -574,13 +550,13 @@ impl Reader {
                 }
             }
             Overlay::RemoveBookmark(confirm) => {
-                let before = confirm.visual_state();
-                let remove = confirm.on_gesture(&g);
-                if remove.is_some() || confirm.visual_state() != before {
+                let before = confirm.pressed();
+                let remove = confirm.on_gesture(&g).map(Reply::accepts);
+                if remove.is_some() || confirm.pressed() != before {
                     cx.redraw();
                 }
                 if let Some(remove) = remove {
-                    let from_menu = confirm.target;
+                    let from_menu = confirm.request;
                     if from_menu {
                         self.menu(self.last_side(), cx);
                     } else {
@@ -591,7 +567,7 @@ impl Reader {
                     }
                 }
             }
-            Overlay::End(sheet) => {
+            Overlay::End(end) => {
                 // A backward page turn closes it and turns back.
                 let back_dir = if rtl { Direction::Left } else { Direction::Right };
                 if let Gesture::Swipe { dir, .. } = g
@@ -602,9 +578,9 @@ impl Reader {
                     self.step(-1, cx);
                     return Action::None;
                 }
-                let before = sheet.visual_state();
-                let event = sheet.on_gesture(&g);
-                if event.is_some() || sheet.visual_state() != before {
+                let before = end.pressed();
+                let event = end.on_gesture(&g);
+                if event.is_some() || end.pressed() != before {
                     cx.redraw();
                 }
                 match event {

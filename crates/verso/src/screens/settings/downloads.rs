@@ -164,7 +164,7 @@ impl Page for DownloadsPage {
         {
             let file = self.file(&module, state);
             let remove = state == ModuleState::Installed;
-            self.sheet = Some(ModuleSheet::new(cx.theme, cx.screen, module, remove, file, cx.l10n));
+            self.sheet = Some(ModuleSheet::new(module, remove, file, cx.l10n));
         }
         Action::None
     }
@@ -174,7 +174,7 @@ impl Page for DownloadsPage {
     }
 
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
-        if let Some(sheet) = &self.sheet {
+        if let Some(sheet) = &mut self.sheet {
             sheet.draw(cx);
         }
     }
