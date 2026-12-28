@@ -80,12 +80,12 @@ fn part(s: &mut Dictionaries, index: usize, part: Part, t: &Theme) {
     };
     tap(s, Point::new(x, y), t);
 }
-/// Waits for the worker's reply to the latest quick edit.
 /// The middle of one of the open question's answers.
 fn answer(s: &mut Dictionaries, index: usize, t: &Theme) -> Point {
     let screen = s.screen;
     s.confirm.as_mut().expect("asks first").stand(screen, t)[index]
 }
+/// Waits for the worker's reply to the latest quick edit.
 fn confirm(s: &mut Dictionaries, t: &Theme) {
     s.pending = true;
     wait(s, t);

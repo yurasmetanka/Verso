@@ -632,7 +632,7 @@ impl Catalog {
             Ok(_) => {}
             Err(fail) => {
                 let what = cx.l10n.t("catalog-search-failed");
-                cx.toast(format!("{what}. {}", fail.message(cx.l10n)), None);
+                cx.toast_error(format!("{what}. {}", fail.message(cx.l10n)));
             }
         }
         if self.typing.is_none() {
