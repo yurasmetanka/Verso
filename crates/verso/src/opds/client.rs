@@ -1039,9 +1039,19 @@ fn within(answer: Answer, limit: u64) -> Result<Answer, ClientError> {
 /// "192.168.1.20:8083". Never its path or its login, which can hold a password
 /// or an API key. None for an address without one.
 pub fn shown_host(url: &str) -> Option<String> {
+    if may_cut_a_login(url) {
+        return None;
+    }
     let rendered = Origin::parse(url.trim())?.render();
     let host = rendered.split_once("://").map_or(rendered.as_str(), |(_, host)| host);
     Some(host.strip_prefix("www.").unwrap_or(host).to_owned())
+}
+
+/// A password with a slash in it ends the host early: what stands before the
+/// slash may be a login, and the host comes after an @ further on.
+fn may_cut_a_login(url: &str) -> bool {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    rest.split_once(['/', '?', '#']).is_some_and(|(before, after)| !before.contains('@') && after.contains('@'))
 }
 
 /// Whether `url` is on the reader's own network: a private address, or a name
@@ -1061,7 +1071,8 @@ pub fn is_home_address(url: &str) -> bool {
 
 /// The host a log line may name for `url` (never its path or query).
 pub fn log_host(url: &str) -> String {
-    Origin::parse(url).map_or_else(|| "unknown host".into(), |o| o.host_only().to_owned())
+    let origin = Origin::parse(url).filter(|_| !may_cut_a_login(url));
+    origin.map_or_else(|| "unknown host".into(), |o| o.host_only().to_owned())
 }
 
 #[cfg(test)]

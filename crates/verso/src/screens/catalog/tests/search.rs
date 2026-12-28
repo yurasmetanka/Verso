@@ -93,6 +93,13 @@ fn a_list_that_was_let_go_comes_back_when_the_keyboard_closes() {
         test.settle();
         assert_eq!(test.names().len(), 8, "after {close:?}");
     }
+    // Back while a search looks returns to the list, not past it.
+    (test.page.levels[0].feed, test.page.levels[0].rows) = (None, Vec::new());
+    test.tap(test.page.search.rect());
+    test.type_words("dune");
+    assert!(matches!(test.back(), Action::None));
+    test.settle();
+    assert_eq!((test.title(), test.names().len()), ("Home", 8));
 }
 
 #[test]

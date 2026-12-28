@@ -71,7 +71,7 @@ impl FetchFail {
         let dev = || [("device", crate::platform::device_name().into())];
         let plain = |title: &str, line: &str| (l10n.t(title).into_owned(), l10n.fmt(line, &dev()));
         let service = |title: &str, line: String| (l10n.fmt(title, &[("service", name.into())]), line);
-        let host = shown_host(url).unwrap_or_default();
+        let host = shown_host(url).unwrap_or_else(|| name.to_owned());
         let at_host =
             |title: &str, line: &str| (l10n.t(title).into_owned(), l10n.fmt(line, &[("host", host.as_str().into())]));
         let answered = |code: u16| l10n.fmt("online-err-status", &[("code", code.into())]);

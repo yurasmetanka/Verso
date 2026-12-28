@@ -266,6 +266,8 @@ fn logged_errors_carry_no_path_or_query() {
     assert_eq!(error.kind(), "unreachable, no route to the host");
     assert_eq!(log_host("http://catalogue.example:8080/opds/search?q=secret"), "catalogue.example");
     assert_eq!(log_host("https://user@example.com/feed?key=1"), "example.com");
+    // A password with a slash in it.
+    assert_eq!(log_host("https://me:123/4@example.com/feed"), "unknown host");
 }
 
 /// What a page shows of an address never holds its login or path, and it
@@ -280,6 +282,7 @@ fn a_page_shows_only_the_host_of_an_address() {
         ("https://8.8.8.8/opds", Some("8.8.8.8"), false),
         ("me:secret", None, false),
         ("http://me:sec/ret@nas/opds", None, false),
+        ("http://nas/me@example.com/opds", None, true),
     ] {
         assert_eq!(shown_host(url).as_deref(), shown, "{url}");
         assert_eq!(is_home_address(url), home, "{url}");

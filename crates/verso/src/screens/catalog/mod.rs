@@ -445,10 +445,15 @@ impl Catalog {
             self.place(t);
             return Action::None;
         }
-        let opening = self.pending.as_ref().is_some_and(|pending| matches!(pending.step, Step::Into { .. }));
-        let stays = self.failed.take().is_some() || opening;
+        let opening = self.pending.as_ref().map(|pending| &pending.step);
+        let deeper = self.failed.as_ref().map(|failed| &failed.step).or(opening);
+        // What was let go of the list it came from is asked for again.
+        let deeper = matches!(deeper, Some(Step::Into { .. }));
+        let stays = deeper || (self.failed.is_some() && self.top().feed.is_some());
+        self.failed = None;
         self.stop_asking();
-        if stays && self.top().feed.is_some() {
+        if stays {
+            self.ask_again(t);
             self.place(t);
             return Action::None;
         }
@@ -641,7 +646,10 @@ impl Catalog {
         // A list on its way would take the keyboard's place.
         self.stop_asking();
         // The keyboard takes the rest of a touch that is on a button.
-        self.frame.on_gesture(&Gesture::Cancel(Point::default()));
+        let end = Gesture::Cancel(Point::default());
+        self.frame.on_gesture(&end);
+        self.search.on_gesture(&end);
+        self.retry.on_gesture(&end);
         self.failed = self.failed.take().filter(|_| self.top().feed.is_none());
         let mut keyboard = Keyboard::new(&self.store);
         keyboard.set_head(t.sizes.strip_h);
