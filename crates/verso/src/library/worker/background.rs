@@ -263,6 +263,7 @@ impl Background {
     fn mark_finished(&self, request: MarkFinishedRequest) {
         let MarkFinishedRequest { seq, name, ids, finished, titles } = request;
         let (changed, error) = self.store.set_finished(&ids, finished, &|id| titles.get(id).cloned());
+        let error = error.map(|e| (e, self.store.left_unmarked(&ids, &changed, finished)));
         self.channel.mark_finished(MarkFinishedResult { seq, name, finished, changed, error });
     }
 

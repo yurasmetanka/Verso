@@ -2,10 +2,10 @@
 //! into redraws, and works out which parts of the display to refresh.
 //!
 //! App-wide overlays draw in fixed z-order over the active screen: `TopDrawer`,
-//! queued startup `Notice`s (rollback, what's new, untested model), `UsbPrompt`,
-//! `ExitPrompt` (only with Confirm before exiting on) and `Toast`. `fast_debt` queues areas last refreshed with
-//! `RefreshMode::Fast` (1-bit DU) for an automatic `Ui` pass once the finger
-//! lifts, and `turn_debt` a page turned with it for a `Page` pass once the reader pauses.
+//! `UsbPrompt`, `ExitPrompt` (only with Confirm before exiting on) and `Toast`.
+//! `fast_debt` queues areas last refreshed with `RefreshMode::Fast` (1-bit DU)
+//! for an automatic `Ui` pass once the finger lifts, and `turn_debt` a page
+//! turned with it for a `Page` pass once the reader pauses.
 //! Live orientation changes save screens via `prepare_orientation`, drop
 //! the old stack so workers stop cleanly, and rebuild from `RelayoutState`.
 
@@ -21,8 +21,6 @@ use crate::platform::{
 use crate::reader::FAST_TURN_PAUSE;
 use crate::screens::prompts::{ExitChoice, ExitPrompt, UsbPrompt};
 use crate::screens::top_drawer::{DrawerWorker, TopDrawer};
-use crate::screens::untested::UntestedSheet;
-use crate::screens::update::{RollbackSheet, WhatsNewSheet};
 use crate::screens::{Action, EventCx, LightStep, RelayoutState, Screen, SleepArt};
 use crate::store::{AutoRotate, SleepBackground};
 use crate::ui::damage::{self, FrameDiff};
@@ -42,43 +40,6 @@ const DARK_SWITCH_WAIT: Duration = Duration::from_millis(500);
 /// samples are skipped: one read before the level was written would move the
 /// level back. A held `+` or `−` steps faster than this.
 const AUTO_STEP_SETTLE: Duration = Duration::from_millis(500);
-
-/// A sheet shown once over whatever screen is open, until OK.
-pub enum Notice {
-    /// Why the launcher went back to this version.
-    Rollback(Box<RollbackSheet>),
-    /// What changed since the version before an update.
-    WhatsNew(Box<WhatsNewSheet>),
-    /// This Kindle model hasn't been tested yet.
-    Untested(Box<UntestedSheet>),
-}
-
-impl Notice {
-    fn draw(&mut self, cx: &mut DrawCx) {
-        match self {
-            Self::Rollback(sheet) => sheet.draw(cx),
-            Self::WhatsNew(sheet) => sheet.draw(cx),
-            Self::Untested(sheet) => sheet.draw(cx),
-        }
-    }
-
-    /// True when dismissed.
-    fn on_gesture(&mut self, g: &Gesture) -> bool {
-        match self {
-            Self::Rollback(sheet) => sheet.on_gesture(g),
-            Self::WhatsNew(sheet) => sheet.on_gesture(g),
-            Self::Untested(sheet) => sheet.on_gesture(g),
-        }
-    }
-
-    /// A page key turns the notes' pages; true when it did.
-    fn on_key(&mut self, key: KeyAction) -> bool {
-        match self {
-            Self::WhatsNew(sheet) => sheet.on_key(key),
-            Self::Rollback(_) | Self::Untested(_) => false,
-        }
-    }
-}
 
 pub struct App {
     canvas: Canvas,
@@ -122,8 +83,6 @@ pub struct App {
     exit_prompt: Option<ExitPrompt>,
     /// The exit code a screen asked for (`Action::ExitWith`).
     exit_code: Option<i32>,
-    /// Startup notices, one at a time, over any screen.
-    notices: std::collections::VecDeque<Notice>,
     stop_ssh_on_exit: bool,
     pub frontlight: Option<Frontlight>,
     light_request: Option<Frontlight>,
@@ -238,7 +197,6 @@ impl App {
             exit: false,
             exit_prompt: None,
             exit_code: None,
-            notices: Default::default(),
             stop_ssh_on_exit: false,
             frontlight: None,
             light_request: None,
@@ -359,8 +317,8 @@ impl App {
     /// The sensor says the device is held another way. Auto-rotate follows
     /// the turns its mode allows (portrait only keeps 180° turns). The turn
     /// waits while a finger is down, while a screen says no (see
-    /// [`Screen::can_auto_turn`]) and while the exit prompt or a notice is
-    /// up; the latest one wins, and turning back cancels it.
+    /// [`Screen::can_auto_turn`]) and while a prompt is up; the latest one
+    /// wins, and turning back cancels it.
     pub fn on_turned(&mut self, orientation: Orientation) {
         if self.auto_rotate.is_on() {
             self.held = Some(orientation);
@@ -406,15 +364,15 @@ impl App {
     ///
     /// This is the only place the shown language changes: screens take it
     /// when they're built and never re-sync it. A language change waits
-    /// while the exit prompt or a notice is up (they aren't rebuilt), and
-    /// drops a toast already shown in the old language.
+    /// while the exit prompt is up (it isn't rebuilt), and drops a toast
+    /// already shown in the old language.
     pub fn prepare_rebuild(&mut self) -> Option<RelayoutState> {
         let saved = self.services.as_ref().map_or(self.l10n, |s| s.store.l10n());
         if self.language_request && saved == self.l10n {
             // Switched back before the rebuild, or saved again unchanged.
             self.language_request = false;
         }
-        let language_waits = self.language_request && (self.exit_prompt.is_some() || !self.notices.is_empty());
+        let language_waits = self.language_request && self.exit_prompt.is_some();
         if self.relayout_blocked || language_waits || (self.ui_font_request.is_none() && !self.language_request) {
             return None;
         }
@@ -446,13 +404,10 @@ impl App {
         }
     }
 
-    /// A held auto-rotate turn may happen now. The exit prompt and notices
-    /// aren't rebuilt, so they'd keep the old layout; the USB prompt is.
+    /// A held auto-rotate turn may happen now. The exit prompt isn't
+    /// rebuilt, so it'd keep the old layout; the USB prompt is.
     fn can_auto_turn(&self) -> bool {
-        !self.touch_down
-            && self.exit_prompt.is_none()
-            && self.notices.is_empty()
-            && self.stack.iter().all(|s| s.can_auto_turn())
+        !self.touch_down && self.exit_prompt.is_none() && self.stack.iter().all(|s| s.can_auto_turn())
     }
 
     /// Saves auto-rotate's mode. Off saves the current orientation as the
@@ -616,12 +571,6 @@ impl App {
             "ExitPrompt"
         } else if let Some(prompt) = &self.usb_prompt {
             prompt.name()
-        } else if let Some(notice) = self.notices.front() {
-            match notice {
-                Notice::Rollback(_) => "RollbackNotice",
-                Notice::WhatsNew(_) => "WhatsNewNotice",
-                Notice::Untested(_) => "UntestedNotice",
-            }
         } else if self.drawer.is_some() {
             "TopDrawer"
         } else {
@@ -650,19 +599,6 @@ impl App {
     /// Opens a screen over the current one (first-time setup at startup).
     pub fn push_screen(&mut self, screen: Box<dyn Screen>) {
         self.apply(Action::Push(screen));
-    }
-
-    /// Shows why the launcher went back to this version, over whatever
-    /// screen is open, until OK.
-    pub fn show_rollback(&mut self, sheet: RollbackSheet) {
-        self.show_notice(Notice::Rollback(Box::new(sheet)));
-    }
-
-    /// Queues a sheet shown once over whatever screen is open, after the
-    /// ones already queued.
-    pub fn show_notice(&mut self, notice: Notice) {
-        self.notices.push_back(notice);
-        self.needs_redraw = true;
     }
 
     /// The model's light range, for the light's columns.
@@ -713,6 +649,12 @@ impl App {
         self.needs_redraw = true;
     }
 
+    /// Where in the stack the screen is that fills the display: the top one,
+    /// or the one its panels stand on (`Screen::over`).
+    fn page_index(&self) -> usize {
+        self.stack.iter().rposition(|s| !s.over()).unwrap_or(0)
+    }
+
     /// Draws a new frame if anything changed, and returns the display updates.
     pub fn frame(&mut self) -> Vec<Update> {
         if self.asleep || self.dark_pending.is_some() || !self.needs_redraw {
@@ -731,9 +673,11 @@ impl App {
         let bounds = self.canvas.bounds();
         self.pace_screen_flash(&mut forced, bounds);
         let fast_turn = self.plan_turn(&mut forced, bounds);
-        let keeps = self.stack.last().is_some_and(|s| s.keeps_canvas());
-        let overlays = self.drawer.is_some()
-            || !self.notices.is_empty()
+        // A panel of its own (`Screen::over`) stands on the screen below it.
+        let page = self.page_index();
+        let keeps = self.stack.get(page).is_some_and(|s| s.keeps_canvas());
+        let overlays = page + 1 < self.stack.len()
+            || self.drawer.is_some()
             || self.usb_prompt.is_some()
             || self.exit_prompt.is_some()
             || self.toast.is_some();
@@ -771,7 +715,7 @@ impl App {
         self.sync_deep_blacks();
         // A kept canvas an overlay or the sleep screen drew over can't show
         // the kept frame again: it goes blank until the screen draws.
-        if !self.stack.last().is_some_and(|s| s.fills_canvas()) || keeps && !overlays {
+        if !self.stack.get(page).is_some_and(|s| s.fills_canvas()) || keeps && !overlays {
             self.canvas.fill(PAPER);
         }
         self.kept_dirty = keeps && overlays;
@@ -789,19 +733,18 @@ impl App {
             cx.said = self.toast.is_some();
             // A question over everything takes the place of what is open.
             cx.bare = self.usb_prompt.is_some() || self.exit_prompt.is_some();
-            if let Some(screen) = self.stack.last_mut() {
+            let mut screens = self.stack.iter_mut().skip(page);
+            if let Some(screen) = screens.next() {
                 screen.draw(&mut cx);
             }
             match self.ground {
                 Some(ground) if keeps => cx.ground = ground,
                 _ => self.ground = Some(cx.ground),
             }
+            screens.for_each(|panel| panel.draw(&mut cx));
             if !std::mem::take(&mut cx.bare) {
                 if let Some(drawer) = &mut self.drawer {
                     drawer.draw(&mut cx);
-                }
-                if let Some(notice) = self.notices.front_mut() {
-                    notice.draw(&mut cx);
                 }
             } else if let Some(prompt) = &mut self.exit_prompt {
                 prompt.draw(&mut cx);
@@ -866,10 +809,7 @@ impl App {
         let debt = self.turn_debt.take();
         let is_turn = |u: &Update| u.mode == RefreshMode::Fast && u.rect == bounds;
         if forced.iter().any(is_turn) {
-            let covered = self.drawer.is_some()
-                || !self.notices.is_empty()
-                || self.usb_prompt.is_some()
-                || self.exit_prompt.is_some();
+            let covered = self.drawer.is_some() || self.usb_prompt.is_some() || self.exit_prompt.is_some();
             if !covered && !self.canvas.is_dark() && forced.iter().all(|u| u.mode <= RefreshMode::Ui) {
                 if let Some(shown) = debt {
                     log::debug!("fast page turn: the page before was up {:?}, not cleaned up", shown.elapsed());
@@ -1013,16 +953,6 @@ impl App {
             }
             return;
         }
-        if let Some(notice) = self.notices.front_mut() {
-            if g.ends_touch() || matches!(g, Gesture::Down(_)) {
-                self.needs_redraw = true;
-            }
-            if notice.on_gesture(&g) {
-                self.notices.pop_front();
-                self.on_background();
-            }
-            return;
-        }
         if self.drawer_takes(g) {
             return;
         }
@@ -1030,9 +960,8 @@ impl App {
     }
 
     /// A page key, from the device's own buttons, a remote or a frame
-    /// double-tap. A notice with pages (What's new) turns them; prompts,
-    /// other notices and the Top Drawer ignore it; the screen below them
-    /// decides what it means.
+    /// double-tap. Prompts and the Top Drawer ignore it; the screen below
+    /// them decides what it means.
     pub fn on_key(&mut self, key: KeyAction, from: KeyFrom) {
         if self.asleep
             || self.exit_prompt.is_some()
@@ -1049,12 +978,6 @@ impl App {
             KeyFrom::FrameTap if !setting(|s| s.double_tap_turn) => return,
             _ => key,
         };
-        if let Some(notice) = self.notices.front_mut() {
-            if notice.on_key(key) {
-                self.needs_redraw = true;
-            }
-            return;
-        }
         self.with_screen(|screen, cx| screen.on_key(key, cx));
     }
 
@@ -1191,10 +1114,7 @@ impl App {
     }
 
     pub fn after_present(&mut self) {
-        let covered = self.drawer.is_some()
-            || self.exit_prompt.is_some()
-            || self.usb_prompt.is_some()
-            || !self.notices.is_empty();
+        let covered = self.drawer.is_some() || self.exit_prompt.is_some() || self.usb_prompt.is_some();
         if let Some(s) = self.stack.last_mut() {
             s.set_covered(covered);
             s.after_present();
@@ -1894,9 +1814,9 @@ impl App {
             Action::Push(screen) => {
                 self.end_working_toast();
                 self.cover_top();
+                self.screen_changed |= !screen.over();
                 self.stack.push(screen);
                 self.needs_redraw = true;
-                self.screen_changed = true;
             }
             Action::PushAll(screens) => {
                 self.end_working_toast();
@@ -1910,9 +1830,9 @@ impl App {
                 if self.stack.len() == 1 {
                     self.request_exit();
                 } else {
-                    self.stack.last_mut().expect("popped screen").on_leave();
-                    self.stack.pop();
-                    self.screen_changed = true;
+                    let mut gone = self.stack.pop().expect("popped screen");
+                    gone.on_leave();
+                    self.screen_changed |= !gone.over();
                     self.with_screen(|screen, cx| {
                         screen.on_return(cx);
                         Action::None

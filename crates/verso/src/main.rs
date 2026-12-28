@@ -404,6 +404,7 @@ fn run() -> Result<i32> {
         .with_panel(orientation.screen_size(info.width, info.height))
         .with_panel_dpi(info.dpi as f32)
         .with_model_name(model.name.clone())
+        .with_untested_model(&model)
         .with_page_buttons(model.page_buttons)
         .with_frame_tap(model.frame_tap)
         .with_eclipse_waveforms(model.eclipse_waveforms)
@@ -484,33 +485,12 @@ fn run() -> Result<i32> {
         app.notify_error(store.l10n().t("library-amazon-failed").into_owned());
     }
     app.set_ui_font(settings.ui_font.as_ref());
-    // After a rollback, the restored version says why with its first frame.
-    if let Some(rollback) = store.updates().rollback() {
-        log::info!("showing the rollback note: {:?}", rollback.reason);
-        app.show_rollback(screens::update::RollbackSheet::new(
-            &theme,
-            bounds,
-            store.updates(),
-            &rollback,
-            store.l10n(),
-        ));
-    }
     let home = matches!(opts.screen.as_deref(), None | Some("home"));
     let setup = home && screens::setup::due(&store.settings());
-    // After an update, what's new in it, once; not over first-time setup.
-    if let Some(news) = store.updates().whats_new() {
-        if setup {
-            store.updates().saw_whats_new();
-        } else {
-            log::info!("showing what's new since {:?}", news.from);
-            app.show_notice(app::Notice::WhatsNew(Box::new(screens::update::WhatsNewSheet::after_update(
-                &theme,
-                bounds,
-                store.updates(),
-                &news,
-                store.l10n(),
-            ))));
-        }
+    // Setup counts what's new as seen; else Home tells it, with the other
+    // news (`screens/books/news.rs`).
+    if setup && store.updates().whats_new().is_some() {
+        store.updates().saw_whats_new();
     }
     app.set_light_range(model.light_range);
     // First-time setup over Home; it shows the untested-model line itself.
@@ -524,15 +504,6 @@ fn run() -> Result<i32> {
             platform.waker(),
             untested,
         )));
-    } else if screens::untested::due(&store.settings(), &model) {
-        log::info!("showing the untested-model notice: {}", model.name);
-        app.show_notice(app::Notice::Untested(Box::new(screens::untested::UntestedSheet::new(
-            &theme,
-            bounds,
-            store.clone(),
-            &model,
-            store.l10n(),
-        ))));
     }
     if let Some(reading) = platform.initial_frontlight() {
         app.set_initial_frontlight(reading);

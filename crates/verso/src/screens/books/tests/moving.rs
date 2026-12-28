@@ -277,7 +277,9 @@ fn a_move_stops_after_a_failure_and_keeps_what_is_moved() -> anyhow::Result<()> 
         assert!(!b.choosing());
         assert!(dest.join("A.epub").is_file() && dest.join("A.sdr").is_dir());
         assert!(root.join("Library/Source/C.epub").is_file());
-        assert!(b.details().unwrap().content.contains("Moved 1 of 3"));
+        let (title, text) = b.stopped().unwrap();
+        assert_eq!(title, "Moved 1 of 3");
+        assert_eq!(text, "“Title 1” couldn’t be moved, so Verso stopped. It and “Title 2” are still where they were.");
         assert_eq!(path_of(&b, "0"), dest.join("A.epub"));
         assert_eq!(store.book("0").progress, 3700);
         assert!(cx.forced.iter().any(|update| update.mode == RefreshMode::Clean));

@@ -3,6 +3,7 @@
 //! browsing list; only its page may change.
 use super::action_bar::ActionBar;
 use super::held_place::Marked;
+use super::stopped::{Stopped, Work};
 use super::*;
 use crate::i18n::L10n;
 use crate::screens::question::Title;
@@ -344,23 +345,19 @@ impl Books {
         } else {
             // Rescan also settles empty subfolders left by partial remove_dir_all.
             self.library.rescan();
-            let header = cx.l10n.fmt(
-                "library-deleted-partial-header",
-                &[("deleted", result.deleted.into()), ("total", item_count.into())],
-            );
-            let mut report = format!("{header}\n\n{}", result.errors.join("\n\n"));
-            if sidecars > 0 {
-                report.push_str("\n\n");
-                report.push_str(&cx.l10n.t("library-deleted-sidecars-stayed"));
-                report.push_str("\n\n");
-                report.push_str(&result.sidecar_errors.join("\n\n"));
-            }
-            self.overlay = Some(Overlay::Details(Details::from_text(
-                cx.theme,
-                self.screen,
-                &cx.l10n.t("library-deletion-incomplete-title"),
-                report,
-            )));
+            let left = result.errors.iter().map(|(path, _)| self.title_at(path)).collect();
+            let also = [(result.partly, "stopped-inside"), (sidecars, "stopped-sidecars")];
+            let also = also.into_iter().filter(|&(n, _)| n > 0).map(|(n, key)| cx.l10n.count(key, n)).collect();
+            let stopped = Stopped {
+                work: Work::Delete,
+                done: result.deleted,
+                total: item_count,
+                left,
+                went: None,
+                also,
+                why: result.errors.into_iter().next().map(|(_, why)| why).unwrap_or_default(),
+            };
+            self.overlay = Some(Overlay::Stopped(stopped.panel(cx.l10n)));
         }
     }
 }

@@ -602,6 +602,9 @@ pub(super) trait Page: Any {
     /// `area` is what it fills; `screen` for what covers the bar too.
     fn place_fill(&mut self, _screen: Rect, _area: Rect, _t: &Theme) {}
 
+    /// Before its parts are counted and it is drawn.
+    fn lay_out_fill(&mut self, _text: &mut TextRenderer) {}
+
     fn draw_fill(&mut self, _cx: &mut DrawCx) {}
 
     /// Something of it (a keyboard) is over the bottom bar.

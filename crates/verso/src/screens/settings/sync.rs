@@ -1,9 +1,9 @@
 //! The Sync tab: what keeps a book's place the same (on a Kindle, Amazon's own
 //! reader; KOReader; a server, with a page of its own), and what is brought over
 //! once for the whole library, from KOReader and Amazon's reader. An import
-//! opens its sheet (`koreader_import`) over the page.
+//! opens its panel (`koreader_import`) over the page.
 use crate::koreader::bulk::Origin;
-use crate::screens::koreader_import::{ImportSheet, Outcome};
+use crate::screens::koreader_import::{ImportPanel, Outcome};
 use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
@@ -13,7 +13,7 @@ use super::{Env, PageId, save};
 
 pub(super) struct SyncPage {
     env: Env,
-    import: Option<ImportSheet>,
+    import: Option<ImportPanel>,
 }
 
 impl SyncPage {
@@ -23,7 +23,7 @@ impl SyncPage {
 
     fn open_import(&mut self, origin: Origin, cx: &mut EventCx) {
         let (store, waker, open) = (self.env.store.clone(), self.env.waker.clone(), self.env.open_book.clone());
-        self.import = Some(ImportSheet::open(origin, cx.theme, cx.screen, store, waker, open, cx.l10n));
+        self.import = Some(ImportPanel::open(origin, store, waker, open, cx.l10n));
     }
 
     fn import_closed(&mut self, outcome: Outcome, cx: &mut EventCx) {
@@ -98,32 +98,32 @@ impl Page for SyncPage {
     }
 
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
-        if let Some(sheet) = &self.import {
-            sheet.draw(cx);
+        if let Some(panel) = &mut self.import {
+            panel.draw(cx);
         }
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        if let Some(sheet) = &mut self.import
-            && let Some(outcome) = sheet.on_gesture(g, cx.theme)
-        {
-            self.import_closed(outcome, cx);
+        let Some(panel) = &mut self.import else { return Action::None };
+        match panel.on_gesture(g) {
+            (_, Some(outcome)) => self.import_closed(outcome, cx),
+            (true, None) => cx.redraw(),
+            (false, None) => {}
         }
         Action::None
     }
 
     fn on_background(&mut self, cx: &mut EventCx) {
-        let Some(sheet) = &mut self.import else { return };
-        let mut changed = false;
-        if let Some(outcome) = sheet.on_background(cx.theme, &mut changed) {
-            self.import_closed(outcome, cx);
-        } else if changed {
-            cx.redraw();
+        let Some(panel) = &mut self.import else { return };
+        match panel.on_background() {
+            (_, Some(outcome)) => self.import_closed(outcome, cx),
+            (true, None) => cx.redraw(),
+            (false, None) => {}
         }
     }
 
     fn busy(&self) -> bool {
-        self.import.as_ref().is_some_and(ImportSheet::busy)
+        self.import.as_ref().is_some_and(ImportPanel::busy)
     }
 }
 
@@ -161,7 +161,7 @@ mod tests {
         assert!(page.page().import.is_some());
     }
 
-    /// The import from KOReader: Cancel writes nothing, Import leaves out
+    /// The import from KOReader: Not now writes nothing, Bring over leaves out
     /// the book open under Settings.
     #[test]
     fn koreader_import_leaves_out_the_open_book() -> anyhow::Result<()> {
@@ -185,19 +185,20 @@ mod tests {
         let mut page = Held::new(&t, screen, env.clone(), SyncPage::new(env));
         draw(&mut *page, &t, screen);
         let row = page.control("import_koreader");
-        // Cancel: nothing written.
+        // Not now: nothing written.
         tap(&mut *page, &t, screen, row);
         assert!(page.page().import.is_some() && !page.can_auto_turn());
         settle(&mut *page, &t, screen);
         draw(&mut *page, &t, screen);
-        let cancel = page.page().import.as_ref().unwrap().button("Cancel").unwrap();
+        let cancel = page.page().import.as_ref().unwrap().button("Not now").unwrap();
         tap(&mut *page, &t, screen, cancel);
         assert!(page.page().import.is_none());
         assert!(store.book("0").position.0.is_empty());
-        // Import: the open book is left out.
+        // Bring over: the open book is left out.
         tap(&mut *page, &t, screen, row);
         settle(&mut *page, &t, screen);
-        let import = page.page().import.as_ref().unwrap().button("Import").unwrap();
+        draw(&mut *page, &t, screen);
+        let import = page.page().import.as_ref().unwrap().button("Bring over").unwrap();
         assert_eq!(tap(&mut *page, &t, screen, import).1, None);
         let toast = settle(&mut *page, &t, screen);
         assert_eq!(toast.as_deref(), Some("Imported KOReader progress for 1 book"));

@@ -1,7 +1,7 @@
 //! Layout fits: grid columns, tiles, the header row and badges across
 //! screen sizes.
 
-use super::super::home::{LeadText, home_row_cover, notice_titles};
+use super::super::home::{LeadText, home_row_cover};
 use super::*;
 use crate::screens::books::cover_draw::{cover_labels, cover_title_style};
 use crate::screens::books::rows::{Items, library_area, library_grid};
@@ -206,15 +206,7 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
     ["one", "two", "three", "four", "five"]
         .iter()
         .for_each(|words| store.typed().add_search(SearchedIn::Library, words));
-    let offer = Offer {
-        version: "0.9.0".parse()?,
-        released: "2026-12-01".into(),
-        notes: "Update notes.".into(),
-        components: vec!["app".into()],
-        download: 1_000_000,
-        unpacked: 1_500_000,
-    };
-    let long_version = Offer { version: "0.10.12".parse()?, ..offer.clone() };
+    let samples = super::super::news::samples();
     let (_, mut text, mut icons) = renderers(1, 1);
     for (w, h, dpi) in
         [(1272, 1696, 300), (1696, 1272, 300), (1072, 1448, 300), (1448, 1072, 300), (600, 800, 167), (800, 600, 167)]
@@ -224,7 +216,7 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
         let landscape = w > h;
         let mut books =
             Books::with_library(&t, screen, Rc::new(Worker::stub()), store.clone(), Some(LibraryWorker::stub()));
-        books.notice = Some((offer.clone(), None));
+        books.news.update = Some(("0.9.0".parse()?, false));
 
         // Home: the large book, its texts, the rows and the notice clear each
         // other and the bottom bar.
@@ -235,7 +227,7 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
             books.home = home;
             books.refresh(&t);
             let view = &books.home_view;
-            let (lead, cover, notice) = (view.lead, view.lead_cover, view.notice.unwrap());
+            let (lead, cover, notice) = (view.lead, view.lead_cover, view.news.unwrap());
             assert!(view.lead_id.is_some() && !books.books.is_empty(), "{w}x{h}");
             assert!(lead.y >= books.status.rect().bottom() && lead.contains_rect(&cover), "{w}x{h}");
             assert!(lead.bottom() <= books.nav.rect().y && notice.bottom() <= books.nav.rect().y, "{w}x{h}");
@@ -257,15 +249,14 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
             assert!(!LeadText::at(area, 1, true, true, &t).synopsis.is_empty(), "{w}x{h}");
             let at = LeadText::at(area, 3, true, true, &t);
             assert!(at.author.bottom() <= at.place.y, "{w}x{h}: {at:?}");
-            // The update notice, from a file too, fits its row in every language.
-            let room = first.right() - home_row_cover(first, &t).right() - t.sizes.gap_row;
-            for &l10n in crate::i18n::locales() {
-                for from_file in [false, true] {
-                    let titles = notice_titles(&long_version, from_file, l10n);
-                    let style = t.text.row_title.style;
-                    let shown = first_fitting(&mut text, &titles, style, room);
-                    assert!(text.width(shown, style) <= room as f32, "{w}x{h}: {shown}");
-                }
+            // Each piece of news fits its row in every language.
+            let room = first.right() - home_row_cover(first, &t).right() - 2 * t.sizes.gap_row - t.sizes.icon_small;
+            for (&l10n, news) in crate::i18n::locales().iter().flat_map(|l10n| samples.iter().map(move |n| (l10n, n))) {
+                let row = news.row(l10n).unwrap();
+                let title = first_fitting(&mut text, &row.titles, t.text.row_title.style, room);
+                // Either takes more lines where it must, never higher than the row.
+                let set = super::super::home::row_texts(&mut text, [title, &row.line], room, first.h, &t);
+                assert!(set[0].1 + set[1].1 <= first.h, "[{}] {w}x{h}: {title}, {}", l10n.code(), row.line);
             }
             books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
         }

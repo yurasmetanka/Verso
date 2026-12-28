@@ -162,7 +162,7 @@ impl Page for FormsPage {
                 let job = sheet.job();
                 self.install = None;
                 let (updates, waker) = (self.env.store.updates(), self.env.waker.clone());
-                Action::Push(Box::new(UpdateScreen::new(cx.theme, cx.screen, updates, waker, job, cx)))
+                Action::Push(Box::new(UpdateScreen::new(updates, waker, job, cx)))
             }
             Some(false) => {
                 self.install = None;

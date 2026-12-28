@@ -390,18 +390,18 @@ impl Books {
         let store_books = self.collections.store_books_under(&folder, &self.index);
         Scope::Collection { folder, store_books }
     }
-    /// A check finished, or Later or Skip was chosen: the notice follows,
-    /// once no finger or overlay is on Home (see `apply_pending`). The notice
-    /// takes the place of Home's last row.
+    /// A check finished, or the Updates page was left or skipped a version:
+    /// Home's news follows, once no finger or overlay is on it (see
+    /// `apply_pending`).
     fn apply_update_status(&mut self, cx: &mut EventCx) {
         if self.updates.revision() == self.update_revision {
             return;
         }
         let status = self.updates.status();
         self.update_revision = status.revision;
-        let notice = status.notice_with_file().map(|(offer, file)| (offer.clone(), file));
-        if notice != self.notice {
-            self.notice = notice;
+        let update = News::update_of(&status);
+        if update != self.news.update {
+            self.news.update = update;
             if self.is_home() {
                 self.refresh(cx.theme);
             }

@@ -3,6 +3,9 @@
 //! and whether it is up to date, or what went wrong. Then the automatic check,
 //! *Check now*, going back to the previous version, and Downloads. The version
 //! tapped five times turns developer mode on or off.
+//!
+//! Home tells of an update until it is answered here: *Update* and *Skip this
+//! one* do, and leaving the page without them means Later.
 use std::cell::Cell;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,7 +16,7 @@ use crate::gfx::{TextRenderer, Weight, WrappedLine};
 use crate::i18n::L10n;
 use crate::platform::awake;
 use crate::screens::format;
-use crate::screens::update::{GoBackSheet, OfferEvent, OfferSheet, UpdateScreen, WhatsNewSheet, release_date};
+use crate::screens::update::{GoBackSheet, OfferEvent, OfferSheet, UpdateScreen, release_date};
 use crate::screens::{Action, EventCx, release_notes};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
@@ -23,7 +26,8 @@ use crate::update::{self, OfferSource, Updates, whats_new};
 use verso_update::Version;
 use verso_update::files::Reason;
 
-use super::model::{End, Page, Row, RowEvent, RowId, Section};
+use super::model::{End, Next, Page, Row, RowEvent, RowId, Section};
+use super::notes::{NotesPage, Subject};
 use super::rows::draw_gray_button;
 use super::{Env, PageId, ago, relabel_due, save};
 
@@ -76,7 +80,13 @@ pub(super) struct UpdatesPage {
     version_taps: (u8, Instant),
     offer: Option<OfferSheet>,
     go_back_sheet: Option<GoBackSheet>,
-    whats_new_sheet: Option<WhatsNewSheet>,
+    /// The page of what's new, asked for.
+    next: Option<NotesPage>,
+    /// The version Home tells of, once the head showed it here and while
+    /// nothing was chosen about it. Search has this page without showing it.
+    unanswered: Option<Version>,
+    /// *Update* was chosen, which leaves the news to Home if it didn't finish.
+    updating: bool,
     /// When "Checked …" next changes. Stored, not worked out from now in
     /// `deadline`: a deadline recomputed on every call never comes due.
     relabel_at: Cell<Option<Instant>>,
@@ -98,7 +108,9 @@ impl UpdatesPage {
             version_taps: (0, Instant::now()),
             offer: None,
             go_back_sheet: None,
-            whats_new_sheet: None,
+            next: None,
+            unanswered: None,
+            updating: false,
             relabel_at: Cell::new(None),
         }
     }
@@ -229,9 +241,7 @@ impl UpdatesPage {
         let Some(offer) = self.status.update().map(|(offer, _)| offer.clone()) else { return };
         match button {
             HeadButton::Update => self.open_offer(cx),
-            HeadButton::Changes => {
-                self.whats_new_sheet = Some(WhatsNewSheet::for_offer(cx.theme, cx.screen, &offer, cx.l10n));
-            }
+            HeadButton::Changes => self.next = Some(NotesPage::new(Subject::AllChanges, &self.env, cx.theme)),
             HeadButton::Skip => {
                 self.updates.skip(&offer.version);
                 self.refresh();
@@ -338,6 +348,21 @@ impl Page for UpdatesPage {
         PageId::Updates
     }
 
+    fn next(&mut self) -> Option<Next> {
+        self.next.take().map(|page| Next::Page(Box::new(page)))
+    }
+
+    /// Nothing chosen counts as Later. After a screen turn on a page opened from
+    /// here, leaving that page doesn't: this one isn't made again under it, and
+    /// Home goes on telling.
+    fn on_leave(&mut self) {
+        if let Some(version) = self.unanswered.take()
+            && self.updates.status().notice().is_some_and(|(offer, _)| offer.version == version)
+        {
+            self.updates.postpone(&version);
+        }
+    }
+
     fn sections(&self) -> Vec<Section> {
         self.schedule_relabel();
         let l10n = self.env.store.l10n();
@@ -411,8 +436,8 @@ impl Page for UpdatesPage {
                 self.refresh();
             }
             ("whats_new", RowEvent::Tap) => {
-                self.whats_new_sheet =
-                    Some(WhatsNewSheet::for_version(cx.theme, cx.screen, &update::app_version(), cx.l10n));
+                let this = Subject::WhatsNew(vec![update::app_version()]);
+                self.next = Some(NotesPage::new(this, &self.env, cx.theme));
             }
             ("auto_check", RowEvent::Switch(on)) => {
                 save(&self.env.store, cx, "settings-what-update-checks", |s| s.check_updates = on);
@@ -437,6 +462,7 @@ impl Page for UpdatesPage {
             cx.label(&line.text, *style, *gray, at.moved(rect.x, rect.y), line.align());
         }
         self.version_h = head.version_h;
+        self.unanswered = self.status.notice().filter(|_| !self.updating).map(|(offer, _)| offer.version.clone());
         self.placed.clear();
         for ((label, at), (button, press)) in head.buttons.iter().zip(HeadButton::ALL.iter().zip(&self.buttons)) {
             let at = at.moved(rect.x, rect.y);
@@ -469,7 +495,7 @@ impl Page for UpdatesPage {
     }
 
     fn has_overlay(&self) -> bool {
-        self.offer.is_some() || self.go_back_sheet.is_some() || self.whats_new_sheet.is_some()
+        self.offer.is_some() || self.go_back_sheet.is_some()
     }
 
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
@@ -479,31 +505,17 @@ impl Page for UpdatesPage {
         if let Some(sheet) = &mut self.go_back_sheet {
             sheet.draw(cx);
         }
-        if let Some(sheet) = &mut self.whats_new_sheet {
-            sheet.draw(cx);
-        }
     }
 
     /// The open sheet's notes turn, as a swipe would turn them.
     fn overlay_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) {
-        let turned = match (&mut self.whats_new_sheet, &self.go_back_sheet, &mut self.offer) {
-            (Some(sheet), _, _) => sheet.on_key(key),
-            (None, Some(_), _) => false,
-            (None, None, Some(offer)) => offer.on_key(key),
-            (None, None, None) => false,
-        };
-        if turned {
+        let offer = self.offer.as_mut().filter(|_| self.go_back_sheet.is_none());
+        if offer.is_some_and(|offer| offer.on_key(key)) {
             cx.redraw();
         }
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        if let Some(sheet) = &mut self.whats_new_sheet {
-            if sheet.on_gesture(g) {
-                self.whats_new_sheet = None;
-            }
-            return Action::None;
-        }
         if let Some(sheet) = &mut self.go_back_sheet {
             if sheet.on_gesture(g, cx.l10n) == Some(false) {
                 self.go_back_sheet = None;
@@ -517,9 +529,11 @@ impl Page for UpdatesPage {
             offer.apply(&event, &self.updates);
             self.refresh();
             if event == OfferEvent::Update {
+                self.updating = true;
+                self.unanswered = None;
                 let (updates, waker) = (self.updates.clone(), self.env.waker.clone());
                 let job = offer.job();
-                return Action::Push(Box::new(UpdateScreen::new(cx.theme, cx.screen, updates, waker, job, cx)));
+                return Action::Push(Box::new(UpdateScreen::new(updates, waker, job, cx)));
             }
         }
         Action::None
@@ -559,7 +573,6 @@ impl Page for UpdatesPage {
 
     fn exit_refused(&mut self) {
         self.go_back_sheet = None;
-        self.whats_new_sheet = None;
     }
 
     /// Scripted screenshots wait for a running check.
@@ -585,7 +598,7 @@ mod tests {
 
     /// An update heads the page: what is new, *Update* asks, *All changes* has
     /// all of it, and *Skip this one* only once. Without one the page says it
-    /// is up to date, and What's new and Go back open their sheets, which hold
+    /// is up to date, and What's new opens its page and Go back asks, which holds
     /// a turn of the screen.
     #[test]
     fn the_head_offers_the_update() {
@@ -602,8 +615,15 @@ mod tests {
         };
         (status.state.available, status.state.checked) = (Some(ready.clone()), Some(update::unix_now()));
         let go_back = Some(("0.2.0".parse().unwrap(), "0.1.0".parse().unwrap()));
-        page.page_mut().set_status(status.clone(), go_back);
+        page.page_mut().set_status(status.clone(), go_back.clone());
         draw(&mut *page, &t, screen);
+        // The page reads the store's status again, which isn't this one.
+        let go_back_to_it = |page: &mut Held<UpdatesPage>, status: &update::Status| {
+            let back = page.nav_button(PageId::TABS.len());
+            tap(&mut **page, &t, screen, back);
+            page.page_mut().set_status(status.clone(), go_back.clone());
+            draw(&mut **page, &t, screen);
+        };
         let head = head_text(page.page(), &t);
         assert_eq!(head[0], format!("Verso {} is ready", ready.version));
         let size = format::file_size(ready.download, L10n::english());
@@ -620,31 +640,68 @@ mod tests {
         page.page_mut().offer = None;
         let changes = button(&page, 1);
         tap(&mut *page, &t, screen, changes);
-        assert!(page.page().whats_new_sheet.is_some());
-        page.page_mut().whats_new_sheet = None;
+        assert_eq!(page.name(), "All changes");
+        go_back_to_it(&mut page, &status);
         let skip = button(&page, 2);
         tap(&mut *page, &t, screen, skip);
         assert!(store.updates().status().state.is_skipped(&ready.version));
         status.state.skip(&ready.version);
-        let go_back = page.page().go_back.clone();
-        page.page_mut().set_status(status.clone(), go_back);
+        page.page_mut().set_status(status.clone(), go_back.clone());
         assert!(head_text(page.page(), &t)[1].contains("You skipped it."));
         assert!(!page.page().takes(HeadButton::Skip) && page.page().takes(HeadButton::Update));
 
         status.state.available = None;
-        page.page_mut().status = status;
+        page.page_mut().status = status.clone();
         draw(&mut *page, &t, screen);
         assert_eq!(head_text(page.page(), &t)[1..], ["Up to date"]);
         assert!(page.page().placed.is_empty());
         let whats_new = page.control("whats_new");
         tap(&mut *page, &t, screen, whats_new);
-        assert!(page.page().whats_new_sheet.is_some() && !page.can_auto_turn());
-        page.page_mut().whats_new_sheet = None;
+        assert_eq!(page.name(), "What's new");
+        go_back_to_it(&mut page, &status);
         let back = page.control("go_back");
         tap(&mut *page, &t, screen, back);
         assert!(page.page().go_back_sheet.is_some());
         page.exit_refused();
         assert!(page.page().go_back_sheet.is_none() && page.can_auto_turn());
+    }
+
+    /// Leaving the page with nothing chosen means Later, whichever way, and
+    /// quitting there doesn't.
+    #[test]
+    fn leaving_without_a_choice_means_later() {
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+        type Way = fn(&mut Held<UpdatesPage>, &Theme, Rect);
+        fn touch(page: &mut Held<UpdatesPage>, t: &Theme, screen: Rect, at: Rect) {
+            tap(&mut **page, t, screen, at);
+            draw(&mut **page, t, screen);
+        }
+        let ways: [(&str, bool, Way); 6] = [
+            ("back", true, |page, t, screen| touch(page, t, screen, page.nav_button(PageId::TABS.len()))),
+            ("another tab", true, |page, t, screen| touch(page, t, screen, page.nav_button(0))),
+            ("a tab, from a page opened here", true, |page, t, screen| {
+                touch(page, t, screen, page.page().placed[1].1);
+                assert_eq!(page.name(), "All changes");
+                touch(page, t, screen, page.nav_button(0));
+            }),
+            ("closed by the app", true, |page, _, _| page.on_leave()),
+            ("quit", false, |page, _, _| page.on_quit().unwrap()),
+            ("turned", false, |_, _, _| {}),
+        ];
+        for (name, later, way) in ways {
+            let dir = tempfile::tempdir().unwrap();
+            let store = Store::at(dir.path().join("data"));
+            let state = verso_update::check::State { available: Some(offer()), ..Default::default() };
+            let path = dir.path().join("data/device").join(verso_update::check::STATE_PATH);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, serde_json::to_string(&state).unwrap()).unwrap();
+            let mut page = Held::new(&t, screen, env(&store), UpdatesPage::new(env(&store)));
+            draw(&mut *page, &t, screen);
+            assert!(store.updates().status().notice().is_some(), "{name}");
+            way(&mut page, &t, screen);
+            drop(page);
+            assert_eq!(store.updates().status().notice().is_none(), later, "{name}");
+        }
     }
 
     /// What went wrong takes the line of an up to date Verso, or stands under

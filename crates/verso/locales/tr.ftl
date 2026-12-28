@@ -17,7 +17,6 @@ action-ok = Tamam
 action-reset-default = Varsayılana sıfırla
 action-save = Kaydet
 common-cancel = İptal
-common-cancelling = İptal ediliyor…
 common-close = Kapat
 common-details = Ayrıntılar
 common-ok = Tamam
@@ -520,7 +519,6 @@ dict-folder-removed = { $name } kaldırıldı
 
 ## Import from KOReader
 
-ko-import-title = KOReader’dan içe aktar
 ko-import-action = İçe aktar
 ko-import-read-failed = KOReader verileri okunamadı.
 ko-import-failed = KOReader’dan içe aktarılamadı.
@@ -620,23 +618,15 @@ update-meta-file-two-lines =
 update-file-parts = Ayrıca kurar: { $names }
 update-file-blocked = Önce { $files } dosyasını zip’in yanına kopyalayın ya da İndirilenler’den o indirmeyi kaldırın.
 update-whats-new = Yenilikler
-update-title = Güncelleme
 downloads-title = İndirilenler
 update-installing-module = { $name } kuruluyor
 update-removing-module = { $name } kaldırılıyor
-update-waiting-check = Güncelleme denetimi bitene kadar bekleniyor…
 update-refused-title = Yeniden başlatılamadı
 update-refused-body = Verso okuma durumunuzu kaydedemedi, bu yüzden açık kaldı. Güncelleme indirildi ve yeniden denediğinizde kurulur.
 update-preparing = Hazırlanıyor…
-update-downloading-progress = İndiriliyor… { $done } / { $total }
-update-checking-files = İndirilen dosyalar denetleniyor…
-update-updating = Güncelleniyor…
-update-restarting = Yeniden başlatılıyor…
 update-restarts-soon = Verso birazdan yeniden başlayacak.
 update-to-version = { $version } sürümüne güncelle
 update-note-unchanged = Hiçbir şey değiştirilmedi: Verso { $version } hâlâ kurulu.
-update-note-kept = Kitaplarınız, ayarlarınız ve okuma konumlarınız olduğu gibi kalır.
-update-note-restarts = İndirme tamamlanınca Verso kendi kendine yeniden başlar. Kitaplarınız, ayarlarınız ve okuma konumlarınız olduğu gibi kalır.
 go-back-title = Verso { $version } sürümüne geri dönülsün mü?
 go-back-confirm = Geri dön
 go-back-message = Verso { $previous } sürümüyle yeniden başlar ve { $current } sürümünü bir daha önermez. Kitaplarınız, ayarlarınız ve okuma konumlarınız olduğu gibi kalır.
@@ -656,11 +646,7 @@ rollback-module-failed = İndirmeleriniz değiştikten sonra Verso başlamadı, 
 rollback-title-previous = Önceki sürüme dönüldü
 rollback-title-version = Verso { $version } sürümüne dönüldü
 rollback-summary-requested = Verso, istediğiniz gibi { $version } sürümüne döndü.
-rollback-summary-failed = { $from } başlamadı, bu yüzden Verso { $to } sürümüne döndü.
 rollback-wont-offer-again = { $version } sürümünü bir daha önermeyecek.
-whats-new-from = Verso { $version } sürümünden
-whats-new-updated-title = Verso { $version } sürümüne güncellendi
-whats-new-title = Verso { $version } sürümündeki yenilikler
 
 ## Settings: Top-Level, Pages & Shared
 
@@ -2027,19 +2013,12 @@ book-status-rereading = yeniden okunuyor %{ $percent }
 home-card-library = Kitaplık
 home-card-stats-short = İstatistik
 home-choose-folders = Klasörleri seç
-home-crash-details = Ayrıntılar
-home-crash-notice = Verso beklenmedik şekilde kapandı. Bir rapor kaydedildi.
-home-crash-saved-to = Sorun raporu şuraya kaydedildi:
-home-crash-title = Verso beklenmedik şekilde kapandı
 home-folder-missing = Verso kitaplık klasörünüzü bulamıyor. Adı değiştirilmiş, taşınmış ya da silinmiş olabilir.
 home-open-library-prompt = Okumaya başlamak için Kitaplık’tan bir kitap açın
 home-send-books = Wi-Fi üzerinden kitap gönder
 home-start-reading = Okumaya başla
 home-stats-goal-min-short = { $done }/{ $goal }
 home-title = Ana sayfa
-home-update-action = Güncelle
-home-update-available = Verso { $version } kullanılabilir
-home-update-from-file = Dosyadan Verso { $version }
 library-action-delete = Sil
 library-action-details = Ayrıntılar
 library-action-move = Taşı
@@ -2061,10 +2040,7 @@ library-deleted-book-keep-sidecar = “{ $name }” silindi, ama KOReader verisi
 library-deleted-items = { $items } silindi
 library-deleted-items-sidecars = { $items } silindi ({ $books } KOReader verisi korundu)
 library-deleted-name = “{ $name }” silindi
-library-deleted-partial-header = { $total } öğeden { $deleted } tanesi silindi:
-library-deleted-sidecars-stayed = Silindi, ama KOReader verileri yerinde kaldı:
 library-deleting = Siliniyor…
-library-deletion-incomplete-title = Silme tamamlanmadı
 library-empty-folder = Bu klasör boş
 library-empty-genres = Tür yok. Türler kitapların kendi etiketlerinden gelir: EPUB konuları, calibre etiketleri, Markdown etiketleri.
 library-empty-group = Bu grup boş
@@ -2075,7 +2051,6 @@ library-folder-renamed = Klasörün adı değiştirildi
 library-loading-states = Okuma durumları yükleniyor…
 library-marked-finished = Bitti olarak işaretlendi
 library-marked-group-finished = “{ $name }” içindeki { $books } bitti olarak işaretlendi
-library-marked-group-partial = Kitap durumu kaydedilemedi: { $error }. { $books } işaretlendi.
 library-marked-group-unfinished = “{ $name }” içindeki { $books } bitmemiş olarak işaretlendi
 library-marked-unfinished = Bitmemiş olarak işaretlendi
 library-marking-progress = “{ $name }” işaretleniyor…
@@ -2089,13 +2064,6 @@ library-move-cancelled =
         [0] { $total } öğeden { $moved } tanesi taşındı · geri kalanı yerinde bırakıldı
        *[other] { $total } öğeden { $moved } tanesi taşındı · { $skipped } atlandı · geri kalanı yerinde bırakıldı
     }
-library-move-failed-header =
-    { $skipped ->
-        [0] Durmadan önce { $total } öğeden { $moved } tanesi taşındı.
-       *[other] Durmadan önce { $total } öğeden { $moved } tanesi taşındı ({ $skipped } atlandı).
-    }
-library-move-incomplete-title = Taşıma tamamlanmadı
-library-move-partial-toast = Durmadan önce { $total } öğeden { $moved } tanesi taşındı
 library-moved-items =
     { $skipped ->
         [0] { $items } taşındı

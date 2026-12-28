@@ -58,7 +58,7 @@ pub fn history_path() -> Option<PathBuf> {
     koreader_dir().map(|k| k.join("history.lua"))
 }
 
-/// What the scan found, as the sheet shows it before *Import*.
+/// What the scan found, as the panel shows it before *Bring over*.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Preview {
     pub not_started: usize,
