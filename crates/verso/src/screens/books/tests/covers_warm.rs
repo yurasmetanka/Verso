@@ -468,3 +468,30 @@ fn home_startup_prefetches_exact_first_draw_covers_and_draw_keeps_queue() -> any
     }
     Ok(())
 }
+
+/// A page about one book borrows its cover: no size of it is asked of the
+/// library worker, which would make one of every book, or drop Home's.
+#[test]
+fn details_shows_the_cover_as_it_is_kept_and_asks_for_no_other() -> anyhow::Result<()> {
+    let (store, root) = collection_fixture("details-cover")?;
+    let mut index = store.library();
+    index.books[0].cover = Cover::Ready("0".into());
+    // Between two of the panel's grays: blitting the picture dithers it.
+    std::fs::create_dir_all(store.cover_path("0").parent().unwrap())?;
+    image::GrayImage::from_pixel(covers::WIDTH, covers::HEIGHT, image::Luma([130]))
+        .save(covers::in_shard(store.cover_path("0")))?;
+    store.save_library(&index)?;
+    for (w, h, dpi) in [(1272, 1696, 300), (600, 800, 167)] {
+        let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
+        let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+        books.navigation.folder = Some("/books/Fiction/Nested".into());
+        books.refresh(&t);
+        let page = books.details_page("0", &t).unwrap();
+        let Some(covers::CoverImage::Gray(cover)) = page.cover() else { panic!("no gray cover") };
+        assert!(cover.pixels().all(|p| p[0] == 130), "{dpi}: dithered once, when drawn");
+        assert!(books.thumbnails.take_new_sizes().is_empty(), "{dpi}");
+        assert!(books.thumbnails.take_hero_request().is_none(), "{dpi}");
+    }
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}

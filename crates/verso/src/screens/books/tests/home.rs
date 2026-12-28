@@ -70,7 +70,7 @@ fn home_is_summary_only_and_defers_updates_under_touch_and_details() -> anyhow::
         books.apply_pending(cx);
         assert!(books.pending_home.is_some());
         books.overlay = None;
-        books.overlay = Some(Overlay::Details(Details::from_text(&t, screen, "Book", "details".into())));
+        books.open_browse_panel(crate::ui::widgets::side_panel::Side::Right, &t);
         books.apply_pending(cx);
         assert!(books.pending_home.is_some());
         books.overlay = None;
@@ -258,7 +258,7 @@ fn the_bottom_bar_opens_each_place_and_stats_goes_over_books() -> anyhow::Result
     with_cx(&t, screen, |cx| {
         assert!(books.is_home(), "the page Search was opened from");
         for place in [Place::Search, Place::Home, Place::Search] {
-            books.open_place(place, cx);
+            assert!(matches!(books.open_place(place, cx), Action::None));
         }
         assert_eq!(books.search.as_ref().unwrap().field.value(), "");
         assert!(books.books.is_empty());
@@ -266,6 +266,8 @@ fn the_bottom_bar_opens_each_place_and_stats_goes_over_books() -> anyhow::Result
         assert!(!books.is_home());
         books.open_place(Place::Library, cx);
         assert!(!books.is_home(), "the open one does nothing");
+        // From a page over Books, whose bar has Stats too.
+        assert!(matches!(books.open_place(Place::Stats, cx), Action::Push(_)));
     });
     drop(books);
     std::fs::remove_dir_all(root)?;
@@ -615,9 +617,9 @@ fn home_book_opens_from_its_summary_without_library_json() -> anyhow::Result<()>
     store.save_library(&index)?;
     let mut books =
         Books::with_library(&t, screen, Rc::new(Worker::stub()), store.clone(), Some(LibraryWorker::stub()));
-    with_cx(&t, screen, |cx| books.book_menu_chosen(id.clone(), BookAction::Details, cx));
+    let about = books.known(&id, &t).about;
     assert!(!books.browsing_ready);
-    assert!(books.details().unwrap().content.contains("Mistborn"));
+    assert!(about.iter().any(|(_, value)| value.contains("Mistborn")), "{about:?}");
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())

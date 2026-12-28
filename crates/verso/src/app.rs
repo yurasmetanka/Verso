@@ -1743,8 +1743,7 @@ impl App {
         self.screen_changed = true;
         self.with_screen(|screen, cx| {
             screen.on_return(cx);
-            screen.open_place(place, cx);
-            Action::None
+            screen.open_place(place, cx)
         });
         self.on_background();
         self.needs_redraw = true;

@@ -597,15 +597,20 @@ fn collection_snapshots_defer_under_touch_and_overlays_then_fall_back_safely() -
         books.apply_pending(cx);
         assert_eq!(books.books.len(), 20, "menu captures the old book identity");
         books.overlay = None;
-        books.overlay = Some(Overlay::Details(Details::from_text(&t, screen, "Folder", "path".into())));
+        books.open_browse_panel(crate::ui::widgets::side_panel::Side::Right, &t);
         books.apply_pending(cx);
         assert!(books.pending.is_some());
         let outside = Point::new(1, 1);
         books.on_gesture(Gesture::Down(outside), cx);
         assert!(matches!(books.on_gesture(Gesture::Tap(outside), cx), Action::None));
-        assert!(books.details().is_none());
-        assert_eq!(books.books.len(), 1, "closing Details applies the waiting update");
+        assert!(books.overlay.is_none());
+        assert_eq!(books.books.len(), 1, "closing a panel applies the waiting update");
         assert_eq!((books.pager.page, books.grid.cells().len()), (0, 1), "the page clamps");
+        books.pending = Some(Snapshot { index: books.index.clone(), ..Default::default() });
+        books.open_menu("0".into(), p, &t);
+        books.tap_menu("Select", cx);
+        assert!(books.pending.is_none(), "so does a book's action that stays here");
+        books.end_selection(cx);
         books.pending = Some(Snapshot {
             index: Arc::new(LibraryIndex { books: vec![book(0)], ..Default::default() }),
             ..Default::default()

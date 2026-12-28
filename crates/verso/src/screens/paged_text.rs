@@ -137,10 +137,6 @@ impl PagedText {
         log::debug!("{} laid out in {:?}", self.what, started.elapsed());
     }
 
-    pub fn visual_state(&self) -> (usize, usize, bool, bool) {
-        self.pager.visual_state()
-    }
-
     /// The pager's arrows, and swipes anywhere, turn pages.
     pub fn on_gesture(&mut self, g: &Gesture) {
         self.pager.on_gesture(g);

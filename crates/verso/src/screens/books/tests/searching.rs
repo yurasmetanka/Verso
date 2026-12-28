@@ -100,7 +100,7 @@ fn search_snapshots_capture_touches_update_matches_and_never_broaden_missing_sco
         books.apply_pending(cx);
         assert!(books.pending.is_some());
         books.overlay = None;
-        books.overlay = Some(Overlay::Details(Details::from_text(&t, screen, "Details", "body".into())));
+        books.open_browse_panel(crate::ui::widgets::side_panel::Side::Right, &t);
         books.apply_pending(cx);
         assert!(books.pending.is_some());
         books.overlay = None;

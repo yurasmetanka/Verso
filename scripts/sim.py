@@ -836,7 +836,7 @@ def books(folder, *fixtures):
 
 
 def epub(path, title, author='Verso', series=None, index=None, subjects=(), chars=0, language='en', body=None,
-         toc=None, cover=None):
+         toc=None, cover=None, synopsis=None):
     """A small original EPUB with the given metadata (Calibre's
     series fields when `series` is set, a dc:subject for each of `subjects`),
     padded to about `chars` characters of text for its length. `toc` is a
@@ -845,7 +845,8 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
     …; a toc id may name its file as 'text1.xhtml#id'), each padded to
     `chars` and stored uncompressed: crengine caches, and so lays out in
     part, only multi-section files of 30 KB or more. `cover` is a JPEG or PNG
-    file, or the number of one of `cover_png`'s."""
+    file, or the number of one of `cover_png`'s. `synopsis` is its
+    description, which may have HTML."""
     from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
     from xml.sax.saxutils import escape
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -856,6 +857,8 @@ def epub(path, title, author='Verso', series=None, index=None, subjects=(), char
         meta += f'<meta name="calibre:series" content="{escape(series)}"/>'
         if index is not None:
             meta += f'<meta name="calibre:series_index" content="{index}"/>'
+    if synopsis:
+        meta += f'<dc:description>{escape(synopsis)}</dc:description>'
     if cover is not None:
         meta += '<meta name="cover" content="cover"/>'
         art, ext = (cover_png(cover), '.png') if isinstance(cover, int) else (Path(cover).read_bytes(), Path(cover).suffix)

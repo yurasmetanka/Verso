@@ -1,9 +1,10 @@
 //! Book and folder actions: deleting, naming folders, marking finished,
-//! the synopsis and the details sheet.
+//! the pages Details and Synopsis.
 
 use super::*;
-use crate::screens::books::sheets::detail_pages;
+use crate::screens::about_book::synopsis_html;
 use crate::screens::books::text::reading_stats;
+use crate::store::Hand;
 
 #[test]
 fn book_actions_hide_inapplicable_removal_and_keep_delete_routing() -> anyhow::Result<()> {
@@ -96,31 +97,46 @@ fn details_reset_asks_then_clears_the_books_stats_off_the_ui_thread() -> anyhow:
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
     books.navigation.folder = Some("/books/Fiction/Nested".into());
     books.refresh(&t);
-    fn reset_question(books: &mut Books) -> Option<&mut Question<String>> {
-        if let Some(Overlay::ResetStats(it)) = &mut books.overlay { Some(it) } else { None }
-    }
+    let press = |page: &mut about::About, p: Point, cx: &mut EventCx| {
+        page.on_gesture(Gesture::Down(p), cx);
+        page.on_gesture(Gesture::Tap(p), cx);
+    };
+    // Taps Reset and its answer, 0 to do it.
+    let answer = |page: &mut about::About, i: usize, cx: &mut EventCx| {
+        press(page, page.reset().expect("time to reset").center(), cx);
+        let answer = page.question().expect("asks first").stand(screen, &t)[i];
+        press(page, answer, cx);
+        assert!(page.question().is_none(), "back on Details");
+    };
     with_cx(&t, screen, |cx| {
-        books.book_menu_chosen("0".into(), BookAction::Details, cx);
-        let reset = books.details().unwrap().reset.as_ref().unwrap().1.rect().center();
-        tap(&mut books, reset, cx);
-        let keep = reset_question(&mut books).expect("asks first").stand(screen, &t)[1];
-        tap(&mut books, keep, cx);
-        assert!(reset_question(&mut books).is_none() && books.stats_reset.is_none(), "Keep keeps everything");
-        books.book_menu_chosen("0".into(), BookAction::Details, cx);
-        tap(&mut books, reset, cx);
-        let accept = reset_question(&mut books).unwrap().stand(screen, &t)[0];
-        tap(&mut books, accept, cx);
-        assert!(books.overlay.is_none() && books.stats_reset.is_some(), "resets on a thread of its own");
+        let mut page = books.details_page("0", &t).unwrap();
+        answer(&mut page, 1, cx);
+        assert!(!page.busy(), "Keep keeps everything");
+        answer(&mut page, 0, cx);
+        assert!(page.busy() && books.busy(), "resets on a thread of its own");
+        // Closed before it is done: Books takes it in.
     });
-    let toasts = wait_while(&mut books, &t, screen, |b| b.stats_reset.is_some());
+    let toasts = wait_while(&mut books, &t, screen, |b| b.stats_reset.borrow().is_some());
     assert_eq!(toasts, ["Reading stats reset"]);
     assert_eq!((store.book("0").stats, store.book("0").finished), (None, true));
-    assert_eq!(books.states["0"].stats, None, "the screen's cached state is read again");
+    assert!(books.states.get("0").is_none_or(|state| state.stats.is_none()), "the cached state is read again");
     let left: Year = serde_json::from_slice(&std::fs::read(&year)?)?;
     assert_eq!(left.sessions.iter().map(|s| s.book_id.as_str()).collect::<Vec<_>>(), ["1"]);
     // Without time recorded, Details has no Reset.
-    with_cx(&t, screen, |cx| books.book_menu_chosen("0".into(), BookAction::Details, cx));
-    assert!(books.details().unwrap().reset.is_none());
+    assert!(books.details_page("0", &t).unwrap().reset().is_none());
+    // Open, it shows what is left.
+    let stats = crate::stats::BookStats { read_secs: 600, ..Default::default() };
+    store.save_book("1", &BookState { stats: Some(stats), ..Default::default() })?;
+    let mut page = books.details_page("1", &t).unwrap();
+    assert!(!page.known().stats.is_empty());
+    with_cx(&t, screen, |cx| answer(&mut page, 0, cx));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while page.busy() {
+        assert!(std::time::Instant::now() < deadline, "the reset never ended");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        with_cx(&t, screen, |cx| page.on_background(cx));
+    }
+    assert!(page.reset().is_none() && page.known().stats.is_empty());
     Ok(())
 }
 
@@ -416,54 +432,6 @@ fn delete_messages_and_folder_subtitles_name_what_is_inside() {
 }
 
 #[test]
-fn details_paginate_long_unicode_paths_and_page_without_a_flash() {
-    let theme = Theme::for_dpi(167);
-    let mut text = crate::gfx::TextRenderer::new();
-    let content = format!("Title\n\nAuthor\n\nFile: {}", "Папка 世界 / ".repeat(300));
-    let area = Rect::new(0, 0, 400, 500);
-    let pages = detail_pages(&mut text, &content, theme.body, area);
-    assert!(pages.len() > 1);
-    assert_eq!(pages.concat(), content);
-    for page in &pages {
-        assert!(text.measure(page, theme.body, Some(area.w as f32)).1 <= area.h as f32);
-    }
-    // Paging the sheet cleans it with `Ui` in both modes, never a flash.
-    let screen = Rect::new(0, 0, 600, 800);
-    for dark in [false, true] {
-        let mut details = Details::from_text(&theme, screen, "Details", content.clone());
-        details.pager.set(0, pages.len());
-        let mut forced = Vec::new();
-        let swipe = Gesture::Swipe {
-            dir: crate::ui::gesture::Direction::Left,
-            from: Point::new(500, 600),
-            to: Point::new(100, 600),
-        };
-        let closed = details.on_gesture(
-            &swipe,
-            &mut EventCx {
-                theme: &theme,
-                screen,
-                l10n: L10n::default(),
-                now: std::time::Instant::now(),
-                battery: None,
-                dark,
-                toast: &mut None,
-                forced: &mut forced,
-                needs_redraw: &mut false,
-                swipe: &mut None,
-            },
-        );
-        assert!(!closed);
-        assert_eq!(details.pager.page, 1);
-        assert_eq!(
-            forced,
-            [crate::platform::Update { rect: details.sheet.rect(), mode: RefreshMode::Ui }],
-            "dark: {dark}"
-        );
-    }
-}
-
-#[test]
 fn synopsis_html_keeps_markup_and_plain_paragraphs() {
     assert_eq!(synopsis_html("<p>A <i>saga</i>.</p>"), "<p>A <i>saga</i>.</p>");
     assert_eq!(
@@ -514,27 +482,20 @@ fn synopsis_shows_from_the_menu_only_for_books_that_have_one() -> anyhow::Result
     books.open_menu("0".into(), Point::new(600, 800), &t);
     assert_eq!(books.menu_labels()[..3], ["Details", "Synopsis", "Finished"]);
     with_cx(&t, screen, |cx| {
-        books.tap_menu("Synopsis", cx);
-        let sheet = books.synopsis().expect("the synopsis opens");
-        let crate::gfx::StyledBlock::Paragraph(p) = &sheet.text.blocks()[0] else { panic!() };
+        let page = books.synopsis_page("0", cx).expect("the synopsis opens");
+        let crate::gfx::StyledBlock::Paragraph(p) = &page.text().blocks()[0] else { panic!() };
         assert_eq!(p.text, "A sweeping saga.");
         assert!(
             p.spans
                 .iter()
                 .any(|s| &p.text[s.bytes.clone()] == "sweeping" && s.style.contains(crate::gfx::SpanStyle::ITALIC))
         );
-        let outside = Point::new(1, 1);
-        books.on_gesture(Gesture::Down(outside), cx);
-        books.on_gesture(Gesture::Tap(outside), cx);
-        assert!(books.synopsis().is_none());
         // The items after it still do what they say.
         books.open_menu("0".into(), Point::new(600, 800), &t);
         books.tap_menu("Finished", cx);
         // Markdown synopsis dispatches through library::read_synopsis.
-        books.open_menu("2".into(), Point::new(600, 800), &t);
-        books.tap_menu("Synopsis", cx);
-        let sheet = books.synopsis().expect("markdown synopsis opens");
-        let crate::gfx::StyledBlock::Paragraph(p) = &sheet.text.blocks()[0] else { panic!() };
+        let page = books.synopsis_page("2", cx).expect("markdown synopsis opens");
+        let crate::gfx::StyledBlock::Paragraph(p) = &page.text().blocks()[0] else { panic!() };
         assert_eq!(p.text, "Plain Markdown synopsis.");
     });
     assert!(books.store.book("0").finished);
@@ -585,12 +546,14 @@ fn book_details_show_reading_stats_once_recorded() {
     use crate::reader::speed::ReadingSpeed;
     let l10n = L10n::default();
     let established = ReadingSpeed { chars_per_sec: 20.0, samples: 40 };
-    assert_eq!(reading_stats(&BookState::default(), l10n), None, "nothing read");
+    let none: [(String, String); 0] = [];
+    assert_eq!(reading_stats(&BookState::default(), l10n), none, "nothing read");
     let young = BookState { reading_speed: Some(ReadingSpeed { samples: 1, ..established }), ..Default::default() };
-    assert_eq!(reading_stats(&young, l10n), None, "a speed not yet established");
+    assert_eq!(reading_stats(&young, l10n), none, "a speed not yet established");
     // Speed only: the pace falls back to it.
     let speed = BookState { reading_speed: Some(established), ..Default::default() };
-    assert_eq!(reading_stats(&speed, l10n).as_deref(), Some("Reading stats\nReading pace: 240 words/min"));
+    let fact = |name: &str, value: &str| (name.to_owned(), value.to_owned());
+    assert_eq!(reading_stats(&speed, l10n), [fact("Reading pace", "240 words/min")]);
     // Recorded time: the pace comes from timed turns, not the estimate.
     let stats = crate::stats::BookStats {
         read_secs: 6 * 3600 + 12 * 60,
@@ -603,21 +566,69 @@ fn book_details_show_reading_stats_once_recorded() {
     };
     let read = BookState { stats: Some(stats.clone()), ..speed.clone() };
     let first = crate::screens::format::date(crate::clock::LocalDateTime::at(1_795_000_000).unwrap(), l10n);
-    let text = reading_stats(&read, l10n).unwrap();
     // The day it was recorded on, after travel to another zone.
     let recorded = crate::stats::BookStats { first_read_day: "2026-11-17".into(), ..stats };
-    let travelled = reading_stats(&BookState { stats: Some(recorded), ..speed }, l10n).unwrap();
-    assert!(travelled.ends_with("First read: 17 Nov 2026"), "{travelled}");
-    assert_eq!(
-        text,
-        format!(
-            "Reading stats\nTime read: 6 h 12 min\nReading pace: 250 words/min\nPages read: 248\nDays read: 8\nFirst read: {first}"
-        )
-    );
-    let book = crate::library::selection_tests::book(0);
-    let t = Theme::for_dpi(300);
-    let details = Details::new(&t, Rect::new(0, 0, 1272, 1696), &book, &read, l10n);
-    assert!(details.content.ends_with(&format!("\n\n{text}")), "{}", details.content);
+    let travelled = reading_stats(&BookState { stats: Some(recorded), ..speed }, l10n);
+    assert_eq!(travelled.last(), Some(&fact("First read", "17 Nov 2026")));
+    let all = [
+        fact("Time read", "6 h 12 min"),
+        fact("Reading pace", "250 words/min"),
+        fact("Pages read", "248"),
+        fact("Days read", "8"),
+        fact("First read", &first),
+    ];
+    assert_eq!(reading_stats(&read, l10n), all);
+}
+
+/// Whatever is too long for its place beside the cover is under the line, in
+/// pages, on every screen and for both hands.
+#[test]
+fn details_show_all_of_what_is_too_long_beside_the_cover() -> anyhow::Result<()> {
+    let (store, root) = collection_fixture("long-details")?;
+    let mut index = store.library();
+    let book = index.books.iter_mut().find(|b| b.id == "0").unwrap();
+    book.metadata.title = "A title that is far too long for the room it has. ".repeat(6).trim().into();
+    book.metadata.series = "A series with a name of many words that goes on for lines and lines".into();
+    book.path = format!("/books/Fiction/Nested/{}.epub", "Папка 世界 ".repeat(200)).into();
+    let (title, path) = (book.metadata.title.clone(), book.path.display().to_string());
+    store.save_library(&index)?;
+    let stats = crate::stats::BookStats { read_secs: 600, ..Default::default() };
+    store.save_book("0", &BookState { stats: Some(stats), ..Default::default() })?;
+    let joined = |lines: &[String]| lines.concat().split_whitespace().collect::<String>();
+    for (w, h, dpi) in [(1236, 1648, 300), (1648, 1236, 300), (600, 800, 167), (800, 600, 167)] {
+        let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
+        for hand in [Hand::Right, Hand::Left] {
+            store.update_settings(|settings| settings.set_hand(hand))?;
+            let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+            books.navigation.folder = Some("/books/Fiction/Nested".into());
+            books.refresh(&t);
+            let mut page = books.details_page("0", &t).unwrap();
+            let fills = crate::ui::fit::drawn("Details", &t, screen, |cx| page.draw(cx));
+            assert_eq!(crate::ui::fit::crowded(&t, screen, &fills), Vec::<String>::new(), "{w}x{h} {hand:?}");
+            assert_eq!(page.frame().back_rect().center().x > w / 2, hand == Hand::Right);
+            let (pages, bottom) = (page.turns().pages, page.frame().area(screen, &t).bottom());
+            assert!(pages > 1, "{w}x{h}");
+            let mut lines = Vec::new();
+            for i in 0..pages {
+                let (shown, end) = page.rest().shown(i, &t);
+                assert!(end <= bottom - t.target, "{w}x{h}: page {i} ends at {end}, the buttons are under it");
+                lines.extend(shown);
+            }
+            let all = joined(&lines);
+            for whole in [&title, &path] {
+                assert!(all.contains(&joined(std::slice::from_ref(whole))), "{w}x{h}: {whole} is cut");
+            }
+            let beside: Vec<_> = page.beside().iter().map(|(name, _)| name.as_str()).collect();
+            assert_eq!(beside.last(), Some(&"Status"), "the short ones stay beside the cover");
+            assert!(beside.contains(&"Series") || lines.iter().any(|line| line.contains("A series with")));
+            with_cx(&t, screen, |cx| {
+                page.on_key(crate::platform::KeyAction::PageNext, cx);
+            });
+            assert_eq!(page.turns().page, 1);
+        }
+    }
+    std::fs::remove_dir_all(root)?;
+    Ok(())
 }
 
 #[test]
@@ -869,10 +880,11 @@ fn an_amazon_book_only_opens_and_shows_its_details() -> anyhow::Result<()> {
         books.open_menu("20".into(), Point::new(200, 600), &t);
         assert_eq!(books.menu_labels(), ["Details"]);
         books.overlay = None;
-        books.book_menu_chosen("20".into(), BookAction::Details, cx);
-        let details = books.details().unwrap().content.clone();
-        assert!(details.contains("42%") && !details.contains("/mnt/us") && !details.contains("/dev"), "{details}");
-        books.overlay = None;
+        let known = books.known("20", &t);
+        assert_eq!(known.file, [("File".to_owned(), "Opens in Amazon’s reader.".to_owned())]);
+        assert!(known.about.contains(&("Status".to_owned(), "42%".to_owned())), "{known:?}");
+        let action = books.book_menu_chosen("20".into(), BookAction::Details, cx);
+        assert!(matches!(action, Action::Push(_)) && books.overlay.is_none(), "a page of its own");
 
         // A launcher that can't open one (none here) isn't asked to.
         books.open("20".into(), cx);

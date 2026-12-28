@@ -20,7 +20,7 @@
 //! screen goes back to the Library: the page is not in `RelayoutState`.
 mod book;
 mod files;
-mod frame;
+pub(in crate::screens) mod frame;
 mod pages;
 mod picker;
 mod rows;
@@ -37,6 +37,7 @@ use crate::opds::feed::{Acquisition, ENTRY_LIMIT, Entry, EntryKind, Feed, Search
 use crate::opds::opensearch::Template;
 use crate::platform::wifi::Hold;
 use crate::platform::{KeyAction, TextInput, Waker};
+use crate::screens::about_book::cover_size;
 use crate::screens::books::list_grid;
 use crate::screens::searched::draw_nothing;
 use crate::screens::{Action, EventCx, Screen};
@@ -499,7 +500,7 @@ impl Catalog {
         let id = entry.record_id();
         let state = BookState::of(&self.status, &self.saved.id, &id);
         let picture = entry.thumbnail.clone().or_else(|| entry.cover.clone());
-        self.pending_cover = picture.map(|url| self.covers.request(Ask::Cover(url, BookPage::cover_size(t))));
+        self.pending_cover = picture.map(|url| self.covers.request(Ask::Cover(url, cover_size(t))));
         self.book = Some(BookPage::new(&entry, state, self.chosen.get(&id).copied(), t, self.store.l10n()));
         self.place(t);
     }

@@ -371,39 +371,6 @@ impl Books {
             if reply.is_some() {
                 self.overlay = None;
             }
-        } else if let Some(Overlay::ResetStats(question)) = &mut self.overlay {
-            let before = question.pressed();
-            let reply = question.on_gesture(&g);
-            if reply.is_some() || question.pressed() != before {
-                cx.redraw();
-            }
-            if let Some(reply) = reply {
-                let Some(Overlay::ResetStats(question)) = self.overlay.take() else { unreachable!() };
-                if reply.accepts() {
-                    self.reset_stats(question.request);
-                }
-            }
-        } else if let Some(Overlay::Synopsis(synopsis)) = &mut self.overlay {
-            let (before, page) = (synopsis.visual_state(), synopsis.text.pager.page);
-            if synopsis.on_gesture(&g) {
-                self.overlay = None;
-                cx.redraw();
-            } else if synopsis.text.pager.page != page {
-                refresh_sheet_page(synopsis.sheet.rect(), cx);
-            } else if synopsis.visual_state() != before {
-                cx.redraw();
-            }
-        } else if let Some(Overlay::Details(details)) = &mut self.overlay {
-            let before = (details.sheet.is_pressed(), details.pager.visual_state());
-            if let Some(id) = details.reset_tapped(&g) {
-                self.ask_reset_stats(id, cx);
-                cx.redraw();
-            } else if details.on_gesture(&g, cx) {
-                self.overlay = None;
-                cx.redraw();
-            } else if (details.sheet.is_pressed(), details.pager.visual_state()) != before {
-                cx.redraw();
-            }
         } else if let Some(Overlay::Browse(panel)) = &mut self.overlay {
             let before = panel.pressed();
             match panel.on_gesture(&g) {
@@ -428,9 +395,15 @@ impl Books {
             if let Some(event) = event {
                 let target = target.clone();
                 self.overlay = None;
+                cx.redraw();
                 if let PanelEvent::Chosen(i) = event {
                     match target {
-                        MenuTarget::Book(id, actions) => self.book_menu_chosen(id, actions[i], cx),
+                        MenuTarget::Book(id, actions) => {
+                            let action = self.book_menu_chosen(id, actions[i], cx);
+                            if !matches!(action, Action::None) {
+                                return action;
+                            }
+                        }
                         MenuTarget::Folder(path, actions) => self.folder_menu_chosen(path, actions[i], cx),
                         MenuTarget::Group(group, series, actions) => {
                             self.group_menu_chosen(group, series, actions[i], cx)
@@ -438,7 +411,6 @@ impl Books {
                         MenuTarget::Search(words) => self.held_search_chosen(&words, i, cx.theme),
                     }
                 }
-                cx.redraw();
             } else if pressed != before {
                 cx.redraw();
             }
