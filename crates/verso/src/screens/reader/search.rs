@@ -17,7 +17,7 @@ use crate::reader;
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::theme::{INK, INK_FILL, INK2, INK3, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
-use crate::ui::widgets::{Button, ButtonKind, IconButton, Keyboard, KeyboardLayout, Pager, TextField, TopBar};
+use crate::ui::widgets::{Button, ButtonKind, IconButton, Keyboard, KeyboardState, Pager, TextField, TopBar};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Must match `SNIPPET_BEFORE` in the crengine shim: a context this long was cut.
@@ -182,14 +182,7 @@ pub(super) struct SearchView {
 }
 
 impl SearchView {
-    pub fn new(
-        t: &Theme,
-        screen: Rect,
-        session: &Session,
-        focus: bool,
-        layouts: &[KeyboardLayout],
-        l10n: L10n,
-    ) -> Self {
+    pub fn new(t: &Theme, screen: Rect, session: &Session, focus: bool, store: &Store, l10n: L10n) -> Self {
         let mut top = TopBar::new(l10n.t("search-title"), true);
         top.place(screen, t);
         let gap = t.mm(2.0);
@@ -210,7 +203,7 @@ impl SearchView {
         pager.place(Rect::new(content.x, screen.bottom() - t.mm(11.0), content.w, t.mm(11.0)), t);
         let row_h = t.caption.line_height().ceil() as i32 + 2 * t.body.line_height().ceil() as i32 + 2 * t.mm(2.0);
         let list = Rect::new(screen.x, row.bottom() + gap, screen.w, pager.rect().y - row.bottom() - gap);
-        let mut keyboard = Keyboard::new(layouts);
+        let mut keyboard = Keyboard::new(store);
         keyboard.place(screen, t);
         keyboard.visible = focus;
         let mut view = Self {
@@ -280,16 +273,7 @@ impl SearchView {
     #[allow(clippy::type_complexity)]
     pub fn visual_state(
         &self,
-    ) -> (
-        (bool, usize, bool, u8, Option<usize>),
-        bool,
-        bool,
-        String,
-        bool,
-        bool,
-        (usize, usize, bool, bool, bool),
-        Option<usize>,
-    ) {
+    ) -> (KeyboardState, bool, bool, String, bool, bool, (usize, usize, bool, bool), Option<usize>) {
         (
             self.keyboard.visual_state(),
             self.top.is_pressed(),
@@ -951,14 +935,8 @@ impl Reader {
             self.search.refresh(generation, &self.worker);
         }
         self.selection.clear();
-        let mut view = SearchView::new(
-            cx.theme,
-            self.screen,
-            &self.search,
-            self.search.query.is_empty(),
-            &self.store.settings().keyboard_layouts,
-            cx.l10n,
-        );
+        let mut view =
+            SearchView::new(cx.theme, self.screen, &self.search, self.search.query.is_empty(), &self.store, cx.l10n);
         view.reveal(&mut self.search);
         self.overlay = Overlay::Search(Box::new(view));
         cx.redraw();

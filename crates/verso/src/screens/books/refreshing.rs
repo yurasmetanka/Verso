@@ -91,7 +91,8 @@ impl Books {
             view.books
         } else {
             if let Some(search) = &self.search {
-                (0..books.len())
+                let all = if search.folded.is_empty() { 0 } else { books.len() };
+                (0..all)
                     .filter(|&i| books[i].available && search.cache.matches(&books[i], &search.folded, &search.scope))
                     .collect()
             } else {
@@ -105,55 +106,8 @@ impl Books {
         self.books = ShownBooks::Indexed(shown);
         // The large book lives on Home only; Library and Search are plain grids.
         self.home_view.lead_id = None;
-        self.place_nav(crate::screens::nav::Place::Library, false, t);
-        let landscape = self.screen.w > self.screen.h;
-        let width = self.screen.w - 2 * t.margin;
-        let pager_w = Pager::compact_width(t);
-        let pager_h = t.mm(4.1);
-        // Search has no bottom bar: it has the keyboard, and Close.
-        let grid_bottom = self.screen.bottom() - t.margin;
-        if let Some(search) = &mut self.search {
-            search.all.kind = if search.scope == Scope::All { ButtonKind::Primary } else { ButtonKind::Secondary };
-            search.current.kind = if search.scope == Scope::All { ButtonKind::Secondary } else { ButtonKind::Primary };
-            let y = t.top_bar + t.mm(2.0);
-            let gap = t.mm(2.0);
-            let header_y = if landscape {
-                // One row for the field and scope so the top row of results
-                // stays visible above the open keyboard.
-                let w = (width * 2 / 5 - gap) / 2;
-                let field_w = width - 2 * (w + gap);
-                search.field.place(Rect::new(t.margin, y, field_w, t.target));
-                search.all.place(Rect::new(t.margin + field_w + gap, y, w, t.target), t);
-                search.current.place(Rect::new(self.screen.right() - t.margin - w, y, w, t.target), t);
-                y + t.target + t.mm(1.8)
-            } else {
-                search.field.place(Rect::new(t.margin, y, width, t.target));
-                let scope_y = y + t.target + gap;
-                let w = (width - gap) / 2;
-                search.all.place(Rect::new(t.margin, scope_y, w, t.target), t);
-                search.current.place(Rect::new(t.margin + w + gap, scope_y, w, t.target), t);
-                scope_y + t.target + t.mm(1.7)
-            };
-            let header_h = t.mm(7.0);
-            let grid_top = header_y + header_h + t.mm(1.8);
-            let area = Rect::new(t.margin, grid_top, width, (grid_bottom - grid_top).max(t.target));
-            self.grid = library_grid(self.screen, area, Items::Count(self.books.len()), self.view, t);
-            self.pager.set(self.pager.page, self.grid.pages());
-            self.grid.page = self.pager.page;
-            search.page = self.pager.page;
-            let header_cy = header_y + header_h / 2;
-            let pager_rect =
-                Rect::new(self.screen.right() - t.margin - pager_w, header_cy - pager_h / 2, pager_w, pager_h);
-            self.pager.place(pager_rect, t);
-            let sort_cx = if self.pager.visible() {
-                pager_rect.x - t.mm(6.0) - t.icon / 2
-            } else {
-                self.screen.right() - t.margin - t.icon / 2
-            };
-            self.sort_button.place_at(Point::new(sort_cx, header_cy), t);
-            self.header = Rect::new(t.margin, header_y, 0, header_h);
-            self.home_view.ways.clear();
-            self.place_controls(t);
+        if self.search.is_some() {
+            self.place_search(t);
         } else {
             let parts: Vec<usize> = self.parts.iter().map(|part| part.books).collect();
             let items =
@@ -168,9 +122,11 @@ impl Books {
             }
             self.pager.set(self.pager.page, self.grid.pages());
             self.grid.page = self.pager.page;
-            self.header = Rect::default();
             self.place_controls(t);
             self.place_ways(t);
+        }
+        if let Some(search) = &mut self.search {
+            search.page = self.pager.page;
         }
         self.load_page_states();
         self.retain_selection();
@@ -509,24 +465,6 @@ impl Books {
         }
         letters.into_iter().map(|(letter, i)| (letter, self.grid.page_of(before + i))).collect()
     }
-    pub(super) fn open_sort_menu(&mut self, t: &Theme) {
-        let items =
-            Sort::ALL.iter().map(|&s| (None, crate::screens::format::sort_label(s, self.l10n).into_owned())).collect();
-        let button = self.sort_button.rect();
-        let area = Rect { y: self.screen.y + t.top_bar, h: self.screen.h - t.top_bar, ..self.screen };
-        // Compact rows: five short words don't need full-height rows.
-        let anchor = Point::new(button.center().x, button.bottom());
-        let tiles = self.l10n.t("library-view-tiles");
-        let list = self.l10n.t("library-view-list");
-        let view = Segmented::texts(
-            &[tiles.as_ref(), list.as_ref()],
-            LibraryView::ALL.iter().position(|&v| v == self.view).unwrap_or(0),
-        );
-        let choice = Some((self.l10n.t("library-view-label").into_owned(), view));
-        let mut menu = PopupMenu::open_with_choice(items, anchor, area, t, t.mm(SORT_ROW_MM), choice);
-        menu.set_checked(Sort::ALL.iter().position(|&s| s == self.sort));
-        self.overlay = Some(Overlay::Sort(menu));
-    }
     /// Switches to `sort` and shows page 1 in it; persistence goes to
     /// `verso-navigation` after the frame presents. Only the grid flashes, as
     /// in paging; the pager and the menu's area take a `Ui` pass.
@@ -554,7 +492,7 @@ impl Books {
             cx.redraw();
         }
     }
-    /// Switches Library and Search to `view`; persistence goes to
+    /// Switches Library to `view`; persistence goes to
     /// `verso-navigation` after the frame presents, like the sort.
     pub(super) fn set_view(&mut self, view: LibraryView, cx: &mut EventCx) {
         if view == self.view {
@@ -584,24 +522,16 @@ impl Books {
         self.prioritize();
     }
     /// Lays out what changes when a selection starts or ends: Library's frame,
-    /// or Search's header beside its sort button and pager.
+    /// or Search's field and title.
     pub(super) fn place_controls(&mut self, t: &Theme) {
         if self.is_home() {
             return;
         }
         if self.search.is_none() {
             self.place_frame(t);
-            return;
-        }
-        let right = if self.show_sort() {
-            self.sort_button.rect().x - t.mm(1.5)
-        } else if self.pager.visible() {
-            self.pager.rect().x - t.mm(3.0)
         } else {
-            self.screen.right() - t.margin
-        };
-        self.header = Rect::new(t.margin, self.header.y, (right - t.margin).max(0), self.header.h);
-        self.place_selection(t);
+            self.place_search_controls(t);
+        }
     }
 }
 

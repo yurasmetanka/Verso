@@ -62,7 +62,7 @@ impl View {
                 w.book.path.with_extension("sdr").join("metadata.epub.lua").display().to_string(),
             ));
         }
-        let mut keyboard = Keyboard::new(open.layouts);
+        let mut keyboard = Keyboard::new(open.store);
         keyboard.place(screen, t);
         let mut v = Self {
             l10n,
@@ -186,7 +186,7 @@ impl View {
     pub(super) fn focus_note(&mut self, focused: bool, t: &Theme) {
         self.note.focused = focused;
         self.keyboard.set_submit(if focused { self.l10n.t("action-save") } else { Cow::Borrowed("") });
-        self.keyboard.place(self.screen, t);
+        self.keyboard.catch_up(t);
         self.keyboard.visible = focused;
     }
     /// The note editor is open; it survives sleep so typed text isn't lost.

@@ -170,8 +170,12 @@ fn holding_a_group_or_a_heading_searches_and_finishes_its_books() -> anyhow::Res
         hold(&mut books, headings[0].1.center(), cx);
         assert_eq!(text(&books), place("S1", ["3 books", ""]), "none finished says nothing");
         books.tap_menu("Search", cx);
+        books.search_for("Title", cx);
         assert_eq!(books.shown_books().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["0", "1", "2"]);
-        assert_eq!(books.search.as_ref().unwrap().current.label, "This series");
+        books.open_browse_panel(books.hand(), &t);
+        let here = books.browse_panel().unwrap().tile(BrowseChoice::Here).unwrap();
+        assert_eq!((here.label(), here.on), ("S1", true));
+        books.overlay = None;
         books.toggle_search(cx);
         assert_eq!(books.breadcrumb(), ["Authors", "Leckie, Ann"]);
         // Not while selecting.

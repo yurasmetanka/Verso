@@ -207,7 +207,7 @@ impl OfferSheet {
         self.skip.draw(cx);
     }
 
-    pub fn visual_state(&self) -> ([bool; 4], (usize, usize, bool, bool, bool)) {
+    pub fn visual_state(&self) -> ([bool; 4], (usize, usize, bool, bool)) {
         let buttons =
             [self.sheet.is_pressed(), self.update.is_pressed(), self.later.is_pressed(), self.skip.is_pressed()];
         (buttons, self.notes.visual_state())

@@ -426,13 +426,7 @@ impl Books {
             && !files::is_store_books_folder(path)
     }
     pub(super) fn start_name(&mut self, operation: NameOperation, t: &Theme) {
-        self.overlay = Some(Overlay::Name(NameSheet::new(
-            t,
-            self.screen,
-            operation,
-            &self.store.settings().keyboard_layouts,
-            self.l10n,
-        )));
+        self.overlay = Some(Overlay::Name(NameSheet::new(t, self.screen, operation, &self.store, self.l10n)));
     }
     pub(super) fn submit_name(&mut self, cx: &mut EventCx) {
         let Some(Overlay::Name(sheet)) = &self.overlay else { return };

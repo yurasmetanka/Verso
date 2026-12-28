@@ -488,6 +488,7 @@ orientation-landscape-flipped = Landscape upside down
 rotation-tap-top = Tap the side that should be the top.
 rotation-auto-rotate = Auto-rotate
 keyboard-search = Search
+keyboard-languages-heading = Languages on the globe key
 pager-counter = { $current } of { $total }
 
 ## Contents, Footnote & Page View
@@ -1094,7 +1095,7 @@ interface-deep-blacks-note = Makes the dark parts of covers, manga pages and oth
 interface-kw-deep-blacks = contrast, dark, gray, grey, washed out, covers, comics, manga, images
 interface-kw-keyboard = language, typing, russian, danish
 keyboard-kw-layout = keyboard, layout, language
-keyboard-layouts-note = With more than one on, the globe key on the keyboard switches between them.
+keyboard-layouts-globe-note = With more than one on, the globe key on the keyboard switches between them. Hold it to turn languages on or off.
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
@@ -3016,11 +3017,6 @@ library-count-other-files =
         [one] 1 other file
        *[other] { $count } other files
     }
-library-count-results =
-    { $count ->
-        [one] 1 result
-       *[other] { $count } results
-    }
 library-counting-folder = Counting folder contents…
 library-counting-selection = Counting selected items…
 library-create-button = Create
@@ -3137,14 +3133,13 @@ library-save-choices-error = Couldn't save the sort and view: { $error }
 library-save-nav-error = Couldn't save library navigation: { $error }
 library-save-status-error = Couldn't save book status: { $error }
 library-scanning = Scanning…
-library-scope-author = This author
-library-scope-folder = This folder
-library-scope-genre = This genre
-library-scope-group = This group
-library-scope-series = This series
-library-search-empty-scope = No books in this scope.
-library-search-no-match = No matching books. Try another title, author or filename.
+library-search-before = Searched before
+library-search-in = Search in
+library-search-nothing = Nothing found
+library-search-nothing-line = Try fewer letters, or another title or author.
 library-search-placeholder = Title, author, series or genre
+library-search-remove = Remove
+library-search-remove-all = Remove all
 library-search-title = Search
 library-selection-changed = The selection changed; choose again
 library-selection-count =
@@ -3170,6 +3165,4 @@ library-unfinish-title = Not finished any more?
 library-unpinned = Unpinned from Home
 library-updated = Library updated
 library-view-covers = Covers
-library-view-label = View
 library-view-list = List
-library-view-tiles = Tiles

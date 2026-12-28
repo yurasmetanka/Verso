@@ -1570,7 +1570,7 @@ fn a_keyboard_down_does_not_submit_and_the_press_survives() {
     assert!(page.search_state.is_searching(), "Down on a key does not submit or close search");
     assert_eq!(server.paths().len(), asked, "Down fetches nothing");
     assert!(
-        page.search_state.search_box().unwrap().keyboard.visual_state().4.is_some(),
+        page.search_state.search_box().unwrap().keyboard.visual_state().pressed.is_some(),
         "the key press is armed after Down"
     );
     // Completing the tap types the letter; still no submit.

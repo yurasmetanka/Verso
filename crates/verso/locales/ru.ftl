@@ -1022,7 +1022,6 @@ interface-font-not-found = { $font } не найден, используется
 interface-page-sub = Шрифт, тёмная тема, верхняя шторка, раскладки клавиатуры и язык
 interface-kw-keyboard = язык, клавиатура, раскладка
 keyboard-kw-layout = клавиатура, раскладка, язык
-keyboard-layouts-note = Если включено несколько раскладок, клавиша глобуса переключает между ними.
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
@@ -2418,12 +2417,6 @@ library-count-other-files =
         [few] { $count } других файла
        *[many] { $count } других файлов
     }
-library-count-results =
-    { $count ->
-        [one] { $count } результат
-        [few] { $count } результата
-       *[many] { $count } результатов
-    }
 library-counting-folder = Подсчёт содержимого папки…
 library-counting-selection = Подсчёт выбранных элементов…
 library-create-button = Создать
@@ -2514,13 +2507,6 @@ library-save-choices-error = Не удалось сохранить сортир
 library-save-nav-error = Не удалось сохранить навигацию библиотеки: { $error }
 library-save-status-error = Не удалось сохранить статус книги: { $error }
 library-scanning = Сканирование…
-library-scope-author = Этот автор
-library-scope-folder = Эта папка
-library-scope-genre = Этот жанр
-library-scope-group = Эта группа
-library-scope-series = Эта серия
-library-search-empty-scope = В этом разделе нет книг.
-library-search-no-match = Подходящих книг не найдено. Попробуйте другое название, автора или имя файла.
 library-search-placeholder = Название, автор, серия или жанр
 library-search-title = Поиск
 library-selection-changed = Выбор изменился; выберите заново
@@ -2539,9 +2525,7 @@ library-synopsis-title = Аннотация
 library-title = Библиотека
 library-unpinned = Откреплено с главной
 library-updated = Библиотека обновлена
-library-view-label = Вид
 library-view-list = Список
-library-view-tiles = Плитка
 update-status-from-file = Версия Verso { $version } готова к установке из файла на устройстве { $device }.
 update-status-from-file-blocked = Версия Verso { $version } уже на устройстве { $device }, но для установки нужны дополнительные файлы.
 update-dl-title-part-damaged = Скопированный файл повреждён

@@ -794,7 +794,7 @@ impl SetupScreen {
         usize,
         Option<(Option<usize>, usize, Option<usize>)>,
         [bool; 7],
-        ((usize, Option<usize>, bool), (usize, usize, bool, bool, bool)),
+        ((usize, Option<usize>, bool), (usize, usize, bool, bool)),
         bool,
         bool,
         usize,

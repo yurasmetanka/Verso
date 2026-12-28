@@ -971,7 +971,6 @@ interface-font-not-found = { $font } bulunamadı, Inter kullanılıyor
 interface-page-sub = Yazı tipi, karanlık mod, üst çekmece, klavye düzenleri ve dil
 interface-kw-keyboard = dil, yazma, rusça, danca
 keyboard-kw-layout = klavye, düzen, dil
-keyboard-layouts-note = Birden fazla düzen açıkken klavyedeki küre tuşu bunlar arasında geçiş yapar.
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
@@ -2570,10 +2569,6 @@ library-count-other-files =
     { $count ->
        *[other] { $count } başka dosya
     }
-library-count-results =
-    { $count ->
-       *[other] { $count } sonuç
-    }
 library-counting-folder = Klasör içeriği sayılıyor…
 library-counting-selection = Seçilen öğeler sayılıyor…
 library-create-button = Oluştur
@@ -2660,13 +2655,6 @@ library-save-choices-error = Sıralama ve görünüm kaydedilemedi: { $error }
 library-save-nav-error = Kitaplık gezinmesi kaydedilemedi: { $error }
 library-save-status-error = Kitap durumu kaydedilemedi: { $error }
 library-scanning = Taranıyor…
-library-scope-author = Bu yazar
-library-scope-folder = Bu klasör
-library-scope-genre = Bu tür
-library-scope-group = Bu grup
-library-scope-series = Bu seri
-library-search-empty-scope = Bu kapsamda kitap yok.
-library-search-no-match = Eşleşen kitap yok. Başka bir başlık, yazar ya da dosya adı deneyin.
 library-search-placeholder = Başlık, yazar, seri ya da tür
 library-search-title = Ara
 library-selection-changed = Seçim değişti; yeniden seçin
@@ -2683,6 +2671,4 @@ library-synopsis-title = Özet
 library-title = Kitaplık
 library-unpinned = Ana sayfadan sabitlemesi kaldırıldı
 library-updated = Kitaplık güncellendi
-library-view-label = Görünüm
 library-view-list = Liste
-library-view-tiles = Kutucuklar

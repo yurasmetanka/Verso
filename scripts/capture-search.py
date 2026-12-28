@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Search screenshots and a 10,000-entry cached-index performance fixture.
+"""The library's Search and the keyboard, on a Paperwhite 5: with and without
+earlier searches, as you type, the keyboard away, the panel, nothing found, a
+book's menu, Ukrainian keys and the globe's list. Then landscape and a 6" Basic,
+every language's keys, a search opened in a folder, and Search's keyboard on
+Settings' pages.
 
+Also writes a 10,000-entry cached index for timing on a Kindle (large-state).
 Run cargo build first. Outputs and isolated state remain in screenshots/search.
 All EPUB contents come from the project's original reader fixture.
 """
@@ -10,7 +15,6 @@ from xml.sax.saxutils import escape
 import zipfile
 
 import sim
-from sim import library_button_center, mm, search_button_center, tap
 
 out = sim.out_dir("search", clean=True)
 root = out / "fixtures/Library"
@@ -37,65 +41,76 @@ for i in range(30):
             target.writestr(item, data)
     os.utime(destination, (1_700_000_000 + i, 1_700_000_000 + i))
 
-
-def this_folder_scope_center(size, dpi):
-    w, h = size
-    margin, top_bar, target = mm(5.0, dpi), mm(13.0, dpi), mm(9.0, dpi)
-    width = w - 2 * margin
-    y = top_bar + mm(2.0, dpi)
-    gap = mm(2.0, dpi)
-    if w > h:
-        btn_w = (width * 2 // 5 - gap) // 2
-        return w - margin - btn_w // 2, y + target // 2
-    scope_y = y + target + gap
-    btn_w = (width - gap) // 2
-    return margin + btn_w + gap + btn_w // 2, scope_y + target // 2
+BEFORE = {"library": ["quiet journey", "Николай Кун", "rejse", "verso", "fixture 07"]}
+LAYOUTS = ["en", "de", "es", "da", "no", "sv", "ru", "uk", "ar", "he"]
+PW5 = sim.Screen(*sim.DEVICES["pw5"])
+LAND = sim.Screen(PW5.h, PW5.w, PW5.dpi)
+SMALL = sim.Screen(*sim.DEVICES["basic-167"])
 
 
-def capture(name, steps=(), folder=None, page=0, size=(1272, 1696), dpi=300):
-    nav = {"folder": str(folder) if folder else None,
-           "folder_pages": {str(folder): page} if folder else {}}
-    state = sim.state(out / "state" / name, files={"library-navigation.json": nav})
-    prefix = tap(library_button_center(size, dpi)) if folder is not None else []
-    return sim.run(out / f"{name}.png", [*prefix, *steps], state, root, size=(size, dpi), quiet=False)
+def capture(name, steps=(), screen=PW5, folder=None, typed=BEFORE, layouts=("en", "uk"), start=None, device="pw5"):
+    """`steps` in Search on `screen`, opened on Home or in `folder`."""
+    files = {"library-navigation.json": {"folder": str(folder) if folder else None, "folder_pages": {}}}
+    if typed:
+        files["typed.json"] = typed
+    settings = {"keyboard_layouts": list(layouts), "orientation": "landscape" if screen.w > screen.h else "portrait"}
+    state = sim.state(out / "state" / name, root, settings, files)
+    if start is None:
+        library = sim.tap(sim.library_button_center(screen.size, screen.dpi)) if folder else []
+        steps = [*library, *sim.tap(sim.search_button_center(screen.size, screen.dpi)), *steps]
+    return sim.run(out / f"{name}.png", steps, state, root, device=device, screen=start, quiet=False)
 
 
-size, dpi = (1272, 1696), 300
-search = tap(search_button_center(size, dpi))
 hide = ["--edit", "submit"]
-scope_this_folder = tap(this_folder_scope_center(size, dpi))
-first_result = sim.grid_cell_center(size, dpi, 0, 0, search=True)
+title = sim.tap(sim.library_title_center(PW5.size, PW5.dpi))
+first = sim.list_row_center(PW5.size, PW5.dpi, 0)
+find = ["--text", "journey"]
 
-state = capture("entry", search)
-capture("english", [*search, "--text", "JOURNEY"])
-capture("russian-keyboard", [*search, "--tap", "263,1635", "--text", "ЛЕГЕНДЫ"])
-capture("danish-keyboard", [*search, "--tap", "263,1635", "--tap", "263,1635", "--text", "ÆØÅ"])
-capture("no-matches", [*search, "--text", "no-such-book", *hide])
-capture("filename", [*search, "--text", "Fixture 29", *hide])
-capture("shortcut-letters", [*search, "--text", "qspv"])
-capture("scoped", [*search, "--text", "journey", *hide, *scope_this_folder], root / "Fiction")
-capture("result-page2", [*search, "--text", "journey", *hide, "--swipe", "1100,800,200,800"])
-capture("book-menu", [*search, "--text", "ЛЕГЕНДЫ", *hide, "--long-press", f"{first_result[0]},{first_result[1]}"])
-capture("restored-folder", [*search, "--text", "journey", *hide, *search], root / "Fiction/Nested", 1)
+state = capture("searched-before")
+capture("none-before", typed=None)
+capture("searched-again", PW5.searched_before(1))
+capture("searched-before-held", PW5.searched_before(1, hold=True))
+capture("as-you-type", find)
+capture("keyboard-away", [*find, *hide])
+capture("page-2", [*find, *hide, *PW5.swipe(1100, 800, 200, 800)])
+capture("panel", [*find, *hide, *title])
+capture("panel-in-folder", [*find, *title], folder=root / "Fiction")
+capture("in-folder", ["--text", "Кун", *hide], folder=root / "Fiction")
+capture("in-folder-all-books", ["--text", "Кун", *title, *PW5.panel_tile(31.8, [9.0], bar=23.4)], folder=root / "Fiction")
+capture("nothing-found", ["--text", "no such book"])
+capture("book-menu", [*find, *sim.hold(first)])
+capture("select", [*find, *hide, *sim.hold(first), *sim.tap(sim.held_tile(PW5.size, PW5.dpi, "Select", sim.BOOK_ACTIONS))])
+capture("filename", ["--text", "Fixture 29", *hide])
+capture("russian", ["--text", "ЛЕГЕНДЫ"], layouts=("en", "ru"), typed={**BEFORE, "keyboard": "ru"})
+capture("globe-tap", PW5.key("globe"))
+capture("globe-list", PW5.key("globe", hold=True))
+capture("globe-list-one-on", PW5.key("globe"), layouts=("en",))
+capture("globe-list-turned-on", [*PW5.key("globe", hold=True), *PW5.language(3)])
+capture("symbols", PW5.key("symbols"))
+for code in LAYOUTS:
+    capture(f"keys-{code}", ["--text", "мавка"] if code == "uk" else [], layouts=LAYOUTS, typed={**BEFORE, "keyboard": code})
 
-land_sz = (1696, 1272)
-capture("landscape", [*tap(search_button_center(land_sz, 300)), "--text", "journey", *hide],
-        size=land_sz, dpi=300)
-small_sz = (600, 800)
-capture("small-keyboard", [*tap(search_button_center(small_sz, 167)), "--text", "Легенды", "--tap", "125,766"],
-        size=small_sz, dpi=167)
+for name, screen, device in [("landscape", LAND, "pw5"), ("small", SMALL, "basic-167"),
+                             ("small-landscape", sim.Screen(SMALL.h, SMALL.w, SMALL.dpi), "basic-167")]:
+    capture(f"{name}-before", screen=screen, device=device)
+    capture(f"{name}-typing", find, screen=screen, device=device)
+    capture(f"{name}-away", [*find, *hide], screen=screen, device=device)
+    capture(f"{name}-globe-list", [*find, *screen.key("globe", hold=True)], screen=screen, device=device)
 
-# Cached-only fixture: intentionally offline paths, no source EPUB access needed.
+capture("settings-search", ["--text", "dark"], start="settings/search")
+
+# Cached-only fixtures: intentionally offline paths, no source EPUB access needed.
+OFFLINE = "/mnt/us/verso/phase7-check/offline-fixture"
 index = sim.read_json(state / "library.json")
-fixture = {"version": index["version"], "books": []}
-for i in range(10000):
-    book = copy.deepcopy(index["books"][i % len(index["books"])])
-    book.update(id=f"fixture-{i}", legacy_id=f"fixture-{i}", path=f"/mnt/us/verso/phase7-check/offline-fixture/Group{i%20}/Book {i:05}.epub",
-                cover={"Unavailable": "fixture"})
-    book["metadata"]["title"] += f" {i:05}"
-    fixture["books"].append(book)
-bench = out / "large-state"
-bench.mkdir(exist_ok=True)
-sim.write_json(bench / "library.json", fixture)
-sim.write_json(bench / "settings.json", sim.with_language({"library_folders": ["/mnt/us/verso/phase7-check/offline-fixture"]}))
+for name, count in [("large-state", 10_000), ("thousand-state", 1000)]:
+    fixture = {"version": index["version"], "books": []}
+    for i in range(count):
+        book = copy.deepcopy(index["books"][i % len(index["books"])])
+        book.update(id=f"fixture-{i}", legacy_id=f"fixture-{i}", path=f"{OFFLINE}/Group{i%20}/Book {i:05}.epub",
+                    cover={"Unavailable": "fixture"})
+        book["metadata"]["title"] += f" {i:05}"
+        fixture["books"].append(book)
+    sim.state(out / name, OFFLINE, files={"library.json": fixture})
+sim.run(out / "thousand-books.png", [*sim.tap(sim.search_button_center(PW5.size, PW5.dpi)), *find],
+        out / "thousand-state", device="pw5", quiet=False)
 print("captured", sorted(p.name for p in out.glob("*.png")))

@@ -12,7 +12,6 @@ pub(super) enum CountNoun {
     Book,
     OtherFile,
     Item,
-    Result,
 }
 
 /// What Library says in place of books when library folders are missing.
@@ -146,7 +145,6 @@ pub(super) fn counted(count: usize, noun: CountNoun, l10n: L10n) -> String {
         CountNoun::Book => "browse-count-books",
         CountNoun::OtherFile => "library-count-other-files",
         CountNoun::Item => "library-count-items",
-        CountNoun::Result => "library-count-results",
     };
     l10n.count(key, count)
 }

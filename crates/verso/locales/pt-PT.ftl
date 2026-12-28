@@ -985,7 +985,6 @@ interface-font-not-found = Não foi possível encontrar { $font }. A usar Inter.
 interface-page-sub = Tipo de letra, modo escuro, painel superior, disposições do teclado e idioma
 interface-kw-keyboard = idioma, escrita, russo, dinamarquês
 keyboard-kw-layout = teclado, disposição, idioma
-keyboard-layouts-note = Se ativar mais de uma disposição, use a tecla com o globo para alternar entre elas.
 
 ## Definições: painel superior, ajuda, biblioteca, dicionários e ficheiros de texto
 
@@ -2502,11 +2501,6 @@ library-count-other-files =
         [one] 1 outro ficheiro
        *[other] { $count } outros ficheiros
     }
-library-count-results =
-    { $count ->
-        [one] 1 resultado
-       *[other] { $count } resultados
-    }
 library-counting-folder = A contar os itens da pasta…
 library-counting-selection = A contar os itens selecionados…
 library-create-button = Criar
@@ -2597,13 +2591,6 @@ library-save-choices-error = Não foi possível guardar a ordenação e a vista:
 library-save-nav-error = Não foi possível guardar a navegação na biblioteca: { $error }
 library-save-status-error = Não foi possível guardar o estado de leitura: { $error }
 library-scanning = A pesquisar ficheiros…
-library-scope-author = Este autor
-library-scope-folder = Esta pasta
-library-scope-genre = Este género
-library-scope-group = Este grupo
-library-scope-series = Esta série
-library-search-empty-scope = Não há livros nesta seleção.
-library-search-no-match = Não foram encontrados livros correspondentes. Experimente outro título, autor ou nome de ficheiro.
 library-search-placeholder = Título, autor, série ou género
 library-search-title = Busca
 library-selection-changed = A seleção mudou. Volte a selecionar.
@@ -2621,9 +2608,7 @@ library-synopsis-title = Sinopse
 library-title = Biblioteca
 library-unpinned = Desafixado do Início
 library-updated = Biblioteca atualizada
-library-view-label = Vista
 library-view-list = Lista
-library-view-tiles = Mosaico
 update-status-from-file = O Verso { $version } está pronto a ser instalado a partir de um ficheiro no dispositivo { $device }.
 update-status-from-file-blocked = O Verso { $version } já está no dispositivo { $device }, mas são necessários mais ficheiros para o instalar.
 update-dl-title-part-damaged = Um ficheiro copiado está danificado

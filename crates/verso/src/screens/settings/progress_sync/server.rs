@@ -217,7 +217,7 @@ impl SyncServerPage {
             Field::Username => (l10n.t("sync-username"), l10n.t("sync-username"), sync.username.clone(), 256),
             Field::Password => (l10n.t("sync-password"), l10n.t("sync-password"), String::new(), 256),
         };
-        let mut panel = InputPanel::new(t, self.screen, &s.keyboard_layouts, heading, placeholder, l10n);
+        let mut panel = InputPanel::new(t, self.screen, &self.env.store, heading, placeholder, l10n);
         if field == Field::Password {
             panel = panel.masked();
         }

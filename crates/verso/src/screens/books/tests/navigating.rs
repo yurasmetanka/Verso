@@ -9,7 +9,7 @@ use crate::ui::gesture::Direction;
 use crate::ui::widgets::side_panel::Side;
 
 #[test]
-fn top_drawer_opens_from_the_battery_only_in_normal_home_and_library_states() -> anyhow::Result<()> {
+fn top_drawer_opens_from_the_battery_only_in_a_pages_normal_state() -> anyhow::Result<()> {
     let (store, root) = collection_fixture("top-drawer")?;
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
@@ -17,8 +17,7 @@ fn top_drawer_opens_from_the_battery_only_in_normal_home_and_library_states() ->
     books.navigation.folder = Some("/books/Fiction/Nested".into());
     books.refresh(&t);
     let opens = |books: &mut Books| {
-        let bar = Point::new(screen.right() - 10, books.status.rect().center().y);
-        let battery = if books.search.is_some() { books.battery_rect.center() } else { bar };
+        let battery = Point::new(screen.right() - 10, books.status.rect().center().y);
         let mut opened = false;
         with_cx(&t, screen, |cx| {
             books.on_gesture(Gesture::Down(battery), cx);
@@ -33,8 +32,10 @@ fn top_drawer_opens_from_the_battery_only_in_normal_home_and_library_states() ->
     assert!(opens(&mut books));
     with_cx(&t, screen, |cx| books.open_library(cx));
     with_cx(&t, screen, |cx| books.toggle_search(cx));
-    assert!(!books.allows_top_drawer(), "Search");
-    assert!(!opens(&mut books));
+    assert!(!books.allows_top_drawer() && !opens(&mut books), "a key's touch can slide down");
+    with_cx(&t, screen, |cx| books.edit_search(&TextInput::Submit, cx));
+    assert!(books.allows_top_drawer() && opens(&mut books), "Search");
+    assert!(!books.can_auto_turn(), "a turn would lose the search");
     with_cx(&t, screen, |cx| books.toggle_search(cx));
     assert!(books.allows_top_drawer());
     let id = books.shown_book(0).unwrap().id.clone();
@@ -145,15 +146,22 @@ fn page_jump_moves_browsing_and_search_pages_and_defers_updates() -> anyhow::Res
         assert_eq!(store.navigation().page(), 1);
         // Search results keep their own page.
         books.toggle_search(cx);
-        books.search.as_mut().unwrap().keyboard.visible = false;
-        books.pager.page = 0;
-        books.refresh(cx.theme);
-        assert_eq!(books.pager.pages, 2);
-        let search_counter = books.pager.rect().center();
+        books.search_for("Title", cx);
+        assert_eq!((books.pager.page, books.pager.pages), (0, 3), "eight rows to a page");
+        // The panel stands on the bottom bar, so the keyboard goes first.
+        books.show_keyboard(true, &t);
+        assert!(books.pager.pages > 3, "fewer rows over the keyboard");
+        let search_counter = books.page_count(&t);
         tap(&mut books, search_counter, cx);
+        assert!(!books.typing());
+        assert_eq!(books.jump().unwrap().rect().bottom(), books.nav.rect().y);
         let p = forward(&books);
+        for page in 1..=2 {
+            tap(&mut books, p, cx);
+            assert_eq!(books.search.as_ref().unwrap().page, page);
+        }
         tap(&mut books, p, cx);
-        assert_eq!(books.search.as_ref().unwrap().page, 1);
+        assert_eq!(books.pager.page, 2, "the last of the three pages without the keyboard");
     });
     drop(books);
     std::fs::remove_dir_all(root)?;
@@ -182,15 +190,12 @@ fn a_sort_is_marked_and_persists_on_page_one() -> anyhow::Result<()> {
         books.navigation_writer.flush().unwrap();
         assert_eq!(store.settings().library_sort, Sort::Author);
         assert_eq!(store.navigation().page(), 0);
-        // Search has a menu of its own, and shares the choice.
+        // Search has a panel of its own, and shares the choice.
         books.overlay = None;
         books.toggle_search(cx);
-        assert!(books.show_sort());
-        let button = books.sort_button.rect().center();
-        assert!(books.header.right() <= books.sort_button.rect().x);
-        tap(&mut books, button, cx);
-        tap(&mut books, button, cx);
-        assert_eq!(books.sort_menu().unwrap().checked(), Some(1));
+        books.open_browse_panel(books.hand(), &t);
+        assert!(sort_is_on(&books, Sort::Author));
+        assert!(books.browse_panel().unwrap().tile(BrowseChoice::Rescan).is_none());
     });
     drop(books);
     // A new start takes the saved sort.
@@ -220,24 +225,18 @@ fn sort_save_avoids_prelayout_flushes_for_settings_and_toasts_on_error() -> anyh
         books.on_background(cx);
         assert!(!books.prelayout_due, "own sort write must not trigger prelayout_due");
 
-        // Opening Settings (from Search) flushes a pending sort write before Settings reads settings.
-        books.toggle_search(cx);
-        books.search.as_mut().unwrap().keyboard.visible = false;
+        // The Top Drawer, the way to Settings, flushes a pending sort write before Settings reads settings.
         books.set_sort(Sort::Series, cx);
         assert_eq!(store.settings().library_sort, Sort::Author);
-        let settings_btn = books.settings_action.rect().center();
-        books.on_gesture(Gesture::Down(settings_btn), cx);
-        assert!(matches!(books.on_gesture(Gesture::Tap(settings_btn), cx), Action::OpenSettings(None)));
+        books.top_drawer_opened();
         assert_eq!(store.settings().library_sort, Sort::Series);
         books.on_background(cx);
         assert!(!books.prelayout_due);
 
-        // Opening Transfer flushes a pending sort write too.
+        // Another screen opened from here flushes one too.
         books.set_sort(Sort::RecentlyRead, cx);
         assert_eq!(store.settings().library_sort, Sort::Series);
-        let transfer_btn = books.transfer_action.rect().center();
-        books.on_gesture(Gesture::Down(transfer_btn), cx);
-        assert!(matches!(books.on_gesture(Gesture::Tap(transfer_btn), cx), Action::Push(_)));
+        assert!(matches!(books.go_to(Place::Stats, cx), Action::Push(_)));
         assert_eq!(store.settings().library_sort, Sort::RecentlyRead);
         books.on_background(cx);
         assert!(!books.prelayout_due);
@@ -313,7 +312,7 @@ fn sort_change_resets_folder_pages_without_redundant_writes_and_mirrors_external
         books.navigation_unsaved = true;
         books.flush_navigation();
         books.toggle_search(cx);
-        books.search.as_mut().unwrap().keyboard.visible = false;
+        books.search_for("Title", cx);
         books.go_to_page(1, cx);
         assert_eq!(books.search.as_ref().unwrap().page, 1);
         books.set_sort(Sort::RecentlyAdded, cx);
@@ -764,13 +763,12 @@ fn browse_by_groups_navigate_like_folders_without_folder_actions() -> anyhow::Re
         books.open_group_menu(1, Point::new(600, 600), &t);
         assert_eq!(books.menu_labels(), ["Search", "Finished"]);
         books.tap_menu("Search", cx);
+        books.search_for("Title", cx);
         assert_eq!(ids(&books), ["16"]);
-        books.search.as_mut().unwrap().keyboard.visible = false;
-        let all = books.search.as_ref().unwrap().all.rect().center();
-        tap(&mut books, all, cx);
+        books.choose(BrowseChoice::AllBooks, cx);
         assert_eq!(books.books.len(), 17);
-        let close = books.search_action.rect().center();
-        tap(&mut books, close, cx);
+        books.overlay = None;
+        books.go_to(Place::Library, cx);
         assert_eq!(books.breadcrumb(), ["Authors", "Ann Leckie"]);
 
         // A rescan without her book: back to the view's top.

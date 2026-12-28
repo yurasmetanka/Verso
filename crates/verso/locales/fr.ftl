@@ -1011,7 +1011,6 @@ interface-font-not-found = Police { $font } introuvable ; Inter est utilisée à
 interface-page-sub = Police, mode nuit, volet supérieur, dispositions du clavier et langue
 interface-kw-keyboard = langue, saisie, français, russe, danois
 keyboard-kw-layout = clavier, disposition, langue
-keyboard-layouts-note = Si plusieurs dispositions sont activées, la touche Globe du clavier permet de passer de l’une à l’autre.
 
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
@@ -2538,11 +2537,6 @@ library-count-other-files =
         [one] { $count } autre fichier
        *[other] { $count } autres fichiers
     }
-library-count-results =
-    { $count ->
-        [one] { $count } résultat
-       *[other] { $count } résultats
-    }
 library-counting-folder = Comptage du contenu du dossier…
 library-counting-selection = Comptage des éléments sélectionnés…
 library-create-button = Créer
@@ -2633,13 +2627,6 @@ library-save-choices-error = Impossible d’enregistrer le tri et l’affichage 
 library-save-nav-error = Impossible d’enregistrer la navigation dans la bibliothèque : { $error }
 library-save-status-error = Impossible d’enregistrer le statut du livre : { $error }
 library-scanning = Analyse…
-library-scope-author = Cet auteur
-library-scope-folder = Ce dossier
-library-scope-genre = Ce genre
-library-scope-group = Ce groupe
-library-scope-series = Cette série
-library-search-empty-scope = Aucun livre dans ce périmètre de recherche.
-library-search-no-match = Aucun livre ne correspond. Essayez un autre titre, auteur ou nom de fichier.
 library-search-placeholder = Titre, auteur, série ou genre
 library-search-title = Trouver
 library-selection-changed = La sélection a changé. Sélectionnez de nouveau les éléments.
@@ -2657,9 +2644,7 @@ library-synopsis-title = Résumé
 library-title = Bibliothèque
 library-unpinned = Désépinglé de l’accueil
 library-updated = Bibliothèque actualisée
-library-view-label = Affichage
 library-view-list = Liste
-library-view-tiles = Vignettes
 sync-err-not-sync-server = Le serveur à cette adresse a répondu, mais ce n’est pas un serveur de synchronisation. Vérifiez l’adresse.
 toast-auto-brightness-refused = Le Kindle n’a pas activé la luminosité automatique
 tile-calibre = Calibre

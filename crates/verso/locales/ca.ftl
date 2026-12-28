@@ -1016,7 +1016,6 @@ interface-font-not-found = No s’ha trobat { $font }. Es farà servir Inter.
 interface-page-sub = Tipus de lletra, mode fosc, tauler superior, disposicions de teclat i llengua
 interface-kw-keyboard = llengua, escriptura, rus, danès
 keyboard-kw-layout = teclat, disposició, llengua
-keyboard-layouts-note = Si n’actives més d’una, pots canviar de disposició amb la tecla del globus del teclat.
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
@@ -2651,11 +2650,6 @@ library-count-other-files =
         [one] 1 altre fitxer
        *[other] { $count } fitxers més
     }
-library-count-results =
-    { $count ->
-        [one] 1 resultat
-       *[other] { $count } resultats
-    }
 library-counting-folder = S’està comptant el contingut de la carpeta…
 library-counting-selection = S’estan comptant els elements seleccionats…
 library-create-button = Crea
@@ -2743,13 +2737,6 @@ library-save-choices-error = No s’han pogut desar l’ordre i la vista: { $err
 library-save-nav-error = No s’ha pogut desar la navegació de la biblioteca: { $error }
 library-save-status-error = No s’ha pogut desar l’estat del llibre: { $error }
 library-scanning = S’està escanejant…
-library-scope-author = Aquest autor
-library-scope-folder = Aquesta carpeta
-library-scope-genre = Aquest gènere
-library-scope-group = Aquest grup
-library-scope-series = Aquesta sèrie
-library-search-empty-scope = No hi ha llibres en aquest àmbit de cerca.
-library-search-no-match = Cap llibre coincideix amb la cerca. Prova un altre títol, autor o nom de fitxer.
 library-search-placeholder = Títol, autor, sèrie o gènere
 library-search-title = Cerca
 library-selection-changed = La selecció ha canviat. Torna a triar.
@@ -2768,6 +2755,4 @@ library-synopsis-title = Sinopsi
 library-title = Biblioteca
 library-unpinned = Desfixat d’Inici
 library-updated = Biblioteca actualitzada
-library-view-label = Vista
 library-view-list = Llista
-library-view-tiles = Quadrícula

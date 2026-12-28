@@ -277,7 +277,7 @@ impl FolderPicker {
     /// What shows pressed: the back arrow, the pager's arrows, the row
     /// held and the Add button.
     #[allow(clippy::type_complexity)]
-    fn visual_state(&self) -> (bool, (usize, usize, bool, bool, bool), (usize, Option<usize>, bool), bool) {
+    fn visual_state(&self) -> (bool, (usize, usize, bool, bool), (usize, Option<usize>, bool), bool) {
         (self.top.is_pressed(), self.pager.visual_state(), self.list.visual_state(), self.add.is_pressed())
     }
 

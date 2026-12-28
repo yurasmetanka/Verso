@@ -130,7 +130,6 @@ impl Books {
         self.folders.clear();
         self.shared_names.clear();
         self.tiles.clear();
-        self.header = Rect::default();
 
         let top = self.status.rect().bottom() + t.mm(3.45);
         let page =

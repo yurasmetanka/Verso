@@ -418,7 +418,7 @@ impl DrawerScreen {
     #[allow(clippy::type_complexity)]
     fn visual_state(
         &self,
-    ) -> (bool, (usize, usize, bool, bool, bool), (usize, Option<usize>, bool), (usize, Option<usize>, bool), bool, bool)
+    ) -> (bool, (usize, usize, bool, bool), (usize, Option<usize>, bool), (usize, Option<usize>, bool), bool, bool)
     {
         (
             self.top.is_pressed(),

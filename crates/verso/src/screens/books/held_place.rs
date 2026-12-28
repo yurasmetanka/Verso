@@ -45,7 +45,7 @@ impl Books {
                 let slot = actions.iter().position(|a| matches!(a, GroupAction::MarkAll(_)));
                 slot.inspect(|&i| actions[i] = GroupAction::MarkAll(finished))
             }
-            MenuTarget::Book(..) => None,
+            MenuTarget::Book(..) | MenuTarget::Search(_) => None,
         };
         let relabelled = text.is_some_and(|text| panel.set_text(text));
         slot.is_some_and(|i| std::mem::replace(&mut panel.tiles[i].on, tile.on) != tile.on) || relabelled
@@ -110,7 +110,7 @@ impl Books {
         match action {
             FolderAction::Search => {
                 self.navigate(Some(path), cx);
-                self.toggle_search(cx);
+                self.open_search(cx);
             }
             FolderAction::Select => self.start_selection(Target::Folder(path), cx),
             FolderAction::MarkAll(finished) => {
@@ -190,11 +190,11 @@ impl Books {
             GroupAction::Search if series.is_some() => {
                 let paths = held.books.iter().filter_map(|&i| self.index.books.get(i)).map(|b| b.path.clone());
                 let scope = Scope::Group(held.name, Arc::new(paths.collect()));
-                self.toggle_search_in(Some((scope, "library-scope-series")), cx);
+                self.open_search_in(Some(scope), cx);
             }
             GroupAction::Search => {
                 self.open_group(Some(group), cx);
-                self.toggle_search(cx);
+                self.open_search(cx);
             }
         }
     }
@@ -218,7 +218,7 @@ impl Books {
         };
         let wording = Wording { title: NamedTitle { key, name: name.clone() }, text, answer };
         let request = ConfirmRequest::Mark(name, ids, finished);
-        let question = Question::new(self.hand(), self.page_area(t), request, wording, l10n, t);
+        let question = Question::new(self.hand(), self.page_area(), request, wording, l10n, t);
         self.overlay = Some(Overlay::Ask(question));
     }
     /// The question was answered: say so first, then act in

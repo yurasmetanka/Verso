@@ -84,7 +84,7 @@ impl Footnote {
         self.view.button.as_ref().unwrap().rect()
     }
 
-    pub fn visual_state(&self) -> (bool, bool, (usize, usize, bool, bool, bool)) {
+    pub fn visual_state(&self) -> (bool, bool, (usize, usize, bool, bool)) {
         self.view.visual_state()
     }
 

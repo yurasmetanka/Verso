@@ -108,7 +108,7 @@ impl StyledSheet {
         }
     }
 
-    pub fn visual_state(&self) -> (bool, bool, (usize, usize, bool, bool, bool)) {
+    pub fn visual_state(&self) -> (bool, bool, (usize, usize, bool, bool)) {
         (self.sheet.is_pressed(), self.button.as_ref().is_some_and(Button::is_pressed), self.text.visual_state())
     }
 

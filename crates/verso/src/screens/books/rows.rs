@@ -1,9 +1,9 @@
-//! The grid Library and Search share (`library_grid`): covers with their
-//! titles, or in List rows of one height, one column of them (two in
-//! landscape). A row has a small cover, title over author · series · format
-//! tag, and at the right how far the book is read; a folder's or group's has
-//! its picture (`folder_tile`) small, its name and count, and a ›. Groups are
-//! always rows, whatever the view (`Books::list`).
+//! Library's grid (`library_grid`): covers with their titles, or in List rows
+//! of one height, one column of them (two in landscape), which Search always
+//! has (`list_grid`). A row has a small cover, title over author · series ·
+//! format tag, and at the right how far the book is read; a folder's or
+//! group's has its picture (`folder_tile`) small, its name and count, and a ›.
+//! Groups are always rows, whatever the view (`Books::list`).
 //!
 //! An author's or genre's series are parts of the grid with a heading over
 //! each (`headings`, `Books::draw_headings`).
@@ -80,18 +80,16 @@ fn headings(t: &Theme) -> Headings {
     Headings { h, gap: t.mm(HEADING_MORE_MM) }
 }
 
-/// Library and Search's grid of `items` in `area`: covers, or rows in
-/// List. Shared by `refresh` and Home's off-thread warm-up, so a warmed page
-/// is the page `refresh` shows.
+/// Library's grid of `items` in `area`: covers, or rows in List. Shared by
+/// `refresh` and Home's off-thread warm-up, so a warmed page is the page
+/// `refresh` shows.
 pub(super) fn library_grid(screen: Rect, area: Rect, items: Items, view: LibraryView, t: &Theme) -> Grid {
     let count = if let Items::Count(count) = items { count } else { 0 };
     match view {
         LibraryView::Tiles => {
-            // As many columns as Library has, in Search's lower area too.
-            let library = library_area(screen, t);
             let least = t.mm(COLUMN_GAP_MM);
-            let cols = ((library.w + least) / (cover_rows(screen, library.h, t).1 + least)).max(2);
             let (rows, w) = cover_rows(screen, area.h, t);
+            let cols = ((area.w + least) / (w + least)).max(2);
             let w = w.min((area.w - (cols - 1) * least) / cols);
             // Cells are exactly as wide as covers, so all covers on a page
             // have one size.
@@ -107,20 +105,24 @@ pub(super) fn library_grid(screen: Rect, area: Rect, items: Items, view: Library
             grid
         }
         LibraryView::List => {
-            // One column of 120+ mm rows would waste a landscape screen.
-            let cols = if screen.w > screen.h { 2 } else { 1 };
-            let row_h = t.sizes.list_row_h;
-            let rows = (area.h / row_h).max(1);
-            let mut grid = Grid::new(count, cols, rows as usize);
+            let mut grid = list_grid(screen, area, count, t.sizes.list_row_h, t);
             if let Items::Parts(parts) = items {
-                let parts = parts.iter().copied();
+                let (parts, row_h) = (parts.iter().copied(), t.sizes.list_row_h);
                 grid.place_parts(area, t.sizes.margin_page, 0, row_h, parts, headings(t));
-                return grid;
             }
-            grid.place(Rect { h: rows * row_h, ..area }, t.sizes.margin_page, 0);
             grid
         }
     }
+}
+
+/// Rows of `row_h`, as many as fit `area`, from its top.
+pub(super) fn list_grid(screen: Rect, area: Rect, count: usize, row_h: i32, t: &Theme) -> Grid {
+    // One column of 120+ mm rows would waste a landscape screen.
+    let cols = if screen.w > screen.h { 2 } else { 1 };
+    let rows = (area.h / row_h).max(1);
+    let mut grid = Grid::new(count, cols, rows as usize);
+    grid.place(Rect { h: rows * row_h, ..area }, t.sizes.margin_page, 0);
+    grid
 }
 
 /// The cover in a list row.
@@ -179,24 +181,24 @@ struct NamedRow<'a> {
 }
 
 impl Books {
-    /// Library and Search show rows (Home always shows covers): in List, and
-    /// at the top of a view of groups, where Show only decides how the books
-    /// inside look.
+    /// The grid has rows (Home always shows covers): always in Search, in
+    /// List, and at the top of a view of groups, where Show only decides how
+    /// the books inside look.
     pub(super) fn list(&self) -> bool {
         !self.is_home() && self.shown_view() == LibraryView::List
     }
     /// The view the grid is laid out in.
     pub(super) fn shown_view(&self) -> LibraryView {
-        if self.search.is_none() && self.at_groups() { LibraryView::List } else { self.view }
+        if self.search.is_some() || self.at_groups() { LibraryView::List } else { self.view }
     }
 
-    /// Item `i` as a row in `cell`, with a line above it. A pressed book's
-    /// cover gets an outline, as in the grid; so does a folder's picture.
+    /// Item `i` as a row in `cell`, with a line above it, but not above the
+    /// first ones or under a heading. A pressed book's cover gets an outline,
+    /// as in the grid; so does a folder's picture.
     pub(super) fn draw_row(&mut self, cx: &mut DrawCx, i: usize, cell: Rect) {
         let t = cx.theme;
-        // Only between rows in Library: none under its title or a heading.
         let under_heading = self.grid.headings().iter().any(|(_, room)| room.bottom() == cell.y);
-        if self.search.is_some() || (cell.y > self.grid.rect().y && !under_heading) {
+        if cell.y > self.grid.rect().y && !under_heading {
             draw_divider(cx, cell);
         }
         let pressed = self.grid.pressed() == Some(i);

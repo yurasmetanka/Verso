@@ -42,7 +42,9 @@ use crate::store::{Catalog as SavedCatalog, Store};
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::theme::{INK2, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind, IconButton, Keyboard, List, ListEvent, Pager, TextField, TopBar};
+use crate::ui::widgets::{
+    Button, ButtonKind, IconButton, Keyboard, KeyboardState, List, ListEvent, Pager, TextField, TopBar,
+};
 
 use sheet::{BookSheet, BookState, SheetChoice, format_list, state_line};
 pub use worker::FetchFail;
@@ -157,7 +159,7 @@ enum SearchState {
     Idle,
     Awaiting(u64),
     Failed(FetchFail),
-    Searching(SearchBox),
+    Searching(Box<SearchBox>),
 }
 
 impl SearchState {
@@ -915,12 +917,12 @@ impl Catalog {
 
     fn open_search(&mut self, t: &Theme) {
         let l10n = self.store.l10n();
-        let mut keyboard = Keyboard::new(&self.store.settings().keyboard_layouts);
+        let mut keyboard = Keyboard::new(&self.store);
         keyboard.set_submit(l10n.t("action-done"));
         keyboard.visible = true;
         let mut field = TextField::new(l10n.t("catalog-search-placeholder"));
         field.focused = true;
-        self.search_state = SearchState::Searching(SearchBox { field, keyboard });
+        self.search_state = SearchState::Searching(Box::new(SearchBox { field, keyboard }));
         self.place(t);
     }
 
@@ -1178,10 +1180,10 @@ impl Catalog {
     ) -> (
         bool,
         bool,
-        Option<(bool, u64, Option<[bool; 2]>, bool, bool, (usize, usize, bool, bool, bool))>,
-        Option<(bool, Rect, (bool, usize, bool, u8, Option<usize>), bool)>,
+        Option<(bool, u64, Option<[bool; 2]>, bool, bool, (usize, usize, bool, bool))>,
+        Option<(bool, Rect, KeyboardState, bool)>,
         (usize, Option<usize>, bool),
-        (usize, usize, bool, bool, bool),
+        (usize, usize, bool, bool),
         bool,
         bool,
         bool,

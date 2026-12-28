@@ -67,7 +67,7 @@ if __name__ == '__main__':
     capture('author-series', {'browse': 'authors', 'group': 'mara ellison'})
     capture('author-series-list', {'browse': 'authors', 'group': 'mara ellison'}, view='list')
     capture('author-search', {'browse': 'authors', 'group': 'mara ellison'},
-            sim.tap(sim.search_button_center(SIZE, DPI)))
+            [*sim.tap(sim.search_button_center(SIZE, DPI)), '--text', 'epub', '--edit', 'submit'])
     capture('genres', {'browse': 'genres'})
     # The books have no covers: the stacks show their title cards.
     for mode in ('stack', 'latest'):

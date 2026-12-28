@@ -638,7 +638,7 @@ impl FoldersScreen {
     /// What shows pressed: the back arrow, the folder switches and pager,
     /// and Add folder.
     #[allow(clippy::type_complexity)]
-    fn visual_state(&self) -> (bool, ((usize, Option<usize>, bool), (usize, usize, bool, bool, bool)), bool) {
+    fn visual_state(&self) -> (bool, ((usize, Option<usize>, bool), (usize, usize, bool, bool)), bool) {
         (self.top.is_pressed(), self.choice.visual_state(), self.add.is_pressed())
     }
 

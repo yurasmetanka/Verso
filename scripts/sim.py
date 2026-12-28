@@ -206,6 +206,34 @@ class Screen:
                   'left': (-target, picker / 2)}[edge]
         return self.tap(middle + dx, top + dy)
 
+    def key(self, name, hold=False):
+        """A key of the keyboard's bottom row: 'symbols', 'globe', 'space',
+        'left', 'right' or 'submit'. They are there in every language."""
+        start, end = {'symbols': (0, 8), 'globe': (8, 14), 'space': (14, 38),
+                      'left': (38, 44), 'right': (44, 50), 'submit': (50, 60)}[name]
+        pad, gap = self.mm(2.2), self.mm(1.0)
+        x = pad + (self.w - 2 * pad + gap) * (start + end) / 120 - gap / 2
+        return (self.long_press if hold else self.tap)(x, self.h - self.mm(1.85) - self.mm(9.0) / 2)
+
+    def language(self, index):
+        """Tile `index` of the globe's list, on a screen where its ten
+        languages stand in two columns over Search's field and the keys."""
+        gap, tile = self.mm(1.0), self.mm(9.0)
+        block = self.mm(1.2) + 4 * tile + 3 * gap + self.mm(1.85) + self.mm(1.2) + self.mm(9.5)
+        x = self.mm(2.2) + (index % 2 + 0.5) * self.mm(23.54) + index % 2 * gap
+        return self.tap(x, self.h - block - self.mm(2.2) - tile / 2 - (4 - index // 2) * (tile + gap))
+
+    def search_field(self, end=False):
+        """Search's field above the bottom buttons, with the keyboard away:
+        its words, or the × at its `end`."""
+        x = self.w - self.mm(6.0) if end else self.w / 2
+        return self.tap(x, self.h - self.mm(23.4) + self.mm(1.2) + self.mm(9.5) / 2)
+
+    def searched_before(self, row, hold=False):
+        """An earlier search, on Search's empty page."""
+        y = self.mm(18.8) + (row + 0.5) * self.mm(9.5)
+        return (self.long_press if hold else self.tap)(self.w / 3, y)
+
     def menu_battery(self):
         """The battery in the Reader Menu's status bar."""
         return self.tap(self.w - self.mm(8.0), self.mm(4.0) / 2)
@@ -368,8 +396,8 @@ def home_row_center(size, dpi, index):
     return size[0] / 2, top + index * mm(17.95, dpi) + mm(17.95, dpi) / 2
 
 
-def grid_cell_center(size, dpi, col, row, search=False):
-    """A cell of covers in Library; `search` for the grid under the search bar."""
+def grid_cell_center(size, dpi, col, row):
+    """A cell of covers in Library."""
     w, h = size
     pt = lambda v: round(v * dpi / 72)
     labels, gap_y = mm(0.68, dpi) + max(1, mm(0.7, dpi)) + pt(9.6), mm(1.02, dpi)
@@ -382,12 +410,6 @@ def grid_cell_center(size, dpi, col, row, search=False):
     margin, top = mm(4.1, dpi), mm(13.9, dpi)
     area_w, area_h = w - 2 * margin, h - mm(23.4, dpi) - top
     cols = max(2, (area_w + least) // (rows_of(area_h)[1] + least))
-    if search:
-        margin, target = mm(5.0, dpi), mm(9.0, dpi)
-        y, gap = mm(13.0, dpi) + mm(2.0, dpi), mm(2.0, dpi)
-        header_y = y + target + mm(1.8, dpi) if w > h else y + 2 * target + gap + mm(1.7, dpi)
-        top = header_y + mm(7.0, dpi) + mm(1.8, dpi)
-        area_w, area_h = w - 2 * margin, h - margin - top
     cell_w = min(rows_of(area_h)[1], (area_w - (cols - 1) * least) // cols)
     gap_x = (area_w - cols * cell_w) // (cols - 1)
     cover_h = cell_w * 3 // 2
@@ -396,7 +418,7 @@ def grid_cell_center(size, dpi, col, row, search=False):
 
 
 def list_row_center(size, dpi, row):
-    """A row of List in Library, upright."""
+    """A row of List in Library, or of the books Search found, upright."""
     top, row_h = mm(13.9, dpi), mm(12.7, dpi)
     return size[0] // 2, top + row * row_h + row_h // 2
 
@@ -414,18 +436,18 @@ def library_page_number(size, dpi):
 
 
 def library_title_center(size, dpi):
-    """The start of Library's title, which opens the browse panel."""
+    """The start of Library's or Search's title, which opens its panel."""
     return mm(4.1, dpi) + mm(4.0, dpi), mm(4.25, dpi) + mm(9.0, dpi) // 2
 
 
-def _exit_cx(w, dpi):
-    return w - mm(5.0, dpi) - mm(5.0, dpi) // 2, mm(10.0 if w < mm(100.0, dpi) else 10.5, dpi)
+# The Top Drawer's tiles for a settings file without the key.
+OLD_TILES = ('wifi', 'bluetooth', 'ssh', 'dark_mode', 'orientation', 'refresh', 'transfer', 'settings')
 
 
-def open_settings(size, dpi):
-    """From Home: Search, then the Settings icon in its top bar."""
-    exit_cx, exit_step = _exit_cx(size[0], dpi)
-    return [*tap(search_button_center(size, dpi)), '--edit', 'dismiss', *tap((exit_cx - exit_step, mm(13.0, dpi) // 2))]
+def open_settings(size, dpi, tiles=OLD_TILES):
+    """From Home: the Top Drawer, which shows `tiles`, then its Settings."""
+    screen = Screen(*size, dpi)
+    return [*screen.open_drawer(), *screen.drawer_tile(tiles, 'settings')]
 
 
 def settings_row_center(size, dpi, index):
@@ -450,7 +472,7 @@ FOLDER_ACTIONS = ('Search', 'Select', 'Finished', 'Rename', 'Move', 'Delete')
 GROUP_ACTIONS = ('Search', 'Finished')
 
 
-def held_tile(size, dpi, name, names, search=False, strip=True):
+def held_tile(size, dpi, name, names, strip=True):
     """Tile `name` of the panel of a held book, folder or group with `names`.
     `strip` is False at the top of a view when no book is being read, where
     the bottom bar has no strip."""
@@ -463,7 +485,7 @@ def held_tile(size, dpi, name, names, search=False, strip=True):
         up = (len(names) + 1) // 2 - row
         bar = mm(23.4 if strip else 13.9, dpi)
         return round(x), round(h - bar - mm(1.85, dpi) - up * (mm(11.5, dpi) + inner) + inner + mm(11.5, dpi) / 2)
-    top, bottom = (mm(13.0, dpi), h) if search else (mm(4.0, dpi), h - mm(23.4, dpi))
+    top, bottom = mm(4.0, dpi), h - mm(23.4, dpi)
     rows = (len(names) + 1) // 2
     fixed = 2 * pad + 2 * round(10.1 * dpi / 72) + rows * gap
     tile_h = min(mm(12.2, dpi), (bottom - top - fixed) // rows)

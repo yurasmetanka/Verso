@@ -147,17 +147,7 @@ impl<'a> DrawCx<'a> {
     }
 
     /// Dynamic battery icon (proportional fill or charging bolt) + `"82%"`,
-    /// left-aligned inside `rect` and clipped to it so it never overflows.
-    /// A slot too narrow for `"100%"` beside the usual glyph gets a smaller
-    /// glyph, chosen by the widest label so its size doesn't change with
-    /// the level.
-    pub fn battery_indicator(&mut self, rect: Rect) {
-        let Some(battery) = self.battery else { return };
-        let icon = battery_slot_icon(self.text, self.theme, rect.w).unwrap_or(self.theme.mm(BATTERY_ICON_SMALL_MM));
-        self.battery_with_label(rect, battery, &battery_label(battery), icon);
-    }
-
-    /// The battery indicator ending at `right` in the row `y`..`y + h`, as
+    /// ending at `right` in the row `y`..`y + h`, as
     /// wide as its label needs. Returns its left edge; None without a battery.
     pub fn battery_indicator_right(&mut self, right: i32, y: i32, h: i32) -> Option<i32> {
         let battery = self.battery?;
@@ -191,19 +181,7 @@ impl<'a> DrawCx<'a> {
 
 /// The battery indicator's icon, and the gap between it and its label.
 const BATTERY_ICON_MM: f32 = 5.4;
-/// The icon in a slot too narrow for the usual one and `"100%"`.
-const BATTERY_ICON_SMALL_MM: f32 = 4.2;
 const BATTERY_GAP_MM: f32 = 0.8;
-
-/// The battery glyph for a slot `w` wide, sized so `"100%"` fits beside
-/// it: the usual one, else the smaller one; None when neither leaves room.
-pub fn battery_slot_icon(text: &mut TextRenderer, t: &Theme, w: i32) -> Option<i32> {
-    let widest = text.width("100%", t.small.gray(crate::ui::theme::INK)).ceil() as i32;
-    [BATTERY_ICON_MM, BATTERY_ICON_SMALL_MM]
-        .into_iter()
-        .map(|mm| t.mm(mm))
-        .find(|&icon| icon + t.mm(BATTERY_GAP_MM) + widest <= w)
-}
 
 pub(super) fn battery_label(battery: crate::platform::Battery) -> String {
     format!("{}%", battery.percent.min(100))
@@ -321,7 +299,7 @@ mod tests {
             let (mut text, mut icons, mut hits) = (TextRenderer::new(), IconRenderer::default(), vec![]);
             let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hits);
             cx.battery = battery;
-            cx.battery_indicator(rect);
+            cx.battery_indicator_right(rect.right(), rect.y, rect.h);
             canvas.gray_data().to_vec()
         };
         let ink = |pixels: &[u8], r: Rect| {
@@ -340,9 +318,5 @@ mod tests {
         assert_ne!(high, charging, "charging draws the bolt instead of the fill");
         assert_eq!(ink(&high, slot), ink(&high, full_screen), "nothing overflows the battery slot");
         assert_eq!(ink(&charging, slot), ink(&charging, full_screen), "charging never overflows either");
-        // Even a tight slot clips cleanly without drawing past its right edge.
-        let tight = Rect::new(460, 0, 90, t.top_bar);
-        let clipped = render(Some(Battery { percent: 100, charging: true }), tight);
-        assert_eq!(ink(&clipped, tight), ink(&clipped, full_screen));
     }
 }

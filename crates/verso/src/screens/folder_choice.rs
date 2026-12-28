@@ -357,7 +357,7 @@ impl FolderChoice {
 
     /// What shows pressed: the pager's arrows and the row held.
     #[allow(clippy::type_complexity)]
-    pub fn visual_state(&self) -> ((usize, Option<usize>, bool), (usize, usize, bool, bool, bool)) {
+    pub fn visual_state(&self) -> ((usize, Option<usize>, bool), (usize, usize, bool, bool)) {
         (self.list.visual_state(), self.pager.visual_state())
     }
 

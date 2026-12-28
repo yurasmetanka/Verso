@@ -39,14 +39,12 @@ fn selection_across_pages_and_ending_rules() -> anyhow::Result<()> {
         books.start_selection(Target::Book("0".into()), cx);
         books.toggle_search(cx);
         assert!(books.selection.is_none());
-        books.on_text_input(&TextInput::Submit, cx);
+        books.edit_search(&TextInput::Insert("Titl".into()), cx);
+        books.apply_search(cx);
         books.start_selection(Target::Book("0".into()), cx);
-        books.edit_search(&TextInput::Insert("Title".into()), cx);
+        assert!(!books.typing(), "the controls are where the keyboard was");
+        books.edit_search(&TextInput::Insert("e".into()), cx);
         assert!(books.selection.is_none(), "query changes end selection");
-        books.start_selection(Target::Book("0".into()), cx);
-        let p = books.search.as_ref().unwrap().current.rect().center();
-        tap(&mut books, p, cx);
-        assert!(books.selection.is_none(), "scope changes end selection");
         books.start_selection(Target::Book("0".into()), cx);
         let all = books.selection.as_ref().unwrap().all.rect().center();
         tap(&mut books, all, cx);
