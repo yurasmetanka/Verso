@@ -219,19 +219,9 @@ sort-author = Autor
 sort-series = Série
 sort-recently-read = Lidos há pouco
 sort-recently-added = Adicionados recentemente
-bar-item-chapter-title = Título do capítulo
-bar-item-chapter-pages-left = Cap. e págs. restantes
-bar-item-book-title = Título do livro
 bar-item-author = Autor
-bar-item-pages-left = Págs. restantes (cap.)
-bar-item-page-in-chapter = Página no capítulo
-bar-item-time-left-chapter = Tempo restante (cap.)
 bar-item-percent = Porcentagem
-bar-item-page-total = Página / total
 bar-item-book-page = Página do livro
-bar-item-time-left-book = Tempo restante (livro)
-bar-item-clock-24 = Relógio (24 h)
-bar-item-clock-12 = Relógio (12 h)
 bar-item-battery = Bateria
 reader-bar-pages-left =
     { $count ->
@@ -481,7 +471,6 @@ folder-choice-books-count =
         [one] { $count } livro
        *[other] { $count } livros
     }
-folder-choice-koreader-home = Pasta principal do KOReader
 folder-choice-looking = Procurando livros em { $device }…
 folder-choice-inside-chosen = Esta pasta está dentro de { $folder }, que já está selecionada
 folder-choice-keep-one = Mantenha pelo menos uma pasta selecionada
@@ -514,17 +503,12 @@ dict-folder-removed = Pasta removida da lista: { $name }
 
 ## Importação do KOReader
 
-ko-import-action = Importar
 ko-import-read-failed = Não foi possível ler os dados do KOReader.
 ko-import-failed = Não foi possível importar os dados do KOReader.
 ko-import-save-failed =
     { $imported }. Não foi possível salvar os dados: { $error }.
 
     Volte a executar a importação para importar o que falta.
-ko-import-scanning = Lendo os dados do KOReader…
-ko-import-scanning-progress = Lendo os dados do KOReader… { $done } de { $total }
-ko-import-importing-progress = Importando o progresso de leitura… { $done } de { $total }
-ko-import-importing-highlights = Importando os destaques… { $done } de { $total }
 ko-import-done-none = Não foram importados dados do KOReader
 ko-import-done-progress =
     { $count ->
@@ -561,41 +545,6 @@ ko-import-partial-both =
     }
 ko-import-empty = Não foi encontrado progresso de leitura nem destaques do KOReader.
 ko-import-empty-note = O KOReader guarda o progresso de leitura e os destaques de cada livro em uma pasta .sdr junto ao arquivo do livro.
-ko-import-found-progress =
-    { $count ->
-        [one] Progresso do KOReader: { $count } livro:
-       *[other] Progresso do KOReader: { $count } livros:
-    }
-ko-import-not-started =
-    { $count ->
-        [one] { "    " }{ $count } por começar no Verso
-       *[other] { "    " }{ $count } por começar no Verso
-    }
-ko-import-newer-ko =
-    { $count ->
-        [one] { "    " }{ $count } mais recente no KOReader
-       *[other] { "    " }{ $count } mais recentes no KOReader
-    }
-ko-import-newer-verso =
-    { $count ->
-        [one] { "    " }{ $count } mais recente no Verso (mantido)
-       *[other] { "    " }{ $count } mais recentes no Verso (mantidos)
-    }
-ko-import-up-to-date =
-    { $count ->
-        [one] { "    " }{ $count } já atualizado
-       *[other] { "    " }{ $count } já atualizados
-    }
-ko-import-open-skipped =
-    { $count ->
-        [one] { "    " }{ $count } aberto no leitor (ignorado)
-       *[other] { "    " }{ $count } abertos no leitor (ignorados)
-    }
-ko-import-finished-only =
-    { $count ->
-        [one] { "    " }{ $count } marcado como lido
-       *[other] { "    " }{ $count } marcados como lidos
-    }
 ko-import-hl-count =
     { $count ->
         [one] { $count } destaque
@@ -611,11 +560,6 @@ ko-import-bm-count =
         [one] { $count } marcador
        *[other] { $count } marcadores
     }
-ko-import-with-highlights =
-    { $books ->
-        [one] { $books } livro com destaques: { $kinds }
-       *[other] { $books } livros com destaques: { $kinds }
-    }
 ko-import-unreadable =
     { $count ->
         [one] Não foi possível ler { $count } livro: { $names }
@@ -627,7 +571,6 @@ ko-import-unreadable-more =
        *[other] Erro ao ler { $count } livros: { $names } e mais { $more }
     }
 ko-import-note-up-to-date = Não há nada a importar: o Verso já tem todos os dados.
-ko-import-note-one-way = Só de ida; os arquivos do KOReader não mudam.
 
 ## Atualizações, reposição da versão anterior e novidades
 
@@ -985,16 +928,11 @@ page-layout-top = Barra superior
 page-layout-bottom = Barra inferior
 page-layout-progress-only = Só a linha de progresso
 page-layout-none = Sem barras
-zones-standard = Padrão
-zones-left-handed = Para canhotos
-zones-halves = Metades
 zones-label = Zonas de toque
-zones-corner = Tocar no canto superior direito para marcar a página
 zones-kw-label = toque, virar páginas, canhoto
 zones-kw-corner = remover marcador
 zones-kw-rtl = rtl, árabe, hebraico, direita para a esquerda, sentido, inverter o sentido da mudança de página em livros da direita para a esquerda
 tap-zone-back = Recuar
-tap-zone-next = Avançar
 tap-zone-menu = Menu
 pages-screen = Páginas da tela
 pages-book = Páginas do livro
@@ -1338,34 +1276,14 @@ online-err-wifi-off = Ligue o Wi-Fi no painel superior ou nas configurações de
 
 ## Configuração inicial
 
-setup-page-welcome = Boas-vindas
-setup-page-library = Biblioteca
 setup-page-turning = Virar páginas
-setup-page-layout = Sua página
-setup-page-koreader = Do KOReader
 setup-page-ready = Tudo a postos
-setup-skip = Pular
 setup-back = Voltar
 setup-next = Seguinte
-setup-finish = Começar a ler
 setup-skip-setup = Pular configuração
+setup-skip = Pular
 setup-start = Começar
-setup-add-folder = Adicionar outra pasta…
 setup-welcome-subtitle = Escolha algumas opções antes de começar. Você pode alterá-las mais tarde nas Configurações.
-setup-library-intro = O Verso mostra os arquivos EPUB, PDF, FB2, de quadrinhos, Markdown e de texto das pastas ativadas aqui e das respectivas subpastas.
-setup-turning-hint-portrait = Toque na página acima para experimentar. Você também pode virar páginas deslizando para a esquerda ou para a direita.
-setup-turning-hint-landscape = Toque na página à esquerda para experimentar. Você também pode virar páginas deslizando para a esquerda ou para a direita.
-setup-zone-back = Recuar: volta à página anterior.
-setup-zone-next = Avançar: passa à página seguinte.
-setup-zone-menu = Menu: índice, notas, tamanho do texto e muito mais.
-setup-zone-bookmark = Marcador: marca a página ou remove o marcador.
-setup-corner-note = Toque novamente no canto para remover o marcador.
-setup-gesture-menu = Toque no centro de uma página para abrir o menu.
-setup-gesture-lookup = Mantenha uma palavra pressionada para consultá-la no dicionário.
-setup-gesture-bookmark = Toque no canto superior direito para marcar a página.
-setup-updates-every = A cada { $hours } horas, apenas se o Wi-Fi já estiver ligado.
-setup-koreader-intro = Importe do KOReader o progresso de leitura, os destaques, as notas e os marcadores de todos os livros da biblioteca.
-setup-waiting-library = Aguardando o fim da pesquisa de livros…
 setup-page-count = { $current } de { $total }
 
 ## Transferência por Wi-Fi
@@ -1822,10 +1740,7 @@ layout-progress-off = Desativada
 layout-progress-top = Na parte superior
 layout-progress-bottom = Na parte inferior
 layout-picker-nothing = Nada
-layout-bars-cap = BARRAS
-layout-progress-line-cap = LINHA DE PROGRESSO
 layout-chapter-marks = Marcas de capítulo
-layout-tap-slot-hint = Toque em uma posição da barra para alterar o que mostra
 
 reader-opening-book = Abrindo o livro
 reader-laying-out = Preparando a disposição…

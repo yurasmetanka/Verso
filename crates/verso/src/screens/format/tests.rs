@@ -340,9 +340,7 @@ fn series_label_isolates_rtl_series() {
 }
 
 #[test]
-fn every_page_bar_item_and_sort_has_its_own_name() {
-    let labels: std::collections::HashSet<_> = BarItem::ALL.iter().map(|&i| bar_item_label(i, en())).collect();
-    assert_eq!(labels.len(), BarItem::ALL.len());
+fn every_sort_has_its_own_name() {
     for (sort, label) in [
         (Sort::Title, "Title"),
         (Sort::Author, "Author"),

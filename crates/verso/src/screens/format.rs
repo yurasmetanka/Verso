@@ -23,7 +23,6 @@ use crate::library::sort::Sort;
 use crate::net::FetchError;
 use crate::online::Error as OnlineError;
 use crate::online::translate::KeyError;
-use crate::page_layout::BarItem;
 use crate::platform::{NetError, ssh};
 use crate::store::AutoRotate;
 use crate::sync::service::SignInError;
@@ -139,27 +138,6 @@ pub fn sort_label(sort: Sort, l10n: L10n) -> Cow<'static, str> {
         Sort::Series => "sort-series",
         Sort::RecentlyRead => "sort-recently-read",
         Sort::RecentlyAdded => "sort-recently-added",
-    };
-    l10n.t(key)
-}
-
-/// Page bar item name in Settings.
-pub fn bar_item_label(item: BarItem, l10n: L10n) -> Cow<'static, str> {
-    let key = match item {
-        BarItem::ChapterTitle => "bar-item-chapter-title",
-        BarItem::ChapterPagesLeft => "bar-item-chapter-pages-left",
-        BarItem::BookTitle => "bar-item-book-title",
-        BarItem::Author => "bar-item-author",
-        BarItem::PagesLeft => "bar-item-pages-left",
-        BarItem::PageInChapter => "bar-item-page-in-chapter",
-        BarItem::TimeLeftChapter => "bar-item-time-left-chapter",
-        BarItem::Percent => "bar-item-percent",
-        BarItem::PageTotal => "bar-item-page-total",
-        BarItem::BookPage => "bar-item-book-page",
-        BarItem::TimeLeftBook => "bar-item-time-left-book",
-        BarItem::Clock24 => "bar-item-clock-24",
-        BarItem::Clock12 => "bar-item-clock-12",
-        BarItem::Battery => "bar-item-battery",
     };
     l10n.t(key)
 }

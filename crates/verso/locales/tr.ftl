@@ -219,19 +219,9 @@ sort-author = Yazar
 sort-series = Seri
 sort-recently-read = Son okunan
 sort-recently-added = Son eklenen
-bar-item-chapter-title = Bölüm başlığı
-bar-item-chapter-pages-left = Bölüm ve kalan sayfa
-bar-item-book-title = Kitap başlığı
 bar-item-author = Yazar
-bar-item-pages-left = Bölümde kalan sayfa
-bar-item-page-in-chapter = Bölümdeki sayfa
-bar-item-time-left-chapter = Bölümde kalan süre
 bar-item-percent = Yüzde
-bar-item-page-total = Sayfa / toplam
 bar-item-book-page = Kitap sayfası
-bar-item-time-left-book = Kitapta kalan süre
-bar-item-clock-24 = Saat (24 sa)
-bar-item-clock-12 = Saat (12 sa)
 bar-item-battery = Pil
 reader-bar-pages-left =
     { $count ->
@@ -487,7 +477,6 @@ folder-choice-books-count =
     { $count ->
        *[other] { $count } kitap
     }
-folder-choice-koreader-home = KOReader’ın ana klasörü
 folder-choice-looking = Bu { $device } cihazında kitap aranıyor…
 folder-choice-inside-chosen = Seçili { $folder } klasörünün içinde
 folder-choice-keep-one = En az bir klasör bırakın
@@ -519,17 +508,12 @@ dict-folder-removed = { $name } kaldırıldı
 
 ## Import from KOReader
 
-ko-import-action = İçe aktar
 ko-import-read-failed = KOReader verileri okunamadı.
 ko-import-failed = KOReader’dan içe aktarılamadı.
 ko-import-save-failed =
     { $imported }, ardından kaydedilemedi: { $error }.
 
     Kalanı tamamlamak için içe aktarmayı yeniden çalıştırın.
-ko-import-scanning = KOReader verileri okunuyor…
-ko-import-scanning-progress = KOReader verileri okunuyor… { $done } / { $total }
-ko-import-importing-progress = İlerleme içe aktarılıyor… { $done } / { $total }
-ko-import-importing-highlights = Vurgular içe aktarılıyor… { $done } / { $total }
 ko-import-done-none = KOReader’dan hiçbir şey içe aktarılmadı
 ko-import-done-progress =
     { $count ->
@@ -554,34 +538,6 @@ ko-import-partial-highlights =
 ko-import-partial-both = { $total } kitaptan { $done } tanesinin ilerlemesi ve { $highlights-total } kitaptan { $highlights-done } tanesinin vurguları içe aktarıldı
 ko-import-empty = KOReader ilerlemesi ya da vurgusu bulunamadı.
 ko-import-empty-note = KOReader, her kitabın ilerlemesini ve vurgularını kitabın yanındaki .sdr klasöründe tutar.
-ko-import-found-progress =
-    { $count ->
-       *[other] { $count } kitap için KOReader ilerlemesi:
-    }
-ko-import-not-started =
-    { $count ->
-       *[other] { "    " }{ $count } Verso’da başlanmadı
-    }
-ko-import-newer-ko =
-    { $count ->
-       *[other] { "    " }{ $count } KOReader’da daha yeni
-    }
-ko-import-newer-verso =
-    { $count ->
-       *[other] { "    " }{ $count } Verso’da daha yeni (korundu)
-    }
-ko-import-up-to-date =
-    { $count ->
-       *[other] { "    " }{ $count } zaten güncel
-    }
-ko-import-open-skipped =
-    { $count ->
-       *[other] { "    " }{ $count } okuyucuda açık (atlandı)
-    }
-ko-import-finished-only =
-    { $count ->
-       *[other] { "    " }{ $count } bitti olarak işaretlendi
-    }
 ko-import-hl-count =
     { $count ->
        *[other] { $count } vurgu
@@ -594,11 +550,9 @@ ko-import-bm-count =
     { $count ->
        *[other] { $count } yer imi
     }
-ko-import-with-highlights = { $books } kitapta yeni vurgular: { $kinds }
 ko-import-unreadable = { $count } kitap okunamadı: { $names }
 ko-import-unreadable-more = { $count } kitap okunamadı: { $names } ve { $more } tane daha
 ko-import-note-up-to-date = İçe aktarılacak bir şey yok: Verso’da zaten hepsi var.
-ko-import-note-one-way = Tek yönlü aktarıldı; KOReader dosyaları değişmedi.
 
 ## Updates, Rollback & What's New
 
@@ -978,16 +932,11 @@ page-layout-top = Üst çubuk
 page-layout-bottom = Alt çubuk
 page-layout-progress-only = Yalnızca ilerleme çizgisi
 page-layout-none = Çubuk yok
-zones-standard = Standart
-zones-left-handed = Solak
-zones-halves = Yarılar
 zones-label = Dokunma alanları
-zones-corner = Yer imi eklemek için sağ üst köşeye dokunun
 zones-kw-label = dokunma, sayfa çevirme, solak
 zones-kw-corner = yer imini kaldır
 zones-kw-rtl = rtl, arapça, ibranice, sağdan sola, yön, sağdan sola kitaplarda sayfa çevirmeyi ters çevir
 tap-zone-back = Geri
-tap-zone-next = İleri
 tap-zone-menu = Menü
 pages-screen = Ekran sayfaları
 pages-book = Kitap sayfaları
@@ -1349,34 +1298,14 @@ online-err-wifi-off = Üst çekmeceden ya da { $device } ayarlarından açıp ye
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
-setup-page-welcome = Hoş geldiniz
-setup-page-library = Kitaplık
 setup-page-turning = Sayfa çevirme
-setup-page-layout = Sayfanız
-setup-page-koreader = KOReader’dan
 setup-page-ready = Hazır
-setup-skip = Atla
 setup-back = Geri
 setup-next = İleri
-setup-finish = Okumaya başla
 setup-skip-setup = Kurulumu atla
+setup-skip = Atla
 setup-start = Başla
-setup-add-folder = Başka bir klasör ekle…
 setup-welcome-subtitle = Başlamadan önce birkaç seçim. Her birini daha sonra Ayarlar’dan değiştirebilirsiniz.
-setup-library-intro = Verso, burada açık olan klasörlerdeki ve alt klasörlerindeki EPUB, PDF, FB2, çizgi roman, Markdown ve metin kitaplarını gösterir.
-setup-turning-hint-portrait = Denemek için yukarıdaki sayfaya dokunun. Sola ya da sağa kaydırmak da sayfayı çevirir.
-setup-turning-hint-landscape = Denemek için soldaki sayfaya dokunun. Sola ya da sağa kaydırmak da sayfayı çevirir.
-setup-zone-back = Geri: önceki sayfa.
-setup-zone-next = İleri: sonraki sayfa.
-setup-zone-menu = Menü: içindekiler, notlar, metin boyutu ve daha fazlası.
-setup-zone-bookmark = Yer imi: sayfayı işaretler ya da işaretini kaldırır.
-setup-corner-note = Yer imini kaldırmak için yeniden dokunun.
-setup-gesture-menu = Menü için sayfanın ortasına dokunun.
-setup-gesture-lookup = Sözlükte aramak için bir kelimeye uzun basın.
-setup-gesture-bookmark = Sayfaya yer imi eklemek için sağ üst köşeye dokunun.
-setup-updates-every = Her { $hours } saatte bir, yalnızca Wi-Fi zaten açıkken.
-setup-koreader-intro = Kitaplığınızdaki her kitap için okuma ilerlemesini, vurguları, notları ve yer imlerini KOReader’dan aktarın.
-setup-waiting-library = Kitaplık taraması bekleniyor…
 setup-page-count = { $current } / { $total }
 transfer-stop-title = Wi-Fi aktarımı durdurulsun mu?
 transfer-stop-message = Bir dosya hâlâ alınıyor. Şimdi durdurursanız iptal edilir.
@@ -1885,11 +1814,8 @@ layout-progress-off = Kapalı
 layout-progress-top = Üst
 layout-progress-bottom = Alt
 layout-picker-nothing = Yok
-layout-bars-cap = ÇUBUKLAR
-layout-progress-line-cap = İLERLEME ÇİZGİSİ
 layout-chapter-marks = Bölüm işaretleri
 layout-two-pages = Yatayda iki sayfa
-layout-tap-slot-hint = Neyin gösterileceğini değiştirmek için bir alana dokunun
 reader-opening-book = Kitap açılıyor
 reader-laying-out = Sayfalar düzenleniyor…
 reader-book-fallback = Kitap

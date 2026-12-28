@@ -225,19 +225,9 @@ sort-author = Autor
 sort-series = Sèrie
 sort-recently-read = Llegit recentment
 sort-recently-added = Afegit recentment
-bar-item-chapter-title = Títol del capítol
-bar-item-chapter-pages-left = Capítol i pàg. restants
-bar-item-book-title = Títol del llibre
 bar-item-author = Autor
-bar-item-pages-left = Pàg. restants (capítol)
-bar-item-page-in-chapter = Pàgina del capítol
-bar-item-time-left-chapter = Temps restant capítol
 bar-item-percent = Percentatge
-bar-item-page-total = Pàgina / total
 bar-item-book-page = Pàgina del llibre
-bar-item-time-left-book = Temps restant llibre
-bar-item-clock-24 = Rellotge (24 h)
-bar-item-clock-12 = Rellotge (12 h)
 bar-item-battery = Bateria
 reader-bar-pages-left =
     { $count ->
@@ -498,7 +488,6 @@ folder-choice-books-count =
         [one] { $count } llibre
        *[other] { $count } llibres
     }
-folder-choice-koreader-home = Carpeta d’inici de KOReader
 folder-choice-looking = S’estan cercant llibres al { $device }…
 folder-choice-inside-chosen = És dins de { $folder }, que ja està seleccionada
 folder-choice-keep-one = Conserva almenys una carpeta
@@ -528,17 +517,12 @@ dict-folders-list-heading = Diccionaris:
 dict-folders-config-error = No s’ha pogut llegir la configuració de les carpetes de diccionaris. Només se cerca a la carpeta de Verso. Si afegeixes una carpeta, substituiràs la configuració anterior. { $error }
 dict-folders-note = Verso cerca en aquestes carpetes i les seves subcarpetes. Treure una carpeta de la llista no suprimeix cap fitxer. Toca una carpeta per veure’n els detalls.
 dict-folder-removed = S’ha tret { $name }
-ko-import-action = Importa
 ko-import-read-failed = No s’han pogut llegir les dades de KOReader.
 ko-import-failed = No s’ha pogut importar des de KOReader.
 ko-import-save-failed =
     { $imported }, però no s’ha pogut desar: { $error }.
 
     Torna a executar la importació per acabar la resta.
-ko-import-scanning = S’estan llegint les dades de KOReader…
-ko-import-scanning-progress = S’estan llegint les dades de KOReader… { $done } de { $total }
-ko-import-importing-progress = S’està important el progrés… { $done } de { $total }
-ko-import-importing-highlights = S’estan important els ressaltats… { $done } de { $total }
 ko-import-done-none = No s’ha importat res de KOReader
 ko-import-done-progress =
     { $count ->
@@ -575,41 +559,6 @@ ko-import-partial-both =
     }
 ko-import-empty = No s’ha trobat cap dada de progrés ni cap ressaltat de KOReader.
 ko-import-empty-note = KOReader desa el progrés i els ressaltats de cada llibre en una carpeta .sdr al costat del fitxer del llibre.
-ko-import-found-progress =
-    { $count ->
-        [one] Progrés de KOReader: { $count } llibre
-       *[other] Progrés de KOReader: { $count } llibres
-    }
-ko-import-not-started =
-    { $count ->
-        [one] { "    " }{ $count } no començat a Verso
-       *[other] { "    " }{ $count } no començats a Verso
-    }
-ko-import-newer-ko =
-    { $count ->
-        [one] { "    " }{ $count } més recent a KOReader
-       *[other] { "    " }{ $count } més recents a KOReader
-    }
-ko-import-newer-verso =
-    { $count ->
-        [one] { "    " }{ $count } més recent a Verso (es conserva)
-       *[other] { "    " }{ $count } més recents a Verso (conservats)
-    }
-ko-import-up-to-date =
-    { $count ->
-        [one] { "    " }{ $count } al dia
-       *[other] { "    " }{ $count } al dia
-    }
-ko-import-open-skipped =
-    { $count ->
-        [one] { "    " }{ $count } obert al lector (omès)
-       *[other] { "    " }{ $count } oberts al lector (omesos)
-    }
-ko-import-finished-only =
-    { $count ->
-        [one] { "    " }{ $count } acabat
-       *[other] { "    " }{ $count } acabats
-    }
 ko-import-hl-count =
     { $count ->
         [one] { $count } ressaltat
@@ -625,11 +574,6 @@ ko-import-bm-count =
         [one] { $count } punt de llibre
        *[other] { $count } punts de llibre
     }
-ko-import-with-highlights =
-    { $books ->
-        [one] { $books } llibre amb ressaltats nous: { $kinds }
-       *[other] { $books } llibres amb ressaltats nous: { $kinds }
-    }
 ko-import-unreadable =
     { $count ->
         [one] Llibre il·legible: { $names }
@@ -641,7 +585,6 @@ ko-import-unreadable-more =
        *[other] { $count } llibres il·legibles: { $names } i { $more } més
     }
 ko-import-note-up-to-date = Res per importar: Verso ja ho té tot.
-ko-import-note-one-way = Només s’importa: els fitxers de KOReader no canvien.
 
 ## Updates, Rollback & What's New
 
@@ -1016,16 +959,11 @@ page-layout-top = Barra superior
 page-layout-bottom = Barra inferior
 page-layout-progress-only = Només la línia de progrés
 page-layout-none = Sense barres
-zones-standard = Estàndard
-zones-left-handed = Per a esquerrans
-zones-halves = Per meitats
 zones-label = Zones tàctils
-zones-corner = Toca la cantonada superior dreta per afegir un punt de llibre
 zones-kw-label = tacte, passa pàgina, esquerrans
 zones-kw-corner = treu el punt de llibre
 zones-kw-rtl = rtl, àrab, hebreu, de dreta a esquerra, sentit, inverteix el pas de pàgina en llibres de dreta a esquerra
 tap-zone-back = Enrere
-tap-zone-next = Següent
 tap-zone-menu = Menú
 pages-screen = Pàgines en pantalla
 pages-book = Pàgines del llibre
@@ -1397,34 +1335,14 @@ online-err-wifi-off = Activa-la des del tauler superior o des de la configuraci�
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
-setup-page-welcome = Et donem la benvinguda
-setup-page-library = Biblioteca
 setup-page-turning = Pas de pàgina
-setup-page-layout = La teva pàgina
-setup-page-koreader = Des de KOReader
 setup-page-ready = Tot a punt
-setup-skip = Omet
 setup-back = Enrere
 setup-next = Següent
-setup-finish = Comença a llegir
 setup-skip-setup = Omet la configuració inicial
+setup-skip = Omet
 setup-start = Comença
-setup-add-folder = Afegeix una altra carpeta…
 setup-welcome-subtitle = Tria unes quantes opcions abans de començar. Les pots canviar més endavant a Configuració.
-setup-library-intro = Verso mostra els llibres en format EPUB, PDF, FB2, còmic, Markdown i text de les carpetes activades aquí i de les seves subcarpetes.
-setup-turning-hint-portrait = Toca la pàgina de dalt per provar-ho. També pots passar pàgina amb un lliscament cap a l’esquerra o la dreta.
-setup-turning-hint-landscape = Toca la pàgina de l’esquerra per provar-ho. També pots passar pàgina amb un lliscament cap a l’esquerra o la dreta.
-setup-zone-back = Enrere: la pàgina anterior.
-setup-zone-next = Següent: la pàgina següent.
-setup-zone-menu = Menú: índex, notes, mida del text i més opcions.
-setup-zone-bookmark = Punt de llibre: marca la pàgina o en treu la marca.
-setup-corner-note = Torna a tocar la cantonada per treure el punt de llibre.
-setup-gesture-menu = Toca el centre de la pàgina per obrir el menú.
-setup-gesture-lookup = Mantén premuda una paraula per consultar-la al diccionari.
-setup-gesture-bookmark = Toca la cantonada superior dreta per afegir un punt de llibre.
-setup-updates-every = Cada { $hours } hores, només si la Wi-Fi ja està activada.
-setup-koreader-intro = Importa de KOReader el progrés, els ressaltats, les notes i els punts de llibre.
-setup-waiting-library = S’està esperant que s’acabi d’escanejar la biblioteca…
 setup-page-count = { $current } de { $total }
 transfer-stop-title = Vols aturar la transferència per Wi-Fi?
 transfer-stop-message = Encara s’està rebent un fitxer. Si atures la transferència ara, es cancel·larà.
@@ -1948,11 +1866,8 @@ layout-progress-off = Desactivada
 layout-progress-top = A dalt
 layout-progress-bottom = A baix
 layout-picker-nothing = Res
-layout-bars-cap = BARRES
-layout-progress-line-cap = LÍNIA DE PROGRÉS
 layout-chapter-marks = Marques de capítol
 layout-two-pages = 2 pàgines en horitzontal
-layout-tap-slot-hint = Toca una posició per canviar el que s’hi mostra
 reader-opening-book = S’està obrint el llibre
 reader-laying-out = S’està component…
 reader-book-fallback = Llibre

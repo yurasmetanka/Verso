@@ -29,7 +29,6 @@ pub mod reader_menu;
 pub mod release_notes;
 pub mod searched;
 pub mod settings;
-pub mod setup;
 pub mod sleep_line;
 pub mod stats;
 pub mod styled_sheet;
@@ -37,6 +36,9 @@ pub mod text_choices;
 pub mod top_drawer;
 pub mod untested;
 pub mod update;
+
+/// First-time setup shares the rows, panels and pages of Settings.
+pub use settings::setup;
 
 use std::time::Instant;
 
