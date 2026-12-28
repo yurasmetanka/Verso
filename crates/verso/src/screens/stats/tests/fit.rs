@@ -29,23 +29,34 @@ fn bold(style: LineStyle) -> LineStyle {
 }
 
 pub(in crate::screens) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: L10n) -> Vec<Parts> {
-    let s = sample(t, screen, l10n);
+    let mut s = sample(t, screen, l10n);
     let mut lines = Lines { text, screen, parts: Vec::new() };
-    header(&mut lines, &s, t, l10n);
+    header(&mut lines, &mut s, t, l10n);
     pages(&mut lines, &s, t, l10n);
     all_time(&mut lines, &s, t, l10n);
     panels(&mut lines, t, l10n);
     lines.parts
 }
 
-fn header(lines: &mut Lines, s: &StatsScreen, t: &Theme, l10n: L10n) {
+fn header(lines: &mut Lines, s: &mut StatsScreen, t: &Theme, l10n: L10n) {
     let w = s.tabs.tab_rect(Tab::Week).w;
     let style = super::super::tabs::name_style(lines.text, w, t, l10n);
     for tab in Tab::ALL {
         lines.add("Stats tab", &tab.name(l10n), style, w);
     }
-    let dates = crate::ui::widgets::page_header::dates_w(t);
-    let room = s.header.rect().w - 2 * t.target - dates - t.mm(2.7);
+    // Every week there can be, with a February of 28 and of 29 days, and a year
+    // for Month and Year.
+    let week = |d| Period { span: Span::Week, first: Day(d), last: Day(d + 6) };
+    let days = crate::clock::days_from_civil(2027, 1, 1)..crate::clock::days_from_civil(2029, 1, 1);
+    let mut dates: std::collections::BTreeSet<_> = days.map(|d| words::week_dates(week(d), l10n)).collect();
+    dates.insert(2028.to_string());
+    s.measure_dates(lines.text, t);
+    for label in dates {
+        s.header.dates = Some(Dates::new(label.clone(), true, true));
+        let (_, room) = s.header.dates_fit(t, lines.text);
+        lines.add("Stats dates", &label, t.text.detail, room);
+    }
+    let (_, room) = s.header.title_fit(t, lines.text);
     let week = ["stats-week-this", "stats-week-last", "stats-weeks-ago"];
     let year = ["stats-year-this", "stats-year-last", "stats-years-ago"];
     let ago = [0, 1, 2, 5, 48].map(|n| page::ago(n, week, l10n)).into_iter();
@@ -54,17 +65,7 @@ fn header(lines: &mut Lines, s: &StatsScreen, t: &Theme, l10n: L10n) {
     }
     for month in 1..=12 {
         let first = Day(crate::clock::days_from_civil(2026, month, 1));
-        // The last week of the month before and this one.
-        let week = Period { span: Span::Week, first: Day(first.0 - 2), last: Day(first.0 + 4) };
         lines.add("Stats month", &words::month_name(week_month(first), l10n), t.text.page_title, room);
-        let label = words::week_dates(week, l10n);
-        let style = crate::ui::widgets::page_header::dates_style(
-            lines.text,
-            &label,
-            crate::ui::widgets::page_header::dates_w(t),
-            t,
-        );
-        lines.add("Stats week dates", &label, style, dates);
     }
 }
 

@@ -39,7 +39,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Instant;
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon, StyledParagraph};
+use crate::gfx::{HAlign, Icon, StyledParagraph, TextRenderer};
 use crate::i18n::L10n;
 use crate::platform::Waker;
 use crate::screens::nav::{self, Place};
@@ -501,6 +501,13 @@ impl StatsScreen {
         (header.page, header.pages) = (self.page, pages);
     }
 
+    /// Room between the arrows for any week's dates, once for this screen.
+    fn measure_dates(&mut self, text: &mut TextRenderer, t: &Theme) {
+        if self.header.dates_w == 0 {
+            self.header.dates_w = words::week_dates_w(text, t.text.detail.style, self.l10n);
+        }
+    }
+
     /// Asks before resetting the statistics of book `id`, in the place of its
     /// panel.
     fn ask_reset(&mut self, id: String, l10n: L10n) {
@@ -589,6 +596,7 @@ impl Screen for StatsScreen {
         self.status.time = nav::clock(&self.store);
         self.clock_due = Some(nav::next_minute(Instant::now()));
         self.status.draw(cx);
+        self.measure_dates(cx.text, cx.theme);
         self.header.draw(cx);
         self.nav.draw(cx);
         if self.opening() {

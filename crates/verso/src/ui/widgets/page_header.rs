@@ -13,7 +13,7 @@ use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextRenderer};
 use crate::platform::{KeyAction, RefreshMode};
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to;
 use crate::ui::widgets::tile::first_fitting;
@@ -50,10 +50,6 @@ impl Dates {
     pub fn of_pages(label: String, earlier: bool, later: bool) -> Self {
         Self { narrow: true, ..Self::new(label, earlier, later) }
     }
-
-    fn room(&self, t: &Theme) -> i32 {
-        if self.narrow { t.sizes.nav_h } else { dates_w(t) }
-    }
 }
 
 pub struct PageHeader {
@@ -68,10 +64,12 @@ pub struct PageHeader {
     pub pages: usize,
     /// Whether a tap on the page count asks for Go to page.
     jumps: bool,
-    /// The row has room for a gap at both sides of dates.
-    wide: bool,
     /// Shown instead of the page count, whatever `pages` says.
     pub dates: Option<Dates>,
+    /// As wide as the longest dates the page can show, whichever show now: the
+    /// arrows stay where they are from one week to the next. The page measures
+    /// them in its language and font before it draws.
+    pub dates_w: i32,
     rect: Rect,
     /// The title's touch area, as wide as the last drawing made it.
     title_hit: Rect,
@@ -99,7 +97,7 @@ impl PageHeader {
             pages: 1,
             jumps: true,
             dates: None,
-            wide: false,
+            dates_w: 0,
             rect: Rect::default(),
             title_hit: Rect::default(),
             title_press: Press::default(),
@@ -116,7 +114,6 @@ impl PageHeader {
     }
 
     pub fn place(&mut self, screen: Rect, t: &Theme) {
-        self.wide = screen.w > screen.h;
         let row = screen.inset_xy(t.sizes.margin_page, 0);
         self.rect = Rect::new(row.x, screen.y + t.sizes.title_y, row.w, t.target);
         // Until it is drawn, the half of the row the title starts in.
@@ -142,17 +139,15 @@ impl PageHeader {
         [self.title_press, self.prev, self.count, self.next].map(|p| p.is_down())
     }
 
-    /// Between dates and the arrow at each side of them.
-    fn dates_gap(&self, t: &Theme) -> i32 {
-        if self.wide && self.dates.as_ref().is_some_and(|dates| !dates.narrow) { t.sizes.gap } else { 0 }
-    }
-
     fn buttons(&self, t: &Theme) -> Option<Buttons> {
         if self.pages < 2 && self.dates.is_none() {
             return None;
         }
         let (next, rest) = self.rect.split_right(t.target);
-        let between = self.dates.as_ref().map_or(t.sizes.nav_h, |dates| dates.room(t) + 2 * self.dates_gap(t));
+        let between = match &self.dates {
+            Some(dates) if !dates.narrow => self.dates_w + 2 * t.sizes.gap,
+            _ => t.sizes.nav_h,
+        };
         let (count, rest) = rest.split_right(between);
         Some(Buttons { prev: rest.split_right(t.target).0, count, next })
     }
@@ -251,6 +246,15 @@ impl PageHeader {
         self.buttons(t).map_or_else(Vec::new, |b| vec![b.prev, b.next])
     }
 
+    /// What the dates need at full size, and the room they have with 1 mm
+    /// between them and each arrow.
+    #[cfg(test)]
+    pub fn dates_fit(&self, t: &Theme, text: &mut TextRenderer) -> (i32, i32) {
+        let (dates, b) = (self.dates.as_ref().expect("dates"), self.buttons(t).expect("arrows"));
+        let needed = text.width(&dates.label, t.text.detail.style).ceil() as i32;
+        (needed, b.next.x - b.prev.right() - 2 * t.mm(1.0))
+    }
+
     /// What the title needs, and the room it has beside the page buttons.
     pub fn title_fit(&self, t: &Theme, text: &mut TextRenderer) -> (i32, i32) {
         let right = self.buttons(t).map_or(self.rect.right(), |b| b.prev.x - t.mm(2.7));
@@ -285,9 +289,11 @@ impl PageHeader {
         draw_page_button(cx, b.prev, Icon::ChevronLeft, self.prev.is_down(), back);
         draw_page_button(cx, b.next, Icon::ChevronRight, self.next.is_down(), on);
         if let Some(dates) = &self.dates {
-            let room = b.count.inset_xy(self.dates_gap(t), 0);
-            let style = dates_style(cx.text, &dates.label, room.w, t);
-            cx.label(&dates.label, style, INK, room, HAlign::Center);
+            let mut style = t.text.detail;
+            if dates.narrow {
+                style.style = shrink_to(cx.text, &dates.label, style.style, b.count.w, 0.8);
+            }
+            cx.label(&dates.label, style, INK, b.count, HAlign::Center);
             return;
         }
         let (page, pages) = (self.page + 1, self.pages);
@@ -331,19 +337,6 @@ pub fn draw_page_button(cx: &mut DrawCx, area: Rect, icon: Icon, down: bool, on:
     cx.icon(icon, fill, t.sizes.icon_small, ink);
 }
 
-/// Dates across two months, "28 Dec – 3 Jan", are a little too long for the
-/// room between the arrows, and then smaller.
-pub fn dates_style(text: &mut TextRenderer, label: &str, room: i32, t: &Theme) -> LineStyle {
-    let style = t.text.detail;
-    LineStyle { style: shrink_to(text, label, style.style, room, 0.8), ..style }
-}
-
-/// Room for the dates between the arrows: 196 px at 300 dpi. The arrows stay
-/// where they are from one week to the next.
-pub fn dates_w(t: &Theme) -> i32 {
-    t.mm(16.6)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,14 +373,14 @@ mod tests {
             assert_eq!(h.on_gesture(&Gesture::Tap(Point::new(x, 103)), &t), None, "nothing to tap at {x}");
         }
         // Dates have the arrows of their own ends, and aren't a button.
-        h.dates = Some(Dates::new("21 – 27 Dec".into(), true, false));
+        (h.dates, h.dates_w) = (Some(Dates::new("21 – 27 Dec".into(), true, false)), 236);
         let mut tap = |x: i32| {
             let p = Point::new(x, 103);
             h.on_gesture(&Gesture::Down(p), &t);
             h.on_gesture(&Gesture::Tap(p), &t)
         };
-        assert_eq!(tap(833), Some(HeaderEvent::Step { later: false }));
-        assert_eq!((tap(985), tap(next)), (None, None));
+        assert_eq!(tap(769), Some(HeaderEvent::Step { later: false }));
+        assert_eq!((tap(952), tap(next)), (None, None));
         // A count of the page's own stands where the count does.
         h.dates = Some(Dates::of_pages("3".into(), true, false));
         h.on_gesture(&Gesture::Down(Point::new(prev, 103)), &t);
