@@ -2309,9 +2309,9 @@ under **When it sleeps** each open a panel:
   cover. See below.
 - **Pictures:** how your own pictures show.
 
-The **Cover** and **Line under the cover** rows are gray while no cover can show. The **Pictures** row is gray
-with **Show** on *Book cover*, but it still opens, because it says where to put
-pictures.
+The **Cover** and **Line under the cover** rows are gray while no cover can
+show. The **Pictures** row is gray with **Show** on *Book cover*, but it still
+opens, because it says where to put pictures.
 
 The line under the cover says how long is left in the chapter, with a progress
 line of the whole book over it. The cover is a little smaller to make room. The
