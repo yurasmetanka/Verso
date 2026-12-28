@@ -733,8 +733,8 @@ impl Catalog {
         }
         match self.frame.on_gesture(&g) {
             Some(FrameEvent::Back) => return self.back(t),
-            // Over a panel the bar is only a place beside it.
-            Some(FrameEvent::Leave(Action::OpenTopDrawer)) if !self.allows_top_drawer() => {}
+            // Over a panel the battery is only a place beside it.
+            Some(FrameEvent::Leave(Action::OpenTopDrawer)) if self.book.as_ref().is_some_and(BookPage::has_panel) => {}
             Some(FrameEvent::Leave(action)) => return action,
             None => {}
         }
@@ -858,7 +858,13 @@ impl Screen for Catalog {
     }
 
     fn allows_top_drawer(&self) -> bool {
-        self.typing.is_none() && self.book.as_ref().is_none_or(|book| !book.has_panel())
+        self.typing.is_none()
+    }
+
+    fn top_drawer_opened(&mut self, cx: &mut EventCx) {
+        if self.book.as_mut().is_some_and(|book| book.close_panel(cx.l10n)) {
+            cx.redraw();
+        }
     }
 
     fn draw(&mut self, cx: &mut DrawCx) {

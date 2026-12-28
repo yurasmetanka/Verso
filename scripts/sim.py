@@ -192,17 +192,18 @@ class Screen:
     def drawer_arrow(self, tiles, edge, side='right'):
         """An arrow ('top', 'right', 'bottom' or 'left') of the rotation panel
         in the open Top Drawer, on a device without a motion sensor whose
-        screen has room for the light under it."""
+        screen has room for the light in it."""
         width, _ = self._drawer_width(tiles)
         _, before = self._drawer_heights(tiles, True)
         gap, target, line = self.mm(1.0), self.mm(9.0), math.ceil(self.dpi * 7.5 / 72 * 1.28)
         picker = 2 * target + target // 2
         card = 3 * gap + 3 * line + picker
         between = lambda rows: sum(rows) + self.mm((1.4 if self.w > self.h else 1.3) * (len(rows) - 1))
-        card += max(0, between(before[:-1]) - between([self.mm(10.5), card]))
-        left, rows = self._drawer_rows([self.mm(10.5), card, before[-1]], width, side)
+        # The light and Back under the card.
+        card += max(0, between(before) - between([card, before[-1], target]))
+        left, rows = self._drawer_rows([card, before[-1], target], width, side)
         middle = left + (width - 2 * self.mm(2.2)) / 2
-        top = rows[1][0] + (rows[1][1] - 3 * line - gap - picker) / 2 + 3 * line + gap
+        top = rows[0][0] + (rows[0][1] - 3 * line - gap - picker) / 2 + 3 * line + gap
         dx, dy = {'top': (0, target / 2), 'right': (target, picker / 2), 'bottom': (0, picker - target / 2),
                   'left': (-target, picker / 2)}[edge]
         return self.tap(middle + dx, top + dy)

@@ -45,26 +45,28 @@ impl TopDrawer {
         let mut has_light = self.light.is_shown();
         if self.rotation.is_some() {
             heights = RotationPanel::rows(t, self.auto_rotate.is_some());
-            // The light stays where it was if the picker has room above it.
-            // It gives way where a low screen has none.
+            // The panel stays as high as it was if the picker has room in it.
+            // The light gives way where a low screen has none.
             let whole = |rows: &[i32]| if has_light { height(&[rows, &[light]].concat()) } else { height(rows) };
             let more = whole(&tiles) - whole(&heights);
             heights[RotationPanel::CARD] += more.max(0);
             has_light = has_light && whole(&heights) <= page.h;
         }
+        // Under the tiles, and above the rotation panel's Back.
+        let light_row = heights.len() - usize::from(self.rotation.is_some());
         if has_light {
-            heights.push(light);
+            heights.insert(light_row, light);
         }
         self.panel = SidePanel::new(self.side, From::Top, width, height(&heights), page, t);
         let mut rows = self.panel.rows(&heights, t);
         self.light_placed = has_light;
-        if let Some(row) = has_light.then(|| rows.pop()).flatten() {
+        if let Some(row) = has_light.then(|| rows.remove(light_row)) {
             self.light.place(row, t);
         }
         self.tiles.clear();
         if let Some(rotation) = &mut self.rotation {
             rotation.picker.orientation = self.orientation;
-            rotation.place(&rows, t);
+            rotation.place(&rows, self.side, columns, t);
         } else {
             let mut kinds = kinds.into_iter();
             for (row, count) in rows.into_iter().zip(counts) {
@@ -83,12 +85,12 @@ impl TopDrawer {
 
 impl RotationPanel {
     /// The picker's card among `rows`.
-    const CARD: usize = 1;
+    const CARD: usize = 0;
 
     pub(super) fn new(orientation: Orientation, has_sensor: bool, l10n: L10n) -> Self {
         let mode = |mode| (mode, TileButton::choice(format::auto_rotate_label(mode, l10n)));
         Self {
-            back: TileButton::wide(Icon::ArrowLeft, l10n.t("drawer-rotation")),
+            back: TileButton::icon(Icon::ArrowLeft),
             card: Rect::default(),
             hint: Rect::default(),
             picker: RotationPicker::new(orientation),
@@ -102,27 +104,31 @@ impl RotationPanel {
         3 * t.small.line_height().ceil() as i32
     }
 
-    /// The heights it needs: the way back, the picker's card and, with a
-    /// motion sensor, Auto-rotate's name and its modes in two rows.
+    /// The heights it needs: the picker's card and, with a motion sensor,
+    /// Auto-rotate's name and its modes in two rows; last, the way back.
     fn rows(t: &Theme, has_sensor: bool) -> Vec<i32> {
         let card = 3 * t.sizes.gap + Self::hint_h(t) + RotationPicker::size(t).1;
-        let mut rows = vec![t.sizes.nav_h, card];
+        let mut rows = vec![card];
         if has_sensor {
             rows.extend([t.text.status.line, t.target, t.target]);
         }
+        rows.push(t.target);
         rows
     }
 
-    fn place(&mut self, rows: &[Rect], t: &Theme) {
+    /// `rows` without the light's; Back takes one of the `columns`, the one at
+    /// the edge of the screen the panel is on.
+    fn place(&mut self, rows: &[Rect], side: Side, columns: usize, t: &Theme) {
         let gap = t.sizes.gap;
-        self.back.place(rows[0]);
-        self.card = rows[Self::CARD];
+        let [card, modes @ .., lowest] = rows else { return };
+        self.card = *card;
+        self.back.place(lowest.column(columns, gap, if side == Side::Left { 0 } else { columns - 1 }));
         let (w, h) = RotationPicker::size(t);
         // The hint and the picker, in the middle of the card.
         let top = self.card.y + (self.card.h - Self::hint_h(t) - gap - h) / 2;
         self.hint = Rect::new(self.card.x + 2 * gap, top, self.card.w - 4 * gap, Self::hint_h(t));
         self.picker.place(Point::new(self.card.x + (self.card.w - w) / 2, self.hint.bottom() + gap), t);
-        if let [label, modes @ ..] = &rows[Self::CARD + 1..] {
+        if let [label, modes @ ..] = modes {
             self.modes_label = *label;
             let cells = modes.iter().flat_map(|row| row.columns(2, gap));
             self.modes.iter_mut().zip(cells).for_each(|((_, tile), cell)| tile.place(cell));

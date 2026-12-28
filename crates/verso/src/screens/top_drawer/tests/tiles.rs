@@ -109,7 +109,7 @@ fn orientation_tile_opens_the_rotation_panel_whose_arrows_turn_the_screen() {
     assert_eq!(tap_tile(&mut d, Tile::Orientation), None, "opens the panel, no event");
     let left = d.rotation_arrow(Edge::Left).expect("panel open");
     assert!(left.w >= t.target && left.h >= t.target);
-    assert_eq!(d.rect(), tiles, "in the tiles' place, the light where it was");
+    assert_eq!(d.rect(), tiles, "in the tiles' place, as high as it was");
     // Tiles don't take taps under the panel; back returns to them.
     let back = d.rotation_back().unwrap();
     assert_eq!(tap(&mut d, back.center()), None);

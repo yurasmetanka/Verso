@@ -1132,12 +1132,24 @@ impl Screen for SettingsFrame {
     }
 
     /// Not from under a row being dragged down, a key or a dialog, nor over a
-    /// live connection.
+    /// live connection. A panel makes room for it.
     fn allows_top_drawer(&self) -> bool {
         !self.list.is_dragging()
             && !self.typing()
             && self.field().is_none()
             && self.each_page().all(|page| !page.has_overlay() && page.allows_drawer())
+    }
+
+    fn top_drawer_opened(&mut self, cx: &mut EventCx) {
+        // Text and Layout are pages, but show as a panel over a book's page.
+        // Nothing opens them from outside Settings, where Back would leave it.
+        if self.panel.is_none() && self.fills() == Some(Fill::All) && !self.alone {
+            self.back(cx);
+            cx.redraw();
+        } else if self.panel.is_some() {
+            self.close_panel(cx);
+            cx.redraw();
+        }
     }
 
     fn relayout_state(&self, state: &mut RelayoutState) {

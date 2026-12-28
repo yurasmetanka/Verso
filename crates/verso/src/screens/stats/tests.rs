@@ -307,6 +307,69 @@ fn days_months_and_years_open_from_the_pages() {
     assert_eq!(x.kind(), Some(Kind::Book("a".into())));
 }
 
+/// Back is in the corner at the hand and leads to the day as it was; a book
+/// opened from the page has none.
+#[test]
+fn a_days_book_goes_back_to_the_day() {
+    let ids: Vec<String> = (0..6).map(|i| format!("b{i}")).collect();
+    let sessions: Vec<_> = ids.iter().map(|id| (id.as_str(), "2026-12-01", 20)).collect();
+    let the_day = Some(Kind::Day(day("2026-12-01")));
+    for (screen, hand, tab) in [
+        (PORTRAIT, Hand::Right, Tab::Week),
+        (PORTRAIT, Hand::Left, Tab::Month),
+        (LANDSCAPE, Hand::Right, Tab::Month),
+        (LANDSCAPE, Hand::Left, Tab::Week),
+    ] {
+        let at = format!("{screen:?} {hand:?} {tab:?}");
+        let mut x = Test::on(screen, &sessions, &[]);
+        x.s.store.update_settings(|s| s.set_hand(hand)).unwrap();
+        if x.s.tabs.open != tab {
+            x.open(tab);
+        }
+        x.tap_hit(&Hit::Day(day("2026-12-01")));
+        x.key(KeyAction::PageNext);
+        let (page, side) = (x.panel().page, x.panel().side);
+        assert_eq!((page, side), (1, Side::of_hand(hand)), "{at}");
+        x.tap(x.panel().row(0).center());
+        assert!(matches!(x.kind(), Some(Kind::Book(_))), "{at}");
+        let (back, reset, panel) =
+            (x.panel().tile(&Do::Back).expect(&at), x.panel().tile(&Do::Reset).expect(&at), x.panel().rect());
+        let pad = x.t.sizes.pad_panel;
+        match side {
+            Side::Left => assert!(back.x == panel.x + pad && back.right() < reset.x, "{at}"),
+            Side::Right => assert!(back.right() == panel.right() - pad && reset.right() < back.x, "{at}"),
+        }
+        // A turn of the screen keeps the way back.
+        let mut state = RelayoutState::default();
+        x.s.relayout_state(&mut state);
+        x.s.panel = None;
+        x.s.restore(state.in_stats.unwrap());
+        x.draw();
+        x.tap_tile(&Do::Back);
+        assert_eq!((x.kind(), x.panel().page, x.panel().side), (the_day.clone(), page, side), "{at}");
+    }
+    let mut x = Test::new(&sessions, &[]);
+    x.open(Tab::Books);
+    x.tap_hit(&Hit::Book("b0".into()));
+    assert_eq!(x.panel().tile(&Do::Back), None, "it opened from the page");
+}
+
+/// Quick settings take a panel's place, not a question's.
+#[test]
+fn quick_settings_open_over_a_panel_and_close_it() {
+    let mut x = Test::new(&[("a", "2026-12-01", 20)], &[]);
+    for kind in [Kind::Day(day("2026-12-01")), Kind::Book("a".into()), Kind::Goal, Kind::Filter] {
+        x.s.panel = Some(Panel::new(kind.clone(), Side::Right));
+        assert!(x.s.allows_top_drawer(), "{kind:?}");
+        x.with_cx(Instant::now(), |s, cx| s.top_drawer_opened(cx));
+        assert!(x.s.panel.is_none() && x.redrawn, "{kind:?}");
+    }
+    x.s.panel = Some(Panel::new(Kind::Book("a".into()), Side::Right));
+    x.draw();
+    x.tap_tile(&Do::Reset);
+    assert!(x.s.confirm.is_some() && !x.s.allows_top_drawer());
+}
+
 #[test]
 fn a_day_with_many_books_and_a_book_with_many_sessions_have_pages() {
     let ids: Vec<String> = (0..6).map(|i| format!("b{i}")).collect();
@@ -818,5 +881,7 @@ pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store
     }
     s.panel = Some(Panel::new(Kind::Book("b03".into()), Side::of_hand(hand)));
     all.push(crate::ui::fit::drawn("Stats panel", t, screen, |cx| s.draw(cx)));
+    s.panel = Some(Panel::new(Kind::Day(day("2026-12-01")), Side::of_hand(hand)).show_book("b03".into()));
+    all.push(crate::ui::fit::drawn("Stats panel of a day's book", t, screen, |cx| s.draw(cx)));
     all
 }

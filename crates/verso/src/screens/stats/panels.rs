@@ -1,6 +1,7 @@
 //! Reading Stats' side panels: a day's books, a book, the daily goal, and
 //! which books to list. Each grows out of the bottom bar on the side of the
-//! hand, over the page and part of the tabs.
+//! hand, over the page and part of the tabs. A book opened from a day has Back
+//! to it, at the edge of the screen where the thumb is.
 //!
 //! A panel is laid out as it is drawn, since a title takes one line or two;
 //! touches use where the last drawing put things, as with a page's title.
@@ -50,11 +51,21 @@ pub enum Do {
     Close,
     /// A day's book.
     Show(String),
+    /// The day the book was opened from.
+    Back,
     List(Filter),
     Save(GoalPick),
     /// The panel's book.
     Open,
     Reset,
+}
+
+/// A day's panel under the book opened from it: Back shows it again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpenDay {
+    pub day: Day,
+    /// The page of its books.
+    pub page: usize,
 }
 
 /// A row of a panel, from its top.
@@ -76,6 +87,8 @@ enum Part {
 pub struct Panel {
     pub kind: Kind,
     pub side: Side,
+    /// Where Back leads; None without Back.
+    pub from: Option<OpenDay>,
     /// The page of the day's books or of the book's sessions.
     pub page: usize,
     pages: usize,
@@ -101,6 +114,7 @@ impl Panel {
         Self {
             kind,
             side,
+            from: None,
             page: 0,
             pages: 1,
             rect: Rect::default(),
@@ -112,6 +126,18 @@ impl Panel {
             outside: false,
             settle: Settle::default(),
         }
+    }
+
+    /// The panel of book `id` of this day, in its place.
+    pub fn show_book(&self, id: String) -> Self {
+        let from = self.day().map(|day| OpenDay { day, page: self.page });
+        Self { from, ..Self::new(Kind::Book(id), self.side) }
+    }
+
+    /// The panel of the day the book was opened from, as it was.
+    pub fn back(&self) -> Option<Self> {
+        let OpenDay { day, page } = self.from?;
+        Some(Self { page, ..Self::new(Kind::Day(day), self.side) })
     }
 
     pub fn opened_by_swipe(mut self, now: Instant) -> Self {
@@ -262,7 +288,8 @@ impl Panel {
             Kind::Book(id) => {
                 let sessions = v.history.session_indices(id).len();
                 let openable = v.shelf.openable(id).is_some();
-                let buttons = if openable || sessions > 0 { Some((Part::Buttons, s.tile_h)) } else { None };
+                let has_buttons = openable || sessions > 0 || self.from.is_some();
+                let buttons = has_buttons.then_some((Part::Buttons, s.tile_h));
                 if sessions == 0 {
                     parts.push((Part::Untimed, t.target));
                     parts.extend(buttons);
@@ -365,7 +392,12 @@ impl Panel {
                 let reset = Tile::new(Icon::Sync, l10n.t("stats-reset"));
                 let timed = v.history.book(id).is_some_and(|b| b.sessions > 0);
                 let open = v.shelf.openable(id).is_some().then_some((Do::Open, open));
-                open.into_iter().chain(timed.then_some((Do::Reset, reset))).collect()
+                let mut tiles: Vec<_> = open.into_iter().chain(timed.then_some((Do::Reset, reset))).collect();
+                if self.from.is_some() {
+                    let back = (Do::Back, Tile::new(Icon::ArrowLeft, l10n.t("library-back")));
+                    tiles.insert(if self.side == Side::Left { 0 } else { tiles.len() }, back);
+                }
+                tiles
             }
             _ => Vec::new(),
         }

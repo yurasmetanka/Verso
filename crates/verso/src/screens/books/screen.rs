@@ -224,13 +224,13 @@ impl Screen for Books {
     fn sliding_light(&self) -> bool {
         self.reader.as_ref().is_some_and(Screen::sliding_light)
     }
-    /// The pages in their normal states: no book, sheet, menu, keyboard,
-    /// selection or move.
+    /// The pages, also with a panel that only offers things: not while one
+    /// asks something, nor while typing, selecting or moving.
     fn allows_top_drawer(&self) -> bool {
         if let Some(reader) = &self.reader {
             return reader.allows_top_drawer();
         }
-        !self.overlay_open() && !self.typing() && !self.choosing()
+        (!self.overlay_open() || self.panel_open()) && !self.typing() && !self.choosing()
     }
     fn draw(&mut self, cx: &mut DrawCx) {
         if let Some(reader) = &mut self.reader {
@@ -557,6 +557,11 @@ impl Screen for Books {
         self.flush_navigation();
         if let Some(reader) = &mut self.reader {
             reader.top_drawer_opened(cx);
+        } else if self.panel_open() {
+            self.overlay = None;
+            cx.redraw();
+            // What waited for the panel to close.
+            self.apply_pending(cx);
         }
     }
     /// Back from Settings or Wi-Fi transfer: take in the KOReader import's
@@ -811,7 +816,7 @@ impl Screen for Books {
     fn can_auto_turn(&self) -> bool {
         match &self.reader {
             Some(reader) => reader.can_auto_turn(),
-            None => self.search.is_none() && self.allows_top_drawer(),
+            None => self.search.is_none() && !self.overlay_open() && !self.choosing(),
         }
     }
     fn sleep_art(&mut self, width: u32, height: u32) -> Option<SleepArt> {

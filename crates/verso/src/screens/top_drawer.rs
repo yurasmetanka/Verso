@@ -21,7 +21,7 @@
 //!
 //! The Orientation tile puts the rotation panel (`RotationPicker`) in the
 //! place of the tiles; on devices with a motion sensor it has Auto-rotate's
-//! modes too. Wi-Fi and SSH switch on [`DrawerWorker`]'s thread, so opening
+//! modes too. Its Back is under the light, in the corner where the hand is. Wi-Fi and SSH switch on [`DrawerWorker`]'s thread, so opening
 //! the drawer or tapping a tile never waits on `lipc` or the mDNS responder.
 //! Bluetooth switches on a thread of its own: it can take tens of seconds,
 //! and mustn't hold up the others.
@@ -200,9 +200,9 @@ pub enum DrawerEvent {
     OpenSettings(crate::screens::settings::PageId),
 }
 
-/// The rotation panel, in place of the tiles while open: a tile that leads
-/// back to them, and the picker on a card with its hint. With a motion sensor,
-/// Auto-rotate's modes under it.
+/// The rotation panel, in place of the tiles while open: the picker on a card
+/// with its hint, and in the panel's lowest row the arrow that leads back to
+/// the tiles. With a motion sensor, Auto-rotate's modes under the card.
 struct RotationPanel {
     back: TileButton,
     card: Rect,

@@ -310,7 +310,7 @@ fn a_home_without_books_says_why_and_offers_ways_to_get_some() -> anyhow::Result
         assert!(*cx.needs_redraw, "an empty scan changes no book, but the message");
     });
     // No books: a row for each way to get some, tappable anywhere. Choose
-    // folders opens Settings' Library page alone, so Back comes back here.
+    // folders opens Settings' Folders page alone, so Back comes back here.
     assert_eq!(ways(&books), [Way::Transfer, Way::Folders]);
     let tap_way = |books: &mut Books, i: usize| {
         let row = books.home_view.ways[i].rect;
@@ -324,7 +324,7 @@ fn a_home_without_books_says_why_and_offers_ways_to_get_some() -> anyhow::Result
         action
     };
     use crate::screens::settings::PageId;
-    for (i, id) in [PageId::Transfer, PageId::Library].into_iter().enumerate() {
+    for (i, id) in [PageId::Transfer, PageId::LibraryFolders].into_iter().enumerate() {
         assert!(matches!(tap_way(&mut books, i), Action::OpenSettings(page) if page == Some(id.into())));
     }
     // Catalogues are a third way once one is set up.
