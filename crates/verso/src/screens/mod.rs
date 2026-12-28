@@ -83,8 +83,9 @@ pub enum Action {
     PrelayoutChanged,
     /// Open the Top Drawer (quick settings) over this screen.
     OpenTopDrawer,
-    /// Open Settings (the list when `None`, or a specific page).
-    OpenSettings(Option<settings::PageId>),
+    /// Open Settings on the tab used last, or at a page of it: Back then
+    /// returns to this screen.
+    OpenSettings(Option<settings::SettingsScreen>),
     /// Open the user guide as a book, from Help: Settings pops back to the
     /// Books screen, leaving any book open under it through the normal
     /// leave path, and the guide opens there. If the guide is already the
@@ -155,16 +156,7 @@ impl RelayoutState {
     /// title, authors and series, and a settings search's text, which the
     /// problem report's path redaction can't catch.
     pub fn summary(&self) -> String {
-        let settings: Vec<String> = self
-            .settings
-            .iter()
-            .map(|s| match s {
-                settings::SettingsScreen::Page(page) => format!("{page:?}"),
-                settings::SettingsScreen::Catalog(_) => "Catalog".to_owned(),
-                settings::SettingsScreen::CatalogPreset(_) => "CatalogPreset".to_owned(),
-                settings::SettingsScreen::Search { .. } => "Search".to_owned(),
-            })
-            .collect();
+        let settings: Vec<String> = self.settings.iter().map(settings::SettingsScreen::log_name).collect();
         format!(
             "book {}, next {}, library {}, settings [{}], stats {}, setup {}, generation {}",
             self.open_book.as_deref().unwrap_or("-"),

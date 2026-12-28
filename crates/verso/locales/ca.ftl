@@ -716,17 +716,13 @@ settings-title = Configuració
 settings-search-placeholder = Cerca a la configuració
 settings-no-match = Cap opció coincideix amb la cerca
 settings-save-failed = No s’ha pogut desar: { $what }
-settings-summary-about = Model, memòria, emmagatzematge i CPU
 settings-page-about = Quant a aquest { $device }
 settings-page-reading = Lectura
 settings-page-library = Biblioteca
 settings-page-lookup = Diccionaris i traducció
-settings-page-updates = Actualitzacions i baixades
 settings-page-help = Ajuda
 settings-page-advanced = Opcions avançades
 settings-page-dark-mode = Mode fosc
-settings-page-sleep-screen = Pantalla de repòs
-settings-page-sleep-options = Imatges
 settings-page-sleep-picture = Imatge de repòs
 settings-page-language = Llengua
 settings-page-translate = Traducció
@@ -739,7 +735,6 @@ settings-page-page-layout = Disposició
 settings-page-text-files = Fitxers de text
 settings-page-interface-font = Lletra de la interfície
 settings-page-sync-server = Servidor
-settings-page-sync-options = Opcions de sincronització
 settings-page-catalogs = Catàlegs
 settings-page-catalog-one = Catàleg
 settings-page-catalog-folder = Desa els llibres a
@@ -748,8 +743,6 @@ settings-page-calibre-folder = Envia els llibres a
 settings-page-catalog-preset = Perfil del catàleg
 settings-short-lookup = Diccionaris
 settings-short-updates = Actualitzacions
-settings-short-about = Quant a
-settings-short-sync-options = Opcions de sincronització
 settings-kw-display = pantalla, visualització, orientació
 settings-kw-library = llibres, ubicació, carpetes, afegeix una carpeta
 settings-kw-lookup = consulta, definicions, diccionaris, traducció
@@ -757,8 +750,6 @@ settings-kw-wifi = sense fil, xarxa, transferència, Wi-Fi i transferència
 settings-kw-updates = versió, actualització, actualitzacions
 settings-kw-help = assistència, error, informe
 settings-kw-dark-mode = nit, inverteix, fosc
-settings-kw-sleep-screen = estalvi de pantalla, fons de pantalla, coberta, repòs
-settings-kw-sleep-options = estalvi de pantalla, fons de pantalla, ordre, ajust, fons, imatges, aleatori, selecció
 settings-kw-sleep-picture = estalvi de pantalla, fons de pantalla, imatge, foto, selecció, fixa, única
 settings-kw-language = llengua, idioma, anglès, rus, català, interfície
 settings-kw-translate = deepl, google, traducció
@@ -775,7 +766,6 @@ settings-kw-text-files = txt, text sense format, readme
 settings-kw-interface-font = tipografia, interfície, menús, inter, aparença, llengua
 settings-kw-sync-server = sincronització, bookorbit, koreader, crosspoint, kosync, adreça, inici de sessió, contrasenya, detalls, títol, metadades
 settings-kw-server-settings = sincronització, bookorbit, koreader, crosspoint, servidor, kosync, posició
-settings-kw-sync-options = sincronització, obrir, despertar, interval, wi-fi, bateria, coincidència
 settings-kw-refresh = imatge residual, flaix, refresc, tinta electrònica, refresc complet, refresc complet de les pàgines dels llibres, refresc complet dels menús i la biblioteca
 settings-kw-catalogs = opds, calibre, baixar llibres
 settings-kw-catalog-one = catàleg opds
@@ -813,7 +803,6 @@ settings-what-page-numbers = els números de pàgina
 settings-what-page-refresh = el refresc de pàgina
 settings-what-screen-refresh = el refresc dels menús
 settings-what-progress-bars = les barres de progrés
-settings-what-progress-sync = la sincronització del progrés
 settings-what-provider = el proveïdor de traducció
 settings-what-rtl-turns = el pas de pàgina de dreta a esquerra
 settings-what-series-numbers = els números de la sèrie
@@ -838,39 +827,13 @@ settings-what-update-checks = les comprovacions d’actualitzacions
 
 ## Settings: About
 
-about-note-off = Les dades es llegeixen quan s’obre la pàgina.
-about-note-3s = Les dades es tornen a llegir cada 3 segons. Els valors inclouen el cost de llegir-les.
-about-interval-3s = 3 s
 about-model = Model
 about-firmware = Microprogramari
-about-uptime = Temps d’activitat
 about-ip-address = Adreça IP
 about-not-connected = Sense connexió
-about-ram-pair = { $avail } / { $total } MB
-about-ram-pair-est = { $avail } / { $total } MB (estimació)
-about-ram-free-total = RAM lliure / total
-about-verso-ram = RAM que utilitza Verso
-about-storage-free-total = Emmagatzematge lliure / total
-about-system-cpu = CPU del sistema
-about-verso-cpu = CPU de Verso
 about-load = Càrrega
 about-mib = { $value } MB
-about-with-share = { $value } · { $percent }%
-about-uptime-under-min = < 1 min
-about-uptime-min = { $minutes } min
-about-uptime-hours-min = { $hours } h { $minutes } min
-about-uptime-days-hours = { $days } d { $hours } h
-about-storage-gb = { $free } / { $total } GB
-about-storage-mb = { $free } / { $total } MB
-about-device = Dispositiu
-about-resources = Recursos
-about-auto-refresh = Refresc automàtic
-about-refresh = Refresca
-about-refresh-search = Refresca la informació del sistema
-about-kw-device = model, microprogramari, versió, temps d’activitat
-about-kw-resources = memòria, ram, emmagatzematge, cpu, càrrega
 about-kw-interval = en directe, interval, freqüència
-about-kw-refresh = actualitza, torna a llegir
 
 ## Settings: Advanced
 
@@ -952,14 +915,10 @@ drawer-shown = Visibles
 drawer-more-tiles = Més botons
 drawer-always-last = Sempre al final
 drawer-full = Fins a 12 botons. Desactiva’n un abans.
-help-create-report = Crea un informe de problemes
 help-creating-report = S’està creant l’informe…
 help-open-guide = Guia d’usuari
-help-open-guide-note = Manual d’aquesta versió de Verso: instal·lació, lectura, biblioteca, diccionaris i configuració. És en anglès.
 help-kw-guide = manual, guia, instruccions
 help-run-setup = Torna a fer la configuració inicial
-help-run-setup-note = Torna a mostrar les pantalles inicials: carpetes de la biblioteca, pas de pàgina, posició de lectura i KOReader.
-help-create-report-note = Fitxer de text amb la versió, la configuració i el registre recent, per adjuntar a un informe d’error. No inclou els títols dels llibres.
 help-kw-setup = primer ús, benvinguda
 help-kw-report = error, registre, comentaris, assistència
 # The user guide's title in the reader. The guide is in English, so this one is never translated.
@@ -1136,50 +1095,19 @@ text-sample-2 = Va plegar la carta dues vegades, la va ficar entre les pàgines 
 
 sleep-show-book-cover = Coberta del llibre
 sleep-show-pictures = Imatges
-sleep-show-cover-while-reading = Llibre actual
-sleep-order-shuffle = Ordre aleatori
 sleep-order-in-order = En ordre
-sleep-order-selected = Imatge seleccionada
 sleep-fit-fill = Omple
-sleep-fit-fit = Ajusta
-sleep-bg-transparent = Transparent
 sleep-bg-white = Blanc
 sleep-bg-black = Negre
-sleep-cover-note = La coberta del llibre que llegeixes ara o de l’últim que has llegit. Per fer servir imatges pròpies, tria «Imatges».
-sleep-summary-cover-fill = coberta a pantalla completa
-sleep-summary-cover-on-white = fons blanc
-sleep-folder-note = Posa imatges PNG o JPEG a verso/sleep per USB o des de Transferència per Wi-Fi → Fitxers → Imatges de repòs.
 sleep-subfolders-note = No es fan servir les imatges de les subcarpetes de verso/sleep.
 sleep-show = Mostra
 sleep-show-search = La pantalla de repòs mostra
-sleep-cover-fill = Omple la pantalla amb la coberta
 sleep-cover-fill-search = La coberta de repòs omple la pantalla
-sleep-cover-background = Fons de la coberta
 sleep-cover-background-search = Fons de la coberta de repòs
-sleep-order = Ordre
 sleep-order-search = Ordre de les imatges de repòs
 sleep-picture = Imatge
-sleep-none = Cap
-# $folder is sleep-folder-note.
-sleep-picture-empty = Encara no hi ha imatges preparades. { $folder }
-sleep-fit = Ajust
 sleep-fit-search = Ajust de la imatge de repòs
-sleep-background = Fons
 sleep-background-search = Fons de les imatges de repòs
-sleep-background-note = Es veu a les zones transparents i a les franges de l’opció «Ajusta». Amb l’opció «Transparent», es veu la pantalla que has deixat.
-# $folder is sleep-folder-note.
-sleep-pictures-note =
-    { $ready ->
-        [0] No hi ha imatges preparades: es mostra la coberta del llibre
-        [one] { $ready } imatge preparada
-       *[other] { $ready } imatges preparades
-    }. { $folder }
-sleep-pictures-note-skipped =
-    { $ready ->
-        [0] No hi ha imatges preparades: es mostra la coberta del llibre
-        [one] { $ready } imatge preparada
-       *[other] { $ready } imatges preparades
-    }, omeses: { $skipped }. { $folder }
 sleep-kw-show = estalvi de pantalla, fons de pantalla, coberta, imatges
 sleep-kw-cover-fill = estalvi de pantalla, retall, zoom, escala, franges, ajust
 sleep-kw-cover-background = estalvi de pantalla, blanc, negre, franges
@@ -1209,13 +1137,7 @@ translate-key-removed = S’ha suprimit la clau de l’API de DeepL
 translate-kw-provider = deepl, google
 translate-kw-key = testimoni, token
 translate-kw-transfer = enganxa, clau
-updates-summary-available = Verso { $version } està disponible
 updates-button = Actualitza
-updates-card-download = Baixada de { $size }
-updates-card-download-skipped = Baixada de { $size } · Versió omesa
-updates-card-download-checked = Baixada de { $size } · Comprovat { $when }
-updates-card-from-file = A punt per instal·lar des d’un fitxer del { $device }
-updates-card-from-file-blocked = Al { $device }, a l’espera de més fitxers
 updates-refused-older = { $name } és per a una versió anterior de Verso.
 updates-refused-not-release = { $name } no és un ZIP de cap versió de Verso a partir de la 0.6.0.
 updates-refused-needs-newer = { $name } requereix una versió més recent de Verso.
@@ -1230,12 +1152,9 @@ updates-check = Comprova si hi ha actualitzacions
 updates-whats-new = Novetats
 updates-auto-off = Desactivat. Verso només ho comprova quan l’hi demanes.
 updates-auto-dev = Desactivat en instal·lacions de desenvolupament.
-updates-auto-every = Cada { $hours } hores, en iniciar-se o sortir del repòs amb la Wi-Fi activada.
 updates-auto-check = Comprovació automàtica
 updates-auto-check-search = Comprova automàticament si hi ha actualitzacions
 updates-go-back = Torna a la versió { $version }
-updates-downloads = Baixades
-updates-installed-version = Instal·lat: Verso { $version }
 updates-kw-version = informació, compilació
 updates-kw-check = actualització, versió nova
 updates-kw-whats-new = notes de versió, canvis
@@ -1268,7 +1187,6 @@ ssh-note-no-wifi-connection = Activat, però la Wi-Fi no s’ha connectat. Compr
 ssh-note-no-network = Activat, però no hi ha xarxa. Activa la Wi-Fi per connectar-t’hi.
 sync-dir-auto = Automàtic
 sync-dir-manual = Manual
-sync-preset-other = Altres
 sync-ago-just-now = ara mateix
 sync-ago-minutes =
     { $count ->
@@ -1288,36 +1206,23 @@ sync-note-error = { $error }. S’ha intentat { $when }.
 sync-note-idle = Envia les posicions pendents i comprova el llibre obert.
 sync-now = Sincronitza ara
 sync-off-note = Reprèn la lectura on la vas deixar en un mòbil, un lector web o un altre lector electrònic, mitjançant un servidor de sincronització BookOrbit o KOReader.
-sync-check-server = Comprova el servidor
 sync-send-position = Envia la meva posició
-# The row on Progress sync that opens Sync options; a short form of its title.
-sync-options-row = Opcions de sincronització
 sync-kw-sync = sincronització, posició, bookorbit, koreader, crosspoint, servidor
-sync-kw-check = sincronització, automàtica, manual, recepció
 sync-kw-send = sincronització, automàtica, manual, enviament
 sync-kw-actions = comprova, envia
-sync-http-warning = Aquest servidor no fa servir xifratge: algú podria llegir les teves credencials i posicions de lectura a la xarxa.
-sync-http-warning-highlights = Aquest servidor no xifra la connexió. Altres usuaris de la xarxa poden llegir les teves credencials, posicions i ressaltats.
 sync-koreader-note = Servidor públic de KOReader. Crea el compte a KOReader abans de continuar.
 sync-crosspoint-library-note = Crea primer un compte a l’aplicació CrossPoint Sync o al seu web. Per defecte, l’aplicació amaga els llibres sense títol o nom de fitxer.
-sync-server-login-missing = { $server } · credencials sense configurar
 sync-username = Nom d’usuari
 sync-password = Contrasenya
-sync-test-connection = Prova la connexió
-sync-server-address-heading = Adreça del servidor
 sync-enter-password = Introdueix una contrasenya
 sync-server-search = Servidor de sincronització
 sync-not-set = Sense configurar
 sync-address = Adreça
 sync-address-search = Adreça del servidor de sincronització
 sync-login = Nom d’usuari i contrasenya
-sync-testing = S’està provant la connexió…
-sync-test-ok = Connexió correcta: l’adreça i les credencials funcionen.
 sync-test-unreachable = No s’ha pogut contactar amb el servidor.
 sync-test-error = { $error }.
 sync-test-bookorbit-login = El nom d’usuari o la contrasenya no són correctes. Fes servir les credencials de Configuració → KOReader de BookOrbit, no les del compte de BookOrbit.
-sync-test-idle = Comprova l’adreça i les credencials sense sincronitzar.
-sync-connected-toast = Connectat
 sync-server-kw-preset = bookorbit, koreader, crosspoint, kosync
 sync-server-kw-address = servidor, url
 sync-server-kw-login = inici de sessió, compte, nom d’usuari
@@ -1326,7 +1231,6 @@ sync-readest-note = Només se sincronitzen les posicions de lectura dels EPUB. R
 sync-readest-sign-in = Inicia la sessió amb Readest
 sync-readest-sign-in-again = Torna a iniciar la sessió
 sync-readest-account = Sessió iniciada com a { $username }
-sync-readest-test-idle = Comprova l’accés sense sincronitzar.
 sync-readest-getting-code = S’està obtenint un codi…
 sync-readest-open = Escaneja el codi QR o obre { $link } i introdueix aquest codi:
 sync-readest-waiting = S’està esperant l’aprovació…
@@ -1343,50 +1247,23 @@ sync-readest-err-unreadable = No s’ha pogut llegir la resposta de Readest
 sync-readest-err-storage = No s’han pogut desar les credencials de Readest
 sync-readest-err-key-id = L’identificador de la clau desada de Readest no és vàlid
 sync-send-details = Envia les dades del llibre
-sync-send-details-note = Envia el títol, l’autor, la llengua i el nom de fitxer de cada llibre amb la posició, perquè el servidor el pugui identificar.
 sync-server-kw-details = sincronització, metadades, títol, autor, nom de fitxer
 sync-send-highlights = Envia els ressaltats
-sync-send-highlights-note = Envia els ressaltats i les notes associades al servidor. No en rep res. El servidor els pot reenviar als serveis que hi tinguis connectats.
 sync-send-highlights-readest-note = No es transfereixen les notes, els colors ni les modificacions.
 sync-send-highlights-unsupported = El servidor no accepta ressaltats.
 sync-server-kw-highlights = sincronització, ressaltats, notes, retalls
-sync-opt-minutes =
-    { $count ->
-        [one] { $count } min
-       *[other] { $count } min
-    }
 sync-opt-never = Mai
 sync-opt-always = Sempre
-sync-opt-open-only = només en obrir
-sync-opt-wake-only = només en sortir del repòs
-sync-opt-checks-off = comprovacions desactivades
-sync-opt-no-reading-send = sense enviaments durant la lectura
-sync-opt-every-min =
-    { $count ->
-        [one] cada { $count } min
-       *[other] cada { $count } min
-    }
-sync-opt-wifi-never = Wi-Fi: mai
-sync-opt-wifi-always = Wi-Fi: sempre
-sync-opt-default = Per defecte
 sync-opt-check-open = Comprova en obrir un llibre
 sync-opt-check-wake = Comprova quan el { $device } surti del repòs
-sync-opt-check-manual-note = Només s’aplica si «Comprova el servidor» està en mode automàtic.
-sync-opt-both-checks-off-note = Si totes dues opcions estan desactivades, la comprovació és manual: només es fa amb «Sincronitza ara».
 sync-opt-send-reading = Envia durant la lectura
-sync-opt-send-every-note = Envia la posició en passar pàgina un cop transcorregut aquest temps. També l’envia sempre en tancar el llibre o entrar en repòs.
-sync-opt-send-manual-note = Només s’aplica si «Envia la meva posició» està en mode automàtic.
 sync-opt-turn-wifi = Activa la Wi-Fi per sincronitzar
-sync-opt-wifi-auto-note = En obrir o tancar un llibre o sortir del repòs, si la bateria arriba a aquest nivell o s’està carregant. «Sincronitza ara» sempre activa la Wi-Fi.
 sync-opt-kw-check-open = sincronització, comprova, obre, llibre
 sync-opt-kw-check-wake = sincronització, comprova, despertar, repòs
 sync-opt-kw-send-every = sincronització, enviament, interval, lectura, minuts
 sync-opt-kw-wifi = sincronització, sense fil, bateria
 sync-opt-match = Identifica els llibres per
-sync-opt-match-contents = Contingut del fitxer
-sync-opt-match-filename = Nom del fitxer
 sync-opt-match-note = Fes servir el mateix criteri que als altres dispositius.
-sync-opt-by-filename = per nom de fitxer
 sync-opt-kw-match = sincronització, coincidència, document, binari, nom de fitxer, calibre
 
 ## Dictionaries & Lookup (#19)
@@ -1775,12 +1652,7 @@ calibre-err-save-book = No s’ha pogut desar el llibre: { $error }
 calibre-err-delete = No s’ha pogut suprimir { $name }: { $error }
 downloads-install = Instal·la
 downloads-remove = Suprimeix
-downloads-row-installed = Instal·lat · { $size }
-downloads-row-available = Baixada de { $size }
-downloads-row-from-file = Des d’un fitxer del { $device } · { $size }
-downloads-row-update-first = Baixada de { $size } · Actualitza Verso primer
 downloads-checking = S’està comprovant si hi ha baixades…
-downloads-note = Si instal·les o suprimeixes tipus de lletra o formes de paraules, Verso es reiniciarà. Es conserven els llibres, la configuració i les posicions de lectura.
 downloads-empty-title = Encara no hi ha baixades
 downloads-empty-note = Si una versió ofereix tipus de lletra o formes de paraules opcionals, apareixeran aquí.
 downloads-update-first = Actualitza Verso primer

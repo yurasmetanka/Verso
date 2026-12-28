@@ -77,9 +77,9 @@ impl App {
         self.net.get_or_insert_with(|| services.drawer_worker()).probe();
     }
 
-    /// Opens Settings (on the tab used last when `None`, or at a page) with the
-    /// app's shared network/SSH worker.
-    pub(super) fn open_settings(&mut self, page: Option<crate::screens::settings::PageId>) {
+    /// Opens Settings, on the tab used last or at a page Back returns from,
+    /// with the app's shared network/SSH worker.
+    pub(super) fn open_settings(&mut self, at: Option<crate::screens::settings::SettingsScreen>) {
         let Some(services) = &self.services else { return };
         let (store, waker) = (services.store.clone(), services.waker.clone());
         let net = self.net.get_or_insert_with(|| services.drawer_worker()).clone();
@@ -90,9 +90,9 @@ impl App {
         let library = self.stack.first().and_then(|s| s.library_snapshot());
         let env = crate::screens::settings::Env { store, waker, net, open_book, library };
         let bounds = self.canvas.bounds();
-        let screen = match page {
+        let screen = match at {
             None => crate::screens::settings::open_last(&self.theme, bounds, &env),
-            Some(id) => id.open(&self.theme, bounds, &env),
+            Some(at) => crate::screens::settings::open_alone(&at, &self.theme, bounds, &env),
         };
         self.apply(crate::screens::Action::Push(screen));
     }
@@ -394,7 +394,7 @@ impl App {
                 self.drop_drawer();
                 // Straight over the open book or library, alone: Back returns
                 // there, and About's figures reflect the open book.
-                self.open_settings(Some(page));
+                self.open_settings(Some(page.into()));
             }
             DrawerEvent::Transfer => {
                 self.drop_drawer();
@@ -1152,7 +1152,7 @@ pub(super) mod tests {
         assert_eq!((app.stack.len(), under.get()), (2, Some(true)), "over the covered screen");
         let dark = crate::screens::settings::PageId::DarkMode;
         assert_eq!(app.stack.last().unwrap().name(), dark.log_name());
-        assert_eq!(app.relayout_state().settings, [crate::screens::settings::SettingsScreen::Page(dark)]);
+        assert_eq!(app.relayout_state().settings, [crate::screens::settings::SettingsScreen::Alone(dark)]);
         // The rest of that touch slides onto the panel's switch and lifts
         // there: the panel saw no Down, so the setting stays.
         app.frame();

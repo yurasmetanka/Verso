@@ -2,23 +2,14 @@
 //! reader; KOReader; a server, with a page of its own), and what is brought over
 //! once for the whole library, from KOReader and Amazon's reader. An import
 //! opens its sheet (`koreader_import`) over the page.
-use crate::i18n::L10n;
 use crate::koreader::bulk::Origin;
 use crate::screens::koreader_import::{ImportSheet, Outcome};
 use crate::screens::{Action, EventCx};
-use crate::store::Settings;
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::progress_sync::server_name;
 use super::{Env, PageId, save};
-
-/// The server's name, or Off.
-pub(super) fn server_value(s: &Settings, l10n: L10n) -> String {
-    let sync = &s.progress_sync;
-    if sync.on { server_name(sync, l10n).into_owned() } else { l10n.t("switch-off").into_owned() }
-}
 
 pub(super) struct SyncPage {
     env: Env,

@@ -200,23 +200,17 @@ fn segment(option: &Opt) -> Segment {
 /// placed; None for a custom or note row.
 fn update(widget: Option<Widget>, row: &Row, placed: &Placed, t: &Theme) -> Option<Widget> {
     Some(match (&row.kind, widget) {
-        (Kind::Choice { options, selected, proportional }, widget) => {
+        (Kind::Choice { options, selected }, widget) => {
             let shows = |item: &Segment, o: &Opt| match (item, &o.face) {
                 (Segment::Swatch(tint), Face::Swatch(face)) => tint == face,
                 (Segment::Text(text), _) => text == o.name.as_ref(),
                 _ => false,
             };
-            let same = |s: &Segmented| {
-                s.is_proportional() == *proportional
-                    && s.items.len() == options.len()
-                    && s.items.iter().zip(options).all(|(i, o)| shows(i, o))
-            };
+            let same =
+                |s: &Segmented| s.items.len() == options.len() && s.items.iter().zip(options).all(|(i, o)| shows(i, o));
             let mut s = match widget {
                 Some(Widget::Choice(s)) if same(&s) => s,
-                _ => {
-                    let s = Segmented::new(options.iter().map(segment).collect(), 0);
-                    if *proportional { s.proportional() } else { s }
-                }
+                _ => Segmented::new(options.iter().map(segment).collect(), 0),
             };
             s.selected = selected.unwrap_or(options.len());
             s.disabled = if row.enabled { Vec::new() } else { (0..options.len()).collect() };
@@ -517,6 +511,18 @@ pub(super) mod tests {
         toast.map(|t| t.text)
     }
 
+    /// Typed text: whether it was taken, and its toast.
+    pub(in crate::screens::settings) fn type_text(
+        s: &mut dyn Screen,
+        t: &Theme,
+        screen: Rect,
+        input: TextInput,
+    ) -> (bool, Option<String>) {
+        let mut taken = false;
+        let toast = with_cx(t, screen, &mut false, |cx| taken = s.on_text_input(&input, cx));
+        (taken, toast)
+    }
+
     /// The top bar's back arrow.
     pub(in crate::screens::settings) fn back(t: &Theme) -> Rect {
         Rect::new(t.margin + t.target / 2 - t.mm(2.0), t.top_bar / 2, 1, 1)
@@ -643,7 +649,6 @@ pub(super) mod tests {
             calibre::CalibreScreen,
             developer::DeveloperScreen,
             dictionary_folders::DictionaryFolders,
-            downloads::DownloadsScreen,
             folders::{FolderPicker, LibraryFolders},
             gallery::Gallery,
             get_dictionaries::GetDictionaries,
@@ -696,7 +701,6 @@ pub(super) mod tests {
                 )),
                 back_p,
             ),
-            ("Downloads", Box::new(DownloadsScreen::new(&t, screen, store.clone(), waker())), back_p),
             ("GetDictionaries", Box::new(GetDictionaries::new(&t, screen, store.clone(), waker())), back_p),
             ("Settings", PageId::Reading.open(&t, screen, &env(&store)), settings_close),
             (
@@ -851,11 +855,8 @@ pub(super) mod tests {
                     }
                     targets.push(target);
                 }
-                if let Kind::Choice { options, proportional, .. } = &row.kind {
+                if let Kind::Choice { options, .. } = &row.kind {
                     let mut s = Segmented::new(options.iter().map(segment).collect(), 0);
-                    if *proportional {
-                        s = s.proportional();
-                    }
                     s.place(placed.control);
                     for (option, seg) in options.iter().zip(s.segments()) {
                         if matches!(option.face, Face::Text) && !Segmented::label_fits(t, &mut text, &option.name, seg)

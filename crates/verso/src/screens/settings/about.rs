@@ -1,17 +1,12 @@
 //! **About this Kindle** (or Kobo, Tolino: the title follows
 //! `platform::device_name()`): what the device is, and what it is using right
-//! now. Reached from Settings → General → Help.
+//! now. General → Help → About, and the About tile in quick settings.
 //!
-//! The readings are page state, taken in [`AboutPage::opened`], on Refresh
-//! and on each auto-refresh tick — never in [`sections`](Page::sections),
-//! which runs on every draw
-//! and which Settings search calls without opening the page. Storage is a
-//! `statvfs` on FUSE, so it runs on a helper thread and shows `…` until it
-//! lands.
-//!
-//! Both blocks are `Kind::Custom` rather than rows: the settings model has
-//! no read-only label/value row, and keeping the live values contiguous lets
-//! `FrameDiff` merge them into one or two refresh rects when they tick.
+//! The readings are page state, taken in [`AboutPage::opened`], by the button
+//! at the end of the title and on each repeat, never in
+//! [`sections`](Page::sections), which runs on every draw and which Settings
+//! search calls without opening the page. Storage is a `statvfs` on FUSE, so
+//! it runs on a helper thread and shows `…` until it lands.
 use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -19,34 +14,14 @@ use std::time::{Duration, Instant};
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
 use super::{Env, PageId};
-use crate::geom::Rect;
-use crate::gfx::{HAlign, TextRenderer};
+use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::platform::sysinfo::{self, CpuSample, Snapshot, Storage};
 use crate::screens::format;
 use crate::screens::{Action, EventCx};
-use crate::ui::theme::{INK2, Theme};
-use crate::ui::widget::DrawCx;
-use crate::ui::widgets::ButtonKind;
-use fluent_bundle::FluentValue;
 
-/// One key-value line. Tuned with the section label so the whole page fits
-/// a 6" portrait screen (see `every_page_fits_every_screen`).
-const LINE_MM: f32 = 4.2;
-/// The gap under a section's label, before its first line.
-const LABEL_MM: f32 = 5.0;
-/// The least space between a label and its value. Touching text reads as
-/// one word; the narrow-column test checks against this same gap.
-const GAP_MM: f32 = 2.0;
-/// The gap inside Resources between the three figures that say what is held
-/// (memory, Verso's memory, storage) and the three that say what is running
-/// (both processor figures and the load average).
-const GROUP_GAP_MM: f32 = 1.3;
-/// The line the gap sits above: the first of the running figures.
-const RESOURCE_GROUP_SPLIT: usize = 3;
-/// A row of either block: label, full value (with its percent, where it has
-/// one), plain value. A device row has no percent, so its two are the same.
-type Line = (Cow<'static, str>, String, String);
+/// A reading: its row, its name and what it says.
+type Line = (RowId, Cow<'static, str>, String);
 /// Shown where a reading is missing.
 const NONE: &str = "—";
 /// Shown while the storage thread is still going.
@@ -54,20 +29,11 @@ const WAITING: &str = "…";
 /// Between the two processor readings a percentage needs. Long enough to
 /// be a real measurement, short enough that the page is not blank for long.
 const SAMPLE_GAP: Duration = Duration::from_millis(500);
-fn note_off(l10n: L10n) -> Cow<'static, str> {
-    l10n.t("about-note-off")
-}
-fn note_3s(l10n: L10n) -> Cow<'static, str> {
-    l10n.t("about-note-3s")
-}
-fn intervals(l10n: L10n) -> [Cow<'static, str>; 2] {
-    [l10n.t("switch-off"), l10n.t("about-interval-3s")]
-}
 const INTERVAL: Duration = Duration::from_secs(3);
 
 pub(super) struct AboutPage {
     env: Env,
-    /// Everything read from the filesystem: on open, on Refresh, and the
+    /// Everything read from the filesystem: on open, by the button, and the
     /// `/proc` fields again on each tick.
     snap: Snapshot,
     /// `None` until a read is started; the thread fills it in and wakes us.
@@ -91,7 +57,7 @@ pub(super) struct AboutPage {
     /// The readings came from `VERSO_SIM_SYSINFO`. Nothing is measured or
     /// re-read then, so captures show the fixture and only the fixture.
     fixture: bool,
-    /// Auto-refresh is on. Never saved: it starts Off every open.
+    /// It keeps measuring. Never saved: it starts off every open.
     repeating: bool,
     /// When the next repeat is due.
     next: Option<Instant>,
@@ -125,7 +91,7 @@ impl AboutPage {
     }
 
     /// Takes a reading. Called when the page is actually opened, and again
-    /// by Refresh.
+    /// by the button.
     pub(super) fn opened(mut self) -> Self {
         self.refresh();
         self
@@ -159,7 +125,7 @@ impl AboutPage {
             // A wedged FUSE mount never answers, and its thread can't be
             // called back. Keep that one slot instead of starting another on
             // every tap: the readings above are re-read either way, so
-            // Refresh still does something while Storage sits at `…`.
+            // the button still does something while the storage sits at `…`.
             None if still_reading => previous,
             // A fixture shows the fixture and nothing else: without storage
             // keys the row reads `—` rather than this machine's disk.
@@ -195,8 +161,8 @@ impl AboutPage {
         self
     }
 
-    /// The window between the processor's two samples is open, so a Refresh
-    /// would restart it and the figure would never settle.
+    /// The window between the processor's two samples is open, so another
+    /// reading would restart it and the figure would never settle.
     fn measuring(&self) -> bool {
         self.arm_cpu || self.due.is_some()
     }
@@ -207,48 +173,36 @@ impl AboutPage {
         self.storage.as_ref().map(|s| *s.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
-    /// The device block: what this device is. None of it changes while the
-    /// page is open, so a tick never redraws it.
-    fn device_lines(&self, l10n: L10n) -> Vec<(Cow<'static, str>, String)> {
+    /// What this device is. None of it changes while the page is open, so a
+    /// tick never redraws it.
+    fn device_lines(&self, l10n: L10n) -> Vec<Line> {
         let version = {
             let current = self.env.store.updates().status().current;
             format!("{current} ({})", short_commit())
         };
-        let uptime = self.snap.uptime_secs.map_or(NONE.into(), |s| format_uptime(s, l10n));
+        let running = self.snap.uptime_secs.map_or(NONE.into(), |s| running_for(s, l10n));
         let address = self.snap.address.map_or_else(|| l10n.t("about-not-connected").into_owned(), |a| a.to_string());
         vec![
-            (l10n.t("about-model"), self.env.store.model_name().unwrap_or_else(|| NONE.into())),
-            (l10n.t("about-firmware"), self.snap.firmware.clone().unwrap_or_else(|| NONE.into())),
-            ("Verso".into(), version),
-            (l10n.t("about-uptime"), uptime),
-            (l10n.t("about-ip-address"), address),
+            ("model", l10n.t("about-model"), self.env.store.model_name().unwrap_or_else(|| NONE.into())),
+            ("firmware", l10n.t("about-firmware"), self.snap.firmware.clone().unwrap_or_else(|| NONE.into())),
+            ("version", "Verso".into(), version),
+            ("uptime", l10n.t("about-running-for"), running),
+            ("address", l10n.t("about-ip-address"), address),
         ]
     }
 
-    /// The resources block: what it is using now, each as (label, full
-    /// value, plain value). The full value carries a share (` · 55%`) where
-    /// one exists; the plain one is the same reading without it.
+    /// What it is using now.
     fn resource_lines(&self, l10n: L10n) -> Vec<Line> {
-        // "142 / 256 MB (est.) · 55%" is wider than the 50.8 mm column a 6"
-        // landscape screen (167 dpi) gives beside the label, so `draw_custom`
-        // shows the full value only where it fits whole, else the plain one
-        // ("142 / 256 MB (est.)"), which a test holds to that column. The
-        // label says which figure is which, as a bare pair reads as used of
-        // total; the percent is the free share. The percent wraps the
-        // translated plain text, so other languages keep their own units.
-        let both = |v: String| (v.clone(), v);
-        let memory = self.snap.memory.map_or(both(NONE.into()), |m| {
-            let (avail, total) = (m.available_kib / 1024, m.total_kib / 1024);
-            let plain = if m.estimated { "about-ram-pair-est" } else { "about-ram-pair" };
-            let args = [("avail", avail.into()), ("total", total.into())];
-            with_share(l10n, plain, &args, percent(m.available_kib, m.total_kib))
+        let memory = self.snap.memory.map_or(NONE.into(), |m| {
+            let (free, total) = (m.available_kib / 1024, m.total_kib / 1024);
+            let id = if m.estimated { "about-free-mb-est" } else { "about-free-mb" };
+            l10n.fmt(id, &[("free", free.into()), ("total", total.into())])
         });
-        let total_kib = self.snap.memory.map(|m| m.total_kib);
-        let rss = self.snap.rss_kib.map_or(both(NONE.into()), |kib| mib(kib, total_kib, l10n));
+        let rss = self.snap.rss_kib.map_or(NONE.into(), |kib| l10n.fmt("about-mib", &[("value", (kib / 1024).into())]));
         let storage = match self.storage_state() {
-            Some(Storage::Reading) => both(WAITING.into()),
+            Some(Storage::Reading) => WAITING.into(),
             Some(Storage::Ready { free, total }) => free_of_total(free, total, l10n),
-            Some(Storage::Unavailable) | None => both(NONE.into()),
+            Some(Storage::Unavailable) | None => NONE.into(),
         };
         // Both percentages share one 0-100% scale (100% = every core). The
         // two come from different clocks, so Verso is held at the system
@@ -259,12 +213,12 @@ impl AboutPage {
         let load =
             self.snap.load.map_or(NONE.into(), |loads| loads.map(|l| format::decimal(l.into(), 2, l10n)).join("  "));
         vec![
-            (l10n.t("about-ram-free-total"), memory.0, memory.1),
-            (l10n.t("about-verso-ram"), rss.0, rss.1),
-            (l10n.t("about-storage-free-total"), storage.0, storage.1),
-            (l10n.t("about-system-cpu"), system_cpu.clone(), system_cpu),
-            (l10n.t("about-verso-cpu"), verso_cpu.clone(), verso_cpu),
-            (l10n.t("about-load"), load.clone(), load),
+            ("memory", l10n.t("about-free-memory"), memory),
+            ("verso_memory", l10n.t("about-used-by-verso"), rss),
+            ("storage", l10n.t("about-free-storage"), storage),
+            ("cpu", l10n.t("about-cpu-everything"), system_cpu),
+            ("verso_cpu", l10n.t("about-cpu-verso"), verso_cpu),
+            ("load", l10n.t("about-load"), load),
         ]
     }
 
@@ -285,27 +239,6 @@ impl AboutPage {
         self.storage_shown = now;
         changed
     }
-
-    fn lines(&self, id: RowId) -> Vec<Line> {
-        self.lines_with(id, self.env.store.l10n())
-    }
-
-    fn lines_with(&self, id: RowId, l10n: L10n) -> Vec<Line> {
-        if id == "device" {
-            self.device_lines(l10n).into_iter().map(|(label, v)| (label, v.clone(), v)).collect()
-        } else {
-            self.resource_lines(l10n)
-        }
-    }
-
-    fn block_height(&self, id: RowId, t: &Theme) -> i32 {
-        t.mm(LABEL_MM) + self.lines(id).len() as i32 * t.mm(LINE_MM) + self.group_gap(id, t)
-    }
-
-    /// The gap Resources has and Device does not.
-    fn group_gap(&self, id: RowId, t: &Theme) -> i32 {
-        if id == "resources" { t.mm(GROUP_GAP_MM) } else { 0 }
-    }
 }
 
 /// The build's commit, short, beside the version — so a problem report names
@@ -315,82 +248,31 @@ fn short_commit() -> &'static str {
     if commit.len() > 7 { &commit[..7] } else { commit }
 }
 
-/// KiB as whole MB: these are status figures, not measurements.
-fn mib(kib: u64, total_kib: Option<u64>, l10n: L10n) -> (String, String) {
-    let share = total_kib.and_then(|total| percent(kib, total));
-    with_share(l10n, "about-mib", &[("value", (kib / 1024).into())], share)
-}
-
-/// A reading as (full, plain): `plain_id` formatted with `args` (so it stays
-/// in the reader's language), and that text wrapped with the percent.
-/// With no percent the two are the same text.
-fn with_share<'a>(
-    l10n: L10n,
-    plain_id: &str,
-    args: &[(&'a str, FluentValue<'a>)],
-    percent: Option<u64>,
-) -> (String, String) {
-    let plain = l10n.fmt(plain_id, args);
-    let Some(p) = percent else { return (plain.clone(), plain) };
-    (l10n.fmt("about-with-share", &[("value", plain.clone().into()), ("percent", p.into())]), plain)
-}
-
-/// Which value a line draws, and how wide: (`true` for the full one, its
-/// width). The full value (with its percent) is drawn only if it fits whole
-/// beside the label at the label's real width; otherwise the plain one, whose
-/// label is held to half the line so it cannot crowd the reading out, and
-/// which is elided if still too wide.
-fn place(line_w: i32, label_w: i32, gap: i32, full_w: i32, plain_w: i32) -> (bool, i32) {
-    if full_w <= line_w - label_w - gap {
-        return (true, full_w);
+/// Uptime to the minute ("47 minutes", "4 hours 12 minutes", "1 day 17
+/// hours"). Never seconds, so it doesn't change between ticks and costs no
+/// refresh.
+fn running_for(secs: u64, l10n: L10n) -> String {
+    let (minutes, hours, days) = (secs / 60 % 60, secs / 3600 % 24, secs / 86_400);
+    if secs < 60 {
+        return l10n.t("about-running-under-minute").into_owned();
     }
-    (false, plain_w.min((line_w - label_w.min(line_w / 2) - gap).max(0)))
+    let part = |id, count: u64| (count > 0).then(|| l10n.count(id, count as usize));
+    let days_part = part("about-running-days", days);
+    // A day on, the minutes say too little.
+    let minutes_part = part("about-running-minutes", minutes).filter(|_| days == 0);
+    let parts = [days_part, part("about-running-hours", hours), minutes_part];
+    parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
 }
 
-/// `part` as a whole percent of `total`, rounded to nearest, but never 0
-/// unless `part` is 0 and never 100 unless `part` reaches `total` (a part
-/// above it is held to 100, as two readings taken a moment apart can
-/// disagree). `None` for a total of 0, so the caller shows no percent.
-fn percent(part: u64, total: u64) -> Option<u64> {
-    if total == 0 {
-        return None;
-    }
-    if part == 0 || part >= total {
-        return Some(if part == 0 { 0 } else { 100 });
-    }
-    Some(((u128::from(part) * 100 + u128::from(total) / 2) / u128::from(total)).clamp(1, 99) as u64)
-}
-
-/// Uptime to the minute (`<1m`, `47m`, `4h 12m`, `2d 4h`). Never shows
-/// seconds, so the Device section does not change between ticks and costs no
-/// refresh traffic.
-fn format_uptime(secs: u64, l10n: L10n) -> String {
-    let (minutes, hours, days) = (secs / 60, secs / 3600, secs / 86_400);
-    if minutes == 0 {
-        l10n.t("about-uptime-under-min").into_owned()
-    } else if hours == 0 {
-        l10n.fmt("about-uptime-min", &[("minutes", minutes.into())])
-    } else if days == 0 {
-        l10n.fmt("about-uptime-hours-min", &[("hours", hours.into()), ("minutes", (minutes % 60).into())])
-    } else {
-        l10n.fmt("about-uptime-days-hours", &[("days", days.into()), ("hours", (hours % 24).into())])
-    }
-}
-
-/// Free and total storage sharing one unit, for the same width reason as
-/// the memory line: "1.2 / 3.2 GB".
-fn free_of_total(free: u64, total: u64, l10n: L10n) -> (String, String) {
+/// Free and total storage sharing one unit: "1.8 of 3.2 GB".
+fn free_of_total(free: u64, total: u64, l10n: L10n) -> String {
     const GB: u64 = 1 << 30;
-    let share = percent(free, total);
-    if total >= GB {
-        let free_gb = format::decimal(free as f64 / GB as f64, 1, l10n);
-        let total_gb = format::decimal(total as f64 / GB as f64, 1, l10n);
-        let args = [("free", free_gb.into()), ("total", total_gb.into())];
-        with_share(l10n, "about-storage-gb", &args, share)
-    } else {
-        let args = [("free", (free / (1 << 20)).into()), ("total", (total / (1 << 20)).into())];
-        with_share(l10n, "about-storage-mb", &args, share)
+    if total < GB {
+        return l10n
+            .fmt("about-free-mb", &[("free", (free / (1 << 20)).into()), ("total", (total / (1 << 20)).into())]);
     }
+    let gb = |bytes: u64| format::decimal(bytes as f64 / GB as f64, 1, l10n);
+    l10n.fmt("about-free-gb", &[("free", gb(free).into()), ("total", gb(total).into())])
 }
 
 impl Page for AboutPage {
@@ -400,88 +282,42 @@ impl Page for AboutPage {
 
     fn sections(&self) -> Vec<Section> {
         let l10n = self.env.store.l10n();
+        let facts = |lines: Vec<Line>| lines.into_iter().map(|(id, name, value)| Row::fact(id, name, value)).collect();
         vec![
+            Section::new(facts(self.device_lines(l10n))),
+            Section::labelled(l10n.t("about-memory-and-storage"), facts(self.resource_lines(l10n))),
             Section::new(vec![
-                Row::custom("device", l10n.t("about-device")).keywords(l10n.keywords("about-kw-device")),
-            ]),
-            Section::new(vec![
-                Row::custom("resources", l10n.t("about-resources")).keywords(l10n.keywords("about-kw-resources")),
-            ]),
-            Section::new(vec![
-                // The Off note is deliberately not None: `place_row` only
-                // reserves room for a note when there is one, so without it
-                // switching to 3s would shift the Refresh button down.
-                Row::choice(
-                    "interval",
-                    l10n.t("about-auto-refresh"),
-                    intervals(l10n),
-                    Some(usize::from(self.repeating)),
-                )
-                .keywords(l10n.keywords("about-kw-interval"))
-                .note(if self.repeating { note_3s(l10n) } else { note_off(l10n) })
-                .variants([note_off(l10n), note_3s(l10n)]),
-                Row::button("refresh", l10n.t("about-refresh"), ButtonKind::Secondary)
-                    .search(l10n.t("about-refresh-search"))
-                    .keywords(l10n.keywords("about-kw-refresh")),
+                Row::switch("repeat", l10n.t("about-keep-measuring"), self.repeating)
+                    .note(l10n.t("about-keep-measuring-note"))
+                    .keywords(l10n.keywords("about-kw-interval"))
+                    .here(),
             ]),
         ]
     }
 
-    fn custom_height(&self, id: RowId, _w: i32, t: &Theme, _text: &mut TextRenderer) -> i32 {
-        self.block_height(id, t)
+    fn page_button(&self) -> Option<Icon> {
+        Some(Icon::Sync)
     }
 
-    fn draw_custom(&mut self, id: RowId, rect: Rect, cx: &mut DrawCx) {
-        let t = cx.theme;
-        let (label_h, line_h) = (t.mm(LABEL_MM), t.mm(LINE_MM));
-        let heading = if id == "device" { cx.l10n.t("about-device") } else { cx.l10n.t("about-resources") };
-        cx.section_label(&heading, Rect::new(rect.x, rect.y, rect.w, label_h));
-        let value_style = t.body.gray(INK2);
-        let gap = self.group_gap(id, t);
-        let lines = self.lines_with(id, cx.l10n);
-        for (i, (label, full, plain)) in lines.into_iter().enumerate() {
-            let shift = if i >= RESOURCE_GROUP_SPLIT { gap } else { 0 };
-            let line = Rect::new(rect.x, rect.y + label_h + i as i32 * line_h + shift, rect.w, line_h);
-            // The label takes what it measures and the value gets the rest.
-            // Sharing one full-width rect would elide a long reading at the
-            // full width and draw it over the label's glyphs instead of
-            // stopping short of them. These labels are short fixed strings,
-            // so the value is given the remainder rather than a flat half:
-            // on a 50.8 mm column that is the difference between
-            // "67 / 248 MB (est.)" and losing the suffix that matters most.
-            // The label is still capped at half, so it can never crowd the
-            // reading out entirely.
-            // Which value shows can change with a reading's width (100 to 99
-            // MB), but the row repaints on a changed value anyway.
-            let mut width = |text: &str, style| cx.text.width(text, style).ceil() as i32;
-            let (label_w, full_w, plain_w) =
-                (width(&label, t.body), width(&full, value_style), width(&plain, value_style));
-            let (use_full, value_w) = place(line.w, label_w, t.mm(GAP_MM), full_w, plain_w);
-            let value = if use_full { &full } else { &plain };
-            cx.line(value, value_style, Rect::new(line.x + line.w - value_w, line.y, value_w, line.h), HAlign::Right);
-            let label_room = (line.w - value_w - t.mm(GAP_MM)).max(0);
-            cx.line(&label, t.body, Rect::new(line.x, line.y, label_room, line.h), HAlign::Left);
+    /// Only the processor's measuring window blocks it, where restarting it
+    /// would leave the figure never settling. A storage read does not:
+    /// `refresh` keeps a hung thread rather than adding one, so everything
+    /// else is still re-read while the storage row sits at `…`.
+    fn on_page_button(&mut self, _cx: &mut EventCx) {
+        if !self.measuring() {
+            self.refresh();
         }
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, _cx: &mut EventCx) -> Action {
-        match (id, event) {
-            // Only the processor's measuring window blocks a tap, where
-            // restarting it would leave the figure never settling. A storage
-            // read does not: `refresh` keeps a hung thread rather than adding
-            // one, so Refresh still re-reads everything else while the
-            // Storage row sits at `…`.
-            ("refresh", RowEvent::Tap) if !self.measuring() => self.refresh(),
-            ("interval", RowEvent::Choose(i)) => {
-                self.repeating = i == 1;
-                self.next = self.repeating.then(|| Instant::now() + INTERVAL);
-                // Measure at once rather than show nothing for an interval.
-                // Switching off leaves any open window alone: on_tick clears
-                // the baseline itself, and clearing it here would strand a
-                // one-shot with nothing to compare against.
-                self.arm_cpu |= self.repeating && !self.fixture;
-            }
-            _ => {}
+        if let ("repeat", RowEvent::Switch(on)) = (id, event) {
+            self.repeating = on;
+            self.next = on.then(|| Instant::now() + INTERVAL);
+            // Measure at once rather than show nothing for an interval.
+            // Switching off leaves any open window alone: on_tick clears
+            // the baseline itself, and clearing it here would strand a
+            // one-shot with nothing to compare against.
+            self.arm_cpu |= on && !self.fixture;
         }
         Action::None
     }
@@ -506,7 +342,7 @@ impl Page for AboutPage {
             return;
         }
         // Self-healing: a refused exit runs on_quit, which defaults to
-        // on_sleep and clears the schedule, leaving "3s" selected with
+        // on_sleep and clears the schedule, leaving the switch on with
         // nothing due. Put it back rather than wait for a re-toggle.
         if self.repeating && self.next.is_none() {
             self.next = Some(Instant::now() + INTERVAL);
@@ -606,6 +442,7 @@ mod tests {
     use super::super::screen::SettingsPage;
     use super::super::screen::tests::{draw, tap, with_cx};
     use super::*;
+    use crate::geom::Rect;
     use crate::screens::EventCx;
     use crate::store::Store;
     use crate::ui::theme::Theme;
@@ -635,22 +472,15 @@ mod tests {
         (t, screen, page)
     }
 
-    /// Picks Auto-refresh's option `i` (0 = Off, 1 = 3s) the way a reader
-    /// does: a tap on that segment, through the real row event.
-    fn pick_interval(page: &mut SettingsPage<AboutPage>, t: &Theme, screen: Rect, i: usize) {
-        let segment = page.control("interval").columns(intervals(L10n::default()).len(), 0)[i];
-        tap(page, t, screen, segment);
+    /// Taps "Keep measuring".
+    fn switch_repeat(page: &mut SettingsPage<AboutPage>, t: &Theme, screen: Rect) {
+        let row = page.control("repeat");
+        tap(page, t, screen, row);
         draw(page, t, screen);
     }
 
-    /// The note under Auto-refresh, as the page offers it now.
-    fn interval_note(page: &SettingsPage<AboutPage>) -> Option<String> {
-        let sections = page.page.sections();
-        sections.iter().flat_map(|s| &s.rows).find(|r| r.id == "interval").and_then(|r| r.note.clone())
-    }
-
-    /// Runs the one-shot measuring window a pick opens through to its end,
-    /// so what is left behind is only what the chosen interval asks for.
+    /// Runs the one-shot measuring window the switch opens through to its end,
+    /// so what is left behind is only what the switch asks for.
     fn finish_measuring(page: &mut SettingsPage<AboutPage>, t: &Theme, screen: Rect) {
         page.page.after_present();
         page.page.due = Some(Instant::now());
@@ -660,177 +490,40 @@ mod tests {
         });
     }
 
-    /// `Kind::Custom` draws its own two columns, so `fit_errors` cannot see
-    /// inside the block: it only checks the row's own rectangle. This is the
-    /// check it can't do — that the label and the value never touch on the
-    /// narrowest column any device offers (50.8 mm, the 6" 167 dpi landscape
-    /// where Settings splits in two).
     #[test]
-    fn uptime_reads_to_the_minute_so_ticks_leave_the_device_section_alone() {
+    fn uptime_reads_to_the_minute_so_ticks_leave_it_alone() {
         let l10n = L10n::english();
         for (secs, text) in [
-            (0, "<1m"),
-            (59, "<1m"),
-            (60, "1m"),
-            (47 * 60, "47m"),
-            (4 * 3600 + 12 * 60, "4h 12m"),
-            (2 * 86_400 + 4 * 3600, "2d 4h"),
-            (86_400, "1d 0h"),
+            (0, "Less than a minute"),
+            (60, "1 minute"),
+            (47 * 60 + 59, "47 minutes"),
+            (4 * 3600 + 12 * 60, "4 hours 12 minutes"),
+            (3600, "1 hour"),
+            (86_400 + 17 * 3600 + 60, "1 day 17 hours"),
+            (2 * 86_400, "2 days"),
         ] {
-            assert_eq!(format_uptime(secs, l10n), text, "{secs}");
+            assert_eq!(running_for(secs, l10n), text, "{secs}");
         }
     }
 
+    /// The (est.) marker stays on the value, and a storage pair shares the
+    /// unit its total calls for.
     #[test]
-    fn a_label_and_its_value_never_touch_on_the_narrowest_column() {
+    fn readings_say_what_is_free() {
         let dir = tempfile::tempdir().unwrap();
+        let l10n = L10n::english();
         let page = AboutPage::new(env(&dir)).with_longest_readings();
-        let t = Theme::for_dpi(167);
-        let mut text = crate::gfx::TextRenderer::new();
-        let column = t.mm(50.8);
-        // The gap draw_custom leaves, so a pass here means nothing is elided.
-        let gap = t.mm(GAP_MM);
-        let width = |text: &mut crate::gfx::TextRenderer, v: &str| text.width(v, t.body.gray(INK2)).ceil() as i32;
-        for id in ["device", "resources"] {
-            for (i, (label, full, plain)) in page.lines(id).into_iter().enumerate() {
-                let label_w = text.width(&label, t.body).ceil() as i32;
-                let plain_w = width(&mut text, &plain);
-                assert!(
-                    label_w + gap + plain_w <= column,
-                    "{id}: {label:?} ({label_w}px) + {plain:?} ({plain_w}px) needs more than {column}px"
-                );
-                // Verso RAM (row 1) is short enough to always show its percent.
-                if id == "resources" && i == 1 {
-                    assert!(label_w + gap + width(&mut text, &full) <= column, "{full:?} should fit");
-                }
-            }
-        }
-    }
-
-    /// On a 600 px, 167 dpi portrait screen less its margins (the other
-    /// portrait screens are about the same width in mm) every full value of
-    /// the longest readings, percent included, fits beside its label.
-    #[test]
-    fn the_longest_readings_with_their_percent_fit_a_600px_portrait_column() {
-        let dir = tempfile::tempdir().unwrap();
-        let page = AboutPage::new(env(&dir)).with_longest_readings();
-        let t = Theme::for_dpi(167);
-        let mut text = crate::gfx::TextRenderer::new();
-        let column = 600 - 2 * t.margin;
-        for (label, full, _) in page.lines("resources") {
-            let need = text.width(&label, t.body).ceil() as i32
-                + t.mm(GAP_MM)
-                + text.width(&full, t.body.gray(INK2)).ceil() as i32;
-            assert!(need <= column, "{label:?} + {full:?} needs {need}px of {column}px");
-        }
-    }
-
-    /// What `draw_custom` puts on the narrow column: the Storage row is
-    /// drawn as its plain value (as `place` chose), not the full one elided.
-    #[test]
-    fn the_narrow_column_draws_the_plain_value_where_the_full_one_does_not_fit() {
-        use crate::gfx::{Canvas, IconRenderer};
-        let dir = tempfile::tempdir().unwrap();
-        let mut page = AboutPage::new(env(&dir)).with_longest_readings();
-        let (t, mut text, mut icons) = (Theme::for_dpi(167), crate::gfx::TextRenderer::new(), IconRenderer::default());
-        let (column, row, mut hints) = (t.mm(50.8), 2, vec![]);
-        let storage = page.lines("resources").remove(row);
-        let rect = Rect::new(0, 0, column, t.mm(LABEL_MM) + 6 * t.mm(LINE_MM) + t.mm(GROUP_GAP_MM));
-        let (mut drawn, mut expected) =
-            (Canvas::new(column as u32, rect.h as u32), Canvas::new(column as u32, rect.h as u32));
-        let mut cx = DrawCx::english(&mut drawn, &mut text, &mut icons, &t, &mut hints);
-        page.draw_custom("resources", rect, &mut cx);
-        let style = t.body.gray(INK2);
-        let plain_w = text.width(&storage.2, style).ceil() as i32;
-        let line = Rect::new(column - plain_w, t.mm(LABEL_MM) + row as i32 * t.mm(LINE_MM), plain_w, t.mm(LINE_MM));
-        let mut cx = DrawCx::english(&mut expected, &mut text, &mut icons, &t, &mut hints);
-        cx.line(&storage.2, style, line, HAlign::Right);
-        let pixels = |c: &Canvas| {
-            (line.y..line.bottom())
-                .flat_map(|y| (line.x..line.right()).map(move |x| (x, y)))
-                .map(|(x, y)| c.gray_data()[(y * column + x) as usize])
-                .collect::<Vec<_>>()
-        };
-        assert!(pixels(&drawn) == pixels(&expected), "{:?} should be drawn plain", storage.2);
-    }
-
-    /// The full value shows only if it fits beside the label at the label's
-    /// real width; else the plain one, elided to the room the half-line
-    /// label cap leaves. Line 100, gap 2.
-    #[test]
-    fn place_shows_the_full_value_only_when_it_fits_beside_the_whole_label() {
-        for (label_w, full_w, plain_w, want) in [
-            (30, 68, 40, (true, 68)),
-            (30, 69, 40, (false, 40)),
-            // A label past half the line: 40 would fit the 48 px left after
-            // the half-line cap, but not the 28 px the real label leaves.
-            (70, 40, 30, (false, 30)),
-            (70, 40, 60, (false, 48)),
-        ] {
-            assert_eq!(place(100, label_w, 2, full_w, plain_w), want, "{label_w}, {full_w}, {plain_w}");
-        }
-    }
-
-    /// The held rows name their pair's order in the label, since a bare
-    /// "free / total" reads as used of total; the (est.) marker stays on the
-    /// value, and a storage pair shares the unit its total calls for.
-    #[test]
-    fn the_held_rows_say_which_figure_is_free() {
-        let dir = tempfile::tempdir().unwrap();
-        let page = AboutPage::new(env(&dir)).with_longest_readings();
-        let lines = page.lines("resources");
-        let held: Vec<_> = lines.iter().take(RESOURCE_GROUP_SPLIT).map(|(l, v, _)| (l.as_ref(), v.as_str())).collect();
+        let lines = page.resource_lines(l10n);
+        let held: Vec<_> = lines.iter().take(3).map(|(_, name, v)| (name.as_ref(), v.as_str())).collect();
         assert_eq!(
             held,
             [
-                ("RAM free / total", "511 / 512 MB (est.) · 99%"),
-                ("Verso RAM used", "1024 MB · 100%"),
-                ("Storage free / total", "31.7 / 32.0 GB · 99%"),
+                ("Free memory", "511 of 512 MB (est.)"),
+                ("Used by Verso", "1024 MB"),
+                ("Free storage", "31.7 of 32.0 GB"),
             ]
         );
-        let l10n = L10n::default();
-        let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
-        assert_eq!(free_of_total(512 << 20, 900 << 20, l10n), pair("512 / 900 MB · 57%", "512 / 900 MB"), "MB card");
-        assert_eq!(mib(46_080, Some(524_288), l10n), pair("45 MB · 9%", "45 MB"), "Verso's share of all memory");
-        assert_eq!(mib(46_080, None, l10n), pair("45 MB", "45 MB"), "memory unknown: MB only");
-    }
-
-    /// The memory pair carries the free share, estimated or not.
-    #[test]
-    fn the_ram_row_shows_the_free_share() {
-        use crate::platform::sysinfo::Memory;
-        let dir = tempfile::tempdir().unwrap();
-        let mut page = AboutPage::new(env(&dir));
-        let ram = |page: &AboutPage| page.lines("resources")[0].1.clone();
-        for (memory, text) in [
-            (Memory { total_kib: 262_144, available_kib: 145_408, estimated: false }, "142 / 256 MB · 55%"),
-            (Memory { total_kib: 262_144, available_kib: 145_408, estimated: true }, "142 / 256 MB (est.) · 55%"),
-        ] {
-            page.snap.memory = Some(memory);
-            assert_eq!(ram(&page), text);
-        }
-    }
-
-    /// Rounds to nearest, but never shows 0 or 100 unless the part is 0 or
-    /// reaches the total, holds a part above the total to 100, and has no
-    /// answer for a total of 0.
-    #[test]
-    fn percent_rounds_to_nearest_clamps_and_needs_a_total() {
-        for (part, total, want) in [
-            (0, 8, Some(0)),
-            (1, 8, Some(13)),
-            (1, 3, Some(33)),
-            (2, 3, Some(67)),
-            (7, 8, Some(88)),
-            (511, 512, Some(99)),
-            (1, 1000, Some(1)),
-            (8, 8, Some(100)),
-            (9, 8, Some(100)),
-            (u64::MAX, 1, Some(100)),
-            (1, 0, None),
-        ] {
-            assert_eq!(percent(part, total), want, "{part} of {total}");
-        }
+        assert_eq!(free_of_total(512 << 20, 900 << 20, l10n), "512 of 900 MB");
     }
 
     /// Settings search builds every page and calls `sections()` on the UI
@@ -845,7 +538,7 @@ mod tests {
         // It still produces rows for the index.
         assert_eq!(page.sections().len(), 3);
         // And with nothing read, every reading shows as missing rather than wrong.
-        let values: Vec<_> = page.lines("resources").into_iter().map(|(_, v, _)| v).collect();
+        let values: Vec<_> = page.resource_lines(L10n::default()).into_iter().map(|(_, _, v)| v).collect();
         assert!(values.iter().all(|v| v == NONE || v == WAITING), "{values:?}");
     }
 
@@ -922,10 +615,10 @@ mod tests {
         assert_eq!(page.deadline(), page.due, "the wait is a deadline, not a spin");
     }
 
-    /// Auto-refresh starts Off on every open and is never saved: a page
+    /// It starts off on every open and is never saved: a page
     /// left ticking would quietly cost battery on the next launch.
     #[test]
-    fn auto_refresh_starts_off_and_is_never_persisted() {
+    fn measuring_starts_off_and_is_never_persisted() {
         let dir = tempfile::tempdir().unwrap();
         let page = AboutPage::new(env(&dir)).with_root(fixture_root(&dir)).opened();
         assert!(!page.repeating);
@@ -935,43 +628,27 @@ mod tests {
         assert!(!again.repeating);
     }
 
-    /// Switching to 3s schedules the repeat; switching back cancels it, so
-    /// the screen stops asking to be woken. Through the tap on the segments,
-    /// because the scheduling is what that row event does.
+    /// The switch schedules the repeat, and cancels it, so the screen stops
+    /// asking to be woken. Through a tap, because the scheduling is what that
+    /// row event does.
     #[test]
-    fn switching_the_interval_schedules_and_cancels_the_repeat() {
+    fn the_switch_schedules_and_cancels_the_repeat() {
         let dir = tempfile::tempdir().unwrap();
         let (t, screen, mut page) = page_on_screen(&dir);
         assert!(!page.page.repeating && page.page.next.is_none(), "Off to begin with");
 
-        pick_interval(&mut page, &t, screen, 1);
+        switch_repeat(&mut page, &t, screen);
         assert!(page.page.repeating);
         assert!(page.page.deadline().is_some(), "a repeating page asks to be woken");
-        // 3s measures at once rather than show nothing for an interval; once
+        // It measures at once rather than show nothing for an interval; once
         // that window closes the repeat alone is left.
         assert!(page.page.arm_cpu, "a reading is asked for at once");
         finish_measuring(&mut page, &t, screen);
         assert!(!page.page.busy(), "the repeat must not hold a scripted capture open");
 
-        pick_interval(&mut page, &t, screen, 0);
+        switch_repeat(&mut page, &t, screen);
         assert!(!page.page.repeating);
         assert_eq!(page.page.deadline(), None, "Off asks for nothing");
-    }
-
-    /// The note under Auto-refresh says what the chosen option does, so the
-    /// warning that 3s readings include the cost of taking them reaches the
-    /// reader.
-    #[test]
-    fn the_auto_refresh_note_follows_the_chosen_interval() {
-        let dir = tempfile::tempdir().unwrap();
-        let (t, screen, mut page) = page_on_screen(&dir);
-        let off = interval_note(&page);
-        assert_eq!(off.as_deref(), Some(&*note_off(L10n::default())));
-
-        pick_interval(&mut page, &t, screen, 1);
-        let on = interval_note(&page);
-        assert_ne!(on, off, "a note that never changes never warns");
-        assert_eq!(on.as_deref(), Some(&*note_3s(L10n::default())));
     }
 
     /// Sleep and overlays stop the repeat too; waking schedules it again
@@ -980,7 +657,7 @@ mod tests {
     fn the_repeat_pauses_while_asleep_or_covered() {
         let dir = tempfile::tempdir().unwrap();
         let (t, screen, mut page) = page_on_screen(&dir);
-        pick_interval(&mut page, &t, screen, 1);
+        switch_repeat(&mut page, &t, screen);
 
         page.page.on_sleep();
         assert_eq!(page.page.next, None, "a sleeping page is not woken to re-read");
@@ -992,7 +669,7 @@ mod tests {
         page.page.set_covered(false);
         assert!(page.page.next.is_some(), "and resumes when it shows again");
 
-        pick_interval(&mut page, &t, screen, 0);
+        switch_repeat(&mut page, &t, screen);
         page.page.set_covered(true);
         page.page.set_covered(false);
         assert_eq!(page.page.next, None, "an Off page never starts ticking by itself");
@@ -1075,10 +752,10 @@ mod tests {
     fn missing_readings_show_as_dashes() {
         let dir = tempfile::tempdir().unwrap();
         let page = AboutPage::new(super::super::screen::tests::env(&Store::at(dir.path().join("data"))));
-        let device: Vec<_> = page.device_lines(L10n::default()).into_iter().collect();
-        assert_eq!(device[0], ("Model".into(), NONE.to_owned()), "no model name plumbed in");
-        assert_eq!(device[1], ("Firmware".into(), NONE.to_owned()));
-        assert_eq!(device[3], ("Uptime".into(), NONE.to_owned()));
-        assert!(device[2].1.contains(env!("CARGO_PKG_VERSION")), "the version always reads: {:?}", device[2].1);
+        let device = page.device_lines(L10n::default());
+        for i in [0, 1, 3] {
+            assert_eq!(device[i].2, NONE, "{}", device[i].1);
+        }
+        assert!(device[2].2.contains(env!("CARGO_PKG_VERSION")), "the version always reads: {:?}", device[2].2);
     }
 }

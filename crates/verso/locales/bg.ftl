@@ -699,17 +699,13 @@ settings-title = Настройки
 settings-search-placeholder = Търсене в настройките
 settings-no-match = Няма съвпадащи настройки
 settings-save-failed = Не може да се запази: { $what }
-settings-summary-about = Модел, памет, хранилище и процесор
 settings-page-about = Информация за { $device }
 settings-page-reading = Четене
 settings-page-library = Библиотека
 settings-page-lookup = Речници и превод
-settings-page-updates = Актуализации и изтегляния
 settings-page-help = Помощ
 settings-page-advanced = Разширени
 settings-page-dark-mode = Тъмен режим
-settings-page-sleep-screen = Заспиване
-settings-page-sleep-options = Изображения
 settings-page-sleep-picture = Изображение за заспиване
 settings-page-language = Език
 settings-page-translate = Превод
@@ -722,15 +718,12 @@ settings-page-page-layout = Оформление
 settings-page-text-files = Текстови файлове
 settings-page-interface-font = Шрифт на интерфейса
 settings-page-sync-server = Сървър
-settings-page-sync-options = Опции за синхр.
 settings-page-catalogs = Каталози
 settings-page-catalog-one = Каталог
 settings-page-catalog-folder = Запазване на книги в
 settings-page-catalog-preset = Предварителна настройка на каталога
 settings-short-lookup = Речници
 settings-short-updates = Актуализации
-settings-short-about = Информация
-settings-short-sync-options = Опции за синхр.
 settings-kw-display = екран, дисплей, ориентация
 settings-kw-library = книги, местоположение, папки, добавяне на папка
 settings-kw-lookup = справка, дефиниции, речници, превод
@@ -738,8 +731,6 @@ settings-kw-wifi = безжична, мрежа, пренос, Wi-Fi и прен
 settings-kw-updates = версия, надграждане, актуализации
 settings-kw-help = поддръжка, грешка, отчет
 settings-kw-dark-mode = нощ, инверсия, тъмен
-settings-kw-sleep-screen = скрийнсейвър, тапет, корица, заспиване
-settings-kw-sleep-options = скрийнсейвър, тапет, ред, побиране, фон, изображения, разбъркване, избрани
 settings-kw-sleep-picture = скрийнсейвър, тапет, картина, снимка, изображение, избрано, фиксирано, единично
 settings-kw-language = език, английски, руски, български, интерфейс
 settings-kw-translate = deepl, google, превод
@@ -756,7 +747,6 @@ settings-kw-text-files = txt, обикновен текст, readme
 settings-kw-interface-font = гарнитура, потребителски интерфейс, менюта, inter, външен вид, език
 settings-kw-sync-server = синхронизиране, bookorbit, koreader, crosspoint, kosync, адрес, вход, парола, подробности, заглавие, метаданни
 settings-kw-server-settings = синхронизиране, bookorbit, koreader, crosspoint, сървър, kosync, позиция
-settings-kw-sync-options = синхронизиране, отваряне, събуждане, интервал, wi-fi, батерия, съвпадение
 settings-kw-refresh = остатъчни следи, мигане, опресняване, e-ink, пълно опресняване, пълно опресняване на страниците на книгата, пълно опресняване на менюта и библиотека
 settings-kw-catalogs = opds, calibre, изтегляне на книги
 settings-kw-catalog-one = opds каталог
@@ -792,7 +782,6 @@ settings-what-page-numbers = номера на страници
 settings-what-page-refresh = опресняване на страниците
 settings-what-screen-refresh = опресняване на менюто
 settings-what-progress-bars = ленти за напредък
-settings-what-progress-sync = синхронизиране на напредъка
 settings-what-provider = доставчик на превод
 settings-what-rtl-turns = обръщане на страници отдясно наляво
 settings-what-series-numbers = номера на серии
@@ -816,36 +805,11 @@ settings-what-update-checks = проверки за актуализации
 
 ## Settings: About
 
-about-note-off = Показанията се вземат при отваряне на страницата.
-about-note-3s = Прочита се отново на всеки 3 секунди. Показанията включват цената на това.
-about-interval-3s = 3 с
 about-model = Модел
 about-firmware = Фърмуер
-about-uptime = Време на работа
-about-ram-pair = { $avail } / { $total } МБ
-about-ram-pair-est = { $avail } / { $total } МБ (прибл.)
-about-ram-free-total = RAM свободна / общо
-about-verso-ram = RAM, използвана от Verso
-about-storage-free-total = Хранилище свободно / общо
-about-system-cpu = Процесор на системата
-about-verso-cpu = Процесор на Verso
 about-load = Натоварване
 about-mib = { $value } МБ
-about-uptime-under-min = <1 мин
-about-uptime-min = { $minutes } мин
-about-uptime-hours-min = { $hours } ч { $minutes } мин
-about-uptime-days-hours = { $days } д { $hours } ч
-about-storage-gb = { $free } / { $total } ГБ
-about-storage-mb = { $free } / { $total } МБ
-about-device = Устройство
-about-resources = Ресурси
-about-auto-refresh = Автоматично опресняване
-about-refresh = Опресняване
-about-refresh-search = Опресняване на системната информация
-about-kw-device = модел, фърмуер, версия, време на работа
-about-kw-resources = памет, ram, хранилище, процесор, натоварване
 about-kw-interval = на живо, интервал, такт
-about-kw-refresh = актуализиране, повторно четене
 
 ## Settings: Advanced
 
@@ -923,14 +887,10 @@ drawer-shown = Показани
 drawer-more-tiles = Още плочки
 drawer-always-last = Винаги последна
 drawer-full = До 12 плочки. Първо изключете една.
-help-create-report = Създаване на отчет за проблем
 help-creating-report = Създава се отчет…
 help-open-guide = Ръководство за потребителя
-help-open-guide-note = Наръчникът на Verso за тази версия: инсталиране, четене, библиотеката, речници и настройки. Той е на английски.
 help-kw-guide = наръчник, ръководство, инструкции
 help-run-setup = Повторно стартиране на първоначалната настройка
-help-run-setup-note = Отново страниците за първоначална настройка: папки на библиотеката, обръщане на страници, вашата страница и KOReader.
-help-create-report-note = Текстов файл с версията, настройките и последния дневник за доклад за грешка. Имената на книгите са изключени.
 help-kw-setup = първоначално, добре дошли
 help-kw-report = грешка, дневник, обратна връзка, поддръжка
 # The user guide's title in the reader. The guide is in English, so this one is never translated.
@@ -1103,50 +1063,19 @@ text-sample-2 = Тя сгъна писмото два пъти, пъхна го 
 
 sleep-show-book-cover = Корица на книгата
 sleep-show-pictures = Изображения
-sleep-show-cover-while-reading = Корица при четене
-sleep-order-shuffle = Разбъркано
 sleep-order-in-order = По ред
-sleep-order-selected = Избрано
 sleep-fit-fill = Запълване
-sleep-fit-fit = Побиране
-sleep-bg-transparent = Прозрачен
 sleep-bg-white = Бял
 sleep-bg-black = Черен
-sleep-cover-note = Корицата на книгата, която четете или сте чели последно. За собствени изображения изберете Изображения.
-sleep-summary-cover-fill = запълнена корица
-sleep-summary-cover-on-white = бял фон зад нея
-sleep-folder-note = Сложете PNG или JPEG изображения в verso/sleep през USB или с Wi-Fi пренос → Файлове → Изображения за заспиване.
 sleep-subfolders-note = Изображенията в подпапки на verso/sleep не се използват.
 sleep-show = Показване
 sleep-show-search = Екранът за заспиване показва
-sleep-cover-fill = Запълване на екрана с корицата
 sleep-cover-fill-search = Корицата при заспиване запълва екрана
-sleep-cover-background = Фон на корицата
 sleep-cover-background-search = Фон на корицата при заспиване
-sleep-order = Ред
 sleep-order-search = Ред на изображенията за заспиване
 sleep-picture = Изображение
-sleep-none = Няма
-# $folder is sleep-folder-note.
-sleep-picture-empty = Още няма готови изображения. { $folder }
-sleep-fit = Побиране
 sleep-fit-search = Побиране на изображението за заспиване
-sleep-background = Фон
 sleep-background-search = Фон на изображението за заспиване
-sleep-background-note = Прозира през прозрачните части на изображенията и лентите при Побиране. „Прозрачен“ показва екрана, който сте напуснали.
-# $folder is sleep-folder-note.
-sleep-pictures-note =
-    { $ready ->
-        [0] Няма готови изображения: вместо това се показва корицата на книгата
-        [one] { $ready } изображение е готово
-       *[other] { $ready } изображения са готови
-    }. { $folder }
-sleep-pictures-note-skipped =
-    { $ready ->
-        [0] Няма готови изображения: вместо това се показва корицата на книгата
-        [one] { $ready } изображение е готово
-       *[other] { $ready } изображения са готови
-    }, пропуснати: { $skipped }. { $folder }
 sleep-kw-show = скрийнсейвър, тапет, корица, изображения
 sleep-kw-cover-fill = скрийнсейвър, изрязване, мащаб, ленти, побиране
 sleep-kw-cover-background = скрийнсейвър, бял, черен, ленти
@@ -1176,11 +1105,7 @@ translate-key-removed = API ключът за DeepL е премахнат
 translate-kw-provider = deepl, google
 translate-kw-key = токен
 translate-kw-transfer = поставяне, ключ
-updates-summary-available = Verso { $version } е наличен
 updates-button = Актуализиране
-updates-card-download = { $size } за изтегляне
-updates-card-download-skipped = { $size } за изтегляне · Пропусната
-updates-card-download-checked = { $size } за изтегляне · Проверено { $when }
 updates-dev-on = Режимът за разработчици е включен
 updates-dev-off = Режимът за разработчици е изключен
 updates-dev-off-restart = Режимът за разработчици е изключен. Рестартирайте { $device }, за да може да заспива.
@@ -1190,12 +1115,9 @@ updates-check = Проверка за актуализации
 updates-whats-new = Какво е новото
 updates-auto-off = Изключено. Verso проверява само при поискване.
 updates-auto-dev = Изключено за инсталации за разработка.
-updates-auto-every = На всеки { $hours } часа, при стартиране или събуждане, когато Wi-Fi е включен.
 updates-auto-check = Автоматична проверка
 updates-auto-check-search = Автоматична проверка за актуализации
 updates-go-back = Връщане към { $version }
-updates-downloads = Изтегляния
-updates-installed-version = Инсталирано: Verso { $version }
 updates-kw-version = информация, компилация
 updates-kw-check = надграждане, нова версия
 updates-kw-whats-new = бележки към версията, промени
@@ -1228,7 +1150,6 @@ ssh-note-no-wifi-connection = Включен, но Wi-Fi не се е свърз
 ssh-note-no-network = Включен, но няма мрежа. Включете Wi-Fi, за да се свържете.
 sync-dir-auto = Автоматично
 sync-dir-manual = Ръчно
-sync-preset-other = Друг
 sync-ago-just-now = току-що
 sync-ago-minutes =
     { $count ->
@@ -1248,78 +1169,40 @@ sync-note-error = { $error }. Опит { $when }.
 sync-note-idle = Изпраща позициите, които още не са изпратени, и проверява отворената книга.
 sync-now = Синхронизиране сега
 sync-off-note = Продължете оттам, докъдето сте стигнали, на телефон, уеб четец или друг електронен четец чрез сървър за синхронизиране BookOrbit или KOReader.
-sync-check-server = Проверка на сървъра
 sync-send-position = Изпращане на моята позиция
-# The row on Progress sync that opens Sync options; a short form of its title.
-sync-options-row = Опции
 sync-kw-sync = синхронизиране, позиция, bookorbit, koreader, crosspoint, сървър
-sync-kw-check = синхронизиране, автоматично, ръчно, изтегляне
 sync-kw-send = синхронизиране, автоматично, ръчно, изпращане
 sync-kw-actions = проверка, изпращане
-sync-http-warning = Този сървър не е шифрован: данните ви за вход и позициите могат да бъдат прочетени в мрежата.
 sync-koreader-note = Публичният сървър на KOReader. Първо създайте акаунта в KOReader.
 sync-crosspoint-library-note = Първо създайте акаунт в приложението CrossPoint Sync или на неговия уебсайт. Приложението по подразбиране скрива книги без заглавие или име на файл.
-sync-server-login-missing = { $server } · входът не е зададен
 sync-username = Потребителско име
 sync-password = Парола
-sync-test-connection = Проверка на връзката
-sync-server-address-heading = Адрес на сървъра
 sync-enter-password = Въведете парола
 sync-server-search = Сървър за синхронизиране
 sync-not-set = Не е зададено
 sync-address = Адрес
 sync-address-search = Адрес на сървъра за синхронизиране
 sync-login = Потребителско име и парола
-sync-testing = Проверка на връзката…
-sync-test-ok = Свързано: адресът и входът работят.
 sync-test-unreachable = Сървърът е недостъпен.
 sync-test-error = { $error }.
-sync-test-idle = Проверява адреса и входа без синхронизиране.
-sync-connected-toast = Свързано
 sync-server-kw-preset = bookorbit, koreader, crosspoint, kosync
 sync-server-kw-address = сървър, url
 sync-server-kw-login = вход, акаунт, потребителско име
 sync-server-kw-test = проверка, вход
 sync-send-details = Изпращане на подробности за книгата
-sync-send-details-note = Изпраща заглавието, автора, езика и името на файла на всяка книга заедно с позицията ѝ, за да може сървърът да я назове.
 sync-server-kw-details = синхронизиране, метаданни, заглавие, автор, име на файл
-sync-opt-minutes =
-    { $count ->
-        [one] { $count } мин
-       *[other] { $count } мин
-    }
 sync-opt-never = Никога
 sync-opt-always = Винаги
-sync-opt-open-only = само при отваряне
-sync-opt-wake-only = само при събуждане
-sync-opt-checks-off = проверките са изключени
-sync-opt-no-reading-send = без изпращане при четене
-sync-opt-every-min =
-    { $count ->
-        [one] на всяка { $count } мин
-       *[other] на всеки { $count } мин
-    }
-sync-opt-wifi-never = Wi-Fi никога
-sync-opt-wifi-always = Wi-Fi винаги
-sync-opt-default = По подразбиране
 sync-opt-check-open = Проверка при отваряне на книга
 sync-opt-check-wake = Проверка при събуждане на { $device }
-sync-opt-check-manual-note = Използва се само докато „Проверка на сървъра“ е Автоматично.
-sync-opt-both-checks-off-note = Когато и двете са изключени, проверката работи като Ръчно (проверява само „Синхронизиране сега“).
 sync-opt-send-reading = Изпращане по време на четене
-sync-opt-send-every-note = Изпраща при обръщане на страница след това време. Затварянето и заспиването винаги изпращат.
-sync-opt-send-manual-note = Използва се само докато „Изпращане на моята позиция“ е Автоматично.
 sync-opt-turn-wifi = Включване на Wi-Fi за синхронизиране
-sync-opt-wifi-auto-note = При отваряне, събуждане или затваряне на книга, при това ниво на батерията или при зареждане. „Синхронизиране сега“ винаги включва Wi-Fi.
 sync-opt-kw-check-open = синхронизиране, проверка, отваряне, книга
 sync-opt-kw-check-wake = синхронизиране, проверка, събуждане, заспиване
 sync-opt-kw-send-every = синхронизиране, изпращане, интервал, четене, минути
 sync-opt-kw-wifi = синхронизиране, безжична, батерия
 sync-opt-match = Съвпадение на книгите по
-sync-opt-match-contents = Съдържание на файла
-sync-opt-match-filename = Име на файла
 sync-opt-match-note = Използвайте същото като на другите си устройства.
-sync-opt-by-filename = по име на файл
 sync-opt-kw-match = синхронизиране, съвпадение, документ, двоичен, име на файл, calibre
 
 ## Dictionaries & Lookup (#19)
@@ -1634,11 +1517,7 @@ transfer-setting-sync-saved = Данните за вход за синхрони
 transfer-setting-translate = Превод: { $provider }
 downloads-install = Инсталиране
 downloads-remove = Премахване
-downloads-row-installed = Инсталирано · { $size }
-downloads-row-available = { $size } за изтегляне
-downloads-row-update-first = { $size } за изтегляне · Първо актуализирайте Verso
 downloads-checking = Проверка за изтегляния…
-downloads-note = Инсталирането или премахването на шрифтове или словоформи рестартира Verso. Книгите, настройките и позициите ви за четене остават непроменени.
 downloads-empty-title = Още няма изтегляния
 downloads-empty-note = Допълнителни шрифтове и словоформи се показват тук, когато версия ги предлага.
 downloads-update-first = Първо актуализирайте Verso

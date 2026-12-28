@@ -222,9 +222,9 @@ def launcher_then_settings(name, kobo, play, shots):
 
 
 def install_button(row):
-    """The Install button of Downloads' list row `row` (portrait; row 0 is Get dictionaries)."""
-    s = sim.Screen(*sim.DEVICES[KINDLE])
-    return s.tap(s.w - s.mm(5) - s.mm(26) / 2, s.mm(13) + s.mm(5) + row * s.mm(15) + s.mm(15) / 2)
+    """The Install button of Downloads' list row `row` (portrait)."""
+    w, h, dpi = sim.DEVICES[KINDLE]
+    return sim.tap(sim.settings_row((w, h), dpi, ('note',) * row, noted=True))
 
 
 def downloads_row():
@@ -234,7 +234,7 @@ def downloads_row():
     there: opened cold, Downloads runs its online check before the scan has
     found the kept release, and shows a Wi-Fi line no reader would see."""
     s = sim.Screen(*sim.DEVICES[KINDLE])
-    return ['--settle', *s.tap(s.w / 2, 978), '--settle']
+    return ['--settle', *s.tap(s.w / 2, 884), '--settle']
 
 
 def downloads_from_file(play):
@@ -248,13 +248,13 @@ def downloads_from_file(play):
     stat = (drive / sans).stat()
     before = read(root / 'verso/update/state.json')
     others = {p.name: p.read_bytes() for p in drive.iterdir() if p.is_file() and p.name != sans}
-    row = install_button(2)
+    row = install_button(1)
     sim.run(OUT / 'kindle-downloads-from-file.png', downloads_row(), data, books, device=dev,
             screen='settings/updates', env=e, quiet=False)
     sim.run(OUT / 'kindle-downloads-from-file-sheet.png', [*downloads_row(), *row, '--settle'], data, books, device=dev,
             screen='settings/updates', env=e, quiet=False)
     sim.run(OUT / 'kindle-downloads-from-file-install.png',
-            [*downloads_row(), *row, '--settle', *s.question_answer(0), '--settle'],
+            [*downloads_row(), *row, '--settle', *s.question_answer(0, bar=sim.NAV_BAR_MM), '--settle'],
             data, books, device=dev, screen='settings/updates', env=e, codes=(85,), quiet=False)
     check(True, 'Kindle: Install on the Downloads row from a file exits with 85')
     staged = sim.read_json(root / 'verso/update/staged/staged.json')

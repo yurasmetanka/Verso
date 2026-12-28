@@ -160,17 +160,17 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
         open_book: Some(id.clone()),
         library: books.library_snapshot(),
     };
-    let (dark, sleep) = (PageId::DarkMode.open(&t, portrait, &env), PageId::SleepScreen.open(&t, portrait, &env));
+    let (dark, transfer) = (PageId::DarkMode.open(&t, portrait, &env), PageId::Transfer.open(&t, portrait, &env));
     // Setup run again over Settings keeps its page.
     let resume = crate::screens::setup::SetupResume { page: 1, ..Default::default() };
     let setup = crate::screens::setup::SetupScreen::resume(&t, portrait, store.clone(), worker.waker(), &resume);
-    let state = snapshot(&[&books, dark.as_ref(), sleep.as_ref(), &setup]);
-    let pages = [SettingsScreen::Page(PageId::DarkMode), SettingsScreen::Page(PageId::SleepScreen)];
+    let state = snapshot(&[&books, dark.as_ref(), transfer.as_ref(), &setup]);
+    let pages = [SettingsScreen::Page(PageId::DarkMode), SettingsScreen::Page(PageId::Transfer)];
     assert_eq!(state.settings, pages);
     assert_eq!(state.open_book.as_deref(), Some(id.as_str()));
     assert_eq!(state.setup, Some(resume));
     books.on_quit()?;
-    drop((books, dark, sleep, setup));
+    drop((books, dark, transfer, setup));
     let books = Books::with_library(&t, landscape, worker.clone(), store.clone(), Some(LibraryWorker::stub()));
     let stack = relayout_stack_from(books, &state, &t, store.clone(), worker.waker(), net.clone(), None);
     assert_eq!(stack.len(), 4);
@@ -979,7 +979,9 @@ fn a_missing_library_folder_offers_choose_folders_until_it_returns() -> anyhow::
         assert!(
             matches!(
                 books.on_gesture(Gesture::Tap(choose.center()), cx),
-                Action::OpenSettings(Some(crate::screens::settings::PageId::Library))
+                Action::OpenSettings(Some(crate::screens::settings::SettingsScreen::Page(
+                    crate::screens::settings::PageId::Library
+                )))
             ),
             "Library folders opens Settings"
         );

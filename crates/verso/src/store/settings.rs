@@ -216,8 +216,8 @@ pub struct Settings {
     /// existing files too. Settings → Library → Wi-Fi transfer.
     #[serde(default = "default_true")]
     pub transfer_code: bool,
-    /// What the sleep screen shows. Settings → Screen → Sleep screen, like
-    /// the two below. The removed `sleep_screen` key is ignored.
+    /// What the sleep screen shows. Settings → Screen, "When it sleeps", like
+    /// the rest of the sleep settings below. The removed `sleep_screen` key is ignored.
     pub sleep_show: SleepShow,
     /// Which sleep picture comes next.
     pub sleep_order: SleepOrder,

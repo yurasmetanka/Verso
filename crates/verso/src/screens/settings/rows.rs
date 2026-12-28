@@ -1,14 +1,15 @@
 //! The rows of a Settings page in the redesign: a name, sometimes a line
 //! under it, and on the right a switch, or a value with an arrow for what
-//! opens something. The five pages, Advanced and the search results are all
-//! this list.
+//! opens something. The five pages, those behind their rows and the search
+//! results are all this list. Between the rows a page can have a gray button,
+//! a note, and a part it draws itself (`Form`).
 //!
 //! A tap anywhere on a row counts. Rows that don't fit go on the next page
 //! (the frame's page buttons), never a heading without a row under it. A long
 //! value is cut short; a name never is: it gets smaller, then a second line.
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, TextRenderer, WrappedLine};
+use crate::gfx::{HAlign, TextRenderer, Weight, WrappedLine};
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, Theme};
@@ -17,7 +18,7 @@ use crate::ui::widgets::search_field::quiet_words;
 use crate::ui::widgets::tile::choice_lines;
 
 use super::PageId;
-use super::model::{Kind, Row, RowId, Section};
+use super::model::{End, Kind, Row, RowId, Section};
 
 /// A heading's row, and how far down its words start.
 const HEADING_MM: f32 = 7.1;
@@ -37,6 +38,27 @@ const ARROW_OUT_MM: f32 = 0.7;
 const PRESS_PAD_MM: f32 = 1.2;
 /// A name's second line of explanation, below the name.
 const SUB_TOP_MM: f32 = 0.2;
+
+/// A gray button: its height, beside its words, and above it.
+const BUTTON_MM: f32 = 8.97;
+const BUTTON_PAD_MM: f32 = 3.7;
+const BUTTON_TOP_MM: f32 = 2.7;
+const BUTTON_FIRST_MM: f32 = 1.35;
+/// Above a note, below a row or a button.
+const NOTE_TOP_MM: f32 = 1.7;
+const NOTE_BUTTON_MM: f32 = 2.2;
+/// Below a button or a note, before the next row's line.
+const BEFORE_ROW_MM: f32 = 3.4;
+/// Between a button and the words beside it.
+const BESIDE_MM: f32 = 3.05;
+/// The gray button at the end of a row, and beside its word.
+const END_BUTTON_MM: f32 = 7.1;
+const END_BUTTON_PAD_MM: f32 = 3.05;
+/// A line that only says something, above the first after a heading, and
+/// below the last before something else.
+const FACT_MM: f32 = 5.59;
+const FACT_TOP_MM: f32 = 0.68;
+const FACT_BELOW_MM: f32 = 2.03;
 
 const SWITCH_W_MM: f32 = 9.5;
 const SWITCH_H_MM: f32 = 5.1;
@@ -63,19 +85,38 @@ impl Item {
     }
 }
 
+/// What a row looks like.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) enum Form {
+    #[default]
+    Row,
+    /// A gray button with its name.
+    Button,
+    /// Its name as gray text.
+    Note,
+    /// A low line: a name, and its value at the right (`Look::fact`).
+    Fact,
+    /// The page draws it (`Page::draw_custom`).
+    Custom,
+}
+
 /// A row as it shows, and whose it is.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct RowItem {
     pub(super) page: PageId,
     /// None for what stands for a whole page, in the search results.
     pub(super) id: Option<RowId>,
+    pub(super) form: Form,
     pub(super) name: String,
     pub(super) sub: Option<String>,
     pub(super) value: Option<String>,
     /// The switch; None for a row that opens something.
     pub(super) switch: Option<bool>,
+    /// It takes touches.
     pub(super) enabled: bool,
+    pub(super) gray: bool,
     pub(super) dot: bool,
+    pub(super) end: End,
     /// The settings page it opens.
     pub(super) opens: Option<PageId>,
 }
@@ -87,15 +128,28 @@ impl RowItem {
             Kind::Link { value, .. } => (None, value.clone()),
             _ => (None, None),
         };
+        let form = match row.kind {
+            Kind::Button { .. } => Form::Button,
+            Kind::Note => Form::Note,
+            Kind::Custom => Form::Custom,
+            _ if row.look.fact => Form::Fact,
+            _ => Form::Row,
+        };
+        let words = matches!(form, Form::Row | Form::Button);
+        let still = row.look.still || matches!(form, Form::Note | Form::Custom);
+        let name = if form == Form::Note { row.note.clone().unwrap_or_default() } else { row.label.clone() };
         Self {
             page,
             id: Some(row.id),
-            name: row.label.clone(),
-            sub: row.line().map(str::to_owned),
+            form,
+            name,
+            sub: row.line().filter(|line| words && !line.is_empty()).map(str::to_owned),
             value,
             switch,
-            enabled: row.enabled && !row.look.waiting,
+            enabled: row.enabled && !row.look.waiting && !still,
+            gray: !row.enabled || row.look.waiting || row.look.dim,
             dot: row.look.dot,
+            end: row.look.end,
             opens: row.opens,
         }
     }
@@ -107,6 +161,9 @@ pub(super) fn items(page: PageId, sections: &[Section]) -> Vec<Item> {
     let heading = |s: &Section| s.label.as_ref().map(|label| Item::Heading(label.clone().into_owned()));
     sections.iter().flat_map(|s| heading(s).into_iter().chain(rows(s))).collect()
 }
+
+/// What a page says about the parts it draws itself.
+pub(super) type CustomHeight<'a> = &'a dyn Fn(RowId, i32, &mut TextRenderer) -> i32;
 
 /// Where one item is on its page.
 #[derive(Clone, Copy, Debug)]
@@ -165,6 +222,10 @@ impl RowList {
         self.held.filter(|_| self.press.is_down())
     }
 
+    pub(super) fn let_go(&mut self) {
+        (self.press, self.held) = Default::default();
+    }
+
     /// Goes to the page with the row that opens `opened`, or is `row`.
     pub(super) fn reveal(&mut self, found: impl Fn(&RowItem) -> bool) {
         let at = self.placed.iter().find(|p| matches!(&self.items[p.item], Item::Row(row) if found(row)));
@@ -175,7 +236,10 @@ impl RowList {
 
     /// Places the items from the top of the area, over as many pages as they
     /// take.
-    pub(super) fn lay_out(&mut self, text: &mut TextRenderer, t: &Theme) {
+    pub(super) fn lay_out(&mut self, text: &mut TextRenderer, t: &Theme, custom: CustomHeight) {
+        if self.items.iter().any(|item| matches!(item, Item::Row(row) if row.form == Form::Custom)) {
+            self.stale = true;
+        }
         if !std::mem::take(&mut self.stale) {
             return;
         }
@@ -184,24 +248,66 @@ impl RowList {
         for i in 0..self.items.len() {
             let first = if y == self.area.y { t.mm(HEADING_FIRST_MM) } else { 0 };
             let heading = matches!(self.items[i], Item::Heading(_));
-            let h = self.height(i, text, t) - if heading { first } else { 0 };
+            let h = self.height(i, text, t, custom) - if heading { first } else { 0 };
             // A heading needs room for the row under it too.
-            let needs = if heading && i + 1 < self.items.len() { h + self.height(i + 1, text, t) } else { h };
+            let needs = if heading && i + 1 < self.items.len() { h + self.height(i + 1, text, t, custom) } else { h };
             if y + needs > self.area.bottom() && y > self.area.y {
                 (page, y) = (page + 1, self.area.y);
             }
             let after_heading = i > 0 && matches!(self.items[i - 1], Item::Heading(_));
+            let lined =
+                !matches!(&self.items[i], Item::Row(row) if matches!(row.form, Form::Note | Form::Custom | Form::Fact));
             let rect = Rect::new(self.area.x, y, self.area.w, h);
-            self.placed.push(Placed { item: i, page, rect, line: y > self.area.y && !after_heading });
+            self.placed.push(Placed { item: i, page, rect, line: lined && y > self.area.y && !after_heading });
             y += h;
         }
         self.pages = page + 1;
         self.page = self.page.min(page);
     }
 
-    fn height(&self, i: usize, text: &mut TextRenderer, t: &Theme) -> i32 {
+    fn form(&self, i: Option<usize>) -> Option<Form> {
+        match self.items.get(i?)? {
+            Item::Row(row) => Some(row.form),
+            Item::Heading(_) => None,
+        }
+    }
+
+    /// The space above and below a button or a note, by what is around it.
+    fn around(&self, i: usize, t: &Theme) -> (i32, i32) {
+        let above = match (self.form(Some(i)), i.checked_sub(1).map(|before| self.form(Some(before)))) {
+            (Some(Form::Button), None) => BUTTON_FIRST_MM,
+            (Some(Form::Button), _) => BUTTON_TOP_MM,
+            (_, Some(Some(Form::Button))) => NOTE_BUTTON_MM,
+            _ => NOTE_TOP_MM,
+        };
+        let row_after = matches!(self.form(Some(i + 1)), Some(Form::Row));
+        (t.mm(above), if row_after { t.mm(BEFORE_ROW_MM) } else { 0 })
+    }
+
+    /// The space above and below a fact, by what is around it.
+    fn around_fact(&self, i: usize, t: &Theme) -> (i32, i32) {
+        let first = i > 0 && matches!(self.items[i - 1], Item::Heading(_));
+        let last = i + 1 < self.items.len() && self.form(Some(i + 1)) != Some(Form::Fact);
+        (if first { t.mm(FACT_TOP_MM) } else { 0 }, if last { t.mm(FACT_BELOW_MM) } else { 0 })
+    }
+
+    fn height(&self, i: usize, text: &mut TextRenderer, t: &Theme, custom: CustomHeight) -> i32 {
+        let (above, below) = self.around(i, t);
         match &self.items[i] {
             Item::Heading(_) => t.mm(HEADING_MM),
+            Item::Row(RowItem { form: Form::Custom, id, .. }) => id.map_or(0, |id| custom(id, self.area.w, text)),
+            Item::Row(row @ RowItem { form: Form::Button, .. }) => {
+                let (lines, _) = beside(row, self.area.w, text, t);
+                above + t.mm(BUTTON_MM).max(lines.len() as i32 * t.text.author.line) + below
+            }
+            Item::Row(RowItem { form: Form::Fact, .. }) => {
+                let (top, bottom) = self.around_fact(i, t);
+                top + t.mm(FACT_MM) + bottom
+            }
+            Item::Row(RowItem { form: Form::Note, name, .. }) => {
+                let lines = text.wrap(name, t.text.detail.style, self.area.w, usize::MAX).lines.len() as i32;
+                above + lines * t.text.detail.line + below
+            }
             Item::Row(row) => {
                 let parts = parts(row, self.area.w, text, t);
                 let names = (parts.name.len() as i32 - 1).max(0) * parts.name_line;
@@ -216,19 +322,41 @@ impl RowList {
     }
 
     /// The row tapped.
-    pub(super) fn on_gesture(&mut self, g: &Gesture) -> Option<RowItem> {
+    pub(super) fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<RowItem> {
         if let Gesture::Down(p) = g {
             let live = |at: &&Placed| matches!(&self.items[at.item], Item::Row(row) if row.enabled);
-            let held = self.shown().filter(live).find(|at| at.rect.contains(*p)).map(|at| at.item);
+            let held = self.shown().filter(live).find(|at| self.touch_rect(at, t).contains(*p)).map(|at| at.item);
             self.held = held;
         }
         let i = self.held?;
-        let rect = self.shown().find(|at| at.item == i)?.rect;
-        let tapped = matches!(self.press.on_gesture(g, rect), Some(PressEvent::Tap | PressEvent::LongPressEnd));
+        let at = *self.shown().find(|at| at.item == i)?;
+        let tapped = self.press.on_gesture(g, self.touch_rect(&at, t));
         match &self.items[i] {
-            Item::Row(row) if tapped && row.enabled => Some(row.clone()),
+            Item::Row(row) if row.enabled && matches!(tapped, Some(PressEvent::Tap | PressEvent::LongPressEnd)) => {
+                Some(row.clone())
+            }
             _ => None,
         }
+    }
+
+    /// Where a row takes touches: all of it, or a button's own place.
+    fn touch_rect(&self, at: &Placed, t: &Theme) -> Rect {
+        match self.form(Some(at.item)) {
+            Some(Form::Button) => {
+                let above = self.around(at.item, t).0;
+                Rect { y: at.rect.y + above, h: t.mm(BUTTON_MM), ..at.rect }
+            }
+            _ => at.rect,
+        }
+    }
+
+    /// The parts the page draws itself, that show now.
+    pub(super) fn customs(&self) -> Vec<(RowId, Rect)> {
+        let custom = |at: &Placed| match &self.items[at.item] {
+            Item::Row(RowItem { form: Form::Custom, id: Some(id), .. }) => Some((*id, at.rect)),
+            _ => None,
+        };
+        self.shown().filter_map(custom).collect()
     }
 
     pub(super) fn draw(&self, cx: &mut DrawCx) {
@@ -244,7 +372,28 @@ impl RowList {
                     let y = at.rect.y + t.mm(HEADING_TOP_MM) - if first { t.mm(HEADING_FIRST_MM) } else { 0 };
                     cx.label(label, style, INK, Rect { y, h: style.line, ..at.rect }, HAlign::Left);
                 }
-                Item::Row(row) => draw_row(cx, row, at.rect, self.pressed() == Some(at.item)),
+                Item::Row(row) => match row.form {
+                    Form::Row => {
+                        draw_row(cx, row, at.rect, self.pressed() == Some(at.item));
+                    }
+                    Form::Button => {
+                        let rect = self.touch_rect(at, t);
+                        draw_button(cx, row, rect, self.pressed() == Some(at.item));
+                    }
+                    Form::Note => {
+                        let rect = Rect { y: at.rect.y + self.around(at.item, t).0, ..at.rect };
+                        let detail = t.text.detail;
+                        let lines = cx.text.wrap(&row.name, detail.style, rect.w, usize::MAX).lines;
+                        for (line, y) in lines.iter().zip((rect.y..).step_by(detail.line.max(1) as usize)) {
+                            cx.label(&line.text, detail, INK_SOFT, Rect { y, h: detail.line, ..rect }, line.align());
+                        }
+                    }
+                    Form::Fact => {
+                        let rect = Rect { y: at.rect.y + self.around_fact(at.item, t).0, h: t.mm(FACT_MM), ..at.rect };
+                        draw_fact(cx, row, rect);
+                    }
+                    Form::Custom => {}
+                },
             }
         }
     }
@@ -278,6 +427,22 @@ impl RowList {
                         errors.push(format!("the heading {label:?} is cut"));
                     }
                 }
+                Item::Row(row) if row.form == Form::Button => {
+                    let room = self.area.w - 2 * t.mm(BUTTON_PAD_MM);
+                    if text.width(&row.name, t.text.tile_wide.style) > room as f32 {
+                        errors.push(format!("the button {:?} is cut", row.name));
+                    }
+                }
+                Item::Row(row) if row.form == Form::Fact => {
+                    let (name, value) = fact_widths(row, self.area.w, text, t);
+                    if text.width(&row.name, fact_style(t).style) > name as f32 {
+                        errors.push(format!("{:?} is cut", row.name));
+                    }
+                    if text.width(row.value.as_deref().unwrap_or(""), t.text.author.style) > value as f32 {
+                        errors.push(format!("{:?} of {:?} is cut", row.value, row.name));
+                    }
+                }
+                Item::Row(row) if row.form != Form::Row => {}
                 Item::Row(row) => {
                     let parts = parts(row, self.area.w, text, t);
                     if parts.name.iter().any(|line| text.width(line, parts.name_style.style) > parts.words as f32) {
@@ -307,16 +472,18 @@ fn parts<'a>(row: &'a RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> Pa
     let gap = t.mm(GAP_MM);
     let dot = if row.dot { dot_w(t) } else { 0 };
     let name_w = text.width(&row.name, style.style).ceil() as i32 + dot;
-    let room = match row.switch {
-        Some(_) => w - t.mm(SWITCH_W_MM) - gap,
-        None => w - t.sizes.icon_small + t.mm(ARROW_OUT_MM),
+    let room = match (row.switch, row.end) {
+        (Some(_), _) => w - t.mm(SWITCH_W_MM) - gap,
+        (None, End::Arrow) => w - t.sizes.icon_small + t.mm(ARROW_OUT_MM),
+        (None, End::Nothing) => w + t.mm(VALUE_GAP_MM),
+        (None, End::Button) => w - end_button_w(row, w, text, t) - gap,
     };
-    let value = row.value.as_deref().filter(|v| !v.is_empty()).map_or(0, |value| {
+    let value = row.value.as_deref().filter(|v| !v.is_empty() && row.end != End::Button).map_or(0, |value| {
         let wants = (text.width(value, t.text.author.style).ceil() as i32 + 1).min(t.mm(VALUE_MOST_MM));
         let left = room - name_w - gap - t.mm(VALUE_GAP_MM);
         wants.min(left.max(t.mm(VALUE_LEAST_MM)))
     });
-    let words = if value > 0 { room - value - gap - t.mm(VALUE_GAP_MM) } else { room };
+    let words = if value > 0 { room - value - gap - t.mm(VALUE_GAP_MM) } else { room.min(w) };
     let (fitted, name) = choice_lines(text, &row.name, style.style, words - dot, t);
     let name_line = if name.len() > 1 { style.line * 9 / 10 } else { style.line };
     let sub = match row.sub.as_deref() {
@@ -335,14 +502,14 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
     let t = cx.theme;
     let parts = parts(row, rect.w, cx.text, t);
     // A switch answers by switching; what opens something shows the press.
-    let inverted = pressed && row.switch.is_none();
+    let inverted = pressed && row.switch.is_none() && row.end != End::Button;
     if inverted {
         let pad = t.mm(PRESS_PAD_MM);
         let fill = Rect::new(rect.x - pad, rect.y + t.sizes.divider, rect.w + 2 * pad, rect.h - t.sizes.divider);
         cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
         cx.hint(fill, RefreshMode::Fast);
     }
-    let (ink, soft) = match (inverted, row.enabled) {
+    let (ink, soft) = match (inverted, !row.gray) {
         (true, _) => (PAPER, PAPER),
         (_, true) => (INK, INK_SOFT),
         _ => (INK_OFF, INK_OFF),
@@ -370,16 +537,96 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
     }
     let middle = Rect { y: rect.y + t.sizes.divider, h: rect.h - t.sizes.divider, ..rect };
     let Some(on) = row.switch else {
-        let icon = t.sizes.icon_small;
-        let arrow = Rect::new(rect.right() - icon + t.mm(ARROW_OUT_MM), middle.y, icon, middle.h);
-        cx.icon(crate::gfx::Icon::ChevronRight, arrow, icon, ink);
+        let right = match row.end {
+            End::Arrow => {
+                let icon = t.sizes.icon_small;
+                let arrow = Rect::new(rect.right() - icon + t.mm(ARROW_OUT_MM), middle.y, icon, middle.h);
+                cx.icon(crate::gfx::Icon::ChevronRight, arrow, icon, ink);
+                arrow.x
+            }
+            End::Nothing => rect.right() + t.mm(VALUE_GAP_MM),
+            End::Button => {
+                let (w, h) = (end_button_w(row, rect.w, cx.text, t), t.mm(END_BUTTON_MM));
+                let button = Rect::new(rect.right() - w, middle.y + (middle.h - h) / 2, w, h);
+                draw_gray_button(cx, row.value.as_deref().unwrap_or(""), button, pressed, !row.gray);
+                return;
+            }
+        };
         if let Some(value) = row.value.as_deref().filter(|_| parts.value > 0) {
-            let at = Rect::new(arrow.x - t.mm(VALUE_GAP_MM) - parts.value, middle.y, parts.value, middle.h);
+            let at = Rect::new(right - t.mm(VALUE_GAP_MM) - parts.value, middle.y, parts.value, middle.h);
             cx.label(value, t.text.author, soft, at, HAlign::Right);
         }
         return;
     };
     draw_switch(cx, on, row.enabled, middle);
+}
+
+/// A gray button at the left of `area`, as wide as its words.
+fn draw_button(cx: &mut DrawCx, row: &RowItem, area: Rect, pressed: bool) {
+    let t = cx.theme;
+    let style = t.text.tile_wide;
+    let words = cx.text.width(&row.name, style.style).ceil() as i32;
+    let rect = Rect { w: (words + 2 * t.mm(BUTTON_PAD_MM)).min(area.w), ..area };
+    draw_gray_button(cx, &row.name, rect, pressed, !row.gray);
+    let (lines, x) = beside(row, area.w, cx.text, t);
+    let style = t.text.author;
+    let mut y = rect.y + ((rect.h - lines.len() as i32 * style.line) / 2).max(0);
+    for line in &lines {
+        cx.label(&line.text, style, INK_SOFT, Rect::new(area.x + x, y, area.w - x, style.line), line.align());
+        y += style.line;
+    }
+}
+
+/// What a gray button has beside it, and how far from its left that starts.
+fn beside(row: &RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> (Vec<WrappedLine>, i32) {
+    let button = text.width(&row.name, t.text.tile_wide.style).ceil() as i32 + 2 * t.mm(BUTTON_PAD_MM);
+    let x = button.min(w) + t.mm(BESIDE_MM);
+    let lines = match row.sub.as_deref() {
+        Some(sub) => text.wrap(sub, t.text.author.style, (w - x).max(1), usize::MAX).lines,
+        None => Vec::new(),
+    };
+    (lines, x)
+}
+
+/// A gray button that fills `rect`.
+pub(super) fn draw_gray_button(cx: &mut DrawCx, label: &str, rect: Rect, pressed: bool, on: bool) {
+    let t = cx.theme;
+    let (fill, ink) = match (pressed, on) {
+        (true, _) => (INK_FILL, PAPER),
+        (_, true) => (BAR, INK),
+        _ => (BAR, INK_OFF),
+    };
+    cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, fill);
+    if pressed {
+        cx.hint(rect, RefreshMode::Fast);
+    }
+    cx.label(label, t.text.tile_wide, ink, rect, HAlign::Center);
+}
+
+/// The button at the end of a row, at most half of it.
+fn end_button_w(row: &RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> i32 {
+    let word = text.width(row.value.as_deref().unwrap_or(""), t.text.tile_wide.style).ceil() as i32;
+    (word + 2 * t.mm(END_BUTTON_PAD_MM)).min(w / 2)
+}
+
+/// A fact's name: `bar_title`'s size, not bold.
+fn fact_style(t: &Theme) -> LineStyle {
+    let style = t.text.bar_title;
+    LineStyle { style: style.style.weight(Weight::Regular), ..style }
+}
+
+/// The room for a fact's name and for its value: the name comes first.
+fn fact_widths(row: &RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> (i32, i32) {
+    let name = (text.width(&row.name, fact_style(t).style).ceil() as i32 + 1).min(w * 2 / 3);
+    (name, (w - name - t.mm(GAP_MM)).max(0))
+}
+
+fn draw_fact(cx: &mut DrawCx, row: &RowItem, rect: Rect) {
+    let t = cx.theme;
+    let (name, value) = fact_widths(row, rect.w, cx.text, t);
+    cx.label(&row.name, fact_style(t), INK, Rect { w: name, ..rect }, HAlign::Left);
+    let at = Rect { x: rect.right() - value, w: value, ..rect };
+    cx.label(row.value.as_deref().unwrap_or(""), t.text.author, INK_SOFT, at, HAlign::Right);
 }
 
 /// A switch at the right of `area`.

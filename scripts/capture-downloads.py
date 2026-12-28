@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Simulator screenshots of Settings → General → Updates → Downloads (portrait): the list with one
-module installed and one available, the install sheet for a font pack, and
-"Update Verso first" while a newer release is out. Then the hints that lead
+"""Simulator screenshots of Settings → General → Updates with a newer release out
+and with none (0.6.7 to go back to), and of its Downloads: the list with one module installed and the
+others available, the question before a font pack is installed, and "Update Verso first"
+while a newer release is out. Then the hints that lead
 to a download, with the packs on offer: the font list's "More fonts…" row
 (open the book, Text → Font, back around to the last page), Settings →
 Reading → Dictionaries with a Russian set and the "Russian word forms" row offering
@@ -43,6 +44,18 @@ COMPONENTS = [
 SIZES = {'wordforms-ru': 2_800_000, 'fonts-serif': 4_800_000, 'fonts-sans': 1_500_000}
 
 
+NOTES = '''## New
+
+- Find a word anywhere in a book
+- Folders keep their own order
+- Dark mode for pictures
+
+## Fixed
+
+- Long titles no longer run into the page number
+'''
+
+
 def release(folder, version, app_build):
     """A signed release in folder/release; `app_build` changes the app's bytes."""
     stage, out, keys = folder / 'stage', folder / 'release', folder / 'keys'
@@ -53,7 +66,7 @@ def release(folder, version, app_build):
     for module, size in SIZES.items():
         (stage / module / 'data.bin').write_bytes(rng.randbytes(size))
     sim.write_json(folder / 'components.json', COMPONENTS)
-    (folder / 'notes.txt').write_text('Faster page turns.\n')
+    (folder / 'notes.txt').write_text(NOTES)
     subprocess.run([RELEASE, 'pack', '--components', folder / 'components.json', '--stage', stage, '--out', out,
                     '--version', version, '--released', '2026-12-01', '--notes', folder / 'notes.txt'],
                    check=True, stdout=subprocess.DEVNULL)
@@ -84,7 +97,7 @@ def installed(device, manifest, ids):
     sim.write_json(path, {'format': 1, 'version': APP_VERSION, 'components': components})
 
 
-def scene(name, version, steps=(), *, screen='downloads', modules=('wordforms-ru',), library=None, settings=None,
+def scene(name, version, steps=(), *, screen='settings/downloads', modules=('wordforms-ru',), library=None, settings=None,
           files=None, words=None):
     """`screen` with a release `version` served; the device has this build and
     the `modules` installed. `library` is a books folder, `files` JSON for the
@@ -100,6 +113,12 @@ def scene(name, version, steps=(), *, screen='downloads', modules=('wordforms-ru
         sim.dictionary(data, 'Sample', words)
     device = folder / 'device'
     installed(device, json.loads((mine / 'latest.json').read_text()), ['app', *modules])
+    # What the launcher keeps to go back to.
+    plan = device / 'verso/update/previous/plan.txt'
+    plan.parent.mkdir(parents=True)
+    plan.write_text(f'verso-plan\t1\nversion\t{APP_VERSION}\nfrom\t0.6.7\n')
+    # Its "Updated to" note was read, or it would take the scene's first tap.
+    (device / 'verso/update/seen-version').write_text(APP_VERSION)
     env = {'VERSO_UPDATE_URL': serve(out), 'VERSO_UPDATE_KEY': str(key), 'VERSO_LAUNCHER_PROTOCOL': '1',
            'VERSO_STORAGE_ROOT': str(device)}
     if 'wordforms-ru' not in modules:
@@ -108,15 +127,13 @@ def scene(name, version, steps=(), *, screen='downloads', modules=('wordforms-ru
     sim.run(OUT / f'{name}.png', steps, data, library, device=DEVICE, screen=screen, env=env)
 
 
-DEVICE = 'pw6'
+DEVICE = 'pw5'
 
 
 def install_button(row):
-    """The Install or Remove button of list row `row` (portrait, no notice above)."""
+    """List row `row` of Downloads (portrait, no notice above), its Install or Remove button too."""
     w, h, dpi = sim.DEVICES[DEVICE]
-    s = sim.Screen(w, h, dpi)
-    top = s.mm(13) + s.mm(5)
-    return s.tap(w - s.mm(5) - s.mm(26) / 2, top + row * s.mm(15) + s.mm(15) / 2)
+    return sim.tap(sim.settings_row((w, h), dpi, ('note',) * row, noted=True))
 
 
 def font_list_last_page(s):
@@ -127,8 +144,12 @@ def font_list_last_page(s):
 
 
 def main():
+    # The check at start fills the page.
+    check = ['--settle']
+    scene('updates-ready', '99.0.0', check, screen='settings/updates', modules=('wordforms-ru', 'fonts-serif'))
+    scene('updates-none', APP_VERSION, check, screen='settings/updates')
     scene('portrait-list', APP_VERSION)
-    scene('portrait-install-sheet', APP_VERSION, install_button(1))
+    scene('portrait-install-sheet', APP_VERSION, ['--settle', *install_button(1), '--settle'])
     scene('portrait-update-first', '99.0.0')
     s = sim.Screen(*sim.DEVICES[DEVICE])
     book = sim.books(OUT / 'book', 'selection.epub')
