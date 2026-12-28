@@ -532,6 +532,7 @@ fn setting_names() -> &'static [&'static str] {
     }
     let mut names: &[&str] = &[];
     Settings::deserialize(Names(&mut names)).unwrap_err();
+    assert!(!names.is_empty(), "`Settings` doesn't read as a struct with fields any more");
     names
 }
 

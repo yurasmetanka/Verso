@@ -915,11 +915,11 @@ Library doesn't list a protected AZW3 at all.
 
 **Quick settings** is a panel at the side of the screen with tiles and the
 light. To open it, swipe down anywhere on Home, in Library, in Stats, in a
-catalog, in Settings, on a page of a book or in its Contents and Notes. If a
-panel is open there, it closes and quick settings takes its place. You can also
-tap the battery at the top of the screen: on Home, in Library, in Stats, in a
-catalog, in the book menu, and in a book's Contents and Notes. In Settings a tap
-on the battery does nothing.
+catalog, in Settings, on a page of a book or in its Contents, Notes and Search.
+If a panel is open there, it closes and quick settings takes its place. You can
+also tap the battery at the top of the screen: on Home, in Library, in Stats, in
+a catalog, in the book menu, and in a book's Contents, Notes and Search. In
+Settings a tap on the battery does nothing.
 
 It opens on the right. If **Settings → General → Your hand** is **Left**, it
 opens on the left. To open it on the other side, swipe down near that edge of
