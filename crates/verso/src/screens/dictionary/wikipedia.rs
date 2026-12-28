@@ -44,6 +44,11 @@ impl Wikipedia {
         self.lookup.waiting() || self.open.as_ref().is_some_and(|o| o.article.waiting())
     }
 
+    /// What shows next, an article, matches or a message, is still to come.
+    pub fn pending(&self) -> bool {
+        self.is_unasked() || self.waiting() || self.open.as_ref().is_some_and(|o| matches!(o.article, Slot::Unasked))
+    }
+
     /// What has to be asked for next, if anything.
     pub fn wanted(&self, edition: Edition, query: &str) -> Option<Request> {
         if self.is_unasked() {

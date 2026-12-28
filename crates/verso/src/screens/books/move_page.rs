@@ -31,11 +31,12 @@ pub(super) enum MoveAction {
     Cancel,
 }
 
-/// What a row says at its end. Only one with books takes touches.
+/// What a row says at its end. One that is moved itself takes no touches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Note {
     Books(usize),
-    /// All that is moved is in this folder already.
+    /// All that is moved is in this folder already: it can only get a new
+    /// folder.
     Here,
     /// It is moved itself, or is in a folder that is.
     Moving,
@@ -52,7 +53,7 @@ pub(super) struct MoveRow {
 }
 impl MoveRow {
     pub(super) fn is_off(&self) -> bool {
-        !matches!(self.note, Note::Books(_))
+        self.note == Note::Moving
     }
 }
 
@@ -69,6 +70,10 @@ pub(super) fn move_bar(side: crate::ui::widgets::side_panel::Side, l10n: L10n) -
 impl Moving {
     fn chosen_row(&self) -> Option<&MoveRow> {
         self.rows.iter().find(|row| Some(&row.path) == self.chosen.as_ref())
+    }
+    /// Move here has a folder to move something to.
+    pub(super) fn can_move(&self) -> bool {
+        self.chosen_row().is_some_and(|row| matches!(row.note, Note::Books(_)))
     }
     /// Shows `page` of the folders.
     pub(super) fn show(&mut self, page: usize) {
@@ -102,6 +107,10 @@ impl Moving {
             let said = |name: &str| l10n.fmt("library-move-one", &[("name", name.into())]);
             return (cut_name(text, style, w - hint, name, said), choose);
         };
+        if row.note == Note::Here {
+            let said = |folder: &str| l10n.fmt("library-move-new-folder-in", &[("folder", folder.into())]);
+            return (cut_name(text, style, w, &collections::name(&row.path), said), String::new());
+        }
         let folder = cut_name(text, style, w * 2 / 5, &collections::name(&row.path), str::to_owned);
         match &self.name {
             Some(name) => {
@@ -248,7 +257,7 @@ impl Books {
         }
         moving.bar.place(screen, t);
         moving.bar.set_off(MoveAction::NewFolder, !new_folder);
-        moving.bar.set_off(MoveAction::Here, moving.chosen.is_none());
+        moving.bar.set_off(MoveAction::Here, !moving.can_move());
     }
     /// Where the page's New folder makes one: in the folder chosen, or in the
     /// first library folder.

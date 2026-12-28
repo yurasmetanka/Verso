@@ -334,7 +334,7 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The bar's upper row holds the current book's strip, Back at its right end
+/// The bar's upper row holds the current book's strip, Back at the hand's end
 /// inside a folder, or Back alone; the grid never moves for it.
 #[test]
 fn back_and_the_strip_share_the_bars_upper_row() -> anyhow::Result<()> {
@@ -363,6 +363,12 @@ fn back_and_the_strip_share_the_bars_upper_row() -> anyhow::Result<()> {
         books.navigate(nested(), cx);
         let (strip, back) = (books.frame.strip, books.frame.back.as_ref().unwrap().rect());
         assert_eq!((strip.right() + t.sizes.gap, back.right(), back.h), (back.x, 1210, strip.h));
+        // Settings, opened over it, gives it to the other hand.
+        books.store.update_settings(|s| s.set_hand(crate::store::Hand::Left)).unwrap();
+        books.on_return(cx);
+        let (mirrored, left) = (books.frame.strip, books.frame.back.as_ref().unwrap().rect());
+        assert_eq!((left.x, left.right() + t.sizes.gap, mirrored.right()), (26, mirrored.x, 1210));
+        assert_eq!((left.w, mirrored.w), (back.w, strip.w));
         assert_eq!(books.grid.rect(), grid);
         // A slow press opens it too, as it does Back.
         let at = strip.center();

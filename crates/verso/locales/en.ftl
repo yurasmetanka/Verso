@@ -3112,6 +3112,8 @@ library-move-choose = Choose a folder
 library-move-here = Move here
 # In place of a folder’s number of books: what is moved is in it already.
 library-move-it-is-here = It is here
+# In place of “Move … to …” once the folder chosen has all that is moved already: only New folder works there.
+library-move-new-folder-in = New folder in { $folder }
 library-move-one = Move { $name }
 library-move-one-to = Move { $name } to { $folder }
 library-move-several-to = Move { $count } to { $folder }

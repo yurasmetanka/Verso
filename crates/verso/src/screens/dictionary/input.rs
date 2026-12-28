@@ -180,6 +180,7 @@ impl Lookup {
         if self.on_wikipedia() {
             // Only for now: it doesn't have the dictionaries' height.
             self.wikipedia_tall = Some(wanted);
+            self.size = if wanted { Size::Tall } else { Size::Low };
             return None;
         }
         self.tall = wanted;

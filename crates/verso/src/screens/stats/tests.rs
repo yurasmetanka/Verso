@@ -596,6 +596,32 @@ fn turning_the_display_keeps_what_each_tab_shows() {
     assert_eq!((panel.kind.clone(), panel.side), (Kind::Book("b03".into()), Side::Left));
 }
 
+/// The page before Stats stays on screen until there is something to show, or
+/// for `OPEN_WAIT`; a touch meant for that page does nothing here.
+#[test]
+fn opening_waits_a_moment_for_the_figures() {
+    for comes in [true, false] {
+        let mut x = Test::new(&[("a", "2026-12-01", 20)], &[]);
+        x.s = StatsScreen::new(&x.t, PORTRAIT, x.s.store.clone(), no_wake());
+        let until = x.s.held_until.expect("it waits");
+        assert!(x.s.keeps_canvas() && !x.s.allows_top_drawer() && x.s.deadline().unwrap() <= until);
+        let month = x.s.tabs.rect().center();
+        x.gesture(Gesture::Down(month));
+        x.gesture(Gesture::Tap(month));
+        assert_eq!((x.s.tabs.open, x.redrawn), (Tab::Week, false));
+        // A message still up is drawn on the page kept.
+        x.draw();
+        assert!(x.s.fills_canvas() && x.canvas.gray_data().iter().all(|&px| px == PAPER));
+        if comes {
+            assert!(x.s.poll(true));
+        } else {
+            x.with_cx(until, |s, cx| s.on_tick(cx));
+            assert!(x.redrawn && x.s.opening(), "the tabs over an empty page");
+        }
+        assert!(!x.s.keeps_canvas() && x.s.allows_top_drawer());
+    }
+}
+
 #[test]
 fn a_tab_an_arrow_and_a_panel_refresh_only_what_changed() {
     let mut x = Test::new(&[("a", "2026-11-26", 50), ("a", "2026-11-30", 30), ("a", "2026-12-01", 20)], &[]);
