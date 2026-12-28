@@ -7,7 +7,7 @@ use super::*;
 use crate::geom::Point;
 use crate::platform::KeyAction;
 use crate::screens::settings::frame::SettingsFrame;
-use crate::screens::settings::screen::tests::{draw, env, tap, with_cx};
+use crate::screens::settings::testing::{draw, env, tap, with_cx};
 use crate::screens::settings::tests::Bench;
 use crate::ui::fit::SCREENS;
 use crate::ui::gesture::Direction;

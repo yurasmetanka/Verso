@@ -159,6 +159,7 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
         net: net.clone(),
         open_book: Some(id.clone()),
         library: books.library_snapshot(),
+        book: None,
     };
     let (dark, transfer) = (PageId::DarkMode.open(&t, portrait, &env), PageId::Transfer.open(&t, portrait, &env));
     // Setup run again over Settings keeps its page.
@@ -293,7 +294,7 @@ fn home_reader_uses_authoritative_position_and_returns_to_home() -> anyhow::Resu
         books.reader.as_mut().unwrap().lookup("Hello", crate::screens::dictionary::Tab::Dictionary, cx);
         let manage = books.reader.as_mut().unwrap().dictionaries_point(&t);
         books.on_gesture(Gesture::Down(manage), cx);
-        assert!(matches!(books.on_gesture(Gesture::Tap(manage), cx), Action::Push(_)));
+        assert!(matches!(books.on_gesture(Gesture::Tap(manage), cx), Action::OpenSettings(Some(_))));
         assert!(books.reader.is_some());
         books.on_background(cx);
         assert!(!books.browsing_ready && books.index.books.is_empty());

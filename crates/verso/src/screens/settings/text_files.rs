@@ -222,7 +222,7 @@ pub(super) fn fit_samples(
 
 #[cfg(test)]
 mod tests {
-    use super::super::screen::tests::with_cx;
+    use super::super::testing::with_cx;
     use super::super::tests::Bench;
     use super::*;
     use crate::screens::Screen;

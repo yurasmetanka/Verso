@@ -9,8 +9,8 @@
 //! to, `foot.rs` the buttons and arrows under the text, `choices.rs` the list
 //! they open, `lookups.rs` asking, the chain of words and choosing, `input.rs`
 //! touches and keys, and `draw.rs` drawing. `tabs.rs` holds the online tabs
-//! (`wikipedia.rs` and `translate.rs`), `size_row.rs` the text size for
-//! Settings, `passage_bar.rs` the bar beside a passage and `style_picker.rs`
+//! (`wikipedia.rs` and `translate.rs`), `text_size.rs` the text's
+//! size, `passage_bar.rs` the bar beside a passage and `style_picker.rs`
 //! the highlight style picker that holding Highlight opens.
 mod choices;
 mod content;
@@ -21,9 +21,9 @@ mod lines;
 mod lookups;
 mod passage_bar;
 mod placing;
-mod size_row;
 mod style_picker;
 mod tabs;
+mod text_size;
 mod translate;
 mod wikipedia;
 
@@ -31,9 +31,9 @@ pub use content::LookupEvent;
 pub(crate) use content::styled_blocks;
 pub use lines::PageLines;
 pub use passage_bar::{SelectionAction, SelectionActions};
-pub use size_row::{SizeRow, TextSize};
 pub use style_picker::style_icon;
 pub use tabs::{Languages, Tab, Tabs};
+pub use text_size::TextSize;
 
 use crate::{
     dictionary::{
@@ -50,7 +50,7 @@ use crate::{
     i18n::L10n,
     online::{Error, QUERY_LIMIT, translate::Provider, wikipedia::Edition},
     platform::{RefreshMode, TextInput},
-    screens::{EventCx, dictionaries::set_display_name, format},
+    screens::{EventCx, format, settings::set_display_name},
     store::Store,
     ui::{
         gesture::Gesture,

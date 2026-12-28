@@ -5,10 +5,9 @@
 //! packs there are to download.
 use crate::document::FontFace;
 use crate::gfx::Icon;
-use crate::screens::text_sheet::{FirstFont, INTER, MoreFonts, listed_fonts};
+use crate::screens::text_choices::{FirstFont, INTER, listed_fonts, more_fonts};
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, UiFont};
-use crate::ui::widgets::ButtonKind;
 
 use super::model::{Face, Page, Row, RowEvent, RowId, Section};
 use super::{Env, PageId, save};
@@ -42,7 +41,7 @@ impl InterfaceFontPage {
         let store = &self.env.store;
         let current = summary(&store.settings());
         self.pending = store.fonts_pending();
-        self.fonts = listed_fonts(&store.fonts(), FirstFont::Inter, "", &current);
+        self.fonts = listed_fonts(&store.fonts(), Some(FirstFont::Inter), "", &current);
         self.page = self.fonts.iter().position(|font| font.name == current).unwrap_or(0) / SHOWN;
     }
 
@@ -99,11 +98,11 @@ impl Page for InterfaceFontPage {
             .columns(1),
         ];
         if self.last_page() > 0 {
-            rows.push(Row::button("more", l10n.t("font-more-shown"), ButtonKind::Secondary).icon(Icon::ChevronDown));
+            rows.push(Row::button("more", l10n.t("font-more-shown")).icon(Icon::ChevronDown));
         }
-        let packs = self.page == self.last_page() && MoreFonts::new(&store.updates().offers(), l10n).is_some();
+        let packs = self.page == self.last_page() && more_fonts(&store.updates().offers());
         if packs {
-            rows.push(Row::button("download", l10n.t("font-get-more"), ButtonKind::Secondary));
+            rows.push(Row::button("download", l10n.t("font-get-more")));
         }
         if self.pending {
             rows.push(Row::text("loading", l10n.t("font-loading")));

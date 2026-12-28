@@ -4,11 +4,15 @@
 //! results are all this list. Between the rows a page can have a gray button,
 //! a note, and a part it draws itself (`Form`).
 //!
-//! A tap anywhere on a row counts. Rows that don't fit go on the next page
+//! A tap anywhere on a row counts, except where the row's name and its switch
+//! do different things (`Look::split`). Rows with three lines before their
+//! name (`Look::grip`) can be put in another order: held, or by those lines,
+//! a row is dragged to its new place, which a black line shows; the rows move
+//! when the finger lifts. Rows that don't fit go on the next page
 //! (the frame's page buttons), never a heading without a row under it. A long
 //! value is cut short; a name never is: it gets smaller, then a second line.
 
-use crate::geom::Rect;
+use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, TextRenderer, Weight, WrappedLine};
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
@@ -39,6 +43,10 @@ const PRESS_PAD_MM: f32 = 1.2;
 /// A name's second line of explanation, below the name.
 const SUB_TOP_MM: f32 = 0.2;
 
+/// The three lines before a row's name, and the space after them.
+const GRIP_GAP_MM: f32 = 2.03;
+/// The black line where a dragged row would go.
+const DROP_MM: f32 = 0.5;
 /// A gray button: its height, beside its words, and above it.
 const BUTTON_MM: f32 = 8.97;
 const BUTTON_PAD_MM: f32 = 3.7;
@@ -116,6 +124,12 @@ pub(super) struct RowItem {
     pub(super) enabled: bool,
     pub(super) gray: bool,
     pub(super) dot: bool,
+    /// It can be dragged to another place among the rows like it.
+    pub(super) grip: bool,
+    /// Its name and its switch do different things.
+    pub(super) split: bool,
+    /// Its name starts where those of the rows with a grip do.
+    pub(super) indent: bool,
     pub(super) end: End,
     /// The settings page it opens.
     pub(super) opens: Option<PageId>,
@@ -129,7 +143,7 @@ impl RowItem {
             _ => (None, None),
         };
         let form = match row.kind {
-            Kind::Button { .. } => Form::Button,
+            Kind::Button => Form::Button,
             Kind::Note => Form::Note,
             Kind::Custom => Form::Custom,
             _ if row.look.fact => Form::Fact,
@@ -149,6 +163,9 @@ impl RowItem {
             enabled: row.enabled && !row.look.waiting && !still,
             gray: !row.enabled || row.look.waiting || row.look.dim,
             dot: row.look.dot,
+            grip: row.look.grip,
+            split: row.look.split,
+            indent: row.look.indent,
             end: row.look.end,
             opens: row.opens,
         }
@@ -160,6 +177,26 @@ pub(super) fn items(page: PageId, sections: &[Section]) -> Vec<Item> {
     let rows = |s: &Section| s.rows.iter().map(|row| Item::Row(RowItem::new(page, row))).collect::<Vec<_>>();
     let heading = |s: &Section| s.label.as_ref().map(|label| Item::Heading(label.clone().into_owned()));
     sections.iter().flat_map(|s| heading(s).into_iter().chain(rows(s))).collect()
+}
+
+/// What a touch on the list comes to.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum ListEvent {
+    /// The row was tapped, or its name where it is split from its switch.
+    Tap(RowItem),
+    /// Its switch was.
+    Switch(RowItem),
+    /// It was dragged to be the row of this index among the rows with a grip.
+    Move(RowItem, usize),
+}
+
+/// A row on its way to another place.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Drag {
+    item: usize,
+    /// The place among the rows with a grip before which it goes; None where
+    /// it stays.
+    to: Option<usize>,
 }
 
 /// What a page says about the parts it draws itself.
@@ -184,6 +221,9 @@ pub(super) struct RowList {
     pages: usize,
     press: Press,
     held: Option<usize>,
+    /// The touch is on the switch of a split row.
+    on_switch: bool,
+    drag: Option<Drag>,
     /// The items or their place changed since they were laid out.
     stale: bool,
 }
@@ -198,7 +238,7 @@ impl RowList {
         // one it is on.
         let same = self.items.len() == items.len() && self.items.iter().zip(&items).all(|(a, b)| a.is_same(b));
         if !same {
-            (self.press, self.held) = Default::default();
+            (self.press, self.held, self.drag) = Default::default();
             self.placed.clear();
         }
         self.items = items;
@@ -218,12 +258,22 @@ impl RowList {
     }
 
     /// The item held down.
-    pub(super) fn pressed(&self) -> Option<usize> {
+    fn down(&self) -> Option<usize> {
         self.held.filter(|_| self.press.is_down())
     }
 
+    /// What shows of the touch under way.
+    pub(super) fn pressed(&self) -> impl PartialEq + use<> {
+        (self.down(), self.on_switch, self.drag)
+    }
+
+    pub(super) fn is_dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    /// Forgets the touch under way, which sleep has cut off.
     pub(super) fn let_go(&mut self) {
-        (self.press, self.held) = Default::default();
+        (self.press, self.held, self.drag) = Default::default();
     }
 
     /// Goes to the page with the row that opens `opened`, or is `row`.
@@ -254,11 +304,14 @@ impl RowList {
             if y + needs > self.area.bottom() && y > self.area.y {
                 (page, y) = (page + 1, self.area.y);
             }
-            let after_heading = i > 0 && matches!(self.items[i - 1], Item::Heading(_));
+            let before = i.checked_sub(1).map(|before| self.form(Some(before)));
+            // Under a heading, between two buttons, and under what a button is for.
+            let joined = before == Some(None)
+                || self.is_button(i) && matches!(before, Some(Some(Form::Button | Form::Custom | Form::Note)));
             let lined =
                 !matches!(&self.items[i], Item::Row(row) if matches!(row.form, Form::Note | Form::Custom | Form::Fact));
             let rect = Rect::new(self.area.x, y, self.area.w, h);
-            self.placed.push(Placed { item: i, page, rect, line: lined && y > self.area.y && !after_heading });
+            self.placed.push(Placed { item: i, page, rect, line: lined && y > self.area.y && !joined });
             y += h;
         }
         self.pages = page + 1;
@@ -272,10 +325,14 @@ impl RowList {
         }
     }
 
+    fn is_button(&self, i: usize) -> bool {
+        self.form(Some(i)) == Some(Form::Button)
+    }
+
     /// The space above and below a button or a note, by what is around it.
     fn around(&self, i: usize, t: &Theme) -> (i32, i32) {
         let above = match (self.form(Some(i)), i.checked_sub(1).map(|before| self.form(Some(before)))) {
-            (Some(Form::Button), None) => BUTTON_FIRST_MM,
+            (Some(Form::Button), None | Some(Some(Form::Button))) => BUTTON_FIRST_MM,
             (Some(Form::Button), _) => BUTTON_TOP_MM,
             (_, Some(Some(Form::Button))) => NOTE_BUTTON_MM,
             _ => NOTE_TOP_MM,
@@ -321,22 +378,85 @@ impl RowList {
         self.placed.iter().filter(|p| p.page == self.page)
     }
 
-    /// The row tapped.
-    pub(super) fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<RowItem> {
+    /// The rows with a grip on this page, with their place among all of them.
+    fn grips(&self) -> Vec<(usize, Placed)> {
+        let grip = |i: usize| matches!(&self.items[i], Item::Row(row) if row.grip);
+        let place = |item: usize| (0..item).filter(|&i| grip(i)).count();
+        self.shown().filter(|at| grip(at.item)).map(|at| (place(at.item), *at)).collect()
+    }
+
+    /// Where the row dragged to `y` goes: before the row of this place.
+    fn drop_at(&self, item: usize, y: i32) -> Option<usize> {
+        let grips = self.grips();
+        let from = grips.iter().find(|(_, at)| at.item == item)?.0;
+        let (last, _) = grips.last()?;
+        let before = grips.iter().find(|(_, at)| y < at.rect.y + at.rect.h / 2).map_or(last + 1, |(i, _)| *i);
+        // On either side of itself it stays where it is.
+        (before != from && before != from + 1).then_some(before)
+    }
+
+    /// The row dragged, and what comes of it when the finger lifts.
+    fn dragged(&mut self, g: &Gesture) -> Option<ListEvent> {
+        let Drag { item, to } = self.drag?;
+        if !g.ends_touch() {
+            self.drag = Some(Drag { item, to: self.drop_at(item, g.pos().y) });
+            return None;
+        }
+        (self.press, self.held, self.drag) = Default::default();
+        let Item::Row(row) = &self.items[item] else { return None };
+        // The three lines only tapped: as its name.
+        if let Gesture::Tap(_) = g {
+            return Some(ListEvent::Tap(row.clone()));
+        }
+        let from = self.grips().into_iter().find(|(_, at)| at.item == item)?.0;
+        // The app ends the touch at no place of its own (sleep, USB, a turn):
+        // the finger never let go of the row.
+        if *g == Gesture::Cancel(Point::default()) {
+            return None;
+        }
+        let to = to?;
+        Some(ListEvent::Move(row.clone(), if to > from { to - 1 } else { to }))
+    }
+
+    /// What a touch does to the row under it.
+    pub(super) fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<ListEvent> {
         if let Gesture::Down(p) = g {
+            self.drag = None;
             let live = |at: &&Placed| matches!(&self.items[at.item], Item::Row(row) if row.enabled);
-            let held = self.shown().filter(live).find(|at| self.touch_rect(at, t).contains(*p)).map(|at| at.item);
-            self.held = held;
+            let held = self.shown().filter(live).find(|at| self.touch_rect(at, t).contains(*p)).copied();
+            self.held = held.map(|at| at.item);
+            let switch_x = self.area.right() - t.mm(SWITCH_W_MM) - t.mm(GAP_MM);
+            let row = held.and_then(|at| match &self.items[at.item] {
+                Item::Row(row) => Some((at, row)),
+                Item::Heading(_) => None,
+            });
+            self.on_switch = row.is_some_and(|(_, row)| row.split && row.switch.is_some() && p.x >= switch_x);
+            if let Some((at, row)) = row
+                && row.grip
+                && p.x < self.area.x + grip_w(t)
+            {
+                self.drag = Some(Drag { item: at.item, to: None });
+            }
+        }
+        if self.drag.is_some() {
+            return self.dragged(g);
         }
         let i = self.held?;
         let at = *self.shown().find(|at| at.item == i)?;
-        let tapped = self.press.on_gesture(g, self.touch_rect(&at, t));
-        match &self.items[i] {
-            Item::Row(row) if row.enabled && matches!(tapped, Some(PressEvent::Tap | PressEvent::LongPressEnd)) => {
-                Some(row.clone())
-            }
-            _ => None,
+        let Item::Row(row) = &self.items[i] else { return None };
+        if matches!(g, Gesture::LongPress(_)) && row.grip && self.press.is_down() {
+            self.press = Press::default();
+            self.on_switch = false;
+            self.drag = Some(Drag { item: i, to: None });
+            return None;
         }
+        let row = row.clone();
+        let tapped = self.press.on_gesture(g, self.touch_rect(&at, t));
+        if !matches!(tapped, Some(PressEvent::Tap | PressEvent::LongPressEnd)) || !row.enabled {
+            return None;
+        }
+        let switched = row.switch.is_some() && (!row.split || self.on_switch);
+        Some(if switched { ListEvent::Switch(row) } else { ListEvent::Tap(row) })
     }
 
     /// Where a row takes touches: all of it, or a button's own place.
@@ -374,11 +494,13 @@ impl RowList {
                 }
                 Item::Row(row) => match row.form {
                     Form::Row => {
-                        draw_row(cx, row, at.rect, self.pressed() == Some(at.item));
+                        let held = self.down() == Some(at.item) && !self.on_switch;
+                        let dragged = self.drag.is_some_and(|drag| drag.item == at.item);
+                        draw_row(cx, row, at.rect, held || dragged);
                     }
                     Form::Button => {
                         let rect = self.touch_rect(at, t);
-                        draw_button(cx, row, rect, self.pressed() == Some(at.item));
+                        draw_button(cx, row, rect, self.down() == Some(at.item));
                     }
                     Form::Note => {
                         let rect = Rect { y: at.rect.y + self.around(at.item, t).0, ..at.rect };
@@ -396,6 +518,19 @@ impl RowList {
                 },
             }
         }
+        self.draw_drop(cx);
+    }
+
+    /// The black line where the dragged row would go.
+    fn draw_drop(&self, cx: &mut DrawCx) {
+        let Some(Drag { to: Some(to), .. }) = self.drag else { return };
+        let grips = self.grips();
+        let before = grips.iter().find(|(i, _)| *i == to).map(|(_, at)| at.rect.y);
+        let Some(y) = before.or_else(|| grips.last().map(|(_, at)| at.rect.bottom())) else { return };
+        let h = cx.theme.mm(DROP_MM);
+        let line = Rect::new(self.area.x, y - h / 2, self.area.w, h);
+        cx.fill(line, INK_FILL);
+        cx.hint(line, RefreshMode::Fast);
     }
 
     /// Where the row is, for tests.
@@ -472,9 +607,11 @@ fn parts<'a>(row: &'a RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> Pa
     let gap = t.mm(GAP_MM);
     let dot = if row.dot { dot_w(t) } else { 0 };
     let name_w = text.width(&row.name, style.style).ceil() as i32 + dot;
+    let w = w - if row.grip || row.indent { grip_w(t) } else { 0 };
     let room = match (row.switch, row.end) {
         (Some(_), _) => w - t.mm(SWITCH_W_MM) - gap,
         (None, End::Arrow) => w - t.sizes.icon_small + t.mm(ARROW_OUT_MM),
+        (None, End::Icon(_)) => w - t.sizes.icon - gap,
         (None, End::Nothing) => w + t.mm(VALUE_GAP_MM),
         (None, End::Button) => w - end_button_w(row, w, text, t) - gap,
     };
@@ -493,6 +630,11 @@ fn parts<'a>(row: &'a RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> Pa
     Parts { name, name_style: LineStyle { style: fitted, line: name_line }, name_line, words, sub, value }
 }
 
+/// The three lines before a name, with the space after them.
+fn grip_w(t: &Theme) -> i32 {
+    t.sizes.icon_small + t.mm(GRIP_GAP_MM)
+}
+
 /// The dot after a name, with the space before it.
 fn dot_w(t: &Theme) -> i32 {
     t.mm(1.35) + t.mm(1.5)
@@ -502,10 +644,11 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
     let t = cx.theme;
     let parts = parts(row, rect.w, cx.text, t);
     // A switch answers by switching; what opens something shows the press.
-    let inverted = pressed && row.switch.is_none() && row.end != End::Button;
+    let inverted = pressed && (row.switch.is_none() || row.split) && row.end != End::Button;
     if inverted {
         let pad = t.mm(PRESS_PAD_MM);
-        let fill = Rect::new(rect.x - pad, rect.y + t.sizes.divider, rect.w + 2 * pad, rect.h - t.sizes.divider);
+        let w = if row.switch.is_some() { rect.w - t.mm(SWITCH_W_MM) - t.mm(GAP_MM) } else { rect.w + pad };
+        let fill = Rect::new(rect.x - pad, rect.y + t.sizes.divider, w + pad, rect.h - t.sizes.divider);
         cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
         cx.hint(fill, RefreshMode::Fast);
     }
@@ -514,12 +657,18 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
         (_, true) => (INK, INK_SOFT),
         _ => (INK_OFF, INK_OFF),
     };
+    if row.grip {
+        let icon = t.sizes.icon_small;
+        let y = rect.y + t.sizes.divider;
+        cx.icon(crate::gfx::Icon::Menu, Rect::new(rect.x, y, icon, rect.h - t.sizes.divider), icon, soft);
+    }
+    let left = rect.x + if row.grip || row.indent { grip_w(t) } else { 0 };
     let detail = t.text.detail;
     let sub_h = if parts.sub.is_empty() { 0 } else { t.mm(SUB_TOP_MM) + parts.sub.len() as i32 * detail.line };
     let names_h = parts.name.len() as i32 * parts.name_line;
     let mut y = rect.y + (rect.h + t.sizes.divider - names_h - sub_h) / 2;
     for name in &parts.name {
-        let line = Rect::new(rect.x, y, parts.words, parts.name_line);
+        let line = Rect::new(left, y, parts.words, parts.name_line);
         cx.label(name, parts.name_style, ink, line, HAlign::Left);
         y += parts.name_line;
     }
@@ -527,12 +676,12 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
         && let Some(last) = parts.name.last()
     {
         let r = t.mm(1.5) as f32 / 2.0;
-        let x = rect.x as f32 + cx.text.width(last, parts.name_style.style) + t.mm(1.35) as f32 + r;
+        let x = left as f32 + cx.text.width(last, parts.name_style.style) + t.mm(1.35) as f32 + r;
         cx.canvas.fill_circle(x, (y - parts.name_line / 2) as f32, r, ink);
     }
     y += t.mm(SUB_TOP_MM);
     for line in &parts.sub {
-        cx.label(&line.text, detail, soft, Rect::new(rect.x, y, parts.words, detail.line), line.align());
+        cx.label(&line.text, detail, soft, Rect::new(left, y, parts.words, detail.line), line.align());
         y += detail.line;
     }
     let middle = Rect { y: rect.y + t.sizes.divider, h: rect.h - t.sizes.divider, ..rect };
@@ -543,6 +692,12 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
                 let arrow = Rect::new(rect.right() - icon + t.mm(ARROW_OUT_MM), middle.y, icon, middle.h);
                 cx.icon(crate::gfx::Icon::ChevronRight, arrow, icon, ink);
                 arrow.x
+            }
+            End::Icon(end) => {
+                let icon = t.sizes.icon;
+                let at = Rect::new(rect.right() - icon, middle.y, icon, middle.h);
+                cx.icon(end, at, icon, ink);
+                at.x
             }
             End::Nothing => rect.right() + t.mm(VALUE_GAP_MM),
             End::Button => {
@@ -558,7 +713,7 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, pressed: bool) {
         }
         return;
     };
-    draw_switch(cx, on, row.enabled, middle);
+    draw_switch(cx, on, !row.gray, middle);
 }
 
 /// A gray button at the left of `area`, as wide as its words.

@@ -4,7 +4,7 @@
 use super::*;
 use crate::screens::reader::draw::bar_data;
 use crate::screens::reader::panels::{layout, text};
-use crate::screens::text_sheet::Setting;
+use crate::screens::text_choices::Setting;
 
 #[test]
 fn text_settings_errors_survive_rendering_and_retry_without_overwriting_other_settings() -> anyhow::Result<()> {

@@ -573,7 +573,7 @@ footer a { color: inherit; }
       <div id="files-shortcuts" class="shortcuts"></div>
       <div id="files-crumbs" class="crumbs"></div>
       <p id="files-readonly" class="readonly-note" hidden></p>
-      <p id="files-live" class="readonly-note" hidden data-i18n="web-files-live-note">Verso uses changes here after it restarts: tap Done on the {{DEVICE}}, then Restart. Until then the Books tab is read-only.</p>
+      <p id="files-live" class="readonly-note" hidden data-i18n="web-files-live-note-back">Verso uses changes here after it restarts: tap Back on the {{DEVICE}}, then Restart. Until then the Books tab is read-only.</p>
       <div id="files-drop" class="drop">
         <div class="drop-main">
           <span data-i18n="web-files-drop">Drop files here, or</span>
@@ -923,7 +923,7 @@ async function loadStatus() {
 const messages = {
   wrong: tr("web-login-wrong"),
   "new-code": tr("web-login-new-code"),
-  locked: tr("web-login-locked"),
+  locked: tr("web-login-locked-back"),
   busy: tr("web-login-busy"),
 };
 
@@ -1236,7 +1236,7 @@ function setBooksLocked(locked) {
   $("book-drop").hidden = locked;
   const note = $("books-readonly");
   note.hidden = !locked;
-  note.replaceChildren(svgIcon("icon-lock"), document.createTextNode(tr("web-books-readonly")));
+  note.replaceChildren(svgIcon("icon-lock"), document.createTextNode(tr("web-books-readonly-back")));
   if (locked) uploadQueue = [];
   renderBooks();
 }
@@ -3656,7 +3656,7 @@ function renderTranslate() {
   const locked = !!translateData.restart;
   const note = $("translate-readonly");
   note.hidden = !locked;
-  note.replaceChildren(svgIcon("icon-lock"), document.createTextNode(tr("web-translate-readonly")));
+  note.replaceChildren(svgIcon("icon-lock"), document.createTextNode(tr("web-translate-readonly-back")));
   const isDeepl = translateData.provider === "deepl";
   $("tr-google").setAttribute("aria-pressed", String(!isDeepl));
   $("tr-deepl").setAttribute("aria-pressed", String(isDeepl));
@@ -3800,7 +3800,7 @@ function renderSync(fill) {
   const locked = !!syncData.restart;
   const note = $("sync-readonly");
   note.hidden = !locked;
-  note.replaceChildren(svgIcon("icon-lock"), document.createTextNode(tr("web-sync-readonly")));
+  note.replaceChildren(svgIcon("icon-lock"), document.createTextNode(tr("web-sync-readonly-back")));
   for (const id of ["sync-address", "sync-username", "sync-password", "sync-save"]) $(id).disabled = locked;
   if (fill) {
     $("sync-address").value = syncData.address;
@@ -3889,7 +3889,7 @@ function renderCatalogs() {
   const locked = !!catalogData.restart;
   const note = $("catalog-readonly");
   note.hidden = !locked;
-  note.replaceChildren(svgIcon("icon-lock"), document.createTextNode(tr("web-catalog-readonly")));
+  note.replaceChildren(svgIcon("icon-lock"), document.createTextNode(tr("web-catalog-readonly-back")));
 
   const list = $("catalog-list");
   list.replaceChildren();

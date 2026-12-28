@@ -616,6 +616,17 @@ fn a_failed_pdf_part_does_not_cancel_a_turn_to_another_part() {
     remove_store("failed-part");
 }
 
+/// Settings opened before the book has must not lay a PDF out as text.
+#[test]
+fn a_pdf_is_one_before_it_has_opened() {
+    let (mut r, _commands) = test_reader("fixed-by-name");
+    for (name, fixed) in [("a.epub", false), ("a.pdf", true), ("a.cbz", true)] {
+        r.book_path = Some(name.into());
+        assert_eq!(r.open_book().fixed, fixed, "{name}");
+    }
+    remove_store("fixed-by-name");
+}
+
 #[test]
 fn a_text_map_sent_under_a_later_layout_generation_is_kept() {
     let (mut r, _commands) = test_reader("late-text-map");
@@ -627,8 +638,14 @@ fn a_text_map_sent_under_a_later_layout_generation_is_kept() {
         r.bars.text = None;
         // From an earlier book it is not.
         r.bars.opened = 5;
-        r.receive(Reply::TextMap { generation: 4, map }, cx);
+        r.receive(Reply::TextMap { generation: 4, map: map.clone() }, cx);
         assert!(r.bars.text.is_none());
+        // Settings showed a page of that book, then one of this.
+        r.bars.borrower = r.worker.borrow(true);
+        r.receive(Reply::TextMap { generation: r.bars.borrower, map: map.clone() }, cx);
+        assert!(r.bars.text.is_none());
+        r.receive(Reply::TextMap { generation: r.worker.borrow(true), map }, cx);
+        assert!(r.bars.text.is_some());
     });
     remove_store("late-text-map");
 }

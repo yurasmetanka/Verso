@@ -255,6 +255,16 @@ impl Tabs {
         self.replies.forget_translation();
     }
 
+    /// Takes the service and key saved in Settings; false when it has them.
+    pub fn set_service(&mut self, provider: Provider, deepl_api_key: Option<String>) -> bool {
+        if (provider, &deepl_api_key) == (self.languages.provider, &self.languages.deepl_api_key) {
+            return false;
+        }
+        self.languages.deepl_api_key = deepl_api_key;
+        self.set_provider(provider);
+        true
+    }
+
     /// A DeepL key is saved, so there is a service to switch to.
     pub fn can_switch_provider(&self) -> bool {
         self.languages.deepl_api_key.is_some()

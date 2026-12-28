@@ -190,7 +190,7 @@ impl Lookup {
         match self.tabs.current() {
             Tab::Dictionary => {
                 if self.gets_dictionaries() {
-                    chips.push(Chip::new(Act::GetDictionaries, l10n.t("dicts-get-dictionaries")));
+                    chips.push(Chip::new(Act::GetDictionaries, l10n.t("lookup-get-dictionaries")));
                 }
                 if let Some(module) = self.forms_offer.as_ref().filter(|_| self.forms_hint()) {
                     let size = format::file_size(module.download, l10n);

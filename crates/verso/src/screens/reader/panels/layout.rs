@@ -43,7 +43,7 @@ const CLEAR_MM: f32 = 12.0;
 
 /// A bar of the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::screens::reader) enum Edge {
+pub(in crate::screens) enum Edge {
     Top,
     Bottom,
 }
@@ -63,7 +63,7 @@ impl Edge {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::screens::reader) enum Margin {
+pub(in crate::screens) enum Margin {
     Top,
     Side,
     Bottom,
@@ -85,7 +85,7 @@ impl Margin {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::screens::reader) enum Control {
+pub(in crate::screens) enum Control {
     TwoPages,
     ExtendText,
     ChapterMarks,
@@ -101,15 +101,25 @@ pub(in crate::screens::reader) enum Control {
 /// One of a bar's three parts.
 type Part = (Edge, usize);
 
-pub(in crate::screens::reader) struct LayoutPanel {
+/// Where Back goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::screens) enum Way {
+    /// To the menu the panel was opened from.
+    Menu,
+    /// Held open from the bottom bar there was none before it, and Back
+    /// closes the panel.
+    Page,
+    /// In Settings, whose own bar has Back: only a part's list has one.
+    Nowhere,
+}
+
+pub(in crate::screens) struct LayoutPanel {
     l10n: L10n,
     screen: Rect,
     side: Side,
     /// A PDF or comic: margins, Extend text and two pages do nothing for it.
     fixed: bool,
-    /// Opened from the menu, where Back then goes. Held open from the bottom
-    /// bar there was none before it, and Back closes the panel.
-    from_menu: bool,
+    way: Way,
     panel: SidePanel,
     controls: Controls<Control>,
     margins: Vec<(Margin, LevelColumn)>,
@@ -121,21 +131,13 @@ pub(in crate::screens::reader) struct LayoutPanel {
 }
 
 impl LayoutPanel {
-    pub fn new(
-        t: &Theme,
-        screen: Rect,
-        side: Side,
-        fixed: bool,
-        from_menu: bool,
-        layout: &PageLayout,
-        l10n: L10n,
-    ) -> Self {
+    pub fn new(t: &Theme, screen: Rect, side: Side, fixed: bool, way: Way, layout: &PageLayout, l10n: L10n) -> Self {
         let mut panel = Self {
             l10n,
             screen,
             side,
             fixed,
-            from_menu,
+            way,
             panel: SidePanel::new(side, From::Edge, 0, 0, screen, t),
             controls: Controls::new(),
             margins: Vec::new(),
@@ -204,6 +206,9 @@ impl LayoutPanel {
             }
             tile(Control::ResetMargins, "layout-panel-reset-margins")
         });
+        if self.way == Way::Nowhere {
+            return self.controls.row(row(), gap, [last]);
+        }
         // Over two of the three columns, and Back under the third.
         self.controls.row_with_back(row(), gap, self.side, 3, [last], Control::Back);
     }
@@ -357,7 +362,7 @@ impl LayoutPanel {
                 return None;
             }
             Some(Control::Back) => {
-                return Some(if self.from_menu { PanelEvent::Back } else { PanelEvent::Close });
+                return Some(if self.way == Way::Menu { PanelEvent::Back } else { PanelEvent::Close });
             }
             None => {}
         }
@@ -532,7 +537,7 @@ pub(super) fn fit_samples(
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::Parts;
-    let mut panel = LayoutPanel::new(t, screen, Side::Right, false, true, &PageLayout::default(), l10n);
+    let mut panel = LayoutPanel::new(t, screen, Side::Right, false, Way::Menu, &PageLayout::default(), l10n);
     let mut samples = super::fit_parts("Layout panel", panel.rect(), &panel.controls, t, text);
     for (_, column) in &panel.margins {
         let (needed, room) = column.name_fit(t, text);
@@ -557,7 +562,7 @@ mod tests {
     const SCREEN: Rect = Rect::new(0, 0, 1236, 1648);
 
     fn panel(layout: &PageLayout, side: Side, fixed: bool) -> LayoutPanel {
-        LayoutPanel::new(&Theme::for_dpi(300), SCREEN, side, fixed, true, layout, L10n::default())
+        LayoutPanel::new(&Theme::for_dpi(300), SCREEN, side, fixed, Way::Menu, layout, L10n::default())
     }
     fn tap(p: &mut LayoutPanel, layout: &mut PageLayout, at: Point) -> bool {
         let t = Theme::for_dpi(300);

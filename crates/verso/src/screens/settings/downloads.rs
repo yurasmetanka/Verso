@@ -215,7 +215,7 @@ impl Page for DownloadsPage {
 #[cfg(test)]
 mod tests {
     use super::super::model::Kind;
-    use super::super::screen::tests::env;
+    use super::super::testing::env;
     use super::super::tests::offer;
     use super::*;
     use crate::screens::downloads::sample_module_file;

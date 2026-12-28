@@ -310,21 +310,10 @@ impl Reader {
                         return Action::None;
                     }
                     if let LookupEvent::Manage(set) = &event {
-                        return Action::Push(Box::new(crate::screens::dictionaries::Dictionaries::new(
-                            cx.theme,
-                            self.screen,
-                            self.store.clone(),
-                            self.worker.waker(),
-                            set.as_deref(),
-                        )));
+                        return Action::OpenSettings(Some(crate::screens::settings::dictionaries_of(set.as_deref())));
                     }
                     if let LookupEvent::GetDictionaries = event {
-                        return Action::Push(Box::new(crate::screens::get_dictionaries::GetDictionaries::new(
-                            cx.theme,
-                            self.screen,
-                            self.store.clone(),
-                            self.worker.waker(),
-                        )));
+                        return Action::OpenSettings(Some(crate::screens::settings::PageId::GetMore.into()));
                     }
                     match event {
                         // Each opens its own screen or closes the card on success.
@@ -775,7 +764,8 @@ impl Reader {
     /// does nothing for a PDF or comic. `from_menu`: Back returns to the menu.
     pub(super) fn open_layout(&mut self, from_menu: bool, t: &Theme, l10n: crate::i18n::L10n) {
         let (side, fixed) = (self.last_side(), self.pdf.is_some());
-        let panel = LayoutPanel::new(t, self.screen, side, fixed, from_menu, &self.settings.page_layout, l10n);
+        let way = if from_menu { Way::Menu } else { Way::Page };
+        let panel = LayoutPanel::new(t, self.screen, side, fixed, way, &self.settings.page_layout, l10n);
         self.overlay = Overlay::Layout(Box::new(panel));
     }
     /// True while a book is opening within the brief grace period before

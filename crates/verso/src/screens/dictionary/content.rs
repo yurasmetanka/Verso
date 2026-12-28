@@ -136,7 +136,7 @@ impl Shown<'_> {
             State::Definition { entries, base_forms } => {
                 return self.definition(entries, base_forms.as_ref(), t, l10n).into_iter().map(spaced).collect();
             }
-            State::Missing => vec![line("lookup-msg-missing", false)],
+            State::Missing => vec![line("lookup-msg-none-found", false)],
             State::Disabled => vec![line("lookup-msg-disabled", false)],
             State::NoResult => {
                 let hint = if self.long { "lookup-miss-long-hint" } else { "lookup-miss-hint" };

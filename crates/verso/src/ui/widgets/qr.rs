@@ -1,5 +1,5 @@
 //! QR codes drawn on the canvas: the modules as large as fit in a rect,
-//! on whole pixels. Dark mode draws a tight 4-module white (canvas `INK`)
+//! on whole pixels. The page around it is its quiet zone. Dark mode draws a tight 4-module white (canvas `INK`)
 //! quiet-zone plate around dark (`PAPER`) modules so phones scan it on a
 //! black page.
 
@@ -15,7 +15,7 @@ pub fn draw_qr(cx: &mut DrawCx, rect: Rect, qr: &qrcode::QrCode) {
     cx.hint(rect, RefreshMode::Ui);
     let n = qr.width() as i32;
     let dark_mode = cx.canvas.is_dark();
-    let pad = if dark_mode { 8 } else { 2 };
+    let pad = if dark_mode { 8 } else { 0 };
     let module = (rect.w.min(rect.h) / (n + pad)).max(1);
     let x0 = rect.x + (rect.w - module * n) / 2;
     let y0 = rect.y + (rect.h - module * n) / 2;

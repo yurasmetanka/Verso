@@ -294,9 +294,10 @@ fn a_home_without_books_says_why_and_offers_ways_to_get_some() -> anyhow::Result
         });
         action
     };
-    let library_page = Some(crate::screens::settings::PageId::Library.into());
-    assert!(matches!(tap_way(&mut books, 0), Action::Push(_)));
-    assert!(matches!(tap_way(&mut books, 1), Action::OpenSettings(page) if page == library_page));
+    use crate::screens::settings::PageId;
+    for (i, id) in [PageId::Transfer, PageId::Library].into_iter().enumerate() {
+        assert!(matches!(tap_way(&mut books, i), Action::OpenSettings(page) if page == Some(id.into())));
+    }
     // Catalogues are a third way once one is set up.
     store.update_catalogs(|catalogs| {
         catalogs.push(crate::store::Catalog {

@@ -24,7 +24,7 @@ mod marks;
 mod menu_sync;
 mod offer;
 mod paging;
-mod panels;
+pub(in crate::screens) mod panels;
 mod reading_mark;
 mod replies;
 mod screen;
@@ -55,7 +55,7 @@ use crate::screens::downloads::ModuleSheet;
 use crate::screens::footnote::{Footnote, FootnoteEvent};
 use crate::screens::question::Question;
 use crate::screens::reader_menu::{BarSetup, BookBars, BookKind, MenuBook, MenuEvent, ReaderMenu};
-use crate::screens::text_sheet::MoreFonts;
+use crate::screens::text_choices::more_fonts;
 use crate::screens::update::UpdateScreen;
 use crate::screens::{Action, EventCx, Screen};
 use crate::stats::tracker::{Moment, ReadingTracker};
@@ -72,7 +72,12 @@ use book_language::BookLanguage;
 use end::{EndEvent, EndPanel};
 use image_viewer::ImageViewer;
 use menu_sync::{notes_numbering_for, page_numbering_for, stable_pages};
-use panels::{PanelEvent, layout::LayoutPanel, text::TextPanel, view::ViewPanel};
+use panels::{
+    PanelEvent,
+    layout::{LayoutPanel, Way},
+    text::TextPanel,
+    view::ViewPanel,
+};
 use search::{Origin, SearchBar, SearchEvent, SearchView, Session};
 use selection::SelectionState;
 use std::rc::Rc;
@@ -285,6 +290,8 @@ pub enum Leave {
 struct BarState {
     /// The generation the book was opened with; its text map carries it.
     opened: u64,
+    /// `Worker::borrower` when the book was opened.
+    borrower: u64,
     text: Option<Arc<TextMap>>,
     /// Picture-book keep-screen-pages decision made when this open's text map arrived; None until then. Later page counts don't re-evaluate it.
     stable_screen: Option<bool>,
@@ -481,7 +488,7 @@ impl Overlay {
     fn book_bars(&mut self) -> Option<&mut BookBars> {
         match self {
             Overlay::Menu(menu) => Some(&mut menu.bars),
-            Overlay::Text(panel) => Some(&mut panel.bars),
+            Overlay::Text(panel) => panel.bars.as_mut(),
             Overlay::View(panel) => Some(&mut panel.bars),
             _ => None,
         }
@@ -510,6 +517,7 @@ impl Reader {
         refresh.set_dark(settings.dark_page_flash, settings.dark_chapter_flash);
         let now = Instant::now();
         let l10n = store.l10n();
+        let borrower = worker.borrower();
         Self {
             settings_seen: store.settings_saves(),
             screen,
@@ -583,7 +591,7 @@ impl Reader {
             adjusting: None,
             adjust_pending: false,
             extension: None,
-            bars: BarState { opened: generation, live_due: true, ..BarState::default() },
+            bars: BarState { opened: generation, borrower, live_due: true, ..BarState::default() },
             back: None,
             ways: way_tab::WayTab::default(),
             link_pending: None,

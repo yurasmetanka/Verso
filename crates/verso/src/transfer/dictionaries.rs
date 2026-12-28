@@ -11,12 +11,13 @@ use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use serde_json::{Value, json};
 
 use super::Activity;
 use super::http::{BUFFER, Body, Request, Response, Stop};
-use super::upload::{ActivitySink, UploadGuard, err, intake_error, read_error, receive, write_error};
+use super::upload::{ActivitySink, Arriving, UploadGuard, err, intake_error, read_error, receive, write_error};
 use crate::dictionary::worker::{DeleteError, Service};
 use crate::dictionary::{self, COMPANION_EXTS, Info, basename, companion, discover_catalog, is_gzip, sibling};
 use crate::library::intake::{self, Reservation};
@@ -313,7 +314,7 @@ impl Dictionaries {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| name_param.clone());
-        let guard = UploadGuard::start(&*self.activity, display_name);
+        let mut guard = UploadGuard::start(&*self.activity, display_name, request.content_length);
 
         let stage_id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let staging = match StagingDir::create(&self.staging_root, &format!("archive-{stage_id}")) {
@@ -327,11 +328,14 @@ impl Dictionaries {
 
         let mut tracker = UnpackTracker::new(self.limits, self.store.space(), staging.path(), body.stop());
         let unpack_result = match kind {
-            ArchiveKind::Zip => self.unpack_zip_upload(staging.path(), &unpacked, body, reserved, &mut tracker),
+            ArchiveKind::Zip => {
+                self.unpack_zip_upload(staging.path(), &unpacked, body, reserved, &mut guard, &mut tracker)
+            }
             ArchiveKind::TarGz | ArchiveKind::TarBz2 => {
                 // Streamed straight into files: what they unpack to is
                 // what reaches storage.
                 tracker.reserved = Some(reserved);
+                let body = Arriving { body, guard: &mut guard };
                 match kind {
                     ArchiveKind::TarGz => unpack_tar(flate2::read::GzDecoder::new(body), &unpacked, &mut tracker),
                     _ => unpack_tar(bzip2_rs::DecoderReader::new(body), &unpacked, &mut tracker),
@@ -371,14 +375,17 @@ impl Dictionaries {
             };
         let receiving = receiving.expect("asked for");
 
-        let guard = UploadGuard::start(&*self.activity, name.clone());
+        let mut guard = UploadGuard::start(&*self.activity, name.clone(), request.content_length);
         let mut part = match intake::create_part(&batch_dir, &name) {
             Ok(part) => part,
             Err(e) => return write_error("Couldn't start saving dictionary file", e),
         };
         // The body is at most its Content-Length, which the plan counted.
         let mut written = 0u64;
-        let count = |chunk: &[u8]| written += chunk.len() as u64;
+        let count = |chunk: &[u8]| {
+            written += chunk.len() as u64;
+            guard.received(chunk.len(), Instant::now());
+        };
         if let Err(response) =
             receive(body, &mut part, &mut vec![0u8; BUFFER], "the dictionary file", &mut reserved, count)
         {
@@ -496,11 +503,14 @@ impl Dictionaries {
         unpacked: &Path,
         body: &mut Body<'_>,
         mut reserved: Reservation,
+        guard: &mut UploadGuard<'_>,
         tracker: &mut UnpackTracker<'_>,
     ) -> Result<(), Response> {
         let mut part = intake::create_part(staging, "upload.zip")
             .map_err(|e| write_error("Couldn't start saving dictionary archive", e))?;
-        receive(body, &mut part, &mut vec![0u8; BUFFER], "the dictionary archive", &mut reserved, |_| {})?;
+        receive(body, &mut part, &mut vec![0u8; BUFFER], "the dictionary archive", &mut reserved, |chunk| {
+            guard.received(chunk.len(), Instant::now());
+        })?;
         drop(reserved);
         part.sync().map_err(|e| write_error("Couldn't finish saving dictionary archive", e))?;
 

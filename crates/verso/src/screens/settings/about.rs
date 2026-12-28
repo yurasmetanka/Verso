@@ -232,7 +232,7 @@ impl AboutPage {
     /// True when the storage reading has changed since the last frame, so
     /// the helper thread's wake is worth a redraw. Without this the Storage
     /// row sits at `…` until the reader happens to touch the screen:
-    /// `SettingsPage::on_background` only redraws when a *setting* changed.
+    /// `SettingsFrame::on_background` only redraws when a *setting* changed.
     fn storage_changed(&mut self) -> bool {
         let now = self.storage_state();
         let changed = now != self.storage_shown;
@@ -439,8 +439,8 @@ impl Page for AboutPage {
 
 #[cfg(test)]
 mod tests {
-    use super::super::screen::SettingsPage;
-    use super::super::screen::tests::{draw, tap, with_cx};
+    use super::super::testing::Held;
+    use super::super::testing::{draw, tap, with_cx};
     use super::*;
     use crate::geom::Rect;
     use crate::screens::EventCx;
@@ -458,35 +458,35 @@ mod tests {
 
     fn env(dir: &tempfile::TempDir) -> Env {
         let store = Store::at(dir.path().join("data")).with_model_name("Kindle Paperwhite 5 (2021)".into());
-        super::super::screen::tests::env(&store)
+        super::super::testing::env(&store)
     }
 
     /// The page on a real settings screen, as Help and the Top Drawer open
     /// it, so the controls can be tapped rather than the fields set.
-    fn page_on_screen(dir: &tempfile::TempDir) -> (Theme, Rect, SettingsPage<AboutPage>) {
+    fn page_on_screen(dir: &tempfile::TempDir) -> (Theme, Rect, Held<AboutPage>) {
         let env = env(dir);
         let (t, screen) = (Theme::for_dpi(167), Rect::new(0, 0, 600, 800));
         let about = AboutPage::new(env.clone()).with_root(fixture_root(dir));
-        let mut page = SettingsPage::new(&t, screen, env.store.clone(), about);
-        draw(&mut page, &t, screen);
+        let mut page = Held::new(&t, screen, env, about);
+        draw(&mut *page, &t, screen);
         (t, screen, page)
     }
 
     /// Taps "Keep measuring".
-    fn switch_repeat(page: &mut SettingsPage<AboutPage>, t: &Theme, screen: Rect) {
+    fn switch_repeat(page: &mut Held<AboutPage>, t: &Theme, screen: Rect) {
         let row = page.control("repeat");
-        tap(page, t, screen, row);
-        draw(page, t, screen);
+        tap(&mut **page, t, screen, row);
+        draw(&mut **page, t, screen);
     }
 
     /// Runs the one-shot measuring window the switch opens through to its end,
     /// so what is left behind is only what the switch asks for.
-    fn finish_measuring(page: &mut SettingsPage<AboutPage>, t: &Theme, screen: Rect) {
-        page.page.after_present();
-        page.page.due = Some(Instant::now());
+    fn finish_measuring(page: &mut Held<AboutPage>, t: &Theme, screen: Rect) {
+        page.page_mut().after_present();
+        page.page_mut().due = Some(Instant::now());
         let mut redraw = false;
         with_cx(t, screen, &mut redraw, |cx| {
-            page.page.on_tick(cx);
+            page.page_mut().on_tick(cx);
         });
     }
 
@@ -635,20 +635,20 @@ mod tests {
     fn the_switch_schedules_and_cancels_the_repeat() {
         let dir = tempfile::tempdir().unwrap();
         let (t, screen, mut page) = page_on_screen(&dir);
-        assert!(!page.page.repeating && page.page.next.is_none(), "Off to begin with");
+        assert!(!page.page().repeating && page.page().next.is_none(), "Off to begin with");
 
         switch_repeat(&mut page, &t, screen);
-        assert!(page.page.repeating);
-        assert!(page.page.deadline().is_some(), "a repeating page asks to be woken");
+        assert!(page.page().repeating);
+        assert!(page.page().deadline().is_some(), "a repeating page asks to be woken");
         // It measures at once rather than show nothing for an interval; once
         // that window closes the repeat alone is left.
-        assert!(page.page.arm_cpu, "a reading is asked for at once");
+        assert!(page.page().arm_cpu, "a reading is asked for at once");
         finish_measuring(&mut page, &t, screen);
-        assert!(!page.page.busy(), "the repeat must not hold a scripted capture open");
+        assert!(!page.page().busy(), "the repeat must not hold a scripted capture open");
 
         switch_repeat(&mut page, &t, screen);
-        assert!(!page.page.repeating);
-        assert_eq!(page.page.deadline(), None, "Off asks for nothing");
+        assert!(!page.page().repeating);
+        assert_eq!(page.page().deadline(), None, "Off asks for nothing");
     }
 
     /// Sleep and overlays stop the repeat too; waking schedules it again
@@ -659,20 +659,20 @@ mod tests {
         let (t, screen, mut page) = page_on_screen(&dir);
         switch_repeat(&mut page, &t, screen);
 
-        page.page.on_sleep();
-        assert_eq!(page.page.next, None, "a sleeping page is not woken to re-read");
-        page.page.on_wake(Instant::now());
-        assert!(page.page.next.is_some(), "and it resumes on waking");
+        page.page_mut().on_sleep();
+        assert_eq!(page.page().next, None, "a sleeping page is not woken to re-read");
+        page.page_mut().on_wake(Instant::now());
+        assert!(page.page().next.is_some(), "and it resumes on waking");
 
-        page.page.set_covered(true);
-        assert_eq!(page.page.next, None, "nothing ticks behind an overlay");
-        page.page.set_covered(false);
-        assert!(page.page.next.is_some(), "and resumes when it shows again");
+        page.page_mut().set_covered(true);
+        assert_eq!(page.page().next, None, "nothing ticks behind an overlay");
+        page.page_mut().set_covered(false);
+        assert!(page.page().next.is_some(), "and resumes when it shows again");
 
         switch_repeat(&mut page, &t, screen);
-        page.page.set_covered(true);
-        page.page.set_covered(false);
-        assert_eq!(page.page.next, None, "an Off page never starts ticking by itself");
+        page.page_mut().set_covered(true);
+        page.page_mut().set_covered(false);
+        assert_eq!(page.page().next, None, "an Off page never starts ticking by itself");
     }
 
     /// Drives the real `on_tick` path, which the other tests only poke
@@ -751,7 +751,7 @@ mod tests {
     #[test]
     fn missing_readings_show_as_dashes() {
         let dir = tempfile::tempdir().unwrap();
-        let page = AboutPage::new(super::super::screen::tests::env(&Store::at(dir.path().join("data"))));
+        let page = AboutPage::new(super::super::testing::env(&Store::at(dir.path().join("data"))));
         let device = page.device_lines(L10n::default());
         for i in [0, 1, 3] {
             assert_eq!(device[i].2, NONE, "{}", device[i].1);

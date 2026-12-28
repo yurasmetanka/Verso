@@ -1,7 +1,7 @@
 //! Verso — a fast, modern e-reader.
 //!
 //! Simulator only: `--screenshot out.png` renders without a window, saves a
-//! grayscale PNG at device size and exits. `--screen books|settings|transfer|get-dictionaries|catalogs|gallery` picks the
+//! grayscale PNG at device size and exits. `--screen books|settings|catalogs|gallery` picks the
 //! start screen (`settings/<page>` opens a settings page over the list, as
 //! `settings/dark-mode`); `--tap x,y`, `--double-tap x,y`, `--press x,y` (finger down, not lifted) and
 //! `--swipe x1,y1,x2,y2`, `--key next|prev` (a page-turn button),
@@ -264,7 +264,8 @@ fn start_screens(
 ) -> Result<Vec<Box<dyn Screen>>> {
     let name = name.unwrap_or("home");
     if let Some(stack) = screens::settings::simulator_stack(name) {
-        let env = screens::settings::Env { store, waker: worker.waker(), net, open_book: None, library: None };
+        let book = Some(document::thread::BookThread { engine: worker.clone(), open: None });
+        let env = screens::settings::Env { store, waker: worker.waker(), net, open_book: None, library: None, book };
         return Ok(screens::settings::rebuild(&stack, theme, rect, &env));
     }
     Ok(vec![match name {
@@ -285,13 +286,8 @@ fn start_screens(
             }
             return Ok(stack);
         }
-        "transfer" => Box::new(screens::transfer::TransferScreen::new(theme, rect, store, worker.waker())),
-        "calibre" => Box::new(screens::calibre::CalibreScreen::new(theme, rect, store, worker.waker())),
-        "get-dictionaries" => {
-            Box::new(screens::get_dictionaries::GetDictionaries::new(theme, rect, store, worker.waker()))
-        }
         other => bail!(
-            "unknown screen {other:?}; try home, library, {}, transfer, calibre, get-dictionaries, catalogs or gallery",
+            "unknown screen {other:?}; try home, library, {}, catalogs or gallery",
             screens::settings::simulator_names()
         ),
     }])
@@ -315,7 +311,9 @@ fn relayout_screens(
             screens::books::relayout_stack(state, theme, rect, worker, store, net, kept)
         }
         settings if !state.settings.is_empty() && screens::settings::simulator_stack(settings).is_some() => {
-            let env = screens::settings::Env { store, waker: worker.waker(), net, open_book: None, library: None };
+            let book = Some(document::thread::BookThread { engine: worker.clone(), open: None });
+            let env =
+                screens::settings::Env { store, waker: worker.waker(), net, open_book: None, library: None, book };
             screens::settings::rebuild(&state.settings, theme, rect, &env)
         }
         _ => start_screens(name, theme, rect, worker, store, net).expect("checked at startup"),

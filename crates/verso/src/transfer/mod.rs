@@ -1,5 +1,5 @@
-//! Wi-Fi transfer: a small web app served by the Kindle while its screen
-//! (screens/transfer.rs) is open.
+//! Wi-Fi transfer: a small web app served by the Kindle while its page
+//! (screens/settings/transfer.rs) is open.
 //!
 //! A session turns Wi-Fi on if needed, opens port 80, starts the server and
 //! a `verso.local` responder, then watches the address and keeps the Kindle
@@ -101,10 +101,24 @@ pub enum Failure {
 /// A line in the screen's activity list, newest first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Activity {
-    Receiving { name: String },
-    Received { name: String, folder: String },
-    Deleted { name: String },
-    Dictionary { name: String },
+    Receiving {
+        name: String,
+        /// How much of it has arrived, in percent.
+        percent: u8,
+    },
+    Received {
+        name: String,
+        folder: String,
+        /// What kind of book it is; None for another file.
+        format: Option<&'static str>,
+        size: u64,
+    },
+    Deleted {
+        name: String,
+    },
+    Dictionary {
+        name: String,
+    },
     Setting(SettingChange),
 }
 
@@ -220,12 +234,23 @@ impl ActivitySink for SessionActivity {
         state.next_activity_id += 1;
         let id = state.next_activity_id;
         state.receiving += 1;
-        state.activity.insert(0, (id, Activity::Receiving { name }));
+        state.activity.insert(0, (id, Activity::Receiving { name, percent: 0 }));
         state.activity.truncate(50);
         state.revision += 1;
         drop(state);
         self.waker.wake();
         id
+    }
+
+    fn progress(&self, id: u64, now: u8) {
+        let Some(shared) = self.shared.upgrade() else { return };
+        let mut state = shared.lock();
+        let row = state.activity.iter_mut().find(|(entry_id, _)| *entry_id == id);
+        let Some((_, Activity::Receiving { percent, .. })) = row else { return };
+        *percent = now;
+        state.revision += 1;
+        drop(state);
+        self.waker.wake();
     }
 
     fn finish_receiving(&self, id: u64, received: Option<Activity>) {
@@ -484,6 +509,16 @@ impl Session {
         let mut state = self.shared.lock();
         state.retry = true;
         self.shared.wake.notify_all();
+    }
+
+    /// Whether this session asks for a code.
+    pub fn requires_code(&self) -> bool {
+        self.require_code
+    }
+
+    /// Whether the next start (`restart`) asks for a code.
+    pub fn set_require_code(&mut self, on: bool) {
+        self.require_code = on;
     }
 
     /// Starts again after a stop or a failure, with a new code.

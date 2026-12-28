@@ -26,7 +26,7 @@ use crate::sync::service::{Ask, Asker, SignInStep, Status};
 use crate::sync::{Config, Login, Preset, SyncError, parse_address, password_key};
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{ButtonKind, SearchField};
+use crate::ui::widgets::SearchField;
 
 use super::model::{End, Page, Row, RowEvent, RowId, Section};
 use super::typing::Typing;
@@ -372,7 +372,7 @@ impl ServerSettingsPage {
         } else {
             status_note(status.as_ref(), last, sync, crate::update::unix_now(), l10n)
         };
-        let row = Row::button("sync_now", l10n.t("sync-now"), ButtonKind::Secondary)
+        let row = Row::button("sync_now", l10n.t("sync-now"))
             .keywords(l10n.keywords("sync-kw-actions"))
             .enabled(sync.on && sync.has_login() && !running);
         if sync.on { row.note(note) } else { row }
