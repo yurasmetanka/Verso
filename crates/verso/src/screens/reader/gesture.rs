@@ -234,7 +234,7 @@ impl Reader {
             && self.on_footer(p, cx.theme)
         {
             self.highlight = None;
-            self.open_layout(cx.theme, cx.l10n);
+            self.open_layout(false, cx.theme, cx.l10n);
             cx.redraw();
             return Action::None;
         }
@@ -464,7 +464,7 @@ impl Reader {
                     }
                     Some(MenuEvent::Text) if self.pdf.is_some() => self.page_view(cx.theme, cx.now),
                     Some(MenuEvent::Text) => self.text(cx.theme, cx.now),
-                    Some(MenuEvent::Layout) => self.open_layout(cx.theme, cx.l10n),
+                    Some(MenuEvent::Layout) => self.open_layout(true, cx.theme, cx.l10n),
                     Some(MenuEvent::QuickSettings) => {
                         self.overlay = Overlay::None;
                         return Action::OpenTopDrawer;
@@ -481,6 +481,7 @@ impl Reader {
                 let before = panel.visual_state();
                 let typography = self.settings.typography.clone();
                 let event = panel.on_gesture(&g, cx.theme, &mut self.settings.typography);
+                self.store.set_text_part(panel.part().index());
                 if event.is_some() || panel.visual_state() != before {
                     cx.redraw();
                 }
@@ -503,7 +504,7 @@ impl Reader {
                             _ => {}
                         }
                     }
-                    event => self.panel_event(event),
+                    event => self.panel_event(event, cx),
                 }
             }
             Overlay::View(panel) => {
@@ -521,7 +522,7 @@ impl Reader {
                         self.overlay = Overlay::None;
                         return Action::OpenTopDrawer;
                     }
-                    event => self.panel_event(event),
+                    event => self.panel_event(event, cx),
                 }
             }
             Overlay::Layout(panel) => {
@@ -533,7 +534,7 @@ impl Reader {
                 }
                 match event {
                     Some(PanelEvent::Changed) => self.layout_changed(&layout),
-                    event => self.panel_event(event),
+                    event => self.panel_event(event, cx),
                 }
             }
             Overlay::Footnote(note) => {
@@ -742,9 +743,14 @@ impl Reader {
         footer && p.y >= band
     }
     /// What every panel does alike.
-    fn panel_event(&mut self, event: Option<PanelEvent>) {
+    fn panel_event(&mut self, event: Option<PanelEvent>, cx: &EventCx) {
         match event {
             Some(PanelEvent::Close) => self.close_panel(),
+            // The panel closes as on a tap beside it, the full layout included.
+            Some(PanelEvent::Back) => {
+                self.close_panel();
+                self.menu(self.last_side(), cx);
+            }
             Some(PanelEvent::Peek) => self.peek = true,
             _ => {}
         }
@@ -783,10 +789,10 @@ impl Reader {
         }
     }
     /// Opens the Layout panel on the side a panel was last on: without what
-    /// does nothing for a PDF or comic.
-    pub(super) fn open_layout(&mut self, t: &Theme, l10n: crate::i18n::L10n) {
+    /// does nothing for a PDF or comic. `from_menu`: Back returns to the menu.
+    pub(super) fn open_layout(&mut self, from_menu: bool, t: &Theme, l10n: crate::i18n::L10n) {
         let (side, fixed) = (self.last_side(), self.pdf.is_some());
-        let panel = LayoutPanel::new(t, self.screen, side, fixed, &self.settings.page_layout, l10n);
+        let panel = LayoutPanel::new(t, self.screen, side, fixed, from_menu, &self.settings.page_layout, l10n);
         self.overlay = Overlay::Layout(Box::new(panel));
     }
     /// True while a book is opening within the brief grace period before

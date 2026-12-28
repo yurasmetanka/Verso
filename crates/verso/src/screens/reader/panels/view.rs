@@ -28,6 +28,7 @@ pub(in crate::screens::reader) enum Control {
     Crop,
     Show(View),
     Panels,
+    Back,
 }
 
 pub(in crate::screens::reader) struct ViewPanel {
@@ -80,7 +81,8 @@ impl ViewPanel {
             tile(Control::Show(View::Width), "page-view-width"),
         ];
         controls.row(row(), gap, views);
-        controls.row(row(), gap, [tile(Control::Show(View::Page), "page-view-whole")]);
+        let page = [tile(Control::Show(View::Page), "page-view-page")];
+        controls.row_with_back(row(), gap, side, 2, page, Control::Back);
 
         let mut panel = Self { bars, panel, controls, contrast, declared_rtl, touch: PageTouch::default() };
         panel.sync(view);
@@ -100,6 +102,7 @@ impl ViewPanel {
                 Control::Crop => view.crop,
                 Control::Show(shown) => !panels && shown == view.view,
                 Control::Panels => panels,
+                Control::Back => false,
             };
         }
         let contrast = PdfView::CONTRAST.clamp(view.contrast);
@@ -153,6 +156,7 @@ impl ViewPanel {
             Some(Control::Crop) => view.crop = !view.crop,
             Some(Control::Show(shown)) => (view.view, view.panels) = (shown, false),
             Some(Control::Panels) => view.panels = true,
+            Some(Control::Back) => return Some(PanelEvent::Back),
             None => {}
         }
         if *view == before {
@@ -208,10 +212,13 @@ mod tests {
     use crate::screens::reader_menu::BarSetup;
 
     fn panel(view: &PdfView, comic: bool, declared_rtl: bool) -> ViewPanel {
+        panel_on(Side::Right, view, comic, declared_rtl)
+    }
+    fn panel_on(side: Side, view: &PdfView, comic: bool, declared_rtl: bool) -> ViewPanel {
         let (t, l10n) = (Theme::for_dpi(300), L10n::default());
         let screen = Rect::new(0, 0, 1236, 1648);
-        let bars = BookBars::new(&t, screen, Side::Right, BarSetup::sample(), l10n, Instant::now());
-        ViewPanel::new(&t, Side::Right, bars, view, comic, declared_rtl, l10n)
+        let bars = BookBars::new(&t, screen, side, BarSetup::sample(), l10n, Instant::now());
+        ViewPanel::new(&t, side, bars, view, comic, declared_rtl, l10n)
     }
     fn tap(p: &mut ViewPanel, view: &mut PdfView, at: Point) -> bool {
         p.on_gesture(&Gesture::Down(at), view, true);
@@ -233,6 +240,11 @@ mod tests {
             assert!(p.tile(comics_only).is_none(), "{comics_only:?}");
         }
         assert_eq!(on(&p), [Control::Crop, Control::Show(View::Page)]);
+        // Back is at the edge of the screen on either side.
+        let lowest = |p: &ViewPanel| [Control::Show(View::Page), Control::Back].map(|c| p.tile(c).unwrap().rect());
+        assert_eq!(lowest(&p), [Rect::new(886, 1244, 156, 106), Rect::new(1054, 1244, 156, 106)]);
+        let left = panel_on(Side::Left, &view, false, false);
+        assert_eq!(lowest(&left), [Rect::new(194, 1244, 156, 106), Rect::new(26, 1244, 156, 106)]);
         choose(&mut p, &mut view, Control::Show(View::Columns));
         choose(&mut p, &mut view, Control::Crop);
         assert_eq!((view.view, view.crop), (View::Columns, false));

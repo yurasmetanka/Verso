@@ -45,6 +45,8 @@ pub struct LevelColumn {
     /// Off: gray, and touches do nothing.
     pub enabled: bool,
     lying: bool,
+    /// The least width of `−` and `+` in a row; they are square otherwise.
+    ends: i32,
     /// Whether Auto light is on; None shows no word (warmth, or no sensor).
     pub auto: Option<bool>,
     /// The word itself.
@@ -71,6 +73,11 @@ impl LevelColumn {
         self
     }
 
+    /// In a row, with `−` and `+` at least `ends` wide.
+    pub fn lying_wide(self, ends: i32) -> Self {
+        Self { ends, ..self.lying() }
+    }
+
     /// The number's value, and how it reads ("120%").
     pub fn set(&mut self, value: i32, shown: String) {
         self.value = value;
@@ -87,6 +94,7 @@ impl LevelColumn {
             max: max.max(min + 1),
             enabled: true,
             lying: false,
+            ends: 0,
             auto: None,
             auto_label: String::new(),
             rect: Rect::default(),
@@ -135,7 +143,7 @@ impl LevelColumn {
 
     fn cell(&self, part: LevelEvent) -> Rect {
         if self.lying {
-            let side = self.rect.h.min(self.rect.w / 3);
+            let side = self.rect.h.max(self.ends).min(self.rect.w / 3);
             let (less, rest) = self.rect.split_left(side);
             let (more, middle) = rest.split_right(side);
             return match part {

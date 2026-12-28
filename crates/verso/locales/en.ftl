@@ -519,10 +519,10 @@ footnote-go-to = Go to note
 footnote-empty = This note has no text.
 page-view-crop = Crop margins
 page-view-contrast = Contrast
-# How a PDF or comic is shown: one of the whole page, its width, its columns,
+# How a PDF or comic is shown: one of the whole page ("Page"), its width, its columns,
 # and for comics quarters (Grid) or panels.
 page-view-show = Show
-page-view-whole = Whole page
+page-view-page = Page
 page-view-width = Width
 page-view-columns = Columns
 page-view-grid = Grid
@@ -2715,12 +2715,11 @@ reader-menu-layout = Layout
 # The Text, View and Layout panels in a book. Each label is on a small tile:
 # keep it short. The numbers are under their value.
 text-panel-weight = Weight
+# Under the number, and on the button for the part of the panel with it. The
+# other parts are "Font" and "Lines".
 text-panel-size = Size
 # Line spacing.
 text-panel-line-spacing = Spacing
-# Opens the settings below.
-text-panel-more = More
-text-panel-back = Back
 text-panel-paragraphs = Paragraphs
 # The space between paragraphs, with Spaced or Both.
 text-panel-gap = Gap between
@@ -2748,8 +2747,9 @@ layout-part-left = { $count } left
 layout-part-pages-left = Pages left
 layout-part-page = Page
 layout-part-time-left = Time left
-layout-part-clock-24 = Clock, 24 h
-layout-part-clock-12 = Clock, 12 h
+# The clock, over the time now: "21:47" and "9:47 PM". Very short.
+layout-part-24-hours = 24 h
+layout-part-12-hours = 12 h
 # The value under "Nothing".
 layout-part-empty = empty
 layout-title = Page layout

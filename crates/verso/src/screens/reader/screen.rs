@@ -660,7 +660,7 @@ impl Reader {
             }
             // The page itself shows each change: the bar never waits.
             Overlay::Text(panel) => {
-                panel.draw(cx, &MenuBook { pages_ready: true, ..book }, &self.settings.typography);
+                panel.draw(cx, &MenuBook { pages_ready: true, ..book });
             }
             Overlay::View(panel) => panel.draw(cx, &book),
             _ => {}

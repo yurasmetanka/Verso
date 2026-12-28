@@ -329,28 +329,35 @@ class Screen:
         heights = [10.5, 10.5, 8.2 * 25.4 / 72, 9.0, 9.0, 9.0, *swatches]
         return self.panel_tile(31.8, heights[rows.index(name):], side=side)
 
+    def with_back(self, row, side):
+        """A panel's lowest row: Back is at the edge of the screen."""
+        return ['back', *row] if side == 'left' else [*row, 'back']
+
     def text_panel(self, name, side='right'):
-        """A tile of the Text panel over the reading bar: 'font', 'more', or a
-        number's step ('weight+', 'contrast-', 'size+', 'spacing-')."""
-        bar = 23.4
-        # A low screen has the four numbers in one row, under Font and More.
-        low = self.h - self.mm(bar) - self.mm(4.0) < self.mm(87.7)
-        width = 4 * 13.2 + 3 + 4.4 if low else 31.8
-        column = 29.8
-        if name in ('font', 'more'):
-            if low:
-                return self.panel_tile(width, [10.5, column], int(name == 'more'), 2, side, bar)
-            heights = [10.5, column, column, 10.5]
-            return self.panel_tile(width, heights if name == 'font' else heights[-1:], 0, 1, side, bar)
-        index = ['weight', 'contrast', 'size', 'spacing'].index(name[:-1])
-        row, count = (0, 4) if low else (index // 2, 2)
-        heights = [column] if low else [column, 10.5] if row else [column, column, 10.5]
-        x, y = map(int, self.panel_tile(width, heights, index % count, count, side, bar)[1].split(','))
-        return self.tap(x, y + self.mm(10.5) * (-1 if name[-1] == '+' else 1))
+        """A tile of the Text panel over the reading bar: a part ('font',
+        'size' or 'lines'), 'back', or, with Size open, a number's step
+        ('weight+', 'contrast-', 'spacing+', 'size-')."""
+        row = self.with_back(['font', 'size', 'lines'], side)
+        if name in row:
+            return self.panel_tile(52.5, [9.0], row.index(name), 4, side, 23.4)
+        index = ['weight', 'contrast', 'spacing', 'size'].index(name[:-1])
+        # Three gaps over the lowest row, two of them more than between rows.
+        x, y = map(int, self.panel_tile(52.5, [*[9.3] * (4 - index), 9.0], 0, 1, side, 23.4)[1].split(','))
+        away = (self.mm(52.5) - 2 * self.mm(2.2) - self.mm(12.7)) / 2
+        return self.tap(x + away * (1 if name[-1] == '+' else -1), y - 2 * self.mm(1.0))
 
     def font_list_next(self):
-        """The font list's next page, on a screen high enough for seven fonts."""
-        return self.panel_tile(42.35, [9.0, 10.5], 2, 3, bar=23.4)
+        """The font list's next page: the arrow over the row of parts."""
+        x, y = map(int, self.panel_tile(52.5, [9.0, 9.0], 0, 1, bar=23.4)[1].split(','))
+        away = (self.mm(52.5) - 2 * self.mm(2.2) - self.mm(13.2)) / 2
+        return self.tap(x + away, y - 2 * self.mm(1.0))
+
+    def layout_panel(self, name, side='right'):
+        """'back' or 'reset' of the Layout panel, or with a part's list open
+        its 'list-back'."""
+        if name == 'list-back':
+            return self.panel_tile(52.5, [9.0], self.with_back([0, 1, 2], side).index('back'), 4, side, 15.9, 2.2)
+        return self.panel_tile(46.1, [9.0], self.with_back(['reset', ''], side).index(name), 3, side, 13.2, 2.2)
 
     def layout_part(self, edge, slot):
         """A part of the 'top' or 'bottom' bar while the Layout panel is open:
@@ -359,10 +366,10 @@ class Screen:
         return self.tap(self.w * (2 * slot + 1) / 6, y if edge == 'top' else self.h - y)
 
     def view_panel(self, name, comic=False, side='right'):
-        """A tile of the View panel: 'page', 'width', 'columns', 'crop', and
-        for a comic 'grid', 'panels' and 'rtl'."""
+        """A tile of the View panel: 'page', 'back', 'width', 'columns', 'crop',
+        and for a comic 'grid', 'panels' and 'rtl'."""
         caption = 2.9
-        rows = [['page'], ['columns', 'width'], *([['grid', 'panels']] if comic else []), ['caption'],
+        rows = [self.with_back(['page'], side), ['columns', 'width'], *([['grid', 'panels']] if comic else []), ['caption'],
                 ['contrast'], ['crop'], ['rtl']]
         row = next(i for i, names in enumerate(rows) if name in names)
         heights = [caption if names == ['caption'] else 9.0 for names in rows[row::-1]]
