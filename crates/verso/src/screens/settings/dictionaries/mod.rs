@@ -98,22 +98,23 @@ impl SetPage {
     }
 
     fn with_shelf(shelf: Shared, env: Env, main: bool) -> Self {
+        shelf.borrow_mut().find_removals();
         Self { env, main, shelf, over: Overlay::default(), asking: Asking::Name, next: None }
     }
 
     fn dictionaries(&self, l10n: L10n) -> Vec<Row> {
         let shelf = self.shelf.borrow();
-        let still = !shelf.is_deleting();
         let mut rows: Vec<Row> = problem_row(&shelf, l10n).into_iter().collect();
         if shelf.items.is_empty() {
             let text = if shelf.loaded { "dicts-note-empty-set" } else { "dicts-note-checking" };
             rows.push(Row::text("empty", l10n.t(text)));
         }
         rows.extend(shelf.items.iter().map(|item| {
-            let row = Row::switch(row_of(item.id()), item.name(), item.is_on()).enabled(still);
+            let row = Row::switch(row_of(item.id()), item.name(), item.is_on()).enabled(shelf.can_change(item));
             // One that is off has no place in the order.
             let row = if item.is_on() { row.in_order() } else { row.split().indented() };
-            match shelf.trouble(item, l10n) {
+            let deleting = shelf.deletes(item).then(|| l10n.t("dicts-deleting").into_owned());
+            match deleting.or_else(|| shelf.trouble(item, l10n)) {
                 Some(trouble) => row.note(trouble),
                 None => row,
             }
@@ -147,7 +148,7 @@ impl SetPage {
     fn about_set(&self, l10n: L10n) -> Vec<Row> {
         let shelf = self.shelf.borrow();
         let Some(set) = shelf.current_set() else { return Vec::new() };
-        let still = !shelf.is_deleting();
+        let still = !shelf.is_locked();
         let mut rows = vec![
             Row::link("name", l10n.t("dicts-set-name"))
                 .value(set_display_name(set, l10n))
@@ -298,7 +299,10 @@ impl Page for SetPage {
     }
 
     fn on_return(&mut self, _cx: &mut EventCx) {
-        self.shelf.borrow_mut().refresh();
+        let mut shelf = self.shelf.borrow_mut();
+        shelf.find_removals();
+        shelf.refresh();
+        drop(shelf);
         self.leave_a_lost_set();
     }
 
@@ -310,10 +314,8 @@ impl Page for SetPage {
         self.shelf.borrow().is_pending()
     }
 
-    /// Something being deleted holds the turn: a rebuilt page would lose how
-    /// it went.
     fn can_auto_turn(&self) -> bool {
-        !self.shelf.borrow().is_deleting()
+        self.shelf.borrow().can_turn()
     }
 }
 
