@@ -37,6 +37,12 @@ impl Store {
         read::<Summary>(&path).filter(Summary::valid)
     }
 
+    /// The book read last, and how far it is, from the same file.
+    pub fn last_read(&self) -> Option<Entry> {
+        let books = self.home_summary()?.books.into_iter();
+        books.filter(|e| e.book.available && e.status.last_opened > 0).max_by_key(|e| e.status.last_opened)
+    }
+
     /// Stage display metadata without changing recency. Failed opens therefore
     /// never enter Home. The first successful presented-position save adds it.
     pub fn select_home_book(&self, book: &Book) {

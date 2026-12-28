@@ -321,8 +321,11 @@ App-level files sit beside `data/` in `/mnt/us/verso/`: `installed.json`,
 `tools/`, `fonts/`, `wordforms/` and `dictionaries/` (installed dictionary packs,
 `installed.json`, cached `catalog.json`, `.download/`, `.staging/`). The user's
 pictures are in `sleep/`; prepared copies and the last shown are in
-`cache/sleep/` (`library/sleep.rs`). `covers/` below it keeps four book covers
+`cache/sleep/` (`library/sleep.rs`). `covers/` below it keeps eight book covers
 (`library/covers.rs`), prepared at launch/open/fit changes; sleep loads PNGs only.
+A cover's file name says how many rows it leaves free for the line under it, and
+sleep draws the line there (`screens/sleep_line.rs`) from the page on screen or
+the saved `ReadingInfo`: never open a book or ask the engine for it.
 
 ### Updates and modules (`verso-update`, `update/`)
 

@@ -74,7 +74,7 @@ fn landscape_sleep_cover_stands_upright_on_the_panel() {
             assert_eq!((width, height), (600, 800), "covers are made for the portrait panel");
             let mut cover = image::GrayImage::from_pixel(width, height, image::Luma([119]));
             cover.put_pixel(0, 0, image::Luma([0]));
-            Some(SleepArt::Cover(crate::library::covers::CoverImage::Gray(cover)))
+            Some(SleepArt::Cover(crate::library::covers::CoverImage::Gray(cover), None))
         }
     }
     let info =
@@ -108,7 +108,7 @@ fn landscape_sleep_cover_stands_upright_on_the_panel() {
                 fn sleep_art(&mut self, width: u32, height: u32) -> Option<SleepArt> {
                     let mut img = image::RgbImage::from_pixel(width, height, image::Rgb([0, 0, 0]));
                     img.put_pixel(10, 20, image::Rgb([40, 130, 210]));
-                    Some(SleepArt::Cover(crate::library::covers::CoverImage::Rgb(img)))
+                    Some(SleepArt::Cover(crate::library::covers::CoverImage::Rgb(img), None))
                 }
             }
             let info = DeviceInfo { name: "test".into(), width: w, height: h, dpi: 150, color: mode };
@@ -142,6 +142,77 @@ fn landscape_sleep_cover_stands_upright_on_the_panel() {
             let fb_d = read_panel(&dark_app, true);
             assert_eq!(fb_d, fb_l, "sleep cover {orientation:?} {mode:?}");
             assert_eq!(fb_d[0], 0, "black margin stays black ({orientation:?} {mode:?})");
+        }
+    }
+}
+
+/// The line is part of the cover: the panel shows the same picture however the
+/// screen is turned, but for the turn itself, in light and dark, gray or colour.
+#[test]
+fn the_sleep_line_turns_with_its_cover() {
+    use crate::screens::sleep_line::{SleepLine, Under};
+    struct Lined(crate::gfx::ColorMode);
+    impl Screen for Lined {
+        fn draw(&mut self, _: &mut DrawCx) {}
+        fn on_gesture(&mut self, _: Gesture, _: &mut EventCx) -> Action {
+            Action::None
+        }
+        fn sleep_art(&mut self, width: u32, height: u32) -> Option<SleepArt> {
+            use crate::library::{covers::CoverImage, home::Status};
+            let cover = match self.0 {
+                crate::gfx::ColorMode::Gray8 => {
+                    CoverImage::Gray(image::GrayImage::from_pixel(width, height, image::Luma([119])))
+                }
+                crate::gfx::ColorMode::Color32 => {
+                    CoverImage::Rgb(image::RgbImage::from_pixel(width, height, image::Rgb([40, 130, 210])))
+                }
+            };
+            let status = Status { has_position: true, progress: 4000, ..Default::default() };
+            let book = crate::library::selection_tests::book(1);
+            let l10n = crate::i18n::L10n::default();
+            let line = SleepLine::of(&crate::store::Settings::default(), &book, &status, l10n)?;
+            Some(SleepArt::Cover(cover, Some((line, Under { strip: 56, cover_width: 460, white: false }))))
+        }
+    }
+    for mode in [crate::gfx::ColorMode::Gray8, crate::gfx::ColorMode::Color32] {
+        let mut upright = Vec::new();
+        for orientation in Orientation::ALL {
+            for dark in [false, true] {
+                let (width, height) = orientation.screen_size(600, 800);
+                let info = DeviceInfo { name: "test".into(), width, height, dpi: 150, color: mode };
+                let mut app = App::new(&info, Theme::for_dpi(150), Box::new(Lined(mode)));
+                app.set_orientation(orientation);
+                app.set_dark(dark);
+                app.draw_sleep_screen();
+                let bpp = app.canvas.bytes_per_pixel();
+                let mut panel = vec![9u8; 600 * 800 * bpp];
+                let (bounds, scratch) = (app.canvas.bounds(), &mut crate::gfx::RotateScratch::default());
+                match mode {
+                    crate::gfx::ColorMode::Gray8 => {
+                        app.canvas.copy_gray_oriented(bounds, orientation, &mut panel, 600, scratch, dark)
+                    }
+                    crate::gfx::ColorMode::Color32 => {
+                        app.canvas.copy_rgba_oriented(bounds, orientation, &mut panel, 600, scratch, dark, false)
+                    }
+                };
+                let mut pixels: Vec<Vec<u8>> = panel.chunks(bpp).map(|p| p[..bpp.min(3)].to_vec()).collect();
+                if orientation == Orientation::PortraitFlipped {
+                    pixels.reverse();
+                }
+                if upright.is_empty() {
+                    let white = |rows: std::ops::Range<usize>| {
+                        pixels[rows.start * 600..rows.end * 600].iter().filter(|p| p[0] == 255).count()
+                    };
+                    assert_eq!(white(0..744), 0, "the line keeps to its strip");
+                    let (bar, text) = (white(744..762), white(763..800));
+                    assert!(bar > 400 && text > 10, "the progress line {bar}, and the text under it {text}");
+                    upright = pixels;
+                } else {
+                    // The panel's 16 grays dither the edges of the letters by where they are.
+                    let near = |(a, b): (&Vec<u8>, &Vec<u8>)| a.iter().zip(b).all(|(&a, &b)| a.abs_diff(b) <= 17);
+                    assert!(pixels.iter().zip(&upright).all(near), "{orientation:?} dark {dark} {mode:?}");
+                }
+            }
         }
     }
 }

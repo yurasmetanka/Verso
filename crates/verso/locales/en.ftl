@@ -1438,6 +1438,53 @@ sleep-kw-order = screensaver, shuffle, random, single, fixed, one
 sleep-kw-fit = screensaver, crop, scale
 sleep-kw-background = screensaver, transparent, overlay, white, black
 
+## The line under the cover while it sleeps
+
+# $time is “31 min” or “7 h 30 min”, with a “~” before it while it is a guess.
+# Where the line has no room, “7 h 30 min left” alone shows (home-time-left).
+sleep-line-chapter-time = { $time } left in this chapter
+sleep-line-book-time = { $time } left in the book
+# $number is $count as it is shown: “1,204”.
+sleep-line-chapter-pages =
+    { $count ->
+        [0] Last page of this chapter
+        [one] { $number } page left in this chapter
+       *[other] { $number } pages left in this chapter
+    }
+sleep-line-book-pages =
+    { $count ->
+        [0] Last page of the book
+        [one] { $number } page left in the book
+       *[other] { $number } pages left in the book
+    }
+# The same where the line has no room for what the pages are of.
+sleep-line-pages =
+    { $count ->
+        [0] Last page
+        [one] { $number } page left
+       *[other] { $number } pages left
+    }
+sleep-line = Line under the cover
+sleep-line-show = Show it
+sleep-line-show-search = Show the line under the cover
+sleep-line-chapter = In this chapter
+sleep-line-book = In the book
+sleep-line-progress = Progress line
+sleep-line-time-left = Time left
+sleep-line-pages-left = Pages left
+sleep-line-title = Title
+sleep-line-percent = Percent
+sleep-line-progress-none = None
+sleep-line-progress-chapter = Chapter
+sleep-line-progress-book = Book
+# The value on the settings row, joined with commas: “Time left, progress”.
+sleep-line-summary-time = time left
+sleep-line-summary-pages = pages left
+sleep-line-summary-title = title
+sleep-line-summary-percent = percent
+sleep-line-summary-progress = progress
+sleep-kw-line = sleep, sleep screen, screensaver, progress, bar, time left, minutes, percent, pages, chapter, title
+
 ## Settings: Translate, Updates, Wi-Fi & Progress Sync
 
 translate-summary-deepl-tier = DeepL ({ $tier })

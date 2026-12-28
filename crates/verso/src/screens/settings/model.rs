@@ -122,6 +122,9 @@ pub(super) struct Look {
     pub(super) fact: bool,
     /// A link's tile in a panel is black: what it opens is in use.
     pub(super) on: bool,
+    /// How high a panel makes a custom row; 0 leaves it out. The page draws it
+    /// (`Page::draw_custom`), and it takes no touches.
+    pub(super) high_mm: f32,
 }
 
 /// The right end of a row that opens something.
@@ -142,6 +145,8 @@ pub(super) struct Opt {
     pub(super) face: Face,
     /// A panel's line under it.
     pub(super) note: Option<Cow<'static, str>>,
+    /// Chosen, in a choice of more than one at a time.
+    pub(super) on: bool,
 }
 
 /// What a choice's segment or tile shows.
@@ -158,6 +163,8 @@ pub(super) enum Face {
     Taps { half: bool, right: bool },
     /// Its name in the font of that name.
     Font(Option<PathBuf>),
+    /// Its name over what it says now, or alone while that isn't known.
+    Value(Option<String>),
 }
 
 pub(super) enum Kind {
@@ -203,7 +210,8 @@ impl Row {
         options: impl IntoIterator<Item = impl Into<Cow<'static, str>>>,
         selected: Option<usize>,
     ) -> Self {
-        let options = options.into_iter().map(|name| Opt { name: name.into(), face: Face::Text, note: None }).collect();
+        let options = options.into_iter();
+        let options = options.map(|name| Opt { name: name.into(), face: Face::Text, note: None, on: false }).collect();
         Self::new(id, label, Kind::Choice { options, selected })
     }
 
@@ -323,6 +331,17 @@ impl Row {
         self
     }
 
+    /// Which of a choice's options are chosen, in order, where that can be more
+    /// than one.
+    pub(super) fn chosen_options(mut self, on: impl IntoIterator<Item = bool>) -> Self {
+        if let Kind::Choice { options, .. } = &mut self.kind {
+            for (option, on) in options.iter_mut().zip(on) {
+                option.on = on;
+            }
+        }
+        self
+    }
+
     /// The lines under a choice's options in a panel, in order.
     pub(super) fn option_notes(mut self, notes: impl IntoIterator<Item = Cow<'static, str>>) -> Self {
         if let Kind::Choice { options, .. } = &mut self.kind {
@@ -358,6 +377,11 @@ impl Row {
 
     pub(super) fn half(mut self) -> Self {
         self.look.half = true;
+        self
+    }
+
+    pub(super) fn high(mut self, mm: f32) -> Self {
+        self.look.high_mm = mm;
         self
     }
 

@@ -56,7 +56,12 @@ impl Bench {
     }
 
     pub(super) fn draw(&mut self) {
-        draw(&mut self.frame, &self.t, self.screen);
+        self.shown();
+    }
+
+    /// What the screen shows, drawn anew.
+    pub(super) fn shown(&mut self) -> crate::gfx::Canvas {
+        draw(&mut self.frame, &self.t, self.screen)
     }
 
     /// A tap in the middle of `rect`: what it asked for, and its toast.
@@ -420,7 +425,7 @@ fn every_setting_can_still_be_changed() {
          keyboard_layouts koreader_progress language library_progress_by_length library_progress_style orientation \
          page_animation page_chars page_flash page_numbers prelayout progress_sync reading_mark rtl_page_turns screen_flash \
          series_badges show_store_books skip_hidden sleep_background sleep_cover_background sleep_cover_fit \
-         sleep_fit sleep_order sleep_show stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
+         sleep_fit sleep_line sleep_line_progress sleep_line_texts sleep_order sleep_show stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
          tap_turns tap_zones text_files text_files_min_kb text_shaping ui_font wifi_auto";
     let changed: Vec<_> = changed.iter().map(String::as_str).collect();
     let missing: Vec<_> = expected.split_whitespace().filter(|key| !changed.contains(key)).collect();

@@ -100,6 +100,7 @@ pub enum PageId {
     Prelayout,
     SleepShow,
     SleepCover,
+    SleepLine,
     SleepPictures,
     SyncServer,
     SyncWhen,
@@ -139,7 +140,7 @@ impl PageId {
     /// catalogue's id, which `PageId` cannot carry (`SettingsScreen::Catalog` /
     /// `CatalogPreset`), so generic walks (search, the turn sweep) never
     /// meet them; the Catalogs list stays searchable instead.
-    pub const ALL: [PageId; 46] = [
+    pub const ALL: [PageId; 47] = [
         Self::Reading,
         Self::Library,
         Self::Screen,
@@ -170,6 +171,7 @@ impl PageId {
         Self::Prelayout,
         Self::SleepShow,
         Self::SleepCover,
+        Self::SleepLine,
         Self::SleepPictures,
         Self::SyncServer,
         Self::SyncWhen,
@@ -216,6 +218,7 @@ impl PageId {
             | Self::Prelayout
             | Self::SleepShow
             | Self::SleepCover
+            | Self::SleepLine
             | Self::SleepPictures
             | Self::SyncServer
             | Self::SyncWhen
@@ -277,6 +280,7 @@ impl PageId {
             Self::CatalogFolder => "Save books to",
             Self::SleepShow => "Sleep screen shows",
             Self::SleepCover => "Sleep cover",
+            Self::SleepLine => "Line under the cover",
             Self::SleepPictures => "Sleep pictures",
             Self::SleepPicture => "Sleep picture",
             Self::ServerSettings => "Sync server",
@@ -332,6 +336,7 @@ impl PageId {
             Self::CatalogFolder => "settings-page-catalog-folder",
             Self::SleepShow => "sleep-show",
             Self::SleepCover => "sleep-cover",
+            Self::SleepLine => "sleep-line",
             Self::SleepPictures => "sleep-show-pictures",
             Self::SleepPicture => "settings-page-sleep-picture",
             Self::ServerSettings => "sync-server-title",
@@ -428,6 +433,7 @@ impl PageId {
             | Self::Rotation
             | Self::SleepShow
             | Self::SleepCover
+            | Self::SleepLine
             | Self::SleepPictures
             | Self::SleepPicture => Some(Self::Screen),
             Self::ServerSettings => Some(Self::Sync),
@@ -489,6 +495,7 @@ impl PageId {
             Self::CatalogFolder => "settings-kw-catalog-folder",
             Self::SleepShow => "sleep-kw-show",
             Self::SleepCover => "sleep-kw-cover",
+            Self::SleepLine => "sleep-kw-line",
             Self::SleepPictures => "sleep-kw-pictures",
             Self::SleepPicture => "settings-kw-sleep-picture",
             Self::ServerSettings => "settings-kw-server-settings",
@@ -542,6 +549,7 @@ impl PageId {
             Self::CatalogFolder => "catalog-folder",
             Self::SleepShow => "sleep-show",
             Self::SleepCover => "sleep-cover",
+            Self::SleepLine => "sleep-line",
             Self::SleepPictures => "sleep-pictures",
             Self::SleepPicture => "sleep-picture",
             Self::ServerSettings => "server-settings",
@@ -601,6 +609,7 @@ impl PageId {
             Self::CatalogFolder => catalogs::catalog_folder_summary(store),
             Self::SleepShow => sleep::show_summary(&s, l10n),
             Self::SleepCover => sleep::cover_summary(&s, l10n),
+            Self::SleepLine => sleep::line_summary(&s, l10n),
             Self::SleepPictures => sleep::pictures_summary(&s, l10n),
             Self::ServerSettings | Self::SyncServer => progress_sync::server_value(&s, l10n),
             Self::SyncWhen => progress_sync::when_summary(&s, l10n),
@@ -689,6 +698,7 @@ impl PageId {
             Self::Prelayout => Box::new(advanced::PrelayoutPage::new(store)),
             Self::SleepShow => Box::new(sleep::SleepShowPage::new(store)),
             Self::SleepCover => Box::new(sleep::SleepCoverPage::new(store)),
+            Self::SleepLine => Box::new(sleep::SleepLinePage::new(t, screen, store, opened)),
             Self::SleepPictures => Box::new(sleep::SleepPicturesPage::new(env.clone())),
             Self::SleepPicture => Box::new(sleep::SleepPicturePage::new(env.clone())),
             Self::ServerSettings => Box::new(progress_sync::ServerSettingsPage::new(screen, env.clone())),

@@ -235,6 +235,16 @@ pub struct Settings {
     /// What shows around and through a sleep cover. Baked into the cover,
     /// so White and Black only; a saved Transparent reads as Black.
     pub sleep_cover_background: SleepBackground,
+    /// The line under a sleep cover. On by default, in existing files too.
+    /// Off keeps the choices below.
+    #[serde(default = "default_true")]
+    pub sleep_line: bool,
+    /// The line's texts, in the order they were chosen: the first is on the
+    /// left. At most `SleepText::MAX`; read forgivingly (`read_sleep_texts`).
+    #[serde(default = "default_sleep_texts", deserialize_with = "read_sleep_texts")]
+    pub sleep_line_texts: Vec<SleepText>,
+    /// The line's progress line, over the texts.
+    pub sleep_line_progress: SleepProgress,
     /// The Top Drawer's tiles in drawer order, Settings last. A file without
     /// the key keeps the set from before tiles could be chosen (SSH
     /// included); new installs get `DRAWER_TILES`. Read forgivingly
@@ -385,6 +395,9 @@ impl Default for Settings {
             sleep_cover_fit: SleepFit::Fit,
             sleep_background: SleepBackground::default(),
             sleep_cover_background: SleepBackground::Black,
+            sleep_line: true,
+            sleep_line_texts: default_sleep_texts(),
+            sleep_line_progress: SleepProgress::default(),
             drawer_tiles: DRAWER_TILES.to_vec(),
             exit_tile_offered: true,
             daily_reading_goal_mins: 0,
@@ -765,6 +778,60 @@ pub enum SleepBackground {
     White,
     Black,
 }
+/// What a text of the line under a sleep cover says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SleepText {
+    ChapterTime,
+    ChapterPages,
+    ChapterTitle,
+    BookPercent,
+    BookTime,
+    BookPages,
+}
+impl SleepText {
+    /// How many texts the line has room for: one at each end.
+    pub const MAX: usize = 2;
+    /// `texts` after a tap on `self`: chosen, it goes; not chosen, it comes
+    /// last, and the older of two gives way.
+    pub fn toggled(self, texts: &[SleepText]) -> Vec<SleepText> {
+        let mut after: Vec<_> = texts.iter().copied().filter(|&t| t != self).collect();
+        if after.len() == texts.len() {
+            after.push(self);
+            after.drain(..after.len().saturating_sub(Self::MAX));
+        }
+        after
+    }
+}
+fn default_sleep_texts() -> Vec<SleepText> {
+    vec![SleepText::ChapterTime]
+}
+/// Skips texts this build doesn't know (a newer build's, after a rollback)
+/// and repeats. A list with only unknown ones, or no list, is the default; an
+/// empty one is the reader's own choice of no text.
+fn read_sleep_texts<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Vec<SleepText>, D::Error> {
+    let serde_json::Value::Array(saved) = serde_json::Value::deserialize(d)? else {
+        return Ok(default_sleep_texts());
+    };
+    let mut texts = Vec::new();
+    for text in saved.iter().filter_map(|v| SleepText::deserialize(v).ok()) {
+        if texts.len() < SleepText::MAX && !texts.contains(&text) {
+            texts.push(text);
+        }
+    }
+    Ok(if texts.is_empty() && !saved.is_empty() { default_sleep_texts() } else { texts })
+}
+/// The progress line under a sleep cover.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SleepProgress {
+    None,
+    /// How far the current chapter is, as one bar.
+    Chapter,
+    /// How far the book is, with a part for each chapter.
+    #[default]
+    Book,
+}
 /// How Library and Search show books and folders. An unknown value (a newer
 /// build's, after a rollback) reads as Tiles.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -952,6 +1019,11 @@ mod tests {
             SleepBackground::Black,
             "a file without the key reads Black, as today's bars"
         );
+        assert_eq!(
+            (settings.sleep_line, &settings.sleep_line_texts[..], settings.sleep_line_progress),
+            (true, &[SleepText::ChapterTime][..], SleepProgress::Book),
+            "the line under the cover is on by default, in existing files too"
+        );
         assert_eq!(settings.sleep_picture, None, "no picture is selected in an old file");
         // A hand-edited Transparent for covers degrades to Black; White round-trips.
         let mut transparent: Settings = serde_json::from_str(r#"{"sleep_cover_background":"transparent"}"#)?;
@@ -994,6 +1066,32 @@ mod tests {
         assert!(!restored.page_layout.bottom.on);
         Ok(())
     }
+    #[test]
+    fn sleep_texts_replace_the_older_and_read_forgivingly() -> Result<()> {
+        use SleepText::*;
+        for (texts, tapped, after) in [
+            (vec![], BookPages, vec![BookPages]),
+            (vec![ChapterTime], BookPercent, vec![ChapterTime, BookPercent]),
+            (vec![ChapterTime, BookPercent], ChapterTitle, vec![BookPercent, ChapterTitle]),
+            (vec![ChapterTime, BookPercent], ChapterTime, vec![BookPercent]),
+            (vec![ChapterTime], ChapterTime, vec![]),
+        ] {
+            assert_eq!(tapped.toggled(&texts), after, "{tapped:?} tapped with {texts:?}");
+        }
+        for (saved, read) in [
+            (r#"[]"#, vec![]),
+            (r#"["book_time","chapter_title"]"#, vec![BookTime, ChapterTitle]),
+            (r#"["clock","book_time","book_time"]"#, vec![BookTime]),
+            (r#"["book_time","book_pages","book_percent"]"#, vec![BookTime, BookPages]),
+            (r#"["clock"]"#, vec![ChapterTime]),
+            (r#""book_time""#, vec![ChapterTime]),
+        ] {
+            let json = format!(r#"{{"sleep_line_texts":{saved},"sleep_line":false,"page_flash":7}}"#);
+            let s: Settings = serde_json::from_str(&json)?;
+            assert_eq!((s.sleep_line_texts, s.sleep_line, s.page_flash), (read, false, 7), "{saved}");
+        }
+        Ok(())
+    }
     /// One bad key resets only its own field, and `normalize` is idempotent
     /// by encoded bytes. A valid serialized `Settings` is mutated in exactly
     /// one key to an arbitrary JSON value; `read_settings` must keep every
@@ -1001,7 +1099,7 @@ mod tests {
     /// `footer`/`margins` falls back inside `page_layout`, a bad `dark_variant`
     /// neighbor leaves the legacy key stale, and unknown keys are dropped on
     /// the next encode). Forgiving fields (`drawer_tiles`, `keyboard_layouts`,
-    /// `auto_rotate`, `progress_sync` and its subfields) salvage rather than
+    /// `sleep_line_texts`, `auto_rotate`, `progress_sync` and its subfields) salvage rather than
     /// reset — the comparison is against a per-field oracle, so an unexpected
     /// reset fails here.
     #[tear_pbt::test]
@@ -1104,6 +1202,9 @@ mod tests {
             "folder_preview",
             "sleep_order",
             "sleep_fit",
+            "sleep_line",
+            "sleep_line_texts",
+            "sleep_line_progress",
             "tap_zones",
             "hand",
             "tap_turns",
@@ -1213,6 +1314,9 @@ mod tests {
                 "sleep_cover_fit",
                 "sleep_background",
                 "sleep_cover_background",
+                "sleep_line",
+                "sleep_line_texts",
+                "sleep_line_progress",
                 "drawer_tiles",
                 "exit_tile_offered",
                 "daily_reading_goal_mins",

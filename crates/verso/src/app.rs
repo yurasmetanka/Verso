@@ -1587,8 +1587,20 @@ impl App {
                 };
                 picture.draw(&mut self.canvas, bounds);
             }
-            Some(SleepArt::Cover(cover)) => {
+            Some(SleepArt::Cover(mut cover, line)) => {
                 self.canvas.fill(PAPER);
+                // Before the turn, so the line turns with the cover.
+                if let Some((line, under)) = line {
+                    let started = std::time::Instant::now();
+                    let mut pens = crate::screens::sleep_line::Pens {
+                        text: &mut self.text,
+                        icons: &mut self.icons,
+                        theme: &self.theme,
+                        l10n: self.l10n,
+                    };
+                    line.put_under(&mut cover, under, 1.0, &mut pens);
+                    log::info!("sleep line drawn us={}", started.elapsed().as_micros());
+                }
                 let cover = match self.orientation {
                     Orientation::Landscape => cover.rotate90(),
                     Orientation::LandscapeFlipped => cover.rotate270(),
@@ -1596,9 +1608,15 @@ impl App {
                 };
                 cover.blit(&mut self.canvas, bounds);
             }
-            Some(SleepArt::Title { title, authors }) => {
+            Some(SleepArt::Title { title, authors, line }) => {
                 self.canvas.fill(PAPER);
                 self.draw_sleep_title(&title, &authors);
+                if let Some(line) = line {
+                    let mut hints = Vec::new();
+                    let (text, icons) = (&mut self.text, &mut self.icons);
+                    let mut cx = DrawCx::new(&mut self.canvas, text, icons, &self.theme, self.l10n, &mut hints);
+                    line.draw(&mut cx);
+                }
             }
             None => {
                 self.canvas.fill(PAPER);
