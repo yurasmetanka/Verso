@@ -49,6 +49,8 @@ const TEXT_LINE_MM: f32 = 4.91;
 const TEXT_GAP_MM: f32 = 2.37;
 /// Under the text.
 const TEXT_BOTTOM_MM: f32 = 1.7;
+/// The text's part of a low screen, in hundredths.
+const TEXT_BESIDE: i32 = 45;
 /// Download is this much wider than Other files, in tenths.
 const DOWNLOAD_SHARE: i32 = 17;
 /// The most lines why a download failed takes.
@@ -346,14 +348,29 @@ impl BookPage {
         cx.canvas.stroke_rounded_rect(rect, 0.0, cover_outline(cx.theme) as f32, INK);
     }
 
+    /// Wider than high: the text stands beside all the rest, as there is no
+    /// room for it below.
+    fn is_low(&self) -> bool {
+        self.screen.w > self.screen.h
+    }
+
+    /// Where the text begins on a low screen, and how wide it is.
+    fn text_beside(&self, t: &Theme) -> Option<Rect> {
+        let page = self.screen.inset_xy(t.sizes.margin_page, 0);
+        let w = page.w * TEXT_BESIDE / 100;
+        let at = Rect { x: page.right() - w, w, ..self.cover_rect };
+        (self.is_low() && !self.text.is_empty()).then_some(at)
+    }
+
     /// Title, author, what is known and how far it is, beside the cover.
     /// Where the line under all that goes.
     fn draw_beside(&self, cx: &mut DrawCx) -> i32 {
         let t = cx.theme;
         let x = self.cover_rect.right() + t.mm(SIDE_GAP_MM);
-        let column = Rect { x, w: self.screen.right() - t.sizes.margin_page - x, ..self.cover_rect };
-        // A low screen keeps some room for the text under it.
-        let low = self.screen.w > self.screen.h;
+        let right =
+            self.text_beside(t).map_or(self.screen.right() - t.sizes.margin_page, |text| text.x - t.mm(SIDE_GAP_MM));
+        let column = Rect { x, w: right - x, ..self.cover_rect };
+        let low = self.is_low();
         let mut y = column.y - t.mm(1.0);
         let title = t.text.book_title;
         let rect = Rect { y, h: lines(cx.text, &self.entry.title, title, column.w, if low { 2 } else { 3 }), ..column };
@@ -368,7 +385,7 @@ impl BookPage {
         }
         y += t.mm(ABOUT_TOP_MM);
         let name_w = self.about.iter().map(|(name, _)| cx.text.width(name, author.style).ceil() as i32 + 1).max();
-        let name_w = name_w.unwrap_or(0).clamp(t.mm(ABOUT_NAME_W_MM), column.w / 2);
+        let name_w = name_w.unwrap_or(0).max(t.mm(ABOUT_NAME_W_MM)).min(column.w / 2);
         for (name, value) in &self.about {
             let (left, right) = Rect { y, h: author.line, ..column }.split_left(name_w);
             cx.label(name, author, INK_SOFT, left, HAlign::Left);
@@ -424,17 +441,21 @@ impl BookPage {
         }
     }
 
-    /// What the catalog says about the book, under a line at `y`.
+    /// What the catalog says about the book, under a line at `y`, or beside
+    /// the rest on a low screen.
     fn draw_text(&mut self, cx: &mut DrawCx, y: i32, bottom: i32) {
         if self.text.is_empty() {
             (self.turns.page, self.turns.pages) = (0, 1);
             return;
         }
         let t = cx.theme;
-        let page = self.screen.inset_xy(t.sizes.margin_page, 0);
-        draw_divider(cx, Rect { y, ..page });
-        let top = y + t.sizes.divider + t.mm(TEXT_TOP_MM);
-        self.text.place(Rect { y: top, h: (bottom - t.mm(TEXT_BOTTOM_MM) - top).max(1), ..page }, t);
+        let beside = self.text_beside(t);
+        let top = beside.unwrap_or_else(|| {
+            let page = self.screen.inset_xy(t.sizes.margin_page, 0);
+            draw_divider(cx, Rect { y, ..page });
+            Rect { y: y + t.sizes.divider + t.mm(TEXT_TOP_MM), ..page }
+        });
+        self.text.place(Rect { h: (bottom - t.mm(TEXT_BOTTOM_MM) - top.y).max(1), ..top }, t);
         self.text.draw(cx);
         self.turns.place_row(self.text.pager.rect());
         (self.turns.page, self.turns.pages) = (self.text.pager.page, self.text.pager.pages);
@@ -516,6 +537,11 @@ fn reason(error: &DownloadError, l10n: L10n) -> String {
 impl BookPage {
     pub(super) fn act(&self) -> Option<(Act, Rect)> {
         self.act.as_ref().map(|(act, tile)| (*act, tile.rect()))
+    }
+
+    /// Where a page of the text is.
+    pub(super) fn text_rect(&self) -> Rect {
+        self.text.body()
     }
 
     pub(super) fn others_rect(&self) -> Option<Rect> {

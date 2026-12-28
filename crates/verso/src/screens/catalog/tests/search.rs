@@ -79,6 +79,22 @@ fn the_keyboard_closes_without_asking() {
     assert_eq!((test.page.levels.len(), server.paths().len()), (1, asked));
 }
 
+/// The keyboard stops a list that is asked for again, so closing it asks once
+/// more: the page is never left without a list.
+#[test]
+fn a_list_that_was_let_go_comes_back_when_the_keyboard_closes() {
+    let server = Server::answering(searched(template()));
+    let mut test = Test::open(&server);
+    for close in [TextInput::Submit, TextInput::Dismiss] {
+        (test.page.levels[0].feed, test.page.levels[0].rows) = (None, Vec::new());
+        test.tap(test.page.search.rect());
+        assert!(test.page.typing.is_some() && !test.page.is_loading());
+        test.event(|page, cx| page.on_text_input(&close, cx));
+        test.settle();
+        assert_eq!(test.names().len(), 8, "after {close:?}");
+    }
+}
+
 #[test]
 fn a_catalog_that_cant_be_searched_has_no_search() {
     // None at all, and one Verso can't use.

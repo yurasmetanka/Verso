@@ -30,7 +30,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use crate::geom::Rect;
+use crate::geom::{Point, Rect};
 use crate::i18n::L10n;
 use crate::opds::downloads::{Download, Downloads, Key, Status};
 use crate::opds::feed::{Acquisition, ENTRY_LIMIT, Entry, EntryKind, Feed, Search};
@@ -147,7 +147,8 @@ impl Level {
     }
 
     fn bytes(&self) -> usize {
-        self.feed.as_ref().map_or(0, |feed| feed_bytes(feed))
+        let rows = self.rows.iter().map(|row| std::mem::size_of::<Row>() + row.name.capacity() + row.line.capacity());
+        self.feed.as_ref().map_or(0, |feed| feed_bytes(feed)) + rows.sum::<usize>()
     }
 }
 
@@ -188,8 +189,8 @@ pub struct Catalog {
     feeds: Worker,
     descriptions: Worker,
     covers: Worker,
-    /// Keys the downloads.
-    catalog_id: String,
+    /// As it was when the page opened. Its id keys the downloads.
+    saved: SavedCatalog,
     /// What the catalog is called.
     name: String,
     downloads: Arc<Downloads>,
@@ -241,7 +242,7 @@ impl Catalog {
             feeds: worker(),
             descriptions: worker(),
             covers: worker(),
-            catalog_id: catalog.id,
+            saved: catalog,
             status: downloads.status(),
             downloads,
             levels: vec![Level::new(url.clone(), name.clone(), true)],
@@ -353,6 +354,15 @@ impl Catalog {
         self.place(t);
     }
 
+    /// A level that was let go has nothing to show once what stood in the way
+    /// of its list is gone: asks for it again.
+    fn ask_again(&mut self, t: &Theme) {
+        if self.top().feed.is_none() && self.failed.is_none() && !self.is_loading() {
+            let url = self.top().url.clone();
+            self.request(url, Step::Here, t);
+        }
+    }
+
     fn stop_asking(&mut self) {
         self.feeds.cancel();
         self.descriptions.cancel();
@@ -422,8 +432,8 @@ impl Catalog {
     }
 
     /// One step up: out of the panel of files, a book, a page that didn't
-    /// answer or a list; from the first list, out of the catalog. A folder still on its way isn't
-    /// opened, and the page stays.
+    /// answer or a list; from the first list, out of the catalog. A folder still on its way
+    /// isn't opened, and the page stays.
     fn back(&mut self, t: &Theme) -> Action {
         let l10n = self.store.l10n();
         if self.book.as_mut().is_some_and(|book| book.close_panel(l10n)) {
@@ -446,10 +456,7 @@ impl Catalog {
             return Action::Pop;
         }
         self.levels.pop();
-        if self.top().feed.is_none() {
-            let url = self.top().url.clone();
-            self.request(url, Step::Here, t);
-        }
+        self.ask_again(t);
         self.place(t);
         Action::None
     }
@@ -485,7 +492,7 @@ impl Catalog {
         }
         self.stop_asking();
         let id = entry.record_id();
-        let state = BookState::of(&self.status, &self.catalog_id, &id);
+        let state = BookState::of(&self.status, &self.saved.id, &id);
         let picture = entry.thumbnail.clone().or_else(|| entry.cover.clone());
         self.pending_cover = picture.map(|url| self.covers.request(Ask::Cover(url, BookPage::cover_size(t))));
         self.book = Some(BookPage::new(&entry, state, self.chosen.get(&id).copied(), t, self.store.l10n()));
@@ -500,7 +507,7 @@ impl Catalog {
             Act::Download(acquisition) => {
                 book.chose(acquisition);
                 if let Some(file) = book.entry.acquisitions().get(acquisition) {
-                    let job = Download::from_entry(&self.catalog_id, &book.entry, file);
+                    let job = Download::from_entry(&self.saved.id, &book.entry, file);
                     self.chosen.insert(entry, acquisition);
                     self.downloads.download(job, &self.waker);
                     self.receive_status(cx.theme);
@@ -508,7 +515,7 @@ impl Catalog {
                 Action::None
             }
             Act::Stop => {
-                self.downloads.cancel(&Key { catalog: self.catalog_id.clone(), entry });
+                self.downloads.cancel(&Key { catalog: self.saved.id.clone(), entry });
                 self.receive_status(cx.theme);
                 Action::None
             }
@@ -524,8 +531,8 @@ impl Catalog {
         let Some(page) = &mut self.book else { return Action::None };
         let entry = page.entry.record_id();
         let status = self.downloads.status();
-        let added = status.downloaded_book(&self.catalog_id, &entry);
-        let id = status.book(&self.catalog_id, &entry).or(added.map(|book| book.id.as_str()));
+        let added = status.downloaded_book(&self.saved.id, &entry);
+        let id = status.book(&self.saved.id, &entry).or(added.map(|book| book.id.as_str()));
         let published = self.store.running_library_worker().and_then(|worker| worker.current_nowait());
         let book = match &published {
             Some(library) => library.books.iter().find(|book| Some(book.id.as_str()) == id && book.available),
@@ -536,7 +543,7 @@ impl Catalog {
         }
         if published.is_some() {
             // Without its record a new download shows how it goes.
-            self.downloads.forget_entry(&Key { catalog: self.catalog_id.clone(), entry });
+            self.downloads.forget_entry(&Key { catalog: self.saved.id.clone(), entry });
             page.set_state(BookState::Gone);
             self.place(cx.theme);
         }
@@ -562,7 +569,7 @@ impl Catalog {
     fn end(&self, index: usize) -> String {
         let entry = self.top().feed.as_ref().and_then(|feed| feed.entries.get(index));
         match entry.filter(|entry| matches!(entry.kind, EntryKind::Publication { .. })) {
-            Some(entry) => BookState::of(&self.status, &self.catalog_id, &entry.record_id()).label(self.store.l10n()),
+            Some(entry) => BookState::of(&self.status, &self.saved.id, &entry.record_id()).label(self.store.l10n()),
             None => String::new(),
         }
     }
@@ -576,7 +583,7 @@ impl Catalog {
         let before = self.ends();
         self.status = self.downloads.status();
         let Some(book) = &mut self.book else { return self.ends() != before };
-        let state = BookState::of(&self.status, &self.catalog_id, &book.entry.record_id());
+        let state = BookState::of(&self.status, &self.saved.id, &book.entry.record_id());
         // Its record is only being forgotten.
         let gone = book.state == BookState::Gone && matches!(state, BookState::Available | BookState::InLibrary);
         if gone || book.state == state {
@@ -623,6 +630,9 @@ impl Catalog {
                 cx.toast(format!("{what}. {}", fail.message(cx.l10n)), None);
             }
         }
+        if self.typing.is_none() {
+            self.ask_again(cx.theme);
+        }
         self.place(cx.theme);
         true
     }
@@ -630,6 +640,8 @@ impl Catalog {
     fn type_words(&mut self, t: &Theme) {
         // A list on its way would take the keyboard's place.
         self.stop_asking();
+        // The keyboard takes the rest of a touch that is on a button.
+        self.frame.on_gesture(&Gesture::Cancel(Point::default()));
         self.failed = self.failed.take().filter(|_| self.top().feed.is_none());
         let mut keyboard = Keyboard::new(&self.store);
         keyboard.set_head(t.sizes.strip_h);
@@ -640,6 +652,7 @@ impl Catalog {
 
     fn stop_typing(&mut self, t: &Theme) {
         self.typing = None;
+        self.ask_again(t);
         self.place(t);
     }
 
@@ -669,7 +682,7 @@ impl Catalog {
                 let title = self.store.l10n().fmt("catalog-search-for", &[("words", words.into())]);
                 self.request(url, Step::Into { title, found: true }, t);
             }
-            None => self.place(t),
+            None => self.stop_typing(t),
         }
     }
 
@@ -908,9 +921,14 @@ impl Screen for Catalog {
         }
     }
 
-    /// Back from Settings, where the hand may have changed, or from a book
-    /// that didn't open.
+    /// Back from Settings, where the hand or the catalog's login may have
+    /// changed, or from a book that didn't open.
     fn on_return(&mut self, cx: &mut EventCx) {
+        let saved = self.store.catalogs().iter().find(|catalog| catalog.id == self.saved.id).cloned();
+        if let Some(saved) = saved.filter(|saved| *saved != self.saved) {
+            // Its address and login are in every request: start over.
+            *self = Self::new(cx.theme, self.screen, self.store.clone(), self.waker.clone(), saved);
+        }
         self.frame.reload();
         self.place(cx.theme);
         self.on_background(cx);

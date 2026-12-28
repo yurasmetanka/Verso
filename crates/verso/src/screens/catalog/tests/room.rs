@@ -80,6 +80,32 @@ fn buttons_never_touch() {
     }
 }
 
+/// A long text about a book gets a page worth reading on every screen, also
+/// under a long title or beside it.
+#[test]
+fn a_long_text_has_room_on_every_screen() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::at(dir.path().join("data"));
+    let long = "A title that is far too long for the room it has. ".repeat(4);
+    let summary = "She was happily disposed to think well of everyone. ".repeat(120);
+    let inside = file("application/epub+zip", "/a.epub") + &format!("<summary>{summary}</summary>");
+    let xml = feed("Root", &entry("a", &long, &inside));
+    let parsed = crate::opds::json::parse_any(&xml, "http://nas/feed", XML).unwrap();
+    for (w, h, dpi) in crate::ui::fit::SCREENS {
+        let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
+        let mut frame = Frame::new(&store, String::new());
+        let failed = BookState::Failed(crate::opds::downloads::DownloadError::Login);
+        let mut page = BookPage::new(&parsed.entries[0], failed, None, &t, L10n::english());
+        page.place(&mut frame, screen, &t, L10n::english());
+        let mut canvas = Canvas::new(w as u32, h as u32);
+        let (mut text, mut icons, mut hints) = (TextRenderer::new(), IconRenderer::default(), Vec::new());
+        page.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints), &mut frame);
+        let body = page.text_rect();
+        assert!(body.h >= 5 * t.mm(4.91), "{w}x{h}: {body:?}");
+        assert!(body.bottom() <= frame.area(screen, &t).bottom(), "{w}x{h}: {body:?}");
+    }
+}
+
 /// The labels of the buttons in every language, on the narrowest screens.
 #[test]
 fn labels_fit_their_buttons() {

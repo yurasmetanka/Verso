@@ -162,6 +162,11 @@ fn a_catalog_that_refuses_the_login_says_what_to_check() {
     test.settle();
     assert!(server.paths().len() > asked);
     assert!(test.page.failed.is_some());
+    // The login was changed in Settings: the page starts over with it.
+    test.store.update_catalogs(|catalogs| catalogs[0].password = "right".into()).unwrap();
+    let before = test.page.saved.clone();
+    test.event(|page, cx| page.on_return(cx));
+    assert!(test.page.saved != before && test.page.failed.is_none() && test.page.is_loading());
     assert!(matches!(test.back(), Action::Pop));
 }
 

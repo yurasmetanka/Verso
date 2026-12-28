@@ -279,6 +279,7 @@ fn a_page_shows_only_the_host_of_an_address() {
         ("http://nas/opds", Some("nas"), true),
         ("https://8.8.8.8/opds", Some("8.8.8.8"), false),
         ("me:secret", None, false),
+        ("http://me:sec/ret@nas/opds", None, false),
     ] {
         assert_eq!(shown_host(url).as_deref(), shown, "{url}");
         assert_eq!(is_home_address(url), home, "{url}");

@@ -719,11 +719,11 @@ impl Origin {
             let after = &stripped[end + 1..];
             let port = if let Some(p) = after.strip_prefix(':') { p.parse().ok()? } else { default_port };
             (host, port)
-        } else if let Some((host, port)) = authority.rsplit_once(':')
-            && port.bytes().all(|b| b.is_ascii_digit())
-            && !port.is_empty()
-        {
-            (host.to_ascii_lowercase(), port.parse().ok()?)
+        } else if let Some((host, port)) = authority.rsplit_once(':') {
+            // Not a port: a login with a slash in its password was cut here,
+            // and must not pass for a host.
+            let port = if port.is_empty() { default_port } else { port.parse().ok()? };
+            (host.to_ascii_lowercase(), port)
         } else {
             (authority.to_ascii_lowercase(), default_port)
         };

@@ -3,7 +3,8 @@
 its books with a download under way, its search and what that finds, a book
 with its other files, loading, in the library and failed, and a catalog that
 doesn't answer or refuses the login. Then what a catalog may lack: a search, a
-cover, a total; and long titles, a dark page and a 6" Basic.
+cover, a total; and long titles, a dark page, a 6" Basic, and a book on a
+turned screen.
 
 Run `cargo build` first. A small server here gives the catalogs; its words are
 original. Output and disposable state stay under screenshots/catalogs.
@@ -150,15 +151,19 @@ def saved(*catalogs):
 class Places:
     """What a scene taps, on a screen of `size` and for one hand."""
 
-    def __init__(self, device, hand):
+    def __init__(self, device, hand, turned=False):
         w, h, self.dpi = sim.DEVICES[device]
-        self.size, self.hand = (w, h), hand
+        self.size, self.hand = (h, w) if turned else (w, h), hand
 
     def tap(self, point):
         return [*sim.tap(point), '--settle']
 
     def row(self, i):
-        return self.tap(sim.list_row_center(self.size, self.dpi, i))
+        w, h = self.size
+        if w < h:
+            return self.tap(sim.list_row_center(self.size, self.dpi, i))
+        # Two rows beside each other on a turned screen.
+        return self.tap((w * (1 + 2 * (i % 2)) / 4, sim.list_row_center(self.size, self.dpi, i // 2)[1]))
 
     def strip(self, mm):
         """A button above the bottom bar, `mm` from the edge where Back is."""
@@ -187,7 +192,8 @@ def main():
 
     def scene(name, steps, catalogs=home, device='pw5', hands=('right', 'left'), settings=None, env=None):
         for hand in hands:
-            jobs.append((f'{name}-{hand}', steps(Places(device, hand)), catalogs, device,
+            turned = (settings or {}).get('orientation') == 'landscape'
+            jobs.append((f'{name}-{hand}', steps(Places(device, hand, turned)), catalogs, device,
                          {'hand': hand, 'wifi_auto': True, **(settings or {})}, env))
 
     def shoot(job):
@@ -228,6 +234,9 @@ def main():
     scene('long', lambda p: [*mystery(p), *p.row(7)], **once)
     scene('dark', lambda p: [*mystery(p), *p.row(2), *p.others()], settings={'dark_mode': True}, **once)
     scene('basic', lambda p: [*mystery(p), *p.row(2), *p.others()], device='basic-167', **once)
+    for device in ('pw5', 'basic-167'):
+        scene(f'turned-{device}', lambda p: [*mystery(p), *p.row(2)], device=device,
+              settings={'orientation': 'landscape'}, **once)
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(shoot, jobs))
     print(OUT)
