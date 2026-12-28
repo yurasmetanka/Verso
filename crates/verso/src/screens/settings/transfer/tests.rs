@@ -305,7 +305,7 @@ fn leaving_after_live_data_edits_offers_a_restart_that_saves_nothing() {
     assert!(matches!(late.work(), Action::None));
     late.page.over.stand(SCREEN, &late.t);
     late.tap(Rect::new(SCREEN.w / 2, 40, 1, 1));
-    assert!(!late.page.over.is_open() && !late.page.has_pending_work(), "dismissed");
+    assert!(!late.page.over.asks() && !late.page.has_pending_work(), "dismissed");
     assert!(TcpStream::connect(("127.0.0.1", late.port)).is_err(), "nothing is served");
     let (title, _) = late.live().message(L10n::default()).expect("no address");
     assert_eq!(title, "Wi-Fi transfer stopped");
