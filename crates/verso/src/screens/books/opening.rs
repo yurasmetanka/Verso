@@ -195,7 +195,7 @@ impl Books {
         cx.refresh(self.screen, RefreshMode::Clean);
         true
     }
-    /// A catalogue sheet's *Open* (`Action::OpenBook`): the carried
+    /// A catalogue book's *Open* (`Action::OpenBook`): the carried
     /// `Book` opens the normal way — `open_book` sends `Command::Open`,
     /// and the book thread's `prelayout.before_open` runs before the
     /// layout — without waiting for this screen's snapshot to catch up

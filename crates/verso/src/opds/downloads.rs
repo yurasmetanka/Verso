@@ -65,7 +65,7 @@ const SPACE_STRIDE: u64 = 1024 * 1024;
 const MAX_NAME_BYTES: usize = 235;
 const FILE: &str = "catalog-downloads.json";
 
-/// One catalogue entry's file: what the sheet hands the service (the
+/// One catalogue entry's file: what the book page hands the service (the
 /// catalogue it came from, the entry's id for the record, and the
 /// acquisition chosen). The acquisition's href is absolute; its format
 /// comes from the feed's MIME type, or the href's extension.
@@ -240,7 +240,7 @@ pub enum Step {
     Finishing,
 }
 
-/// What the catalogue page and book sheet show.
+/// What the catalogue pages show.
 #[derive(Clone, Debug, Default)]
 pub struct Status {
     /// The job running now, and how far it got.
@@ -313,7 +313,7 @@ impl Records {
     }
 
     /// Drops one entry's record (and any session book behind it);
-    /// whether one went. The sheet asks for this when a recorded book
+    /// whether one went. The book page asks for this when a recorded book
     /// turns out gone from the library, so the stale record stops
     /// hiding a retry: the entry reads un-downloaded again.
     fn forget(&mut self, key: &Key) -> bool {
@@ -421,7 +421,7 @@ impl State {
 }
 
 /// Book downloads from catalogues, shared by the catalogue page and the
-/// book sheet. One job runs at a time on `verso-opds-download`; the
+/// book page. One job runs at a time on `verso-opds-download`; the
 /// others wait in order.
 pub struct Downloads {
     /// A clone with this service's own `OnceLock` stripped
@@ -518,7 +518,7 @@ impl Downloads {
         }
     }
 
-    /// Starts the records load: the catalogue page and book sheet call
+    /// Starts the records load: the catalogue pages call
     /// this on activation, before any download, so [`Status::books`]
     /// fills in from `catalog-downloads.json` without the UI thread or
     /// a status lock ever reading the file. The load runs on this
@@ -567,7 +567,7 @@ impl Downloads {
     }
 
     /// Forgets `key`'s record — the book it names is gone from the
-    /// library, and the sheet found that out — so the entry reads
+    /// library, and the book page found that out — so the entry reads
     /// un-downloaded again and a retry is not hidden behind the stale
     /// record. Queued on this service's thread like a catalogue prune:
     /// off the UI thread, past the state lock only, and the records
@@ -785,7 +785,9 @@ impl Downloads {
         }
         let dir = self.destination()?;
         let cancelled = || self.cancel.load(Ordering::Relaxed);
-        let _hold = (self.device.reach)(&cancelled).map_err(DownloadError::Network)?;
+        // Stopped while it waited for Wi-Fi is stopped, not a failure.
+        let _hold = (self.device.reach)(&cancelled)
+            .map_err(|e| if cancelled() { DownloadError::Cancelled } else { DownloadError::Network(e) })?;
         log::info!("catalogue download at {}", log_host(&catalog.url));
 
         // The shared reservation: with a stated length it holds the whole
@@ -1191,7 +1193,7 @@ impl Downloads {
             // A download running for this entry when the forget was
             // asked is still ahead of this item in the channel: it
             // records first, and this drops that record again — the
-            // book it added is the gone one the sheet found.
+            // book it added is the gone one the book page found.
             let changed = state.records.forget(key);
             if changed {
                 state.status.books = state.records.books_arc();

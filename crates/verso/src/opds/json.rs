@@ -335,6 +335,17 @@ fn series_name(value: &J) -> Option<String> {
     None
 }
 
+/// `subject`: a name, an object with one, or an array of either.
+fn subject_names(value: &J) -> Vec<String> {
+    let mut subjects = Vec::new();
+    for item in value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice) {
+        if let Some(name) = item.as_str().or_else(|| item.get("name").and_then(J::as_str)) {
+            push_subject(&mut subjects, name);
+        }
+    }
+    subjects
+}
+
 fn language_text(value: &J) -> Option<String> {
     let text = match value {
         J::String(s) => Some(cap_bytes(s.trim(), FIELD_LIMIT).to_owned()),
@@ -679,6 +690,7 @@ impl Walker {
             summary: None,
             series: None,
             language: None,
+            subjects: Vec::new(),
             cover: None,
             thumbnail: None,
             kind: EntryKind::Navigation { href },
@@ -698,6 +710,7 @@ impl Walker {
         let summary = title_of("description").map(summary_html).filter(|s| !s.is_empty());
         let series = metadata.and_then(|m| m.get("belongsTo")).and_then(|b| b.get("series")).and_then(series_name);
         let language = metadata.and_then(|m| m.get("language")).and_then(language_text);
+        let subjects = metadata.and_then(|m| m.get("subject")).map(subject_names).unwrap_or_default();
         let (cover, thumbnail) = self.image_links(&pub_.images)?;
         let acquisitions = self.acquisitions(&pub_.links)?;
         Ok(Some(Entry {
@@ -707,6 +720,7 @@ impl Walker {
             summary,
             series,
             language,
+            subjects,
             cover,
             thumbnail,
             kind: EntryKind::Publication { acquisitions },
@@ -1333,6 +1347,7 @@ mod tests {
                 "author":{"name":"Jules Verne","identifier":"http://isni.org/isni/0000000121400562"},
                 "translator":"Frederick Amadeus Malleson","language":"en",
                 "description":"<p>The <i>story</i> &amp; more.</p>",
+                "subject":[{"name":"Volcanoes"},"Travel","Travel"],
                 "belongsTo":{"series":{"name":"The Extraordinary Voyages","position":3}}},
              "links":[
                 {"rel":"self","href":"http://example.org/publication.json","type":"application/opds-publication+json"},
@@ -1351,6 +1366,7 @@ mod tests {
              "links":[{"href":"listed.epub","rel":"download"}]}
         ]}"#;
         let feed = parse_str(body);
+        assert_eq!(feed.entries[0].subjects, ["Volcanoes", "Travel"]);
         assert_eq!(feed.previous.as_deref(), Some("https://example.com/?page=1"));
         assert_eq!(feed.next.as_deref(), Some("https://example.com/?page=3"));
         assert_eq!(feed.total, Some(5678));

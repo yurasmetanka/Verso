@@ -1166,7 +1166,7 @@ catalog-count =
        *[other] { $count } catalogues
     }
 catalog-add = Add catalogue
-catalog-empty-note = Add a catalogue to download books from it on this device, over Wi-Fi.
+catalog-empty-note = Add a catalog to download books from it on this device, over Wi-Fi.
 catalog-save-to = Save books to
 catalog-folder-default = Folder with the most books
 catalog-folder-default-row = Folder with most books
@@ -1184,8 +1184,13 @@ catalog-testing = Testing the connection…
 catalog-test-ok = Connected: the address and login work.
 catalog-test-error = { $error }.
 catalog-test-login = Wrong username or password
-catalog-test-forbidden = The server refused this catalogue
+catalog-test-forbidden = The server refused this catalog
 catalog-test-not-a-catalog = This address isn't an OPDS catalog
+# { $host } is the address without the rest of it: "192.168.1.20:8083".
+catalog-no-answer = The catalog didn’t answer
+catalog-no-answer-home = { $host }. Check that the computer is on and on the same Wi-Fi.
+catalog-no-answer-web = { $host }. This network may have no internet access.
+catalog-check-login = { $host }. Check the login in Settings → Library → Catalogs.
 catalog-test-unreachable = Couldn't reach the server at this address.
 catalog-connected-toast = Connected: the address and login work.
 catalog-enter-password = Enter a password
@@ -1211,40 +1216,55 @@ settings-what-catalog-folder = where downloaded books go
 settings-what-calibre-address = calibre’s address
 settings-what-calibre-password = calibre’s password
 settings-what-calibre-folder = where calibre sends books
-catalog-prev = Previous
-catalog-next = Next
+# The page that lists the catalogs: opens the page in Settings that adds one.
+catalogs-add = Add a catalog
 catalog-loading = Loading…
+# On the button that opens the search, and in its empty field. { $name } is the catalog's name.
+catalog-search-in = Search { $name }
+# The title of the page with what a search found.
+catalog-search-for = “{ $words }”
 catalog-truncated = Showing the first { $limit } entries; this list continues on the server
-catalog-search-failed = Couldn't fetch search for this catalogue
-catalog-search-placeholder = Search this catalogue
+catalog-search-failed = Couldn't fetch search for this catalog
 catalog-download = Download
-catalog-download-format = Download { $format }
 catalog-sample = Sample
+catalog-other-files = Other files
+# Stops the download of a book.
+catalog-book-stop = Stop
+# What a catalog says about a book: each stands before its value.
+catalog-about-series = Series
+catalog-about-language = Language
+catalog-about-subject = Subject
+# The formats of a book: "EPUB, Kindle".
+catalog-about-files = Files
+# Under a file's format, before its size.
+catalog-file-best = Best for reading
+catalog-file-amazon = For Amazon’s reader too
+catalog-file-sample = The first chapters
+catalog-file-sample-line = A sample, { $format }
 catalog-not-available = Not available in Verso
-catalog-in-library = In library
 catalog-book-gone = This book is no longer in the library
+# How far a book is, at the end of its row and on its page.
+catalog-row-in-library = In Library
+catalog-row-downloading = Downloading, { $percent }%
+catalog-row-failed = Failed
 catalog-state-waiting = Waiting
-catalog-state-preparing = Preparing…
-catalog-state-downloading = Downloading { $percent }%
 catalog-state-finishing = Finishing…
-catalog-state-downloaded = Downloaded
 catalog-sheet-error = { $error }
 catalog-err-login = Wrong username or password
 catalog-err-wifi-off = Turn Wi-Fi on to download this book
 catalog-err-not-connected = Connecting to Wi-Fi…
 catalog-err-no-connection = Couldn't connect to Wi-Fi
-catalog-err-unreachable = Couldn't reach the catalogue
-catalog-err-timeout = The catalogue took too long to answer
-catalog-err-busy = The catalogue is busy. Try again later
+catalog-err-unreachable = Couldn't reach the catalog
+catalog-err-timeout = The catalog took too long to answer
+catalog-err-busy = The catalog is busy. Try again later
 catalog-err-status = The server answered { $code }
 catalog-err-forbidden = The server refused this download
-catalog-err-not-found = This book is no longer at the catalogue
+catalog-err-not-found = This book is no longer at the catalog
 catalog-err-too-large = This book is too large to download
 catalog-err-space = Not enough space on the { $device }
-catalog-err-unreadable = Couldn't read the downloaded book
 catalog-err-live-edited = Live data changed. Try downloading again
 catalog-err-unsupported = Verso can't read this format
-catalog-err-unknown-catalog = This catalogue is no longer saved
+catalog-err-unknown-catalog = This catalog is no longer saved
 catalog-err-disk = Couldn't save the book
 catalog-web-invalid = Check the name, address and login, then try again.
 catalog-web-not-found = This catalogue is no longer saved

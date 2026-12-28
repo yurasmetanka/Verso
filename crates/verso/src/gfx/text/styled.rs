@@ -66,6 +66,8 @@ pub struct StyledParagraph {
     /// A list item: a bullet stands in the indent beside the first line, so
     /// wrapped lines hang under the text rather than the bullet.
     pub bullet: bool,
+    /// Pixels from line to line, where they aren't the style's own.
+    pub line: Option<f32>,
 }
 
 #[derive(Clone, Debug)]
@@ -158,7 +160,7 @@ impl StyledPagination {
                 }
                 StyledBlock::Paragraph(paragraph) => {
                     paragraph.validate(width as f32)?;
-                    ensure!(paragraph.base.line_height() <= height as f32, "page is shorter than one text line");
+                    ensure!(paragraph.line_height() <= height as f32, "page is shorter than one text line");
                 }
             }
         }
@@ -231,7 +233,7 @@ impl StyledPagination {
         ensure!(height > 0, "page dimensions must be positive");
         for block in &self.blocks {
             if let StyledBlock::Paragraph(paragraph) = block {
-                ensure!(paragraph.base.line_height() <= height as f32, "page is shorter than one text line");
+                ensure!(paragraph.line_height() <= height as f32, "page is shorter than one text line");
             }
         }
         let pieces = std::mem::take(&mut self.paragraphs);
@@ -298,8 +300,8 @@ impl StyledPagination {
             match block {
                 StyledBlock::Gap(space) => height += space,
                 StyledBlock::Rule { .. } => break,
-                StyledBlock::Paragraph(p) if p.keep => height += p.base.line_height(),
-                StyledBlock::Paragraph(p) => return height + p.base.line_height(),
+                StyledBlock::Paragraph(p) if p.keep => height += p.line_height(),
+                StyledBlock::Paragraph(p) => return height + p.line_height(),
             }
         }
         height
@@ -362,14 +364,18 @@ fn source(blocks: &[StyledBlock], block: usize) -> &StyledParagraph {
 }
 
 impl StyledParagraph {
+    fn line_height(&self) -> f32 {
+        self.line.unwrap_or_else(|| self.base.line_height())
+    }
+
     fn validate(&self, width: f32) -> Result<()> {
         ensure!(width.is_finite() && width > 0.0, "paragraph width must be positive");
         ensure!(self.indent.is_finite() && self.indent >= 0.0 && self.indent < width, "indent must fit within width");
         ensure!(
             self.base.size.is_finite()
                 && self.base.size > 0.0
-                && self.base.line_height().is_finite()
-                && self.base.line_height() > 0.0,
+                && self.line_height().is_finite()
+                && self.line_height() > 0.0,
             "invalid font size"
         );
         ensure!(self.base.tracking.is_finite(), "invalid tracking");
@@ -405,6 +411,7 @@ impl StyledParagraph {
             inert: self.inert,
             keep: self.keep,
             bullet: self.bullet,
+            line: self.line,
         }
     }
 }
@@ -451,7 +458,7 @@ impl TextRenderer {
         if end < paragraph.text.len() || spans.is_empty() {
             spans.push((&paragraph.text[end..], default_attrs.clone()));
         }
-        let mut buffer = Buffer::new(&mut self.fonts, Metrics::new(self.families.size(&base), base.line_height()));
+        let mut buffer = Buffer::new(&mut self.fonts, Metrics::new(self.families.size(&base), paragraph.line_height()));
         buffer.set_size(Some(width - paragraph.indent), None);
         buffer.set_wrap(Wrap::WordOrGlyph);
         buffer.set_rich_text(spans, &default_attrs, Shaping::Advanced, Some(Align::Left));
@@ -741,6 +748,7 @@ mod tests {
             inert: false,
             keep: false,
             bullet: false,
+            line: None,
         }
     }
 

@@ -63,6 +63,7 @@ pub fn blocks(notes: &str, t: &Theme) -> Vec<StyledBlock> {
             inert: true,
             keep: heading,
             bullet: kind == Kind::Bullet,
+            line: None,
         }));
     }
     blocks

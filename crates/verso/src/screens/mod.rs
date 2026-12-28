@@ -92,7 +92,7 @@ pub enum Action {
     /// Another button of the bottom bar, tapped on Stats: back to the Books
     /// screen, on Home, in Library or in Search.
     OpenPlace(nav::Place),
-    /// Open a downloaded book from its catalogue sheet: the app pops back
+    /// Open a downloaded book from its page in a catalogue: the app pops back
     /// to the Books screen and it opens the `Book` there. The carried
     /// `Book` is the one `add_book` returned (or the library index's, for
     /// a download recorded in an earlier session), because Books under

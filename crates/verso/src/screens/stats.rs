@@ -478,7 +478,7 @@ impl StatsScreen {
                 }
             };
             let goes = |later| self.history.step(period, later).is_some();
-            self.header.dates = Some(Dates { label, earlier: goes(false), later: goes(true) });
+            self.header.dates = Some(Dates::new(label, goes(false), goes(true)));
             self.header.title = title;
             return;
         }
