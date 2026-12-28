@@ -1506,10 +1506,18 @@ dictionaries straight from Verso or add your own **StarDict** files.
 - **Get more:** open **Settings → Reading → Dictionaries → Get more**. It lists free packs
   (Wiktionary, WordNet, Webster's 1913 and Moby Thesaurus, plus Chinese–English
   (CC-CEDICT), Vietnamese–English and Thai–English), with your books'
-  languages first. You can search for a language by its English or native name.
-  Packs download in the background and pick up where they left off if
-  interrupted. They unpack into `/mnt/us/verso/dictionaries/` and are ready the
-  next time you look a word up.
+  languages first. Tap one to see what is in it, how big it is, where it is
+  from and its licence, then tap **Get**. You can get several: they wait for
+  each other, and go on when you leave the page. The row shows how far each one
+  is. To end one, tap its row and then **Stop**. An interrupted download picks
+  up where it left off. Packs unpack into `/mnt/us/verso/dictionaries/` and are
+  ready the next time you look a word up.
+- **Finding a pack:** tap `🔍` on that page and type a language, by its English or
+  native name, or a pair such as `de-en`.
+- **A pack you have:** a new version shows as **Update**. The panel of an
+  installed pack says where it is in your list of dictionaries. **Dictionaries**
+  there opens that list, where you can put them in order. **Remove** deletes the
+  pack at once, without a question; you can get it again.
 - **Your own StarDict files:** Verso reads `.ifo`, `.idx` and `.dict` files
   (with an optional `.syn`), plain or gzipped, with plain-text, HTML, XDXF or
   Pango entries. Put unpacked dictionary folders in
@@ -1599,7 +1607,7 @@ the page above it.
   change it. Type the word and tap **Look up**. To leave without looking
   anything up, tap `×` until the field closes, or tap the page.
 - **No result:** if you have no dictionary for the book's language, **Get
-  dictionaries** opens **Get more**, with the ones you can download.
+  dictionaries** opens the page with the ones you can download.
 
 In landscape the block is at the side of the screen near your hand. It opens on
 the other side if it would hide the word, and it has one height.

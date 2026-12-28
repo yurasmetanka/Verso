@@ -1040,12 +1040,13 @@ def dictionary(root, name, words):
     (folder / 'test.dict').write_bytes(data)
 
 
-def dictionary_catalog(folder, sizes=None, generated='2026-12-01'):
+def dictionary_catalog(folder, sizes=None, generated='2026-12-01', newer=()):
     """The packs of dist/dictionaries/packs.toml as a dictionary catalog in
     `folder`, signed with a throwaway key (needs minisign). `sizes` maps
-    pack ids to download sizes; others get a few MB. Archives are named but
-    not made. Returns the catalog and the key's path, for
-    VERSO_DICTIONARY_KEY; serve it with `serve_dictionaries`."""
+    pack ids to download sizes; others get a few MB. Those in `newer` need a
+    newer Verso. Archives are named but not made. Returns the catalog and the
+    key's path, for VERSO_DICTIONARY_KEY; serve it with
+    `serve_dictionaries`."""
     import hashlib
     import tomllib
     spec = tomllib.loads((ROOT / 'dist/dictionaries/packs.toml').read_text())
@@ -1059,7 +1060,8 @@ def dictionary_catalog(folder, sizes=None, generated='2026-12-01'):
                       'variant': p.get('variant', 'full'), 'download': download, 'unpacked': download * 3,
                       'sha256': sha, 'archive': f"{p['id']}-{sha[:16]}.tar.gz", 'index_format': 2,
                       'licence': spec['licences'][source['licence']]['name'], 'attribution': source['attribution'],
-                      'source_url': source['home'], 'min_app': '0.0.1'})
+                      'source_url': source['home'],
+                      'min_app': '99.0.0' if p['id'] in newer else '0.0.1'})
     catalog = {'format': 1, 'generated': generated, 'packs': sorted(packs, key=lambda p: p['id'])}
     folder.mkdir(parents=True, exist_ok=True)
     write_json(folder / 'catalog.json', catalog)
@@ -1098,6 +1100,8 @@ def serve_dictionaries(folder, catalog, stall=None, part=0.4):
             self.end_headers()
             sent = int(size * part) if pack == stall else size
             for start in range(0, sent, 1 << 20):
+                if pack == stall and start + (1 << 20) >= sent:
+                    time.sleep(1.2)  # Verso shows progress once a second.
                 self.wfile.write(bytes(min(1 << 20, sent - start)))
             self.wfile.flush()
             if sent < size:

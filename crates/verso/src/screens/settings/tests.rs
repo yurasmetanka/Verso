@@ -121,6 +121,30 @@ impl Bench {
         toast
     }
 
+    /// Types `words` in the field that finds something, and waits for what it
+    /// finds.
+    pub(super) fn type_words(&mut self, words: &str) {
+        with_cx(&self.t, self.screen, &mut false, |cx| {
+            assert!(self.frame.on_text_input(&crate::platform::TextInput::Insert(words.into()), cx));
+            cx.now += crate::screens::SEARCH_DEBOUNCE;
+            self.frame.on_tick(cx);
+        });
+        self.draw();
+    }
+
+    /// The next part of the list, or the first after the last.
+    pub(super) fn turn_page(&mut self) {
+        self.frame.turn_list();
+        self.draw();
+    }
+
+    pub(super) fn close_panel(&mut self) {
+        let beside = self.frame.panel().expect("a panel").rect();
+        let x = if beside.x > self.screen.x { self.screen.x + 1 } else { self.screen.right() - 2 };
+        self.tap(Rect::new(x, beside.y, 1, 1));
+        assert!(self.frame.panel().is_none());
+    }
+
     /// Answers the question asked.
     pub(super) fn answer(&mut self, yes: bool) -> (Action, Option<String>) {
         let over = self.frame.top_page().and_then(|page| page.over()).expect("something asks");
@@ -332,6 +356,7 @@ fn settings_screens_turn_with_the_screen() {
         SettingsScreen::Catalog("cat-1".into()),
         SettingsScreen::CatalogKind(Some("cat-1".into())),
         SettingsScreen::CatalogKind(None),
+        SettingsScreen::DictionaryPack("en-wordnet".into()),
     ];
     stack.extend(PageId::ALL.map(SettingsScreen::Page));
     let screens = rebuild(&stack, &t, screen, &env);
