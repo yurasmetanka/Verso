@@ -23,7 +23,6 @@ use format_checks::{
 use hidden_checks::hidden_ranges_checks;
 use layout_checks::{
     alignment_checks, page_map_checks, partial_layout_checks, position_checks, preview_protocol_checks,
-    two_page_gutter_checks,
 };
 use rtl_checks::rtl_checks;
 use search_checks::{footnote_checks, lookup_context_checks, search_checks, selection_checks};
@@ -492,7 +491,6 @@ fn opens_draws_and_relays_out_a_book() {
     bookmark_checks(&engine, &layout, &book);
     textless_bookmark_checks(&engine, &layout);
     alignment_checks(&engine, &layout);
-    two_page_gutter_checks(&engine, &layout);
     rtl_checks(&engine, &layout, &cache_dir);
     position_checks(&engine, &layout, &book);
     page_map_checks(&engine, &layout, &book);

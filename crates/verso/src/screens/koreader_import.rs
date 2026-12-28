@@ -3,12 +3,14 @@
 //! panel that reads that data for the whole library, shows what it found and
 //! brings it over after the user confirms. The work runs on a [`Job`] thread;
 //! nothing is written before *Bring over*, and once it writes it can't be
-//! stopped. [`Flow`] is that work without the panel, which setup's From
-//! KOReader and From Amazon's reader pages also show.
+//! stopped. [`Flow`] is that work without the panel: setup's From your other
+//! readers starts it on the page, which says what it found, and opens the panel
+//! over it.
 use std::borrow::Cow;
 
+#[cfg(test)]
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon};
+use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::koreader::bulk::{Event, ImportPhase, Imported, Job, Origin, Preview, Scan, UNREADABLE_SHOWN};
 use crate::platform::Waker;
@@ -17,7 +19,6 @@ use crate::screens::question::{Question, Title, WIDTHS_MM};
 use crate::store::Store;
 use crate::sync::service::Job as SyncJob;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::INK2;
 #[cfg(test)]
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
@@ -43,8 +44,7 @@ enum Stage {
     Failed(FlowError),
 }
 
-/// The scan, the preview and the import, without the panel: Settings'
-/// panel and setup's From KOReader page each drive one.
+/// The scan, the preview and the import, without the panel.
 pub(crate) struct Flow {
     origin: Origin,
     store: Store,
@@ -63,6 +63,11 @@ impl Flow {
     /// A preview with something to import.
     pub(crate) fn importable(&self) -> bool {
         matches!(&self.stage, Stage::Preview(scan) if scan.preview.importable())
+    }
+
+    /// The scan ended, with something to import or not.
+    pub(crate) fn found(&self) -> bool {
+        matches!(self.stage, Stage::Preview(_))
     }
 
     pub(crate) fn scanning(&self) -> bool {
@@ -163,54 +168,59 @@ impl Flow {
         (changed, imported)
     }
 
-    /// The main text and the note under it.
-    pub(crate) fn text(&self, l10n: L10n) -> (String, Cow<'static, str>) {
+    /// What it found, came to or failed at, and the note under it; how far it
+    /// is while it works.
+    fn text(&self, l10n: L10n) -> (String, Cow<'static, str>) {
         let amazon = self.origin == Origin::Amazon;
-        match &self.stage {
-            Stage::Scanning(_, 0) if amazon => (l10n.t("am-import-scanning").into_owned(), "".into()),
-            Stage::Scanning(done, total) if amazon => (
-                l10n.fmt("am-import-scanning-progress", &[("done", (*done).into()), ("total", (*total).into())]),
-                "".into(),
-            ),
-            Stage::Failed(FlowError::Read) if amazon => (l10n.t("am-import-read-failed").into_owned(), "".into()),
-            Stage::Failed(FlowError::Import) if amazon => (l10n.t("am-import-failed").into_owned(), "".into()),
-            Stage::Scanning(_, 0) => (l10n.t("ko-import-scanning").into_owned(), "".into()),
-            Stage::Scanning(done, total) => (
-                l10n.fmt("ko-import-scanning-progress", &[("done", (*done).into()), ("total", (*total).into())]),
-                "".into(),
-            ),
-            Stage::Preview(scan) => preview_text(self.origin, &scan.preview, l10n),
-            Stage::Importing(phase, done, total) => {
-                let id = match phase {
-                    ImportPhase::Progress => "ko-import-importing-progress",
-                    ImportPhase::Highlights => "ko-import-importing-highlights",
-                };
-                (l10n.fmt(id, &[("done", (*done).into()), ("total", (*total).into())]), "".into())
+        let text = match &self.stage {
+            Stage::Scanning(..) | Stage::Importing(..) => {
+                how_far(&self.stage, l10n).map_or_else(String::new, |far| far.0)
             }
-            Stage::Done(imported) => (format!("{}.", imported_text(self.origin, imported, l10n)), "".into()),
-            Stage::Failed(FlowError::Read) => (l10n.t("ko-import-read-failed").into_owned(), "".into()),
-            Stage::Failed(FlowError::Import) => (l10n.t("ko-import-failed").into_owned(), "".into()),
-            Stage::Failed(FlowError::Save { imported, error }) => (
-                l10n.fmt(
-                    "ko-import-save-failed",
-                    &[("imported", failed_text(self.origin, imported, l10n).into()), ("error", error.as_str().into())],
-                ),
-                "".into(),
+            Stage::Preview(scan) => return found_text(self.origin, &scan.preview, l10n),
+            Stage::Done(imported) => format!("{}.", imported_text(self.origin, imported, l10n)),
+            Stage::Failed(FlowError::Read) => {
+                l10n.t(if amazon { "am-import-read-failed" } else { "ko-import-read-failed" }).into_owned()
+            }
+            Stage::Failed(FlowError::Import) => {
+                l10n.t(if amazon { "am-import-failed" } else { "ko-import-failed" }).into_owned()
+            }
+            Stage::Failed(FlowError::Save { imported, error }) => l10n.fmt(
+                "ko-import-save-failed",
+                &[("imported", failed_text(self.origin, imported, l10n).into()), ("error", error.as_str().into())],
             ),
+        };
+        (text, "".into())
+    }
+
+    /// What it found, for setup's page: how many books have a place to bring
+    /// over from Amazon's reader; from KOReader all there is, in a sentence.
+    /// What else it has to say (nothing found, what went wrong) as the panel
+    /// does.
+    pub(crate) fn summary(&self, l10n: L10n) -> String {
+        let Stage::Preview(scan) = &self.stage else { return self.text(l10n).0 };
+        let p = &scan.preview;
+        let places = p.not_started + p.newer_in_koreader;
+        let amazon = self.origin == Origin::Amazon;
+        if p.importable() && amazon && places > 0 {
+            return l10n.count("setup-amazon-places", places);
         }
+        let mut parts = count_lines([(places, "setup-koreader-places"), (p.finished, "import-finished")], l10n);
+        parts.extend(count_lines([(p.did_not_finish, "import-given-up")], l10n));
+        parts.extend(highlight_kinds(p, l10n));
+        if p.importable() && !parts.is_empty() {
+            // Only books to mark finished: every place is here already.
+            if amazon {
+                return super::books::listed(parts, l10n);
+            }
+            return l10n.fmt("setup-koreader-found", &[("found", super::books::listed(parts, l10n).into())]);
+        }
+        let (text, note) = self.text(l10n);
+        if note.is_empty() { text } else { format!("{text}\n{note}") }
     }
 
     /// The scan or the import is running.
     pub(crate) fn busy(&self) -> bool {
         self.job.is_some()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn preview(&self) -> Option<&Preview> {
-        match &self.stage {
-            Stage::Preview(scan) => Some(&scan.preview),
-            _ => None,
-        }
     }
 }
 
@@ -258,9 +268,19 @@ impl ImportPanel {
         Self::of(Flow::scan(origin, store, waker, open), l10n)
     }
 
-    fn of(flow: Flow, l10n: L10n) -> Self {
+    /// The panel for work that has started without it.
+    pub(crate) fn of(flow: Flow, l10n: L10n) -> Self {
         let panel = panel_for(&flow, l10n);
         Self { flow, panel, l10n }
+    }
+
+    /// The work, when the panel closes over it.
+    pub(crate) fn into_flow(self) -> Flow {
+        self.flow
+    }
+
+    pub(crate) fn importing(&self) -> bool {
+        self.flow.importing()
     }
 
     /// The flow moved: the same panel says how much further it is, or the
@@ -363,10 +383,7 @@ fn panel_for(flow: &Flow, l10n: L10n) -> Panel {
         panel.set(line, done);
         return Panel::Works(panel.sized(&WIDTHS_MM[2..]));
     }
-    let (text, note) = match &flow.stage {
-        Stage::Preview(scan) => found_text(flow.origin, &scan.preview, l10n),
-        _ => flow.text(l10n),
-    };
+    let (text, note) = flow.text(l10n);
     let answers: &[(Icon, &str)] = if flow.importable() {
         &[(Icon::Check, "import-bring-over"), (Icon::Close, "import-not-now")]
     } else {
@@ -376,23 +393,24 @@ fn panel_for(flow: &Flow, l10n: L10n) -> Panel {
     Panel::Says(Question::new((), title, text, answers).sized(&WIDTHS_MM[2..], 0.0).with_soft(note))
 }
 
-/// What was found, for the panel: what would come over, line by line, and the
-/// note under it. Books Verso is further in stay as they are, and aren't named.
+/// What was found: what would come over, line by line, and the note under it.
+/// Books Verso is further in stay as they are, and aren't named.
 fn found_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static, str>) {
     if !p.importable() && p.found() + p.open_skipped + p.unreadable == 0 {
-        return preview_text(origin, p, l10n);
+        return match origin {
+            Origin::Amazon => (l10n.t("am-import-empty").into_owned(), l10n.t("am-import-empty-note")),
+            Origin::Koreader => (l10n.t("ko-import-empty").into_owned(), l10n.t("ko-import-empty-note")),
+        };
     }
-    let mut lines: Vec<String> = [
+    let counts = [
         (p.not_started + p.newer_in_koreader, "import-newer-places"),
         (p.finished, "import-finished"),
         (p.did_not_finish, "import-given-up"),
-    ]
-    .into_iter()
-    .filter(|&(count, _)| count > 0)
-    .map(|(count, key)| l10n.count(key, count))
-    .collect();
-    if p.highlight_books > 0 {
-        lines.push(highlight_kinds(p, l10n));
+    ];
+    let mut lines = count_lines(counts, l10n);
+    let kinds = highlight_kinds(p, l10n);
+    if !kinds.is_empty() {
+        lines.push(super::books::listed(kinds, l10n));
     }
     if !p.importable() && p.found() > 0 {
         lines = vec![l10n.t("ko-import-note-up-to-date").into_owned()];
@@ -415,27 +433,19 @@ fn found_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static, 
     (lines.join("\n"), note)
 }
 
-/// "2 highlights, 3 notes and 1 bookmark".
-fn highlight_kinds(p: &Preview, l10n: L10n) -> String {
-    let kinds =
-        [(p.highlights, "ko-import-hl-count"), (p.notes, "ko-import-note-count"), (p.bookmarks, "ko-import-bm-count")];
-    let kinds = kinds.into_iter().filter(|&(n, _)| n > 0).map(|(n, key)| l10n.count(key, n)).collect();
-    super::books::listed(kinds, l10n)
+/// "4 finished books" and the like, for the counts that aren't 0.
+fn count_lines<const N: usize>(counts: [(usize, &'static str); N], l10n: L10n) -> Vec<String> {
+    counts.into_iter().filter(|&(count, _)| count > 0).map(|(count, key)| l10n.count(key, count)).collect()
 }
 
-/// A flow's text in `body`, with its note under it in small gray.
-pub(crate) fn draw_text(cx: &mut DrawCx, text: &str, note: &str, b: Rect) {
-    let t = cx.theme;
-    // Paragraphs are centred in their rect: give each its own height.
-    let (_, h) = cx.text.measure(text, t.body, Some(b.w as f32));
-    let h = (h.ceil() as i32).min(b.h);
-    cx.paragraph(text, t.body, Rect { h, ..b }, HAlign::Left);
-    if !note.is_empty() {
-        let y = b.y + h + t.mm(3.0);
-        let (_, note_h) = cx.text.measure(note, t.small, Some(b.w as f32));
-        let note_h = (note_h.ceil() as i32).min(b.bottom() - y).max(0);
-        cx.paragraph(note, t.small.gray(INK2), Rect { y, h: note_h, ..b }, HAlign::Left);
+/// "2 highlights", "3 notes" and "1 bookmark", when there are new ones.
+fn highlight_kinds(p: &Preview, l10n: L10n) -> Vec<String> {
+    if p.highlight_books == 0 {
+        return Vec::new();
     }
+    let kinds =
+        [(p.highlights, "ko-import-hl-count"), (p.notes, "ko-import-note-count"), (p.bookmarks, "ko-import-bm-count")];
+    count_lines(kinds, l10n)
 }
 
 /// What a finished import says: "Imported KOReader progress for 3 books
@@ -472,72 +482,6 @@ fn failed_text(origin: Origin, i: &Imported, l10n: L10n) -> String {
             ("highlights-total", i.highlights_total.into()),
         ],
     )
-}
-
-/// The preview: what the import will do, and the note under it.
-fn preview_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static, str>) {
-    let amazon = origin == Origin::Amazon;
-    let mut lines = Vec::new();
-    if p.found() == 0 && p.open_skipped == 0 {
-        // Restyles of earlier imports get no line of their own, but they
-        // aren't "nothing found" either: the import is offered.
-        if p.unreadable == 0 && p.highlight_books == 0 && p.restyle_books == 0 {
-            if amazon {
-                return (l10n.t("am-import-empty").into_owned(), l10n.t("am-import-empty-note"));
-            }
-            return (l10n.t("ko-import-empty").into_owned(), l10n.t("ko-import-empty-note"));
-        }
-    } else {
-        let found = p.found() + p.open_skipped;
-        lines.push(if amazon {
-            l10n.count("am-import-found-progress", found)
-        } else {
-            l10n.count("ko-import-found-progress", found)
-        });
-    }
-    for (count, key) in [
-        (p.not_started, "ko-import-not-started"),
-        (p.newer_in_koreader, if amazon { "am-import-newer" } else { "ko-import-newer-ko" }),
-        (p.newer_in_verso, "ko-import-newer-verso"),
-        (p.up_to_date, "ko-import-up-to-date"),
-        (p.open_skipped, "ko-import-open-skipped"),
-    ] {
-        if count > 0 {
-            lines.push(l10n.count(key, count));
-        }
-    }
-    match (p.finished, p.did_not_finish) {
-        (0, 0) => {}
-        (f, 0) => lines.push(l10n.count("ko-import-finished-only", f)),
-        (0, d) => lines.push(l10n.count("ko-import-gave-up-only", d)),
-        (f, d) => lines.push(l10n.fmt("ko-import-finished-and-gave-up", &[("finished", f.into()), ("dnf", d.into())])),
-    }
-    if p.highlight_books > 0 {
-        let kinds: Vec<_> = [
-            (p.highlights, "ko-import-hl-count"),
-            (p.notes, "ko-import-note-count"),
-            (p.bookmarks, "ko-import-bm-count"),
-        ]
-        .into_iter()
-        .filter(|&(n, _)| n > 0)
-        .map(|(n, key)| l10n.count(key, n))
-        .collect();
-        lines.push(l10n.fmt(
-            "ko-import-with-highlights",
-            &[("books", p.highlight_books.into()), ("kinds", kinds.join(", ").into())],
-        ));
-    }
-    if p.unreadable > 0 {
-        lines.push(unreadable_line(p, l10n));
-    }
-    let note = if !p.importable() {
-        l10n.t("ko-import-note-up-to-date")
-    } else if amazon {
-        l10n.t("am-import-note")
-    } else {
-        l10n.t("ko-import-note-one-way")
-    };
-    (lines.join("\n"), note)
 }
 
 /// "Couldn't read 5 books: a.epub, b.epub and 3 more".
@@ -579,10 +523,12 @@ fn fullest_preview() -> Preview {
     }
 }
 
-/// The fullest preview's text and note (setup's page checks it fits).
+/// Work with the fullest preview, for the sweeps of setup's page.
 #[cfg(test)]
-pub(crate) fn fullest_text(l10n: L10n) -> (String, Cow<'static, str>) {
-    preview_text(Origin::Koreader, &fullest_preview(), l10n)
+pub(super) fn fullest(origin: Origin, store: Store) -> Flow {
+    let mut scan = Scan::default();
+    scan.preview = fullest_preview();
+    Flow { origin, store, waker: Waker::new(|| {}), stage: Stage::Preview(Box::new(scan)), job: None }
 }
 
 /// Each thing the panel shows, at its longest, for `screens/fit_tests.rs`.
@@ -634,44 +580,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preview_text_names_counts_and_unreadable_books() {
-        let l10n = L10n::default();
+    fn what_was_found_names_counts_and_unreadable_books() {
+        let l10n = L10n::english();
         let mut full = fullest_preview();
-        let (text, note) = preview_text(Origin::Koreader, &full, l10n);
-        assert!(text.starts_with("KOReader progress found for 148 books:\n    118 not started in Verso\n"), "{text}");
-        assert!(text.contains("    23 marked finished, 4 given up\n"), "{text}");
+        let (text, note) = found_text(Origin::Koreader, &full, l10n);
+        assert!(text.starts_with("133 books with a newer place\n23 finished books\n4 books given up\n"), "{text}");
         assert!(text.contains("A long book title 2.epub and 2 more"), "{text}");
-        assert!(text.contains("37 books with new highlights: 412 highlights, 58 notes, 20 bookmarks"), "{text}");
-        assert!(note.contains("one way"));
+        assert!(text.contains("412 highlights, 58 notes and 20 bookmarks\n"), "{text}");
+        assert_eq!(note, "KOReader’s own files don’t change.");
         full.changes = 0;
-        assert!(preview_text(Origin::Koreader, &full, l10n).1.contains("one way"), "highlights alone import");
+        assert!(!found_text(Origin::Koreader, &full, l10n).1.is_empty(), "highlights alone import");
         full.highlight_books = 0;
-        assert!(preview_text(Origin::Koreader, &full, l10n).1.starts_with("Nothing to import"));
-        assert_eq!(
-            preview_text(Origin::Koreader, &Preview::default(), l10n).0,
-            "No KOReader progress or highlights found."
-        );
+        assert!(found_text(Origin::Koreader, &full, l10n).0.starts_with("Nothing to import"));
         let restyles = Preview { restyle_books: 1, ..Default::default() };
         assert_eq!(
-            preview_text(Origin::Koreader, &restyles, l10n),
-            (String::new(), "Imported one way; KOReader's files aren't changed.".into())
+            found_text(Origin::Koreader, &restyles, l10n),
+            ("KOReader’s own files don’t change.".into(), "".into())
         );
-        let only = Preview { highlight_books: 1, notes: 1, ..Default::default() };
-        assert_eq!(preview_text(Origin::Koreader, &only, l10n).0, "1 book with new highlights: 1 note");
-    }
-
-    #[test]
-    fn amazon_s_import_names_its_own_reader() {
-        let l10n = L10n::default();
-        let preview = |p: &Preview| preview_text(Origin::Amazon, p, l10n);
-        assert_eq!(preview(&Preview::default()).0, "No Amazon’s reader progress found.");
-        let found = Preview { not_started: 2, newer_in_koreader: 1, changes: 3, ..Default::default() };
-        let (text, note) = preview(&found);
-        assert_eq!(
-            text,
-            "Amazon’s reader progress found for 3 books:\n    2 not started in Verso\n    1 newer in Amazon’s reader"
-        );
-        assert!(note.starts_with("Only your place"), "{note}");
         let imported = Imported {
             written: 1,
             total: 1,
@@ -681,6 +606,34 @@ mod tests {
             error: None,
         };
         assert_eq!(imported_text(Origin::Amazon, &imported, l10n), "Imported Amazon’s reader progress for 1 book");
+    }
+
+    /// Setup's page says it in one sentence, and names the reader it found
+    /// nothing in.
+    #[test]
+    fn setup_s_page_sums_up_what_was_found() {
+        let store = Store::at(std::env::temp_dir().join("verso-import-summary"));
+        let some = Preview { not_started: 3, newer_in_koreader: 1, changes: 4, ..Default::default() };
+        let all = Preview { finished: 1, highlight_books: 1, highlights: 2, notes: 2, ..some.clone() };
+        let up_to_date = Preview { up_to_date: 3, ..Default::default() };
+        for (origin, preview, says) in [
+            (
+                Origin::Koreader,
+                all,
+                "Places in 4 books, 1 finished book, 2 highlights and 2 notes. KOReader’s own files don’t change.",
+            ),
+            (Origin::Koreader, up_to_date, "Nothing to import"),
+            (Origin::Koreader, Preview::default(), "No KOReader progress or highlights found."),
+            (Origin::Amazon, some, "4 books you read there"),
+            (Origin::Amazon, Preview { finished: 1, changes: 1, ..Default::default() }, "1 finished book"),
+            (Origin::Amazon, Preview::default(), "No Amazon’s reader progress found."),
+        ] {
+            let mut flow = fullest(origin, store.clone());
+            let Stage::Preview(scan) = &mut flow.stage else { unreachable!() };
+            scan.preview = preview;
+            let summary = flow.summary(L10n::english());
+            assert!(summary.starts_with(says), "{summary}");
+        }
     }
 
     #[test]
@@ -701,16 +654,16 @@ mod tests {
         // Starting import from progress + highlights begins in the progress phase with the preview's changes count.
         flow.import();
         assert!(flow.importing());
-        assert_eq!(flow.text(l10n), ("Importing progress… 0 of 26".into(), "".into()));
+        assert_eq!(flow.text(l10n), ("0 of 26 books".into(), "".into()));
         flow.job = None;
 
         // Progress updates reflect each phase and its own denominator.
         assert_eq!(flow.apply(Event::Importing(ImportPhase::Progress, 12, 26), l10n), None);
-        assert_eq!(flow.text(l10n), ("Importing progress… 12 of 26".into(), "".into()));
+        assert_eq!(flow.text(l10n), ("12 of 26 books".into(), "".into()));
         assert_eq!(flow.apply(Event::Importing(ImportPhase::Highlights, 0, 22), l10n), None);
-        assert_eq!(flow.text(l10n), ("Importing highlights… 0 of 22".into(), "".into()));
+        assert_eq!(flow.text(l10n), ("Highlights: 0 of 22 books".into(), "".into()));
         assert_eq!(flow.apply(Event::Importing(ImportPhase::Highlights, 22, 22), l10n), None);
-        assert_eq!(flow.text(l10n), ("Importing highlights… 22 of 22".into(), "".into()));
+        assert_eq!(flow.text(l10n), ("Highlights: 22 of 22 books".into(), "".into()));
 
         let done = flow.apply(
             Event::Imported(Imported {
@@ -737,7 +690,7 @@ mod tests {
             job: None,
         };
         hl_flow.import();
-        assert_eq!(hl_flow.text(l10n), ("Importing highlights… 0 of 4".into(), "".into()));
+        assert_eq!(hl_flow.text(l10n), ("Highlights: 0 of 4 books".into(), "".into()));
         hl_flow.job = None;
     }
 

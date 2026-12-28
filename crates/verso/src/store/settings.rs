@@ -192,7 +192,7 @@ pub struct Settings {
     /// where books go (`calibre::Config`). Problem reports redact it.
     pub calibre: crate::calibre::Config,
     /// First-time setup was finished or skipped; until then it shows over
-    /// Home on every launch (`screens/setup.rs`).
+    /// Home on every launch (`screens/settings/setup.rs`).
     pub setup_done: bool,
     /// Light text on black across the whole app. Toggled from the Top Drawer.
     pub dark_mode: bool,

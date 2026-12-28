@@ -1613,13 +1613,19 @@ impl App {
 
     /// Delivers an asynchronous startup frontlight reading without overwriting
     /// a value already set by the user. The reading also says whether the
-    /// device has an ambient light sensor, recorded in the store either way.
+    /// device has a light and an ambient light sensor, recorded in the store
+    /// either way.
     pub fn set_initial_frontlight(&mut self, reading: StartupLight) {
         self.needs_redraw |= self.light_shown();
         if reading.sensor
             && let Some(services) = &self.services
         {
             services.store.set_has_light_sensor();
+        }
+        if reading.light.is_some()
+            && let Some(services) = &self.services
+        {
+            services.store.set_has_light();
         }
         if self.frontlight.is_none()
             && let Some(light) = reading.light

@@ -226,19 +226,9 @@ sort-author = Author
 sort-series = Series
 sort-recently-read = Recently read
 sort-recently-added = Recently added
-bar-item-chapter-title = Chapter title
-bar-item-chapter-pages-left = Chapter and pages left
-bar-item-book-title = Book title
 bar-item-author = Author
-bar-item-pages-left = Pages left in chapter
-bar-item-page-in-chapter = Page in chapter
-bar-item-time-left-chapter = Time left in chapter
 bar-item-percent = Percent
-bar-item-page-total = Page / total
 bar-item-book-page = Book page
-bar-item-time-left-book = Time left in book
-bar-item-clock-24 = Clock (24 h)
-bar-item-clock-12 = Clock (12 h)
 bar-item-battery = Battery
 reader-bar-pages-left =
     { $count ->
@@ -549,7 +539,6 @@ folder-choice-books-count =
         [one] { $count } book
        *[other] { $count } books
     }
-folder-choice-koreader-home = KOReader’s home folder
 folder-choice-looking = Looking for books on this { $device }…
 folder-choice-inside-chosen = It’s inside { $folder }, which is chosen
 folder-choice-keep-one = Keep at least one folder
@@ -582,17 +571,12 @@ dict-folders-list-heading = Dictionaries:
 dict-folders-config-error = Dictionary folder settings couldn’t be read, so only Verso’s folder is searched. Adding a folder replaces them. { $error }
 dict-folders-note = Verso searches these folders and their subfolders. Removing a folder doesn’t delete anything. Tap a folder for details.
 dict-folder-removed = Removed { $name }
-ko-import-action = Import
 ko-import-read-failed = Couldn't read KOReader data.
 ko-import-failed = Couldn't import from KOReader.
 ko-import-save-failed =
     { $imported }, then couldn't save: { $error }.
 
     Run the import again to finish the rest.
-ko-import-scanning = Reading KOReader data…
-ko-import-scanning-progress = Reading KOReader data… { $done } of { $total }
-ko-import-importing-progress = Importing progress… { $done } of { $total }
-ko-import-importing-highlights = Importing highlights… { $done } of { $total }
 ko-import-done-none = Nothing imported from KOReader
 ko-import-done-progress =
     { $count ->
@@ -629,47 +613,6 @@ ko-import-partial-both =
     }
 ko-import-empty = No KOReader progress or highlights found.
 ko-import-empty-note = KOReader keeps each book's progress and highlights in a .sdr folder beside the book.
-ko-import-found-progress =
-    { $count ->
-        [one] KOReader progress found for { $count } book:
-       *[other] KOReader progress found for { $count } books:
-    }
-ko-import-not-started =
-    { $count ->
-        [one] { "    " }{ $count } not started in Verso
-       *[other] { "    " }{ $count } not started in Verso
-    }
-ko-import-newer-ko =
-    { $count ->
-        [one] { "    " }{ $count } newer in KOReader
-       *[other] { "    " }{ $count } newer in KOReader
-    }
-ko-import-newer-verso =
-    { $count ->
-        [one] { "    " }{ $count } newer in Verso (kept)
-       *[other] { "    " }{ $count } newer in Verso (kept)
-    }
-ko-import-up-to-date =
-    { $count ->
-        [one] { "    " }{ $count } already up to date
-       *[other] { "    " }{ $count } already up to date
-    }
-ko-import-open-skipped =
-    { $count ->
-        [one] { "    " }{ $count } open in the reader (skipped)
-       *[other] { "    " }{ $count } open in the reader (skipped)
-    }
-ko-import-finished-only =
-    { $count ->
-        [one] { "    " }{ $count } marked finished
-       *[other] { "    " }{ $count } marked finished
-    }
-ko-import-gave-up-only =
-    { $count ->
-        [one] { "    " }{ $count } marked as given up
-       *[other] { "    " }{ $count } marked as given up
-    }
-ko-import-finished-and-gave-up = { "    " }{ $finished } marked finished, { $dnf } given up
 ko-import-hl-count =
     { $count ->
         [one] { $count } highlight
@@ -685,11 +628,6 @@ ko-import-bm-count =
         [one] { $count } bookmark
        *[other] { $count } bookmarks
     }
-ko-import-with-highlights =
-    { $books ->
-        [one] { $books } book with new highlights: { $kinds }
-       *[other] { $books } books with new highlights: { $kinds }
-    }
 ko-import-unreadable =
     { $count ->
         [one] Couldn't read { $count } book: { $names }
@@ -701,11 +639,8 @@ ko-import-unreadable-more =
        *[other] Couldn't read { $count } books: { $names } and { $more } more
     }
 ko-import-note-up-to-date = Nothing to import: Verso already has all of it.
-ko-import-note-one-way = Imported one way; KOReader's files aren't changed.
 am-import-read-failed = Couldn't read Amazon’s reader data.
 am-import-failed = Couldn't import from Amazon’s reader.
-am-import-scanning = Reading Amazon’s reader data…
-am-import-scanning-progress = Reading Amazon’s reader data… { $done } of { $total }
 am-import-done-none = Nothing imported from Amazon’s reader
 am-import-done-progress =
     { $count ->
@@ -714,16 +649,6 @@ am-import-done-progress =
     }
 am-import-empty = No Amazon’s reader progress found.
 am-import-empty-note = Amazon’s reader keeps your place in each KFX, AZW3 and MOBI book you open there. Protected books show their progress without an import.
-am-import-found-progress =
-    { $count ->
-        [one] Amazon’s reader progress found for { $count } book:
-       *[other] Amazon’s reader progress found for { $count } books:
-    }
-am-import-newer =
-    { $count ->
-        [one] { "    " }{ $count } newer in Amazon’s reader
-       *[other] { "    " }{ $count } newer in Amazon’s reader
-    }
 am-import-note = Only your place in each book. Highlights and notes stay in Amazon’s reader.
 
 ## Updates, Rollback & What's New
@@ -889,6 +814,7 @@ settings-page-about = About this { $device }
 settings-page-reading = Reading
 settings-page-library = Library
 settings-page-help = Help
+settings-page-gestures = Gestures
 settings-page-advanced = Advanced
 settings-page-dark-mode = Dark mode
 settings-page-sleep-picture = Sleep picture
@@ -940,6 +866,7 @@ settings-kw-wifi = wireless, network, transfer, Wi-Fi & transfer
 settings-kw-updates = version, upgrade, updates, updates & downloads
 settings-kw-downloads = downloads, fonts, word forms, install, remove
 settings-kw-help = support, bug, report
+settings-kw-gestures = touches, swipe, tap, hold, how to, menu
 settings-kw-dark-mode = night, invert, dark, ghosting
 settings-kw-sleep-picture = screensaver, wallpaper, picture, photo, image, selected, fixed, single
 settings-kw-language = language, english, russian, interface
@@ -1166,7 +1093,8 @@ help-open-guide = User guide
 help-guide-line = How everything works, as a book
 help-kw-guide = manual, handbook, instructions
 help-run-setup = Run setup again
-help-setup-line = Folders, page turns and your page
+help-setup-about = Your hand, turning pages and your books
+help-gestures-line = What to do with a finger in a book
 help-about-line = Model, memory, storage and versions
 help-kw-setup = first-time, welcome
 help-kw-report = create problem report, bug, log, feedback, support
@@ -1179,6 +1107,8 @@ library-folders-about = Books in folders inside these are found too. Turning a f
 library-folders-hidden = { $books }, hidden
 # Where a folder is: $books as above, or dict-folders-not-found.
 library-folders-place = { $books }, in { $place }
+# KOReader’s own folder: $books as above, or library-folders-hidden or library-folders-place.
+library-folders-koreader = KOReader’s folder, { $books }
 library-amazon-books = Amazon books
 library-amazon-books-line = From the Kindle Store. They open in Amazon’s reader
 library-amazon-opening = Opening in Amazon’s reader…
@@ -1377,23 +1307,18 @@ page-layout-top = Top bar
 page-layout-bottom = Bottom bar
 page-layout-progress-only = Progress line only
 page-layout-none = No bars
-zones-standard = Standard
-zones-left-handed = Left-handed
-zones-halves = Halves
 zones-tap-turns = Tap turns
 zones-label = Tap zones
 # Two pictures of a page: its side or its left half turns back.
 zones-side = Side
 zones-half = Half
 zones-swipes-note = Swipes always work.
-zones-corner = Tap the top-right corner to bookmark
 zones-kw-tap-turns = touch, turn pages, swipe only, by accident
 zones-kw-label = touch, turn pages, left-handed
 zones-kw-corner = remove bookmark, bookmark, tap the top-right corner
 zones-kw-word-mark = reading mark, double-tap, where I stopped, double-tap a word, mark your place, double-tap a word to mark your place
 zones-kw-rtl = rtl, arabic, hebrew, right-to-left, direction, flip, rtl page turns, flip page turns for RTL books
 tap-zone-back = Back
-tap-zone-next = Next
 tap-zone-menu = Menu
 pages-screen = Screen pages
 pages-book = Book pages
@@ -2006,39 +1931,77 @@ online-err-wifi-off = Turn it on from the top drawer or { $device } settings, th
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
-setup-page-welcome = Welcome
-setup-page-library = Library
+# Pages of first-time setup. Ready is also in Settings → General → Help, called settings-page-gestures there.
 setup-page-turning = Turning pages
-setup-page-layout = Your page
-setup-page-koreader = From KOReader
-setup-page-amazon = From Amazon’s reader
+setup-page-books = Your books
+setup-page-readers = From your other readers
 setup-page-ready = Ready
-setup-skip = Skip
+setup-page-count = { $current } of { $total }
 setup-back = Back
 setup-next = Next
-setup-finish = Start reading
 setup-skip-setup = Skip setup
+# Where "Skip setup" doesn't fit.
+setup-skip = Skip
 setup-start = Start
-setup-add-folder = Add another folder…
-setup-welcome-subtitle = A few choices before you start. Each one can be changed later in Settings.
-setup-library-intro = Verso shows EPUB, PDF, FB2, MOBI, KFX, comic, Markdown and text books in the folders switched on here, and in their subfolders.
-setup-turning-hint-portrait = Tap the page above to try it. Swiping left or right also turns pages.
-setup-turning-hint-landscape = Tap the page on the left to try it. Swiping left or right also turns pages.
-setup-zone-back = Back: the previous page.
-setup-zone-next = Next: the next page.
-setup-zone-menu = Menu: contents, notes, text size and more.
-setup-zone-bookmark = Bookmark: marks the page, or removes its mark.
-setup-corner-note = Tap it again to remove the bookmark.
-setup-gesture-menu = Tap the middle of a page for the menu.
-setup-gesture-drawer-anywhere = Swipe down anywhere for light, Wi-Fi and Settings.
-setup-gesture-lookup = Long-press a word to look it up in the dictionary.
-setup-gesture-bookmark = Tap the top-right corner to bookmark a page.
-setup-updates-every = Every { $hours } hours, only when Wi-Fi is already on.
-setup-ready-rerun-place = Run setup again: Settings → General → Help.
-setup-koreader-intro = Bring reading progress, highlights, notes and bookmarks over from KOReader, for every book in your library.
-setup-amazon-intro = Continue your KFX, AZW3 and MOBI books where you stopped in the Kindle’s own reader.
-setup-waiting-library = Waiting for the library scan…
-setup-page-count = { $current } of { $total }
+setup-welcome-title = Welcome to Verso
+setup-welcome-subtitle = A few choices before you start. All of them can be changed later in Settings.
+setup-hand-question = Which hand holds the { $device }?
+setup-hand-note = Menus and buttons open on that side, under your thumb.
+setup-hand-left = Left hand
+setup-hand-right = Right hand
+setup-turning-intro = A sideways swipe always turns the page. Taps can too:
+# Three pictures of a page: where a tap turns it.
+setup-tap-side = Tap a side
+setup-tap-half = Tap a half
+setup-only-swipes = Only swipes
+# Over a large field that shows what a tap there would do in a book. Its parts are tap-zone-back, setup-try-next and tap-zone-menu.
+setup-try = Try it
+setup-try-next = Next page
+setup-try-here = You tapped here
+setup-try-nothing = Taps don’t turn the page
+setup-corner = Bookmark by a tap on the top corner
+setup-books-intro = Verso shows the books in these folders and in the folders inside them.
+# Over Wi-Fi transfer and Catalogs, when no folder has books.
+setup-no-books = No books on the { $device } yet?
+# The same place when there are some.
+setup-more-books = More books
+setup-transfer-line = From a phone or a computer
+setup-catalogs-line = Free books, and your own server
+# One of a list, e.g. "Places in 4 books, 1 finished book, 2 highlights and 2 notes".
+setup-koreader-places =
+    { $count ->
+        [one] Places in { $count } book
+       *[other] Places in { $count } books
+    }
+# $found is that list.
+setup-koreader-found = { $found }. KOReader’s own files don’t change.
+setup-amazon = Amazon’s reader
+setup-same-place = Keep the same place in both
+setup-same-place-line = For books that both can open
+setup-store-books = Show books from the Kindle Store
+setup-store-books-line = They open in Amazon’s reader
+setup-amazon-bring = Bring over places
+setup-amazon-places =
+    { $count ->
+        [one] { $count } book you read there
+       *[other] { $count } books you read there
+    }
+setup-updates = Look for updates by itself
+setup-updates-line = Only while Wi-Fi is on
+setup-ready-again = This page is also in Settings, General, Help.
+# What to do with a finger on a page, and what comes of it.
+gesture-menu = Swipe up
+gesture-menu-line = The book’s menu: text, contents, notes, search, Library
+gesture-drawer = Swipe down from the top
+gesture-drawer-line = Light, Wi-Fi, dark mode, Settings
+# The same on a device without a light.
+gesture-drawer-no-light = Wi-Fi, dark mode, Settings
+gesture-word = Hold a word
+gesture-word-line = Its meaning. Drag on to select text and mark it
+gesture-mark = Double tap a word
+gesture-mark-line = A reading mark, to find your line again
+gesture-light = Hold the edge and slide
+gesture-light-line = More light or less
 transfer-stop-title = Stop Wi-Fi transfer?
 transfer-stop-message = A file is still being received. Stopping now will cancel it.
 transfer-keep-waiting = Keep waiting
@@ -2822,11 +2785,8 @@ layout-progress-off = Off
 layout-progress-top = Top
 layout-progress-bottom = Bottom
 layout-picker-nothing = Nothing
-layout-bars-cap = BARS
-layout-progress-line-cap = PROGRESS LINE
 layout-chapter-marks = Chapter marks
 layout-two-pages = Two pages in landscape
-layout-tap-slot-hint = Tap a slot to change what it shows
 reader-opening-book = Opening book
 reader-laying-out = Laying out…
 reader-book-fallback = Book

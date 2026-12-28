@@ -352,6 +352,9 @@ pub struct Store {
     /// The startup reading found an ambient light sensor, so the Top Drawer
     /// shows its Auto button. Shared by every clone.
     light_sensor: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// The startup reading found a light, so setup and Gestures show how to
+    /// slide it. Shared by every clone.
+    light: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// `Orientation::ALL` index of the way the screen is turned now, set by
     /// the main loop; out of range until then.
     shown: std::sync::Arc<std::sync::atomic::AtomicU8>,
@@ -428,6 +431,7 @@ impl Store {
             keeps_light: false,
             bluetooth: Default::default(),
             light_sensor: Default::default(),
+            light: Default::default(),
             shown: std::sync::Arc::new(u8::MAX.into()),
             text_part: std::sync::Arc::new(u8::MAX.into()),
             ui_font_failed: Default::default(),
@@ -543,6 +547,13 @@ impl Store {
     pub fn has_light_sensor(&self) -> bool {
         self.light_sensor.load(std::sync::atomic::Ordering::Relaxed)
     }
+    pub fn set_has_light(&self) {
+        self.light.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    /// Whether the startup reading found a light (`set_has_light`).
+    pub fn has_light(&self) -> bool {
+        self.light.load(std::sync::atomic::Ordering::Relaxed)
+    }
     /// The way the screen is turned now: where auto-rotate turned it, which
     /// isn't saved, or else the saved orientation.
     pub fn orientation(&self) -> Orientation {
@@ -636,6 +647,7 @@ impl Store {
             keeps_light,
             bluetooth,
             light_sensor,
+            light,
             shown,
             text_part,
             ui_font_failed,
@@ -687,6 +699,7 @@ impl Store {
             keeps_light: *keeps_light,
             bluetooth: bluetooth.clone(),
             light_sensor: light_sensor.clone(),
+            light: light.clone(),
             shown: shown.clone(),
             text_part: text_part.clone(),
             ui_font_failed: ui_font_failed.clone(),
@@ -1501,6 +1514,7 @@ impl Store {
             keeps_light: false,
             bluetooth: Default::default(),
             light_sensor: Default::default(),
+            light: Default::default(),
             shown: std::sync::Arc::new(u8::MAX.into()),
             text_part: std::sync::Arc::new(u8::MAX.into()),
             ui_font_failed: Default::default(),

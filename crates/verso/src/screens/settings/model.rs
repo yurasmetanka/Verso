@@ -129,6 +129,8 @@ pub(super) struct Look {
     pub(super) dim: bool,
     /// On a page it takes no touches, and isn't gray for that.
     pub(super) still: bool,
+    /// On a page it has no line above it: it goes on from what is there.
+    pub(super) joined: bool,
     /// On a page, one of the low lines that only say something: a name and
     /// its value, close under each other.
     pub(super) fact: bool,
@@ -467,6 +469,12 @@ impl Row {
 
     pub(super) fn low(mut self) -> Self {
         self.look.low = true;
+        self
+    }
+
+    /// Without a line above it.
+    pub(super) fn joined(mut self) -> Self {
+        self.look.joined = true;
         self
     }
 

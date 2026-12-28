@@ -224,19 +224,9 @@ sort-author = Auteur
 sort-series = Série
 sort-recently-read = Lus récemment
 sort-recently-added = Ajoutés récemment
-bar-item-chapter-title = Titre du chapitre
-bar-item-chapter-pages-left = Chapitre, p. restantes
-bar-item-book-title = Titre du livre
 bar-item-author = Auteur
-bar-item-pages-left = P. restantes (chap.)
-bar-item-page-in-chapter = Page dans le chapitre
-bar-item-time-left-chapter = Temps restant (chap.)
 bar-item-percent = Pourcentage
-bar-item-page-total = Page / total
 bar-item-book-page = Page du livre
-bar-item-time-left-book = Temps restant du livre
-bar-item-clock-24 = Horloge (24 h)
-bar-item-clock-12 = Horloge (12 h)
 bar-item-battery = Batterie
 reader-bar-pages-left =
     { $count ->
@@ -489,7 +479,6 @@ folder-choice-books-count =
         [one] { $count } livre
        *[other] { $count } livres
     }
-folder-choice-koreader-home = Dossier principal de KOReader
 folder-choice-looking = Recherche de livres sur { $device }…
 folder-choice-inside-chosen = Ce dossier se trouve dans { $folder }, qui est déjà sélectionné
 folder-choice-keep-one = Conservez au moins un dossier
@@ -519,17 +508,12 @@ dict-folders-list-heading = Dictionnaires :
 dict-folders-config-error = Impossible de lire la configuration des dossiers de dictionnaires. La recherche est limitée au dossier de Verso. Ajouter un dossier remplace cette configuration. { $error }
 dict-folders-note = Verso parcourt ces dossiers et leurs sous-dossiers. Retirer un dossier de la liste ne supprime aucun fichier. Touchez un dossier pour afficher ses détails.
 dict-folder-removed = Dossier retiré : { $name }
-ko-import-action = Importer
 ko-import-read-failed = Impossible de lire les données de KOReader.
 ko-import-failed = Impossible d’importer les données de KOReader.
 ko-import-save-failed =
     { $imported }, puis échec de l’enregistrement : { $error }.
 
     Relancez l’importation pour traiter le reste.
-ko-import-scanning = Lecture des données de KOReader…
-ko-import-scanning-progress = Lecture des données de KOReader… { $done } sur { $total }
-ko-import-importing-progress = Importation de la progression de lecture… { $done } sur { $total }
-ko-import-importing-highlights = Importation des surlignages… { $done } sur { $total }
 ko-import-done-none = Aucune donnée importée depuis KOReader
 ko-import-done-progress =
     { $count ->
@@ -566,41 +550,6 @@ ko-import-partial-both =
     }
 ko-import-empty = Aucune progression de lecture ni aucun surlignage trouvé dans KOReader.
 ko-import-empty-note = KOReader conserve la progression de lecture et les surlignages de chaque livre dans un dossier .sdr à côté du fichier du livre.
-ko-import-found-progress =
-    { $count ->
-        [one] Progression KOReader pour { $count } livre :
-       *[other] Progression KOReader pour { $count } livres :
-    }
-ko-import-not-started =
-    { $count ->
-        [one] { "    " }{ $count } non commencé dans Verso
-       *[other] { "    " }{ $count } non commencés dans Verso
-    }
-ko-import-newer-ko =
-    { $count ->
-        [one] { "    " }{ $count } plus récent dans KOReader
-       *[other] { "    " }{ $count } plus récents dans KOReader
-    }
-ko-import-newer-verso =
-    { $count ->
-        [one] { "    " }{ $count } plus récent dans Verso (conservé)
-       *[other] { "    " }{ $count } plus récents dans Verso (conservés)
-    }
-ko-import-up-to-date =
-    { $count ->
-        [one] { "    " }{ $count } déjà à jour
-       *[other] { "    " }{ $count } déjà à jour
-    }
-ko-import-open-skipped =
-    { $count ->
-        [one] { "    " }{ $count } ouvert dans le lecteur (ignoré)
-       *[other] { "    " }{ $count } ouverts dans le lecteur (ignorés)
-    }
-ko-import-finished-only =
-    { $count ->
-        [one] { "    " }{ $count } livre marqué comme terminé
-       *[other] { "    " }{ $count } livres marqués comme terminés
-    }
 ko-import-hl-count =
     { $count ->
         [one] { $count } surlignage
@@ -616,11 +565,6 @@ ko-import-bm-count =
         [one] { $count } marque-page
        *[other] { $count } marque-pages
     }
-ko-import-with-highlights =
-    { $books ->
-        [one] Nouveautés dans { $books } livre : { $kinds }
-       *[other] Nouveautés dans { $books } livres : { $kinds }
-    }
 ko-import-unreadable =
     { $count ->
         [one] Impossible de lire { $count } livre : { $names }
@@ -632,7 +576,6 @@ ko-import-unreadable-more =
        *[other] { $count } livres illisibles : { $names } et { $more } autres
     }
 ko-import-note-up-to-date = Rien à importer : toutes les données sont déjà dans Verso.
-ko-import-note-one-way = Import à sens unique : fichiers KOReader inchangés.
 
 ## Updates, Rollback & What's New
 
@@ -971,16 +914,11 @@ page-layout-top = Barre supérieure
 page-layout-bottom = Barre inférieure
 page-layout-progress-only = Ligne de progression uniquement
 page-layout-none = Aucune barre
-zones-standard = Standard
-zones-left-handed = Pour gauchers
-zones-halves = Moitiés
 zones-label = Zones tactiles
-zones-corner = Toucher le coin supérieur droit pour ajouter un marque-page
 zones-kw-label = tactile, tourner les pages, gaucher
 zones-kw-corner = retirer un marque-page
 zones-kw-rtl = rtl, arabe, hébreu, droite à gauche, sens, inverser le sens de changement de page pour les livres de droite à gauche
 tap-zone-back = Retour
-tap-zone-next = Suivant
 tap-zone-menu = Menu
 pages-screen = Pages à l’écran
 pages-book = Pages du livre
@@ -1323,34 +1261,14 @@ online-err-wifi-off = Activez le Wi-Fi depuis le volet supérieur ou les paramè
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
-setup-page-welcome = Bienvenue
-setup-page-library = Bibliothèque
 setup-page-turning = Tourner les pages
-setup-page-layout = Votre mise en page
-setup-page-koreader = Depuis KOReader
 setup-page-ready = Tout est prêt
-setup-skip = Passer
 setup-back = Retour
 setup-next = Suivant
-setup-finish = Commencer à lire
 setup-skip-setup = Ignorer la configuration
+setup-skip = Passer
 setup-start = Démarrer
-setup-add-folder = Ajouter un autre dossier…
 setup-welcome-subtitle = Quelques choix avant de commencer. Vous pourrez les modifier plus tard dans les paramètres.
-setup-library-intro = Verso affiche les livres EPUB, PDF et FB2, les bandes dessinées et les livres au format Markdown ou texte des dossiers activés ici et de leurs sous-dossiers.
-setup-turning-hint-portrait = Touchez la page ci-dessus pour essayer. Vous pouvez aussi balayer vers la gauche ou la droite pour tourner les pages.
-setup-turning-hint-landscape = Touchez la page à gauche pour essayer. Vous pouvez aussi balayer vers la gauche ou la droite pour tourner les pages.
-setup-zone-back = Retour : affiche la page précédente.
-setup-zone-next = Suivant : affiche la page suivante.
-setup-zone-menu = Menu : table des matières, notes, taille du texte et plus encore.
-setup-zone-bookmark = Marque-page : marque ou démarque la page.
-setup-corner-note = Touchez de nouveau ce coin pour retirer le marque-page.
-setup-gesture-menu = Touchez le centre d’une page pour ouvrir le menu.
-setup-gesture-lookup = Maintenez le doigt sur un mot pour le chercher dans le dictionnaire.
-setup-gesture-bookmark = Touchez le coin supérieur droit pour ajouter un marque-page.
-setup-updates-every = Toutes les { $hours } heures, uniquement si le Wi-Fi est déjà activé.
-setup-koreader-intro = Importez depuis KOReader la progression de lecture, les surlignages, les notes et les marque-pages de tous les livres de votre bibliothèque.
-setup-waiting-library = En attente de l’analyse de la bibliothèque…
 setup-page-count = { $current } sur { $total }
 transfer-stop-title = Arrêter le transfert Wi-Fi ?
 transfer-stop-message = Un fichier est encore en cours de réception. Si vous arrêtez maintenant, le transfert sera annulé.
@@ -1812,10 +1730,7 @@ layout-progress-off = Désactivée
 layout-progress-top = En haut
 layout-progress-bottom = En bas
 layout-picker-nothing = Aucun
-layout-bars-cap = BARRES
-layout-progress-line-cap = LIGNE DE PROGRESSION
 layout-chapter-marks = Repères de chapitre
-layout-tap-slot-hint = Touchez un emplacement pour modifier son contenu
 reader-opening-book = Ouverture du livre
 reader-laying-out = Mise en page…
 reader-book-fallback = Livre

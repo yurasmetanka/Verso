@@ -62,8 +62,8 @@ const BEFORE_ROW_MM: f32 = 3.4;
 /// Between a button and the words beside it.
 const BESIDE_MM: f32 = 3.05;
 /// The gray button at the end of a row, and beside its word.
-const END_BUTTON_MM: f32 = 7.1;
-const END_BUTTON_PAD_MM: f32 = 3.05;
+pub(super) const END_BUTTON_MM: f32 = 7.1;
+pub(super) const END_BUTTON_PAD_MM: f32 = 3.05;
 /// How far something is: the line, and the space between it and the number.
 const PROGRESS_W_MM: f32 = 16.1;
 const PROGRESS_H_MM: f32 = 0.68;
@@ -138,6 +138,8 @@ pub(super) struct RowItem {
     pub(super) indent: bool,
     /// Lower than others with a second line.
     pub(super) low: bool,
+    /// It has no line above it.
+    pub(super) joined: bool,
     pub(super) end: End,
     /// The settings page it opens.
     pub(super) opens: Option<PageId>,
@@ -175,6 +177,7 @@ impl RowItem {
             split: row.look.split,
             indent: row.look.indent,
             low: row.look.low,
+            joined: row.look.joined,
             end: row.look.end,
             opens: row.opens,
         }
@@ -315,8 +318,10 @@ impl RowList {
                 (page, y) = (page + 1, self.area.y);
             }
             let before = i.checked_sub(1).map(|before| self.form(Some(before)));
-            // Under a heading, between two buttons, and under what a button is for.
-            let joined = before == Some(None)
+            // As the page asks, under a heading, between two buttons, and under
+            // what a button is for.
+            let joined = matches!(&self.items[i], Item::Row(row) if row.joined)
+                || before == Some(None)
                 || self.is_button(i) && matches!(before, Some(Some(Form::Button | Form::Custom | Form::Note)));
             let lined =
                 !matches!(&self.items[i], Item::Row(row) if matches!(row.form, Form::Note | Form::Custom | Form::Fact));
@@ -557,6 +562,31 @@ impl RowList {
     #[cfg(test)]
     pub(super) fn rows_shown(&self) -> impl Iterator<Item = Rect> {
         self.shown().map(|at| at.rect)
+    }
+
+    /// The switches and the buttons at the end of the rows shown, and the words
+    /// beside them, for the room between buttons.
+    #[cfg(test)]
+    pub(super) fn fills(&self, text: &mut TextRenderer, t: &Theme) -> (Vec<Rect>, Vec<Rect>) {
+        let (mut buttons, mut texts) = (Vec::new(), Vec::new());
+        for at in self.shown() {
+            let Item::Row(row) = &self.items[at.item] else {
+                texts.push(at.rect);
+                continue;
+            };
+            if row.form != Form::Row {
+                continue;
+            }
+            let end = match (row.switch, row.end) {
+                (Some(_), _) => Some((t.mm(SWITCH_W_MM), t.mm(SWITCH_H_MM))),
+                (None, End::Button) => Some((end_button_w(row, at.rect.w, text, t), t.mm(END_BUTTON_MM))),
+                _ => None,
+            };
+            let middle = |w, h, x| Rect::new(x, at.rect.y + (at.rect.h - h) / 2, w, h);
+            buttons.extend(end.map(|(w, h)| middle(w, h, at.rect.right() - w)));
+            texts.push(Rect { w: parts(row, at.rect.w, text, t).words, ..at.rect });
+        }
+        (buttons, texts)
     }
 
     #[cfg(test)]

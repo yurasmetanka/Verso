@@ -224,19 +224,9 @@ sort-author = Автор
 sort-series = Серия
 sort-recently-read = Наскоро четени
 sort-recently-added = Наскоро добавени
-bar-item-chapter-title = Заглавие на главата
-bar-item-chapter-pages-left = Глава, оставащи стр.
-bar-item-book-title = Заглавие на книгата
 bar-item-author = Автор
-bar-item-pages-left = Оставащи стр.
-bar-item-page-in-chapter = Страница в главата
-bar-item-time-left-chapter = До края на главата
 bar-item-percent = Процент
-bar-item-page-total = Страница / общо
 bar-item-book-page = Страница в книгата
-bar-item-time-left-book = До края на книгата
-bar-item-clock-24 = Часовник (24 ч)
-bar-item-clock-12 = Часовник (12 ч)
 bar-item-battery = Батерия
 reader-bar-pages-left =
     { $count ->
@@ -481,7 +471,6 @@ folder-choice-books-count =
         [one] { $count } книга
        *[other] { $count } книги
     }
-folder-choice-koreader-home = Домашната папка на KOReader
 folder-choice-looking = Търсене на книги на { $device }…
 folder-choice-inside-chosen = Намира се в { $folder }, която е избрана
 folder-choice-keep-one = Оставете поне една папка
@@ -511,17 +500,12 @@ dict-folders-list-heading = Речници:
 dict-folders-config-error = Настройките на папките за речници не могат да се прочетат, затова се търси само в папката на Verso. Добавянето на папка ги замества. { $error }
 dict-folders-note = Verso търси в тези папки и техните подпапки. Премахването на папка не изтрива нищо. Докоснете папка за подробности.
 dict-folder-removed = Премахната е { $name }
-ko-import-action = Импортиране
 ko-import-read-failed = Данните на KOReader не могат да се прочетат.
 ko-import-failed = Не може да се импортира от KOReader.
 ko-import-save-failed =
     { $imported }, после не може да се запази: { $error }.
 
     Стартирайте импортирането отново, за да завършите останалото.
-ko-import-scanning = Четене на данните на KOReader…
-ko-import-scanning-progress = Четене на данните на KOReader… { $done } от { $total }
-ko-import-importing-progress = Импортиране на напредъка… { $done } от { $total }
-ko-import-importing-highlights = Импортиране на маркировките… { $done } от { $total }
 ko-import-done-none = Нищо не е импортирано от KOReader
 ko-import-done-progress =
     { $count ->
@@ -558,41 +542,6 @@ ko-import-partial-both =
     }
 ko-import-empty = Не са намерени напредък или маркировки от KOReader.
 ko-import-empty-note = KOReader пази напредъка и маркировките на всяка книга в папка .sdr до книгата.
-ko-import-found-progress =
-    { $count ->
-        [one] Напредък от KOReader за { $count } книга:
-       *[other] Напредък от KOReader за { $count } книги:
-    }
-ko-import-not-started =
-    { $count ->
-        [one] { "    " }{ $count } незапочната във Verso
-       *[other] { "    " }{ $count } незапочнати във Verso
-    }
-ko-import-newer-ko =
-    { $count ->
-        [one] { "    " }{ $count } по-нова в KOReader
-       *[other] { "    " }{ $count } по-нови в KOReader
-    }
-ko-import-newer-verso =
-    { $count ->
-        [one] { "    " }{ $count } по-нова във Verso (запазена)
-       *[other] { "    " }{ $count } по-нови във Verso (запазени)
-    }
-ko-import-up-to-date =
-    { $count ->
-        [one] { "    " }{ $count } вече актуална
-       *[other] { "    " }{ $count } вече актуални
-    }
-ko-import-open-skipped =
-    { $count ->
-        [one] { "    " }{ $count } отворена в четеца (пропусната)
-       *[other] { "    " }{ $count } отворени в четеца (пропуснати)
-    }
-ko-import-finished-only =
-    { $count ->
-        [one] { "    " }{ $count } отбелязана като прочетена
-       *[other] { "    " }{ $count } отбелязани като прочетени
-    }
 ko-import-hl-count =
     { $count ->
         [one] { $count } маркировка
@@ -608,11 +557,6 @@ ko-import-bm-count =
         [one] { $count } отметка
        *[other] { $count } отметки
     }
-ko-import-with-highlights =
-    { $books ->
-        [one] { $books } книга с нови маркировки: { $kinds }
-       *[other] { $books } книги с нови маркировки: { $kinds }
-    }
 ko-import-unreadable =
     { $count ->
         [one] { $count } нечетима книга: { $names }
@@ -624,7 +568,6 @@ ko-import-unreadable-more =
        *[other] { $count } нечетими книги: { $names } и още { $more }
     }
 ko-import-note-up-to-date = Няма какво да се импортира: Verso вече има всичко.
-ko-import-note-one-way = Импортът е еднопосочен: KOReader не се променя.
 
 ## Updates, Rollback & What's New
 
@@ -953,16 +896,11 @@ page-layout-top = Горна лента
 page-layout-bottom = Долна лента
 page-layout-progress-only = Само линия на напредъка
 page-layout-none = Без ленти
-zones-standard = Стандартни
-zones-left-handed = За левичари
-zones-halves = Половини
 zones-label = Зони за допир
-zones-corner = Докоснете горния десен ъгъл за отметка
 zones-kw-label = докосване, обръщане на страници, левичари
 zones-kw-corner = премахване на отметка
 zones-kw-rtl = rtl, арабски, иврит, отдясно наляво, посока, обръщане на страниците за книги отдясно наляво
 tap-zone-back = Назад
-tap-zone-next = Напред
 tap-zone-menu = Меню
 pages-screen = Екранни страници
 pages-book = Страници на книгата
@@ -1300,34 +1238,14 @@ online-err-wifi-off = Включете го от горния панел или 
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
-setup-page-welcome = Добре дошли
-setup-page-library = Библиотека
 setup-page-turning = Обръщане на страници
-setup-page-layout = Вашата страница
-setup-page-koreader = От KOReader
 setup-page-ready = Готово
-setup-skip = Пропускане
 setup-back = Назад
 setup-next = Напред
-setup-finish = Започване на четенето
 setup-skip-setup = Пропускане на настройката
+setup-skip = Пропускане
 setup-start = Старт
-setup-add-folder = Добавяне на друга папка…
 setup-welcome-subtitle = Няколко избора, преди да започнете. Всеки може да се промени по-късно от Настройки.
-setup-library-intro = Verso показва книги EPUB, PDF, FB2, комикси, Markdown и текст от папките, включени тук, и от техните подпапки.
-setup-turning-hint-portrait = Докоснете страницата отгоре, за да опитате. Плъзгането наляво или надясно също обръща страниците.
-setup-turning-hint-landscape = Докоснете страницата вляво, за да опитате. Плъзгането наляво или надясно също обръща страниците.
-setup-zone-back = Назад: предишната страница.
-setup-zone-next = Напред: следващата страница.
-setup-zone-menu = Меню: съдържание, бележки, размер на текста и още.
-setup-zone-bookmark = Отметка: отбелязва страницата или премахва отметката ѝ.
-setup-corner-note = Докоснете го отново, за да премахнете отметката.
-setup-gesture-menu = Докоснете средата на страницата за менюто.
-setup-gesture-lookup = Натиснете и задръжте дума, за да я потърсите в речника.
-setup-gesture-bookmark = Докоснете горния десен ъгъл, за да отбележите страница с отметка.
-setup-updates-every = На всеки { $hours } часа, само когато Wi-Fi вече е включен.
-setup-koreader-intro = Пренесете напредъка, маркировките, бележките и отметките от KOReader за всяка книга във вашата библиотека.
-setup-waiting-library = Изчакване на сканирането на библиотеката…
 setup-page-count = { $current } от { $total }
 transfer-stop-title = Спиране на Wi-Fi пренос?
 transfer-stop-message = Все още се получава файл. Спирането сега ще го отмени.
@@ -1763,11 +1681,8 @@ layout-progress-off = Изкл.
 layout-progress-top = Горе
 layout-progress-bottom = Долу
 layout-picker-nothing = Нищо
-layout-bars-cap = ЛЕНТИ
-layout-progress-line-cap = ЛИНИЯ НА НАПРЕДЪКА
 layout-chapter-marks = Маркери на глави
 layout-two-pages = Две страници (хор.)
-layout-tap-slot-hint = Докоснете слот, за да промените какво показва
 reader-opening-book = Отваряне на книгата
 reader-laying-out = Оформяне…
 reader-book-fallback = Книга

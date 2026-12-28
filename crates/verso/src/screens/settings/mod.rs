@@ -25,6 +25,7 @@ mod drawer;
 mod finder;
 mod frame;
 mod general;
+mod gestures;
 mod get_more;
 mod help;
 mod input_panel;
@@ -45,6 +46,8 @@ mod refresh;
 mod report;
 mod rows;
 mod search;
+pub mod setup;
+mod sketch;
 mod sleep;
 mod sync;
 #[cfg(test)]
@@ -70,7 +73,7 @@ use crate::store::{Settings, Store};
 use crate::ui::theme::Theme;
 
 pub(super) use dictionaries::set_display_name;
-pub(super) use layout::{draw_zones, switch_row};
+pub(super) use layout::switch_row;
 use model::{Page, Row, RowId, Section};
 use notes::{NotesPage, Subject};
 
@@ -89,6 +92,7 @@ pub enum PageId {
     Updates,
     Downloads,
     Help,
+    Gestures,
     About,
     Pages,
     Highlights,
@@ -152,7 +156,7 @@ impl PageId {
     /// Pages of one thing (a set, a catalog) stay out: they need its id
     /// (`SettingsScreen`), so generic walks (search, the turn sweep) never
     /// meet them; the lists they open from stay searchable instead.
-    pub const ALL: [PageId; 52] = [
+    pub const ALL: [PageId; 53] = [
         Self::Reading,
         Self::Library,
         Self::Screen,
@@ -164,6 +168,7 @@ impl PageId {
         Self::Updates,
         Self::Downloads,
         Self::Help,
+        Self::Gestures,
         Self::About,
         Self::Pages,
         Self::Highlights,
@@ -228,6 +233,7 @@ impl PageId {
             | Self::Updates
             | Self::Downloads
             | Self::Help
+            | Self::Gestures
             | Self::About => Shape::Deeper,
             Self::Pages
             | Self::Highlights
@@ -328,6 +334,7 @@ impl PageId {
             Self::Updates => "Updates",
             Self::Downloads => "Downloads",
             Self::Help => "Help",
+            Self::Gestures => "Gestures",
         }
     }
 
@@ -389,6 +396,7 @@ impl PageId {
             Self::Updates => "settings-short-updates",
             Self::Downloads => "downloads-title",
             Self::Help => "settings-page-help",
+            Self::Gestures => "settings-page-gestures",
         };
         l10n.t(key)
     }
@@ -489,7 +497,7 @@ impl PageId {
             | Self::Help => Some(Self::General),
             Self::Shaping | Self::Prelayout => Some(Self::Advanced),
             Self::Downloads => Some(Self::Updates),
-            Self::About => Some(Self::Help),
+            Self::Gestures | Self::About => Some(Self::Help),
         }
     }
 
@@ -552,6 +560,7 @@ impl PageId {
             Self::Updates => "settings-kw-updates",
             Self::Downloads => "settings-kw-downloads",
             Self::Help => "settings-kw-help",
+            Self::Gestures => "settings-kw-gestures",
             Self::About => "settings-kw-about",
         };
         l10n.keywords(key)
@@ -611,6 +620,7 @@ impl PageId {
             Self::Updates => "updates",
             Self::Downloads => "downloads",
             Self::Help => "help",
+            Self::Gestures => "gestures",
             Self::About => "about",
         }
     }
@@ -632,6 +642,7 @@ impl PageId {
             | Self::GetMore
             | Self::SleepPicture
             | Self::Help
+            | Self::Gestures
             | Self::About => String::new(),
             // Dictionaries knows them, and says so on its rows.
             Self::DictionarySets | Self::WordForms | Self::DictionaryFolders => String::new(),
@@ -715,7 +726,7 @@ impl PageId {
             Self::Pages => Box::new(reading::PagesPage::new(store)),
             Self::Highlights => Box::new(reading::HighlightsPage::new(store)),
             Self::TapZones => Box::new(reading::TapZonesPage::new(store)),
-            Self::LibraryFolders => Box::new(library_folders::LibraryFoldersPage::new(t, env.clone(), opened)),
+            Self::LibraryFolders => Box::new(library_folders::LibraryFoldersPage::new(env.clone(), opened)),
             Self::Transfer => Box::new(transfer::TransferPage::new(env.clone(), opened)),
             Self::Calibre => Box::new(calibre::CalibrePage::new(env.clone(), opened)),
             Self::Catalogs => Box::new(catalogs::CatalogsPage::new(env.clone())),
@@ -753,6 +764,7 @@ impl PageId {
             Self::Updates => Box::new(updates::UpdatesPage::new(env.clone())),
             Self::Downloads => Box::new(downloads::DownloadsPage::new(env.clone(), opened)),
             Self::Help => Box::new(help::HelpPage::new(env.clone())),
+            Self::Gestures => Box::new(gestures::GesturesPage::new(store)),
             Self::About if opened => Box::new(about::AboutPage::new(env.clone()).opened()),
             Self::About => Box::new(about::AboutPage::new(env.clone())),
             Self::TopDrawer => Box::new(drawer::DrawerPage::new(&store)),

@@ -44,8 +44,8 @@ fn a_save_made_elsewhere_shows() {
 /// redraws only when it lifts a press — a move over nothing held, and
 /// a second move after the lift, change no pressed state and redraw
 /// nothing. The press point is each screen's back arrow unless its
-/// name says otherwise (UsbPrompt's Exit, SetupScreen's language
-/// button on Welcome, UpdateScreen's Stop while it waits).
+/// name says otherwise (UsbPrompt's Exit, SetupScreen's Next,
+/// UpdateScreen's Stop while it waits).
 #[test]
 fn move_redraws_only_when_pressed_state_changes() {
     use crate::i18n::L10n;
@@ -76,7 +76,6 @@ fn move_redraws_only_when_pressed_state_changes() {
     });
 
     let settings_close = Point::new(screen.w * 11 / 12, screen.bottom() - t.sizes.nav_bar_h / 2);
-    let lang_w = t.mm(34.0).min(screen.w - 2 * t.margin);
     let rows: Vec<(&str, Box<dyn Screen>, Point)> = vec![
         ("Developer", Box::new(DeveloperScreen::new(&t, screen, L10n::default())), back_p),
         (
@@ -105,11 +104,7 @@ fn move_redraws_only_when_pressed_state_changes() {
             Box::new(StatsScreen::new(&t, screen, store.clone(), waker())),
             Point::new(screen.w / 8, screen.bottom() - t.sizes.nav_bar_h / 2),
         ),
-        (
-            "Setup",
-            Box::new(SetupScreen::new(&t, screen, store.clone(), waker(), false)),
-            Point::new(screen.right() - t.margin - lang_w / 2, screen.y + t.margin + t.button_h / 2),
-        ),
+        ("Setup", Box::new(SetupScreen::new(&t, screen, store.clone(), waker(), false)), settings_close),
         (
             "Update",
             Box::new(update.expect("built above")),

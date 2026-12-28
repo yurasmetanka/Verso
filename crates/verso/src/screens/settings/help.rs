@@ -1,6 +1,6 @@
-//! General → Help: the user guide as a book, a problem report (built on its
-//! own thread; a panel says where it was saved), first-time setup again, and
-//! About this Kindle.
+//! General → Help: the user guide as a book, the gestures, a problem report
+//! (built on its own thread; a panel says where it was saved), first-time setup
+//! again, and About this Kindle.
 use crate::report::Building;
 use crate::screens::question::Question;
 use crate::screens::setup::SetupScreen;
@@ -43,13 +43,14 @@ impl Page for HelpPage {
             Row::link("guide", l10n.t("help-open-guide"))
                 .sub(l10n.t("help-guide-line"))
                 .keywords(l10n.keywords("help-kw-guide")),
+            PageId::Gestures.link("gestures", store).sub(l10n.t("help-gestures-line")),
             Row::link("report", report)
                 .sub(l10n.t("help-report-line"))
                 .search(l10n.t("help-report"))
                 .keywords(l10n.keywords("help-kw-report"))
                 .enabled(!creating),
             Row::link("setup", l10n.t("help-run-setup"))
-                .sub(l10n.t("help-setup-line"))
+                .sub(l10n.t("help-setup-about"))
                 .keywords(l10n.keywords("help-kw-setup")),
             PageId::About.link("about", store).sub(l10n.t("help-about-line")),
         ])]

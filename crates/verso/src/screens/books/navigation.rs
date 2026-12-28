@@ -494,7 +494,11 @@ pub(super) fn relayout_stack_from(
         library,
         book,
     };
-    screens.extend(crate::screens::settings::rebuild(&state.settings, t, screen, &env));
+    let settings = match &state.setup {
+        Some(setup) => &state.settings[..setup.under.min(state.settings.len())],
+        None => &state.settings,
+    };
+    screens.extend(crate::screens::settings::rebuild(settings, t, screen, &env));
     if let Some(setup) = &state.setup {
         let setup = crate::screens::setup::SetupScreen::resume(t, screen, store, waker, setup);
         screens.push(Box::new(setup.with_open_book(open)));
