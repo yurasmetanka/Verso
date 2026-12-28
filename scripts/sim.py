@@ -396,11 +396,12 @@ def hold(point):
 
 NAV_BAR_MM = 13.9
 
-def nav_button_center(size, dpi, index):
-    """A button of the bottom bar on Home, Library and Stats, by `NAV`."""
+def nav_button_center(size, dpi, index, count=4):
+    """A button of the bottom bar on Home, Library and Stats, by `NAV`, or of
+    another bar of `count`."""
     w, h = size
     side, gap = mm(2.2, dpi), mm(1.0, dpi)
-    button_w = (w - 2 * side - 3 * gap) / 4
+    button_w = (w - 2 * side - (count - 1) * gap) / count
     return side + index * (button_w + gap) + button_w / 2, h - mm(NAV_BAR_MM, dpi) / 2
 
 
@@ -573,25 +574,32 @@ def library_back(size, dpi):
     return x + w - mm(8.0, dpi), y + h / 2
 
 
-def selection_buttons(size, dpi, carrying=False, search=False):
-    """The controls while selecting ('all', 'move', 'delete', 'cancel') or
-    moving ('paste', 'cancel'), in the strip's place or Search's top bar.
-    While moving inside a folder, Back keeps its place beside them."""
-    x, y, w, h = library_strip(size, dpi)
-    x, w = x + mm(1.2, dpi), w - 2 * mm(1.2, dpi)
-    if search:
-        x, y, w, h = mm(5.0, dpi), 0, size[0] - 2 * mm(5.0, dpi), mm(13.0, dpi)
-    elif carrying:
-        w -= mm(16.6, dpi) + mm(1.0, dpi)
-    gap = mm(1.4 if w < mm(90.0, dpi) else 1.7, dpi)
-    widths = {'cancel': 18.0, 'paste': 18.0} if carrying else {'cancel': 18.0, 'delete': 17.5, 'move': 13.5, 'all': 17.5}
-    widths = {name: mm(v, dpi) for name, v in widths.items()}
-    scale = min(1, (w - mm(10.5, dpi)) / (sum(widths.values()) + (len(widths) - 1) * gap))
-    right, places = x + w, {}
-    for name, width in widths.items():
-        places[name] = right - width * scale / 2, y + h / 2
-        right -= width * scale + gap
-    return places
+# The bottom bar's actions while selecting, and on the page "Move to".
+SELECT_ACTIONS = ('All', 'Finished', 'Move', 'Delete', 'Cancel')
+MOVE_ACTIONS = ('New folder', 'Move here', 'Cancel')
+
+
+def action_button(size, dpi, name, names=SELECT_ACTIONS):
+    """An action of the bottom bar while selecting or moving, for the right
+    hand."""
+    return nav_button_center(size, dpi, names.index(name), len(names))
+
+
+def move_row(size, dpi, row):
+    """A folder's row on the page "Move to"."""
+    row_h = mm(9.5, dpi)
+    return size[0] // 2, mm(13.9, dpi) + row * row_h + row_h // 2
+
+
+def same_name_tile(size, dpi, name, several=True):
+    """An answer about a name that is taken, in its panel on the right."""
+    w, h = size
+    pad, gap, tile = mm(1.85, dpi), mm(1.0, dpi), mm(9.0, dpi)
+    rows = [('Skip it', 'Keep both'), *([('The same for the others',)] if several else []), ('Stop here',)]
+    row = next(i for i, names in enumerate(rows) if name in names)
+    width = mm(55.88, dpi) - 2 * pad
+    x = w - pad - width + (rows[row].index(name) + 0.5) * width / len(rows[row])
+    return x, h - mm(23.4, dpi) - pad - (len(rows) - 1 - row) * (tile + gap) - tile / 2
 
 
 # Folders, state and running.

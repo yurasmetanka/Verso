@@ -1,6 +1,7 @@
 //! The bottom bar of the redesign: buttons that share its width, the open one
 //! white, and room for a strip (the current book) above them. Home's has four;
 //! an open book's (`screens::book_page`) leaves out what the book doesn't have.
+//! Library's while selecting and moving has actions (`screens::books`).
 //!
 //! A button never changes size and its label never shrinks: give a label that
 //! varies (today's reading) its shorter forms, and the first that fits shows.
@@ -9,7 +10,7 @@ use crate::geom::Rect;
 use crate::gfx::Icon;
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{BAR, INK, INK_FILL, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::tile::draw_stacked;
 
@@ -17,13 +18,15 @@ pub struct NavButton {
     pub icon: Icon,
     /// The label, longest form first.
     pub labels: Vec<String>,
+    /// Gray, and takes no touches: there is nothing for it to act on.
+    pub off: bool,
     rect: Rect,
     press: Press,
 }
 
 impl NavButton {
     pub fn new(icon: Icon, labels: Vec<String>) -> Self {
-        Self { icon, labels, rect: Rect::default(), press: Press::default() }
+        Self { icon, labels, off: false, rect: Rect::default(), press: Press::default() }
     }
 
     pub fn place(&mut self, rect: Rect) {
@@ -40,6 +43,10 @@ impl NavButton {
 
     /// True when it was tapped.
     pub fn on_gesture(&mut self, g: &Gesture) -> bool {
+        if self.off {
+            self.press = Press::default();
+            return false;
+        }
         matches!(self.press.on_gesture(g, self.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
     }
 
@@ -59,7 +66,11 @@ impl NavButton {
         if pressed {
             cx.hint(self.rect, RefreshMode::Fast);
         }
-        let ink = if pressed { PAPER } else { INK };
+        let ink = match (pressed, self.off) {
+            (true, _) => PAPER,
+            (false, true) => INK_OFF,
+            (false, false) => INK,
+        };
         let room = self.label_width(t);
         draw_stacked(cx, self.rect, self.icon, &self.labels, t.text.nav_label, t.mm(0.7), room, ink);
     }
@@ -183,5 +194,8 @@ mod tests {
         assert_eq!(bar.pressed(), Some(2));
         assert_eq!(bar.on_gesture(&Gesture::Tap(p)), Some(2));
         assert_eq!(bar.pressed(), None);
+        bar.buttons[2].off = true;
+        bar.on_gesture(&Gesture::Down(p));
+        assert_eq!((bar.pressed(), bar.on_gesture(&Gesture::Tap(p))), (None, None));
     }
 }

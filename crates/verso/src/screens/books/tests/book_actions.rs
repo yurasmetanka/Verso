@@ -47,7 +47,7 @@ fn book_actions_hide_inapplicable_removal_and_keep_delete_routing() -> anyhow::R
             assert_eq!(books.menu_tile("Finished").on, finished);
             assert!(!dnf || books.menu_tile("Gave up").on);
             books.tap_menu("Delete", cx);
-            assert!(books.confirm().is_some(), "asks to delete");
+            assert!(books.ask().is_some(), "asks to delete");
             assert_eq!(store.book("0").hidden_from_continue, hidden);
             books.overlay = None;
         }
@@ -57,7 +57,7 @@ fn book_actions_hide_inapplicable_removal_and_keep_delete_routing() -> anyhow::R
         books.open_menu("0".into(), Point::new(600, 600), &t);
         books.tap_menu("Off Home", cx);
         assert!(store.book("0").hidden_from_continue);
-        assert!(books.confirm().is_none());
+        assert!(books.ask().is_none());
         // Marking did not finish persists and clears on another tap.
         let state = BookState { position: crate::document::Position("saved-position".into()), ..Default::default() };
         store.save_book("0", &state).unwrap();
@@ -96,16 +96,19 @@ fn details_reset_asks_then_clears_the_books_stats_off_the_ui_thread() -> anyhow:
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
     books.navigation.folder = Some("/books/Fiction/Nested".into());
     books.refresh(&t);
+    fn reset_question(books: &Books) -> Option<&ConfirmDelete<String>> {
+        if let Some(Overlay::ResetStats(it)) = &books.overlay { Some(it) } else { None }
+    }
     with_cx(&t, screen, |cx| {
         books.book_menu_chosen("0".into(), BookAction::Details, cx);
         let reset = books.details().unwrap().reset.as_ref().unwrap().1.rect().center();
         tap(&mut books, reset, cx);
-        let cancel = books.confirm().expect("asks first").cancel.rect().center();
+        let cancel = reset_question(&books).expect("asks first").cancel.rect().center();
         tap(&mut books, cancel, cx);
-        assert!(books.confirm().is_none() && books.stats_reset.is_none(), "Cancel keeps everything");
+        assert!(reset_question(&books).is_none() && books.stats_reset.is_none(), "Cancel keeps everything");
         books.book_menu_chosen("0".into(), BookAction::Details, cx);
         tap(&mut books, reset, cx);
-        let accept = books.confirm().unwrap().delete.rect().center();
+        let accept = reset_question(&books).unwrap().delete.rect().center();
         tap(&mut books, accept, cx);
         assert!(books.overlay.is_none() && books.stats_reset.is_some(), "resets on a thread of its own");
     });
@@ -155,16 +158,16 @@ fn delete_asks_first_then_removes_file_state_index_and_cover() -> anyhow::Result
         // Cancel keeps everything.
         books.open_menu("0".into(), Point::new(600, 600), &t);
         books.tap_menu("Delete", cx);
-        assert!(books.confirm().is_some());
-        let cancel = books.confirm().unwrap().cancel.rect().center();
-        tap(&mut books, cancel, cx);
-        assert!(books.confirm().is_none() && file.exists());
+        let question = books.ask().unwrap();
+        assert_eq!(question.title(cx.l10n), "Delete “Title 0”?");
+        assert_eq!(question.text(), "The book goes from this Kindle, with your place in it.");
+        books.answer(false, cx);
+        assert!(books.ask().is_none() && file.exists());
         // Delete removes the file and reading state, and the view updates at once.
         books.open_menu("0".into(), Point::new(600, 600), &t);
         books.tap_menu("Delete", cx);
-        let delete = books.confirm().unwrap().delete.rect().center();
-        tap(&mut books, delete, cx);
-        assert!(books.confirm().is_none());
+        books.answer(true, cx);
+        assert!(books.ask().is_none());
         assert!(!file.exists());
         assert_eq!(store.book("0").progress, 0);
         assert!(!books.shown_books().any(|b| b.id == "0"));
@@ -204,9 +207,9 @@ fn folder_name_errors_root_menu_and_stale_publications() -> anyhow::Result<()> {
         books.navigate(Some(library.clone()), cx);
         books.open_folder_menu(library.clone(), Point::new(200, 600), &t);
         books.tap_menu("Rename", cx);
-        assert!(books.menu().is_some() && books.name_sheet().is_none(), "root rename is disabled");
+        assert!(books.menu().is_some() && books.name_field().is_none(), "root rename is disabled");
         books.tap_menu("Delete", cx);
-        assert!(books.menu().is_some() && books.confirm().is_none(), "root delete is disabled");
+        assert!(books.menu().is_some() && books.ask().is_none(), "root delete is disabled");
         books.overlay = None;
         // A folder that only contains a library folder lies outside every
         // root: nothing there could be created and ever shown.
@@ -218,14 +221,14 @@ fn folder_name_errors_root_menu_and_stale_publications() -> anyhow::Result<()> {
         assert!(!parent.join("Lost").exists());
         books.overlay = None;
         books.choose(BrowseChoice::NewFolder, cx);
-        assert!(books.name_sheet().is_some());
+        assert!(books.name_field().is_some());
         books.on_text_input(&TextInput::Insert(".hidden".into()), cx);
         books.on_text_input(&TextInput::Submit, cx);
-        assert!(!books.name_sheet().unwrap().error.is_empty());
+        assert!(!books.name_field().unwrap().error.is_empty());
         books.on_text_input(&TextInput::Clear, cx);
         books.on_text_input(&TextInput::Insert("Old".into()), cx);
         books.on_text_input(&TextInput::Submit, cx);
-        assert!(books.name_sheet().is_none());
+        assert!(books.name_field().is_none());
         let old = library.join("Old");
         assert!(books.folders.contains(&old));
         let before = (*books.index).clone();
@@ -246,11 +249,12 @@ fn folder_name_errors_root_menu_and_stale_publications() -> anyhow::Result<()> {
         books.pending = Some(Snapshot { index: Arc::new(acknowledged), revision, ..Default::default() });
         books.apply_pending(cx);
         assert_eq!(books.navigation.folder, Some(new.clone()));
-        // Submitting the unchanged name closes the sheet and queues nothing.
+        // Submitting the unchanged name closes the field and queues nothing.
         let queued = books.changes.len();
         books.start_name(NameOperation::Rename(new.clone()), &t);
         books.on_text_input(&TextInput::Submit, cx);
-        assert!(books.name_sheet().is_none() && books.changes.len() == queued);
+        assert!(books.name_field().is_none() && books.changes.len() == queued);
+        let counting = |books: &Books| matches!(books.ask().unwrap().stage, Stage::Counting(_));
         // Reuse Old after rename. An acknowledged snapshot must keep it.
         books.start_name(NameOperation::Create(library.clone()), &t);
         books.on_text_input(&TextInput::Insert("Old".into()), cx);
@@ -259,33 +263,32 @@ fn folder_name_errors_root_menu_and_stale_publications() -> anyhow::Result<()> {
         books.pending = Some(Snapshot { index: books.index.clone(), revision, ..Default::default() });
         books.apply_pending(cx);
         assert!(books.index.empty_folders.contains(&old));
-        books.ask_delete_folder(new.clone(), cx);
-        assert!(books.confirm().unwrap().working && new.exists());
+        books.ask_delete(vec![Target::Folder(new.clone())], &t);
+        assert!(counting(&books) && new.exists());
         books.run_pending_work(cx);
         assert!(!books.has_pending_work() && new.exists(), "counting does not delete or redispatch");
-        // A quick count waits for the counting sheet's refresh.
+        // A quick count waits for the panel's refresh.
         std::thread::sleep(std::time::Duration::from_millis(50));
         books.on_background(cx);
-        assert!(books.confirm().unwrap().working && books.deadline().is_some_and(|at| at <= cx.now + COUNT_SETTLE));
+        assert!(counting(&books) && books.deadline().is_some_and(|at| at <= cx.now + COUNT_SETTLE));
         wait_deleting(&mut books, cx);
-        assert!(!books.confirm().unwrap().working && new.exists());
-        let cancel = books.confirm().unwrap().cancel.rect().center();
-        tap(&mut books, cancel, cx);
+        assert!(!counting(&books) && new.exists());
+        assert_eq!(books.ask().unwrap().text(), "The folder is empty. It goes from this Kindle.");
+        books.answer(false, cx);
         assert!(new.exists());
-        books.ask_delete_folder(new.clone(), cx);
+        books.ask_delete(vec![Target::Folder(new.clone())], &t);
         books.run_pending_work(cx);
         wait_deleting(&mut books, cx);
-        let delete = books.confirm().unwrap().delete.rect().center();
-        tap(&mut books, delete, cx);
+        books.answer(true, cx);
         assert!(books.has_pending_work() && new.exists(), "a folder tree deletes after its progress frame");
         books.run_pending_work(cx);
         // The worker may already be deleting, so the folder can be gone here.
         assert!(!books.has_pending_work());
-        assert!(books.confirm().is_some_and(|c| c.working), "progress sheet stays open while deleting");
+        assert!(books.ask().unwrap().stage == Stage::Working, "the panel stays open while deleting");
         books.run_pending_work(cx);
         assert_eq!(books.pending_deletes.len(), 1, "a confirmed delete dispatches only once");
         wait_deleting(&mut books, cx);
-        assert!(books.confirm().is_none());
+        assert!(books.ask().is_none());
         assert!(!new.exists());
         assert_eq!(books.navigation.folder, Some(library.clone()));
         assert!(books.folders.contains(&old));
@@ -380,37 +383,27 @@ fn home_delete_before_browsing_defers_the_index_and_replays_on_load() -> anyhow:
 #[test]
 fn delete_messages_and_folder_subtitles_name_what_is_inside() {
     let l10n = L10n::default();
-    let folder = |books, folders, other_files| {
-        folder_delete_message("Tolkien", &files::Contents { books, folders, other_files }, l10n)
-    };
-    let selection = |books, folders, other_files, has_folders| {
-        selection::selection_delete_message(&files::Contents { books, folders, other_files }, has_folders, l10n)
+    let folder =
+        |books, folders, other_files| folder_delete_message(&files::Contents { books, folders, other_files }, l10n);
+    let several = |books, folders, other_files| {
+        selection::selection_delete_message(&files::Contents { books, folders, other_files }, l10n)
     };
     for (message, expected) in [
-        (folder(0, 0, 0), "The empty folder “Tolkien” will be removed from this device."),
-        (folder(0, 1, 0), "“Tolkien” and the empty folder in it will be removed from this device."),
-        (folder(0, 3, 0), "“Tolkien” and the 3 empty folders in it will be removed from this device."),
-        (
-            folder(1, 0, 0),
-            "“Tolkien” and everything in it will be removed from this device: 1 book and its reading progress.",
-        ),
+        (folder(0, 0, 0), "The folder is empty. It goes from this Kindle."),
+        (folder(0, 1, 0), "The folder and the empty folder in it go from this Kindle."),
+        (folder(0, 3, 0), "The folder and the 3 empty folders in it go from this Kindle."),
+        (folder(1, 0, 0), "The folder and the book in it go from this Kindle, with your place in it."),
+        (folder(4, 0, 0), "The folder and the 4 books in it go from this Kindle, with your place in each."),
         (
             folder(12, 2, 3),
-            "“Tolkien” and everything in it will be removed from this device: \
-                 12 books and their reading progress, 3 other files.",
+            "The folder and the 12 books in it go from this Kindle, with your place in each. \
+             Also in it: 2 folders and 3 other files.",
         ),
-        (folder(0, 1, 1), "“Tolkien” and everything in it will be removed from this device: 1 other file."),
-        (selection(1, 0, 0, false), "1 book and its reading progress will be removed from this device."),
-        (selection(3, 0, 0, false), "3 books and their reading progress will be removed from this device."),
-        (
-            selection(0, 2, 0, true),
-            "The selection and everything in its folders will be removed from this device: 2 folders.",
-        ),
-        (
-            selection(1, 1, 3, true),
-            "The selection and everything in its folders will be removed from this device: \
-                 1 book and its reading progress, 1 folder, 3 other files.",
-        ),
+        (folder(0, 1, 1), "The folder and everything in it go from this Kindle: 1 folder and 1 other file."),
+        (several(3, 0, 0), "3 books go from this Kindle, with your place in each book."),
+        (several(0, 2, 0), "2 folders go from this Kindle."),
+        (several(4, 1, 0), "1 folder and 4 books go from this Kindle, with your place in each book."),
+        (several(1, 1, 3), "1 folder, 1 book and 3 other files go from this Kindle, with your place in the book."),
     ] {
         assert_eq!(message, expected);
     }
@@ -572,7 +565,7 @@ fn status_waits_for_states_then_follows_marking_finished() -> anyhow::Result<()>
         books.open_group(Some("reading".into()), cx);
         assert_eq!(books.shown_books().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["0"]);
         // Marked finished off-thread, the book moves and its emptied group goes.
-        books.mark_books("Reading", &["0".into()], true);
+        books.mark_books(&held_place::Marked::Named("Reading".into()), &["0".into()], true);
         wait_marking(&mut books, cx);
     });
     assert!(books.is_top_level());
@@ -769,13 +762,13 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         books.open_folder_menu("/books/Fiction".into(), Point::new(200, 600), &t);
         books.tap_menu("Finished", cx);
         tap(&mut books, accept, cx);
-        assert!(books.has_pending_work() && books.ask().unwrap().working);
+        assert!(books.has_pending_work() && books.ask().unwrap().stage == Stage::Working);
         cx.toast.take();
         let reads = crate::store::book_edit_reads();
         books.run_pending_work(cx);
         assert!(!books.has_pending_work());
         assert!(!books.pending_marks.is_empty(), "the confirmed batch is pending its worker reply");
-        assert!(books.ask().is_some_and(|q| q.working), "the panel stays open while marking");
+        assert!(books.ask().is_some_and(|q| q.stage == Stage::Working), "the panel stays open while marking");
         tap(&mut books, leave, cx);
         assert!(books.ask().is_some(), "and takes no touches");
         assert!(cx.toast.is_none(), "dispatch does not report completion early");
@@ -808,7 +801,7 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         books.open_folder_menu(nested.clone(), Point::new(200, 600), &t);
         assert!(!all_finished(&books));
         books.overlay = None;
-        books.mark_books("Nested", &ids, false);
+        books.mark_books(&held_place::Marked::Named("Nested".into()), &ids, false);
         wait_marking(&mut books, cx);
         assert_eq!(cx.toast.as_ref().map(|t| t.text.as_str()), Some("Marked 19 books in “Nested” unfinished"));
         assert!(ids.iter().all(|id| !store.book(id).finished));
@@ -818,7 +811,7 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         let blocked = store.root().join("books").join(format!("{}.json", ids[1]));
         std::fs::remove_file(&blocked).unwrap();
         std::fs::create_dir(&blocked).unwrap();
-        books.mark_books("Nested", &ids, true);
+        books.mark_books(&held_place::Marked::Named("Nested".into()), &ids, true);
         wait_marking(&mut books, cx);
         let toast = cx.toast.as_ref().map(|t| t.text.as_str()).unwrap();
         assert!(toast.starts_with("Couldn't save book status: "), "{toast}");
@@ -931,32 +924,32 @@ fn the_store_folder_shows_its_name_and_blocks_folder_actions() -> anyhow::Result
             assert!(books.menu().is_some(), "tapping {label} keeps the panel open");
         }
         assert!(
-            books.selection.is_none() && !books.carrying() && books.name_sheet().is_none() && books.confirm().is_none()
+            books.selection.is_none()
+                && books.moving.is_none()
+                && books.name_field().is_none()
+                && books.ask().is_none()
         );
         books.overlay = None;
         books.start_selection(Target::Folder(store_folder.clone()), cx);
         books.start_move(vec![Target::Folder(store_folder.clone())], cx);
-        assert!(books.selection.is_none() && !books.carrying(), "the folder cannot be selected or moved");
+        assert!(books.selection.is_none() && books.moving.is_none(), "the folder cannot be selected or moved");
 
         // Bulk selection leaves the store folder out: a tap cannot tick it
-        // and Select all skips it.
+        // and All skips it.
         books.start_selection(Target::Book("0".into()), cx);
         books.toggle_selection(0);
-        assert!(!books.selection.as_ref().unwrap().items.contains(&Target::Folder(store_folder.clone())));
-        let all = books.selection.as_ref().unwrap().all.rect().center();
-        tap(&mut books, all, cx);
-        assert!(!books.selection.as_ref().unwrap().items.contains(&Target::Folder(store_folder.clone())));
+        assert!(!books.selected().contains(&Target::Folder(store_folder.clone())));
+        books.tap_select(SelectAction::All, cx);
+        assert!(!books.selected().contains(&Target::Folder(store_folder.clone())));
         books.end_selection(cx);
 
-        // Paste is refused in the store folder, and no New folder is offered.
+        // Nothing moves into it, and no New folder is offered.
         books.start_move(vec![Target::Book("0".into())], cx);
-        books.navigate(Some(store_folder.clone()), cx);
-        assert_eq!(books.paste_reason().as_deref(), Some("Choose a different folder"));
-        assert!(books.new_folder_parent().is_none());
-        // An ordinary folder still takes the same book.
-        books.navigate(Some("/books/Fiction".into()), cx);
-        assert!(books.paste_reason().is_none());
+        assert!(books.moving.as_ref().unwrap().rows.iter().all(|row| row.path != store_folder));
         books.end_selection(cx);
+        books.navigate(Some(store_folder.clone()), cx);
+        assert!(books.new_folder_parent().is_none());
+        books.navigate(Some("/books".into()), cx);
 
         // The title shows the name too, not .kobo/kepub.
         books.navigate(Some(store_folder.clone()), cx);

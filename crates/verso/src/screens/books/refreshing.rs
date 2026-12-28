@@ -130,6 +130,7 @@ impl Books {
         }
         self.load_page_states();
         self.retain_selection();
+        self.place_moving(t);
         self.prioritize();
         log::debug!("startup stage: view books={} elapsed_us={}", self.books.len(), started.elapsed().as_micros());
     }
@@ -374,6 +375,11 @@ impl Books {
     /// with what is under it. Rows of folder icons have no pictures to clean
     /// and take `Ui`, unless they replace some.
     pub(super) fn refresh_grid(&self, cx: &mut EventCx, previous: Rect) {
+        if let Some(moving) = &self.moving {
+            // Only that page is there.
+            self.refresh_beside(cx, moving.grid.rect(), RefreshMode::Ui);
+            return;
+        }
         let current = self.grid.rect();
         let rect = match (previous.w > 0 && previous.h > 0, current.w > 0 && current.h > 0) {
             (true, true) => previous.union(&current),
@@ -385,7 +391,10 @@ impl Books {
             }
         };
         let pictures = self.pictures_drawn || self.has_pictures();
-        let mode = if pictures { RefreshMode::Clean } else { RefreshMode::Ui };
+        self.refresh_beside(cx, rect, if pictures { RefreshMode::Clean } else { RefreshMode::Ui });
+    }
+    /// Refreshes `rect` but for the panel open over it.
+    fn refresh_beside(&self, cx: &mut EventCx, rect: Rect, mode: RefreshMode) {
         let panel = match &self.overlay {
             Some(Overlay::Browse(panel)) => Some((panel.side, panel.rect())),
             Some(Overlay::Jump(panel)) => Some((panel.side, panel.rect())),
@@ -412,8 +421,20 @@ impl Books {
             cx.refresh(above, mode);
         }
     }
-    /// Shows another page of the browsing grid: arrows, swipes and Go to page.
+    /// The page shown and how many there are, of the grid or the folders to
+    /// move to.
+    pub(super) fn shown_pages(&self) -> (usize, usize) {
+        self.moving.as_ref().map_or((self.pager.page, self.pager.pages), |m| (m.head.page, m.head.pages))
+    }
+    /// Shows another page of the browsing grid, or of the folders to move to:
+    /// arrows, swipes and Go to page.
     pub(super) fn go_to_page(&mut self, page: usize, cx: &mut EventCx) {
+        if let Some(moving) = &mut self.moving {
+            moving.show(page);
+            self.page_changed = true;
+            self.refresh_grid(cx, Rect::default());
+            return;
+        }
         self.pager.set(page, self.pager.pages);
         self.grid.page = self.pager.page;
         self.sync_pages();
@@ -520,6 +541,11 @@ impl Books {
         self.load_page_states();
         self.save_navigation();
         self.prioritize();
+    }
+    /// Items are being selected or moved: the page's own bar and panels are
+    /// away.
+    pub(super) fn choosing(&self) -> bool {
+        self.selection.is_some() || self.moving.is_some()
     }
     /// Lays out what changes when a selection starts or ends: Library's frame,
     /// or Search's field and title.

@@ -3,7 +3,9 @@
 //! The tests are in `tests/`.
 use super::home::HomeMessage;
 use super::jump::JumpEvent;
+use super::move_page::{MoveAction, Note};
 use super::panels::HeldText;
+use super::selection::SelectAction;
 use super::*;
 use crate::library::selection_tests::book;
 use crate::platform::KeyAction;
@@ -15,6 +17,7 @@ mod covers_warm;
 mod fits;
 mod home;
 mod lifecycle;
+mod moving;
 mod navigating;
 mod places;
 mod searching;
@@ -95,7 +98,7 @@ impl Books {
             _ => None,
         }
     }
-    pub(super) fn name_sheet(&self) -> Option<&NameSheet> {
+    pub(super) fn name_field(&self) -> Option<&NameField> {
         match &self.overlay {
             Some(Overlay::Name(it)) => Some(it),
             _ => None,
@@ -113,24 +116,54 @@ impl Books {
             _ => None,
         }
     }
-    pub(super) fn confirm(&self) -> Option<&ConfirmDelete<ConfirmRequest>> {
-        match &self.overlay {
-            Some(Overlay::Confirm(it)) => Some(it),
-            _ => None,
-        }
-    }
-    pub(super) fn clash(&self) -> Option<&ClashSheet> {
-        match &self.overlay {
-            Some(Overlay::Clash(it)) => Some(it),
-            _ => None,
-        }
-    }
     /// The question open in a side panel.
-    pub(super) fn ask(&self) -> Option<&Question> {
+    pub(super) fn ask(&self) -> Option<&Question<ConfirmRequest>> {
         match &self.overlay {
             Some(Overlay::Ask(it)) => Some(it),
             _ => None,
         }
+    }
+    /// Answers the open question: does what it asks, or leaves things.
+    #[track_caller]
+    pub(super) fn answer(&mut self, accept: bool, cx: &mut EventCx) {
+        let answers = self.ask().expect("a question is open").answers();
+        let at = answers[usize::from(!accept)].rect().center();
+        tap(self, at, cx);
+    }
+    pub(super) fn same_name(&self) -> Option<&SameNamePanel> {
+        match &self.overlay {
+            Some(Overlay::SameName(it)) => Some(it),
+            _ => None,
+        }
+    }
+    #[track_caller]
+    pub(super) fn selected(&self) -> &HashSet<Target> {
+        &self.selection.as_ref().expect("selecting").items
+    }
+    /// An action's place in the bar while selecting, and whether it is off.
+    #[track_caller]
+    pub(super) fn select_action(&self, action: SelectAction) -> (Rect, bool) {
+        self.selection.as_ref().expect("selecting").bar.action(action)
+    }
+    #[track_caller]
+    pub(super) fn tap_select(&mut self, action: SelectAction, cx: &mut EventCx) {
+        let at = self.select_action(action).0.center();
+        tap(self, at, cx);
+    }
+    #[track_caller]
+    pub(super) fn tap_move(&mut self, action: MoveAction, cx: &mut EventCx) {
+        let at = self.moving.as_ref().expect("the page Move to").bar.action(action).0.center();
+        tap(self, at, cx);
+    }
+    /// Taps `folder` on the page "Move to", on whatever page of it that is.
+    #[track_caller]
+    pub(super) fn tap_folder(&mut self, folder: &std::path::Path, cx: &mut EventCx) {
+        let moving = self.moving.as_ref().expect("the page Move to");
+        let row = moving.rows.iter().position(|row| row.path == folder).expect("a folder of the page");
+        self.go_to_page(self.moving.as_ref().unwrap().grid.page_of(row), cx);
+        let cells = self.moving.as_ref().unwrap().grid.cells();
+        let at = cells.into_iter().find(|&(i, _)| i == row).unwrap().1.center();
+        tap(self, at, cx);
     }
     pub(super) fn jump(&self) -> Option<&JumpPanel> {
         match &self.overlay {

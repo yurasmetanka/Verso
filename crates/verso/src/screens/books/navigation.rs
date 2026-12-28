@@ -17,7 +17,7 @@ impl Books {
         cx.refresh(self.screen, RefreshMode::Clean);
     }
     pub(super) fn open_home(&mut self, cx: &mut EventCx) {
-        if self.is_home() || self.carrying() {
+        if self.is_home() {
             return;
         }
         self.end_selection(cx);
@@ -32,10 +32,6 @@ impl Books {
     /// nothing.
     pub(super) fn go_to(&mut self, place: Place, cx: &mut EventCx) -> Action {
         if self.nav.open == Some(place.index()) {
-            return Action::None;
-        }
-        if self.carrying() {
-            cx.toast(cx.l10n.t("library-paste-or-cancel-first"), None);
             return Action::None;
         }
         self.reload_stats_label();
@@ -60,11 +56,8 @@ impl Books {
         Action::None
     }
     /// The Library button while Library is open: to the top of the view shown,
-    /// and there to its first page. Not out of a selection.
+    /// and there to its first page.
     pub(super) fn go_to_top(&mut self, cx: &mut EventCx) {
-        if self.selection.is_some() && !self.carrying() {
-            return;
-        }
         if !self.is_top_level() {
             if self.in_groups() { self.open_group(None, cx) } else { self.navigate(None, cx) }
         } else if self.pager.page > 0 {
@@ -72,9 +65,7 @@ impl Books {
         }
     }
     pub(super) fn navigate(&mut self, folder: Option<PathBuf>, cx: &mut EventCx) {
-        if !self.carrying() {
-            self.end_selection(cx);
-        }
+        self.end_selection(cx);
         let started = std::time::Instant::now();
         let old_grid = self.grid.rect();
         self.home_active = false;
@@ -356,7 +347,7 @@ impl Books {
                 self.restore_group();
                 self.home.set_library_counts(self.collections.top_level_counts(&self.roots));
             }
-            if old_folder != place(&self.navigation) && !self.carrying() {
+            if old_folder != place(&self.navigation) && self.moving.is_none() {
                 self.end_selection(cx);
             }
             let page = self.pager.page;

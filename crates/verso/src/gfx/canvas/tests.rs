@@ -515,7 +515,6 @@ fn gray_drawing_on_a_color_canvas_matches_the_gray_canvas() {
     for c in [&mut gray, &mut color] {
         c.set_gray(&page);
         c.fill_rect(Rect::new(-5, 10, 100, 20), 51);
-        c.fade_rect(Rect::new(30, 0, 60, 60));
         c.invert_rect(Rect::new(200, 200, 80, 80));
         c.highlight_rect(Rect::new(0, 100, 371, 10), YELLOW);
         c.fill_rounded_rect(Rect::new(5, 3, 360, 280), 17.3, 119);

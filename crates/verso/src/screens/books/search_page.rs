@@ -243,8 +243,8 @@ impl Books {
     /// bottom bar, and the earlier searches.
     pub(super) fn search_controls(&mut self, g: &Gesture, cx: &mut EventCx) -> bool {
         let choosing = self.selection.is_some();
-        let Some(search) = &mut self.search else { return false };
-        if !search.typing() && !choosing {
+        let Some(search) = self.search.as_mut().filter(|_| !choosing) else { return false };
+        if !search.typing() {
             match search.field.on_gesture(g, cx.theme) {
                 Some(SearchFieldEvent::Clear) => {
                     self.edit_search(&TextInput::Clear, cx);
@@ -332,18 +332,15 @@ impl Books {
             draw_nothing(cx, library_area(self.screen, cx.theme), &title, &line);
         }
     }
-    /// The field and what it stands in, over the page.
+    /// The field and what it stands in, over the page. Not while selecting:
+    /// that has a bar of its own.
     pub(super) fn draw_search_field(&mut self, cx: &mut DrawCx) {
         let Some(search) = &self.search else { return };
         let count =
             if search.asks_nothing() { String::new() } else { counted(self.books.len(), CountNoun::Book, cx.l10n) };
         if !search.typing() {
             self.nav.draw(cx);
-            if self.selection.is_some() {
-                super::panels::draw_strip_tile(cx, self.frame.strip);
-            } else {
-                search.field.draw(cx, false, &count);
-            }
+            search.field.draw(cx, false, &count);
             return;
         }
         search.keyboard.draw(cx);

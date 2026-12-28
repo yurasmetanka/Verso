@@ -3,7 +3,8 @@
 //! has (`list_grid`). A row has a small cover, title over author · series ·
 //! format tag, and at the right how far the book is read; a folder's or
 //! group's has its picture (`folder_tile`) small, its name and count, and a ›.
-//! Groups are always rows, whatever the view (`Books::list`).
+//! Groups are always rows, whatever the view (`Books::list`). While selecting,
+//! every row starts with its circle and has no ›.
 //!
 //! An author's or genre's series are parts of the grid with a heading over
 //! each (`headings`, `Books::draw_headings`).
@@ -11,6 +12,7 @@ use super::cover_draw::{draw_cover, format_tag, labels_h};
 use super::folder_tile;
 use super::home::{draw_divider, draw_press};
 use super::progress::{self, Fill};
+use super::selection::{book_protected, row_circle};
 use super::text::{CountNoun, counted, folder_name, folder_subtitle, path_tail};
 use super::{Books, Target};
 use crate::geom::Rect;
@@ -178,6 +180,8 @@ struct NamedRow<'a> {
     line: &'a str,
     /// Before the ›: "1 of 4 finished".
     end: &'a str,
+    /// Whether it has a ›: a tap opens it.
+    opens: bool,
 }
 
 impl Books {
@@ -202,65 +206,64 @@ impl Books {
             draw_divider(cx, cell);
         }
         let pressed = self.grid.pressed() == Some(i);
+        let opens = self.selection.is_none();
+        // Rows that can't be selected keep the room, so all start alike.
+        let (circle, cell) = if opens { (Rect::default(), cell) } else { row_circle(cell, t) };
         let cover = row_cover(cell, t);
         // Books among folders have their text under the folders' names.
         let picture = if self.lead() > 0 { row_stack(cell, t) } else { cover };
         let x = picture.right() + t.mm(ROW_GAP_X_MM);
         let text = Rect { x, w: cell.right() - x, ..cell };
-        let (target, tick) = if let Some(path) = self.folders.get(i) {
+        let target = if let Some(path) = self.folders.get(i) {
             let Some(folder) = self.collections.folders.get(path) else { return };
             let mut line = folder_subtitle(folder, cx.l10n);
             if self.shared_names.contains(&collections::name(path)) {
                 // Two roots with one name: the parent tells them apart.
                 let parent = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
                 let used = cx.text.width(&format!("{line} · "), t.text.detail.style).ceil() as i32;
-                let end = t.sizes.icon_small + t.mm(ROW_END_GAP_MM);
+                let end = if opens { t.sizes.icon_small + t.mm(ROW_END_GAP_MM) } else { 0 };
                 let parent = path_tail(cx.text, &parent, t.text.detail.style, (text.w - end - used).max(0));
                 line = format!("{line} · {parent}");
             }
             let path = path.clone();
             let name = folder_name(&path, cx.l10n);
-            draw_named_row(cx, NamedRow { name: &name, line: &line, end: "" }, text);
+            draw_named_row(cx, NamedRow { name: &name, line: &line, end: "", opens }, text);
             let picks = self.previews.get(&path).unwrap_or_default().to_vec();
-            (Target::Folder(path), self.draw_row_picture(cx, &picks, cell, pressed))
+            self.draw_row_picture(cx, &picks, cell, pressed);
+            Target::Folder(path)
         } else if let Some(tile) = self.tile(i) {
-            // Groups aren't selected: no tick.
+            // Groups aren't selected.
             let (line, end) = self.group_line(tile, cx.l10n);
-            draw_named_row(cx, NamedRow { name: &tile.name, line: &line, end: &end }, text);
+            draw_named_row(cx, NamedRow { name: &tile.name, line: &line, end: &end, opens: true }, text);
             let picks = self.previews.get_group(&tile.place).unwrap_or_default().to_vec();
             self.draw_row_picture(cx, &picks, cell, pressed);
             return;
         } else if let Some(book) = i.checked_sub(self.lead()).and_then(|i| self.books.get(&self.index.books, i)) {
             draw_cover(cx, book, cover, &self.store, &mut self.thumbnails, None);
-            if self.selection.is_none() || pressed {
-                draw_press(cx, cover, pressed);
-            }
+            draw_press(cx, cover, pressed);
             self.draw_book_row(cx, book, text);
-            // Store books take no tick (see `draw_tick`).
-            if library::format::is_store_book(&book.path) {
+            if book_protected(book) {
                 return;
             }
-            (Target::Book(book.id.clone()), cover)
+            Target::Book(book.id.clone())
         } else {
             return;
         };
-        if self.selection.is_some() {
-            self.draw_tick(cx, target, cell, tick);
+        if !opens {
+            self.draw_target_circle(cx, &target, cover, Some(circle));
         }
     }
 
     /// The picture of a folder or group whose books to show are `picks`, or
-    /// its icon: black while pressed. Returns the cover a tick goes on.
-    fn draw_row_picture(&mut self, cx: &mut DrawCx, picks: &[usize], cell: Rect, pressed: bool) -> Rect {
+    /// its icon: black while pressed.
+    fn draw_row_picture(&mut self, cx: &mut DrawCx, picks: &[usize], cell: Rect, pressed: bool) {
         let t = cx.theme;
         let mode = self.folder_preview;
         let books: Vec<&Book> = picks.iter().take(mode.slots()).filter_map(|&i| self.index.books.get(i)).collect();
         let place = row_stack(cell, t);
-        if let Some(drawn) = folder_tile::draw(cx, mode, &books, None, place, &self.store, &mut self.thumbnails) {
-            if self.selection.is_none() || pressed {
-                draw_press(cx, drawn.bounds, pressed);
-            }
-            return drawn.front;
+        if let Some(bounds) = folder_tile::draw(cx, mode, &books, None, place, &self.store, &mut self.thumbnails) {
+            draw_press(cx, bounds, pressed);
+            return;
         }
         let square = row_icon(cell, t);
         let (fill, ink) = if pressed { (INK_FILL, PAPER) } else { (BAR, INK) };
@@ -269,7 +272,6 @@ impl Books {
             cx.hint(square, RefreshMode::Fast);
         }
         cx.icon(Icon::FolderTile, square, t.sizes.icon_small, ink);
-        row_cover(cell, t)
     }
 
     /// The headings of the series on the page: each one's name and how many
@@ -334,10 +336,13 @@ pub(super) fn heading_line(room: Rect, t: &Theme) -> Rect {
 /// A folder's or group's name, count and ›, in what its picture leaves.
 fn draw_named_row(cx: &mut DrawCx, row: NamedRow, r: Rect) {
     let t = cx.theme;
-    let icon = t.sizes.icon_small;
-    let (chevron, mut rest) = r.split_right(icon);
-    cx.icon(Icon::ChevronRight, chevron, icon, INK);
-    rest.w -= t.mm(ROW_END_GAP_MM);
+    let mut rest = r;
+    if row.opens {
+        let icon = t.sizes.icon_small;
+        let (chevron, text) = r.split_right(icon);
+        cx.icon(Icon::ChevronRight, chevron, icon, INK);
+        rest = Rect { w: text.w - t.mm(ROW_END_GAP_MM), ..text };
+    }
     if !row.end.is_empty() {
         let style = t.text.detail;
         // A long name is cut, not this.

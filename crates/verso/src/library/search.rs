@@ -31,8 +31,9 @@ pub enum Scope {
         /// from `folder` without it being beneath it on disk.
         store_books: Option<Arc<HashSet<PathBuf>>>,
     },
-    /// A group of Browse by: its name, and its books' paths.
-    Group(String, std::sync::Arc<std::collections::HashSet<PathBuf>>),
+    /// A group of Browse by: its name, and its books' ids, which stay when a
+    /// book is moved from the results.
+    Group(String, Arc<HashSet<String>>),
 }
 
 struct Entry {
@@ -171,7 +172,7 @@ impl SearchCache {
                         entry.normalized_path.as_deref().unwrap_or(&book.path).starts_with(folder)
                             || store_books.as_ref().is_some_and(|paths| paths.contains(&book.path))
                     }
-                    Scope::Group(_, paths) => paths.contains(&book.path),
+                    Scope::Group(_, ids) => ids.contains(&book.id),
                 }) && (query.is_empty() || entry.contains(query))
             })
     }

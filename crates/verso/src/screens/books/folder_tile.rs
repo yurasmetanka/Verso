@@ -1,6 +1,6 @@
 //! The picture of a folder or a group: covers of its books. Each mode draws
 //! inside the tile rectangle the folder icon uses, so names, the pressed
-//! outline and the selection tick keep their places; a list row (`rows`) has
+//! outline and the selection circle keep their places; a list row (`rows`) has
 //! the same picture in a small box. A stack says it is a folder by itself.
 //! The other pictures have the number of books on them where nothing beside
 //! them says it. A book without a cover shows the title card it has alone in
@@ -115,24 +115,24 @@ pub(super) struct Tile<'a> {
     /// Under the folder icon when there is no preview.
     pub subtitle: String,
     pub pressed: bool,
-    /// The preview takes the `Ui` refresh hint (not while pressed or
-    /// selecting, so the outline and tick keep their fast mode).
+    /// The preview takes the `Ui` refresh hint (not while pressed, so the
+    /// outline keeps its fast mode).
     pub ui_hint: bool,
 }
 
 /// Draws `tile`: its preview, or the folder icon over its subtitle, its
-/// name, and an outline while pressed. Returns the rect the selection tick
-/// sits on.
+/// name, and an outline while pressed. Returns the picture's whole place,
+/// in whose corner the selection's circle is.
 pub(super) fn draw_tile(cx: &mut DrawCx, tile: Tile, store: &Store, cache: &mut Thumbnails) -> Rect {
     let t = cx.theme;
     let r = tile.r;
     let count = (tile.mode != FolderPreview::Stack).then_some(tile.count);
-    let front = match draw(cx, tile.mode, tile.books, count, r, store, cache) {
-        Some(drawn) => {
+    let picture = match draw(cx, tile.mode, tile.books, count, r, store, cache) {
+        Some(bounds) => {
             if tile.ui_hint {
-                cx.hint(drawn.bounds, RefreshMode::Ui);
+                cx.hint(bounds, RefreshMode::Ui);
             }
-            drawn.front
+            bounds
         }
         None => {
             let outline = Rect::new(r.x + t.mm(1.0), r.y + r.h / 5, r.w - t.mm(2.0), r.h / 2);
@@ -152,20 +152,12 @@ pub(super) fn draw_tile(cx: &mut DrawCx, tile: Tile, store: &Store, cache: &mut 
         cx.canvas.stroke_rounded_rect(r, t.radius, (2 * t.border) as f32, INK);
         cx.hint(r, RefreshMode::Fast);
     }
-    front
-}
-
-/// Drawn preview geometry: `bounds` for the refresh hint, `front` for the
-/// top-left selection badge (matching the cover that holds the count badge).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Drawn {
-    pub bounds: Rect,
-    pub front: Rect,
+    picture
 }
 
 /// Draws a folder's preview of `books` in tile `r`, with a badge saying it
-/// has `count`, if given. Returns the drawn bounds and front cover, or None when
-/// the tile should show the folder icon instead.
+/// has `count`, if given. Returns the drawn bounds, or None when the tile
+/// should show the folder icon instead.
 pub(super) fn draw(
     cx: &mut DrawCx,
     mode: FolderPreview,
@@ -174,7 +166,7 @@ pub(super) fn draw(
     r: Rect,
     store: &Store,
     cache: &mut Thumbnails,
-) -> Option<Drawn> {
+) -> Option<Rect> {
     let t = cx.theme;
     let layout = layout(mode, books.len(), r, t)?;
     let outline = cover_outline(t) as f32;
@@ -209,7 +201,7 @@ pub(super) fn draw(
     if let Some(count) = count {
         draw_badge(cx, count, layout.front);
     }
-    Some(Drawn { bounds: layout.bounds, front: layout.front })
+    Some(layout.bounds)
 }
 
 /// Bottom-right count pill bounds inside `front`, given the rendered count width.

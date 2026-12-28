@@ -1,112 +1,12 @@
-//! The Books sheets: `NameSheet` (naming a folder), `Details` (a book's
-//! details, paged by `detail_pages`, synopsis from `synopsis_html`,
-//! with a Reset for a book's reading stats),
-//! and `ConfirmDelete`, plus `refresh_sheet_page`.
+//! The Books sheets: `Details` (a book's details, paged by `detail_pages`,
+//! synopsis from `synopsis_html`, with a Reset for a book's reading stats) and
+//! `ConfirmDelete`, which other screens use too, plus `refresh_sheet_page`.
 use std::borrow::Cow;
 
 use super::text::reading_stats;
 use super::*;
 use crate::i18n::L10n;
 use crate::screens::format;
-
-#[derive(Clone)]
-pub(super) enum NameOperation {
-    Create(PathBuf),
-    Rename(PathBuf),
-}
-pub(super) enum NameEvent {
-    Submit,
-    Cancel,
-}
-pub(super) struct NameSheet {
-    pub(super) sheet: Sheet,
-    pub(super) operation: NameOperation,
-    pub(super) field: TextField,
-    pub(super) keyboard: Keyboard,
-    pub(super) submit: Button,
-    pub(super) cancel: Button,
-    pub(super) error: String,
-    pub(super) error_rect: Rect,
-}
-impl NameSheet {
-    pub(super) fn new(t: &Theme, screen: Rect, operation: NameOperation, store: &Store, l10n: L10n) -> Self {
-        let (title, label, value) = match &operation {
-            NameOperation::Create(_) => {
-                (l10n.t("library-new-folder-title"), l10n.t("library-create-button"), String::new())
-            }
-            NameOperation::Rename(path) => {
-                (l10n.t("library-rename-folder-title"), l10n.t("library-rename-button"), folder_name(path, l10n))
-            }
-        };
-        let mut keyboard = Keyboard::new(store);
-        keyboard.set_submit(label.clone());
-        keyboard.visible = true;
-        keyboard.place(screen, t);
-        // Reserve the tallest language keyboard, keeping the editor stationary
-        // while languages change and on the smaller simulator panels.
-        let height = (screen.bottom() - keyboard.rect().y + t.target + t.mm(50.0)).min(screen.h - t.top_bar);
-        let sheet = Sheet::open(title, height, screen, t);
-        let area = sheet.content(t);
-        let mut field = TextField::new(l10n.t("library-folder-name-placeholder"));
-        field.edit(&TextInput::Insert(value));
-        field.focused = true;
-        let landscape = screen.w > screen.h;
-        let field_w = if landscape { area.w * 3 / 5 - t.mm(3.0) } else { area.w };
-        field.place(Rect::new(area.x, area.y, field_w, t.target));
-        let error_rect =
-            Rect::new(area.x, area.y + t.target + t.mm(1.0), area.w, t.mm(if landscape { 6.0 } else { 7.0 }));
-        let y = error_rect.bottom() + t.mm(1.0);
-        let width = (area.w - t.mm(3.0)) / 2;
-        let mut submit = Button::new(label, ButtonKind::Primary);
-        submit.place(Rect::new(area.right() - width, y, width, t.button_h), t);
-        let mut cancel = Button::new(l10n.t("common-cancel"), ButtonKind::Secondary);
-        cancel.place(Rect::new(area.x, y, width, t.button_h), t);
-        if landscape {
-            let width = (area.w - field_w - 2 * t.mm(3.0)) / 2;
-            cancel.place(Rect::new(area.x + field_w + t.mm(3.0), area.y, width, t.target), t);
-            submit.place(Rect::new(area.right() - width, area.y, width, t.target), t);
-        }
-        Self { sheet, operation, field, keyboard, submit, cancel, error: String::new(), error_rect }
-    }
-    pub(super) fn draw(&mut self, cx: &mut DrawCx) {
-        self.sheet.draw(cx);
-        self.field.draw(cx);
-        cx.paragraph(&self.error, cx.theme.caption, self.error_rect, HAlign::Left);
-        self.submit.draw(cx);
-        self.cancel.draw(cx);
-        self.keyboard.draw(cx);
-    }
-    pub(super) fn edit(&mut self, input: &TextInput) -> Option<NameEvent> {
-        match input {
-            TextInput::Submit => return Some(NameEvent::Submit),
-            TextInput::Dismiss => {
-                self.keyboard.visible = false;
-                self.field.focused = false;
-            }
-            _ if self.field.focused && self.field.edit(input) => self.error.clear(),
-            _ => {}
-        }
-        None
-    }
-    pub(super) fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<NameEvent> {
-        if self.keyboard.visible
-            && let Some(input) = self.keyboard.on_gesture_inside(g, t)
-        {
-            return input.and_then(|i| self.edit(&i));
-        }
-        if self.sheet.on_gesture(g) || self.cancel.on_gesture(g) {
-            return Some(NameEvent::Cancel);
-        }
-        if self.submit.on_gesture(g) {
-            return Some(NameEvent::Submit);
-        }
-        if self.field.on_gesture(g) {
-            self.field.focused = true;
-            self.keyboard.visible = true;
-        }
-        None
-    }
-}
 
 /// A synopsis as HTML for the styled text reader. Plain text (no tags) keeps
 /// its paragraphs, which HTML would run together: blank lines part
@@ -264,23 +164,8 @@ pub(super) fn refresh_sheet_page(rect: Rect, cx: &mut EventCx) {
     cx.refresh(rect, RefreshMode::Ui);
 }
 
-/// What a library confirmation sheet acts on once accepted.
-#[derive(Clone)]
-pub(super) enum ConfirmRequest {
-    /// Waiting for the worker's count before this becomes `Item`.
-    CountItem(Target),
-    /// Waiting for the worker's count before this becomes `Selection`.
-    CountSelection(Vec<Target>),
-    Item(Target),
-    Selection(Vec<Target>),
-    /// Mark the books (ids) of a folder or group (its name) finished or not.
-    Mark(String, Vec<String>, bool),
-    /// Reset the reading statistics of a book (its id).
-    ResetStats(String),
-}
-
-/// "Delete book?" with Cancel and Delete. Nothing is removed until Delete.
-/// Also asks before deleting a dictionary set.
+/// "Delete dictionary?" with Cancel and Delete. Nothing is removed until
+/// Delete. The library's own questions are panels (`question`).
 pub(crate) struct ConfirmDelete<T> {
     pub(crate) target: T,
     pub(super) sheet: Sheet,
@@ -288,9 +173,6 @@ pub(crate) struct ConfirmDelete<T> {
     pub(super) text: Rect,
     pub(crate) cancel: Button,
     pub(crate) delete: Button,
-    l10n: L10n,
-    /// A count or confirmed operation is running; the sheet ignores touches.
-    pub(super) working: bool,
 }
 impl<T> ConfirmDelete<T> {
     pub(crate) fn new(
@@ -324,7 +206,7 @@ impl<T> ConfirmDelete<T> {
         cancel.place(Rect::new(c.x, buttons_y, w, t.button_h), t);
         let mut delete = Button::new(action, ButtonKind::Primary).with_icon(icon);
         delete.place(Rect::new(c.right() - w, buttons_y, w, t.button_h), t);
-        Self { target, sheet, message, text, cancel, delete, l10n, working: false }
+        Self { target, sheet, message, text, cancel, delete }
     }
     pub(crate) fn draw(&self, cx: &mut DrawCx) {
         self.sheet.draw(cx);
@@ -333,60 +215,19 @@ impl<T> ConfirmDelete<T> {
         self.cancel.draw(cx);
         self.delete.draw(cx);
     }
-    /// What shows pressed: the close, Cancel and Delete buttons, and
-    /// whether the sheet is counting or working (untouchable).
-    pub(crate) fn visual_state(&self) -> ([bool; 3], bool) {
-        ([self.sheet.is_pressed(), self.cancel.is_pressed(), self.delete.is_pressed()], self.working)
+    /// What shows pressed: the close, Cancel and Delete buttons.
+    pub(crate) fn visual_state(&self) -> [bool; 3] {
+        [self.sheet.is_pressed(), self.cancel.is_pressed(), self.delete.is_pressed()]
     }
 
     /// Some(true) to delete, Some(false) to close without deleting.
     pub(crate) fn on_gesture(&mut self, g: &Gesture) -> Option<bool> {
-        if self.working {
-            return None;
-        }
         if self.sheet.on_gesture(g) || self.cancel.on_gesture(g) {
             return Some(false);
         }
         self.delete.on_gesture(g).then_some(true)
     }
 }
-impl ConfirmDelete<ConfirmRequest> {
-    pub(super) fn start_counting(&mut self) {
-        self.message = match &self.target {
-            ConfirmRequest::CountItem(_) => self.l10n.t("library-counting-folder").into_owned(),
-            ConfirmRequest::CountSelection(_) => self.l10n.t("library-counting-selection").into_owned(),
-            _ => unreachable!("only a new folder or selection delete counts first"),
-        };
-        self.cancel.enabled = false;
-        self.delete.enabled = false;
-        self.working = true;
-    }
-    pub(super) fn finish_counting(&mut self, target: ConfirmRequest, message: String) {
-        self.target = target;
-        self.message = message;
-        self.cancel.enabled = true;
-        self.delete.enabled = true;
-        self.working = false;
-    }
-    pub(super) fn start_working(&mut self) {
-        self.message = match &self.target {
-            ConfirmRequest::Selection(targets) => {
-                let items = counted(targets.len(), CountNoun::Item, self.l10n);
-                self.l10n.fmt("library-deleting-items", &[("items", items.into())])
-            }
-            ConfirmRequest::Item(_) => self.l10n.t("library-deleting").into_owned(),
-            ConfirmRequest::CountItem(_) | ConfirmRequest::CountSelection(_) => {
-                unreachable!("a counting sheet has no enabled accept button")
-            }
-            ConfirmRequest::ResetStats(_) => unreachable!("a reset starts its thread at once"),
-            ConfirmRequest::Mark(..) => unreachable!("asked in a `Question`"),
-        };
-        self.cancel.enabled = false;
-        self.delete.enabled = false;
-        self.working = true;
-    }
-}
-
 pub(super) fn detail_pages(
     renderer: &mut crate::gfx::TextRenderer,
     content: &str,
@@ -425,10 +266,6 @@ pub(in crate::screens) fn fit_samples(
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::{Parts, text_h};
     let line = |style: crate::gfx::TextStyle| style.line_height().ceil() as i32;
-    let store = Store::at(std::env::temp_dir().join("verso-no-store"));
-    let name =
-        NameSheet::new(t, screen, NameOperation::Rename("/books/A folder with a long name".into()), &store, l10n);
-    let error = text_h(text, "A folder with this name already exists.", t.caption, name.error_rect.w);
     let crash =
         CrashSheet::new(t, screen, crate::report::CrashNotice { filename: "crash-20261122-123000.txt".into() }, l10n);
     let details = Details::from_text(t, screen, &l10n.t("book-details-title"), "A long line of details. ".repeat(200));
@@ -438,15 +275,10 @@ pub(in crate::screens) fn fit_samples(
     };
     let book_details = Details::new(t, screen, &crate::library::selection_tests::book(1), &read, l10n);
     let reset = book_details.reset.as_ref().unwrap().1.rect();
-    let message =
-        selection::selection_delete_message(&files::Contents { books: 12, folders: 2, other_files: 3 }, true, l10n);
-    let confirm = ConfirmDelete::new(t, screen, (), l10n.t("library-delete-selection-title"), message, l10n);
-    let (key, key_needed) = name.keyboard.submit_fit(text, l10n, t);
+    let message = l10n.fmt("stats-reset-book-message", &[("title", "A book with quite a long title".into())]);
+    let title = l10n.t("stats-reset-book-title");
+    let confirm = ConfirmDelete::with_action(t, screen, (), title, message, l10n.t("stats-reset"), Icon::Trash, l10n);
     let mut samples = vec![
-        Parts::new("NameSheet", name.sheet.rect(), [name.cancel.rect(), name.submit.rect()])
-            .body(name.error_rect, error)
-            .keyboard(name.keyboard.rect()),
-        Parts::new("NameSheet keyboard submit key", name.sheet.rect(), []).title(key, key_needed),
         Parts::new("CrashSheet", crash.sheet.rect(), [crash.ok.rect()])
             .body(crash.body, text_h(text, &crash.message(), t.small, crash.body.w)),
         Parts::new("Details", details.sheet.rect(), [details.pager.rect()]).body(details.text, line(t.body)),
@@ -455,7 +287,10 @@ pub(in crate::screens) fn fit_samples(
         Parts::new("ConfirmDelete", confirm.sheet.rect(), [confirm.cancel.rect(), confirm.delete.rect()])
             .body(confirm.text, text_h(text, &confirm.message, t.body, confirm.text.w)),
     ];
-    samples.extend(moving::fit_samples(t, screen, text, l10n));
+    samples.extend(name_field::fit_samples(t, screen, text, l10n));
+    samples.extend(selection::fit_samples(t, screen, text, l10n));
+    samples.extend(move_page::fit_samples(t, screen, text, l10n));
+    samples.extend(same_name::fit_samples(t, screen, text, l10n));
     samples.extend(panels::fit_samples(t, screen, text, l10n));
     samples.extend(question::fit_samples(t, screen, text, l10n));
     samples

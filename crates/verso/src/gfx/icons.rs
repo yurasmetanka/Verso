@@ -37,7 +37,6 @@ pub enum Icon {
     Pencil,
     SquareCheck,
     FolderInput,
-    ClipboardPaste,
     Search,
     Trash,
     Battery,
@@ -105,7 +104,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 66] = [
+    pub const ALL: [Icon; 65] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -129,7 +128,6 @@ impl Icon {
         Icon::Pencil,
         Icon::SquareCheck,
         Icon::FolderInput,
-        Icon::ClipboardPaste,
         Icon::Search,
         Icon::Trash,
         Icon::Battery,
@@ -199,7 +197,6 @@ impl Icon {
             Icon::FolderPlus => include_str!("../../../../assets/icons/folder-plus.svg"),
             Icon::SquareCheck => include_str!("../../../../assets/icons/square-check.svg"),
             Icon::FolderInput => include_str!("../../../../assets/icons/folder-input.svg"),
-            Icon::ClipboardPaste => include_str!("../../../../assets/icons/clipboard-paste.svg"),
             Icon::Pencil => include_str!("../../../../assets/icons/pencil.svg"),
             Icon::Trash => include_str!("../../../../assets/icons/trash-2.svg"),
             Icon::Battery => include_str!("../../../../assets/icons/battery.svg"),

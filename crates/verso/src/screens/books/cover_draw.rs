@@ -58,7 +58,7 @@ pub(super) fn draw_pinned_badge(cx: &mut DrawCx, cover: Rect) {
 }
 
 /// A series number in a rounded ink label at the cover's top-right, clear
-/// of the finished badge (bottom-right) and hidden during multi-select.
+/// of the finished badge (bottom-right) and hidden while selecting.
 pub(super) fn draw_number_badge(cx: &mut DrawCx, cover: Rect, number: &str) {
     let t = cx.theme;
     let style = t.caption.weight(Weight::SemiBold).gray(PAPER);
