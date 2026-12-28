@@ -106,8 +106,8 @@ def main():
 
     # The rotation panel's arrows turn the screen in place: the book and the
     # Library folder come back.
-    turn = [*P.open_drawer(), *P.drawer_tile(EIGHT, 'orientation'), *P.drawer_arrow(EIGHT, 'left')]
-    turn_back = [*L.open_drawer(), *L.drawer_tile(EIGHT, 'orientation'), *L.drawer_arrow(EIGHT, 'right')]
+    turn = [*P.open_drawer(), *P.drawer_tile(EIGHT, 'orientation'), *P.drawer_side(EIGHT, 'left_up')]
+    turn_back = [*L.open_drawer(), *L.drawer_tile(EIGHT, 'orientation'), *L.drawer_side(EIGHT, 'portrait')]
     shot('reader-turned', EIGHT, [*book(P), *turn])
     shot('reader-turned-back', EIGHT, [*book(P), *turn, *turn_back])
     shot('library-turned', EIGHT, [*library, *turn])

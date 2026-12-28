@@ -72,6 +72,7 @@ use crate::store::{Settings, Store};
 use crate::ui::theme::Theme;
 
 pub(super) use dictionaries::set_display_name;
+pub(super) use display::SIDES;
 pub(super) use layout::switch_row;
 use model::{Page, Row, RowId, Section};
 use notes::{NotesPage, Subject};
@@ -426,8 +427,8 @@ impl PageId {
         }
     }
 
-    /// Its name among search results, where the one on its row says too little
-    /// without the page around it.
+    /// Its name in full, for search to find it by, where the one on its row
+    /// says too little without the page around it.
     fn found_name(self, l10n: L10n) -> Cow<'static, str> {
         match self {
             Self::LookupSize => l10n.t("dicts-lookup-size-search"),

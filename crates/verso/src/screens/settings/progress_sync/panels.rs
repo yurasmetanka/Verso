@@ -92,8 +92,11 @@ impl Page for ServerPage {
         let before = self.store.settings().progress_sync;
         let saved = save(&self.store, cx, "settings-what-sync-server", |s| match id {
             "off" => s.progress_sync.on = false,
-            // The login stays for switching back.
-            _ => (s.progress_sync.on, s.progress_sync.preset) = (true, PRESETS[i]),
+            // Each server keeps its own login.
+            _ => {
+                s.progress_sync.on = true;
+                s.progress_sync.use_server(PRESETS[i]);
+            }
         });
         let sync = self.store.settings().progress_sync;
         if saved && (sync.on, sync.preset) != (before.on, before.preset) {

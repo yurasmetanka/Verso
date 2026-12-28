@@ -266,7 +266,7 @@ pub(super) struct View {
     /// The row touched.
     held: Option<usize>,
     open: Option<panel::Open>,
-    /// "Remove the bookmark?", for the entry, in the place of its panel.
+    /// "Remove the highlight?", for the entry with a note, in the place of its panel.
     confirm: Option<Question<usize>>,
     mode: Mode,
     /// The import's title bar, with its way back.

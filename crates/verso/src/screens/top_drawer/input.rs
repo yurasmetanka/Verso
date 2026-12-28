@@ -74,7 +74,13 @@ impl TopDrawer {
             self.mark_states();
             return Some(DrawerEvent::AutoRotate(mode));
         }
-        rotation.picker.on_gesture(g).map(DrawerEvent::Orientation)
+        let mut side = None;
+        for (orientation, tile) in &mut rotation.sides {
+            if taps(tile.on_gesture(g)) {
+                side = Some(*orientation);
+            }
+        }
+        side.map(DrawerEvent::Orientation)
     }
 
     fn activate(&mut self, tile: Tile, t: &Theme) -> Option<DrawerEvent> {
@@ -98,7 +104,7 @@ impl TopDrawer {
             Tile::Ssh => Some(DrawerEvent::Ssh(!net.ssh.running)),
             Tile::DarkMode => Some(DrawerEvent::DarkMode(!self.dark)),
             Tile::Orientation => {
-                self.rotation = Some(RotationPanel::new(self.orientation, self.auto_rotate.is_some(), self.l10n));
+                self.rotation = Some(RotationPanel::new(self.auto_rotate.is_some(), self.l10n));
                 self.place(t);
                 None
             }

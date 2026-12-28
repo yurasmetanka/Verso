@@ -466,7 +466,6 @@ rotation-upside-down = Upside down
 rotation-left-up = Left up
 rotation-right-up = Right up
 rotation-left-up-note = Left up: the left side of the { $device } goes to the top.
-rotation-tap-top = Tap the side that should be the top.
 rotation-auto-rotate = Auto-rotate
 keyboard-search = Search
 keyboard-languages-heading = Languages on the globe key
@@ -1314,6 +1313,9 @@ tap-zone-menu = Menu
 pages-screen = Screen pages
 pages-book = Book pages
 pages-numbers = Page numbers
+# Under the choice between pages-screen and pages-book. Layout is the page
+# reader-menu-layout.
+pages-numbers-note = The bottom of the page isn’t changed. It has its own choice in Layout.
 pages-hide-notes = Leave notes out of progress
 pages-skip-hidden = Skip hidden sections when turning pages
 pages-chars = Characters per page
@@ -2827,6 +2829,9 @@ bookmark-remove-note = Its note goes too: “{ $note }”
 bookmark-remove-several = Remove this page’s bookmarks?
 bookmark-remove-several-note = What you noted goes too: “{ $note }”
 bookmark-remove-action = Remove
+highlight-remove-question = Remove the highlight?
+# $note is the first words of it.
+highlight-remove-note = Its note goes too: “{ $note }”
 # The title of the page that searches in a book.
 search-page-title = Search
 search-placeholder = Word or phrase
@@ -3158,6 +3163,10 @@ library-save-status-error = Couldn’t save book status: { $error }
 library-search-before = Searched before
 library-search-in = Search in
 library-search-nothing = Nothing found
+# $place is the folder, author, series or genre Search was opened in.
+library-search-nothing-in = Nothing found in { $place }
+# A button under library-search-nothing-in.
+library-search-everywhere = Search all books
 library-search-nothing-line = Try fewer letters, or another title or author.
 library-search-placeholder = Title, author, series or genre
 library-search-remove = Remove

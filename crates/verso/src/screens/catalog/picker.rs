@@ -1,6 +1,6 @@
 //! The catalogs there are, when there is more than one: each by its name over
 //! its host, never its whole address, which can hold a login. "Add a catalog"
-//! opens the page in Settings.
+//! asks for the kind of the new one, which then opens in Settings.
 
 use std::time::Instant;
 
@@ -9,9 +9,9 @@ use crate::gfx::Icon;
 use crate::opds::client::shown_host;
 use crate::platform::{KeyAction, Waker};
 use crate::screens::books::list_grid;
-use crate::screens::settings::PageId;
+use crate::screens::settings::{PageId, SettingsScreen};
 use crate::screens::{Action, EventCx, Screen};
-use crate::store::{Catalog as SavedCatalog, Store};
+use crate::store::{Catalog as SavedCatalog, MAX_CATALOGS, Store};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK_SOFT, Theme};
 use crate::ui::widget::DrawCx;
@@ -88,7 +88,10 @@ impl Catalogs {
             None => {}
         }
         if tapped(self.add.on_gesture(&g)) {
-            return Action::OpenSettings(Some(PageId::Catalogs.into()));
+            // The page in Settings says that there is no room for another.
+            let full = self.store.catalogs().len() >= MAX_CATALOGS;
+            let at = if full { PageId::Catalogs.into() } else { SettingsScreen::CatalogKind(None) };
+            return Action::OpenSettings(Some(at));
         }
         if let Some(HeaderEvent::Changed(page)) = self.frame.head.on_gesture(&g, cx.theme) {
             self.grid.page = page;

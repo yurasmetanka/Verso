@@ -162,10 +162,10 @@ if __name__ == '__main__':
         shoot(typing, 'long', 'catalog-address', [*again, LONG])
         shoot(typing, 'long-landscape', 'catalog-address', [*again, LONG], orientation='landscape')
         for hand in ('right', 'left'):
-            for field, wrong in (('catalog-address', 'home.lan'), ('text-files', '100001'), ('calibre-address', 'home/opds'),
+            for field, wrong in (('catalog-address', 'ftp://home.lan'), ('text-files', '100001'), ('calibre-address', 'home/opds'),
                                  ('deepl-key', 'not a key'), ('new-set', '')):
                 shoot(typing, f'{field}-wrong-{hand}', field, [*again, wrong, '--edit', 'submit'], hand)
-        shoot(typing, 'wrong-landscape', 'catalog-address', [*again, 'home.lan', '--edit', 'submit'], orientation='landscape')
+        shoot(typing, 'wrong-landscape', 'catalog-address', [*again, 'ftp://home.lan', '--edit', 'submit'], orientation='landscape')
         shoot(typing, 'catalog-password', 'catalog-login', ['--edit', 'submit'])
         shoot(framed, 'server-settings-off', 'server-settings', {'progress_sync': {**SERVER, 'on': False}})
         shoot(framed, 'server-settings-new', 'server-settings', {'progress_sync': {}})

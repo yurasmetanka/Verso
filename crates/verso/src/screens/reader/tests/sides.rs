@@ -31,7 +31,9 @@ fn what_a_book_shows_at_the_bottom_follows_the_hand() {
     place(&mut r, 3);
     let origin = || Origin { position: Position::default(), page: 9, generation: 1, offset: None };
     let end = || Overlay::End(Box::new(end::EndPanel::new("Emma", None, None, L10n::default())));
-    let ask = || Overlay::RemoveBookmark(Box::new(marks::remove_bookmark(false, false, "A note", L10n::default())));
+    let ask = || {
+        Overlay::RemoveBookmark(Box::new(marks::remove_noted(false, marks::Noted::Bookmark, "A note", L10n::default())))
+    };
     let phone = || crate::sync::Remote {
         position: Some(Position("/s".into())),
         percent: Some(0.45),

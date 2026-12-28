@@ -123,6 +123,28 @@ fn a_new_catalog_is_dropped_when_nothing_was_typed_for_it() {
     assert!(!store.has_catalogs());
 }
 
+/// Opened from Library's own list, also after the screen turned: only the kinds
+/// and the new catalog are between it and Back, not the same list in Settings.
+#[test]
+fn a_catalog_added_from_library_goes_back_there() {
+    use crate::screens::{Action, RelayoutState};
+    let dir = tempfile::tempdir().unwrap();
+    let store = store_with(dir.path(), [sample("home")]);
+    let at = SettingsScreen::Alone(Box::new(SettingsScreen::CatalogKind(None)));
+    let mut b = Bench::new(&store, at.clone());
+    let mut state = RelayoutState::default();
+    b.frame.relayout_state(&mut state);
+    assert_eq!(state.settings, std::slice::from_ref(&at));
+    let beside = Rect::new(1, b.screen.h / 2, 1, 1);
+    assert!(matches!(b.tap(beside).0, Action::Pop), "nothing was added");
+
+    let mut b = Bench::new(&store, at);
+    b.choose("kinds", 6);
+    assert_eq!((b.frame.name(), store.catalogs().len()), ("Catalog", 2));
+    let back = b.frame.back_button();
+    assert!(matches!(b.tap(back).0, Action::Pop));
+}
+
 /// Another kind brings its address only where the reader has typed none.
 #[test]
 fn a_kind_fills_an_untouched_address() {

@@ -189,24 +189,21 @@ class Screen:
         top, height = rows[-1]
         return self.tap(left + (width - 2 * self.mm(2.2)) / 4, top + height / 2)
 
-    def drawer_arrow(self, tiles, edge, side='right'):
-        """An arrow ('top', 'right', 'bottom' or 'left') of the rotation panel
-        in the open Top Drawer, on a device without a motion sensor whose
+    def drawer_side(self, tiles, name, side='right'):
+        """'portrait', 'upside_down', 'left_up' or 'right_up' in the rotation
+        panel of the open Top Drawer, on a device without a motion sensor whose
         screen has room for the light in it."""
         width, _ = self._drawer_width(tiles)
         _, before = self._drawer_heights(tiles, True)
-        gap, target, line = self.mm(1.0), self.mm(9.0), math.ceil(self.dpi * 7.5 / 72 * 1.28)
-        picker = 2 * target + target // 2
-        card = 3 * gap + 3 * line + picker
+        tile, target, note = self.mm(11.5), self.mm(9.0), 3 * round(self.dpi * 9.6 / 72)
         between = lambda rows: sum(rows) + self.mm((1.4 if self.w > self.h else 1.3) * (len(rows) - 1))
-        # The light and Back under the card.
-        card += max(0, between(before) - between([card, before[-1], target]))
-        left, rows = self._drawer_rows([card, before[-1], target], width, side)
-        middle = left + (width - 2 * self.mm(2.2)) / 2
-        top = rows[0][0] + (rows[0][1] - 3 * line - gap - picker) / 2 + 3 * line + gap
-        dx, dy = {'top': (0, target / 2), 'right': (target, picker / 2), 'bottom': (0, picker - target / 2),
-                  'left': (-target, picker / 2)}[edge]
-        return self.tap(middle + dx, top + dy)
+        # The light and Back under the note, which takes what is left.
+        note += max(0, between(before) - between([tile, tile, note, before[-1], target]))
+        left, rows = self._drawer_rows([tile, tile, note, before[-1], target], width, side)
+        index = ('portrait', 'upside_down', 'left_up', 'right_up').index(name)
+        top, height = rows[index // 2]
+        half = (width - 2 * self.mm(2.2)) / 2
+        return self.tap(left + (index % 2 + 0.5) * half, top + height / 2)
 
     def key(self, name, hold=False):
         """A key of the keyboard's bottom row: 'symbols', 'globe', 'space',

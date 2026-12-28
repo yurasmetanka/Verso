@@ -76,10 +76,13 @@ fn the_address_and_the_login_are_typed_over_the_keys() {
     let mut b = Bench::new(&store, PageId::ServerSettings);
     assert_eq!(line(&b, "Address").1, "Not set");
 
-    // An address needs its scheme.
+    // One without a scheme gets https://; another scheme is refused.
+    b.press("address");
+    b.type_and_save("sync.example.lan:3000");
+    assert_eq!(store.settings().progress_sync.address, "https://sync.example.lan:3000");
     b.press("address");
     assert!(!b.frame.can_auto_turn() && !b.frame.allows_top_drawer(), "typed text would be lost");
-    let toast = b.type_and_save("sync.example.lan");
+    let toast = b.type_and_save("ftp://sync.example.lan");
     assert_eq!(toast.as_deref(), Some("Start the address with https:// or http://"));
     assert!(b.frame.top_page().unwrap().typing().is_some(), "kept for fixing");
     b.type_and_save(" http://sync.example.lan:3000 ");
@@ -118,8 +121,7 @@ fn the_address_and_the_login_are_typed_over_the_keys() {
     assert!(b.frame.can_auto_turn() && b.frame.allows_top_drawer());
 }
 
-/// Off grays the rest and keeps it; a server turns it on, with the login kept
-/// from one to the next.
+/// Off grays the rest and keeps it; a server turns it on, with its own login.
 #[test]
 fn the_server_panel_turns_it_off_and_keeps_the_rest() {
     let dir = tempfile::tempdir().unwrap();
@@ -128,7 +130,8 @@ fn the_server_panel_turns_it_off_and_keeps_the_rest() {
     store.update_settings(|s| s.progress_sync = login.clone()).unwrap();
     let mut b = Bench::new(&store, PageId::ServerSettings);
     let used = |b: &Bench| {
-        let ids = b.ids().into_iter().filter(|&id| id != "server");
+        // These two wait for a login too, which each server has of its own.
+        let ids = b.ids().into_iter().filter(|&id| !["server", "test", "sync_now"].contains(&id));
         let on: Vec<_> = ids.map(|id| top_row(b, id).enabled).collect();
         assert!(on.windows(2).all(|w| w[0] == w[1]), "all alike");
         on[0]
@@ -143,7 +146,9 @@ fn the_server_panel_turns_it_off_and_keeps_the_rest() {
     for (i, preset, address) in [(1, Preset::Koreader, false), (4, Preset::Other, true), (0, Preset::BookOrbit, true)] {
         b.choose("preset", i);
         assert_eq!((b.chosen("off"), b.chosen("preset")), (None, Some(i)));
-        assert_eq!(store.settings().progress_sync, Config { on: true, preset, ..login.clone() });
+        let sync = store.settings().progress_sync;
+        let name = if preset == login.preset { login.username.as_str() } else { "" };
+        assert_eq!((sync.on, sync.preset, sync.username.as_str()), (true, preset, name));
         let page = Bench::new(&store, PageId::ServerSettings);
         assert_eq!(page.ids().contains(&"address"), address, "{preset:?}");
         assert!(used(&page), "{preset:?}");

@@ -1066,7 +1066,7 @@ fn overlay_moves_redraw_only_when_pressed_state_changes() {
     check(&mut r, answer, "Install");
 
     let (mut r, _) = test_reader("overlay-move-remove");
-    let mut ask = marks::remove_bookmark(false, false, "Opening image", L10n::default());
+    let mut ask = marks::remove_noted(false, marks::Noted::Bookmark, "Opening image", L10n::default());
     let answer = ask.stand(screen, &theme)[0];
     r.overlay = Overlay::RemoveBookmark(Box::new(ask));
     check(&mut r, answer, "RemoveBookmark");

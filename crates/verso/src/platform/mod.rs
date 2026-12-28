@@ -149,19 +149,6 @@ pub enum Orientation {
     LandscapeFlipped,
 }
 
-/// An edge of the screen as the reader sees it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Edge {
-    Top,
-    Right,
-    Bottom,
-    Left,
-}
-
-impl Edge {
-    pub const ALL: [Self; 4] = [Self::Top, Self::Right, Self::Bottom, Self::Left];
-}
-
 impl Orientation {
     pub const ALL: [Self; 4] = [Self::Portrait, Self::Landscape, Self::PortraitFlipped, Self::LandscapeFlipped];
 
@@ -172,31 +159,6 @@ impl Orientation {
     /// Turned 180° from `Portrait` or `Landscape`.
     pub fn is_flipped(self) -> bool {
         matches!(self, Self::PortraitFlipped | Self::LandscapeFlipped)
-    }
-
-    /// The orientation in which `edge` of this one's canvas, as the reader
-    /// sees it now, becomes the top. From `Portrait`, the left edge gives
-    /// `Landscape` (the device turned clockwise).
-    pub fn with_top(self, edge: Edge) -> Self {
-        // Quarter turns clockwise, for both.
-        let turns = |o| match o {
-            Self::Portrait => 0,
-            Self::Landscape => 1,
-            Self::PortraitFlipped => 2,
-            Self::LandscapeFlipped => 3,
-        };
-        let by = match edge {
-            Edge::Top => 0,
-            Edge::Left => 1,
-            Edge::Bottom => 2,
-            Edge::Right => 3,
-        };
-        match (turns(self) + by) % 4 {
-            0 => Self::Portrait,
-            1 => Self::Landscape,
-            2 => Self::PortraitFlipped,
-            _ => Self::LandscapeFlipped,
-        }
     }
 
     /// The app's screen size for a panel of `width`×`height` (its native,
@@ -872,19 +834,6 @@ mod tests {
         // With a worker's among them, `Background` follows.
         assert_eq!(after_wake(2, Some(turned.clone())), (turned, true));
         assert_eq!(after_wake(2, Some(None)), (None, true));
-    }
-
-    #[test]
-    fn with_top_turns_the_tapped_edge_to_the_top() {
-        use Orientation::*;
-        assert_eq!(Portrait.with_top(Edge::Left), Landscape);
-        assert_eq!(Portrait.with_top(Edge::Right), LandscapeFlipped);
-        assert_eq!(Portrait.with_top(Edge::Bottom), PortraitFlipped);
-        for o in Orientation::ALL {
-            assert_eq!(o.with_top(Edge::Top), o);
-            let four = (0..4).fold(o, |o, _| o.with_top(Edge::Right));
-            assert_eq!(four, o, "four right turns come back");
-        }
     }
 
     #[test]

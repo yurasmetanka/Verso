@@ -419,7 +419,6 @@ drawer-tile-sync = Синхр.
 drawer-auto-brightness = Авто
 drawer-rotation = Завъртане
 orientation-portrait = Портрет
-rotation-tap-top = Докоснете страната, която трябва да е отгоре.
 rotation-auto-rotate = Автозавъртане
 keyboard-search = Търсене
 pager-counter = { $current } от { $total }

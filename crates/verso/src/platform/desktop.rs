@@ -543,7 +543,12 @@ impl Sim {
     /// R: a quarter turn clockwise, so the screen's left edge goes up. With
     /// auto-rotate on, the chip's code for it goes through the dwell.
     fn turn_device(&mut self) {
-        self.held = self.held.with_top(super::Edge::Left);
+        self.held = match self.held {
+            Orientation::Portrait => Orientation::Landscape,
+            Orientation::Landscape => Orientation::PortraitFlipped,
+            Orientation::PortraitFlipped => Orientation::LandscapeFlipped,
+            Orientation::LandscapeFlipped => Orientation::Portrait,
+        };
         log::info!("simulated device turned: held {:?}", self.held);
         if let Some(follower) = &mut self.follower {
             for line in follower.code(motion::code_for(self.held), || Some(UPRIGHT), Instant::now()) {

@@ -2,6 +2,7 @@
 //! and `FakeNet`, which `app/drawer.rs` also uses. The tests are in `tests/`.
 
 use super::*;
+use crate::geom::Point;
 use crate::gfx::Canvas;
 use crate::gfx::{IconRenderer, TextRenderer};
 use crate::platform::Frontlight;

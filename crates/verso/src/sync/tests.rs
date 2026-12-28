@@ -592,6 +592,7 @@ fn config_reads_field_by_field() -> anyhow::Result<()> {
     let read = |json: &str| serde_json::from_str::<Config>(json);
     let full = r#"{"on":true,"check":"manual","send":"automatic","check_on_open":false,"check_on_wake":true,
         "send_every":15,"wifi":"battery_30","preset":"other","address":"http://pc:3000","username":"me","key":"k",
+        "logins":{"koreader":{"address":"","username":"other-me","key":"ok"}},
         "matching":"filename","send_details":{"crosspoint":true,"other":true,"readest":true},"send_highlights":{"crosspoint":true,"other":true,"readest":true},
         "readest":{"username":"readest-me","key":"rk","key_id":"kid"}}"#;
     let config = read(full)?;
@@ -611,7 +612,8 @@ fn config_reads_field_by_field() -> anyhow::Result<()> {
     // offered; anything but an object is the default. The old `mode` is
     // ignored: sync reads as Off.
     let config = read(
-        r#"{"mode":"automatic","check":"sometimes","send":"manual","send_every":7,"preset":"koreader","username":7,"address":"a"}"#,
+        r#"{"mode":"automatic","check":"sometimes","send":"manual","send_every":7,"preset":"koreader","username":7,"address":"a",
+            "logins":{"newer":{"username":"x"},"other":7}}"#,
     )?;
     let want = Config { send: Direction::Manual, preset: Preset::Koreader, address: "a".into(), ..Config::default() };
     assert_eq!(config, want);
@@ -633,6 +635,72 @@ fn config_reads_field_by_field() -> anyhow::Result<()> {
     assert!(!other(|l| l.key = "other".into()));
     assert!(other(|l| l.preset = Preset::Koreader) && other(|l| l.address = "https://a.example".into()));
     assert!(other(|l| l.username = "you".into()) && other(|l| l.matching = Matching::Filename));
+    Ok(())
+}
+
+/// Each server has its own address and login, also after a restart. One left
+/// beside Readest's account goes with its address; without one it goes.
+#[test]
+fn each_server_keeps_its_own_login() -> anyhow::Result<()> {
+    let of = |preset, address: &str, username: &str| Config {
+        preset,
+        address: address.into(),
+        username: username.into(),
+        key: format!("{username} key"),
+        ..Config::default()
+    };
+    let used = |c: &Config| (c.address.clone(), c.username.clone(), c.key.clone());
+    let none = used(&Config::default());
+
+    let mut config = of(Preset::BookOrbit, "https://orbit.example", "me");
+    let first = used(&config);
+    config.use_server(Preset::BookOrbit);
+    assert_eq!((used(&config), config.logins.len()), (first.clone(), 0));
+    config.use_server(Preset::Koreader);
+    assert_eq!((config.preset, used(&config)), (Preset::Koreader, none.clone()));
+    (config.username, config.key) = ("you".into(), "k2".into());
+    let mut config: Config = serde_json::from_str(&serde_json::to_string(&config)?)?;
+    config.use_server(Preset::Readest);
+    assert_eq!(used(&config), none);
+    config.use_server(Preset::BookOrbit);
+    assert_eq!(used(&config), first);
+    config.use_server(Preset::Koreader);
+    assert_eq!(used(&config), (String::new(), "you".into(), "k2".into()));
+
+    // One login for all, from an earlier version, beside Readest.
+    for (address, to, owner) in [
+        ("https://old.example", Preset::BookOrbit, Preset::BookOrbit),
+        ("https://old.example", Preset::Koreader, Preset::Other),
+        ("", Preset::Koreader, Preset::Koreader),
+        // It lacks the address it needs there: it waits for a server it fits.
+        ("", Preset::BookOrbit, Preset::Readest),
+    ] {
+        let mut config = of(Preset::Readest, address, "old");
+        let left = used(&config);
+        config.use_server(to);
+        for server in [Preset::BookOrbit, Preset::Koreader, Preset::CrossPoint, Preset::Other] {
+            config.use_server(server);
+            assert_eq!(used(&config), if owner == server { left.clone() } else { none.clone() }, "{to:?} {server:?}");
+        }
+        config.use_server(Preset::Readest);
+        assert_eq!(used(&config), if owner == Preset::Readest { left } else { none.clone() }, "{to:?}");
+    }
+
+    // Beside a server with its own address, the address was Another's.
+    let mut config = of(Preset::Koreader, "https://old.example", "old");
+    config.use_server(Preset::Other);
+    assert_eq!(used(&config), ("https://old.example".into(), String::new(), String::new()));
+    config.use_server(Preset::Koreader);
+    assert_eq!(used(&config), (String::new(), "old".into(), "old key".into()));
+
+    // Half a login never takes a whole one's place.
+    let mut config = of(Preset::Other, "https://other.example", "me");
+    let whole = used(&config);
+    config.use_server(Preset::Readest);
+    config.address = "https://half.example".into();
+    config.use_server(Preset::Koreader);
+    config.use_server(Preset::Other);
+    assert_eq!(used(&config), whole);
     Ok(())
 }
 

@@ -56,6 +56,11 @@ impl TopDrawer {
             tile.dot = *kind == Tile::Settings && self.update_ready;
         }
         if let Some(rotation) = &mut self.rotation {
+            // While it turns by itself, no side is chosen.
+            let turns_itself = self.auto_rotate.is_some_and(AutoRotate::is_on);
+            for (side, tile) in &mut rotation.sides {
+                tile.on = *side == self.orientation && !turns_itself;
+            }
             for (mode, tile) in &mut rotation.modes {
                 tile.on = self.auto_rotate == Some(*mode);
             }
@@ -80,14 +85,12 @@ impl RotationPanel {
     fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
         self.back.draw(cx);
-        cx.canvas.fill_rounded_rect(self.card, t.sizes.radius_tile as f32, PAPER);
-        let hint = rotation_picker::hint(cx.l10n);
-        let h = cx.text.measure(&hint, t.small, Some(self.hint.w as f32)).1.ceil() as i32;
-        let at = Rect { y: self.hint.bottom() - h, h, ..self.hint };
-        cx.paragraph(&hint, t.small, at, HAlign::Center);
-        self.picker.draw(cx);
+        self.sides.iter().for_each(|(_, tile)| tile.draw(cx));
+        let device = crate::platform::device_name();
+        let note = cx.l10n.fmt("rotation-left-up-note", &[("device", device.into())]);
+        cx.lines(&note, t.text.detail, INK_SOFT, self.note);
         if !self.modes.is_empty() {
-            cx.label(&rotation_picker::auto(cx.l10n), t.text.status, INK, self.modes_label, HAlign::Left);
+            cx.label(&cx.l10n.t("rotation-auto-rotate"), t.text.status, INK, self.modes_label, HAlign::Left);
         }
         self.modes.iter().for_each(|(_, tile)| tile.draw(cx));
     }

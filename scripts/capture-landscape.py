@@ -226,8 +226,8 @@ def main():
         scene(f'{name}-dark', steps(LAND), DARK, book=True)
         scene(f'{name}-basic-167', steps(SMALL_LAND), at=SMALL_LAND, device='basic-167', book=True)
 
-    # Upright, then turned with the arrow of Quick settings.
-    turned = [*TALL.open_drawer(), *TALL.drawer_tile(TILES, 'orientation'), *TALL.drawer_arrow(TILES, 'right'), '--settle']
+    # Upright, then turned in Quick settings.
+    turned = [*TALL.open_drawer(), *TALL.drawer_tile(TILES, 'orientation'), *TALL.drawer_side(TILES, 'right_up'), '--settle']
     next_page = TALL.tap(*sim.library_page_buttons(TALL.size, DPI)[1])
     for name, steps, kind in [
         ('home', [], {}),

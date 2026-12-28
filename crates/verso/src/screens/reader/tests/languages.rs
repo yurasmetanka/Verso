@@ -79,6 +79,10 @@ fn online_lookups_use_the_saved_languages() {
     r.store.save_book("book", &state).unwrap();
     let settings = Settings { translate_language: Some("de".into()), ..r.store.settings() };
     r.store.save_settings(&settings).unwrap();
+    // The reader's own come first among those to translate into.
+    use crate::ui::widgets::KeyboardLayout as Layout;
+    let keyboards = Settings { keyboard_layouts: vec![Layout::Uk, Layout::Sv], ..r.store.settings() };
+    assert_eq!(r.online_languages(&r.store.book(&r.id), &keyboards).own, ["en", "uk", "sv", "fi"]);
     r.store = Store::at(std::env::temp_dir().join(format!("verso-online-languages-{}", std::process::id())));
     assert_eq!(languages(&r), ("fr", Some("de")));
     // The lookup's language list saves it: the book's own comes first.
