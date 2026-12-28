@@ -470,6 +470,21 @@ fn a_book_opens_from_its_panel_unless_it_was_removed() {
     }
 }
 
+/// The author and the state share a line where both fit; else the state has its
+/// own, so a long author never cuts the date.
+#[test]
+fn a_finish_date_is_never_cut_by_the_author() {
+    let mut x = Test::new(&[], &[("kim", "Kim", &["2026-10-24"])]);
+    let mut book = x.s.view().history.book("kim").unwrap().clone();
+    let mut note = |author: &str| {
+        book.authors = author.into();
+        super::panels::book_note(&mut x.text, &x.s.view(), &book, L10n::default(), 512, &x.t)
+    };
+    assert_eq!(note(""), ["Finished 24 Oct"]);
+    assert_eq!(note("Rudyard Kipling"), ["Rudyard Kipling, Finished 24 Oct"]);
+    assert_eq!(note("Robert Louis Stevenson"), ["Robert Louis Stevenson", "Finished 24 Oct"]);
+}
+
 #[test]
 fn more_than_five_books_finished_in_a_year_open_the_finished_ones() {
     let ids: Vec<String> = (0..7).map(|i| format!("b{i}")).collect();

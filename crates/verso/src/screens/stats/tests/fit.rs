@@ -147,6 +147,14 @@ fn panels(lines: &mut Lines, t: &Theme, l10n: L10n) {
     let inside = page::px(t, 580) - 2 * t.sizes.pad_panel;
     lines.add("Stats goal note", &l10n.t("stats-goal-note"), t.text.detail, inside - page::px(t, 16));
     lines.add("Stats no time", &l10n.t("stats-no-time-logged"), t.text.detail, inside - page::px(t, 52));
+    // When a book was finished, this year and in another.
+    for (month, today) in (1..=12).flat_map(|month| [(month, 2026), (month, 2027)]) {
+        let [day, today] =
+            [(2026, month, 28), (today, 12, 31)].map(|(y, m, d)| Day(crate::clock::days_from_civil(y, m, d)));
+        let date = words::short_date(day, today, l10n);
+        let finished = l10n.fmt("stats-finished-on", &[("date", date.into())]);
+        lines.add("Stats finished on", &finished, t.text.detail, inside - page::px(t, 16));
+    }
     let half = (inside - t.sizes.gap) / 2;
     for key in ["stats-goal-kind-time", "stats-goal-kind-pages", "stats-filter-all", "stats-filter-finished"] {
         lines.add("Stats choice", &l10n.t(key), t.text.option, half);

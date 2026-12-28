@@ -61,7 +61,7 @@ const BUTTON_FIRST_MM: f32 = 1.35;
 /// Above a note, below a row or a button.
 const NOTE_TOP_MM: f32 = 1.7;
 const NOTE_BUTTON_MM: f32 = 2.2;
-/// Below a button or a note, before the next row's line.
+/// Below a button or a note, before the line of the next row or heading.
 const BEFORE_ROW_MM: f32 = 3.4;
 /// Between a button and the words beside it.
 const BESIDE_MM: f32 = 3.05;
@@ -465,8 +465,12 @@ impl RowList {
             (_, Some(Some(Form::Button))) => NOTE_BUTTON_MM,
             _ => NOTE_TOP_MM,
         };
-        let row_after = matches!(self.form(Some(i + 1)), Some(Form::Row));
-        (t.mm(above), if row_after { t.mm(BEFORE_ROW_MM) } else { 0 })
+        let line_after = match self.items.get(i + 1) {
+            Some(Item::Heading(_)) => true,
+            Some(Item::Row(row)) => row.form == Form::Row,
+            None => false,
+        };
+        (t.mm(above), if line_after { t.mm(BEFORE_ROW_MM) } else { 0 })
     }
 
     /// The space above and below a fact, by what is around it.
@@ -1020,6 +1024,35 @@ mod tests {
             }
         }
         tops
+    }
+
+    /// What is above a line keeps clear of it: a note's last line too, before a
+    /// row as before a heading.
+    #[test]
+    fn a_note_or_a_button_keeps_its_distance_from_the_line_below() {
+        let (mut text, t) = (TextRenderer::new(), Theme::for_dpi(300));
+        let item = |row: Row| Item::Row(RowItem::new(PageId::Reading, &row));
+        let long = "New sets start with every dictionary off. Turn them on in the order you want them tried.";
+        for row in [Row::text("id", "Short."), Row::text("id", long), Row::button("id", "Connect")].map(item) {
+            for below in [Item::Heading("Dictionary set".into()), item(Row::link("next", "Name"))] {
+                let mut list = RowList::default();
+                list.set(vec![item(Row::link("first", "Wiktionary")), row.clone(), below]);
+                list.place(Rect::new(48, 164, 1140, 1200), Columns::One);
+                list.lay_out(&mut text, &t, &|_, _, _| 0);
+                assert!(list.placed[2].line);
+                let (above, clear) = list.around(1, &t);
+                assert_eq!(clear, t.mm(BEFORE_ROW_MM), "{:?} over {:?}", list.items[1], list.items[2]);
+                let Item::Row(shown) = &list.items[1] else { unreachable!() };
+                let h = match shown.form {
+                    Form::Button => t.mm(BUTTON_MM),
+                    _ => {
+                        text.wrap(&shown.name, t.text.detail.style, 1140, usize::MAX).lines.len() as i32
+                            * t.text.detail.line
+                    }
+                };
+                assert_eq!(list.placed[2].rect.y - (list.placed[1].rect.y + above + h), clear);
+            }
+        }
     }
 
     #[test]
