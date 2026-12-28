@@ -34,6 +34,7 @@ pub mod sleep_line;
 pub mod stats;
 pub mod text_choices;
 pub mod top_drawer;
+pub(crate) mod unheard;
 pub mod untested;
 pub mod update;
 
@@ -200,7 +201,8 @@ pub trait Screen {
     }
 
     /// True for a screen with its own flash cadence (the reader's
-    /// `page_flash`): the app's `screen_flash` count skips it.
+    /// `page_flash`): the app's `screen_flash` count skips opening and
+    /// closing it, but not the lists in it (`take_page_change`).
     fn paces_flashes(&self) -> bool {
         false
     }
@@ -223,6 +225,12 @@ pub trait Screen {
     /// True while a drawing shows the light's levels (`DrawCx::light`), so a
     /// level the Kindle's auto brightness picks redraws.
     fn shows_light(&self) -> bool {
+        false
+    }
+
+    /// True while a finger slides the light (`Action::SlideLight`), also while
+    /// it rests: a level the Kindle's auto brightness picks waits for the lift.
+    fn sliding_light(&self) -> bool {
         false
     }
 
@@ -254,9 +262,21 @@ pub trait Screen {
         false
     }
 
+    /// The reading statistics were reset by a page that has closed: reads again
+    /// what it shows of them. The screens below do so when they are back on top
+    /// (`on_return`).
+    fn stats_were_reset(&mut self, _cx: &mut EventCx) {}
+
+    /// Settings, for a quick settings tile that opens them (`at`; None: just
+    /// Settings): goes there itself. False on every other screen, and where it
+    /// can't; the app then opens them on top.
+    fn go_to_settings(&mut self, _at: Option<&settings::SettingsScreen>, _cx: &mut EventCx) -> bool {
+        false
+    }
+
     /// The Top Drawer opened over this screen: close what it replaces (the
     /// Reader Menu).
-    fn top_drawer_opened(&mut self) {}
+    fn top_drawer_opened(&mut self, _cx: &mut EventCx) {}
 
     /// The screen pushed over this one closed; this one is on top again.
     fn on_return(&mut self, _cx: &mut EventCx) {}

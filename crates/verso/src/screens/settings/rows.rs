@@ -61,7 +61,7 @@ const BUTTON_FIRST_MM: f32 = 1.35;
 /// Above a note, below a row or a button.
 const NOTE_TOP_MM: f32 = 1.7;
 const NOTE_BUTTON_MM: f32 = 2.2;
-/// Below a button or a note, before the next row's line.
+/// Below a button or a note, before the line of the next row or heading.
 const BEFORE_ROW_MM: f32 = 3.4;
 /// Between a button and the words beside it.
 const BESIDE_MM: f32 = 3.05;
@@ -195,6 +195,25 @@ pub(super) fn items(page: PageId, sections: &[Section]) -> Vec<Item> {
     sections.iter().flat_map(|s| heading(s).into_iter().chain(rows(s))).collect()
 }
 
+/// A row, by what doesn't change when the list is laid out again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TopRow {
+    page: PageId,
+    id: Option<RowId>,
+    opens: Option<PageId>,
+}
+
+impl TopRow {
+    fn of(item: &Item) -> Option<Self> {
+        let Item::Row(row) = item else { return None };
+        Some(Self { page: row.page, id: row.id, opens: row.opens })
+    }
+
+    pub(super) fn is(&self, row: &RowItem) -> bool {
+        (self.page, self.id, self.opens) == (row.page, row.id, row.opens)
+    }
+}
+
 /// What a touch on the list comes to.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum ListEvent {
@@ -237,6 +256,8 @@ struct Placed {
     item: usize,
     page: usize,
     rect: Rect,
+    /// Where it takes touches: all of it, or only a gray button.
+    touch: Rect,
     /// A line above it.
     line: bool,
 }
@@ -315,6 +336,14 @@ impl RowList {
             self.page = at.page;
         }
         at.is_some()
+    }
+
+    /// The row on top of the page that shows, to find it again in another
+    /// layout. None where there is no telling it from the others.
+    pub(super) fn top_row(&self) -> Option<TopRow> {
+        let rows = || self.items.iter().filter_map(TopRow::of);
+        let shown = self.shown().filter_map(|at| TopRow::of(&self.items[at.item]));
+        shown.into_iter().find(|top| rows().filter(|row| row == top).count() == 1)
     }
 
     /// Works out the columns for these items, and the items' heights there.
@@ -403,7 +432,14 @@ impl RowList {
             let lined =
                 !matches!(&self.items[i], Item::Row(row) if matches!(row.form, Form::Note | Form::Custom | Form::Fact));
             let rect = Rect { y, h, ..self.columns[column] };
-            self.placed.push(Placed { item: i, page, rect, line: lined && y > self.area.y && !joined });
+            let touch = match &self.items[i] {
+                Item::Row(row) if row.form == Form::Button => {
+                    let above = self.around(i, t).0;
+                    Rect { y: rect.y + above, w: button_w(row, rect.w, text, t), h: t.mm(BUTTON_MM), ..rect }
+                }
+                _ => rect,
+            };
+            self.placed.push(Placed { item: i, page, rect, touch, line: lined && y > self.area.y && !joined });
             y += h;
         }
         self.pages = page + 1;
@@ -429,8 +465,12 @@ impl RowList {
             (_, Some(Some(Form::Button))) => NOTE_BUTTON_MM,
             _ => NOTE_TOP_MM,
         };
-        let row_after = matches!(self.form(Some(i + 1)), Some(Form::Row));
-        (t.mm(above), if row_after { t.mm(BEFORE_ROW_MM) } else { 0 })
+        let line_after = match self.items.get(i + 1) {
+            Some(Item::Heading(_)) => true,
+            Some(Item::Row(row)) => row.form == Form::Row,
+            None => false,
+        };
+        (t.mm(above), if line_after { t.mm(BEFORE_ROW_MM) } else { 0 })
     }
 
     /// The space above and below a fact, by what is around it.
@@ -520,7 +560,7 @@ impl RowList {
         if let Gesture::Down(p) = g {
             self.drag = None;
             let live = |at: &&Placed| matches!(&self.items[at.item], Item::Row(row) if row.enabled);
-            let held = self.shown().filter(live).find(|at| self.touch_rect(at, t).contains(*p)).copied();
+            let held = self.shown().filter(live).find(|at| at.touch.contains(*p)).copied();
             self.held = held.map(|at| at.item);
             let row = held.and_then(|at| match &self.items[at.item] {
                 Item::Row(row) => Some((at, row)),
@@ -549,23 +589,12 @@ impl RowList {
             return None;
         }
         let row = row.clone();
-        let tapped = self.press.on_gesture(g, self.touch_rect(&at, t));
+        let tapped = self.press.on_gesture(g, at.touch);
         if !matches!(tapped, Some(PressEvent::Tap | PressEvent::LongPressEnd)) || !row.enabled {
             return None;
         }
         let switched = row.switch.is_some() && (!row.split || self.on_switch);
         Some(if switched { ListEvent::Switch(row) } else { ListEvent::Tap(row) })
-    }
-
-    /// Where a row takes touches: all of it, or a button's own place.
-    fn touch_rect(&self, at: &Placed, t: &Theme) -> Rect {
-        match self.form(Some(at.item)) {
-            Some(Form::Button) => {
-                let above = self.around(at.item, t).0;
-                Rect { y: at.rect.y + above, h: t.mm(BUTTON_MM), ..at.rect }
-            }
-            _ => at.rect,
-        }
     }
 
     /// The parts the page draws itself, that show now.
@@ -597,8 +626,7 @@ impl RowList {
                         draw_row(cx, row, at.rect, self.two_columns(), held || dragged);
                     }
                     Form::Button => {
-                        let rect = self.touch_rect(at, t);
-                        draw_button(cx, row, rect, self.down() == Some(at.item));
+                        draw_button(cx, row, at.touch, at.rect.w, self.down() == Some(at.item));
                     }
                     Form::Note => {
                         let rect = Rect { y: at.rect.y + self.around(at.item, t).0, ..at.rect };
@@ -632,10 +660,10 @@ impl RowList {
         cx.hint(line, RefreshMode::Fast);
     }
 
-    /// Where the row is, for tests.
+    /// Where the row takes touches, for tests.
     #[cfg(test)]
     pub(super) fn rect_of(&self, found: impl Fn(&RowItem) -> bool) -> Option<Rect> {
-        self.shown().find(|at| matches!(&self.items[at.item], Item::Row(row) if found(row))).map(|at| at.rect)
+        self.shown().find(|at| matches!(&self.items[at.item], Item::Row(row) if found(row))).map(|at| at.touch)
     }
 
     /// Where the rows on this page are.
@@ -878,26 +906,27 @@ fn draw_progress(cx: &mut DrawCx, value: &str, percent: u8, area: Rect, inverted
     cx.fill(Rect { w: line.w * i32::from(percent.min(100)) / 100, ..line }, if inverted { PAPER } else { INK_FILL });
 }
 
-/// A gray button at the left of `area`, as wide as its words.
-fn draw_button(cx: &mut DrawCx, row: &RowItem, area: Rect, pressed: bool) {
+/// How wide a gray button is in a row of width `w`: as its words need.
+fn button_w(row: &RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> i32 {
+    (text.width(&row.name, t.text.tile_wide.style).ceil() as i32 + 2 * t.mm(BUTTON_PAD_MM)).min(w)
+}
+
+/// A gray button at the left of a row of width `w`, and what it has beside it.
+fn draw_button(cx: &mut DrawCx, row: &RowItem, rect: Rect, w: i32, pressed: bool) {
     let t = cx.theme;
-    let style = t.text.tile_wide;
-    let words = cx.text.width(&row.name, style.style).ceil() as i32;
-    let rect = Rect { w: (words + 2 * t.mm(BUTTON_PAD_MM)).min(area.w), ..area };
     draw_gray_button(cx, &row.name, rect, pressed, !row.gray);
-    let (lines, x) = beside(row, area.w, cx.text, t);
+    let (lines, x) = beside(row, w, cx.text, t);
     let style = t.text.author;
     let mut y = rect.y + ((rect.h - lines.len() as i32 * style.line) / 2).max(0);
     for line in &lines {
-        cx.label(&line.text, style, INK_SOFT, Rect::new(area.x + x, y, area.w - x, style.line), line.align());
+        cx.label(&line.text, style, INK_SOFT, Rect::new(rect.x + x, y, w - x, style.line), line.align());
         y += style.line;
     }
 }
 
 /// What a gray button has beside it, and how far from its left that starts.
 fn beside(row: &RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> (Vec<WrappedLine>, i32) {
-    let button = text.width(&row.name, t.text.tile_wide.style).ceil() as i32 + 2 * t.mm(BUTTON_PAD_MM);
-    let x = button.min(w) + t.mm(BESIDE_MM);
+    let x = button_w(row, w, text, t) + t.mm(BESIDE_MM);
     let lines = match row.sub.as_deref() {
         Some(sub) => text.wrap(sub, t.text.author.style, (w - x).max(1), usize::MAX).lines,
         None => Vec::new(),
@@ -995,6 +1024,35 @@ mod tests {
             }
         }
         tops
+    }
+
+    /// What is above a line keeps clear of it: a note's last line too, before a
+    /// row as before a heading.
+    #[test]
+    fn a_note_or_a_button_keeps_its_distance_from_the_line_below() {
+        let (mut text, t) = (TextRenderer::new(), Theme::for_dpi(300));
+        let item = |row: Row| Item::Row(RowItem::new(PageId::Reading, &row));
+        let long = "New sets start with every dictionary off. Turn them on in the order you want them tried.";
+        for row in [Row::text("id", "Short."), Row::text("id", long), Row::button("id", "Connect")].map(item) {
+            for below in [Item::Heading("Dictionary set".into()), item(Row::link("next", "Name"))] {
+                let mut list = RowList::default();
+                list.set(vec![item(Row::link("first", "Wiktionary")), row.clone(), below]);
+                list.place(Rect::new(48, 164, 1140, 1200), Columns::One);
+                list.lay_out(&mut text, &t, &|_, _, _| 0);
+                assert!(list.placed[2].line);
+                let (above, clear) = list.around(1, &t);
+                assert_eq!(clear, t.mm(BEFORE_ROW_MM), "{:?} over {:?}", list.items[1], list.items[2]);
+                let Item::Row(shown) = &list.items[1] else { unreachable!() };
+                let h = match shown.form {
+                    Form::Button => t.mm(BUTTON_MM),
+                    _ => {
+                        text.wrap(&shown.name, t.text.detail.style, 1140, usize::MAX).lines.len() as i32
+                            * t.text.detail.line
+                    }
+                };
+                assert_eq!(list.placed[2].rect.y - (list.placed[1].rect.y + above + h), clear);
+            }
+        }
     }
 
     #[test]

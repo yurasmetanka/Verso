@@ -1001,6 +1001,7 @@ general-ask-exit = Ask before exit
 hand-left = Left
 hand-right = Right
 hand-note = Panels open on this side, and the tap areas follow.
+hand-note-panels = Panels open on this side.
 advanced-kindle-store = Stop the Kindle Store
 advanced-kindle-store-line = Frees 10 MB of memory, from the next start of Verso
 advanced-developer = Developer
@@ -2317,6 +2318,8 @@ stats-year-finished =
 stats-since = since { $month }
 # The years before the ones listed.
 stats-before-year = Before { $year }
+# Read while the clock was ahead, in more than one later year.
+stats-after-year = After { $year }
 stats-when-title = When you read
 stats-part-morning = Morning
 stats-part-afternoon = Afternoon

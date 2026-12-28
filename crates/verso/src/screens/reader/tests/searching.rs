@@ -559,6 +559,13 @@ fn more_results_leave_the_ones_on_the_page_where_they_are() {
         assert_eq!(shown(&r), first, "{count} results");
     }
     assert!(view(&r).shell().header.pages > pages);
+    assert!(!r.take_page_change(), "results that arrive turn nothing");
+    for key in [KeyAction::PageNext, KeyAction::PagePrev] {
+        test_cx(&theme, |cx| {
+            r.on_key(key, cx);
+        });
+        assert!(r.take_page_change() && !r.take_page_change(), "a page of results counts, once");
+    }
     test_cx(&theme, |cx| {
         r.open_hit(300, true, cx);
         r.open_search(None, cx);
@@ -636,4 +643,75 @@ fn each_book_shows_its_own_searches() {
     assert_eq!(r.store.typed().searches(SearchedIn::Library), ["library words"]);
     assert_eq!(r.store.typed().searches(SearchedIn::Book("another")), ["other words"]);
     remove_store("search-before");
+}
+
+/// Contents and Notes come back as they were left only from one page of the
+/// book's bar to the next. After reading on they open afresh, by way of Search
+/// as from the menu.
+#[test]
+fn contents_and_notes_open_afresh_by_way_of_search_after_reading() {
+    let theme = Theme::for_dpi(150);
+    let (mut r, _commands) = searching("search-lists", 3);
+    r.show_long_contents(&theme);
+    r.annotations.ready = true;
+    for i in 0..60 {
+        r.annotations.collection.add(crate::annotations::Annotation {
+            version: 1,
+            kind: crate::annotations::Kind::Highlight,
+            style: Default::default(),
+            color: Default::default(),
+            id: format!("h{i}"),
+            book: "book".into(),
+            fingerprint: String::new(),
+            range: crate::document::TextRange { start: Position::default(), end: Position::default() },
+            quotation: "words".into(),
+            created: String::new(),
+            chapter: String::new(),
+            note: None,
+            provenance: None,
+        });
+    }
+    let list_page = |r: &mut Reader| {
+        draw_reader(r, &theme);
+        match &r.overlay {
+            Overlay::Contents(contents) => contents.shell().header.page,
+            Overlay::Highlights(view) => view.shell().header.page,
+            _ => panic!("a list is open"),
+        }
+    };
+    for list in [Place::Contents, Place::Notes] {
+        r.overlay = Overlay::None;
+        test_cx(&theme, |cx| r.open_search(None, cx));
+        test_cx(&theme, |cx| r.go_to_place(list, cx));
+        let fresh = list_page(&mut r);
+        test_cx(&theme, |cx| assert!(matches!(r.on_key(KeyAction::PageNext, cx), Action::None)));
+        assert_eq!(list_page(&mut r), fresh + 1, "{list:?}");
+        test_cx(&theme, |cx| r.go_to_place(Place::Search, cx));
+        test_cx(&theme, |cx| r.go_to_place(list, cx));
+        assert_eq!(list_page(&mut r), fresh + 1, "{list:?}: as it was left");
+
+        // To the page, and then Search from the menu, or a result and the
+        // list of results from the bar.
+        type Way = fn(&mut Reader, &mut EventCx);
+        let ways: [Way; 2] = [
+            |r, cx| {
+                r.go_to_place(Place::Page, cx);
+                r.open_search(None, cx);
+            },
+            |r, cx| {
+                r.go_to_place(Place::Search, cx);
+                r.open_hit(1, true, cx);
+                r.on_bar(BarEvent::Results, cx);
+            },
+        ];
+        for way in ways {
+            test_cx(&theme, |cx| way(&mut r, cx));
+            // The result is on another page.
+            place(&mut r, 94);
+            test_cx(&theme, |cx| r.go_to_place(list, cx));
+            assert_eq!(list_page(&mut r), fresh, "{list:?}: afresh");
+            test_cx(&theme, |cx| assert!(matches!(r.on_key(KeyAction::PageNext, cx), Action::None)));
+        }
+    }
+    remove_store("search-lists");
 }

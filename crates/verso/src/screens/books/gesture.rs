@@ -34,7 +34,7 @@ impl Books {
         }
         self.flush_navigation();
         let (t, screen, store, waker) = (cx.theme, self.screen, self.store.clone(), self.worker.waker());
-        let mut catalogs = store.catalogs();
+        let mut catalogs = store.openable_catalogs();
         Action::Push(match (catalogs.pop(), catalogs.is_empty()) {
             (Some(only), true) => Box::new(Catalog::new(t, screen, store, waker, only)),
             _ => Box::new(Catalogs::new(t, screen, store, waker)),

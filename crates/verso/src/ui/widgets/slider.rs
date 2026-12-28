@@ -91,6 +91,28 @@ impl Slider {
         self.drag.is_some()
     }
 
+    /// Takes a new value and range from outside. A knob under a finger stays
+    /// there: it is at the new range's value for that place, and at `value` if
+    /// the drag comes to nothing.
+    pub fn follow(&mut self, value: f32, max: f32) {
+        let at = self.frac();
+        self.max = max;
+        self.value = match &mut self.drag {
+            Some(drag) => {
+                drag.before = value;
+                self.value_of(at)
+            }
+            None => value,
+        };
+    }
+
+    /// Ends a drag with nothing chosen.
+    pub fn let_go(&mut self) {
+        if let Some(drag) = self.drag.take() {
+            self.value = drag.before;
+        }
+    }
+
     /// What shows: the value and whether the track is in its dragged form.
     pub fn visual_state(&self) -> (u32, bool) {
         (self.value.to_bits(), self.is_dragging())
@@ -104,7 +126,11 @@ impl Slider {
     fn value_at(&self, x: i32) -> f32 {
         let (x0, x1) = self.track();
         let frac = ((x - x0) as f32 / (x1 - x0).max(1) as f32).clamp(0.0, 1.0);
-        let frac = if self.rtl { 1.0 - frac } else { frac };
+        self.value_of(if self.rtl { 1.0 - frac } else { frac })
+    }
+
+    /// The value `frac` of the way through the range.
+    fn value_of(&self, frac: f32) -> f32 {
         let raw = self.min + frac * (self.max - self.min);
         if self.step > 0.0 {
             (self.min + ((raw - self.min) / self.step).round() * self.step).clamp(self.min, self.max)
@@ -207,6 +233,23 @@ mod tests {
         // Knob radius 26 px: the track runs from x = 126 to 1074 (948 px).
         s.place(Rect::new(100, 100, 1000, 60), &theme);
         s
+    }
+
+    #[test]
+    fn a_new_value_and_range_leave_a_held_knob_where_it_is() {
+        let mut s = slider();
+        s.follow(6.0, 24.0);
+        assert_eq!(s.value, 6.0);
+        let p = Point::new(600, 130); // exactly halfway
+        s.on_gesture(&Gesture::Down(p));
+        s.follow(10.0, 48.0);
+        assert_eq!((s.value, s.max), (24.0, 48.0));
+        assert_eq!(s.on_gesture(&Gesture::Tap(p)), Some(SliderEvent::Released(24.0)));
+        // Let go of with nothing chosen, it is at the new value.
+        s.on_gesture(&Gesture::Down(p));
+        s.follow(5.0, 24.0);
+        s.let_go();
+        assert_eq!((s.value, s.is_dragging()), (5.0, false));
     }
 
     #[test]

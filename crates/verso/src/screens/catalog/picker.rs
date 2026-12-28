@@ -57,7 +57,7 @@ impl Catalogs {
     }
 
     fn reload(&mut self, t: &Theme) {
-        self.catalogs = self.store.catalogs();
+        self.catalogs = self.store.openable_catalogs();
         let row = |catalog: &SavedCatalog| Row {
             name: name_of(catalog),
             line: shown_host(&catalog.url).filter(|_| !catalog.name.trim().is_empty()).unwrap_or_default(),
@@ -113,6 +113,10 @@ impl Screen for Catalogs {
         true
     }
 
+    fn take_page_change(&mut self) -> bool {
+        self.frame.head.take_turned()
+    }
+
     fn allows_top_drawer(&self) -> bool {
         true
     }
@@ -146,6 +150,12 @@ impl Screen for Catalogs {
             cx.redraw();
         }
         Action::None
+    }
+
+    /// Today's reading is in the bottom bar.
+    fn stats_were_reset(&mut self, cx: &mut EventCx) {
+        self.frame.reload();
+        cx.redraw();
     }
 
     /// Back from a catalog, or from Settings with one more or less.

@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use verso_update::Version;
-use verso_update::check::Offer;
+use verso_update::check::{Module, ModuleState, Offer};
 use verso_update::launcher::{EXIT_GO_BACK, EXIT_INSTALL};
 
 #[cfg(test)]
@@ -13,10 +13,10 @@ use crate::geom::Rect;
 use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::platform::Waker;
-use crate::screens::format;
 use crate::screens::progress::ProgressPanel;
 use crate::screens::question::{Question, Reply, Stage, Title, WIDTHS_MM};
 use crate::screens::{Action, EventCx, Screen};
+use crate::screens::{downloads, format};
 use crate::ui::gesture::Gesture;
 #[cfg(test)]
 use crate::ui::theme::Theme;
@@ -297,7 +297,9 @@ impl UpdateScreen {
 
 /// The panel of `job`, with room for all it says.
 fn progress_panel(job: &Job, updates: &Updates, l10n: L10n) -> ProgressPanel {
-    let named = |key, id: &str| Title::named(key, module_name(updates, id));
+    // The name isn't cut: the panel is wider for it, or has two lines.
+    let modules = updates.modules();
+    let named = |key, id: &str| Title::plain(l10n.fmt(key, &[("name", module_name(&modules, id).into())]));
     let title = match job {
         Job::Update(_) | Job::UpdateFromFiles(_) => {
             let version = job.update_version().map(ToString::to_string).unwrap_or_default();
@@ -320,11 +322,9 @@ fn progress_panel(job: &Job, updates: &Updates, l10n: L10n) -> ProgressPanel {
     ProgressPanel::new(title, "", lines.collect()).stoppable(l10n)
 }
 
-/// A module's description from the list Downloads shows, else its id.
-fn module_name(updates: &Updates, id: &str) -> String {
-    let modules = updates.modules();
-    let module = modules.iter().find(|(m, _)| m.id == id);
-    module.map(|(m, _)| m.description.as_str()).filter(|d| !d.is_empty()).unwrap_or(id).to_owned()
+/// Module `id`'s name as its row in Downloads has it, else its id.
+fn module_name<'a>(modules: &'a [(Module, ModuleState)], id: &'a str) -> &'a str {
+    modules.iter().find(|(m, _)| m.id == id).map_or(id, |(m, _)| downloads::module_name(m))
 }
 
 /// "5 of 8.4 MB. Then it restarts."
@@ -549,7 +549,9 @@ pub(super) fn fit_samples(
         test_keeper(),
     ));
     let version: Version = "10.12.3".parse().unwrap();
-    for job in [Job::Update(version.clone()), Job::InstallModule("fonts".into()), Job::RemoveModule("fonts".into())] {
+    // As long as the names of the parts get.
+    let part = || "Russian word forms".to_owned();
+    for job in [Job::Update(version.clone()), Job::InstallModule(part()), Job::RemoveModule(part())] {
         let panel = progress_panel(&job, &updates, l10n);
         samples.extend(panel.fit_parts("UpdateScreen", t, screen, text, l10n));
     }
@@ -590,6 +592,14 @@ pub(super) fn fit_samples(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The name its row has, not the description.
+    #[test]
+    fn a_part_is_called_what_its_row_is() {
+        let modules = [(downloads::sample_module_file().0, ModuleState::Available)];
+        assert_eq!(module_name(&modules, "fonts-serif"), "Serif fonts");
+        assert_eq!(module_name(&modules, "gone"), "gone");
+    }
 
     #[test]
     fn release_dates_read_as_words() {

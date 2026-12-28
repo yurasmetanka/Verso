@@ -38,7 +38,7 @@ use crate::ui::widgets::{BottomBar, NavButton, PageHeader, StatusBar};
 use super::finder::{Finder, FinderEvent};
 use super::model::{Fill, Next, Page, RowEvent, RowId};
 use super::panel::{PanelEvent, PanelView};
-use super::rows::{Columns, ListEvent, RowItem, RowList, items};
+use super::rows::{Columns, ListEvent, RowItem, RowList, TopRow, items};
 use super::search::Search;
 use super::typing::{Typing, TypingEvent};
 use super::{Env, PageId, SettingsScreen, Shape};
@@ -66,6 +66,8 @@ pub(super) enum Reveal {
     /// The one that opens this page.
     Opens(PageId),
     Row(RowId),
+    /// The one that was on top before the screen turned.
+    Top(TopRow),
 }
 
 /// Where the reader is going.
@@ -113,26 +115,52 @@ pub(super) struct SettingsFrame {
     stale: bool,
     /// The list goes to this row once it is laid out.
     reveal: Option<Reveal>,
+    /// The row that was on top before the screen turned, and the part of the
+    /// list it is on now. As long as that part shows, the next turn starts from
+    /// this row too, so that turning there and back ends where it began.
+    kept_top: Option<(usize, TopRow)>,
     /// Another page shows, or another part of a list, since the app last
     /// asked (`Screen::take_page_change`).
     page_changed: bool,
 }
 
 impl SettingsFrame {
-    /// Settings with `at` showing: a page, or a panel over the page its row
-    /// is on. None for a page that isn't in the frame.
+    /// Settings with `at` showing: a page, a panel over the page its row is
+    /// on, or Search. None for a page that isn't in the frame.
     pub(super) fn new(t: &Theme, screen: Rect, env: Env, at: &SettingsScreen) -> Option<Self> {
+        match at {
+            SettingsScreen::Alone(at) => return Some(Self::new(t, screen, env, at)?.alone()),
+            SettingsScreen::From { at, row } => {
+                let mut this = Self::new(t, screen, env, at)?;
+                this.reveal = this.reveal.or(Some(Reveal::Top(*row)));
+                return Some(this);
+            }
+            SettingsScreen::Search { query, tab, panel } => {
+                return Some(Self::searching(t, screen, env, *tab, query, *panel));
+            }
+            _ => {}
+        }
         let page = at.frame_page(t, screen, &env, true)?;
         if !at.is_panel() {
             return Some(Self::with_view(t, screen, env, page.id().tab(), View::Page(page)));
         }
         let under = page.up().unwrap_or(SettingsScreen::Page(PageId::Reading));
-        let mut below = under.frame_page(t, screen, &env, true)?;
-        let page = below.panel_at(at).unwrap_or(page);
+        let below = under.frame_page(t, screen, &env, true)?;
         let mut this = Self::with_view(t, screen, env, below.id().tab(), View::Page(below));
-        this.panel = Some(PanelView::new(page));
-        this.reveal = at.row();
+        this.put_panel(at, page);
         Some(this)
+    }
+
+    /// Puts panel `at` over the page its row is on: the one that page shares
+    /// its state with, or else `page`.
+    fn put_panel(&mut self, at: &SettingsScreen, page: Box<dyn Page>) {
+        let shared = match &mut self.view {
+            View::Page(below) => below.panel_at(at),
+            View::Search(_) => None,
+        };
+        self.panel = Some(PanelView::new(shared.unwrap_or(page)));
+        self.reveal = at.row();
+        self.stale = true;
     }
 
     /// Opened from outside Settings: Back on a page behind a row returns there.
@@ -190,6 +218,7 @@ impl SettingsFrame {
             key: None,
             stale: true,
             reveal: None,
+            kept_top: None,
             page_changed: false,
         };
         this.remember_tab();
@@ -384,8 +413,12 @@ impl SettingsFrame {
         let revealed = match self.reveal {
             Some(Reveal::Opens(id)) => self.list.reveal(|row| row.opens == Some(id)),
             Some(Reveal::Row(id)) => self.list.reveal(|row| row.id == Some(id)),
+            Some(Reveal::Top(top)) => self.list.reveal(|row| top.is(row)),
             None => true,
         };
+        if let Some(Reveal::Top(top)) = self.reveal.filter(|_| revealed) {
+            self.kept_top = Some((self.list.page, top));
+        }
         // A list that is still being read can have it yet.
         if revealed || !matches!(&self.view, View::Page(page) if page.busy()) {
             self.reveal = None;
@@ -416,7 +449,12 @@ impl SettingsFrame {
     /// Goes to page `at` of the frame, with its rows from the top and nothing
     /// under it.
     fn show(&mut self, at: &SettingsScreen, cx: &mut EventCx) {
-        let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) else { return };
+        if let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) {
+            self.show_page(page, cx);
+        }
+    }
+
+    fn show_page(&mut self, page: Box<dyn Page>, cx: &mut EventCx) {
         self.leave_page(cx);
         self.alone = false;
         self.under.drain(..).rev().for_each(|(mut page, _)| leave(&mut page, cx));
@@ -424,6 +462,48 @@ impl SettingsFrame {
         self.view = View::Page(page);
         self.remember_tab();
         self.start_over(cx.theme);
+    }
+
+    /// Goes to `at` for something above Settings (a quick settings tile), or to
+    /// the page of the white tab: as its row or its tab would. Back on a page
+    /// behind a row still leaves Settings if it did so before. False where
+    /// there are no other settings to go to.
+    ///
+    /// It asks no page whether it holds the reader (`Page::holds`): none that
+    /// does lets quick settings open.
+    fn go_from_outside(&mut self, at: Option<&SettingsScreen>, cx: &mut EventCx) -> bool {
+        if self.only_back {
+            return false;
+        }
+        let tab = SettingsScreen::Page(self.tab);
+        let at = at.unwrap_or(&tab);
+        let shown = |view: &View| match view {
+            View::Page(page) => Some(page.relayout_screen()),
+            View::Search(_) => None,
+        };
+        cx.redraw();
+        if self.panel.as_ref().is_some_and(|panel| panel.page.relayout_screen() == *at) {
+            return true;
+        }
+        if shown(&self.view).as_ref() == Some(at) {
+            self.close_panel(cx);
+            return true;
+        }
+        let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) else { return false };
+        (self.goal, self.waiting) = (None, None);
+        let alone = self.alone && !self.at_tab();
+        if at.is_panel() {
+            let under = page.up().unwrap_or(SettingsScreen::Page(PageId::Reading));
+            self.close_panel(cx);
+            if shown(&self.view).as_ref() != Some(&under) {
+                self.show(&under, cx);
+            }
+            self.put_panel(at, page);
+        } else {
+            self.show_page(page, cx);
+        }
+        self.alone = alone && !self.at_tab();
+        true
     }
 
     /// Goes one step deeper, to `page`; the one shown stays under it.
@@ -448,6 +528,7 @@ impl SettingsFrame {
     fn start_over(&mut self, t: &Theme) {
         self.page_changed = true;
         self.list = RowList::default();
+        self.kept_top = None;
         self.header.page = 0;
         self.find = Press::default();
         self.place(t);
@@ -717,7 +798,21 @@ impl SettingsFrame {
     /// old ones at once, so that a touch before the next draw reaches neither.
     fn new_results(&mut self, t: &Theme) {
         self.list.page = 0;
+        self.kept_top = None;
         self.sync_rows(t);
+    }
+
+    /// The row the list shows first, for the turned screen; None for a list
+    /// from its first row.
+    fn top_row(&self) -> Option<TopRow> {
+        match (self.reveal, self.kept_top) {
+            _ if self.fills().is_some() => None,
+            // It wasn't drawn since the last turn.
+            (Some(Reveal::Top(top)), _) => Some(top),
+            (_, Some((page, top))) if page == self.list.page => Some(top),
+            _ if self.list.page > 0 => self.list.top_row(),
+            _ => None,
+        }
     }
 
     fn turn(&mut self, page: Option<usize>, cx: &mut EventCx) {
@@ -1050,17 +1145,24 @@ impl Screen for SettingsFrame {
         if self.only_back {
             return;
         }
-        let panel = self.panel.as_ref().map(|panel| panel.page.id());
-        state.settings.push(match &self.view {
-            View::Page(page) => {
-                let at = self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen();
-                let returns = self.alone && self.under.is_empty();
-                if returns { SettingsScreen::Alone(Box::new(at)) } else { at }
-            }
-            View::Search(search) => {
-                SettingsScreen::Search { query: search.finder.value().to_owned(), tab: self.tab, panel }
-            }
-        });
+        let at = match &self.view {
+            View::Page(page) => self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen(),
+            View::Search(search) => SettingsScreen::Search {
+                query: search.finder.value().to_owned(),
+                tab: self.tab,
+                panel: self.panel.as_ref().map(|panel| panel.page.id()),
+            },
+        };
+        let at = match self.top_row() {
+            Some(row) => SettingsScreen::From { at: Box::new(at), row },
+            None => at,
+        };
+        let returns = self.alone && self.under.is_empty() && matches!(self.view, View::Page(_));
+        state.settings.push(if returns { SettingsScreen::Alone(Box::new(at)) } else { at });
+    }
+
+    fn go_to_settings(&mut self, at: Option<&SettingsScreen>, cx: &mut EventCx) -> bool {
+        self.go_from_outside(at, cx)
     }
 
     fn take_page_change(&mut self) -> bool {

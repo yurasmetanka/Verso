@@ -60,6 +60,20 @@ pub struct Catalog {
     pub preset: String,
 }
 
+impl Catalog {
+    /// Whether there is anything after its `http://`: without that it can't be
+    /// opened, and only Settings lists it.
+    pub fn has_address(&self) -> bool {
+        let url = self.url.trim();
+        !url.split_once("://").map_or(url, |(_, rest)| rest).is_empty()
+    }
+
+    /// Nothing but its kind was ever chosen.
+    pub fn is_blank(&self) -> bool {
+        !self.has_address() && self.name.trim().is_empty() && self.username.is_empty() && self.password.is_empty()
+    }
+}
+
 impl fmt::Debug for Catalog {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Catalog")
@@ -105,13 +119,19 @@ impl Store {
             Vec::new()
         })
     }
-    /// Whether any catalogue exists, from the cached list: the Catalogs icon
-    /// in Books' top bar follows this (Phase 8).
+    /// The catalogues that can be opened, which Library offers.
+    pub fn openable_catalogs(&self) -> Vec<Catalog> {
+        let mut catalogs = self.catalogs();
+        catalogs.retain(Catalog::has_address);
+        catalogs
+    }
+    /// Whether there are any `openable_catalogs`, from the cached list: the
+    /// ways to get books follow this.
     pub fn has_catalogs(&self) -> bool {
         if let Some(cached) = self.catalogs_cache.lock_unpoisoned().as_ref() {
-            return !cached.is_empty();
+            return cached.iter().any(Catalog::has_address);
         }
-        !self.catalogs().is_empty()
+        self.catalogs().iter().any(Catalog::has_address)
     }
     /// Changes whenever catalogues were saved through this store and its
     /// clones; compare to notice edits, like `settings_saves`.
@@ -280,6 +300,13 @@ mod tests {
         assert_eq!(store.update_catalogs(|catalogs| catalogs.push(home.clone()))?, (0, 1));
         assert!(store.has_catalogs());
         assert!(store.catalogs() == [home.clone()]);
+        // One without an address yet can't be opened.
+        for url in ["", " ", "http://"] {
+            let dir = tempfile::tempdir()?;
+            let store = Store::at(dir.path().to_path_buf());
+            store.update_catalogs(|catalogs| catalogs.push(Catalog { url: url.into(), ..home.clone() })).unwrap();
+            assert!(!store.has_catalogs() && store.openable_catalogs().is_empty(), "{url:?}");
+        }
         assert_eq!(Store::at(dir.path().to_path_buf()).catalogs(), [home], "read back from disk");
         let text = std::fs::read_to_string(path(dir.path()))?;
         assert!(text.contains(r#""version":1"#), "{text}");

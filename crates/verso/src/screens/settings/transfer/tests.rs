@@ -296,6 +296,22 @@ fn leaving_after_live_data_edits_offers_a_restart_that_saves_nothing() {
     late.yes();
     assert!(matches!(late.work(), Action::ExitWith(EXIT_RESTART)));
 
+    // Closed, that question leaves a page that says the server has stopped,
+    // not an address nothing answers at.
+    let mut late = Bed::new(|_| {});
+    late.ready();
+    assert!(!late.leave());
+    late.store.note_live_data_edit();
+    assert!(matches!(late.work(), Action::None));
+    late.page.over.stand(SCREEN, &late.t);
+    late.tap(Rect::new(SCREEN.w / 2, 40, 1, 1));
+    assert!(!late.page.over.is_open() && !late.page.has_pending_work(), "dismissed");
+    assert!(TcpStream::connect(("127.0.0.1", late.port)).is_err(), "nothing is served");
+    let (title, _) = late.live().message(L10n::default()).expect("no address");
+    assert_eq!(title, "Wi-Fi transfer stopped");
+    late.with(|page, cx| page.on_row("again", RowEvent::Tap, cx));
+    late.ready();
+
     // Under an older launcher: Exit, with code 0.
     let mut old = Bed::idle(true, false);
     assert!(old.leave());
@@ -384,7 +400,7 @@ fn every_state_fits_its_block() {
     let mut text = TextRenderer::new();
     let mut errors = Vec::new();
     let failed = [Failure::Wifi, Failure::PortInUse, Failure::Server].map(Phase::Failed);
-    let stopped = [Stop::Idle, Stop::Slept].map(Phase::Stopped);
+    let stopped = [Stop::Idle, Stop::Slept, Stop::Closed].map(Phase::Stopped);
     let phases = [Phase::Starting, Phase::Waiting, Phase::NoNetwork].into_iter().chain(failed).chain(stopped);
     let ready = [(Some(CODE), false), (Some(CODE), true), (None, false)];
     let states: Vec<_> = phases

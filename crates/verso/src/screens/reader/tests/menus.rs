@@ -149,9 +149,12 @@ fn page_buttons_turn_pages_in_plain_reading_and_page_open_lists() {
     test_cx(&theme, |cx| {
         r.on_key(KeyAction::PageNext, cx);
         assert_eq!((contents_page(&r), r.target), (1, 0));
+        assert!(r.take_page_change() && !r.take_page_change(), "it counts towards `screen_flash`, once");
         r.on_key(KeyAction::PagePrev, cx);
+        assert!(r.take_page_change());
         r.on_key(KeyAction::PagePrev, cx);
         assert_eq!(contents_page(&r), 0);
+        assert!(!r.take_page_change(), "no page before the first");
     });
     let _ = commands.try_iter().count();
     let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());
@@ -403,15 +406,15 @@ fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
         // A swipe opening the drawer over the menu closes it too.
         r.menu(Side::Right, cx);
     });
-    r.top_drawer_opened();
+    test_cx(&theme, |cx| r.top_drawer_opened(cx));
     assert!(matches!(r.overlay, Overlay::None));
-    r.top_drawer_opened();
+    test_cx(&theme, |cx| r.top_drawer_opened(cx));
     assert!(matches!(r.overlay, Overlay::None), "nothing else is closed");
     // Over a panel too: it closes, with what was tried laid out in full.
     r.layout = LayoutState::Idle { trying: true };
     r.text(&theme, Instant::now());
     assert!(r.allows_top_drawer(), "the drawer replaces a panel");
-    r.top_drawer_opened();
+    test_cx(&theme, |cx| r.top_drawer_opened(cx));
     assert!(matches!(r.overlay, Overlay::None) && matches!(r.layout, LayoutState::Finalizing { .. }));
     test_cx(&theme, |cx| r.open_search(None, cx));
     assert!(!r.allows_top_drawer(), "search is open");
@@ -742,6 +745,29 @@ fn menu_ignores_noop_outside_down_but_redraws_on_press_drag_and_close() {
     assert!(run(&mut r, Gesture::Tap(outside)));
     assert!(matches!(r.overlay, Overlay::None));
     let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());
+}
+
+/// A page that arrives while a finger has the knob leaves it under the finger;
+/// a drag that comes to nothing goes back to that page.
+#[test]
+fn a_page_arriving_leaves_the_dragged_knob_under_the_finger() {
+    let theme = Theme::for_dpi(150);
+    let (mut r, _commands) = test_reader("knob-held");
+    (r.pages, r.layout) = (20, LayoutState::Idle { trying: false });
+    place(&mut r, 5);
+    test_cx(&theme, |cx| {
+        r.menu(Side::Right, cx);
+        r.target = 8;
+        let bar = r.overlay.book_bars().unwrap().bar.progress.rect();
+        let finger = crate::geom::Point::new(bar.right() - 4, bar.center().y);
+        r.on_gesture(Gesture::Down(finger), cx);
+        r.receive(Reply::Page(test_page(1, 8)), cx);
+        assert_eq!(r.shown.as_ref().unwrap().number, 8);
+        assert_eq!(r.overlay.book_bars().unwrap().bar.progress.value, 19.0);
+        r.on_gesture(Gesture::Cancel(crate::geom::Point::new(finger.x, 300)), cx);
+        assert_eq!(r.overlay.book_bars().unwrap().bar.progress.value, 8.0);
+    });
+    remove_store("knob-held");
 }
 
 #[test]

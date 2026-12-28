@@ -194,7 +194,7 @@ class Stats:
 
     def earlier(self):
         s = self.s
-        return s.tap(s.w - s.mm(4.05) - s.mm(9.0) * 1.5 - s.mm(16.6), s.mm(4.25) + s.mm(4.5))
+        return s.tap(s.w - s.mm(4.05) - s.mm(9.0) * 1.5 - s.mm(20.5), s.mm(4.25) + s.mm(4.5))
 
     def title(self):
         return self.s.tap(self.s.mm(12), self.s.mm(4.25) + self.s.mm(4.5))

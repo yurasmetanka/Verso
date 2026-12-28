@@ -290,6 +290,17 @@ impl Page for CatalogPage {
         self.is_testing()
     }
 
+    /// One with nothing typed for it goes: a new one, or one emptied again.
+    fn on_leave(&mut self) {
+        let store = &self.env.store;
+        let is_blank = |catalog: &Catalog| catalog.id == self.id && catalog.is_blank();
+        if store.catalogs().iter().any(is_blank)
+            && let Err(e) = store.update_catalogs(|catalogs| catalogs.retain(|catalog| !is_blank(catalog)))
+        {
+            log::error!("dropping a catalog nothing was typed for: {e:#}");
+        }
+    }
+
     /// A test on its way holds the turn: its answer would have nowhere to go.
     fn can_auto_turn(&self) -> bool {
         !self.over.asks() && !self.is_testing()

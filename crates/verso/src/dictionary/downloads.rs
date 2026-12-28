@@ -413,6 +413,8 @@ pub enum InstallError {
     Storage(String),
     /// Removing a pack that isn't installed.
     NotInstalled,
+    /// Deleting a pack's files failed.
+    Remove(String),
     Cancelled,
 }
 
@@ -480,6 +482,25 @@ pub struct Status {
     pub failed: Vec<(String, InstallError)>,
     /// Changes whenever anything above does.
     pub revision: u64,
+}
+
+impl Status {
+    /// Whether a job for pack `id` waits or runs: no other can be asked for.
+    pub fn has_job(&self, id: &str) -> bool {
+        self.queued.iter().any(|q| q.pack() == Some(id)) || self.working.as_ref().is_some_and(|(w, _)| w == id)
+    }
+
+    /// The packs whose removal waits or runs.
+    pub fn removals(&self) -> impl Iterator<Item = &str> {
+        let running = self.working.iter().filter(|(_, step)| *step == Step::Removing).map(|(id, _)| id.as_str());
+        let waiting = self.queued.iter().filter(|q| matches!(q, Job::Remove(_))).filter_map(Job::pack);
+        running.chain(waiting)
+    }
+
+    /// Whether the removal of pack `id` hasn't started yet.
+    pub fn waits_for_removal(&self, id: &str) -> bool {
+        self.queued.iter().any(|q| matches!(q, Job::Remove(pack) if pack == id))
+    }
 }
 
 /// Gets on the network, unless cancelled: `Device::reach`.
@@ -584,12 +605,20 @@ impl Downloads {
         }
     }
 
-    /// Removes pack `id` in the background.
-    pub fn remove(self: &Arc<Self>, id: &str, waker: &Waker) {
+    /// Removes pack `id` in the background, after the jobs before it. False,
+    /// and nothing is removed, while another job for the pack waits or runs.
+    pub fn remove(self: &Arc<Self>, id: &str, waker: &Waker) -> bool {
         let job = Job::Remove(id.into());
-        if self.enqueue(&job) {
+        let taken = self.enqueue(&job);
+        if taken {
             self.queue(job, None, waker);
         }
+        taken
+    }
+
+    /// Whether pack `id`'s files are there.
+    pub fn is_installed(&self, id: &str) -> bool {
+        self.folder.pack(id).is_dir()
     }
 
     /// Stops pack `id`'s job: a queued one never starts, a running one
@@ -601,6 +630,8 @@ impl Downloads {
             self.cancel.store(true, Ordering::Relaxed);
         }
         state.status.revision += 1;
+        // Also for the pages under the one it was stopped on.
+        self.wake(state);
     }
 
     /// Adds a pack's `job` to the queue unless one for its pack is already
@@ -609,7 +640,7 @@ impl Downloads {
         let Some(id) = job.pack() else { return false };
         let mut state = self.lock();
         let status = &mut state.status;
-        if status.queued.iter().any(|q| q.pack() == Some(id)) || status.working.as_ref().is_some_and(|(w, _)| w == id) {
+        if status.has_job(id) {
             return false;
         }
         status.queued.push(job.clone());
@@ -895,10 +926,10 @@ impl Downloads {
     }
 
     fn remove_now(&self, id: &str) -> Result<(), InstallError> {
-        if !self.folder.pack(id).is_dir() {
+        if !self.is_installed(id) {
             return Err(InstallError::NotInstalled);
         }
-        self.service.remove(id).map_err(storage)
+        self.service.remove(id).map_err(|e| InstallError::Remove(e.to_string()))
     }
 }
 

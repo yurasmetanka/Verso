@@ -174,7 +174,8 @@ impl Screen for Books {
         self.reader.is_some()
     }
     fn take_page_change(&mut self) -> bool {
-        std::mem::take(&mut self.page_changed)
+        let changed = std::mem::take(&mut self.page_changed);
+        self.reader.as_mut().map_or(changed, Screen::take_page_change)
     }
     fn take_reader(&mut self) -> Option<KeptReader> {
         let (reader, path) = (self.reader.take()?, self.reader_path.take()?);
@@ -219,6 +220,9 @@ impl Screen for Books {
     }
     fn shows_light(&self) -> bool {
         self.reader.as_ref().is_some_and(Screen::shows_light)
+    }
+    fn sliding_light(&self) -> bool {
+        self.reader.as_ref().is_some_and(Screen::sliding_light)
     }
     /// The pages in their normal states: no book, sheet, menu, keyboard,
     /// selection or move.
@@ -446,7 +450,7 @@ impl Screen for Books {
             self.working
                 || !self.pending_marks.is_empty()
                 || !self.pending_deletes.is_empty()
-                || self.stats_reset.borrow().is_some()
+                || self.stats_reset.borrow().running()
                 || self.updates.checking()
                 || self.search.as_ref().is_some_and(|s| s.debounce_at.is_some()),
             Screen::busy,
@@ -549,10 +553,10 @@ impl Screen for Books {
     fn open_book(&mut self, book: &crate::library::Book, cx: &mut EventCx) -> bool {
         self.open_downloaded(book, cx)
     }
-    fn top_drawer_opened(&mut self) {
+    fn top_drawer_opened(&mut self, cx: &mut EventCx) {
         self.flush_navigation();
         if let Some(reader) = &mut self.reader {
-            reader.top_drawer_opened();
+            reader.top_drawer_opened(cx);
         }
     }
     /// Back from Settings or Wi-Fi transfer: take in the KOReader import's
@@ -587,6 +591,9 @@ impl Screen for Books {
         }
         self.returned(cx);
         cx.toast(cx.l10n.t("library-open-book-removed"), None);
+    }
+    fn stats_were_reset(&mut self, cx: &mut EventCx) {
+        self.reload_reset_stats(cx);
     }
     fn on_background(&mut self, cx: &mut EventCx) {
         if let Some(e) = self.navigation_writer.errors().last() {

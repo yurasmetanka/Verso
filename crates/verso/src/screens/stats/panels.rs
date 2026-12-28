@@ -209,23 +209,23 @@ impl Panel {
         matches!(event, Some(PressEvent::Tap | PressEvent::LongPressEnd)).then_some(i)
     }
 
-    /// The panel's title and the gray line under it.
-    fn head(&self, v: &View, l10n: L10n) -> [String; 2] {
+    /// The panel's title and the gray lines under it, where they have `w`.
+    fn head(&self, text: &mut TextRenderer, v: &View, l10n: L10n, w: i32, t: &Theme) -> (String, Vec<String>) {
         match &self.kind {
             Kind::Day(day) => {
                 let (_, _, d) = civil_from_days(day.0);
                 let name = long_weekday(weekday(*day), l10n);
                 let heading = l10n.fmt("stats-day-heading", &[("weekday", name.into()), ("day", d.into())]);
-                [heading, time_and_pages(&v.history.totals_on(*day), l10n)]
+                (heading, vec![time_and_pages(&v.history.totals_on(*day), l10n)])
             }
             Kind::Book(id) => match v.history.book(id) {
-                Some(book) => [title(book, l10n), book_note(v, book, l10n)],
-                None => [title_or_untitled("", l10n), String::new()],
+                Some(book) => (title(book, l10n), book_note(text, v, book, l10n, w, t)),
+                None => (title_or_untitled("", l10n), vec![String::new()]),
             },
-            Kind::Goal => [l10n.t("stats-goal-title").into_owned(), l10n.t("stats-goal-note").into_owned()],
+            Kind::Goal => (l10n.t("stats-goal-title").into_owned(), vec![l10n.t("stats-goal-note").into_owned()]),
             Kind::Filter => {
                 let all = v.history.books(Filter::All).len();
-                [l10n.t("stats-tab-books").into_owned(), l10n.count("stats-books-count", all)]
+                (l10n.t("stats-tab-books").into_owned(), vec![l10n.count("stats-books-count", all)])
             }
         }
     }
@@ -233,8 +233,11 @@ impl Panel {
     fn plan(&self, text: &mut TextRenderer, v: &View, l10n: L10n, page: Rect, t: &Theme) -> Plan {
         let s = &t.sizes;
         let title_w = width(t) - 2 * s.pad_panel - 2 * px(t, 8);
-        let lines = lines(text, &self.head(v, l10n)[0], t.text.row_title, title_w);
-        let head = px(t, 60).max(t.text.detail.line + px(t, 16)) + wrapped_h(lines as i32, t.text.row_title);
+        let (title, notes) = self.head(text, v, l10n, title_w, t);
+        let lines = lines(text, &title, t.text.row_title, title_w);
+        let detail = t.text.detail.line;
+        let head = px(t, 60).max(detail + px(t, 16)) + wrapped_h(lines as i32, t.text.row_title);
+        let head = head + (notes.len() as i32 - 1).max(0) * detail;
         let pad = s.pad_panel + t.mm(1.85);
         // What is left for the rows of a list, beside parts of these heights.
         let left = |parts: &[i32]| page.h - pad - parts.iter().map(|h| h + s.gap).sum::<i32>();
@@ -370,12 +373,15 @@ impl Panel {
 
     fn draw_head(&self, cx: &mut DrawCx, v: &View, row: Rect) {
         let t = cx.theme;
-        let [heading, note] = self.head(v, cx.l10n);
         let inner = Rect::new(row.x + px(t, 8), row.y + px(t, 4), row.w - 2 * px(t, 8), row.h);
+        let (heading, notes) = self.head(cx.text, v, cx.l10n, inner.w, t);
         let n = draw_wrapped(cx, &heading, t.text.row_title, INK, inner);
         let line = t.text.detail.line;
-        let under = Rect::new(inner.x, inner.y + wrapped_h(n as i32, t.text.row_title), inner.w, line);
-        cx.label(&note, t.text.detail, INK_SOFT, under, HAlign::Left);
+        let mut under = Rect::new(inner.x, inner.y + wrapped_h(n as i32, t.text.row_title), inner.w, line);
+        for note in &notes {
+            cx.label(note, t.text.detail, INK_SOFT, under, HAlign::Left);
+            under = under.moved(0, line);
+        }
     }
 
     fn draw_pager(&mut self, cx: &mut DrawCx, row: Rect) {
@@ -415,20 +421,27 @@ fn stats_h(t: &Theme) -> i32 {
     2 * (t.text.row_title.line + t.text.detail.line) + px(t, 18 + 2 * 22)
 }
 
-/// `Arthur Conan Doyle, 64%`.
-fn book_note(v: &View, book: &BookLine, l10n: L10n) -> String {
+/// `Arthur Conan Doyle, 64%`, or on two lines where `w` is too little for that:
+/// only the author may be cut.
+pub(super) fn book_note(
+    text: &mut TextRenderer,
+    v: &View,
+    book: &BookLine,
+    l10n: L10n,
+    w: i32,
+    t: &Theme,
+) -> Vec<String> {
     let mut state = status(book, v.shelf, l10n);
     if let Some(&day) = book.finished_dates.last().filter(|_| book.finished) {
         let date = short_date(day, v.history.today(), l10n);
         state = l10n.fmt("stats-finished-on", &[("date", date.into())]);
     }
     if book.authors.trim().is_empty() {
-        return state;
+        return vec![state];
     }
-    l10n.fmt(
-        "stats-author-status",
-        &[("author", crate::gfx::isolate_bidi(&book.authors).into()), ("status", state.into())],
-    )
+    let author = crate::gfx::isolate_bidi(&book.authors);
+    let both = l10n.fmt("stats-author-status", &[("author", author.into()), ("status", state.as_str().into())]);
+    if text.width(&both, t.text.detail.style) <= w as f32 { vec![both] } else { vec![book.authors.clone(), state] }
 }
 
 /// The lines `text` takes at `width`: one or two.

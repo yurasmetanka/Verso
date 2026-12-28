@@ -21,7 +21,7 @@ use crate::platform::{
 use crate::reader::FAST_TURN_PAUSE;
 use crate::screens::prompts::{ExitChoice, ExitPrompt, UsbPrompt};
 use crate::screens::top_drawer::{DrawerWorker, TopDrawer};
-use crate::screens::{Action, EventCx, LightStep, RelayoutState, Screen, SleepArt};
+use crate::screens::{Action, EventCx, LightStep, RelayoutState, Screen, SleepArt, unheard};
 use crate::store::{AutoRotate, SleepBackground};
 use crate::ui::damage::{self, FrameDiff};
 use crate::ui::gesture::Gesture;
@@ -562,6 +562,10 @@ impl App {
         self.ground = None;
         self.toast_touch = false;
         self.touch_down = false;
+        // It can have ended before, and won't wake the app again.
+        if !self.asleep {
+            self.tell_unheard();
+        }
         self.refresh_all(RefreshMode::Full);
     }
 
@@ -798,7 +802,7 @@ impl App {
 
     /// Whether this frame is a fast page turn: `forced` asks for the whole
     /// screen at `Fast`, which nothing but the reader does. It then replaces
-    /// the weaker refreshes, whose areas the page's own clean-up covers. Under
+    /// the refreshes up to `Page`, which the page's own clean-up is. Under
     /// a drawer or prompt, or beside a flash, the page comes in as usual.
     /// Any other frame pays what the page on screen owes (`turn_debt`).
     ///
@@ -810,7 +814,7 @@ impl App {
         let is_turn = |u: &Update| u.mode == RefreshMode::Fast && u.rect == bounds;
         if forced.iter().any(is_turn) {
             let covered = self.drawer.is_some() || self.usb_prompt.is_some() || self.exit_prompt.is_some();
-            if !covered && !self.canvas.is_dark() && forced.iter().all(|u| u.mode <= RefreshMode::Ui) {
+            if !covered && !self.canvas.is_dark() && forced.iter().all(|u| u.mode <= RefreshMode::Page) {
                 if let Some(shown) = debt {
                     log::debug!("fast page turn: the page before was up {:?}, not cleaned up", shown.elapsed());
                 }
@@ -839,16 +843,18 @@ impl App {
     /// flash, and flashes the whole screen on every `screen_flash`th
     /// (`Settings::screen_flash`; 0 never). A frame that already flashes
     /// most of the screen (library covers, a wake) starts the count over.
-    /// The reader keeps its own count (`Screen::paces_flashes`).
+    /// The reader keeps its own count of the book's pages
+    /// (`Screen::paces_flashes`), so only its lists count here.
     fn pace_screen_flash(&mut self, forced: &mut Vec<Update>, bounds: Rect) {
         let page = self.stack.last_mut().is_some_and(|s| s.take_page_change());
-        let changed = std::mem::take(&mut self.screen_changed) || page;
+        let opened = std::mem::take(&mut self.screen_changed);
+        let changed = page || opened && !self.stack.last().is_some_and(|s| s.paces_flashes());
         let area = |r: Rect| i64::from(r.w) * i64::from(r.h);
         if forced.iter().any(|u| u.mode >= RefreshMode::Clean && 2 * area(u.rect) >= area(bounds)) {
             self.screen_changes = 0;
             return;
         }
-        if !changed || self.stack.last().is_some_and(|s| s.paces_flashes()) {
+        if !changed {
             return;
         }
         let every = self.services.as_ref().map_or(0, |s| s.store.settings().screen_flash);
@@ -1076,6 +1082,7 @@ impl App {
     pub fn busy(&self) -> bool {
         self.dark_pending.is_some()
             || self.report.is_some()
+            || unheard::any()
             || self.screenshot.is_some()
             || self.screenshot_due.is_some()
             || self.stack.last().is_some_and(|s| s.busy())
@@ -1102,6 +1109,7 @@ impl App {
         self.finish_report();
         self.finish_screenshot();
         self.finish_sync();
+        self.tell_unheard();
         self.with_screen(|screen, cx| {
             screen.on_background(cx);
             Action::None
@@ -1333,10 +1341,11 @@ impl App {
 
     /// The level auto brightness has the light at, every few seconds while
     /// it's on. Asleep or off it does nothing, nor just after a step: the
-    /// sample may be from before the write.
+    /// sample may be from before the write. Nor while a finger slides the
+    /// light, which would move under it; the next sample after that counts.
     /// (A queued sample after sleep is dropped here.)
     pub fn on_auto_light(&mut self, sample: Sample) {
-        if self.asleep || !self.auto_brightness {
+        if self.asleep || !self.auto_brightness || self.stack.last().is_some_and(|s| s.sliding_light()) {
             return;
         }
         if self.auto_stepped.is_some_and(|(_, last)| last.elapsed() < AUTO_STEP_SETTLE) {
@@ -1419,20 +1428,25 @@ impl App {
         self.needs_redraw = true;
     }
 
+    /// What pages that closed didn't hear the end of.
+    fn tell_unheard(&mut self) {
+        let dark = self.dark_mode();
+        self.with_event_cx(dark, |cx, stack| {
+            if unheard::tell(cx)
+                && let Some(top) = stack.last_mut()
+            {
+                top.stats_were_reset(cx);
+            }
+        });
+    }
+
     /// The drawer's problem report, once built: a toast names the file, in
     /// `verso/reports/` (the path doesn't fit a 6" toast).
     fn finish_report(&mut self) {
         let Some(result) = self.report.as_ref().and_then(crate::report::Building::finished) else { return };
         self.report = None;
-        let now = Instant::now();
-        self.toast = Some(match result {
-            Ok(filename) => Toast::new(self.l10n.fmt("report-saved", &[("name", filename.into())]), None, now),
-            Err(e) => {
-                log::error!("creating problem report: {e:#}");
-                Toast::error(self.l10n.t("report-failed"), now)
-            }
-        });
-        self.needs_redraw = true;
+        let dark = self.dark_mode();
+        self.with_event_cx(dark, |cx, _| unheard::tell_report(result, cx));
     }
 
     pub fn on_sleep(&mut self) {

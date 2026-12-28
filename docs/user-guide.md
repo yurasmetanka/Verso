@@ -220,6 +220,8 @@ Stats opens on this week. A row of tabs above the bottom bar has five pages:
   them all.
 - **All time:** your totals since you started, a bar for each year, and the
   days and times of day when you read most. A bigger dot means more time.
+  If the clock was ahead for a while, what you read then counts here too, under
+  the later year.
 - **Books:** every book you've read or finished, with the most time first. It
   includes books you've deleted, which say *Removed*. Tap the title at the top
   to see only the **Finished** books.
@@ -612,8 +614,10 @@ server that isn't in the list, choose **Other** and enter its full OPDS address.
 
 Give the catalog a **Name**, and if the server requires a login, tap **Name and
 password**. It asks for the user name first and then for the password. Each one
-saves when you finish typing it. **Test the connection** checks the address and
-the login without downloading anything, and shows **Works** or what went wrong.
+saves when you finish typing it. If you go back and the catalog has no name,
+no address and no login, Verso doesn't keep it. **Test the connection** checks
+the address and the login without downloading anything, and shows **Works** or
+what went wrong.
 **Remove** asks first. To change a catalog later, tap it in the list. You can
 also paste these
 details into **Catalogs** on the **Settings** tab of the Wi-Fi transfer
@@ -625,7 +629,8 @@ others on the network can read your password. Only enter credentials over HTTP o
 Wi-Fi transfer web app on a network you trust.
 
 Open Library's [browse panel](#browse-panel) and tap **Catalogs**. If you have
-one catalog, it opens. If you have several, choose one from the list.
+one catalog, it opens. If you have several, choose one from the list. A
+catalog without an address isn't there until you enter one.
 **Add a catalog** under that list opens the page in Settings.
 
 A row with an arrow opens another list, and the other rows are books. Turn the
@@ -776,8 +781,8 @@ Library doesn't list a protected AZW3 at all.
     the same for both hands.
 - **Your hand** (**Settings → General → Your hand**): choose the hand you hold
   the Kindle with, **Right** (default) or **Left**. Panels open on that side,
-  so you can reach them with your thumb. **Close** in Settings is there too, and
-  the tap areas follow.
+  so you can reach them with your thumb. **Close** in Settings is there too. With
+  **Side**, the tap areas follow.
 - **Turning pages by tap** (**On** in **Settings → Reading → By tap**, or the
   **Tap turns** tile in [quick settings](#quick-settings), on by default): turn it
   off if you turn pages by swiping and taps turn them by accident. Tapping the
@@ -972,7 +977,8 @@ does what it always does there, and quick settings stays closed.
 - **Auto**, the word under the sun, on Kindles with a light sensor (see below).
 
 Hold a tile for about half a second to open its settings instead of switching
-it. These tiles have settings to open:
+it. If Settings is already open, it goes to that page there. These tiles have
+settings to open:
 
 | Tile | What it opens |
 |---|---|
@@ -1432,7 +1438,8 @@ the panel goes back too.
     pictures unless the page turn animation is on. When you flip pages quickly,
     the regular flashes wait until you stop.
   - **In lists and menus, after this many** counts each screen you open or
-    close, such as a page of Settings, and each page of a list. It has the same
+    close, such as a page of Settings, and each page of a list. The lists in a
+    book, such as Contents, Notes and Search, count too. It has the same
     choices, and *Never* is the default. Library covers already flash when their
     page changes.
   - Dark mode has its own choices for books: see [Dark mode](#dark-mode).
@@ -1603,7 +1610,10 @@ dictionaries straight from Verso or add your own **StarDict** files.
   downloaded again. One that you uploaded or copied into
   `/mnt/us/verso/data/dictionaries/` can't be brought back. A dictionary in
   KOReader's folder or another folder you added can only be turned off in
-  Verso.
+  Verso. If other dictionaries are downloading, deleting one from **Get more**
+  waits until they are done. Its row says **Deleting…** until then, and you can
+  still change the others. **Delete** is gray while that dictionary itself is
+  being updated.
 
 If you exit Verso while a pack is still installing or being removed, Verso
 may stay open and show *"Still saving dictionary settings. Try again in a

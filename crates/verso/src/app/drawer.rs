@@ -98,6 +98,20 @@ impl App {
         self.apply(crate::screens::Action::Push(screen));
     }
 
+    /// Goes to Settings for a tile of the drawer that was over `area`: in the
+    /// one on the screen if there is one, or else in a new one on top.
+    fn go_to_settings(&mut self, at: Option<crate::screens::settings::SettingsScreen>, area: Rect) {
+        let dark = self.dark_mode();
+        let went = self.with_event_cx(dark, |cx, stack| {
+            stack.last_mut().is_some_and(|screen| screen.go_to_settings(at.as_ref(), cx))
+        });
+        if went {
+            self.flash_drawer_area(area);
+        } else {
+            self.open_settings(at);
+        }
+    }
+
     /// Opens the Top Drawer over the top screen, unless a prompt is up: on the
     /// side of the hand, or on the other one after a swipe from its outer
     /// third.
@@ -116,9 +130,6 @@ impl App {
         let net_state = net.state();
         let settings = services.store.settings();
         let tiles = settings.drawer_tiles.clone();
-        if let Some(screen) = self.stack.last_mut() {
-            screen.top_drawer_opened();
-        }
         let now = Instant::now();
         let screen = self.canvas.bounds();
         let hand = Side::of_hand(settings.hand());
@@ -152,6 +163,10 @@ impl App {
         }
         self.drawer = Some(drawer);
         self.needs_redraw = true;
+        self.with_screen(|screen, cx| {
+            screen.top_drawer_opened(cx);
+            Action::None
+        });
     }
 
     /// Closes the drawer back to the screen below and flashes the area it
@@ -383,21 +398,21 @@ impl App {
             }
             DrawerEvent::Settings => {
                 self.drop_drawer();
-                self.open_settings(None);
+                self.go_to_settings(None, area);
             }
             DrawerEvent::OpenSettings(page) => {
                 self.drop_drawer();
                 // Straight over the open book or library, alone: Back returns
                 // there, and About's figures reflect the open book.
-                self.open_settings(Some(page.into()));
+                self.go_to_settings(Some(page.into()), area);
             }
             DrawerEvent::Transfer => {
                 self.drop_drawer();
-                self.open_settings(Some(crate::screens::settings::PageId::Transfer.into()));
+                self.go_to_settings(Some(crate::screens::settings::PageId::Transfer.into()), area);
             }
             DrawerEvent::Calibre => {
                 self.drop_drawer();
-                self.open_settings(Some(crate::screens::settings::SettingsScreen::ConnectCalibre));
+                self.go_to_settings(Some(crate::screens::settings::SettingsScreen::ConnectCalibre), area);
             }
         }
     }
@@ -1050,6 +1065,12 @@ pub(super) mod tests {
         d.app.on_background();
         assert!(d.app.report.is_none());
         assert_eq!(d.app.toast.take().unwrap().text, "Report saved: report-20261201-120000.txt");
+        // Also one of a page that closed.
+        crate::screens::unheard::leave_report(crate::report::Building::done(Ok("report-20261201-120030.txt".into())));
+        assert!(d.app.busy());
+        d.app.on_background();
+        assert_eq!(d.app.toast.take().unwrap().text, "Report saved: report-20261201-120030.txt");
+        assert!(!d.app.busy());
         // One that finishes during sleep waits for the wake, so its toast is seen.
         d.app.report = Some(crate::report::Building::done(Ok("report-20261201-120100.txt".into())));
         d.app.on_sleep();
@@ -1076,7 +1097,7 @@ pub(super) mod tests {
             fn allows_top_drawer(&self) -> bool {
                 true
             }
-            fn top_drawer_opened(&mut self) {
+            fn top_drawer_opened(&mut self, _: &mut EventCx) {
                 self.covered.set(self.covered.get() + 1);
             }
             fn on_return(&mut self, _: &mut EventCx) {
@@ -1630,6 +1651,44 @@ pub(super) mod tests {
         d.app.on_gesture(Gesture::Cancel(p));
         assert!(d.app.needs_redraw);
         assert!(d.app.frame().iter().any(|u| u.mode == RefreshMode::Ui));
+    }
+
+    /// With Settings open, a tile goes to its page there: no second Settings
+    /// comes on top of the first.
+    #[test]
+    fn tiles_go_to_their_page_in_the_settings_already_open() {
+        use crate::screens::settings::PageId;
+        use top_drawer::Tile;
+        let mut d = drawer_app(true, false);
+        d.store
+            .update_settings(|s| {
+                s.drawer_tiles = vec![Tile::Settings, Tile::Transfer, Tile::Calibre, Tile::Wifi, Tile::DarkMode]
+            })
+            .unwrap();
+        let open = |d: &mut DrawerApp, kind, hold: bool| {
+            // From beside an open panel.
+            swipe(&mut d.app, Point::new(20, 100), Point::new(20, 500));
+            let at = tile(&d.app, kind);
+            d.app.on_gesture(Gesture::Down(at));
+            d.app.on_gesture(if hold { Gesture::LongPress(at) } else { Gesture::Tap(at) });
+            if hold {
+                d.app.on_gesture(Gesture::End(at));
+            }
+            assert!(d.app.drawer.is_none(), "{kind:?}");
+            settle(&mut d.app);
+            d.app.frame();
+            (d.app.stack.len(), d.app.stack.last().unwrap().name())
+        };
+        assert_eq!(open(&mut d, Tile::Settings, false), (2, PageId::Reading.log_name()));
+        assert_eq!(open(&mut d, Tile::Wifi, true), (2, PageId::Wifi.log_name()));
+        assert_eq!(open(&mut d, Tile::Wifi, true), (2, PageId::Wifi.log_name()), "still open");
+        assert_eq!(open(&mut d, Tile::DarkMode, true), (2, PageId::DarkMode.log_name()));
+        assert_eq!(open(&mut d, Tile::Settings, false), (2, PageId::Screen.log_name()));
+        assert_eq!(open(&mut d, Tile::Calibre, true), (2, PageId::Calibre.log_name()));
+        assert_eq!(open(&mut d, Tile::Transfer, false), (2, PageId::Transfer.log_name()));
+        // Close leaves them all at once.
+        d.app.apply(Action::Pop);
+        assert_eq!(d.app.stack.len(), 1);
     }
 
     #[test]

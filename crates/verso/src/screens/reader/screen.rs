@@ -40,6 +40,17 @@ impl Screen for Reader {
         self.waiting_for_open()
     }
 
+    /// The lists in a book count with those outside it; its own pages have a
+    /// count of their own (`Screen::paces_flashes`).
+    fn take_page_change(&mut self) -> bool {
+        match &mut self.overlay {
+            Overlay::Contents(contents) => contents.take_turned(),
+            Overlay::Highlights(notes) => notes.take_turned(),
+            Overlay::Search(search) => search.take_turned(),
+            _ => false,
+        }
+    }
+
     /// The bars keep the reading of the reader's last own redraw (see
     /// `draw`); only the Reader Menu, its panels, Contents,
     /// Notes and Search show it live.
@@ -58,6 +69,10 @@ impl Screen for Reader {
 
     fn shows_light(&self) -> bool {
         matches!(self.overlay, Overlay::Menu(_)) || self.edge_light.shown()
+    }
+
+    fn sliding_light(&self) -> bool {
+        self.edge_light.sliding()
     }
 
     /// Plain reading (no selection, highlight extension or search bar) and
@@ -79,9 +94,9 @@ impl Screen for Reader {
         }
     }
 
-    fn top_drawer_opened(&mut self) {
+    fn top_drawer_opened(&mut self, cx: &mut EventCx) {
         self.reading_mark.drop_waiting();
-        self.edge_light.close();
+        self.close_light(cx);
         self.offer_answer(offer::Answer::Stay, None);
         // Settings opens from the drawer: a pending text or layout save would
         // otherwise be written over what it changes. A failure shows in the pill.

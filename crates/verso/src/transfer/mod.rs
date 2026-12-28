@@ -89,6 +89,8 @@ pub enum Phase {
 pub enum Stop {
     Idle,
     Slept,
+    /// The page was closing (`Session::close`), and stayed after all.
+    Closed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -556,6 +558,7 @@ impl Session {
 
     /// Ends the session: everything given back, and the Wi-Fi hold dropped.
     pub fn close(&mut self) {
+        self.stop(Stop::Closed);
         self.halt();
         drop(self.shared.lock().wifi.take());
     }

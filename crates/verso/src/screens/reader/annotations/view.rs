@@ -162,6 +162,10 @@ impl View {
     pub fn side(&self) -> crate::ui::widgets::side_panel::Side {
         self.shell.side()
     }
+    /// See `PageHeader::take_turned`.
+    pub fn take_turned(&mut self) -> bool {
+        self.shell.header.take_turned()
+    }
     pub fn deadline(&self) -> Option<Instant> {
         self.on_list().then(|| self.shell.deadline())
     }
