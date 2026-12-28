@@ -7,8 +7,9 @@
 //! Children: `refreshing` (what Library and Search show), `search_page`,
 //! `frame` (Library around its grid), `panels` (its two side panels),
 //! `held_place` (what held folders and groups offer), `question` and `jump`
-//! (two more panels), `navigation`, `opening` (books and the reader's
-//! replies), `actions` (what held books offer, naming, deleting), `gesture`,
+//! (two more panels), `selection`, `moving` with its page `move_page`,
+//! `navigation`, `opening` (books and the reader's replies), `actions` (what
+//! held books offer, naming with `name_field`, deleting), `gesture`,
 //! `screen` (`impl Screen`, `draw`), `sheets`, `text` and `cover_draw`;
 //! `rg -n '^//!'` lists the rest.
 use crate::document::{
@@ -48,7 +49,7 @@ use crate::ui::theme::{INK, INK_FILL, INK2, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::{
     BottomBar, BusyDots, Button, ButtonKind, Grid, GridEvent, Keyboard, KeyboardState, MenuEvent, Pager, PopupMenu,
-    Sheet, StatusBar, TextField,
+    Sheet, StatusBar,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -56,6 +57,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use verso_update::check::Offer;
 
+mod action_bar;
 mod actions;
 pub mod amazon;
 mod browse;
@@ -66,7 +68,9 @@ mod gesture;
 mod held_place;
 mod home;
 mod jump;
+mod move_page;
 mod moving;
+mod name_field;
 mod navigation;
 mod opening;
 mod panels;
@@ -75,6 +79,7 @@ mod question;
 mod refreshing;
 pub mod resume;
 mod rows;
+mod same_name;
 mod screen;
 mod search_page;
 mod selection;
@@ -93,22 +98,25 @@ use frame::Frame;
 use home::{CrashSheet, HomeView, Way, WayRow};
 pub(in crate::screens) use home::{draw_divider, draw_lines};
 use jump::{JumpEvent, JumpPanel};
-use moving::{Carry, ClashSheet, PasteEnd};
+use move_page::MoveVisual;
+use moving::{Moving, PasteEnd};
+use name_field::{NameEvent, NameField, NameOperation};
 pub use navigation::relayout_stack;
 pub use opening::KeptReader;
 use panels::{BrowseChoice, BrowsePanel, HeldPanel, HeldTile, PanelEvent};
-use question::Question;
+use question::{ConfirmRequest, Question, Stage};
 pub(in crate::screens) use rows::list_grid;
 use rows::{Items, library_area, library_grid};
+use same_name::{SameName, SameNamePanel};
 use search_page::SearchSession;
 use selection::Selection;
 #[cfg(test)]
 pub(super) use sheets::fit_samples;
+use sheets::refresh_sheet_page;
 pub(crate) use sheets::{ConfirmDelete, Details, synopsis_html};
-use sheets::{ConfirmRequest, NameEvent, NameOperation, NameSheet, refresh_sheet_page};
 use text::{
-    CountNoun, counted, folder_delete_message, folder_name, folder_subtitle, missing_message, path_tail, smart_counts,
-    status,
+    CountNoun, counted, folder_delete_message, folder_name, folder_subtitle, listed, missing_message, path_tail,
+    smart_counts, status,
 };
 use thumbnails::{CoverSpec, Fit, Thumbnails};
 
@@ -119,10 +127,10 @@ const PRELAYOUT_IDLE: std::time::Duration = std::time::Duration::from_secs(5);
 const WARM_IDLE: std::time::Duration = std::time::Duration::from_secs(1);
 /// Below this charge, unless charging, nothing is laid out in the background.
 const PRELAYOUT_MIN_BATTERY: u8 = 20;
-/// How long a "Counting…" sheet stays before the count replaces it, even when
-/// the count takes a few milliseconds. The sheet is drawn over the cleanup of
+/// How long a "Counting…" panel stays before the count replaces it, even when
+/// the count takes a few milliseconds. The panel is drawn over the cleanup of
 /// the menu row or button just pressed; a third refresh of that area while
-/// those two run can leave the sheet's grayed-out Delete button on the panel.
+/// those two run can leave the panel's grayed-out Delete tile on the screen.
 const COUNT_SETTLE: std::time::Duration = std::time::Duration::from_millis(750);
 /// What a touch on Home, Library or Search changed, compared before and
 /// after it (see `Books::normal_visual_state`).
@@ -133,7 +141,8 @@ struct NormalVisual {
     nav: Option<usize>,
     scanning: bool,
     overlay: bool,
-    selection: Option<(bool, usize, [bool; 5])>,
+    selection: Option<(usize, Option<usize>)>,
+    moving: Option<MoveVisual>,
     search: Option<(KeyboardState, bool, Option<usize>)>,
     page: usize,
     grid: Option<usize>,
@@ -202,11 +211,14 @@ enum Overlay {
     Details(Details),
     /// A book's synopsis, opened from its menu.
     Synopsis(StyledSheet),
-    Confirm(ConfirmDelete<ConfirmRequest>),
+    /// Whether to reset the reading statistics of a book (its id).
+    ResetStats(ConfirmDelete<String>),
     /// Something asked in a side panel.
-    Ask(Question),
-    Clash(ClashSheet),
-    Name(NameSheet),
+    Ask(Question<ConfirmRequest>),
+    /// A move found a name taken.
+    SameName(SameNamePanel),
+    /// A folder's name, being typed.
+    Name(NameField),
     Offer(OfferSheet),
     Crash(CrashSheet),
 }
@@ -363,7 +375,8 @@ pub struct Books {
     /// The one menu or sheet open over Home, Library or Search.
     overlay: Option<Overlay>,
     selection: Option<Selection>,
-    carry: Option<Carry>,
+    /// The page "Move to" is on, over Library or Search.
+    moving: Option<Moving>,
     /// Edits after a publication's revision are replayed in order. Acknowledged
     /// publications are never patched twice, including rename chains and reuse.
     changes: Vec<(u64, PathChange)>,
@@ -556,7 +569,7 @@ impl Books {
             nav,
             overlay: None,
             selection: None,
-            carry: None,
+            moving: None,
             changes: Vec::new(),
             index_revision: 0,
             worker_home_revision: 0,

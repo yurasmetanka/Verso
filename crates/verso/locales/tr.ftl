@@ -2364,17 +2364,9 @@ library-action-delete = Sil
 library-action-details = Ayrıntılar
 library-action-move = Taşı
 library-action-open = Aç
-library-action-paste = Yapıştır
 library-action-select = Seç
-library-action-select-all = Tümü
 library-action-synopsis = Özet
-library-clash-apply-all = Kalanlara uygula
-library-clash-book = “{ $name }” ya da onun KOReader verisi burada zaten var.
-library-clash-file = “{ $name }” burada zaten var.
-library-clash-folder = Burada “{ $name }” adlı bir klasör zaten var.
 library-clash-keep-both = İkisini de tut
-library-clash-skip = Atla
-library-clash-title = Bu ad zaten kullanılıyor
 library-count-items =
     { $count ->
        *[other] { $count } öğe
@@ -2383,28 +2375,8 @@ library-count-other-files =
     { $count ->
        *[other] { $count } başka dosya
     }
-library-counting-folder = Klasör içeriği sayılıyor…
-library-counting-selection = Seçilen öğeler sayılıyor…
-library-create-button = Oluştur
-library-delete-book-body = “{ $title }” ve okuma ilerlemesi bu cihazdan kaldırılacak.
 library-delete-book-error = Kitap silinemedi: { $error }
-library-delete-book-title = Kitap silinsin mi?
-library-delete-books-with-progress =
-    { $count ->
-       *[other] { $count } kitap ve okuma ilerlemeleri
-    }
-library-delete-folder-body = “{ $name }” ve içindeki her şey bu cihazdan kaldırılacak: { $items }.
-library-delete-folder-empty =
-    { $count ->
-        [0] Boş “{ $name }” klasörü bu cihazdan kaldırılacak.
-        [1] “{ $name }” ve içindeki boş klasör bu cihazdan kaldırılacak.
-       *[other] “{ $name }” ve içindeki { $count } boş klasör bu cihazdan kaldırılacak.
-    }
 library-delete-folder-partial = { $error }. Durmadan önce { $books } kitap kaldırıldı.
-library-delete-folder-title = Klasör silinsin mi?
-library-delete-selection-body = { $items } bu cihazdan kaldırılacak.
-library-delete-selection-title = Seçim silinsin mi?
-library-delete-selection-with-folders = Seçim ve klasörlerindeki her şey bu cihazdan kaldırılacak: { $items }.
 library-deleted-book-keep-sidecar = “{ $name }” silindi, ama KOReader verisi kaldırılamadı
 library-deleted-items = { $items } silindi
 library-deleted-items-sidecars = { $items } silindi ({ $books } KOReader verisi korundu)
@@ -2412,7 +2384,6 @@ library-deleted-name = “{ $name }” silindi
 library-deleted-partial-header = { $total } öğeden { $deleted } tanesi silindi:
 library-deleted-sidecars-stayed = Silindi, ama KOReader verileri yerinde kaldı:
 library-deleting = Siliniyor…
-library-deleting-items = { $items } siliniyor…
 library-deletion-incomplete-title = Silme tamamlanmadı
 library-empty-folder = Bu klasör boş
 library-empty-genres = Tür yok. Türler kitapların kendi etiketlerinden gelir: EPUB konuları, calibre etiketleri, Markdown etiketleri.
@@ -2420,7 +2391,6 @@ library-empty-group = Bu grup boş
 library-empty-series = Seri yok. Seriler EPUB, FB2 ve calibre meta verilerinden gelir.
 library-finding-books = Kitaplar bulunuyor
 library-folder-created = Klasör oluşturuldu
-library-folder-name-placeholder = Klasör adı
 library-folder-renamed = Klasörün adı değiştirildi
 library-loading-states = Okuma durumları yükleniyor…
 library-marked-finished = Bitti olarak işaretlendi
@@ -2455,16 +2425,10 @@ library-new-folder-title = Yeni klasör
 library-no-books-short = Kitap yok
 library-open-book-removed = Kitap kaldırıldı
 library-open-state-unreadable = Bu kitabın kayıtlı konumu okunamadı. Birazdan yeniden deneyin.
-library-paste-choose-dest = Bir hedef klasör seçin
-library-paste-choose-other = Başka bir klasör seçin
-library-paste-inside-moving = Taşınan bir klasörün içine yapıştırılamaz
-library-paste-or-cancel-first = Önce yapıştırın ya da iptal edin
 library-pin-limit = En fazla { $max } kitap sabitlenebilir. Önce birinin sabitlemesini kaldırın.
 library-pinned = Ana sayfaya sabitlendi
 library-removed-from-home = Ana sayfadan kaldırıldı
 library-rename = Adlandır
-library-rename-button = Yeniden adlandır
-library-rename-folder-title = Klasörü yeniden adlandır
 library-save-choices-error = Sıralama ve görünüm kaydedilemedi: { $error }
 library-save-nav-error = Kitaplık gezinmesi kaydedilemedi: { $error }
 library-save-status-error = Kitap durumu kaydedilemedi: { $error }
@@ -2476,8 +2440,6 @@ library-selection-count =
     { $count ->
        *[other] { $count } seçili
     }
-library-selection-moving = { $items } taşınıyor
-library-selection-word = seçili
 library-synopsis-empty = Bu kitabın özeti yok
 library-synopsis-empty-sheet = Bu kitabın özeti yok.
 library-synopsis-error = Özet okunamadı: { $error }

@@ -270,7 +270,11 @@ impl Collections {
             Some(p) => self.folders.get(p).map(|f| &f.children),
             None => Some(&self.roots),
         };
-        let mut paths: Vec<_> = paths.into_iter().flatten().cloned().collect();
+        self.sorted(paths.into_iter().flatten().cloned().collect())
+    }
+
+    /// `paths` in the order the folder page shows them.
+    pub fn sorted(&self, mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
         paths.sort_by_cached_key(|p| (super::sort::Natural::new(&self.sort_name(p)), p.clone()));
         paths
     }

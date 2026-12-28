@@ -2203,17 +2203,9 @@ library-action-delete = Удалить
 library-action-details = О книге
 library-action-move = Куда
 library-action-open = Открыть
-library-action-paste = Сюда
 library-action-select = Выбрать
-library-action-select-all = Все
 library-action-synopsis = Аннотация
-library-clash-apply-all = Применить к остальным
-library-clash-book = Книга «{ $name }» или её данные KOReader уже есть здесь.
-library-clash-file = «{ $name }» уже есть здесь.
-library-clash-folder = Папка «{ $name }» уже есть здесь.
 library-clash-keep-both = Оставить оба
-library-clash-skip = Пропустить
-library-clash-title = Имя уже занято
 library-count-items =
     { $count ->
         [one] { $count } элемент
@@ -2226,32 +2218,8 @@ library-count-other-files =
         [few] { $count } других файла
        *[many] { $count } других файлов
     }
-library-counting-folder = Подсчёт содержимого папки…
-library-counting-selection = Подсчёт выбранных элементов…
-library-create-button = Создать
-library-delete-book-body = Книга «{ $title }» и прогресс её чтения будут удалены с устройства.
 library-delete-book-error = Не удалось удалить книгу: { $error }
-library-delete-book-title = Удалить книгу?
-library-delete-books-with-progress =
-    { $count ->
-        [one] { $count } книга и её прогресс
-        [few] { $count } книги и их прогресс
-       *[many] { $count } книг и их прогресс
-    }
-library-delete-folder-body = Папка «{ $name }» и всё её содержимое будут удалены с устройства: { $items }.
-library-delete-folder-empty =
-    { $count ->
-        [0] Пустая папка «{ $name }» будет удалена с устройства.
-        [1] Папка «{ $name }» и пустая папка в ней будут удалены с устройства.
-        [one] Папка «{ $name }» и { $count } пустая папка в ней будут удалены с устройства.
-        [few] Папка «{ $name }» и { $count } пустые папки в ней будут удалены с устройства.
-       *[many] Папка «{ $name }» и { $count } пустых папок в ней будут удалены с устройства.
-    }
 library-delete-folder-partial = { $error }. Удалено до остановки: { $books }.
-library-delete-folder-title = Удалить папку?
-library-delete-selection-body = Будет удалено с устройства: { $items }.
-library-delete-selection-title = Удалить выбранное?
-library-delete-selection-with-folders = Выбранное и всё в выбранных папках будет удалено с устройства: { $items }.
 library-deleted-book-keep-sidecar = Книга «{ $name }» удалена, но не удалось удалить её данные KOReader
 library-deleted-items = Удалено: { $items }
 library-deleted-items-sidecars = Удалено: { $items } (данные KOReader оставлены для { $books })
@@ -2259,7 +2227,6 @@ library-deleted-name = Удалено: «{ $name }»
 library-deleted-partial-header = Удалено { $deleted } из { $total }:
 library-deleted-sidecars-stayed = Удалено, но данные KOReader остались:
 library-deleting = Удаление…
-library-deleting-items = Удаление ({ $items })…
 library-deletion-incomplete-title = Удаление не завершено
 library-empty-folder = Эта папка пуста
 library-empty-genres = Нет жанров. Они берутся из тегов самих книг (EPUB, calibre, Markdown).
@@ -2267,7 +2234,6 @@ library-empty-group = Эта группа пуста
 library-empty-series = Нет серий. Они берутся из метаданных EPUB, FB2 и calibre.
 library-finding-books = Поиск книг
 library-folder-created = Папка создана
-library-folder-name-placeholder = Имя папки
 library-folder-renamed = Папка переименована
 library-loading-states = Загрузка статусов…
 library-marked-finished = Отмечена прочитанной
@@ -2302,16 +2268,10 @@ library-new-folder-title = Новая папка
 library-no-books-short = Книг нет
 library-open-book-removed = Книга удалена
 library-open-state-unreadable = Не удалось прочитать сохранённое место в книге. Попробуйте ещё раз чуть позже.
-library-paste-choose-dest = Выберите папку назначения
-library-paste-choose-other = Выберите другую папку
-library-paste-inside-moving = Нельзя вставить внутрь перемещаемой папки
-library-paste-or-cancel-first = Сначала вставьте или отмените
 library-pin-limit = Можно закрепить до { $max } книг. Сначала открепите одну.
 library-pinned = Закреплено на главной
 library-removed-from-home = Убрано с главной
 library-rename = Назвать
-library-rename-button = Переименовать
-library-rename-folder-title = Переименовать папку
 library-save-choices-error = Не удалось сохранить сортировку и вид: { $error }
 library-save-nav-error = Не удалось сохранить навигацию библиотеки: { $error }
 library-save-status-error = Не удалось сохранить статус книги: { $error }
@@ -2325,8 +2285,6 @@ library-selection-count =
         [few] Выбрано: { $count }
        *[many] Выбрано: { $count }
     }
-library-selection-moving = Перемещение ({ $items })
-library-selection-word = выбрано
 library-synopsis-empty = У этой книги нет аннотации
 library-synopsis-empty-sheet = У этой книги нет аннотации.
 library-synopsis-error = Не удалось прочитать аннотацию: { $error }

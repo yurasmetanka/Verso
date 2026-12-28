@@ -2266,17 +2266,9 @@ library-action-delete = Изтрий
 library-action-details = Детайли
 library-action-move = Къде
 library-action-open = Отваряне
-library-action-paste = Тук
 library-action-select = Избиране
-library-action-select-all = Всички
 library-action-synopsis = Резюме
-library-clash-apply-all = Прилагане към останалите
-library-clash-book = „{ $name }“ или данните ѝ от KOReader вече съществуват тук.
-library-clash-file = „{ $name }“ вече съществува тук.
-library-clash-folder = Папка с име „{ $name }“ вече съществува тук.
 library-clash-keep-both = Запазване и на двете
-library-clash-skip = Пропускане
-library-clash-title = Името вече е заето
 library-count-items =
     { $count ->
         [one] 1 елемент
@@ -2287,29 +2279,8 @@ library-count-other-files =
         [one] 1 друг файл
        *[other] { $count } други файла
     }
-library-counting-folder = Преброяване на съдържанието на папката…
-library-counting-selection = Преброяване на избраните елементи…
-library-create-button = Създаване
-library-delete-book-body = „{ $title }“ и напредъкът ѝ в четенето ще бъдат премахнати от това устройство.
 library-delete-book-error = Книгата не може да се изтрие: { $error }
-library-delete-book-title = Да се изтрие ли книгата?
-library-delete-books-with-progress =
-    { $count ->
-        [one] 1 книга и напредъкът ѝ в четенето
-       *[other] { $count } книги и напредъкът им в четенето
-    }
-library-delete-folder-body = „{ $name }“ и всичко в нея ще бъдат премахнати от това устройство: { $items }.
-library-delete-folder-empty =
-    { $count ->
-        [0] Празната папка „{ $name }“ ще бъде премахната от това устройство.
-        [1] „{ $name }“ и празната папка в нея ще бъдат премахнати от това устройство.
-       *[other] „{ $name }“ и { $count } празни папки в нея ще бъдат премахнати от това устройство.
-    }
 library-delete-folder-partial = { $error }. Преди спирането са премахнати: { $books }.
-library-delete-folder-title = Да се изтрие ли папката?
-library-delete-selection-body = { $items } ще бъдат премахнати от това устройство.
-library-delete-selection-title = Да се изтрие ли изборът?
-library-delete-selection-with-folders = Изборът и всичко в неговите папки ще бъдат премахнати от това устройство: { $items }.
 library-deleted-book-keep-sidecar = Изтрита е „{ $name }“, но данните ѝ от KOReader не могат да се премахнат
 library-deleted-items = Изтрити: { $items }
 library-deleted-items-sidecars = Изтрити: { $items } (запазени данни от KOReader за { $books })
@@ -2317,7 +2288,6 @@ library-deleted-name = Изтрита е „{ $name }“
 library-deleted-partial-header = Изтрити { $deleted } от { $total }:
 library-deleted-sidecars-stayed = Изтрити, но данните им от KOReader останаха:
 library-deleting = Изтриване…
-library-deleting-items = Изтриване на { $items }…
 library-deletion-incomplete-title = Изтриването е непълно
 library-empty-folder = Тази папка е празна
 library-empty-genres = Няма жанрове. Те идват от собствените етикети на книгите: теми на EPUB, етикети на calibre, етикети на Markdown.
@@ -2325,7 +2295,6 @@ library-empty-group = Тази група е празна
 library-empty-series = Няма серии. Те идват от метаданните на EPUB, FB2 и calibre.
 library-finding-books = Търсене на книги
 library-folder-created = Папката е създадена
-library-folder-name-placeholder = Име на папка
 library-folder-renamed = Папката е преименувана
 library-loading-states = Зареждане на състоянията на четене…
 library-marked-finished = Отбелязана като прочетена
@@ -2360,16 +2329,10 @@ library-new-folder-title = Нова папка
 library-no-books-short = Няма книги
 library-open-book-removed = Книгата е премахната
 library-open-state-unreadable = Запазеното място на тази книга не може да се прочете. Опитайте отново след малко.
-library-paste-choose-dest = Изберете папка за местоназначение
-library-paste-choose-other = Изберете друга папка
-library-paste-inside-moving = Не може да се постави в папка, която се премества
-library-paste-or-cancel-first = Първо поставете или откажете
 library-pin-limit = Могат да се закачат най-много { $max } книги. Първо откачете една.
 library-pinned = Закачена в Начало
 library-removed-from-home = Премахната от Начало
 library-rename = Ново име
-library-rename-button = Преименуване
-library-rename-folder-title = Преименуване на папка
 library-save-choices-error = Сортирането и изгледът не могат да се запазят: { $error }
 library-save-nav-error = Навигацията в библиотеката не може да се запази: { $error }
 library-save-status-error = Състоянието на книгата не може да се запази: { $error }
@@ -2382,8 +2345,6 @@ library-selection-count =
         [one] 1 избрана
        *[other] { $count } избрани
     }
-library-selection-moving = Преместване на { $items }
-library-selection-word = избрани
 library-synopsis-empty = Тази книга няма резюме
 library-synopsis-empty-sheet = Тази книга няма резюме.
 library-synopsis-error = Резюмето не може да се прочете: { $error }

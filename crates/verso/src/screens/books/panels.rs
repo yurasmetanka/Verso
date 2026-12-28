@@ -503,14 +503,11 @@ impl Books {
         let l10n = self.l10n;
         let text = |key: &str| l10n.t(key).into_owned();
         let mut sections = Vec::new();
-        // What is being moved goes into a folder: no other view until then.
-        if !self.carrying() {
-            let tiles = Browse::ALL.map(|b| {
-                let label = crate::screens::format::browse_label(b, l10n).into_owned();
-                choice(BrowseChoice::By(b), label, b == self.navigation.browse)
-            });
-            sections.push(Section { heading: text("library-browse-by"), tiles: tiles.into() });
-        }
+        let tiles = Browse::ALL.map(|b| {
+            let label = crate::screens::format::browse_label(b, l10n).into_owned();
+            choice(BrowseChoice::By(b), label, b == self.navigation.browse)
+        });
+        sections.push(Section { heading: text("library-browse-by"), tiles: tiles.into() });
         // A series has its own order.
         let ordered = self.in_series();
         let tiles = Sort::ALL.map(|s| {
@@ -530,12 +527,9 @@ impl Books {
         sections.push(Section { heading: text("library-browse-show"), tiles: tiles.into() });
         let (new_folder, mut tile) = choice(BrowseChoice::NewFolder, text("library-new-folder-title"), false);
         tile.dimmed = self.new_folder_parent().is_none();
-        let mut tiles = vec![(new_folder, tile)];
-        if !self.carrying() {
-            tiles.push(choice(BrowseChoice::Rescan, text("library-rescan"), false));
-            if self.has_catalogs {
-                tiles.push(choice(BrowseChoice::Catalogs, text("settings-page-catalogs"), false));
-            }
+        let mut tiles = vec![(new_folder, tile), choice(BrowseChoice::Rescan, text("library-rescan"), false)];
+        if self.has_catalogs {
+            tiles.push(choice(BrowseChoice::Catalogs, text("settings-page-catalogs"), false));
         }
         sections.push(Section { heading: text("library-browse-files"), tiles });
         let folder = self.navigation.folder.as_deref().filter(|_| !self.in_groups() && !self.is_top_level());
@@ -565,6 +559,14 @@ impl Books {
         self.overlay = Some(Overlay::Menu(target, panel));
         self.home_view.lead_press = Press::default();
         self.grid.on_gesture(&Gesture::Cancel(anchor));
+    }
+    /// The ring around a held book or folder a question is about.
+    pub(super) fn target_ring(&self, target: &Target, t: &Theme) -> Option<Rect> {
+        let target = match target {
+            Target::Book(id) => MenuTarget::Book(id.clone(), Vec::new()),
+            Target::Folder(path) => MenuTarget::Folder(path.clone(), Vec::new()),
+        };
+        self.held_ring(&target, t)
     }
     /// The outside of the ring around `target` on the page: around a book's or
     /// folder's picture, and a group's whole row or a series' heading.

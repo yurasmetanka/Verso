@@ -92,11 +92,6 @@ impl Books {
     pub(super) fn at_groups(&self) -> bool {
         self.in_groups() && self.navigation.browse != Browse::Books && self.navigation.group.is_none()
     }
-    /// Books shown here can be moved: in Folders, All books and Search. Moving
-    /// goes on in Folders.
-    pub(super) fn can_move(&self) -> bool {
-        self.search.is_some() || matches!(self.navigation.browse, Browse::Folders | Browse::Books)
-    }
     /// The groups of the index shown, built here only when the worker's
     /// couldn't be used (edits replayed over its index, another folder list).
     pub(super) fn groups(&mut self) -> Arc<Groups> {
@@ -344,9 +339,9 @@ impl Books {
     /// The search scope of the location shown: its books.
     pub(super) fn group_scope(&self) -> Option<Scope> {
         self.navigation.group.as_ref()?;
-        let paths = self.shown_books().map(|b| b.path.clone()).collect();
+        let ids = self.shown_books().map(|b| b.id.clone()).collect();
         let name = self.breadcrumb_with(self.l10n).pop().unwrap_or_default();
-        Some(Scope::Group(name, Arc::new(paths)))
+        Some(Scope::Group(name, Arc::new(ids)))
     }
     /// The ids of `books`, to mark them finished: not Amazon's, whose status
     /// isn't Verso's to change.

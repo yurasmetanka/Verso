@@ -2304,17 +2304,9 @@ library-action-delete = Apagar
 library-action-details = Detalhes
 library-action-move = Mov.
 library-action-open = Abrir
-library-action-paste = Colar
 library-action-select = Selecionar
-library-action-select-all = Tudo
 library-action-synopsis = Sinopse
-library-clash-apply-all = Aplicar aos demais
-library-clash-book = “{ $name }” ou os respectivos dados do KOReader já existem aqui.
-library-clash-file = “{ $name }” já existe aqui.
-library-clash-folder = Já existe aqui uma pasta com o nome “{ $name }”.
 library-clash-keep-both = Manter ambos
-library-clash-skip = Ignorar
-library-clash-title = Nome já em uso
 library-count-items =
     { $count ->
         [one] 1 item
@@ -2325,30 +2317,9 @@ library-count-other-files =
         [one] 1 outro arquivo
        *[other] { $count } outros arquivos
     }
-library-counting-folder = Contando os itens da pasta…
-library-counting-selection = Contando os itens selecionados…
-library-create-button = Criar
-library-delete-book-body = “{ $title }” e o respectivo progresso de leitura serão removidos deste dispositivo.
 library-delete-book-error = Não foi possível apagar o livro: { $error }
-library-delete-book-title = Apagar o livro?
-library-delete-books-with-progress =
-    { $count ->
-        [one] 1 livro e o respectivo progresso de leitura
-       *[other] { $count } livros e o respectivo progresso de leitura
-    }
 
-library-delete-folder-body = “{ $name }” e todo seu conteúdo serão removidos deste dispositivo: { $items }.
-library-delete-folder-empty =
-    { $count ->
-        [0] A pasta vazia “{ $name }” será removida deste dispositivo.
-        [1] “{ $name }” e a pasta vazia que contém serão removidas deste dispositivo.
-       *[other] “{ $name }” e as { $count } pastas vazias que contém serão removidas deste dispositivo.
-    }
 library-delete-folder-partial = { $error }. Removidos antes da interrupção: { $books }.
-library-delete-folder-title = Apagar a pasta?
-library-delete-selection-body = Serão removidos deste dispositivo: { $items }.
-library-delete-selection-title = Apagar a seleção?
-library-delete-selection-with-folders = Os itens selecionados e todo o conteúdo das pastas selecionadas serão removidos deste dispositivo: { $items }.
 library-deleted-book-keep-sidecar = “{ $name }” foi apagado, mas não foi possível remover os respectivos dados do KOReader
 library-deleted-items = Itens apagados: { $items }
 library-deleted-items-sidecars = Itens apagados: { $items } (dados do KOReader mantidos: { $books })
@@ -2356,7 +2327,6 @@ library-deleted-name = Item apagado: “{ $name }”
 library-deleted-partial-header = Apagados { $deleted } de { $total }:
 library-deleted-sidecars-stayed = Itens apagados cujos dados do KOReader foram mantidos:
 library-deleting = Apagando…
-library-deleting-items = Apagando { $items }…
 library-deletion-incomplete-title = Exclusão incompleta
 library-empty-folder = Esta pasta está vazia
 library-empty-genres = Não há gêneros. Os gêneros são extraídos das tags dos livros: temas EPUB, tags do calibre e tags Markdown.
@@ -2364,7 +2334,6 @@ library-empty-group = Este grupo está vazio
 library-empty-series = Não há séries. As séries são extraídas dos metadados EPUB, FB2 e do calibre.
 library-finding-books = Procurando livros
 library-folder-created = Pasta criada
-library-folder-name-placeholder = Nome da pasta
 library-folder-renamed = Nome da pasta alterado
 library-loading-states = Carregando os estados de leitura…
 
@@ -2401,16 +2370,10 @@ library-new-folder-title = Nova pasta
 library-no-books-short = Sem livros
 library-open-book-removed = O livro foi removido
 library-open-state-unreadable = Não foi possível ler a posição de leitura salva deste livro. Tente novamente em instantes.
-library-paste-choose-dest = Escolha uma pasta de destino
-library-paste-choose-other = Escolha outra pasta
-library-paste-inside-moving = Não é possível colar dentro de uma pasta que está sendo movida
-library-paste-or-cancel-first = Cole ou cancele primeiro
 library-pin-limit = Você pode fixar até { $max } livros. Desafixe um primeiro.
 library-pinned = Fixado no Início
 library-removed-from-home = Removido do Início
 library-rename = Renomear
-library-rename-button = Salvar
-library-rename-folder-title = Renomear pasta
 library-save-choices-error = Não foi possível salvar a ordenação e a visualização: { $error }
 library-save-nav-error = Não foi possível salvar a navegação na biblioteca: { $error }
 library-save-status-error = Não foi possível salvar o estado de leitura: { $error }
@@ -2423,8 +2386,6 @@ library-selection-count =
         [one] 1 selecionado
        *[other] { $count } selecionados
     }
-library-selection-moving = Movendo { $items }
-library-selection-word = selecionados
 library-synopsis-empty = Este livro não tem sinopse
 library-synopsis-empty-sheet = Este livro não tem sinopse.
 library-synopsis-error = Não foi possível ler a sinopse: { $error }

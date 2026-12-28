@@ -1,6 +1,6 @@
 //! Touches: `handle_gesture` (the body of `Screen::on_gesture`) routes them
 //! to the open book or an overlay; `normal_gesture` handles Home, Library
-//! and Search with its keyboard.
+//! and Search with its keyboard, and the page "Move to" over them.
 use super::*;
 use crate::ui::gesture::Direction;
 use crate::ui::widgets::page_header::HeaderEvent;
@@ -18,6 +18,7 @@ impl Books {
             scanning: self.scanning,
             overlay: self.overlay_open(),
             selection: self.selection.as_ref().map(Selection::visual_state),
+            moving: self.moving.as_ref().map(Moving::visual_state),
             search: self.search.as_ref().map(SearchSession::visual_state),
             page: self.grid.page,
             grid: self.grid.pressed(),
@@ -156,11 +157,12 @@ impl Books {
         self.library_counts_scanning = true;
     }
 
-    fn open_jump(&mut self, cx: &EventCx) {
+    pub(super) fn open_jump(&mut self, cx: &EventCx) {
         // The panel stands on the bottom bar, not on Search's keyboard.
         self.show_keyboard(false, cx.theme);
-        let place = (self.pager.page, self.pager.pages);
-        let panel = JumpPanel::new(self.hand(), self.page_area(), self.listing_letters(), place, cx.theme);
+        // Folders in folders aren't alphabetical.
+        let letters = if self.moving.is_some() { Vec::new() } else { self.listing_letters() };
+        let panel = JumpPanel::new(self.hand(), self.page_area(), letters, self.shown_pages(), cx.theme);
         self.overlay = Some(Overlay::Jump(panel));
     }
 
@@ -251,7 +253,26 @@ impl Books {
         Action::None
     }
 
+    /// A touch while selecting: the bar, other pages, and the items. The rest
+    /// of the page is off until it ends.
+    fn selecting_gesture(&mut self, g: &Gesture, cx: &mut EventCx) {
+        if self.selection_controls(g, cx) || self.page_controls(g, cx) {
+            return;
+        }
+        if let Some(GridEvent::Tapped(i)) = self.grid.on_gesture(g) {
+            self.toggle_selection(i);
+        }
+    }
+
     fn normal_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
+        if self.moving.is_some() {
+            self.move_gesture(g, cx);
+            return Action::None;
+        }
+        if self.selection.is_some() {
+            self.selecting_gesture(g, cx);
+            return Action::None;
+        }
         if self.typing_gesture(g, cx) {
             return Action::None;
         }
@@ -273,9 +294,6 @@ impl Books {
         if self.is_home() {
             return self.home_gesture(g, cx);
         }
-        if self.selection_controls(g, cx) {
-            return Action::None;
-        }
         if self.page_controls(g, cx) {
             return Action::None;
         }
@@ -292,31 +310,11 @@ impl Books {
                 GridEvent::Tapped(i) => (i, false),
                 GridEvent::LongPressed(i) => (i, true),
                 GridEvent::HeadingHeld(part) => {
-                    if self.selection.is_none() {
-                        self.open_series_menu(part, g.pos(), cx.theme);
-                    }
+                    self.open_series_menu(part, g.pos(), cx.theme);
                     self.apply_pending(cx);
                     return Action::None;
                 }
             };
-            if self.carrying() {
-                if !long {
-                    if let Some(path) = self.folders.get(i).cloned() {
-                        self.navigate(Some(path), cx);
-                    } else {
-                        cx.toast(cx.l10n.t("library-paste-or-cancel-first"), None);
-                    }
-                }
-                self.apply_pending(cx);
-                return Action::None;
-            }
-            if self.selection.is_some() {
-                if !long {
-                    self.toggle_selection(i);
-                }
-                self.apply_pending(cx);
-                return Action::None;
-            }
             if let Some(path) = self.folders.get(i).cloned() {
                 if long {
                     self.open_folder_menu(path, g.pos(), cx.theme);
@@ -400,80 +398,41 @@ impl Books {
             } else if offer.visual_state() != before {
                 cx.redraw();
             }
-        } else if let Some(Overlay::Name(sheet)) = &mut self.overlay {
-            let before = (
-                sheet.keyboard.visual_state(),
-                sheet.sheet.is_pressed(),
-                sheet.cancel.is_pressed(),
-                sheet.submit.is_pressed(),
-                sheet.field.focused,
-                sheet.field.value().to_owned(),
-                sheet.error.clone(),
-            );
-            let event = sheet.on_gesture(&g, cx.theme);
-            let changed = event.is_some()
-                || (
-                    sheet.keyboard.visual_state(),
-                    sheet.sheet.is_pressed(),
-                    sheet.cancel.is_pressed(),
-                    sheet.submit.is_pressed(),
-                    sheet.field.focused,
-                    sheet.field.value().to_owned(),
-                    sheet.error.clone(),
-                ) != before;
+        } else if let Some(Overlay::Name(naming)) = &mut self.overlay {
+            let before = naming.visual_state();
+            let event = naming.on_gesture(&g, cx.theme);
+            if event.is_some() || naming.visual_state() != before {
+                cx.redraw();
+            }
             match event {
-                Some(NameEvent::Cancel) => self.overlay = None,
+                Some(NameEvent::Close) => self.overlay = None,
                 Some(NameEvent::Submit) => self.submit_name(cx),
                 None => {}
             }
-            if changed {
+        } else if let Some(Overlay::SameName(panel)) = &mut self.overlay {
+            let before = panel.visual_state();
+            let answer = panel.on_gesture(&g);
+            if answer.is_some() || panel.visual_state() != before {
                 cx.redraw();
             }
-        } else if let Some(Overlay::Clash(clash)) = &mut self.overlay {
-            let before = clash.visual_state();
-            if let Some(answer) = clash.on_gesture(&g) {
+            if let Some(answer) = answer {
                 self.overlay = None;
-                cx.redraw();
                 match answer {
-                    Some(choice) => self.continue_paste(Some(choice), cx),
-                    None => self.finish_paste(PasteEnd::Cancelled, cx),
+                    SameName::Answer(choice, rest) => self.continue_paste(Some((choice, rest)), cx),
+                    SameName::Stop => self.finish_paste(PasteEnd::Cancelled, cx),
                 }
-            } else if clash.visual_state() != before {
-                cx.redraw();
             }
-        } else if let Some(Overlay::Confirm(confirm)) = &mut self.overlay {
-            let before =
-                (confirm.sheet.is_pressed(), confirm.cancel.is_pressed(), confirm.delete.is_pressed(), confirm.working);
+        } else if let Some(Overlay::ResetStats(confirm)) = &mut self.overlay {
+            let before = confirm.visual_state();
             let answer = confirm.on_gesture(&g);
-            if answer.is_some()
-                || (
-                    confirm.sheet.is_pressed(),
-                    confirm.cancel.is_pressed(),
-                    confirm.delete.is_pressed(),
-                    confirm.working,
-                ) != before
-            {
+            if answer.is_some() || confirm.visual_state() != before {
                 cx.redraw();
             }
-            match answer {
-                // A selection or a folder tree can be large: show progress
-                // first, then act in `run_pending_work` once that frame is on
-                // screen.
-                Some(true)
-                    if !matches!(
-                        confirm.target,
-                        ConfirmRequest::Item(Target::Book(_)) | ConfirmRequest::ResetStats(_)
-                    ) =>
-                {
-                    confirm.start_working()
+            if let Some(reset) = answer {
+                let Some(Overlay::ResetStats(confirm)) = self.overlay.take() else { unreachable!() };
+                if reset {
+                    self.reset_stats(confirm.target);
                 }
-                Some(true) => {
-                    let Some(Overlay::Confirm(confirm)) = self.overlay.take() else { unreachable!() };
-                    let target = confirm.target;
-                    self.delete_target(target, cx);
-                }
-                Some(false) => self.overlay = None,
-                None => {}
             }
         } else if let Some(Overlay::Synopsis(synopsis)) = &mut self.overlay {
             let (before, page) = (synopsis.visual_state(), synopsis.text.pager.page);
@@ -569,8 +528,9 @@ impl Books {
                 }
                 Some(PanelEvent::Chosen(JumpEvent::Turn(page))) => {
                     self.go_to_page(page, cx);
+                    let (page, pages) = self.shown_pages();
                     if let Some(Overlay::Jump(jump)) = &mut self.overlay {
-                        jump.show(self.pager.page, self.pager.pages);
+                        jump.show(page, pages);
                     }
                 }
                 None => {}
@@ -584,7 +544,7 @@ impl Books {
             let changed = event.is_some() || question.pressed() != before;
             match event {
                 Some(PanelEvent::Close) => self.overlay = None,
-                Some(PanelEvent::Chosen(())) => self.accept_question(),
+                Some(PanelEvent::Chosen(())) => self.accept_question(cx),
                 None => {}
             }
             if changed {

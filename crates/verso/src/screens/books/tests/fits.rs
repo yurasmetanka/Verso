@@ -101,13 +101,8 @@ fn number_badges_follow_the_setting_and_multiselect() -> anyhow::Result<()> {
 
     assert_eq!(draw_px(&mut books), INK_FILL, "number badge draws in Title sort");
     let first_id = books.shown_book(0).unwrap().id.clone();
-    let second_id = books.shown_book(1).unwrap().id.clone();
     with_cx(&t, screen, |cx| books.start_selection(Target::Book(first_id), cx));
-    assert_eq!(draw_px(&mut books), 0xcc, "number badge hides during multi-select");
-    // Carrying hides the selection tick and shows the number badge again.
-    with_cx(&t, screen, |cx| books.start_move(vec![Target::Book(second_id)], cx));
-    assert!(books.carrying());
-    assert_eq!(draw_px(&mut books), INK_FILL, "number badge returns while carrying");
+    assert_eq!(draw_px(&mut books), 0xcc, "number badge hides while selecting");
     with_cx(&t, screen, |cx| books.end_selection(cx));
     let mut settings = store.settings();
     settings.series_badges = false;
@@ -316,55 +311,28 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
         books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
         drop(books);
 
-        // Library tiles: folder previews inside their tile, selection badges inside
-        // their cover and clear of the count badge.
+        // Library tiles: folder previews inside their tile, selection circles
+        // inside their picture and clear of the count badge.
         let grid = library_grid(screen, library_area(screen, &t), Items::Count(12), LibraryView::Tiles, &t);
         let cell = grid.cells()[0].1;
         let r = grid_folder_rect(&grid, cell, false, &t);
         let count_w = text.width("999", t.caption.weight(Weight::SemiBold).gray(INK)).ceil() as i32;
-        // Stack previews of 1, 2 and 3 books pin the front cover to the bottom-left:
-        // one badge spot for all.
-        let stack3 = folder_tile::layout(FolderPreview::Stack, 3, r, &t).unwrap();
-        let b3 = selection::badge_rect(stack3.front, &t);
-        for books in [1, 2] {
-            let l = folder_tile::layout(FolderPreview::Stack, books, r, &t).unwrap();
-            assert_eq!(selection::badge_rect(l.front, &t), b3, "{w}x{h} Stack({books})");
-        }
+        // One spot for all stacks, however many covers are in them.
+        let bounds = |books| folder_tile::layout(FolderPreview::Stack, books, r, &t).unwrap().bounds;
+        assert!([1, 2].into_iter().all(|books| bounds(books) == bounds(3)), "{w}x{h}");
         for mode in [FolderPreview::Stack, FolderPreview::Latest, FolderPreview::Covers] {
             let l = folder_tile::layout(mode, 4, r, &t).unwrap();
             assert!(r.contains_rect(&l.bounds), "{w}x{h} {mode:?}: {:?} inside {r:?}", l.bounds);
             assert!(l.covers.iter().all(|c| !c.1.is_empty() && l.bounds.contains_rect(&c.1)), "{w}x{h} {mode:?}");
-            let sel = selection::badge_rect(l.front, &t);
+            let sel = selection::circle_rect(l.bounds, &t);
             let count = folder_tile::count_badge_rect(l.front, count_w, &t);
-            assert!(l.front.contains_rect(&sel), "{w}x{h} {mode:?}: badge {sel:?} inside {:?}", l.front);
+            assert!(l.bounds.contains_rect(&sel), "{w}x{h} {mode:?}: circle {sel:?} inside {:?}", l.bounds);
             assert!(sel.intersect(&count).is_none(), "{w}x{h} {mode:?}: {sel:?} clear of the count {count:?}");
         }
-        // Icon tiles put the badge in the top-left of the tile; book tiles on the cover.
-        assert!(r.contains_rect(&selection::badge_rect(r, &t)), "{w}x{h} Icon");
+        // Icon tiles have the circle in the top-left of the tile; book tiles on the cover.
+        assert!(r.contains_rect(&selection::circle_rect(r, &t)), "{w}x{h} Icon");
         let cover = grid_cover_rect(&grid, cell, &t);
-        assert!(cover.contains_rect(&selection::badge_rect(cover, &t)), "{w}x{h} Book");
-
-        // The selection controls' buttons fit their full labels in the strip's place.
-        let strip = screen.inset_xy(t.sizes.pad_panel, 0).split_top(t.sizes.strip_h).0;
-        for &l10n in crate::i18n::locales() {
-            for carrying in [false, true] {
-                let area = strip.inset_xy(t.mm(1.2), 0);
-                let mut sel = Selection::new_for_test(&t, area, l10n);
-                sel.carrying = carrying;
-                sel.place(area, &t);
-                let picking = [&sel.all, &sel.move_items, &sel.delete, &sel.cancel];
-                for btn in if carrying { vec![&sel.paste, &sel.cancel] } else { picking.into() } {
-                    let label_w = text.width(&btn.label, t.button).ceil() as i32;
-                    assert!(
-                        label_w <= btn.rect().w - 2 * t.mm(2.0),
-                        "{w}x{h} ({}): {:?} ({label_w} px) clips (avail {} px)",
-                        l10n.code(),
-                        btn.label,
-                        btn.rect().w - 2 * t.mm(2.0)
-                    );
-                }
-            }
-        }
+        assert!(cover.contains_rect(&selection::circle_rect(cover, &t)), "{w}x{h} Book");
     }
     std::fs::remove_dir_all(root)?;
     Ok(())

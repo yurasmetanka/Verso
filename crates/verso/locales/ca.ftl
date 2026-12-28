@@ -2438,17 +2438,9 @@ library-action-delete = Esborra
 library-action-details = Detalls
 library-action-move = Mou
 library-action-open = Obre
-library-action-paste = Enganxa
 library-action-select = Selecciona
-library-action-select-all = Tots
 library-action-synopsis = Sinopsi
-library-clash-apply-all = Aplica a la resta
-library-clash-book = «{ $name }» o les seves dades de KOReader ja existeixen aquí.
-library-clash-file = «{ $name }» ja existeix aquí.
-library-clash-folder = Ja hi ha una carpeta anomenada «{ $name }».
 library-clash-keep-both = Conserva tots dos
-library-clash-skip = Omet
-library-clash-title = El nom ja existeix
 library-count-items =
     { $count ->
         [one] 1 element
@@ -2459,29 +2451,8 @@ library-count-other-files =
         [one] 1 altre fitxer
        *[other] { $count } fitxers més
     }
-library-counting-folder = S’està comptant el contingut de la carpeta…
-library-counting-selection = S’estan comptant els elements seleccionats…
-library-create-button = Crea
-library-delete-book-body = Se suprimiran d’aquest dispositiu «{ $title }» i el seu progrés de lectura.
 library-delete-book-error = No s’ha pogut suprimir el llibre: { $error }
-library-delete-book-title = Vols suprimir el llibre?
-library-delete-books-with-progress =
-    { $count ->
-        [one] 1 llibre i el seu progrés de lectura
-       *[other] { $count } llibres i el seu progrés de lectura
-    }
-library-delete-folder-body = Se suprimiran d’aquest dispositiu «{ $name }» i tot el seu contingut: { $items }.
-library-delete-folder-empty =
-    { $count ->
-        [0] Se suprimirà d’aquest dispositiu la carpeta buida «{ $name }».
-        [1] Se suprimiran d’aquest dispositiu «{ $name }» i la carpeta buida que conté.
-       *[other] Se suprimiran d’aquest dispositiu «{ $name }» i les { $count } carpetes buides que conté.
-    }
 library-delete-folder-partial = { $error }. Abans d’aturar-se s’ha suprimit: { $books }.
-library-delete-folder-title = Vols suprimir la carpeta?
-library-delete-selection-body = Se suprimirà d’aquest dispositiu: { $items }.
-library-delete-selection-title = Vols suprimir la selecció?
-library-delete-selection-with-folders = Se suprimiran d’aquest dispositiu la selecció i tot el contingut de les seves carpetes: { $items }.
 library-deleted-book-keep-sidecar = S’ha suprimit «{ $name }», però no se n’han pogut suprimir les dades de KOReader
 library-deleted-items = S’ha suprimit: { $items }
 library-deleted-items-sidecars = S’ha suprimit: { $items } (s’han conservat les dades de KOReader de { $books })
@@ -2489,7 +2460,6 @@ library-deleted-name = S’ha suprimit «{ $name }»
 library-deleted-partial-header = S’han suprimit { $deleted } de { $total }:
 library-deleted-sidecars-stayed = S’han suprimit els llibres, però se n’han conservat les dades de KOReader:
 library-deleting = S’està suprimint…
-library-deleting-items = S’està suprimint: { $items }…
 library-deletion-incomplete-title = Supressió incompleta
 library-empty-folder = Aquesta carpeta és buida
 library-empty-genres = No hi ha gèneres. Es prenen de les etiquetes dels llibres: temes d’EPUB i etiquetes de calibre i Markdown.
@@ -2497,7 +2467,6 @@ library-empty-group = Aquest grup és buit
 library-empty-series = No hi ha sèries. Es prenen de les metadades d’EPUB, FB2 i calibre.
 library-finding-books = S’estan cercant llibres
 library-folder-created = S’ha creat la carpeta
-library-folder-name-placeholder = Nom de la carpeta
 library-folder-renamed = S’ha canviat el nom de la carpeta
 library-loading-states = S’estan carregant els estats de lectura…
 library-marked-finished = Marcat com a acabat
@@ -2532,16 +2501,10 @@ library-new-folder-title = Carpeta nova
 library-no-books-short = No hi ha llibres
 library-open-book-removed = S’ha tret el llibre
 library-open-state-unreadable = No s’ha pogut llegir la posició desada d’aquest llibre. Torna-ho a provar d’aquí a un moment.
-library-paste-choose-dest = Tria una carpeta de destinació
-library-paste-choose-other = Tria una altra carpeta
-library-paste-inside-moving = No es pot enganxar dins d’una carpeta que s’està movent
-library-paste-or-cancel-first = Enganxa o cancel·la abans de continuar
 library-pin-limit = Es poden fixar fins a { $max } llibres. Desfixa’n un abans de continuar.
 library-pinned = Fixat a Inici
 library-removed-from-home = Tret d’Inici
 library-rename = Reanomena
-library-rename-button = Canvia el nom
-library-rename-folder-title = Canvia el nom de la carpeta
 library-save-choices-error = No s’han pogut desar l’ordre i la vista: { $error }
 library-save-nav-error = No s’ha pogut desar la navegació de la biblioteca: { $error }
 library-save-status-error = No s’ha pogut desar l’estat del llibre: { $error }
@@ -2555,8 +2518,6 @@ library-selection-count =
         [one] 1 seleccionat
        *[other] { $count } seleccionats
     }
-library-selection-moving = S’està movent: { $items }
-library-selection-word = seleccionats
 library-synopsis-empty = Aquest llibre no té sinopsi
 library-synopsis-empty-sheet = Aquest llibre no té sinopsi.
 library-synopsis-error = No s’ha pogut llegir la sinopsi: { $error }

@@ -2441,17 +2441,9 @@ library-action-delete = Eliminar
 library-action-details = Detalles
 library-action-move = Mover
 library-action-open = Abrir
-library-action-paste = Pegar
 library-action-select = Seleccionar
-library-action-select-all = Todo
 library-action-synopsis = Sinopsis
-library-clash-apply-all = Aplicar al resto
-library-clash-book = «{ $name }» o sus datos de KOReader ya existen aquí.
-library-clash-file = «{ $name }» ya existe aquí.
-library-clash-folder = Ya existe una carpeta llamada «{ $name }» aquí.
 library-clash-keep-both = Conservar ambos
-library-clash-skip = Omitir
-library-clash-title = Nombre ya en uso
 library-count-items =
     { $count ->
         [one] 1 elemento
@@ -2462,29 +2454,8 @@ library-count-other-files =
         [one] 1 otro archivo
        *[other] { $count } otros archivos
     }
-library-counting-folder = Contando contenido…
-library-counting-selection = Contando selección…
-library-create-button = Crear
-library-delete-book-body = «{ $title }» y su progreso de lectura se eliminarán de este dispositivo.
 library-delete-book-error = No se pudo eliminar el libro: { $error }
-library-delete-book-title = ¿Eliminar libro?
-library-delete-books-with-progress =
-    { $count ->
-        [one] 1 libro y su progreso de lectura
-       *[other] { $count } libros y su progreso de lectura
-    }
-library-delete-folder-body = «{ $name }» y todo su contenido se eliminarán de este dispositivo: { $items }.
-library-delete-folder-empty =
-    { $count ->
-        [0] La carpeta vacía «{ $name }» se eliminará de este dispositivo.
-        [1] «{ $name }» y su carpeta vacía se eliminarán de este dispositivo.
-       *[other] «{ $name }» y sus { $count } carpetas vacías se eliminarán de este dispositivo.
-    }
 library-delete-folder-partial = { $error }. Eliminados antes de detenerse: { $books }.
-library-delete-folder-title = ¿Eliminar carpeta?
-library-delete-selection-body = { $items } se eliminarán de este dispositivo.
-library-delete-selection-title = ¿Eliminar selección?
-library-delete-selection-with-folders = La selección y todo en sus carpetas se eliminarán de este dispositivo: { $items }.
 library-deleted-book-keep-sidecar = Eliminado «{ $name }», pero no se pudieron borrar sus datos KOReader
 library-deleted-items = Eliminado: { $items }
 library-deleted-items-sidecars = Eliminado: { $items } (conservados datos KOReader de { $books })
@@ -2492,7 +2463,6 @@ library-deleted-name = Eliminado «{ $name }»
 library-deleted-partial-header = Eliminados: { $deleted } de { $total }:
 library-deleted-sidecars-stayed = Eliminados, pero quedaron sus datos KOReader:
 library-deleting = Eliminando…
-library-deleting-items = Eliminando { $items }…
 library-deletion-incomplete-title = Eliminación incompleta
 library-empty-folder = Esta carpeta está vacía
 library-empty-genres = Sin géneros. Vienen de las etiquetas del libro: temas EPUB, calibre o Markdown.
@@ -2500,7 +2470,6 @@ library-empty-group = Este grupo está vacío
 library-empty-series = Sin series. Vienen de los metadatos EPUB, FB2 y calibre.
 library-finding-books = Buscando libros
 library-folder-created = Carpeta creada
-library-folder-name-placeholder = Nombre de carpeta
 library-folder-renamed = Carpeta renombrada
 library-loading-states = Cargando estados de lectura…
 library-marked-finished = Marcado terminado
@@ -2535,16 +2504,10 @@ library-new-folder-title = Crear carpeta
 library-no-books-short = Sin libros
 library-open-book-removed = El libro fue eliminado
 library-open-state-unreadable = No se pudo leer la posición guardada. Reintenta luego.
-library-paste-choose-dest = Elige una carpeta de destino
-library-paste-choose-other = Elige una carpeta distinta
-library-paste-inside-moving = No se puede pegar dentro de una carpeta en movimiento
-library-paste-or-cancel-first = Pega o cancela primero
 library-pin-limit = Máximo { $max } libros fijados. Desfija uno antes.
 library-pinned = Fijado en Inicio
 library-removed-from-home = Quitado de Inicio
 library-rename = Renombrar
-library-rename-button = Renombrar
-library-rename-folder-title = Renombrar carpeta
 library-save-choices-error = Error al guardar orden y vista: { $error }
 library-save-nav-error = Error al guardar navegación: { $error }
 library-save-status-error = Error al guardar estado del libro: { $error }
@@ -2557,8 +2520,6 @@ library-selection-count =
         [one] 1 seleccionado
        *[other] { $count } seleccionados
     }
-library-selection-moving = Moviendo { $items }
-library-selection-word = seleccionados
 library-synopsis-empty = Este libro no tiene sinopsis
 library-synopsis-empty-sheet = Este libro no tiene sinopsis.
 library-synopsis-error = No se pudo leer la sinopsis: { $error }

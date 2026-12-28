@@ -488,8 +488,9 @@ Tap outside the panel to close it.
     it.
   - **Off Home** takes the book off Home until you open it again. It's there
     when you hold a book on Home.
-  - **Select**, **Move** and **Delete**. Deleting a book removes the file along
-    with its reading state, cached cover and KOReader `.sdr` folder.
+  - **Select** and **Move** are explained below.
+  - **Delete** asks first. It removes the book's file, your place in it and its
+    KOReader `.sdr` folder. Choose **Keep** to change nothing.
 - **Folders:** the panel says how many books the folder has, counting those in
   the folders inside it, and where it is.
   - **Search** looks for books inside the folder.
@@ -497,25 +498,53 @@ Tap outside the panel to close it.
     many will change, and you can still choose **Leave as is**. Your place in
     each book stays. When all of them are finished the button is black, and
     tapping it takes the marks off.
-  - **Select**, **Rename**, **Move** and **Delete**. Before deleting a folder,
-    Verso tells you how many folders and books are inside. Your library's
-    top-level folders can't be selected, moved, renamed or deleted, so these
-    buttons are gray.
+  - **Rename** opens the keyboard with the folder's name in a field above it.
+    Tap **Save** when you're done. To leave the name as it was, tap the page
+    above the field.
+  - **Select** and **Move** are explained below.
+  - **Delete** first counts what is in the folder and tells you. Then choose
+    **Delete** or **Keep**.
+  - Your library's top-level folders can't be selected, moved, renamed or
+    deleted, so these buttons are gray.
   - To make a new folder inside it, open the folder, tap the title and choose
     **New folder**.
 - **Authors, series, genres and statuses:** the panel says how many books there
   are and how many of them you've finished. It has **Search** and **Finished**,
   which work as they do for a folder.
 
-**Select** lets you tick several items, even on different pages, and then
-**Move** or **Delete** them with the buttons above the bottom bar. **Select
-all** ticks everything.
+**Select** puts a circle on every book and folder. Tap a book or folder to
+select it, and tap it again to take it out. You can go to other pages and
+select more there. The bottom bar shows what you can do with your selection:
 
-**Move** carries items to another folder: go to that folder and tap **Paste**.
-From **All books**, Move takes you to your folders first.
-If an item has the same name as one already there, choose **Skip** or **Keep
-both**; **Apply to all** uses the same answer for the rest. Moving keeps each
-book's reading position and its `.sdr` folder.
+- **All** selects everything on every page. When everything is selected, it
+  clears the selection.
+- **Finished** marks the books as finished, with the books in the folders you
+  selected. Verso asks first. If all of them are finished already, it offers
+  to take the marks off.
+- **Move** and **Delete** work as they do for one book or folder.
+- **Cancel** ends selecting.
+
+Selecting also works on the books that Search finds. Store books and your
+top-level folders have no circle, because Verso can't move or delete them.
+
+**Move** opens the page **Move to**, with all the folders in your library. A
+folder inside another one starts further to the right. Tap the folder you want,
+then **Move here**. A folder is gray when your books are already in it, or when
+you're moving that folder. **New folder** makes a folder inside the one you
+chose, or in your first library folder if you haven't chosen one. **Cancel**
+goes back without moving anything. After a move you're back where you started.
+
+If something with the same name is already in that folder, Verso asks what to
+do:
+
+- **Skip it** leaves the book or folder where it is.
+- **Keep both** moves it and gives it a new name.
+- **The same for the others** turns black when you tap it. Your next answer
+  then counts for everything that is left.
+- **Stop here** ends the move. What has been moved stays in the new folder, and
+  the rest stays where it was.
+
+Moving keeps your place in each book, and its `.sdr` folder goes along.
 
 ### Catalogs
 

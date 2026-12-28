@@ -1,10 +1,11 @@
 //! Text for the Books screens: `status` and `reading_stats` for a book,
-//! `smart_counts` and `counted`, `folder_name`, `folder_subtitle` and
-//! `folder_delete_message`, `path_tail` for shortened paths, and
-//! `missing_message` for missing library folders.
+//! `smart_counts`, `counted` and `listed`, `folder_name`, `folder_subtitle`
+//! and `folder_delete_message`, `path_tail` and `cut_name` for what is too
+//! long, and `missing_message` for missing library folders.
 use super::*;
 use crate::i18n::L10n;
 use crate::screens::format;
+use fluent_bundle::FluentValue;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum CountNoun {
@@ -124,20 +125,57 @@ pub(super) fn folder_subtitle(folder: &collections::Folder, l10n: L10n) -> Strin
         (count, _) => counted(count, CountNoun::Book, l10n),
     }
 }
-/// Names what a folder delete would lose: books with their progress, and other
-/// files such as PDFs and Kindle books. An empty tree says so instead of "0 books".
-pub(super) fn folder_delete_message(name: &str, contents: &files::Contents, l10n: L10n) -> String {
-    if contents.books == 0 && contents.other_files == 0 {
-        return l10n.fmt("library-delete-folder-empty", &[("count", contents.folders.into()), ("name", name.into())]);
+/// What deleting a folder takes with it: its books, and what else is in it.
+pub(super) fn folder_delete_message(contents: &files::Contents, l10n: L10n) -> String {
+    let on = |key: &str, argument: (&'static str, FluentValue)| {
+        l10n.fmt(key, &[("device", crate::platform::device_name().into()), argument])
+    };
+    let folders = (contents.folders > 0).then(|| counted(contents.folders, CountNoun::Folder, l10n));
+    let files = (contents.other_files > 0).then(|| counted(contents.other_files, CountNoun::OtherFile, l10n));
+    if contents.books == 0 && files.is_none() {
+        return on("library-delete-folder-nothing", ("count", contents.folders.into()));
     }
-    let mut parts = Vec::new();
-    if contents.books > 0 {
-        parts.push(l10n.count("library-delete-books-with-progress", contents.books));
+    let rest = listed(folders.into_iter().chain(files).collect(), l10n);
+    if contents.books == 0 {
+        return on("library-delete-folder-files", ("items", rest.into()));
     }
-    if contents.other_files > 0 {
-        parts.push(counted(contents.other_files, CountNoun::OtherFile, l10n));
+    let books = on("library-delete-folder-books", ("count", contents.books.into()));
+    if rest.is_empty() {
+        return books;
     }
-    l10n.fmt("library-delete-folder-body", &[("name", name.into()), ("items", parts.join(", ").into())])
+    format!("{books} {}", l10n.fmt("library-delete-folder-rest", &[("items", rest.into())]))
+}
+/// "1 folder", "1 folder and 4 books", "1 folder, 4 books and 2 other files".
+pub(super) fn listed(mut parts: Vec<String>, l10n: L10n) -> String {
+    let last = parts.pop().unwrap_or_default();
+    if parts.is_empty() {
+        return last;
+    }
+    l10n.fmt("library-list-and", &[("first", parts.join(", ").into()), ("last", last.into())])
+}
+/// What `said` makes of `name`, with as much of the name as fits `width`: the
+/// words around it stay whole.
+pub(super) fn cut_name(
+    text: &mut crate::gfx::TextRenderer,
+    style: TextStyle,
+    width: i32,
+    name: &str,
+    said: impl Fn(&str) -> String,
+) -> String {
+    let said = |name: &str| said(&crate::gfx::isolate_bidi(name));
+    let whole = said(name);
+    let mut fits = |s: &str| text.width(s, style) <= width as f32;
+    let cuts: Vec<usize> = name.char_indices().map(|(i, _)| i).collect();
+    if cuts.is_empty() || fits(&whole) {
+        return whole;
+    }
+    let cut = |i: usize| said(&format!("{}…", name[..cuts[i]].trim_end()));
+    let (mut fitting, mut too_long) = (0, cuts.len());
+    while fitting + 1 < too_long {
+        let middle = (fitting + too_long) / 2;
+        if fits(&cut(middle)) { fitting = middle } else { too_long = middle }
+    }
+    cut(fitting)
 }
 pub(super) fn counted(count: usize, noun: CountNoun, l10n: L10n) -> String {
     let key = match noun {

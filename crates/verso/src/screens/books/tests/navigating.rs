@@ -43,10 +43,10 @@ fn top_drawer_opens_from_the_battery_only_in_a_pages_normal_state() -> anyhow::R
     assert!(!books.allows_top_drawer(), "a menu is open");
     books.overlay = None;
     with_cx(&t, screen, |cx| books.start_selection(Target::Book(id.clone()), cx));
-    assert!(!books.allows_top_drawer(), "Multi-select");
+    assert!(!books.allows_top_drawer(), "Selecting");
     books.selection = None;
     with_cx(&t, screen, |cx| books.start_move(vec![Target::Book(id)], cx));
-    assert!(!books.allows_top_drawer(), "Cut-and-paste carrying");
+    assert!(!books.allows_top_drawer(), "Move to");
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())
@@ -733,14 +733,11 @@ fn browse_by_groups_navigate_like_folders_without_folder_actions() -> anyhow::Re
         assert_eq!((books.tiles.len(), books.books.len(), books.pager.pages), (0, 16, 3));
         assert_eq!(ids(&books)[..3], ["15", "14", "0"]);
         assert_eq!(books.library_subtitle(), "16 books");
-        // Book actions: no Move, in the menu or the selection.
+        // Book actions: all of them, as in a folder.
         books.open_menu("0".into(), Point::new(600, 600), &t);
         let labels = books.menu_labels();
-        assert!(labels.contains(&"Select") && !labels.contains(&"Move"), "{labels:?}");
+        assert!(labels.contains(&"Select") && labels.contains(&"Move"), "{labels:?}");
         books.overlay = None;
-        books.start_selection(Target::Book("0".into()), cx);
-        assert!(!books.selection.as_ref().unwrap().can_move);
-        books.end_selection(cx);
 
         let next = books.next_button(&t);
         tap(&mut books, next, cx);

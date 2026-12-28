@@ -1,8 +1,8 @@
 //! Library around its grid: the title row (`PageHeader`, which Search has
-//! too), and in the bottom bar's upper row the current book's strip, Back
-//! inside a folder or group, and the controls while selecting or moving. Also
-//! what Library says when there is nothing to show (`Empty`), with Home's ways
-//! to get books.
+//! too), and in the bottom bar's upper row the current book's strip and Back
+//! inside a folder or group. Selecting has a bar of its own (`selection`), as
+//! high as this one. Also what Library says when there is nothing to show
+//! (`Empty`), with Home's ways to get books.
 //!
 //! The grid never moves with that row: `rows::library_area` leaves its room
 //! whether it is there or not.
@@ -32,7 +32,7 @@ const LONG_LINES: i32 = 5;
 /// The title row and the bottom bar's upper row.
 pub(super) struct Frame {
     pub head: PageHeader,
-    /// The strip's place, or the controls' while selecting.
+    /// The strip's place.
     pub strip: Rect,
     /// The current book, while the strip shows it.
     pub book: Option<String>,
@@ -114,10 +114,9 @@ impl Books {
         if self.in_groups() {
             return Some(Empty::split(&self.groups_empty_message(l10n)));
         }
-        // Nothing can be moved into the store's folder, and what is being
-        // moved is told by the controls below.
+        // Nothing can be moved into the store's folder.
         let folder = self.navigation.folder.as_deref();
-        let line = if self.carrying() || folder.is_none_or(files::is_store_books_folder) {
+        let line = if folder.is_none_or(files::is_store_books_folder) {
             String::new()
         } else {
             text("library-empty-folder-line")
@@ -139,13 +138,14 @@ impl Books {
     pub(super) fn place_frame(&mut self, t: &Theme) {
         self.status.place(self.screen, t);
         self.frame.head.place(self.screen, t);
-        self.frame.head.menu = self.selection.is_none() || self.carrying();
+        self.frame.head.menu = !self.choosing();
         self.sync_pages();
-        let controls = self.selection.is_some();
-        let back = !self.is_top_level() && (!controls || self.carrying());
-        self.frame.book = self.home.resume().filter(|_| !controls).map(|entry| entry.book.id.clone());
-        let beside = controls || self.frame.book.is_some();
-        self.place_nav(Place::Library, back || beside, t);
+        // Selecting has a bar as high as this one with its upper row.
+        let choosing = self.choosing();
+        let back = !self.is_top_level() && !choosing;
+        self.frame.book = self.home.resume().filter(|_| !choosing).map(|entry| entry.book.id.clone());
+        let beside = self.frame.book.is_some();
+        self.place_nav(Place::Library, back || beside || choosing, t);
         let mut row = self.nav.strip().unwrap_or_default();
         if back {
             let (place, rest) = if beside { row.split_right(t.mm(BACK_W_MM)) } else { (row, Rect::default()) };
@@ -230,10 +230,6 @@ impl Books {
             back.draw(cx);
         }
         let strip = self.frame.strip;
-        if self.selection.is_some() {
-            draw_strip_tile(cx, strip);
-            return;
-        }
         let Some(entry) = self.home.resume().filter(|_| self.frame.book.is_some()) else { return };
         let (book, status) = (entry.book.clone(), entry.status.clone());
         let t = cx.theme;

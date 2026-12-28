@@ -18,13 +18,33 @@ impl Books {
             smart_counts(self.folders.len(), self.books.len(), l10n)
         }
     }
-    /// What was accepted in a sheet or a question, and waits for the frame
-    /// saying so to be on screen.
-    fn accepted_request(&self) -> Option<&ConfirmRequest> {
-        match &self.overlay {
-            Some(Overlay::Confirm(confirm)) => confirm.working.then_some(&confirm.target),
-            Some(Overlay::Ask(question)) => question.working.then_some(&question.request),
-            _ => None,
+    /// A question that waits for its frame to be on screen: before its count
+    /// is asked for, or what was accepted is done.
+    fn waiting_question(&self) -> Option<&Question<ConfirmRequest>> {
+        let Some(Overlay::Ask(question)) = &self.overlay else { return None };
+        matches!(question.stage, Stage::Counting(None) | Stage::Working).then_some(question)
+    }
+    /// Where the keys under a folder's name start: what would be cut there
+    /// isn't drawn. Search has its own room above its keyboard.
+    pub(super) fn keys_top(&self) -> i32 {
+        if let Some(Overlay::Name(naming)) = &self.overlay { naming.keyboard.rect().y } else { i32::MAX }
+    }
+    /// The one menu, panel or sheet over the page.
+    fn draw_overlay(&mut self, cx: &mut DrawCx) {
+        match &mut self.overlay {
+            Some(Overlay::Menu(_, panel)) => panel.draw(cx),
+            Some(Overlay::Browse(panel)) => panel.draw(cx),
+            Some(Overlay::Catalogs(_, menu)) => menu.draw(cx),
+            Some(Overlay::Details(details)) => details.draw(cx),
+            Some(Overlay::Synopsis(synopsis)) => synopsis.draw(cx),
+            Some(Overlay::ResetStats(confirm)) => confirm.draw(cx),
+            Some(Overlay::SameName(panel)) => panel.draw(cx),
+            Some(Overlay::Name(naming)) => naming.draw(cx),
+            Some(Overlay::Offer(offer)) => offer.draw(cx),
+            Some(Overlay::Crash(sheet)) => sheet.draw(cx),
+            Some(Overlay::Jump(jump)) => jump.draw(cx),
+            Some(Overlay::Ask(question)) => question.draw(cx),
+            None => {}
         }
     }
     /// Every page has one, but not an open book.
@@ -187,16 +207,22 @@ impl Screen for Books {
         self.reader.as_ref().is_some_and(Screen::shows_light)
     }
     /// The pages in their normal states: no book, sheet, menu, keyboard,
-    /// multi-select or Cut-and-paste.
+    /// selection or move.
     fn allows_top_drawer(&self) -> bool {
         if let Some(reader) = &self.reader {
             return reader.allows_top_drawer();
         }
-        !self.overlay_open() && !self.typing() && self.selection.is_none() && self.carry.is_none()
+        !self.overlay_open() && !self.typing() && !self.choosing()
     }
     fn draw(&mut self, cx: &mut DrawCx) {
         if let Some(reader) = &mut self.reader {
             reader.draw(cx);
+            return;
+        }
+        if self.moving.is_some() {
+            self.pictures_drawn = false;
+            self.draw_move_page(cx);
+            self.draw_overlay(cx);
             return;
         }
         let t = cx.theme;
@@ -211,7 +237,9 @@ impl Screen for Books {
         } else {
             self.draw_head(cx);
         }
-        let cells = if self.is_home() { Vec::new() } else { self.grid.cells() };
+        let mut cells = if self.is_home() { Vec::new() } else { self.grid.cells() };
+        let above = self.keys_top();
+        cells.retain(|(_, cell)| cell.bottom() <= above);
         self.pictures_drawn = !self.is_home() && self.has_pictures();
         if !self.is_home() {
             self.draw_headings(cx);
@@ -247,11 +275,9 @@ impl Screen for Books {
                     name: &name,
                     subtitle: folder_subtitle(folder, cx.l10n),
                     pressed,
-                    // Like book covers: no Ui hint while selecting, so the
-                    // fast circular badge keeps its own mode.
-                    ui_hint: !pressed && self.selection.is_none(),
+                    ui_hint: !pressed,
                 };
-                let front = folder_tile::draw_tile(cx, tile, &self.store, &mut self.thumbnails);
+                let picture = folder_tile::draw_tile(cx, tile, &self.store, &mut self.thumbnails);
                 if parent_line {
                     let context = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
                     let context = path_tail(cx.text, &context, t.caption, cell.w);
@@ -261,7 +287,7 @@ impl Screen for Books {
                     cx.line(&context, t.caption.gray(INK2), line, HAlign::Left);
                 }
                 if self.selection.is_some() {
-                    self.draw_tick(cx, Target::Folder(path.clone()), cell, front);
+                    self.draw_target_circle(cx, &Target::Folder(path.clone()), picture, None);
                 }
                 continue;
             }
@@ -272,18 +298,17 @@ impl Screen for Books {
             if self.grid.pressed() == Some(i) {
                 cx.canvas.stroke_rounded_rect(cover, 0.0, (2 * t.border) as f32, INK);
                 cx.hint(cover, RefreshMode::Fast);
-            } else if self.selection.is_none() {
+            } else {
                 cx.hint(cover, RefreshMode::Ui);
             }
-            // While selecting, the cover takes the default grayscale mode; a
-            // Ui hint would override the fast tick box drawn over its corner.
             let state = self.shown_state(book);
             let state = state.as_deref();
             let finished = state.is_some_and(|s| s.finished);
             if finished {
                 draw_finished_badge(cx, cover);
             }
-            let badge = self.series_badges && (self.selection.is_none() || self.carrying());
+            // Its corner is the circle's.
+            let badge = self.series_badges && self.selection.is_none();
             if let Some(number) = library::series_badge(book).filter(|_| badge) {
                 draw_number_badge(cx, cover, &number);
             }
@@ -292,8 +317,8 @@ impl Screen for Books {
                 progress::draw(cx, bar, book.metadata.length, fill, self.progress);
             }
             cx.label(&book.metadata.title, t.text.detail, INK, title, HAlign::Left);
-            if self.selection.is_some() && !crate::library::format::is_store_book(&book.path) {
-                self.draw_tick(cx, Target::Book(book.id.clone()), cell, cover);
+            if self.selection.is_some() && !selection::book_protected(book) {
+                self.draw_target_circle(cx, &Target::Book(book.id.clone()), cover, None);
             }
         }
         if self.search.is_some() {
@@ -303,7 +328,9 @@ impl Screen for Books {
         } else {
             self.draw_empty(cx);
         }
-        if self.search.is_some() {
+        if let Some(selection) = &self.selection {
+            selection.draw(cx);
+        } else if self.search.is_some() {
             self.draw_search_field(cx);
         } else {
             self.nav.draw(cx);
@@ -311,26 +338,7 @@ impl Screen for Books {
                 self.draw_upper_row(cx);
             }
         }
-        let paste_reason = self.paste_reason_with(cx.l10n);
-        if let Some(selection) = &mut self.selection {
-            selection.paste.enabled = paste_reason.is_none();
-            selection.draw(cx, paste_reason.as_deref());
-        }
-        match &mut self.overlay {
-            Some(Overlay::Menu(_, panel)) => panel.draw(cx),
-            Some(Overlay::Browse(panel)) => panel.draw(cx),
-            Some(Overlay::Catalogs(_, menu)) => menu.draw(cx),
-            Some(Overlay::Details(details)) => details.draw(cx),
-            Some(Overlay::Synopsis(synopsis)) => synopsis.draw(cx),
-            Some(Overlay::Confirm(confirm)) => confirm.draw(cx),
-            Some(Overlay::Clash(clash)) => clash.draw(cx),
-            Some(Overlay::Name(sheet)) => sheet.draw(cx),
-            Some(Overlay::Offer(offer)) => offer.draw(cx),
-            Some(Overlay::Crash(sheet)) => sheet.draw(cx),
-            Some(Overlay::Jump(jump)) => jump.draw(cx),
-            Some(Overlay::Ask(question)) => question.draw(cx),
-            None => {}
-        }
+        self.draw_overlay(cx);
         if !self.thumbnails.requests.is_empty() {
             self.library.repair(std::mem::take(&mut self.thumbnails.requests));
         }
@@ -381,7 +389,13 @@ impl Screen for Books {
             }
             Some(_) => {}
             None => {
-                let page = if self.is_home() { None } else { self.frame.head.on_key(key) };
+                let page = if let Some(moving) = &mut self.moving {
+                    moving.head.on_key(key)
+                } else if self.is_home() {
+                    None
+                } else {
+                    self.frame.head.on_key(key)
+                };
                 if let Some(page) = page {
                     self.go_to_page(page, cx);
                 }
@@ -393,15 +407,16 @@ impl Screen for Books {
         if let Some(reader) = &mut self.reader {
             return reader.on_text_input(input, cx);
         }
-        if let Some(Overlay::Name(sheet)) = &mut self.overlay {
-            let event = sheet.edit(input);
-            if matches!(event, Some(NameEvent::Submit)) {
-                self.submit_name(cx);
+        if let Some(Overlay::Name(naming)) = &mut self.overlay {
+            match naming.edit(input, cx.theme) {
+                Some(NameEvent::Submit) => self.submit_name(cx),
+                Some(NameEvent::Close) => self.overlay = None,
+                None => {}
             }
             cx.redraw();
             return true;
         }
-        if matches!(self.overlay, Some(Overlay::Confirm(_) | Overlay::Ask(_))) || self.carrying() {
+        if matches!(self.overlay, Some(Overlay::ResetStats(_) | Overlay::Ask(_))) || self.moving.is_some() {
             return true;
         }
         if self.search.is_none() {
@@ -437,7 +452,7 @@ impl Screen for Books {
         self.reader.is_none()
             && self.pending_deletes.is_empty()
             && self.pending_marks.is_empty()
-            && self.accepted_request().is_some()
+            && self.waiting_question().is_some()
     }
     fn run_pending_work(&mut self, cx: &mut EventCx) -> Action {
         if let Some(location) = self.amazon_open.take() {
@@ -446,10 +461,11 @@ impl Screen for Books {
         if !self.pending_deletes.is_empty() || !self.pending_marks.is_empty() {
             return Action::None;
         }
-        let Some(request) = self.accepted_request().cloned() else { return Action::None };
-        match request {
-            ConfirmRequest::CountItem(_) | ConfirmRequest::CountSelection(_) => self.count_delete_target(request, cx),
-            _ => self.delete_target(request, cx),
+        let Some(question) = self.waiting_question() else { return Action::None };
+        match (question.stage, question.request.clone()) {
+            (Stage::Working, request) => self.carry_out(request, cx),
+            (_, ConfirmRequest::Delete(targets)) => self.count_delete_target(&targets, cx),
+            (_, ConfirmRequest::Mark(..)) => {}
         }
         Action::None
     }
@@ -721,7 +737,7 @@ impl Screen for Books {
         }
     }
     fn on_sleep(&mut self) {
-        // A clash sheet can wait through sleep, and power can fail meanwhile.
+        // A question about a taken name can wait through sleep, and power can fail meanwhile.
         self.persist_paste();
         self.flush_navigation();
         self.touching = false;

@@ -2935,26 +2935,20 @@ nav-goal-pages =
         [one] { $done } of { $goal } page
        *[other] { $done } of { $goal } pages
     }
+# A button while selecting books and folders: selects all of them.
+library-action-all = All
 library-action-delete = Delete
 library-action-details = Details
 library-action-move = Move
 library-action-open = Open
-library-action-paste = Paste
 library-action-select = Select
-library-action-select-all = Select all
 library-action-synopsis = Synopsis
 library-back = Back
 library-browse-by = Browse by
 library-browse-files = Folders and files
 library-browse-show = Show
 library-browse-sort = Sort
-library-clash-apply-all = Apply to remaining
-library-clash-book = “{ $name }” or its KOReader data already exists here.
-library-clash-file = “{ $name }” already exists here.
-library-clash-folder = A folder named “{ $name }” already exists here.
 library-clash-keep-both = Keep both
-library-clash-skip = Skip
-library-clash-title = Name already taken
 library-count-finished =
     { $count ->
         [one] { $count } finished
@@ -2970,29 +2964,34 @@ library-count-other-files =
         [one] 1 other file
        *[other] { $count } other files
     }
-library-counting-folder = Counting folder contents…
-library-counting-selection = Counting selected items…
-library-create-button = Create
-library-delete-book-body = “{ $title }” and its reading progress will be removed from this device.
+library-counting = Counting…
 library-delete-book-error = Couldn't delete the book: { $error }
-library-delete-book-title = Delete book?
-library-delete-books-with-progress =
+library-delete-book-text = The book goes from this { $device }, with your place in it.
+library-delete-folder-books =
     { $count ->
-        [one] 1 book and its reading progress
-       *[other] { $count } books and their reading progress
+        [one] The folder and the book in it go from this { $device }, with your place in it.
+       *[other] The folder and the { $count } books in it go from this { $device }, with your place in each.
     }
-library-delete-folder-body = “{ $name }” and everything in it will be removed from this device: { $items }.
-library-delete-folder-empty =
+# For a folder without books; $items is library-list-and.
+library-delete-folder-files = The folder and everything in it go from this { $device }: { $items }.
+library-delete-folder-nothing =
     { $count ->
-        [0] The empty folder “{ $name }” will be removed from this device.
-        [1] “{ $name }” and the empty folder in it will be removed from this device.
-       *[other] “{ $name }” and the { $count } empty folders in it will be removed from this device.
+        [0] The folder is empty. It goes from this { $device }.
+        [1] The folder and the empty folder in it go from this { $device }.
+       *[other] The folder and the { $count } empty folders in it go from this { $device }.
     }
 library-delete-folder-partial = { $error }. { $books } removed before it stopped.
-library-delete-folder-title = Delete folder?
-library-delete-selection-body = { $items } will be removed from this device.
-library-delete-selection-title = Delete selection?
-library-delete-selection-with-folders = The selection and everything in its folders will be removed from this device: { $items }.
+# After library-delete-folder-books: the folders and other files in it.
+library-delete-folder-rest = Also in it: { $items }.
+# $items is library-list-and: "1 folder and 4 books". $books is how many books that is.
+library-delete-several-text =
+    { $books ->
+        [0] { $items } go from this { $device }.
+        [1] { $items } go from this { $device }, with your place in the book.
+       *[other] { $items } go from this { $device }, with your place in each book.
+    }
+library-delete-several-title = Delete these { $count }?
+library-delete-title = Delete “{ $name }”?
 library-deleted-book-keep-sidecar = Deleted “{ $name }”, but couldn't remove its KOReader data
 library-deleted-items = Deleted { $items }
 library-deleted-items-sidecars = Deleted { $items } (kept { $books } of KOReader data)
@@ -3000,7 +2999,6 @@ library-deleted-name = Deleted “{ $name }”
 library-deleted-partial-header = Deleted { $deleted } of { $total }:
 library-deleted-sidecars-stayed = Deleted, but their KOReader data stayed behind:
 library-deleting = Deleting…
-library-deleting-items = Deleting { $items }…
 library-deletion-incomplete-title = Deletion incomplete
 library-empty-folder = This folder is empty
 library-empty-folder-line = To move a book here, hold it in the library and choose Move.
@@ -3014,25 +3012,32 @@ library-finish-body =
        *[other] The { $count } books not finished yet will be marked as finished. Your place in each stays.
     }
 library-finish-body-uncounted = The books not finished yet will be marked as finished. Your place in each stays.
+library-finish-several-title = Finish these { $count }?
 library-finish-title = Finish “{ $name }”?
 library-finished-of = { $finished } of { $books } finished
 library-folder-created = Folder created
-library-folder-name-placeholder = Folder name
 library-folder-renamed = Folder renamed
 # On a held book: stopped reading without finishing it.
 library-gave-up = Gave up
 library-go-to-a-letter = Go to a letter
 library-go-to-a-page = Go to a page
 library-held-in = In { $place }
+# Under Delete: changes nothing.
+library-keep = Keep
 library-leave-as-is = Leave as is
+# The last two parts of a list; $first can be several with commas: "1 folder, 4 books and 2 other files".
+library-list-and = { $first } and { $last }
 library-loading-states = Loading reading states…
 library-marked-gave-up = Marked as given up
 library-marked-finished = Marked finished
 library-marked-group-finished = Marked { $books } in “{ $name }” finished
 library-marked-group-partial = Couldn't save book status: { $error }. { $books } marked.
 library-marked-group-unfinished = Marked { $books } in “{ $name }” unfinished
+library-marked-several-finished = Marked { $books } finished
+library-marked-several-unfinished = Marked { $books } unfinished
 library-marked-unfinished = Marked unfinished
 library-marking-progress = Marking “{ $name }”…
+library-marking-several = Marking…
 library-missing-folders-hint =
     { $count ->
         [1] Choose your folders again, or rescan if it's back.
@@ -3043,18 +3048,30 @@ library-missing-folders-line1 =
         [1] Verso can't find the library folder { $paths }. It may have been renamed, moved or deleted.
        *[other] Verso can't find the library folders { $paths }. They may have been renamed, moved or deleted.
     }
+# In place of a folder's number of books: it is moved itself, or the folder it is in is.
+library-move-being-moved = Being moved
 library-move-cancelled =
     { $skipped ->
         [0] Moved { $moved } of { $total } · rest left in place
        *[other] Moved { $moved } of { $total } · { $skipped } skipped · rest left in place
     }
+library-move-choose = Choose a folder
 library-move-failed-header =
     { $skipped ->
         [0] Moved { $moved } of { $total } before it stopped.
        *[other] Moved { $moved } of { $total } ({ $skipped } skipped) before it stopped.
     }
+library-move-here = Move here
 library-move-incomplete-title = Move incomplete
+# In place of a folder's number of books: what is moved is in it already.
+library-move-it-is-here = It is here
+library-move-one = Move { $name }
+library-move-one-to = Move { $name } to { $folder }
 library-move-partial-toast = Moved { $moved } of { $total } before it stopped
+library-move-several-to = Move { $count } to { $folder }
+library-move-they-are-here = They are here
+# The page to choose a folder on.
+library-move-to = Move to
 library-moved-items =
     { $skipped ->
         [0] Moved { $items }
@@ -3068,10 +3085,6 @@ library-off-home = Off Home
 library-open-book-removed = Book was removed
 library-open-state-unreadable = Couldn't read this book's saved place. Try again in a moment.
 library-other-books = Other books
-library-paste-choose-dest = Choose a destination folder
-library-paste-choose-other = Choose a different folder
-library-paste-inside-moving = Cannot paste inside a moving folder
-library-paste-or-cancel-first = Paste or cancel first
 # A button on a held book: keep it on Home.
 library-pin = Pin
 library-pin-limit = Up to { $max } books can be pinned. Unpin one first.
@@ -3079,9 +3092,17 @@ library-pinned = Pinned to Home
 library-removed-from-home = Removed from Home
 # A button on a held folder: one short word.
 library-rename = Rename
-library-rename-button = Rename
-library-rename-folder-title = Rename folder
 library-rescan = Rescan
+# Under library-same-name-title, where only a book's KOReader data has that name.
+library-same-name-data = Only its KOReader data
+library-same-name-file = A file with that name
+library-same-name-folder = A folder with that name
+# A switch: the next answer counts for the rest too.
+library-same-name-others = The same for the others
+library-same-name-progress = { $moved } of { $total } moved
+library-same-name-skip = Skip it
+library-same-name-stop = Stop here
+library-same-name-title = { $name } is already there
 library-save-choices-error = Couldn't save the sort and view: { $error }
 library-save-nav-error = Couldn't save library navigation: { $error }
 library-save-status-error = Couldn't save book status: { $error }
@@ -3100,8 +3121,7 @@ library-selection-count =
         [one] 1 selected
        *[other] { $count } selected
     }
-library-selection-moving = Moving { $items }
-library-selection-word = selected
+library-selection-hint = Tap a book or a folder to add it
 library-series-line = { $author }, { $books }
 library-synopsis-empty = This book has no synopsis
 library-synopsis-empty-sheet = This book has no synopsis.
