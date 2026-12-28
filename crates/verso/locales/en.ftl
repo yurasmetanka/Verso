@@ -1375,7 +1375,6 @@ highlights-marks = Marks
 highlights-reading-mark = Reading mark by double tap
 highlights-corner = Bookmark by the top corner
 text-value = { $font }, { $size } pt
-text-applies-all-books = Applies to all books
 text-sample-1 = The sea lay flat and pale under the early light, a single line of gulls turning slowly above the harbour wall.
 text-sample-2 = She folded the letter twice, tucked it between the pages, and set out along the cliff path before the mist lifted.
 
@@ -1732,7 +1731,6 @@ dicts-err-prefs-too-big = Dictionary preferences exceed the 1 MiB limit. Remove 
 dicts-assigned-to = Assigned to { $name }
 dicts-built-in = Built-in
 dicts-card-text-size = Text size
-dicts-card-text-size-note = Automatic follows the book’s font size, from 9 to 14 pt.
 dicts-delete = Delete
 dicts-delete-dictionary-message = Delete “{ $name }”? Its files are removed from Verso's dictionaries folder, and it is forgotten in every set. This can't be undone.
 dicts-delete-dictionary-title = Delete dictionary
@@ -1895,7 +1893,6 @@ lookup-provider-google = Google Translate
 lookup-provider-google-sub = No setup needed
 lookup-read-error = Couldn’t read this entry. Open Dictionaries for details, or choose another result.
 lookup-save-prefs-error = Couldn't save dictionary preferences
-lookup-size-automatic = Automatic
 lookup-submit = Look up
 lookup-tab-dictionary = Dictionary
 lookup-tab-translate = Translate
@@ -2684,25 +2681,8 @@ web-uploading = Uploading
 ## Text Sheet, Reader Menu, Layout, Reader, Search & Notes (#29)
 
 text-sheet-tab-text = Text
-text-sheet-tab-format = Format
 text-sheet-font = Font
-text-sheet-font-cap = FONT
-text-sheet-size-cap = SIZE
-text-sheet-weight-cap = WEIGHT
-text-sheet-line-spacing-cap = LINE SPACING
-text-sheet-contrast-cap = CONTRAST
-text-sheet-word-spacing-cap = WORD SPACING
 text-sheet-word-spacing = Word spacing
-text-sheet-alignment-cap = ALIGNMENT
-text-sheet-paragraphs-cap = PARAGRAPHS
-# Under Paragraphs: the gap between paragraphs with Spaced or Both.
-text-sheet-paragraph-spacing = Spacing
-text-sheet-paragraph-spacing-cap = PARAGRAPH SPACING
-text-sheet-hyphenation = Hyphenation
-text-sheet-book-styles = Book styles
-text-sheet-book-margins = Book margins
-# A switch: whether the book's own line heights count.
-text-sheet-book-line-spacing = Book line spacing
 text-sheet-align-book = Book
 text-sheet-align-left = Left
 text-sheet-align-justify = Justify
@@ -2712,14 +2692,11 @@ text-sheet-para-spaced = Spaced
 text-sheet-para-both = Both
 text-sheet-pt = { $value } pt
 font-publisher = Publisher font
-font-inter-default = Inter (default)
 font-loading = Loading fonts…
 font-more = More fonts…
 # Shows the next fonts in the same panel.
 font-more-shown = More fonts
 font-get-more = Get more fonts
-font-more-faces = { $faces } · { $size } download
-font-more-size = { $size } download
 # The reading bar, at the bottom while the Reader Menu is open. Two short
 # texts share each of its lines: keep them short.
 reading-bar-chapter-pages-left =
@@ -2781,7 +2758,6 @@ layout-part-24-hours = 24 h
 layout-part-12-hours = 12 h
 # The value under "Nothing".
 layout-part-empty = empty
-layout-title = Page layout
 layout-bar-top = Top bar
 layout-bar-bottom = Bottom bar
 layout-margin-side = Side
@@ -2790,16 +2766,11 @@ layout-margin-bottom = Bottom
 layout-progress-off = Off
 layout-progress-top = Top
 layout-progress-bottom = Bottom
-layout-margin-mm = { $value } mm
 layout-picker-nothing = Nothing
 layout-bars-cap = BARS
 layout-progress-line-cap = PROGRESS LINE
 layout-chapter-marks = Chapter marks
-layout-margins-cap = MARGINS
-layout-margins-mm-cap = MARGINS (MM)
-layout-reset = Reset
 layout-two-pages = Two pages in landscape
-layout-text-to-footer = Extend text to the footer
 layout-tap-slot-hint = Tap a slot to change what it shows
 reader-opening-book = Opening book
 reader-laying-out = Laying out…
