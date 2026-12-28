@@ -22,7 +22,7 @@ use super::{Env, PageId, PendingSave, SettingsScreen};
 /// Current font and size, for Reading's link row and Settings search.
 pub(super) fn summary(s: &Settings, l10n: L10n) -> String {
     let font = crate::gfx::isolate_bidi(&s.typography.font);
-    l10n.fmt("text-summary", &[("font", font.into()), ("size", (s.typography.size_pt.round() as i32).into())])
+    l10n.fmt("text-value", &[("font", font.into()), ("size", (s.typography.size_pt.round() as i32).into())])
 }
 
 pub(super) struct TextScreen {
@@ -140,7 +140,7 @@ impl Screen for TextScreen {
         let (note_rect, sample_rect) = self.preview_rects(t);
         cx.line(&cx.l10n.t("text-applies-all-books"), t.small.gray(INK2), note_rect, HAlign::Left);
         // Held sideways the font list covers the sample.
-        let covered = self.font_list.as_ref().and_then(FontList::panel).is_some_and(|p| p.contains_rect(&sample_rect));
+        let covered = self.font_list.as_ref().map(FontList::panel).is_some_and(|p| p.contains_rect(&sample_rect));
         if !sample_rect.is_empty() && !covered {
             let size = self.typography.font_px(t.dpi) as f32;
             let family = self.preview_family(cx.text);
@@ -369,7 +369,7 @@ mod tests {
         assert_eq!(store.settings().typography.font, "Publisher font");
         assert_eq!(
             summary(&store.settings(), L10n::default()),
-            format!("Publisher font · {} pt", (before_size + 3.0) as i32)
+            format!("Publisher font, {} pt", (before_size + 3.0) as i32)
         );
         // Preview draws Publisher font cleanly (falls back to Literata).
         draw(&mut s, &t, PW);

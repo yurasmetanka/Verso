@@ -477,18 +477,26 @@ def open_settings(size, dpi, tiles=OLD_TILES):
     return [*screen.open_drawer(), *screen.drawer_tile(tiles, 'settings')]
 
 
-def settings_row_center(size, dpi, index):
-    """Row `index` of Settings' list: Reading, Display, Library, Dictionaries
-    & translation, Wi-Fi & transfer, Updates & downloads, Help, Advanced. One
-    column where eight rows of 12 mm fit, else two of four."""
+SETTINGS_TABS = ('reading', 'library', 'screen', 'sync', 'general', 'close')
+
+
+def settings_tab(size, dpi, name):
+    """A tab of Settings' bottom bar, or Close, for the right hand (Close comes
+    first for the left one)."""
     w, h = size
-    top = mm(13.0, dpi) + mm(2.0, dpi)
-    area_h = h - mm(5.0, dpi) - top
-    per = 8 if area_h // 8 >= mm(12.0, dpi) else 4
-    row_h = min(area_h // per, mm(15.0, dpi))
-    column = index // per
-    x = w // 2 if per == 8 else (w // 2) * column + w // 4
-    return x, top + (index % per) * row_h + row_h // 2
+    side, gap = mm(2.2, dpi), mm(1.1, dpi)
+    button_w = (w - 2 * side - 5 * gap) / 6
+    return side + SETTINGS_TABS.index(name) * (button_w + gap) + button_w / 2, h - mm(NAV_BAR_MM, dpi) / 2
+
+
+def settings_row(size, dpi, above, noted=False):
+    """The row of a page of Settings under those in `above`: each 'row',
+    'note' (a row with an explanation) or 'heading'. `noted` has one too."""
+    heights = {'row': 9.5, 'note': 12.7, 'heading': 7.1}
+    y = mm(13.9, dpi) + sum(mm(heights[kind], dpi) for kind in above)
+    if above[:1] == ('heading',):
+        y -= mm(1.7, dpi)
+    return size[0] / 2, y + mm(heights['note' if noted else 'row'], dpi) / 2
 
 
 # What a held book's and folder's panels hold in Library, in order. A book

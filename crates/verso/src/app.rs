@@ -183,7 +183,7 @@ pub struct App {
     /// under the prompts and toasts.
     drawer: Option<TopDrawer>,
     /// Switches Wi-Fi, Bluetooth and SSH for the Top Drawer and Settings →
-    /// Wi-Fi & transfer; made on first use and kept, so a switch finishes
+    /// General; made on first use and kept, so a switch finishes
     /// (and its result is kept) after either screen closes.
     net: Option<std::sync::Arc<DrawerWorker>>,
     /// `NetState::finished` when the claimed SSH name was last checked.
@@ -290,7 +290,7 @@ impl App {
 
     /// Draws the interface in `font` instead of Inter (`None`); false when
     /// its file can't be read and Inter stays, which the store notes for
-    /// Settings → Display. Call before screens measure text: at startup
+    /// Settings → General → Interface font. Call before screens measure text: at startup
     /// (after `set_services`), before the first frame, or in `prepare_rebuild`.
     pub fn set_ui_font(&mut self, font: Option<&crate::store::UiFont>) -> bool {
         let loaded = self.text.set_ui_font(font.map(|f| (f.name.as_str(), f.file.as_path())));

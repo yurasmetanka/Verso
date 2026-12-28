@@ -74,9 +74,9 @@ def main():
     # Turned off, the corner turns the page like the rest of the forward zone.
     state = run('corner-off', 'pw6', {'bookmark_corner': False}, [*page2, *corner])
     assert records(state) == []
-    run('settings', 'pw6', {}, [], screen='settings')
-    run('settings-off', 'pw6', {'bookmark_corner': False}, [], screen='settings')
-    run('settings-left-handed', 'pw6', {'tap_zones': 'mirrored'}, [], screen='settings')
+    run('settings', 'pw6', {}, [], screen='settings/highlights')
+    run('settings-off', 'pw6', {'bookmark_corner': False}, [], screen='settings/highlights')
+    run('settings-left-handed', 'pw6', {'tap_zones': 'mirrored'}, [], screen='settings/by-tap')
 
     # A bookmark with a note: the corner asks first. Notes are added from the
     # Notes list (Phase 3), so this one is written into the record.

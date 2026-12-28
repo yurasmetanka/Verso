@@ -1,4 +1,4 @@
-//! Settings → Dictionaries & translation → Get dictionaries (also the
+//! Settings → Reading → Dictionaries → Get dictionaries (also the
 //! first row of Manage dictionaries): the packs of the signed dictionary
 //! catalog (`dictionary::downloads`), searchable by English and native
 //! language names and pair codes (`de-en`). Packs for the languages of the
@@ -731,7 +731,8 @@ impl PackSheet {
         message.push_str(&sizes);
         if too_new {
             message.push_str("\n\n");
-            message.push_str(&l10n.fmt("pack-sheet-needs-newer", &[("version", pack.min_app.to_string().into())]));
+            message
+                .push_str(&l10n.fmt("pack-sheet-needs-newer-place", &[("version", pack.min_app.to_string().into())]));
         }
         if let Some(failure) = failure.filter(|_| !matches!(state, RowState::Working(_))) {
             message.push_str("\n\n");

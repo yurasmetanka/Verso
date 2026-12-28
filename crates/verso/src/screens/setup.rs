@@ -4,7 +4,7 @@
 //! is saved the moment it is made, through the same settings as Settings;
 //! only Skip and Ready set `Settings::setup_done`, so quitting midway
 //! shows setup again from Welcome with the choices in place. Settings →
-//! Help → *Run setup again* pushes the same screen over Settings.
+//! General → Help → *Run setup again* pushes the same screen over Settings.
 //!
 //! Turning a page redraws the content area (a `Ui` refresh of what
 //! changed); trying a zone on the sketch updates the sketch only.
@@ -42,7 +42,7 @@ use crate::screens::reader::layout::{LayoutView, sample_data, sample_toc};
 use crate::screens::settings::{draw_zones, switch_row};
 use crate::screens::transfer::TransferScreen;
 use crate::screens::{Action, EventCx, RelayoutState, Screen, untested};
-use crate::store::{Settings, Store, TapZones};
+use crate::store::{Hand, Settings, Store, TapZones};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
@@ -80,6 +80,8 @@ pub struct SetupResume {
     /// The untested-model line on Welcome.
     pub untested: bool,
     pub imports: Imports,
+    /// The hand before setup's tap zones changed it.
+    pub hand: Option<Hand>,
 }
 /// The import pages shown.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -206,6 +208,9 @@ pub struct SetupScreen {
     sketch: Rect,
     sketch_press: Press,
     tried: Option<Zone>,
+    /// The hand before the zones tried here changed it: Halves are the same
+    /// for both, and give it back.
+    hand: Option<Hand>,
     caption: Rect,
     corner: Toggle,
     /// The column of the switch rows (Turning pages and Ready).
@@ -393,6 +398,7 @@ impl SetupScreen {
             sketch,
             sketch_press: Press::default(),
             tried: None,
+            hand: None,
             caption,
             corner,
             switches,
@@ -417,6 +423,7 @@ impl SetupScreen {
         let l10n = store.l10n();
         let mut this = Self::build(t, screen, store, waker, state.untested, state.imports, l10n);
         this.go(state.page);
+        this.hand = state.hand;
         this
     }
 
@@ -462,7 +469,7 @@ impl SetupScreen {
         let subtitle = l10n.t("setup-welcome-subtitle");
         let untested = self.untested.then(|| {
             let model = self.store.model_name().unwrap_or_else(|| crate::platform::device_name().to_owned());
-            l10n.fmt("untested-message", &[("model", model.into())])
+            l10n.fmt("untested-message-place", &[("model", model.into())])
         });
         let layout = welcome_layout(
             t,
@@ -571,7 +578,12 @@ impl SetupScreen {
         let every = l10n.fmt("setup-updates-every", &[("hours", hours.into())]);
         let updates_label = l10n.t("updates-auto-check");
         y = switch_row(cx, &mut self.auto_check, (&updates_label, &every), c.x, y, c.w);
-        cx.paragraph(&l10n.t("setup-ready-rerun"), t.small.gray(INK2), Rect::new(c.x, y, c.w, t.mm(6.0)), HAlign::Left);
+        cx.paragraph(
+            &l10n.t("setup-ready-rerun-place"),
+            t.small.gray(INK2),
+            Rect::new(c.x, y, c.w, t.mm(6.0)),
+            HAlign::Left,
+        );
     }
 
     // ---- From KOReader, From Amazon's reader ----
@@ -669,7 +681,16 @@ impl SetupScreen {
 
     fn turning_gesture(&mut self, g: &Gesture, cx: &mut EventCx) {
         if let Some(i) = self.zones.on_gesture(g) {
-            if self.save(cx, "settings-what-tap-zones", |s| s.tap_zones = TapZones::ALL[i]) {
+            let zones = TapZones::ALL[i];
+            let hand = self.hand.unwrap_or(self.store.settings().hand());
+            let pick = |s: &mut Settings| {
+                s.set_tap_zones(zones);
+                if zones == TapZones::Halves {
+                    s.set_hand(hand);
+                }
+            };
+            if self.save(cx, "settings-what-tap-zones", pick) {
+                self.hand = (zones != TapZones::Halves).then_some(hand);
                 self.tried = None;
             } else {
                 let current = self.store.settings().tap_zones;
@@ -723,7 +744,8 @@ impl Screen for SetupScreen {
     }
 
     fn relayout_state(&self, state: &mut RelayoutState) {
-        state.setup = Some(SetupResume { page: self.page, untested: self.untested, imports: self.imports });
+        state.setup =
+            Some(SetupResume { page: self.page, untested: self.untested, imports: self.imports, hand: self.hand });
     }
 
     /// Not during the KOReader import, which a rebuild would cancel, or
@@ -925,7 +947,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
     let s = SetupScreen::build(t, screen, store.clone(), Waker::new(|| {}), false, Imports::default(), l10n);
     let subtitle = l10n.t("setup-welcome-subtitle");
     let model = store.model_name().unwrap_or_else(|| crate::platform::device_name().to_owned());
-    let untested_msg = l10n.fmt("untested-message", &[("model", model.into())]);
+    let untested_msg = l10n.fmt("untested-message-place", &[("model", model.into())]);
     let mut samples = Vec::new();
     for (name, note) in [("Setup: Welcome", None), ("Setup: Welcome (untested)", Some(untested_msg.as_str()))] {
         let wl = welcome_layout(t, screen, text, s.language.rect().bottom(), s.start.rect().y, &subtitle, note);
@@ -1013,7 +1035,15 @@ mod tests {
         assert_eq!(s.current(), Page::Library);
         tap(&mut s, &t, |s| s.next.rect());
         assert_eq!(s.current(), Page::Turning);
-        tap(&mut s, &t, |s| s.zones.rect().columns(3, 0)[2]);
+        // Halves are for either hand: trying Left-handed first leaves the hand,
+        // even when the screen turns in between.
+        for zones in 0..3 {
+            tap(&mut s, &t, |s| s.zones.rect().columns(3, 0)[zones]);
+            assert_eq!(store.settings().hand(), [Hand::Right, Hand::Left, Hand::Right][zones]);
+            let mut state = RelayoutState::default();
+            s.relayout_state(&mut state);
+            s = SetupScreen::resume(&t, SCREEN, store.clone(), Waker::new(|| {}), &state.setup.unwrap());
+        }
         tap(&mut s, &t, |s| s.corner.rect());
         tap(&mut s, &t, |s| s.next.rect());
         assert_eq!(s.current(), Page::Layout);
@@ -1049,8 +1079,8 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let store = Store::at(dir.path().to_path_buf());
         let mut settings = store.settings();
-        (settings.setup_done, settings.tap_zones, settings.bookmark_corner, settings.check_updates) =
-            (true, TapZones::Mirrored, false, false);
+        (settings.setup_done, settings.bookmark_corner, settings.check_updates) = (true, false, false);
+        settings.set_tap_zones(TapZones::Mirrored);
         store.save_settings(&settings)?;
         let (mut s, t) = setup(&store);
         assert_eq!((s.zones.selected, s.corner.on, s.auto_check.on), (1, false, false));
@@ -1208,7 +1238,7 @@ mod tests {
         let model = store.model_name().unwrap_or_default();
         for &l10n in i18n::locales() {
             let subtitle = l10n.t("setup-welcome-subtitle");
-            let note = l10n.fmt("untested-message", &[("model", model.clone().into())]);
+            let note = l10n.fmt("untested-message-place", &[("model", model.clone().into())]);
             for (dpi, w, h) in [(167, 600, 800), (167, 800, 600), (300, 1272, 1696), (300, 1696, 1272)] {
                 let t = Theme::for_dpi(dpi);
                 let screen = Rect::new(0, 0, w, h);

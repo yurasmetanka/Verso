@@ -430,7 +430,7 @@ fn the_way_back_names_the_page_where_the_search_began() {
         r.open_search(None, cx);
     });
     // The other hand, chosen in Settings over this page.
-    r.store.update_settings(|s| s.tap_zones = crate::store::TapZones::Mirrored).unwrap();
+    r.store.update_settings(|s| s.set_hand(crate::store::Hand::Left)).unwrap();
     test_cx(&theme, |cx| r.on_background(cx));
     let left = view(&r).shell().button(Place::Page).expect("the way back");
     assert!(left.x < 20, "{left:?}");

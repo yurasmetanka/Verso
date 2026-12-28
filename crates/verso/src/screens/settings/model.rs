@@ -2,20 +2,23 @@
 //! settings and the page's own state after every save and every call into
 //! the page, so a change made elsewhere (the Top Drawer, a failed save)
 //! shows without syncing code.
-//! `SettingsPage` (screen.rs) lays the rows out, keeps their widgets by
-//! `RowId` and hands touches back to the page as row events.
+//! The same rows are drawn in three ways: as the rows of one of the five
+//! pages (`rows.rs`), as the tiles of a panel (`panel.rs`), and in the old
+//! look, by the pages that still have it (`SettingsPage`, screen.rs). Each
+//! keeps its widgets by `RowId` and hands touches back as row events.
 use std::borrow::Cow;
+use std::path::PathBuf;
 use std::time::Instant;
 
 use crate::geom::Rect;
-use crate::gfx::{TextRenderer, Tint};
+use crate::gfx::{Icon, TextRenderer, Tint};
 use crate::i18n::L10n;
 use crate::platform::TextInput;
 use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::ButtonKind;
+use crate::ui::widgets::{ButtonKind, Step};
 
 use super::{PageId, SettingsScreen};
 
@@ -67,6 +70,29 @@ pub(super) struct Row {
     /// The settings page a link opens: search lists that page in its place
     /// and indexes its rows too.
     pub(super) opens: Option<PageId>,
+    /// How a panel or one of the five pages shows it.
+    pub(super) look: Look,
+}
+
+/// What the row's kind doesn't say about its looks in a panel, or on one of
+/// the five pages.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Look {
+    /// A choice's tiles beside each other, before the next line of them; 0
+    /// for all of them in one line.
+    pub(super) columns: usize,
+    /// A choice's last tile, alone in its line, fills it.
+    pub(super) fills: bool,
+    /// The width of a choice's first tile; 0 for the same as the others.
+    pub(super) first_mm: f32,
+    /// A switch in half a line, beside the next one like it.
+    pub(super) half: bool,
+    /// Its picture, beside its name.
+    pub(super) icon: Option<Icon>,
+    /// Something waits behind it.
+    pub(super) dot: bool,
+    /// Switching: its tile takes no touches.
+    pub(super) waiting: bool,
 }
 
 /// One of a choice's options: its name, which search results show, and
@@ -74,15 +100,24 @@ pub(super) struct Row {
 pub(super) struct Opt {
     pub(super) name: Cow<'static, str>,
     pub(super) face: Face,
+    /// A panel's line under it.
+    pub(super) note: Option<Cow<'static, str>>,
 }
 
-/// What a choice's segment shows.
-#[derive(Clone, Copy)]
+/// What a choice's segment or tile shows.
+#[derive(Clone, PartialEq)]
 pub(super) enum Face {
     /// The option's name.
     Text,
     /// A highlight colour's sample, for options a colour says best.
     Swatch(Tint),
+    /// Its name under a picture.
+    Icon(Icon),
+    /// Its name under a small page with the areas that turn it: back in half
+    /// of it, or at its side; `right` is the hand.
+    Taps { half: bool, right: bool },
+    /// Its name in the font of that name.
+    Font(Option<PathBuf>),
 }
 
 pub(super) enum Kind {
@@ -91,6 +126,9 @@ pub(super) enum Kind {
     Choice { options: Vec<Opt>, selected: Option<usize>, proportional: bool },
     /// A label beside an on/off switch.
     Switch { on: bool },
+    /// A value between − and +, which repeat while held. A tap on a value
+    /// that `types` asks for another in words.
+    Stepper { value: String, less: bool, more: bool, types: bool },
     /// A button across the column, or beside its note.
     Button { kind: ButtonKind },
     /// A row that opens something (a page, a screen, a dialog): the label,
@@ -114,6 +152,7 @@ impl Row {
             search: None,
             keywords: Vec::new(),
             opens: None,
+            look: Look::default(),
         }
     }
 
@@ -123,12 +162,17 @@ impl Row {
         options: impl IntoIterator<Item = impl Into<Cow<'static, str>>>,
         selected: Option<usize>,
     ) -> Self {
-        let options = options.into_iter().map(|name| Opt { name: name.into(), face: Face::Text }).collect();
+        let options = options.into_iter().map(|name| Opt { name: name.into(), face: Face::Text, note: None }).collect();
         Self::new(id, label, Kind::Choice { options, selected, proportional: false })
     }
 
     pub(super) fn switch(id: RowId, label: impl Into<String>, on: bool) -> Self {
         Self::new(id, label, Kind::Switch { on })
+    }
+
+    pub(super) fn stepper(id: RowId, label: impl Into<String>, value: impl Into<String>, ends: (bool, bool)) -> Self {
+        let (less, more) = ends;
+        Self::new(id, label, Kind::Stepper { value: value.into(), less, more, types: false })
     }
 
     pub(super) fn button(id: RowId, label: impl Into<String>, kind: ButtonKind) -> Self {
@@ -191,16 +235,17 @@ impl Row {
     }
 
     /// Its value as search results show it: the chosen option, On or Off,
-    /// or a link's value. None while disabled, when it may not apply (Order
-    /// for a book cover) or isn't known yet (Wi-Fi).
+    /// or a link's value. None while disabled, when it isn't known yet
+    /// (Wi-Fi); a choice still says what it is set to.
     pub(super) fn current(&self, l10n: L10n) -> Option<String> {
-        if !self.enabled {
+        if !self.enabled && !matches!(self.kind, Kind::Choice { .. }) {
             return None;
         }
         match &self.kind {
             Kind::Choice { options, selected, .. } => selected.map(|i| options[i].name.clone().into_owned()),
             Kind::Switch { on } => Some(l10n.t(if *on { "switch-on" } else { "switch-off" }).into_owned()),
             Kind::Link { value, .. } => value.clone(),
+            Kind::Stepper { value, .. } => Some(value.clone()),
             _ => None,
         }
     }
@@ -215,13 +260,79 @@ impl Row {
 
     /// A choice's options shown as colour samples, in order; search still
     /// knows them by name.
-    pub(super) fn swatches(mut self, tints: impl IntoIterator<Item = Tint>) -> Self {
+    pub(super) fn swatches(self, tints: impl IntoIterator<Item = Tint>) -> Self {
+        self.faces(tints.into_iter().map(Face::Swatch))
+    }
+
+    /// What a choice's options show, in order.
+    pub(super) fn faces(mut self, faces: impl IntoIterator<Item = Face>) -> Self {
         if let Kind::Choice { options, .. } = &mut self.kind {
-            for (option, tint) in options.iter_mut().zip(tints) {
-                option.face = Face::Swatch(tint);
+            for (option, face) in options.iter_mut().zip(faces) {
+                option.face = face;
             }
         }
         self
+    }
+
+    /// The lines under a choice's options in a panel, in order.
+    pub(super) fn option_notes(mut self, notes: impl IntoIterator<Item = Cow<'static, str>>) -> Self {
+        if let Kind::Choice { options, .. } = &mut self.kind {
+            for (option, note) in options.iter_mut().zip(notes) {
+                option.note = Some(note);
+            }
+        }
+        self
+    }
+
+    /// A stepper's value can be typed.
+    pub(super) fn typed(mut self) -> Self {
+        if let Kind::Stepper { types, .. } = &mut self.kind {
+            *types = true;
+        }
+        self
+    }
+
+    pub(super) fn columns(mut self, columns: usize) -> Self {
+        self.look.columns = columns;
+        self
+    }
+
+    pub(super) fn last_fills(mut self) -> Self {
+        self.look.fills = true;
+        self
+    }
+
+    pub(super) fn first_wide(mut self, mm: f32) -> Self {
+        self.look.first_mm = mm;
+        self
+    }
+
+    pub(super) fn half(mut self) -> Self {
+        self.look.half = true;
+        self
+    }
+
+    pub(super) fn icon(mut self, icon: Icon) -> Self {
+        self.look.icon = Some(icon);
+        self
+    }
+
+    pub(super) fn dot(mut self, on: bool) -> Self {
+        self.look.dot = on;
+        self
+    }
+
+    pub(super) fn waiting(mut self, on: bool) -> Self {
+        self.look.waiting = on;
+        self
+    }
+
+    /// The line under its name on one of the five pages.
+    pub(super) fn line(&self) -> Option<&str> {
+        match &self.kind {
+            Kind::Link { sub: Some(sub), .. } => Some(sub),
+            _ => self.note.as_deref(),
+        }
     }
 
     /// Gives longer labels wider segments instead of equal columns.
@@ -248,8 +359,12 @@ pub(super) enum RowEvent {
     Choose(usize),
     /// A switch's new value.
     Switch(bool),
-    /// A button or a link.
+    /// A button or a link, or a stepper's value.
     Tap,
+    /// A stepper's − or +, again while it is held.
+    Step(Step),
+    /// The finger left the stepper: save what it was stepped to.
+    Release,
 }
 
 /// A settings page: what it shows and what its rows do. A page owns its
@@ -273,6 +388,16 @@ pub(super) trait Page {
     }
 
     fn sections(&self) -> Vec<Section>;
+
+    /// The name on top of its panel; None where the tiles say enough.
+    fn panel_title(&self, l10n: L10n) -> Option<Cow<'static, str>> {
+        Some(self.id().title(l10n))
+    }
+
+    /// Its panel is wide: 55.9 mm, not 42.3.
+    fn wide_panel(&self) -> bool {
+        false
+    }
 
     /// `sections` as shown in `content` (for a paging page, its window's
     /// slice); the default is `sections`. Search uses `sections`, so it

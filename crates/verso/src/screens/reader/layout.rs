@@ -176,7 +176,7 @@ impl LayoutView {
         Self::build(t, screen, frame, Some(top_bar), layout, typography, l10n)
     }
 
-    /// Shows the battery icon in the top bar (for Settings → Reading → Page layout).
+    /// Shows the battery icon in the top bar (for Settings → Reading → Layout).
     pub fn with_battery(mut self) -> Self {
         if let Some(bar) = &mut self.top_bar {
             bar.show_battery = true;

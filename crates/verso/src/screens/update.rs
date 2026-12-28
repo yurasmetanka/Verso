@@ -546,7 +546,7 @@ impl UpdateScreen {
     }
 }
 
-/// "Go back to Verso 0.2.1?" in Settings → Updates & downloads.
+/// "Go back to Verso 0.2.1?" in Settings → General → Updates.
 pub struct GoBackSheet {
     sheet: Sheet,
     message: String,

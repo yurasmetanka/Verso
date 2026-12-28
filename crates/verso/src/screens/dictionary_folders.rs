@@ -1,4 +1,4 @@
-//! Settings → Dictionary folders: where Verso looks for StarDict
+//! Settings → Reading → Dictionaries → Dictionaries → Folders: where Verso looks for StarDict
 //! dictionaries. Verso's own folder and Downloads (where Get dictionaries
 //! installs) are always searched; other folders can be added (through the
 //! folder picker) and removed. Saves are immediate, and the

@@ -76,7 +76,7 @@ impl App {
         self.net.get_or_insert_with(|| services.drawer_worker()).probe();
     }
 
-    /// Opens Settings (the list when `None`, or a specific page) with the
+    /// Opens Settings (on the tab used last when `None`, or at a page) with the
     /// app's shared network/SSH worker.
     pub(super) fn open_settings(&mut self, page: Option<crate::screens::settings::PageId>) {
         let Some(services) = &self.services else { return };
@@ -90,7 +90,7 @@ impl App {
         let env = crate::screens::settings::Env { store, waker, net, open_book, library };
         let bounds = self.canvas.bounds();
         let screen = match page {
-            None => crate::screens::settings::open_list(&self.theme, bounds, &env),
+            None => crate::screens::settings::open_last(&self.theme, bounds, &env),
             Some(id) => id.open(&self.theme, bounds, &env),
         };
         self.apply(crate::screens::Action::Push(screen));
@@ -124,7 +124,7 @@ impl App {
         }
         let now = Instant::now();
         let screen = self.canvas.bounds();
-        let hand = Side::of_hand(settings.tap_zones);
+        let hand = Side::of_hand(settings.hand());
         let side = swiped_from.map_or(hand, |from| hand.for_swipe(from, screen));
         let mut drawer = TopDrawer::new(
             &self.theme,
@@ -650,19 +650,19 @@ pub(super) mod tests {
     /// The hand's side, and the other one after a swipe in its outer third.
     #[test]
     fn the_drawer_opens_on_the_side_of_the_hand_or_of_the_swipe() {
-        use crate::store::TapZones;
+        use crate::store::Hand;
         let mut d = drawer_app(true, true);
-        for (zones, x, side) in [
-            (TapZones::Standard, 300, Side::Right),
-            (TapZones::Standard, 590, Side::Right),
-            (TapZones::Standard, 10, Side::Left),
-            (TapZones::Mirrored, 300, Side::Left),
-            (TapZones::Mirrored, 10, Side::Left),
-            (TapZones::Mirrored, 590, Side::Right),
+        for (hand, x, side) in [
+            (Hand::Right, 300, Side::Right),
+            (Hand::Right, 590, Side::Right),
+            (Hand::Right, 10, Side::Left),
+            (Hand::Left, 300, Side::Left),
+            (Hand::Left, 10, Side::Left),
+            (Hand::Left, 590, Side::Right),
         ] {
-            d.store.update_settings(|s| s.tap_zones = zones).unwrap();
+            d.store.update_settings(|s| s.set_hand(hand)).unwrap();
             swipe(&mut d.app, Point::new(x, 300), Point::new(x, 600));
-            assert_eq!(d.app.drawer.take().map(|d| d.side()), Some(side), "{zones:?} from {x}");
+            assert_eq!(d.app.drawer.take().map(|d| d.side()), Some(side), "{hand:?} from {x}");
         }
         tap(&mut d.app, Point::new(590, 600));
         assert_eq!(d.app.drawer.map(|d| d.side()), Some(Side::Left), "a tap has no side");
@@ -1134,23 +1134,22 @@ pub(super) mod tests {
         // Frames drawn under the drawer say so.
         app.after_present();
         assert_eq!(under.get(), Some(true));
-        // A long press on a tile opens its page straight over the screen
+        // A long press on a tile opens its panel straight over the screen
         // below rather than replacing it: the drawer closes, the screen
-        // underneath hears it is covered, and the page opens on its own,
-        // without the list.
+        // underneath hears it is covered, and Settings opens on the tab with
+        // the panel.
         under.set(None);
         let p = tile(&app, top_drawer::Tile::DarkMode);
-        let switch =
-            crate::screens::settings::dark_mode_switch(&app.theme, app.canvas.bounds(), store.clone()).center();
+        let switch = crate::screens::settings::dark_mode_switch(&app.theme, app.canvas.bounds(), &store).center();
         app.on_gesture(Gesture::Down(p));
         app.on_gesture(Gesture::LongPress(p));
         assert!(app.drawer.is_none(), "the long press closes the drawer");
         assert_eq!((app.stack.len(), under.get()), (2, Some(true)), "over the covered screen");
         let dark = crate::screens::settings::PageId::DarkMode;
-        assert_eq!(app.stack.last().unwrap().name(), dark.title(app.l10n));
+        assert_eq!(app.stack.last().unwrap().name(), dark.log_name());
         assert_eq!(app.relayout_state().settings, [crate::screens::settings::SettingsScreen::Page(dark)]);
-        // The rest of that touch slides onto the page's switch and lifts
-        // there: the page saw no Down, so the setting stays.
+        // The rest of that touch slides onto the panel's switch and lifts
+        // there: the panel saw no Down, so the setting stays.
         app.frame();
         app.on_gesture(Gesture::Move(switch));
         app.on_gesture(Gesture::Move(Point::new(switch.x + 1, switch.y)));
@@ -1158,12 +1157,15 @@ pub(super) mod tests {
         assert!(!store.settings().dark_mode, "the lift doesn't switch it");
         tap(&mut app, switch);
         assert!(store.settings().dark_mode, "a tap there does");
-        // And Back from it returns to that screen, with nothing in between.
-        let back = {
-            let t = &app.theme;
-            Point::new(t.margin + t.target / 2 - t.mm(2.0), t.top_bar / 2)
-        };
-        tap(&mut app, back);
+        // And Close returns to that screen, with nothing in between: the first
+        // tap there closes the panel.
+        app.frame();
+        let bounds = app.canvas.bounds();
+        let close = Point::new(bounds.w * 11 / 12, bounds.bottom() - app.theme.sizes.nav_bar_h / 2);
+        tap(&mut app, close);
+        assert_eq!(app.stack.len(), 2);
+        app.frame();
+        tap(&mut app, close);
         assert_eq!((app.stack.len(), returns.get()), (1, 2));
         app.after_present();
         assert_eq!(under.get(), Some(false), "which is showing again");

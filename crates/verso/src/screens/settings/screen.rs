@@ -191,8 +191,8 @@ fn mark_bar(t: &Theme, row: Rect) -> Rect {
 /// What a choice's option shows on its segment.
 fn segment(option: &Opt) -> Segment {
     match option.face {
-        Face::Text => Segment::Text(option.name.clone().into_owned()),
         Face::Swatch(tint) => Segment::Swatch(tint),
+        _ => Segment::Text(option.name.clone().into_owned()),
     }
 }
 
@@ -201,9 +201,9 @@ fn segment(option: &Opt) -> Segment {
 fn update(widget: Option<Widget>, row: &Row, placed: &Placed, t: &Theme) -> Option<Widget> {
     Some(match (&row.kind, widget) {
         (Kind::Choice { options, selected, proportional }, widget) => {
-            let shows = |item: &Segment, o: &Opt| match (item, o.face) {
-                (Segment::Text(text), Face::Text) => text == o.name.as_ref(),
-                (Segment::Swatch(tint), Face::Swatch(face)) => *tint == face,
+            let shows = |item: &Segment, o: &Opt| match (item, &o.face) {
+                (Segment::Swatch(tint), Face::Swatch(face)) => tint == face,
+                (Segment::Text(text), _) => text == o.name.as_ref(),
                 _ => false,
             };
             let same = |s: &Segmented| {
@@ -253,7 +253,8 @@ fn update(widget: Option<Widget>, row: &Row, placed: &Placed, t: &Theme) -> Opti
             link.place(placed.control, placed.control.h, 0);
             Widget::Link(link)
         }
-        (Kind::Note | Kind::Custom, _) => return None,
+        // Steppers are for panels; the pages with this look draw their own.
+        (Kind::Note | Kind::Custom | Kind::Stepper { .. }, _) => return None,
     })
 }
 
@@ -332,7 +333,7 @@ impl<P: Page> Screen for SettingsPage<P> {
                     cx.paragraph(&row.label, t.body, placed.label, HAlign::Left);
                 }
                 Kind::Switch { .. } => cx.line(&row.label, t.body, placed.label, HAlign::Left),
-                Kind::Button { .. } | Kind::Link { .. } | Kind::Note => {}
+                Kind::Button { .. } | Kind::Link { .. } | Kind::Note | Kind::Stepper { .. } => {}
                 Kind::Custom => self.page.draw_custom(row.id, placed.control, cx),
             }
             match self.widgets.get(row.id) {
@@ -480,7 +481,7 @@ impl<P: Page> Screen for SettingsPage<P> {
 
 #[cfg(test)]
 pub(super) mod tests {
-    use super::super::SettingsScreen;
+    use super::super::{PageId, SettingsScreen};
     use super::*;
     use crate::ui::fit::text_h;
 
@@ -679,6 +680,7 @@ pub(super) mod tests {
                 Some(UpdateScreen::new(&t, screen, store.updates(), waker(), crate::update::Job::Update(version), cx));
         });
 
+        let settings_close = Point::new(screen.w * 11 / 12, screen.bottom() - t.sizes.nav_bar_h / 2);
         let lang_w = t.mm(34.0).min(screen.w - 2 * t.margin);
         let rows: Vec<(&str, Box<dyn Screen>, Point)> = vec![
             ("Developer", Box::new(DeveloperScreen::new(&t, screen, L10n::default())), back_p),
@@ -696,11 +698,7 @@ pub(super) mod tests {
             ),
             ("Downloads", Box::new(DownloadsScreen::new(&t, screen, store.clone(), waker())), back_p),
             ("GetDictionaries", Box::new(GetDictionaries::new(&t, screen, store.clone(), waker())), back_p),
-            (
-                "SettingsSearch",
-                Box::new(super::super::search::SettingsSearch::new(&t, screen, env(&store), "")),
-                back_p,
-            ),
+            ("Settings", PageId::Reading.open(&t, screen, &env(&store)), settings_close),
             (
                 "DictionaryFolders",
                 Box::new(DictionaryFolders::new(&t, screen, store.clone(), waker(), L10n::default())),
@@ -765,35 +763,36 @@ pub(super) mod tests {
     /// elsewhere, and a page rebuilt after a turn lays itself out anew.
     #[test]
     fn rows_are_built_again_after_a_save_and_a_turn() {
-        use super::super::advanced::AdvancedPage;
-        use super::super::{PageId, rebuild};
+        use super::super::rebuild;
+        use super::super::translate::TranslatePage;
+        use crate::store::TranslateProvider;
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, tall, wide) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696), Rect::new(0, 0, 1696, 1272));
-        let mut page = SettingsPage::new(&t, tall, store.clone(), AdvancedPage::new(store.clone()));
-        let confirm = |page: &SettingsPage<AdvancedPage>| match page.widgets.get("confirm_exit") {
-            Some(Widget::Switch(toggle)) => toggle.on,
-            _ => panic!("a switch"),
+        let page = |screen| {
+            let page = TranslatePage::new(&t, screen, store.clone(), crate::platform::Waker::new(|| {}));
+            let mut page = SettingsPage::new(&t, screen, store.clone(), page);
+            draw(&mut page, &t, screen);
+            page
         };
-        draw(&mut page, &t, tall);
-        assert!(!confirm(&page) && !page.placed.iter().any(|(id, _)| *id == "developer"));
-        store.update_settings(|s| (s.confirm_exit, s.developer) = (true, true)).unwrap();
-        draw(&mut page, &t, tall);
-        assert!(confirm(&page) && page.placed.iter().any(|(id, _)| *id == "developer"));
+        let mut upright = page(tall);
+        let has_key = |page: &SettingsPage<TranslatePage>| page.placed.iter().any(|(id, _)| *id == "deepl_key");
+        assert!(!has_key(&upright));
+        store.update_settings(|s| s.translate_provider = TranslateProvider::DeepL).unwrap();
+        draw(&mut upright, &t, tall);
+        assert!(has_key(&upright));
 
         // Turned, the page comes back laid out sideways: a tap where the
-        // switch is now reaches it.
+        // choice is now reaches it.
         let mut state = RelayoutState::default();
-        page.relayout_state(&mut state);
-        assert_eq!(state.settings, [SettingsScreen::Page(PageId::Advanced)]);
+        upright.relayout_state(&mut state);
+        assert_eq!(state.settings, [SettingsScreen::Page(PageId::Translate)]);
         let mut turned = rebuild(&state.settings, &t, wide, &env(&store)).pop().unwrap();
         draw(turned.as_mut(), &t, wide);
-        let mut sideways = SettingsPage::new(&t, wide, store.clone(), AdvancedPage::new(store.clone()));
-        draw(&mut sideways, &t, wide);
-        let switch = sideways.control("confirm_exit");
-        assert_ne!(switch, page.control("confirm_exit"));
-        tap(turned.as_mut(), &t, wide, switch);
-        assert!(!store.settings().confirm_exit);
+        let sideways = page(wide).control("provider");
+        assert_ne!(sideways, upright.control("provider"));
+        tap(turned.as_mut(), &t, wide, sideways.columns(2, 0)[0]);
+        assert_eq!(store.settings().translate_provider, TranslateProvider::Google);
     }
 
     impl<P: Page> SettingsPage<P> {

@@ -92,7 +92,7 @@ UPSTART_DIR="${VERSO_UPSTART_DIR:-/etc/upstart}"
 # picked up by the next launch.
 SERVICES_MARKER="${TMP}/verso-services-stopped"
 # The Kindle Store, stopped too unless Stop the Kindle Store (Settings →
-# Advanced, on by default) is off: only an explicit false in settings.json
+# General → Advanced, on by default) is off: only an explicit false in settings.json
 # keeps it, so a missing key or file means on, as Verso reads it. Its respawn script reboots the Kindle on the 6th start in a row
 # after a run under 10 s, timed from STORED_BEGIN, so only a store that has
 # run 10 s or more is stopped. Restore starts it again whatever the setting

@@ -134,7 +134,7 @@ impl Reader {
     }
     /// The side of the hand holding the device, where the menu opens.
     pub(super) fn hand(&self) -> Side {
-        Side::of_hand(self.settings.tap_zones)
+        Side::of_hand(self.settings.hand())
     }
     /// The bars are placed for the hand holding the device. Places the ones
     /// that are up again when Settings, opened over this book, changed it.
@@ -413,7 +413,7 @@ impl Reader {
     /// edits are still waiting to be saved).
     pub(super) fn sync_settings(&mut self, saved: &Settings) {
         self.settings_seen = self.store.settings_saves();
-        self.settings.tap_zones = saved.tap_zones;
+        (self.settings.tap_zones, self.settings.hand) = (saved.tap_zones, saved.hand);
         self.settings.tap_turns = saved.tap_turns;
         self.settings.bookmark_corner = saved.bookmark_corner;
         self.settings.reading_mark = saved.reading_mark;

@@ -4,7 +4,7 @@
 use super::*;
 
 impl Updates {
-    /// "Update", or Install or Remove in Settings → Updates & downloads →
+    /// "Update", or Install or Remove in Settings → General → Updates →
     /// Downloads: runs `job` on the download worker in the background. `battery` is the
     /// platform's reading (None: unknown, allowed). False when a check or
     /// download is already running, or the update files are being settled.

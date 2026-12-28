@@ -1,4 +1,4 @@
-//! The bulk imports from Settings → Library: from KOReader, and on a Kindle
+//! The bulk imports from Settings → Sync: from KOReader, and on a Kindle
 //! the places of Amazon's reader ([`scan_amazon`]).
 //! A scan reads every book's KOReader sidecar and decides each book without
 //! writing anything; the import then writes the changed states in one pass

@@ -163,7 +163,7 @@ done
 for f in Literata-Regular.ttf Literata-Italic.ttf Literata-SemiBold.ttf Literata-SemiBoldItalic.ttf Literata-LICENSE.txt; do
     copy fonts "assets/fonts/$f"
 done
-# Font packs (Settings → Updates & downloads → Downloads), each in its own folder under verso/fonts.
+# Font packs (Settings → General → Updates → Downloads), each in its own folder under verso/fonts.
 for pack in serif sans scripts; do
     for f in assets/font-packs/$pack/*; do
         copy "fonts-$pack" "$f"

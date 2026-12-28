@@ -1,6 +1,6 @@
 //! **About this Kindle** (or Kobo, Tolino: the title follows
 //! `platform::device_name()`): what the device is, and what it is using right
-//! now. Reached from Settings → Help.
+//! now. Reached from Settings → General → Help.
 //!
 //! The readings are page state, taken in [`AboutPage::opened`], on Refresh
 //! and on each auto-refresh tick — never in [`sections`](Page::sections),

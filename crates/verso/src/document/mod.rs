@@ -77,7 +77,7 @@ pub struct Layout {
     /// it bars two pages side by side. Resolved per book like `shaping`.
     #[serde(default)]
     pub rtl: bool,
-    /// Punctuation hangs into the margin. Settings → Advanced; doesn't move
+    /// Punctuation hangs into the margin. Settings → General → Advanced; doesn't move
     /// page breaks, so it isn't part of the pre-layout key.
     pub hanging_punctuation: bool,
 }

@@ -66,7 +66,7 @@ impl Updates {
         }
     }
 
-    /// Settings → Updates & downloads → Downloads: the modules and what can
+    /// Settings → General → Updates → Downloads: the modules and what can
     /// be done with each (`State::module_states`). From the installed
     /// version's kept release manifest while no newer online offer is
     /// known, else from the last check's.

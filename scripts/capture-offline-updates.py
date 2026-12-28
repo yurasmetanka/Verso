@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Simulator screenshots, and an end-to-end check, of updating from a file
-(Settings → Updates & downloads, "Updating without Wi-Fi"). Kindle (pw6,
+(Settings → General → Updates, "Updating without Wi-Fi"). Kindle (pw6,
 portrait): Home with the "from a file" notice, the Updates & downloads page
 with the file's card and the files Verso refused, the offer sheet with its
 part ("Also installs: Serif fonts"), and the blocked sheet when the part file
@@ -227,7 +227,7 @@ def install_button(row):
 
 
 def downloads_row():
-    """The Downloads row of Settings → Updates & downloads after the install
+    """The Downloads row of Settings → General → Updates after the install
     (no offer card, two refused lines), measured on kindle-after-install.png.
     Going through Settings, after the start-up scan, is how a reader gets
     there: opened cold, Downloads runs its online check before the scan has

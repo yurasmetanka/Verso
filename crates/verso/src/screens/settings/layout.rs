@@ -266,6 +266,8 @@ fn place_row(
             }
         }
         Kind::Link { sub, .. } => p.control = Rect::new(x, y, w, if sub.is_some() { t.row2 } else { t.row }),
+        // Steppers are for panels: a page in this look draws its own.
+        Kind::Stepper { .. } => {}
         Kind::Note => p.note = Rect::new(x, y, w, note_h(text, w)),
         Kind::Custom => {
             p.control = Rect::new(x, y, w, custom(row.id, w, text));

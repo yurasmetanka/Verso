@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Simulator screenshots of Settings → Updates & downloads → Downloads (portrait): the list with one
+"""Simulator screenshots of Settings → General → Updates → Downloads (portrait): the list with one
 module installed and one available, the install sheet for a font pack, and
 "Update Verso first" while a newer release is out. Then the hints that lead
 to a download, with the packs on offer: the font list's "More fonts…" row
 (open the book, Text → Font, back around to the last page), Settings →
-Dictionaries with a Russian set and the "Russian word forms" row offering
+Reading → Dictionaries with a Russian set and the "Russian word forms" row offering
 its download, and the lookup card under a Russian word no dictionary knows,
 with its "Download" button.
 
@@ -140,7 +140,7 @@ def main():
         {'id': 'ru', 'name': 'English and Russian', 'languages': ['en', 'ru'],
          'dictionaries': [{'id': 'Sample/test.ifo', 'disabled': False}]}]},
         'dictionary-folders.json': {'version': 1, 'folders': []}}
-    scene('portrait-dictionaries-offer', APP_VERSION, sim.tap(sim.settings_row_center(s.size, s.dpi, 0)),
+    scene('portrait-dictionaries-offer', APP_VERSION, s.tap(s.w / 2, s.mm(24)),
           screen='settings/dictionaries', modules=(), files=russian)
     # Holding "Привет" looks it up: the dictionary has no Russian entries.
     hello = [*s.open_book(), *s.long_press(s.mm(14), s.mm(11))]

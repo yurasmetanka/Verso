@@ -1,210 +1,104 @@
-//! Settings → Wi-Fi & transfer: Wi-Fi and Automatic Wi-Fi, Wi-Fi transfer,
-//! and the SSH server. Shares the app's `DrawerWorker` (`NetOps`) and
-//! `SshRecheck` state machine with the Top Drawer, so SSH switches run off
-//! the UI thread and both screens stay in step.
+//! The Wi-Fi panel, and what it shares with the SSH switch on Advanced: `Net`
+//! reads both from the app's `DrawerWorker` (`NetOps`) with the `SshRecheck`
+//! state machine of the quick settings, so SSH switches off the UI thread and
+//! all of them stay in step.
 use std::time::Instant;
 
 use crate::i18n::L10n;
 use crate::platform::ssh;
 use crate::screens::format;
 use crate::screens::top_drawer::{NetState, SshRecheck};
-use crate::screens::transfer::TransferScreen;
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, Store};
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::{Env, PageId, join, save};
+use super::{Env, PageId, save};
 
+/// The row's value: Automatic, On or Off; nothing while it isn't known.
 pub(super) fn summary(s: &Settings, store: &Store) -> String {
-    let l10n = store.l10n();
-    let state = match store.wifi().status().enabled() {
-        Some(true) => Some(l10n.t("wifi-summary-on").into_owned()),
-        Some(false) => Some(l10n.t("wifi-summary-off").into_owned()),
-        None => None,
+    let key = match store.wifi().status().enabled() {
+        _ if s.wifi_auto => "wifi-automatic",
+        Some(true) => "switch-on",
+        Some(false) => "switch-off",
+        None => return String::new(),
     };
-    join(&[state, s.wifi_auto.then(|| l10n.t("wifi-summary-auto").into_owned())])
+    store.l10n().t(key).into_owned()
 }
 
-pub(super) struct WifiPage {
+/// Wi-Fi and SSH as a page shows them.
+pub(super) struct Net {
     env: Env,
-    /// Latest Wi-Fi and SSH state from the shared `DrawerWorker`.
-    net: NetState,
+    /// The latest state from the shared `DrawerWorker`.
+    state: NetState,
     /// Re-reads an incomplete SSH status while Wi-Fi connects, and on wake.
     ssh_recheck: SshRecheck,
 }
 
-impl WifiPage {
-    /// The page as it shows before anything is read.
-    pub(super) fn new(env: Env) -> Self {
-        let now = Instant::now();
-        let net = NetState {
-            wifi: None,
-            probing: false,
-            wifi_pending: None,
-            wifi_auto: false,
-            wifi_manual: false,
-            bluetooth: None,
-            bluetooth_pending: None,
-            ssh: ssh::Status { running: false, unavailable: None, address: None, hostname: None },
-            ssh_pending: None,
-            finished: 0,
-        };
-        Self { env, net, ssh_recheck: SshRecheck::new(now) }
-    }
-
-    /// Reads Wi-Fi (a fresh reading comes in the background) and SSH.
-    pub(super) fn opened(mut self) -> Self {
-        self.env.store.wifi().refresh();
-        self.env.net.read_ssh();
-        self.net = self.env.net.state();
-        self.env.store.remember_hostname(self.net.ssh.hostname.as_deref());
-        self.ssh_recheck.reset(Instant::now());
-        self
-    }
-
-    /// The switches as they are, from the worker's current state, for search's
-    /// values.
-    pub(super) fn indexed(mut self) -> Self {
-        self.net = self.env.net.state();
-        self
-    }
-
-    /// SSH running, with an address and a name: its longest note.
-    #[cfg(test)]
-    pub(super) fn with_reachable_ssh(mut self) -> Self {
-        let (address, hostname) = (Some("192.168.100.200".into()), Some("verso-2".into()));
-        self.net.ssh = ssh::Status { running: true, unavailable: None, address, hostname };
-        self.net.wifi = Some(true);
-        self
+impl Net {
+    /// `opened`: reads Wi-Fi (a fresh reading comes in the background) and SSH.
+    /// Otherwise what the worker knows, for search.
+    pub(super) fn new(env: Env, opened: bool) -> Self {
+        if opened {
+            env.store.wifi().refresh();
+            env.net.read_ssh();
+        }
+        let state = env.net.state();
+        if opened {
+            env.store.remember_hostname(state.ssh.hostname.as_deref());
+        }
+        Self { env, state, ssh_recheck: SshRecheck::new(Instant::now()) }
     }
 
     /// Takes the worker's latest state. True if it changed.
-    fn sync_net(&mut self, now: Instant) -> bool {
+    pub(super) fn sync(&mut self, now: Instant) -> bool {
         let state = self.env.net.state();
-        let changed = state != self.net;
-        let wifi_changed = state.wifi != self.net.wifi;
-        let finished = state.finished != self.net.finished;
-        self.net = state;
+        let changed = state != self.state;
+        let wifi_changed = state.wifi != self.state.wifi;
+        let finished = state.finished != self.state.finished;
+        self.state = state;
         if wifi_changed {
             let ssh = self.env.net.read_ssh();
-            if self.net.ssh_pending.is_none() && self.net.wifi_pending.is_none() {
-                self.net.ssh = ssh;
+            if self.state.ssh_pending.is_none() && self.state.wifi_pending.is_none() {
+                self.state.ssh = ssh;
             }
         }
         if wifi_changed || finished {
-            self.env.store.remember_hostname(self.net.ssh.hostname.as_deref());
+            self.env.store.remember_hostname(self.state.ssh.hostname.as_deref());
             self.ssh_recheck.reset(now);
         }
         changed || wifi_changed
     }
 
-    /// Wi-Fi or SSH is switching: the switches and Wi-Fi transfer wait.
-    fn switching(&self) -> bool {
-        self.net.wifi_pending.is_some() || self.net.ssh_pending.is_some()
+    /// Wi-Fi or SSH is switching: the switches wait.
+    pub(super) fn switching(&self) -> bool {
+        self.state.wifi_pending.is_some() || self.state.ssh_pending.is_some()
     }
 
-    fn wifi_note(&self, l10n: L10n) -> String {
-        let device = crate::platform::device_name();
-        match (self.net.wifi_pending, self.net.wifi) {
-            (Some(true), _) => l10n.t("wifi-note-turning-on").into_owned(),
-            (Some(false), _) => l10n.t("wifi-note-turning-off").into_owned(),
-            (None, None) if self.net.probing => l10n.t("wifi-note-checking").into_owned(),
-            (None, Some(true)) if self.net.wifi_manual => {
-                l10n.fmt("wifi-note-manual-until-sleep", &[("device", device.into())])
-            }
-            (None, Some(true)) if self.net.wifi_auto => l10n.t("wifi-note-auto-on").into_owned(),
-            (None, Some(false)) if self.net.wifi_auto => l10n.t("wifi-note-auto-off").into_owned(),
-            (None, Some(true)) if self.net.ssh.running => l10n.t("wifi-note-on-ssh").into_owned(),
-            (None, Some(true)) => l10n.fmt("wifi-note-on-saved", &[("device", device.into())]),
-            (None, Some(false)) => l10n.t("wifi-note-off").into_owned(),
-            (None, None) => l10n.t("wifi-note-unknown").into_owned(),
+    pub(super) fn ssh_on(&self) -> bool {
+        self.state.ssh_pending.unwrap_or(self.state.ssh.running)
+    }
+
+    /// The SSH switch works.
+    pub(super) fn ssh_available(&self) -> bool {
+        self.state.ssh.running || self.state.ssh.unavailable.is_none()
+    }
+
+    pub(super) fn ssh_note(&self, l10n: L10n) -> String {
+        let state = &self.state;
+        ssh_note(state.ssh_pending, &state.ssh, state.wifi, self.ssh_recheck.active(state), l10n)
+    }
+
+    pub(super) fn set_ssh(&mut self, on: bool, cx: &mut EventCx) {
+        if self.switching() {
+            return;
         }
-    }
-}
-
-impl Page for WifiPage {
-    fn id(&self) -> PageId {
-        PageId::Wifi
+        let hostname = self.env.store.settings().hostname;
+        self.env.net.set_ssh(on, hostname);
+        self.sync(cx.now);
     }
 
-    fn sections(&self) -> Vec<Section> {
-        let l10n = self.env.store.l10n();
-        let keeper = self.env.store.wifi();
-        let auto_note = l10n.t(if keeper.auto_available() { "wifi-auto-note-90s" } else { "wifi-auto-note-later" });
-        let ssh_note =
-            ssh_note(self.net.ssh_pending, &self.net.ssh, self.net.wifi, self.ssh_recheck.active(&self.net), l10n);
-        let wifi_on = wifi_switch_on(&self.net);
-        let ssh_on = self.net.ssh_pending.unwrap_or(self.net.ssh.running);
-        vec![
-            Section::new(vec![
-                Row::switch("wifi", "Wi-Fi", wifi_on)
-                    .note(self.wifi_note(l10n))
-                    .enabled(self.net.wifi.is_some())
-                    .keywords(l10n.keywords("wifi-kw-wifi")),
-                Row::switch("wifi_auto", l10n.t("wifi-auto-label"), self.net.wifi_auto)
-                    .note(auto_note)
-                    .enabled(keeper.auto_available())
-                    .keywords(l10n.keywords("wifi-kw-auto")),
-            ]),
-            Section::new(vec![
-                Row::link("transfer", l10n.t("wifi-transfer"))
-                    .enabled(!self.switching())
-                    .keywords(l10n.keywords("wifi-kw-transfer")),
-                Row::switch(
-                    "transfer_code",
-                    l10n.t("wifi-transfer-code-label"),
-                    self.env.store.settings().transfer_code,
-                )
-                .keywords(l10n.keywords("wifi-kw-code"))
-                .note(l10n.t("wifi-transfer-code-note")),
-            ]),
-            Section::labelled(
-                l10n.t("wifi-section-developers"),
-                vec![
-                    Row::switch("ssh", l10n.t("wifi-ssh-label"), ssh_on)
-                        .keywords(l10n.keywords("wifi-kw-ssh"))
-                        .note(ssh_note)
-                        .enabled(self.net.ssh.running || self.net.ssh.unavailable.is_none()),
-                ],
-            ),
-        ]
-    }
-
-    fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
-        match (id, event) {
-            ("wifi", RowEvent::Switch(on)) if !self.switching() => {
-                self.env.net.set_wifi(on);
-                self.sync_net(cx.now);
-            }
-            ("wifi_auto", RowEvent::Switch(on)) if !self.switching() => {
-                let store = &self.env.store;
-                if save(store, cx, "settings-what-auto-wifi", |s| s.wifi_auto = on) {
-                    let keeper = store.wifi();
-                    keeper.set_auto(on);
-                    // SSH holds Wi-Fi in Automatic mode only.
-                    keeper.keep(ssh::SSH_HOLD, self.net.ssh.running);
-                }
-                self.sync_net(cx.now);
-            }
-            ("transfer", RowEvent::Tap) if !self.switching() => {
-                let (store, waker) = (self.env.store.clone(), self.env.waker.clone());
-                return Action::Push(Box::new(TransferScreen::new(cx.theme, cx.screen, store, waker)));
-            }
-            ("transfer_code", RowEvent::Switch(on)) => {
-                save(&self.env.store, cx, "settings-what-transfer-code", |s| s.transfer_code = on);
-            }
-            ("ssh", RowEvent::Switch(on)) if !self.switching() => {
-                let hostname = self.env.store.settings().hostname;
-                self.env.net.set_ssh(on, hostname);
-                self.sync_net(cx.now);
-            }
-            _ => {}
-        }
-        Action::None
-    }
-
-    fn on_background(&mut self, cx: &mut EventCx) {
-        if self.sync_net(cx.now) {
+    pub(super) fn on_background(&mut self, cx: &mut EventCx) {
+        if self.sync(cx.now) {
             cx.redraw();
         }
         if let Some(error) = self.env.net.take_errors().pop() {
@@ -214,37 +108,134 @@ impl Page for WifiPage {
 
     /// Re-reads the SSH status while Wi-Fi is still connecting, and once
     /// after a wake. Nothing otherwise.
-    fn deadline(&self) -> Option<Instant> {
-        self.ssh_recheck.due(&self.net)
+    pub(super) fn deadline(&self) -> Option<Instant> {
+        self.ssh_recheck.due(&self.state)
     }
 
-    fn on_tick(&mut self, cx: &mut EventCx) -> Action {
-        let was_active = self.ssh_recheck.active(&self.net);
-        if !self.ssh_recheck.take_due(cx.now, &self.net) {
+    pub(super) fn on_tick(&mut self, cx: &mut EventCx) {
+        let was_active = self.ssh_recheck.active(&self.state);
+        if !self.ssh_recheck.take_due(cx.now, &self.state) {
+            return;
+        }
+        let before = self.state.ssh.clone();
+        let ssh = self.env.net.read_ssh();
+        if self.state.ssh_pending.is_none() && self.state.wifi_pending.is_none() {
+            self.state.ssh = ssh;
+        }
+        self.env.store.remember_hostname(self.state.ssh.hostname.as_deref());
+        if self.state.ssh != before || self.ssh_recheck.active(&self.state) != was_active {
+            cx.redraw();
+        }
+    }
+
+    pub(super) fn on_sleep(&mut self) {
+        self.ssh_recheck.on_sleep();
+    }
+}
+
+/// Wi-Fi, and the mode where it is only on while something needs it.
+pub(super) struct WifiPage {
+    net: Net,
+}
+
+impl WifiPage {
+    pub(super) fn new(env: Env, opened: bool) -> Self {
+        Self { net: Net::new(env, opened) }
+    }
+
+    /// What Wi-Fi is doing, where the switches don't say it.
+    fn status(&self, l10n: L10n) -> Option<String> {
+        let state = &self.net.state;
+        let device = || [("device", crate::platform::device_name().into())];
+        Some(match (state.wifi_pending, state.wifi) {
+            (Some(true), _) => l10n.t("wifi-note-turning-on").into_owned(),
+            (Some(false), _) => l10n.t("wifi-note-turning-off").into_owned(),
+            (None, None) if state.probing => l10n.t("wifi-note-checking").into_owned(),
+            (None, None) => l10n.t("wifi-note-unknown").into_owned(),
+            (None, Some(true)) if state.wifi_manual => l10n.fmt("wifi-note-until-sleep", &device()),
+            (None, Some(true)) if state.ssh.running && !state.wifi_auto => l10n.t("wifi-note-on-ssh").into_owned(),
+            (None, Some(_)) => return None,
+        })
+    }
+}
+
+impl Page for WifiPage {
+    fn id(&self) -> PageId {
+        PageId::Wifi
+    }
+
+    fn sections(&self) -> Vec<Section> {
+        let store = &self.net.env.store;
+        let l10n = store.l10n();
+        let state = &self.net.state;
+        let available = store.wifi().auto_available();
+        let about = match available {
+            true => l10n.fmt("wifi-auto-note", &[("device", crate::platform::device_name().into())]),
+            false => l10n.t("wifi-auto-note-later").into_owned(),
+        };
+        let note = self.status(l10n).unwrap_or_else(|| about.clone());
+        vec![Section::new(vec![
+            Row::switch("wifi", l10n.t("switch-on"), wifi_switch_on(state))
+                .enabled(state.wifi.is_some())
+                .waiting(state.wifi_pending.is_some())
+                .search("Wi-Fi")
+                .keywords(l10n.keywords("wifi-kw-wifi")),
+            Row::switch("wifi_auto", l10n.t("wifi-automatic"), state.wifi_auto)
+                .enabled(available)
+                .search(l10n.t("wifi-auto-label"))
+                .keywords(l10n.keywords("wifi-kw-auto")),
+            // The panel stays as high while Wi-Fi switches.
+            Row::text("note", note).variants([about]),
+        ])]
+    }
+
+    fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
+        if self.net.switching() {
             return Action::None;
         }
-        let before = self.net.ssh.clone();
-        let ssh = self.env.net.read_ssh();
-        if self.net.ssh_pending.is_none() && self.net.wifi_pending.is_none() {
-            self.net.ssh = ssh;
-        }
-        self.env.store.remember_hostname(self.net.ssh.hostname.as_deref());
-        if self.net.ssh != before || self.ssh_recheck.active(&self.net) != was_active {
-            cx.redraw();
+        match (id, event) {
+            ("wifi", RowEvent::Switch(on)) => {
+                self.net.env.net.set_wifi(on);
+                self.net.sync(cx.now);
+            }
+            ("wifi_auto", RowEvent::Switch(on)) => {
+                let store = &self.net.env.store;
+                if save(store, cx, "settings-what-auto-wifi", |s| s.wifi_auto = on) {
+                    let keeper = store.wifi();
+                    keeper.set_auto(on);
+                    // SSH holds Wi-Fi in Automatic mode only.
+                    keeper.keep(ssh::SSH_HOLD, self.net.state.ssh.running);
+                }
+                self.net.sync(cx.now);
+            }
+            _ => {}
         }
         Action::None
     }
 
+    fn on_background(&mut self, cx: &mut EventCx) {
+        self.net.on_background(cx);
+    }
+
+    fn deadline(&self) -> Option<Instant> {
+        self.net.deadline()
+    }
+
+    fn on_tick(&mut self, cx: &mut EventCx) -> Action {
+        self.net.on_tick(cx);
+        Action::None
+    }
+
     fn on_sleep(&mut self) {
-        self.ssh_recheck.on_sleep();
+        self.net.on_sleep();
     }
 
     fn busy(&self) -> bool {
-        self.switching()
+        self.net.switching()
     }
 
     fn can_auto_turn(&self) -> bool {
-        !self.switching()
+        !self.net.switching()
     }
 }
 
@@ -265,7 +256,7 @@ fn ssh_note(pending: Option<bool>, s: &ssh::Status, wifi: Option<bool>, rechecki
     if !s.running {
         return match s.unavailable {
             Some(why) => format::ssh_unavailable(why, l10n),
-            None => l10n.fmt("ssh-note-port-keys", &[("port", ssh::PORT.into())]),
+            None => l10n.fmt("ssh-note-developers", &[("port", ssh::PORT.into())]),
         };
     }
     match (&s.hostname, &s.address) {
@@ -284,6 +275,7 @@ fn ssh_note(pending: Option<bool>, s: &ssh::Status, wifi: Option<bool>, rechecki
 
 #[cfg(test)]
 mod tests {
+    use super::super::advanced::AdvancedPage;
     use super::super::screen::SettingsPage;
     use super::super::screen::tests::{draw, env, tap};
     use super::*;
@@ -298,36 +290,18 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), WifiPage::new(env(&store)).opened());
+        let mut page = SettingsPage::new(&t, screen, store.clone(), WifiPage::new(env(&store), true));
         draw(&mut page, &t, screen);
         assert!(store.wifi().auto());
         for on in [false, true] {
             let switch = page.control("wifi_auto");
             tap(&mut page, &t, screen, switch);
-            assert_eq!((store.settings().wifi_auto, store.wifi().auto(), page.page.net.wifi_auto), (on, on, on));
+            assert_eq!((store.settings().wifi_auto, store.wifi().auto(), page.page.net.state.wifi_auto), (on, on, on));
             draw(&mut page, &t, screen);
         }
         assert!(page.can_auto_turn());
-        page.page.net.wifi_pending = Some(true);
+        page.page.net.state.wifi_pending = Some(true);
         assert!(!page.can_auto_turn() && page.busy());
-    }
-
-    /// The code switch just saves the setting; it applies from the next
-    /// Wi-Fi transfer start (the session captures it like the hostname).
-    #[test]
-    fn require_code_switch_saves_the_setting() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = Store::at(dir.path().join("data"));
-        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), WifiPage::new(env(&store)).opened());
-        draw(&mut page, &t, screen);
-        assert!(store.settings().transfer_code, "on by default");
-        for on in [false, true] {
-            let switch = page.control("transfer_code");
-            tap(&mut page, &t, screen, switch);
-            assert_eq!(store.settings().transfer_code, on);
-            draw(&mut page, &t, screen);
-        }
     }
 
     #[test]
@@ -345,7 +319,7 @@ mod tests {
         let worker = Arc::new(DrawerWorker::new(ops.clone(), ops.keeper(), waker.clone()));
         let env = Env { store: store.clone(), waker, net: worker.clone(), open_book: None, library: None };
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), WifiPage::new(env).opened());
+        let mut page = SettingsPage::new(&t, screen, store.clone(), AdvancedPage::new(env, true));
         draw(&mut page, &t, screen);
 
         let hostname = store.settings().hostname;
@@ -353,23 +327,23 @@ mod tests {
         let switch = page.control("ssh");
         tap(&mut page, &t, screen, switch);
         // The tap returns immediately; the worker thread is blocked on the gate.
-        assert_eq!(page.page.net.ssh_pending, Some(true));
+        assert_eq!(page.page.net().state.ssh_pending, Some(true));
         assert!(page.busy() && !page.can_auto_turn());
         assert!(ops.calls().is_empty(), "SSH start runs off the UI thread");
 
         gate.send(()).unwrap();
         settle(&mut page, &t, screen);
-        assert!(!page.busy() && page.page.net.ssh.running && page.page.net.ssh_pending.is_none());
+        assert!(!page.busy() && page.page.net().state.ssh.running && page.page.net().state.ssh_pending.is_none());
         assert_eq!(ops.calls(), [format!("ssh start {hostname}")]);
         assert_eq!(store.settings().hostname, "verso-2", "claimed hostname is remembered");
 
         draw(&mut page, &t, screen);
         let switch = page.control("ssh");
         tap(&mut page, &t, screen, switch);
-        assert_eq!(page.page.net.ssh_pending, Some(false));
+        assert_eq!(page.page.net().state.ssh_pending, Some(false));
         gate.send(()).unwrap();
         settle(&mut page, &t, screen);
-        assert!(!page.busy() && !page.page.net.ssh.running && page.page.net.ssh_pending.is_none());
+        assert!(!page.busy() && !page.page.net().state.ssh.running && page.page.net().state.ssh_pending.is_none());
         assert_eq!(ops.calls(), [format!("ssh start {hostname}"), "ssh stop".into()]);
     }
 

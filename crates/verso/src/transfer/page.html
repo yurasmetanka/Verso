@@ -3173,7 +3173,7 @@ function renderFiles() {
   }
   crumbButtons($("files-crumbs"), data.crumbs || [], (path) => loadFiles(path, "push").catch(() => {}));
   // In developer mode only the system's own files stay read-only.
-  const locked = tr(data.developer ? "web-files-locked-system" : "web-files-locked");
+  const locked = tr(data.developer ? "web-files-locked-system" : "web-files-locked-place");
   // A read-only folder greys out its upload controls instead of hiding
   // them, and says why.
   const drop = $("files-drop");
@@ -3286,7 +3286,7 @@ function needsText(entry, op) {
   const lines = [];
   const needs = entry.needs || [];
   if (needs.includes("koreader")) lines.push(tr(op === "rename" ? "web-needs-koreader-rename" : "web-needs-koreader-move"));
-  if (needs.includes("library")) lines.push(tr(op === "rename" ? "web-needs-library-rename" : "web-needs-library-move"));
+  if (needs.includes("library")) lines.push(tr(op === "rename" ? "web-needs-library-rename-place" : "web-needs-library-move-place"));
   if (needs.includes("documents")) lines.push(tr(op === "rename" ? "web-needs-documents-rename" : "web-needs-documents-move"));
   return lines.join(" ");
 }
@@ -3786,7 +3786,7 @@ function renderSyncAddressHint() {
   } else if (syncData.preset === "crosspoint") {
     hint.textContent = tr("web-sync-crosspoint-hint");
   } else if (syncData.preset === "readest") {
-    hint.textContent = tr(syncData.readest_signed_in ? "web-sync-readest-signed-in-hint" : "web-sync-readest-hint");
+    hint.textContent = tr(syncData.readest_signed_in ? "web-sync-readest-signed-in-hint-place" : "web-sync-readest-hint-place");
   } else if (isPlainHttp($("sync-address").value)) {
     hint.textContent = tr("web-sync-http-hint");
   } else {
@@ -3808,7 +3808,7 @@ function renderSync(fill) {
     $("sync-password").value = "";
   }
   $("sync-password").placeholder = syncData.has_password ? tr("web-sync-password-placeholder") : "";
-  $("sync-mode-hint").textContent = tr(syncData.on ? "web-sync-mode-on" : "web-sync-mode-off");
+  $("sync-mode-hint").textContent = tr(syncData.on ? "web-sync-mode-on-place" : "web-sync-mode-off-place");
   renderSyncAddressHint();
 }
 

@@ -696,7 +696,7 @@ impl CrashSheet {
             "{}\n{}\n\n{}",
             self.l10n.t("home-crash-saved-to"),
             self.notice.display_path(),
-            self.l10n.t("home-crash-help"),
+            self.l10n.t("home-crash-help-place"),
         )
     }
 

@@ -1,7 +1,7 @@
 //! The reading progress bar under a book in Home, Library and Search: under its
 //! cover in Tiles, at its row's right end in List. Solid (a gray track, the read
 //! part in ink) or Dotted (small dots, the read ones larger), across its
-//! whole strip or as long as the book (Settings → Library → Progress bars).
+//! whole strip or as long as the book (Settings → Library → Covers).
 //! Both views lay their bars out here. A bar stays inside the cover cell or
 //! row that is already drawn, so it needs no refresh hint of its own.
 use crate::geom::Rect;

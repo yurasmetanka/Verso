@@ -330,7 +330,7 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
         (TapZones::Mirrored, 847, Side::Left),
         (TapZones::Mirrored, 848, Side::Right),
     ] {
-        r.settings.tap_zones = zones;
+        r.settings.set_tap_zones(zones);
         let from = Point::new(x, 900);
         r.on_gesture(Gesture::Swipe { dir: Direction::Up, from, to: Point::new(x, 500) }, &mut cx);
         let Overlay::Menu(menu) = &r.overlay else { panic!("menu did not open") };
@@ -340,7 +340,7 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
         assert_eq!(contents.side(), side, "{zones:?} from {x}");
         r.overlay = Overlay::None;
     }
-    r.settings.tap_zones = TapZones::Standard;
+    r.settings.set_tap_zones(TapZones::Standard);
     // A touch that starts right after the opening swipe, like the rest of
     // a swipe the panel lost halfway, moves nothing. A later one does.
     let from = Point::new(636, 1600);

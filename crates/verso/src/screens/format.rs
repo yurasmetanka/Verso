@@ -493,7 +493,7 @@ pub fn download_error_title(error: &DownloadError, l10n: L10n) -> Cow<'static, s
 pub fn download_error_plain(error: &DownloadError, l10n: L10n) -> String {
     let device = crate::platform::device_name();
     match error {
-        DownloadError::Check(CheckError::WifiOff) => l10n.t("update-dl-err-wifi-off").into_owned(),
+        DownloadError::Check(CheckError::WifiOff) => l10n.t("update-dl-err-wifi-off-place").into_owned(),
         DownloadError::Check(CheckError::NotConnected) => l10n.t("update-dl-err-not-connected").into_owned(),
         DownloadError::Check(CheckError::Release(ReleaseError::Manifest(_))) => {
             l10n.t("update-dl-err-manifest").into_owned()
@@ -580,7 +580,7 @@ pub fn online_error_plain(error: &OnlineError, l10n: L10n) -> Cow<'static, str> 
         OnlineError::Fetch(F::Timeout) => l10n.t("online-err-timeout"),
         OnlineError::Fetch(F::Unreachable(_)) => l10n.t("online-err-unreachable"),
         OnlineError::Fetch(F::Status(429)) => l10n.t("online-err-busy"),
-        OnlineError::Unauthorized => l10n.t("online-err-unauthorized"),
+        OnlineError::Unauthorized => l10n.t("online-err-unauthorized-place"),
         OnlineError::QuotaExceeded => l10n.t("online-err-quota"),
         OnlineError::Fetch(F::Status(code)) => l10n.fmt("online-err-status", &[("code", (*code).into())]).into(),
         OnlineError::Fetch(F::TooLarge(_)) => l10n.t("online-err-too-large"),

@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::geom::{Point, Rect};
 use crate::gfx::Corner;
-use crate::store::TapZones;
+use crate::store::Hand;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{BAR, Theme};
 use crate::ui::widget::DrawCx;
@@ -27,8 +27,11 @@ pub enum Side {
 
 impl Side {
     /// The side of the hand holding the device, where a panel opens.
-    pub fn of_hand(zones: TapZones) -> Self {
-        if zones == TapZones::Mirrored { Side::Left } else { Side::Right }
+    pub fn of_hand(hand: Hand) -> Self {
+        match hand {
+            Hand::Left => Side::Left,
+            Hand::Right => Side::Right,
+        }
     }
 
     /// Where a swipe from `from` opens a panel for a hand on this side: here,
@@ -289,8 +292,8 @@ mod tests {
         let screen = Rect::new(0, 0, 1236, 1648);
         let at = |hand: Side| [100, 411, 412, 823, 824, 1200].map(|x| hand.for_swipe(Point::new(x, 900), screen));
         use Side::{Left, Right};
-        assert_eq!(at(Side::of_hand(TapZones::Standard)), [Left, Left, Right, Right, Right, Right]);
-        assert_eq!(at(Side::of_hand(TapZones::Mirrored)), [Left, Left, Left, Left, Right, Right]);
+        assert_eq!(at(Side::of_hand(Hand::Right)), [Left, Left, Right, Right, Right, Right]);
+        assert_eq!(at(Side::of_hand(Hand::Left)), [Left, Left, Left, Left, Right, Right]);
     }
 
     #[test]

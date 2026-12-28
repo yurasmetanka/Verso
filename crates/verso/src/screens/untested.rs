@@ -31,7 +31,7 @@ pub fn mark_seen(store: &Store, key: &str) -> Result<()> {
 }
 
 pub fn message(model: &DeviceModel, l10n: L10n) -> String {
-    l10n.fmt("untested-message", &[("model", model.name.as_str().into())])
+    l10n.fmt("untested-message-place", &[("model", model.name.as_str().into())])
 }
 
 pub struct UntestedSheet {
@@ -122,7 +122,7 @@ mod tests {
     fn message_names_the_model_and_the_report() {
         assert_eq!(
             message(&model(true), L10n::default()),
-            "Verso hasn’t been tested on Kindle Basic 4 (2022) yet. If something looks wrong, Settings → Help → Create problem report."
+            "Verso hasn’t been tested on Kindle Basic 4 (2022) yet. If something looks wrong, Settings → General → Help → Create problem report."
         );
     }
 }

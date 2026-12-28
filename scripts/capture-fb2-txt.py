@@ -23,7 +23,7 @@ WINTER = """<?xml version="1.0" encoding="utf-8"?>
 </FictionBook>
 """
 # Text files' Minimum size row, on pw6 in portrait.
-MIN_SIZE_ROW = (636, 390)
+SMALLEST_SIZE = (1035, 1319)
 
 
 def main():
@@ -48,7 +48,7 @@ def main():
     settings = sim.state(OUT / 'state-settings', books)
     sim.run(OUT / 'settings-library.png', (), settings, books, device='pw6', screen='settings/library', quiet=False)
     sim.run(OUT / 'text-files.png', (), settings, books, device='pw6', screen='settings/text-files', quiet=False)
-    sim.run(OUT / 'text-files-typing.png', [*sim.tap(MIN_SIZE_ROW), '--text', '1a0'], settings, books,
+    sim.run(OUT / 'text-files-typing.png', [*sim.tap(SMALLEST_SIZE), '--text', '1a0'], settings, books,
             device='pw6', screen='settings/text-files', quiet=False)
     print(OUT)
 

@@ -1,4 +1,4 @@
-//! Settings → Updates & downloads → Downloads: a link to Get dictionaries,
+//! Settings → General → Updates → Downloads: a link to Get dictionaries,
 //! followed by the optional modules of the newest release, one row each with
 //! its name, size and action (Install, Remove, or "Update Verso first"). The
 //! list is the last check's (`state.json`), shown at once; opening the screen
@@ -275,7 +275,8 @@ impl Screen for DownloadsScreen {
         if let Some(offer) = self.update_first() {
             let (title, note) = self.behind.split_top(t.mm(7.0));
             cx.line(&cx.l10n.t("downloads-update-first"), t.button, title, HAlign::Left);
-            let text = cx.l10n.fmt("downloads-update-first-note", &[("version", offer.version.to_string().into())]);
+            let text =
+                cx.l10n.fmt("downloads-update-first-note-place", &[("version", offer.version.to_string().into())]);
             let h = cx.text.measure(&text, t.small, Some(note.w as f32)).1.ceil() as i32;
             cx.paragraph(&text, t.small.gray(INK2), Rect { h: h.min(note.h), ..note }, HAlign::Left);
         }

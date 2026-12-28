@@ -50,7 +50,9 @@ pub enum Icon {
     Flame,
     Terminal,
     Portrait,
+    PortraitFlipped,
     Landscape,
+    LandscapeFlipped,
     Expand,
     Collapse,
     Highlighter,
@@ -104,7 +106,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 65] = [
+    pub const ALL: [Icon; 67] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -141,7 +143,9 @@ impl Icon {
         Icon::Flame,
         Icon::Terminal,
         Icon::Portrait,
+        Icon::PortraitFlipped,
         Icon::Landscape,
+        Icon::LandscapeFlipped,
         Icon::Expand,
         Icon::Collapse,
         Icon::Highlighter,
@@ -210,7 +214,9 @@ impl Icon {
             Icon::Flame => include_str!("../../../../assets/icons/flame.svg"),
             Icon::Terminal => include_str!("../../../../assets/icons/terminal.svg"),
             Icon::Portrait => include_str!("../../../../assets/icons/portrait.svg"),
+            Icon::PortraitFlipped => include_str!("../../../../assets/icons/portrait-flipped.svg"),
             Icon::Landscape => include_str!("../../../../assets/icons/landscape.svg"),
+            Icon::LandscapeFlipped => include_str!("../../../../assets/icons/landscape-flipped.svg"),
             Icon::Expand => include_str!("../../../../assets/icons/maximize-2.svg"),
             Icon::Collapse => include_str!("../../../../assets/icons/minimize-2.svg"),
             Icon::Highlighter => include_str!("../../../../assets/icons/highlighter.svg"),

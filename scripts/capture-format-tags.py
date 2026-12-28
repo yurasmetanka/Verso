@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Format tags: a library of every format in Tiles and List (EPUB untagged;
 title cards move their author above the tag), on a Paperwhite and the 167 dpi Kindle,
-and Settings → Library → Covers with its Formats on books switch. Uses the
+and Settings → Library → Covers with its Format switch. Uses the
 original test fixtures; build the simulator first."""
 import shutil
 

@@ -4,7 +4,7 @@ and landscape (two columns of rows), and a root holding only folders, Select
 ticks, a pressed row and the browse panel, where List is chosen.
 Then progress bars: books of clearly different lengths, unread, being read and
 finished, in Tiles and List, Solid and Dotted, same width and by length, on a
-Paperwhite and a 167 dpi Kindle, with Settings → Library and its Progress bars page.
+Paperwhite and a 167 dpi Kindle, with Settings → Library and its Covers panel.
 
 Builds original text-only EPUBs; no third-party content. Run `cargo build`
 first. Output and disposable state stay under screenshots/list-view.
@@ -118,7 +118,7 @@ def progress_captures():
         row = sim.list_row_center((w, h), dpi, 3)
         for style in ('solid', 'dotted'):
             progress_capture(base, device, 'list', style, True, row)
-        for page in ('library', 'progress-bars'):
+        for page in ('library', 'covers'):
             sim.run(OUT / f'settings-{page}-{device}.png', [], base, device=device, screen=f'settings/{page}')
 
 

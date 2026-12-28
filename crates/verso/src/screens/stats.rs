@@ -137,8 +137,11 @@ pub(crate) fn start_reset(store: &Store, book: Option<String>, waker: &Waker) ->
     let (store, waker) = (store.clone(), waker.clone());
     let spawned = std::thread::Builder::new().name("verso-stats-reset".into()).spawn(move || {
         let result = store.reset_stats(book.as_deref());
-        if tx.send(result).is_ok() {
-            waker.wake();
+        match tx.send(result) {
+            Ok(()) => waker.wake(),
+            // Its page has closed.
+            Err(mpsc::SendError(Err(e))) => log::error!("resetting reading stats: {e:#}"),
+            Err(_) => {}
         }
     });
     match spawned {
@@ -398,7 +401,7 @@ impl StatsScreen {
 
     /// The side of the hand holding the device.
     fn hand(&self) -> Side {
-        Side::of_hand(self.store.settings().tap_zones)
+        Side::of_hand(self.store.settings().hand())
     }
 
     fn view(&self) -> View<'_> {

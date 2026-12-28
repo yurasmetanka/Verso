@@ -166,7 +166,7 @@ stops its background upstart jobs, but leaves `cvm` and `KPPMainApp` running:
   comment: `juno-acs-helper` (its start fires `clickstream_logging`),
   `otav3`/`otaupd` (starting them could bring an update that removes the
   jailbreak) and `contentpackd` (fonts). `stored` is stopped unless Settings →
-  Advanced turns it off (an explicit `false` in `settings.json`): its `respawn_script` reboots on the 6th start in a row that lived
+  General → Advanced turns it off (an explicit `false` in `settings.json`): its `respawn_script` reboots on the 6th start in a row that lived
   under 10 s, so it is stopped only if `/tmp/stored_begin_time` is 10 s old.
   **(measured, PW2 5.12.2.2 emulator)** upstart 0.6.6 has `start -n`/`stop -n`;
   5.12 lacks `statusbar`, `minerva*`, `playermgr*`, `progressivedownloads`,

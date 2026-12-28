@@ -1,27 +1,49 @@
-//! Settings → Library → Text files: whether `.txt` files show in the
-//! library and the smallest that does (`TextFiles`), typed in KB in a panel
-//! above the keyboard. `Books` rescans with the new rule when Settings
+//! The Text files panel: whether `.txt` files show in the library and the
+//! smallest that does (`TextFiles`), stepped through a few sizes or typed in KB
+//! in a panel above the keyboard. `Books` rescans with the new rule when Settings
 //! closes, as for the library folders.
 use crate::geom::Rect;
 use crate::i18n::L10n;
 use crate::library::format::TextFiles;
 use crate::platform::TextInput;
+use crate::screens::stats::grouped;
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, Store};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
+use crate::ui::widgets::Step;
 
-use super::PageId;
 use super::input_panel::{InputPanel, PanelEvent};
 use super::model::{Page, Row, RowEvent, RowId, Section};
+use super::{PageId, PendingSave};
+
+/// The sizes − and + go through, in KB. One typed between them stays until it
+/// is changed.
+const SIZES: [u32; 8] = [0, 10, 20, 50, 100, 200, 500, 1000];
+
+/// The next size from `kb`.
+fn stepped(kb: u32, step: Step) -> u32 {
+    let next = match step {
+        Step::Less => SIZES.iter().rev().find(|&&size| size < kb),
+        Step::More => SIZES.iter().find(|&&size| size > kb),
+    };
+    *next.unwrap_or(&kb)
+}
+
+fn size_name(kb: u32, l10n: L10n) -> String {
+    match kb {
+        0 => l10n.t("text-files-any-size").into_owned(),
+        kb => l10n.fmt("text-files-kb", &[("kb", grouped(kb.into(), l10n).into())]),
+    }
+}
 
 /// The Text files row's value: "Over 50 KB", "Any size" or "Off".
 pub(super) fn summary(s: &Settings, l10n: L10n) -> String {
     match (s.text_files, s.text_files_min_kb) {
         (false, _) => l10n.t("switch-off").into_owned(),
         (true, 0) => l10n.t("text-files-any-size").into_owned(),
-        (true, kb) => l10n.fmt("text-files-over-kb", &[("kb", kb.into())]),
+        (true, kb) => l10n.fmt("text-files-over-kb", &[("kb", grouped(kb.into(), l10n).into())]),
     }
 }
 
@@ -32,7 +54,13 @@ fn parse_min_kb(typed: &str) -> Option<u32> {
 
 pub(super) struct TextFilesPage {
     store: Store,
+    /// The size stepped to while − or + is held.
+    size: PendingSave<u32>,
     panel: InputPanel,
+}
+
+fn save_size(kb: u32, s: &mut Settings) {
+    s.text_files_min_kb = kb;
 }
 
 impl TextFilesPage {
@@ -47,7 +75,7 @@ impl TextFilesPage {
             l10n,
         )
         .numbers();
-        Self { store, panel }
+        Self { size: PendingSave::new(&store), store, panel }
     }
 
     fn open_panel(&mut self, t: &Theme) {
@@ -91,22 +119,25 @@ impl Page for TextFilesPage {
     fn sections(&self) -> Vec<Section> {
         let s = self.store.settings();
         let l10n = self.store.l10n();
-        let mut rows = vec![
-            Row::switch("show", l10n.t("text-files-show"), s.text_files).keywords(l10n.keywords("text-files-kw-show")),
-        ];
-        if s.text_files {
-            let value = match s.text_files_min_kb {
-                0 => l10n.t("text-files-any-size").into_owned(),
-                kb => l10n.fmt("text-files-kb", &[("kb", kb.into())]),
-            };
-            rows.push(
-                Row::link("min_size", l10n.t("text-files-min-size"))
-                    .value(value)
-                    .keywords(l10n.keywords("text-files-kw-min")),
-            );
-            rows.push(Row::text("note", l10n.t("text-files-note")));
-        }
-        vec![Section::new(rows)]
+        let kb = self.size.pending().copied().unwrap_or(s.text_files_min_kb);
+        let ends = (stepped(kb, Step::Less) != kb, stepped(kb, Step::More) != kb);
+        vec![
+            Section::new(vec![
+                Row::switch("show", l10n.t("text-files-show-tile"), s.text_files)
+                    .search(l10n.t("text-files-show"))
+                    .keywords(l10n.keywords("text-files-kw-show")),
+            ]),
+            Section::labelled(
+                l10n.t("text-files-smallest"),
+                vec![
+                    Row::stepper("min_size", l10n.t("text-files-min-size"), size_name(kb, l10n), ends)
+                        .typed()
+                        .enabled(s.text_files)
+                        .note(l10n.t("text-files-small-note"))
+                        .keywords(l10n.keywords("text-files-kw-min")),
+                ],
+            ),
+        ]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
@@ -115,9 +146,34 @@ impl Page for TextFilesPage {
                 super::save(&self.store, cx, "settings-what-text-files", |s| s.text_files = on);
             }
             ("min_size", RowEvent::Tap) => self.open_panel(cx.theme),
+            ("min_size", RowEvent::Step(step)) => {
+                let kb = self.size.pending().copied().unwrap_or_else(|| self.store.settings().text_files_min_kb);
+                self.size.mark(stepped(kb, step));
+            }
+            ("min_size", RowEvent::Release) => {
+                self.size.flush(&self.store, cx, "settings-what-text-files", save_size);
+            }
             _ => {}
         }
         Action::None
+    }
+
+    fn on_sleep(&mut self) {
+        self.size.flush_on_sleep(&self.store, "text file size", save_size);
+    }
+
+    fn flush(&mut self, cx: Option<&mut EventCx>) -> anyhow::Result<()> {
+        match cx {
+            Some(cx) => {
+                self.size.flush(&self.store, cx, "settings-what-text-files", save_size);
+                Ok(())
+            }
+            None => self.size.flush_on_quit(&self.store, save_size),
+        }
+    }
+
+    fn can_auto_turn(&self) -> bool {
+        !self.size.is_pending()
     }
 
     fn has_overlay(&self) -> bool {
@@ -166,74 +222,68 @@ pub(super) fn fit_samples(
 
 #[cfg(test)]
 mod tests {
-    use super::super::library::LibraryPage;
-    use super::super::screen::SettingsPage;
-    use super::super::screen::tests::{draw, env, tap, with_cx};
+    use super::super::screen::tests::with_cx;
+    use super::super::tests::Bench;
     use super::*;
     use crate::screens::Screen;
 
-    /// The switch and the typed minimum save the rule `Books` rescans
-    /// with; the panel opens on the digits, drops other characters, and
-    /// keeps Save off outside 0–100,000.
+    /// The size goes through a few steps, and a typed one between them stays
+    /// until the next step from it.
     #[test]
-    fn text_files_page_saves_the_rule() {
+    fn sizes_step_from_any_size() {
+        use Step::{Less, More};
+        for (from, step, to) in [
+            (50, More, 100),
+            (50, Less, 20),
+            (75, More, 100),
+            (75, Less, 50),
+            (0, Less, 0),
+            (1_000, More, 1_000),
+            (4_000, Less, 1_000),
+            (4_000, More, 4_000),
+        ] {
+            assert_eq!(stepped(from, step), to, "{from} {step:?}");
+        }
+    }
+
+    /// The switch and the smallest size save the rule `Books` rescans with. A tap
+    /// on the size opens it for typing: digits only, and Save only from 0 to
+    /// 100,000.
+    #[test]
+    fn text_files_panel_saves_the_rule() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
-        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let mut library = SettingsPage::new(&t, screen, store.clone(), LibraryPage::new(env(&store)));
-        draw(&mut library, &t, screen);
-        let row = library.control("text_files");
-        let (Action::Push(pushed), _) = tap(&mut library, &t, screen, row) else { panic!("the row opens the page") };
-        assert_eq!(pushed.name(), "Text files");
-        assert_eq!(PageId::TextFiles.summary(&store), "Over 50 KB");
+        let mut b = Bench::new(&store, PageId::TextFiles);
+        let rule = || store.settings().text_files();
+        let (_, value, more) = b.frame.panel().unwrap().steps("min_size").unwrap();
+        b.press("show");
+        assert_eq!(b.value("text_files").as_deref(), Some("Off"));
+        b.tap(more);
+        b.tap(value);
+        assert_eq!(rule(), TextFiles { show: false, min_kb: 50 }, "gray while text files are off");
+        assert!(b.frame.can_auto_turn(), "nothing opened");
+        b.press("show");
+        b.tap(more);
+        assert_eq!(rule(), TextFiles { show: true, min_kb: 100 });
 
-        let mut page = SettingsPage::new(&t, screen, store.clone(), TextFilesPage::new(&t, screen, store.clone()));
-        draw(&mut page, &t, screen);
-        let show = page.control("show");
-        tap(&mut page, &t, screen, show);
-        assert_eq!(store.settings().text_files(), TextFiles { show: false, min_kb: 50 });
-        assert_eq!(PageId::TextFiles.summary(&store), "Off");
-        draw(&mut page, &t, screen);
-        assert!(!page.row_ids().contains(&"min_size"), "the minimum shows only with text files on");
-        tap(&mut page, &t, screen, show);
-        assert!(store.settings().text_files);
-
-        draw(&mut page, &t, screen);
-        let min = page.control("min_size");
-        tap(&mut page, &t, screen, min);
-        assert!(page.page.panel.open && !page.can_auto_turn(), "typed text would be lost");
-        assert_eq!(page.page.panel.field.value(), "50");
-        let mut redraw = false;
-        let mut type_in = |page: &mut SettingsPage<TextFilesPage>, input: TextInput| {
-            with_cx(&t, screen, &mut redraw, |cx| assert!(page.on_text_input(&input, cx)));
+        let type_in = |b: &mut Bench, input: TextInput| {
+            with_cx(&b.t, b.screen, &mut false, |cx| assert!(b.frame.on_text_input(&input, cx)))
         };
-        type_in(&mut page, TextInput::Clear);
-        type_in(&mut page, TextInput::Insert("1a0-0001".into()));
-        assert_eq!(page.page.panel.field.value(), "100001", "digits only");
-        assert!(!page.page.panel.save.enabled, "over 100,000");
-        type_in(&mut page, TextInput::Backspace);
-        assert!(page.page.panel.save.enabled);
-        type_in(&mut page, TextInput::Clear);
-        assert!(!page.page.panel.save.enabled, "empty");
+        b.tap(value);
+        assert!(!b.frame.can_auto_turn(), "typed text would be lost");
+        type_in(&mut b, TextInput::Clear);
+        type_in(&mut b, TextInput::Insert("1a0-0001".into()));
         // The keyboard's own Save key says why instead of saving.
-        let mut redraw = false;
-        let toast = with_cx(&t, screen, &mut redraw, |cx| assert!(page.on_text_input(&TextInput::Submit, cx)));
+        let toast = type_in(&mut b, TextInput::Submit);
         assert_eq!(toast.as_deref(), Some("Enter 0 to 100,000"));
-        assert!(page.page.panel.open);
-        type_in(&mut page, TextInput::Insert("0".into()));
-        let save = page.page.panel.save.rect();
-        tap(&mut page, &t, screen, save);
-        assert!(!page.page.panel.open);
-        assert_eq!(store.settings().text_files(), TextFiles { show: true, min_kb: 0 });
-        assert_eq!(PageId::TextFiles.summary(&store), "Any size");
-
-        // Cancel leaves the saved minimum alone.
-        draw(&mut page, &t, screen);
-        tap(&mut page, &t, screen, min);
-        type_in(&mut page, TextInput::Insert("7".into()));
-        let cancel = page.page.panel.cancel.rect();
-        tap(&mut page, &t, screen, cancel);
-        assert!(!page.page.panel.open);
-        assert_eq!(store.settings().text_files_min_kb, 0);
+        type_in(&mut b, TextInput::Clear);
+        type_in(&mut b, TextInput::Insert("75".into()));
+        type_in(&mut b, TextInput::Submit);
+        assert!(b.frame.can_auto_turn());
+        assert_eq!(rule(), TextFiles { show: true, min_kb: 75 });
+        b.draw();
+        assert_eq!(b.value("text_files").as_deref(), Some("Over 75 KB"));
+        b.tap(more);
+        assert_eq!(rule().min_kb, 100);
     }
 }

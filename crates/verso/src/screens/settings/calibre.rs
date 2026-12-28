@@ -1,4 +1,4 @@
-//! Settings → Library → Calibre: Connect (the Calibre screen),
+//! Settings → Library → calibre: Connect (the Calibre screen),
 //! calibre's address (found on the network when empty), the password calibre
 //! asks for, and the folder books go to. The address and the password are
 //! typed in a panel above the keyboard, as on the sync Server page.

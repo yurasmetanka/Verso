@@ -41,8 +41,9 @@ use serde::{Deserialize, Serialize};
 #[allow(unused_imports)]
 pub use settings::MAX_DAILY_GOAL_PAGES;
 pub use settings::{
-    AutoRotate, DRAWER_TILES, FolderPreview, GoalKind, KeptLight, LibraryView, MAX_DAILY_GOAL_MINS, MAX_DRAWER_TILES,
-    PrelayoutMode, ProgressStyle, Settings, SleepBackground, SleepFit, SleepOrder, SleepShow, UiFont, fix_drawer_tiles,
+    AutoRotate, DRAWER_TILES, FolderPreview, GoalKind, Hand, KeptLight, LibraryView, MAX_DAILY_GOAL_MINS,
+    MAX_DRAWER_TILES, PrelayoutMode, ProgressStyle, Settings, SleepBackground, SleepFit, SleepOrder, SleepShow, UiFont,
+    fix_drawer_tiles,
 };
 #[cfg(test)]
 pub(crate) use settings::{DEFAULT_PAGE_FLASH, LEGACY_DRAWER_TILES};
@@ -355,6 +356,11 @@ pub struct Store {
     /// The saved interface font's file couldn't be loaded, so the interface
     /// is in Inter; set by the app when it applies the setting.
     ui_font_failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Settings' tab used last since Verso started; not saved.
+    settings_tab: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    /// How many dictionaries were found when Settings last asked, so its row
+    /// says so at once the next time; `usize::MAX` until then. Not saved.
+    dictionaries_found: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     /// Book fonts registered by `verso-book`, attached by `main` (`with_fonts`).
     /// `None` outer means no book thread is attached (tests); `None` inner means
     /// registration is still running.
@@ -418,6 +424,8 @@ impl Store {
             shown: std::sync::Arc::new(u8::MAX.into()),
             text_part: std::sync::Arc::new(u8::MAX.into()),
             ui_font_failed: Default::default(),
+            settings_tab: Default::default(),
+            dictionaries_found: std::sync::Arc::new(usize::MAX.into()),
             fonts: None,
         }
     }
@@ -537,6 +545,19 @@ impl Store {
     pub fn set_ui_font_failed(&self, failed: bool) {
         self.ui_font_failed.store(failed, std::sync::atomic::Ordering::Relaxed);
     }
+    pub fn settings_tab(&self) -> usize {
+        self.settings_tab.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    pub fn set_settings_tab(&self, tab: usize) {
+        self.settings_tab.store(tab, std::sync::atomic::Ordering::Relaxed);
+    }
+    /// How many dictionaries there are, once Settings has asked.
+    pub fn dictionaries_found(&self) -> Option<usize> {
+        Some(self.dictionaries_found.load(std::sync::atomic::Ordering::Relaxed)).filter(|&n| n != usize::MAX)
+    }
+    pub fn set_dictionaries_found(&self, count: usize) {
+        self.dictionaries_found.store(count, std::sync::atomic::Ordering::Relaxed);
+    }
     pub fn color_mode(&self) -> crate::gfx::ColorMode {
         self.color
     }
@@ -594,6 +615,8 @@ impl Store {
             shown,
             text_part,
             ui_font_failed,
+            settings_tab,
+            dictionaries_found,
             fonts,
         } = self;
         Self {
@@ -641,6 +664,8 @@ impl Store {
             shown: shown.clone(),
             text_part: text_part.clone(),
             ui_font_failed: ui_font_failed.clone(),
+            settings_tab: settings_tab.clone(),
+            dictionaries_found: dictionaries_found.clone(),
             fonts: fonts.clone(),
         }
     }
@@ -1440,6 +1465,8 @@ impl Store {
             shown: std::sync::Arc::new(u8::MAX.into()),
             text_part: std::sync::Arc::new(u8::MAX.into()),
             ui_font_failed: Default::default(),
+            settings_tab: Default::default(),
+            dictionaries_found: std::sync::Arc::new(usize::MAX.into()),
             fonts: None,
         }
     }

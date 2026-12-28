@@ -1,4 +1,4 @@
-//! Settings → Advanced → Developer, in developer mode: keeping the device
+//! Settings → General → Advanced → Developer, in developer mode: keeping the device
 //! awake.
 //!
 //! "Keep awake" shows the device's own setting (`platform::awake`, which

@@ -49,7 +49,7 @@ impl KeyboardLayout {
         [Self::En, Self::De, Self::Es, Self::Da, Self::No, Self::Sv, Self::Ru, Self::Uk, Self::Ar, Self::He];
 
     /// Every layout, as the globe's list has them, two in a row.
-    const LISTED: [KeyboardLayout; 10] =
+    pub const LISTED: [KeyboardLayout; 10] =
         [Self::En, Self::Uk, Self::Ru, Self::De, Self::Es, Self::Da, Self::No, Self::Sv, Self::Ar, Self::He];
 
     /// The layout for interface language `code` (a tag like `ru` or

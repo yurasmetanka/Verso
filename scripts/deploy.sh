@@ -96,7 +96,7 @@ fi
 # Book fonts and their licence, separate from crengine data.
 ssh "$HOST" "mkdir -p $APP/fonts"
 tar -C "$STAGE/fonts" --owner=0 --group=0 -cf - . | ssh "$HOST" "tar -xf - -C $APP/fonts"
-# The font packs a release offers (Settings → Updates & downloads → Downloads, plus the
+# The font packs a release offers (Settings → General → Updates → Downloads, plus the
 # script fallback fonts), only when they changed. installed.json lists all of them.
 for pack in serif sans scripts; do
     if [ "$(device_hash_of "fonts-$pack")" != "$(hash_of "fonts-$pack")" ]; then
@@ -115,7 +115,7 @@ if [ "$(device_hash_of wordforms-ru)" != "$(hash_of wordforms-ru)" ]; then
             tar -xf - -C $APP/wordforms.new && for f in $APP/wordforms.new/*; do mv -f \$f $APP/wordforms/; done &&
             rmdir $APP/wordforms.new"
 fi
-# The SSH server (Settings → Developer), its mDNS responder and the keys
+# The SSH server (Settings → General → Advanced), its mDNS responder and the keys
 # folder. Unpacked next to bin/; only files whose bytes changed are replaced.
 # Never rename over a running binary: on the Kindle's /mnt/us (fsp) it crashes
 # on its next page-in, and dropbear re-execs its own file for every connection,

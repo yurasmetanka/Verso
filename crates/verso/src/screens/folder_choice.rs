@@ -1,5 +1,5 @@
 //! The library folders as switches, for setup's Library page and Settings →
-//! Library folders. A [`discovery`] walk fills the list in: the chosen
+//! Library → Folders. A [`discovery`] walk fills the list in: the chosen
 //! folders first (listed even without books), then the storage's top-level
 //! folders with books and KOReader's home folder, each with its book count.
 //! A chosen folder keeps its row inside a found one, so it can still be

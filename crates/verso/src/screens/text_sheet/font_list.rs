@@ -42,27 +42,51 @@ impl FontList {
         current: &str,
         more: Option<MoreFonts>,
     ) -> Self {
-        Self::build(t, screen, fonts, first, current, more, Mode::Sheet)
+        let wide = screen.w > screen.h;
+        let m = t.margin;
+        let panel = screen.split_bottom(t.mm(96.0)).0;
+        let sheet = Sheet::panel(panel, screen);
+        let top_pad = t.mm(if wide { 1.5 } else { 2.0 });
+        let head_h = t.button_h;
+        let head_gap = t.mm(1.0);
+        let head_y = panel.y + top_pad;
+        let back_w = t.mm(28.0);
+        let back_rect = Rect::new(m, head_y, back_w, head_h);
+
+        let fonts = listed_fonts(fonts, first, "", current);
+        let mut pager = Pager::new(1);
+        pager.place(Rect::new(m, screen.bottom() - t.mm(11.0), screen.w - 2 * m, t.mm(11.0)), t);
+        let area_y = head_y + head_h + head_gap;
+        let area = Rect::new(0, area_y, screen.w, pager.rect().y - area_y);
+        let mut rows: Vec<_> = fonts.iter().map(|_| Row::new("")).collect();
+        if more.is_some() {
+            rows.push(Row::new("").chevron());
+        }
+        let mut list = List::new(rows);
+        list.place(area, t.row, m);
+        let selected = fonts.iter().position(|f| f.name == current);
+        let index = selected.unwrap_or(0);
+        let per = (area.h / t.row).max(1) as usize;
+        pager.set(index / per, list.paging().pages());
+        list.page = pager.page;
+        Self {
+            sheet,
+            first,
+            loading: false,
+            back_rect,
+            back_press: Press::default(),
+            list,
+            pager,
+            fonts,
+            selected,
+            more,
+            area,
+        }
     }
 
-    /// The list alone, from `top` to the bottom of the screen, for a page
-    /// with its own top bar: it never asks to go back or close.
-    pub fn page(
-        t: &Theme,
-        screen: Rect,
-        top: i32,
-        fonts: &[FontFace],
-        first: FirstFont,
-        current: &str,
-        more: Option<MoreFonts>,
-    ) -> Self {
-        Self::build(t, screen, fonts, first, current, more, Mode::Page { top })
-    }
-
-    /// The panel it draws over the screen, opaque throughout; None for
-    /// the list alone (`page`), which draws none.
-    pub fn panel(&self) -> Option<Rect> {
-        (!matches!(self.mode, Mode::Page { .. })).then(|| self.sheet.rect())
+    /// The panel it draws over the screen, opaque throughout.
+    pub fn panel(&self) -> Rect {
+        self.sheet.rect()
     }
 
     /// Notes that `verso-book` is still registering fonts, so an empty list
@@ -78,65 +102,9 @@ impl FontList {
         self.loading && self.fonts.len() <= usize::from(self.fonts.first().is_some_and(|f| f.file.is_none()))
     }
 
-    fn build(
-        t: &Theme,
-        screen: Rect,
-        fonts: &[FontFace],
-        first: FirstFont,
-        current: &str,
-        more: Option<MoreFonts>,
-        mode: Mode,
-    ) -> Self {
-        let wide = screen.w > screen.h;
-        let m = t.margin;
-        let panel = screen.split_bottom(t.mm(96.0)).0;
-        let sheet = Sheet::panel(panel, screen);
-        let top_pad = t.mm(if wide { 1.5 } else { 2.0 });
-        let head_h = t.button_h;
-        let head_gap = t.mm(1.0);
-        let head_y = panel.y + top_pad;
-        let back_w = t.mm(28.0);
-        let back_rect = Rect::new(m, head_y, back_w, head_h);
-
-        let fonts = listed_fonts(fonts, first, "", current);
-        let mut pager = Pager::new(1);
-        pager.place(Rect::new(m, screen.bottom() - t.mm(11.0), screen.w - 2 * m, t.mm(11.0)), t);
-        let area_y = match mode {
-            Mode::Page { top } => top,
-            Mode::Sheet => head_y + head_h + head_gap,
-        };
-        let area = Rect::new(0, area_y, screen.w, pager.rect().y - area_y);
-        let mut rows: Vec<_> = fonts.iter().map(|_| Row::new("")).collect();
-        if more.is_some() {
-            rows.push(Row::new("").chevron());
-        }
-        let mut list = List::new(rows);
-        list.place(area, t.row, m);
-        let selected = fonts.iter().position(|f| f.name == current);
-        let index = selected.unwrap_or(0);
-        let per = (area.h / t.row).max(1) as usize;
-        pager.set(index / per, list.paging().pages());
-        list.page = pager.page;
-        Self {
-            sheet,
-            mode,
-            first,
-            loading: false,
-            back_rect,
-            back_press: Press::default(),
-            list,
-            pager,
-            fonts,
-            selected,
-            more,
-            area,
-        }
-    }
     pub fn draw(&mut self, cx: &mut DrawCx) {
         let t = cx.theme;
-        if !matches!(self.mode, Mode::Page { .. }) {
-            self.draw_header(cx);
-        }
+        self.draw_header(cx);
 
         if self.waiting() {
             let note = Rect::new(t.margin, self.area.y + t.mm(3.0), self.area.w - 2 * t.margin, t.row);
@@ -248,19 +216,10 @@ impl FontList {
     }
 
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<FontEvent> {
-        match self.mode {
-            Mode::Page { .. } => {}
-            Mode::Sheet => {
-                if self.sheet.on_gesture(g) {
-                    return Some(FontEvent::Back);
-                }
-                if matches!(
-                    self.back_press.on_gesture(g, self.back_rect),
-                    Some(PressEvent::Tap | PressEvent::LongPressEnd)
-                ) {
-                    return Some(FontEvent::Back);
-                }
-            }
+        if self.sheet.on_gesture(g)
+            || matches!(self.back_press.on_gesture(g, self.back_rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        {
+            return Some(FontEvent::Back);
         }
         if self.waiting() {
             return None;
@@ -286,11 +245,6 @@ impl FontList {
         self.sheet.rect()
     }
 
-    /// The fonts listed, the first row's included.
-    #[cfg(test)]
-    pub(crate) fn names(&self) -> Vec<&str> {
-        self.fonts.iter().map(|f| f.name.as_str()).collect()
-    }
     #[cfg(test)]
     pub(crate) fn row_rect(&self, visible_row: usize) -> Rect {
         self.list.row_rect(visible_row)

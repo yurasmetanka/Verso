@@ -1,4 +1,4 @@
-//! Settings → Help: read the user guide as a book, run first-time setup
+//! Settings → General → Help: read the user guide as a book, run first-time setup
 //! again, and create a problem report (built on its own thread; a sheet
 //! says where it was saved).
 use crate::report::Building;

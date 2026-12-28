@@ -4,7 +4,7 @@
 use super::*;
 use crate::screens::books::opening::load_states;
 use crate::screens::nav::Place;
-use crate::store::TapZones;
+use crate::store::Hand;
 use crate::ui::gesture::Direction;
 use crate::ui::widgets::side_panel::Side;
 
@@ -680,18 +680,17 @@ fn swiping_up_opens_the_browse_panel_on_the_side_of_the_swipe() -> anyhow::Resul
         books.on_gesture(Gesture::Down(from), cx);
         books.on_gesture(Gesture::Swipe { dir, from, to: Point::new(from.x, 600) }, cx);
     };
-    for (zones, sides) in [
-        (TapZones::Standard, [Side::Left, Side::Right, Side::Right]),
-        (TapZones::Mirrored, [Side::Left, Side::Left, Side::Right]),
-    ] {
-        store.update_settings(|s| s.tap_zones = zones)?;
+    for (hand, sides) in
+        [(Hand::Right, [Side::Left, Side::Right, Side::Right]), (Hand::Left, [Side::Left, Side::Left, Side::Right])]
+    {
+        store.update_settings(|s| s.set_hand(hand))?;
         let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
         with_cx(&t, screen, |cx| {
             books.navigate(Some("/books/Fiction/Nested".into()), cx);
             for (from, side) in [100, 618, 1136].into_iter().zip(sides) {
                 swipe(&mut books, from, Direction::Up, cx);
                 let panel = books.browse_panel().expect("a swipe up opens it");
-                assert_eq!(panel.side, side, "{zones:?} from {from}");
+                assert_eq!(panel.side, side, "{hand:?} from {from}");
                 let rect = panel.rect();
                 assert_eq!((rect.w, rect.bottom()), (500, 1372), "the design's panel, on the bar");
                 let outside = Point::new(if side == Side::Left { 1100 } else { 100 }, 900);

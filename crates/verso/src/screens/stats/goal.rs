@@ -5,13 +5,11 @@
 use std::time::Instant;
 
 use super::words::{duration, grouped};
-use crate::geom::Rect;
 use crate::gfx::{Family, TextStyle, Weight};
 use crate::i18n::L10n;
 use crate::stats::aggregate::{Goal, Measure};
 use crate::store::{GoalKind, MAX_DAILY_GOAL_MINS, MAX_DAILY_GOAL_PAGES, Settings, Store};
 use crate::ui::gesture::Gesture;
-use crate::ui::widget::DrawCx;
 use crate::ui::widgets::{SideLabel, Step, Stepper};
 
 /// Minutes between the time goals − and + pick.
@@ -39,7 +37,7 @@ impl GoalControl {
     pub const KINDS: [GoalKind; 2] = [GoalKind::Time, GoalKind::Pages];
 
     pub fn new(settings: &Settings) -> Self {
-        // `draw` gives the signs their size; a screen may draw its own.
+        // Each screen draws its own signs.
         let sign =
             |text: &str| SideLabel { text: text.into(), style: TextStyle::new(14.0, Weight::SemiBold, Family::Sans) };
         let mut s = Self {
@@ -117,7 +115,8 @@ impl GoalControl {
         (self.unsaved && self.steps.deadline().is_none()).then_some(GoalPick::Value)
     }
 
-    fn step(&mut self, step: Step) {
+    /// One step; `is_unsaved` until it is saved.
+    pub fn step(&mut self, step: Step) {
         let stepped = stepped_goal(self.kind, self.value(), step);
         self.unsaved |= stepped != self.value();
         match self.kind {
@@ -149,16 +148,6 @@ impl GoalControl {
     /// Saves the steps of a button still held: the page is going away.
     pub fn save_held(&mut self, store: &Store) -> anyhow::Result<()> {
         if self.unsaved { self.save(GoalPick::Value, store) } else { Ok(()) }
-    }
-
-    /// The control as Settings shows it: a stepper in `rect`.
-    pub fn draw(&mut self, cx: &mut DrawCx, rect: Rect) {
-        let t = cx.theme;
-        self.steps.less.style = t.heading;
-        self.steps.more.style = t.heading;
-        self.steps.value = self.label(cx.l10n);
-        self.steps.place(rect, t.mm(16.0));
-        self.steps.draw(cx);
     }
 }
 

@@ -9,7 +9,7 @@ use crate::library::{Book, LibraryIndex};
 use crate::platform::{KeyAction, RefreshMode, Update};
 use crate::stats::aggregate::{Goal, Measure};
 use crate::stats::store::{self as files, ReadingSession, Year};
-use crate::store::{GoalKind, TapZones};
+use crate::store::{GoalKind, Hand};
 use crate::ui::damage::{FrameDiff, plan};
 use crate::ui::theme::PAPER;
 
@@ -326,7 +326,7 @@ fn a_panel_opens_on_the_side_of_the_hand_or_of_the_swipe() {
     x.swipe(Direction::Up, 100);
     assert_eq!((x.kind(), side(&x)), (Some(Kind::Goal), Some(Side::Left)), "a swipe at the far side opens it there");
     x.tap(Point::new(1200, 900));
-    x.s.store.update_settings(|s| s.tap_zones = TapZones::Mirrored).unwrap();
+    x.s.store.update_settings(|s| s.set_hand(Hand::Left)).unwrap();
     x.tap_hit(&Hit::Day(day("2026-12-01")));
     assert_eq!(side(&x), Some(Side::Left));
 }

@@ -143,8 +143,8 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     assert_eq!(books.navigation.folder.as_ref(), Some(&nested));
     drop(books);
 
-    // Settings (the list and a page under a page) and setup over a book
-    // come back on top of the reopened book.
+    // Settings (a tab with a panel open, and a page over it) and setup over a
+    // book come back on top of the reopened book.
     let mut books = browsing_books(&t, portrait, worker.clone(), store.clone());
     with_cx(&t, portrait, |cx| books.open(id.clone(), cx));
     use crate::screens::settings::{Env, PageId, SettingsScreen};
@@ -160,40 +160,38 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
         open_book: Some(id.clone()),
         library: books.library_snapshot(),
     };
-    let list = crate::screens::settings::open_list(&t, portrait, &env);
-    let (display, dark) = (PageId::Display.open(&t, portrait, &env), PageId::DarkMode.open(&t, portrait, &env));
+    let (dark, sleep) = (PageId::DarkMode.open(&t, portrait, &env), PageId::SleepScreen.open(&t, portrait, &env));
     // Setup run again over Settings keeps its page.
     let resume = crate::screens::setup::SetupResume { page: 1, ..Default::default() };
     let setup = crate::screens::setup::SetupScreen::resume(&t, portrait, store.clone(), worker.waker(), &resume);
-    let state = snapshot(&[&books, list.as_ref(), display.as_ref(), dark.as_ref(), &setup]);
-    let pages = [SettingsScreen::List, SettingsScreen::Page(PageId::Display), SettingsScreen::Page(PageId::DarkMode)];
+    let state = snapshot(&[&books, dark.as_ref(), sleep.as_ref(), &setup]);
+    let pages = [SettingsScreen::Page(PageId::DarkMode), SettingsScreen::Page(PageId::SleepScreen)];
     assert_eq!(state.settings, pages);
     assert_eq!(state.open_book.as_deref(), Some(id.as_str()));
     assert_eq!(state.setup, Some(resume));
     books.on_quit()?;
-    drop((books, list, display, dark, setup));
+    drop((books, dark, sleep, setup));
     let books = Books::with_library(&t, landscape, worker.clone(), store.clone(), Some(LibraryWorker::stub()));
     let stack = relayout_stack_from(books, &state, &t, store.clone(), worker.waker(), net.clone(), None);
-    assert_eq!(stack.len(), 5);
+    assert_eq!(stack.len(), 4);
     let after = snapshot(&stack.iter().map(|s| s.as_ref()).collect::<Vec<_>>());
     assert_eq!(after, RelayoutState { book_generation: state.book_generation + 1, ..state });
     drop(stack);
 
     // An interface font or language change rebuilds onto the same Settings
-    // page and keeps the open book's reader: nothing is opened or laid out
+    // panel and keeps the open book's reader: nothing is opened or laid out
     // again, and what the reader keeps up takes the new language.
     let (recording, commands) = Worker::recording_stub();
     let recording = Rc::new(recording);
     let mut books = browsing_books(&t, portrait, recording.clone(), store.clone());
     with_cx(&t, portrait, |cx| books.open(id.clone(), cx));
-    let list = crate::screens::settings::open_list(&t, portrait, &env);
-    let (display, font) = (PageId::Display.open(&t, portrait, &env), PageId::InterfaceFont.open(&t, portrait, &env));
-    let state = snapshot(&[&books, list.as_ref(), display.as_ref(), font.as_ref()]);
+    let font = PageId::InterfaceFont.open(&t, portrait, &env);
+    let state = snapshot(&[&books, font.as_ref()]);
     books.reader.as_mut().unwrap().show_search_bar(&t);
     books.on_quit()?;
     let kept = books.take_reader();
     assert!(kept.is_some() && books.reader.is_none());
-    drop((books, list, display, font));
+    drop((books, font));
     let _ = commands.try_iter().count();
     let books = Books::with_library(&t, portrait, recording.clone(), store.clone(), Some(LibraryWorker::stub()));
     store.update_settings(|s| s.language = "ru".into())?;

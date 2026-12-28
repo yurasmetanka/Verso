@@ -115,7 +115,7 @@ fn update_failures_have_a_heading_and_plain_words() {
         (
             DownloadError::Check(CheckError::WifiOff),
             "Wi-Fi is off",
-            "Turn on Wi-Fi in Settings → Wi-Fi & transfer, then try again.",
+            "Turn on Wi-Fi in Settings → General → Wi-Fi, then try again.",
         ),
         (
             DownloadError::Check(CheckError::NotConnected),
@@ -275,7 +275,7 @@ fn online_errors_name_the_service() {
         (
             OnlineError::Unauthorized,
             "Wikipedia rejected the API key",
-            "Check your DeepL API key in Settings → Dictionaries & translation → Translate, or paste it in Wi-Fi transfer.",
+            "Check your DeepL API key in Settings → Reading → Dictionaries → Translate, or paste it in Wi-Fi transfer.",
         ),
         (
             OnlineError::QuotaExceeded,

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Simulator screenshots of the Wi-Fi transfer screen in every state, and
-the two ways in: Settings → Wi-Fi & transfer and a Home without books.
+the two ways in: Settings → Library → Wi-Fi transfer and a Home without books.
 
 Run cargo build first. Outputs live in gitignored screenshots/transfer/.
 VERSO_SIM_TRANSFER sets each state up (see transfer/device.rs): `kindle`
@@ -27,9 +27,9 @@ TRANSFER = {
     'failed-port': 'phase=port',
 }
 
-# The ways in, portrait: Settings → Wi-Fi & transfer, and Home without books.
+# The ways in, portrait: Settings → Library → Wi-Fi transfer, and Home without books.
 ENTRIES = {
-    'entry-settings': ['--screen', 'settings/wifi'],
+    'entry-settings': ['--screen', 'settings/transfer'],
     'entry-home': ['--screen', 'books'],
 }
 
