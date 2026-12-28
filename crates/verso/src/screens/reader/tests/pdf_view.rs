@@ -638,6 +638,19 @@ fn whole_page_leads_out_of_a_panel_and_a_quarter() {
             }
         }
     }
+    // A swipe up from it opens the menu, as from the rest of the bottom edge.
+    show(&mut r, &panel);
+    draw(&mut r, Side::Right);
+    let from = r.ways.tiles(Way::Whole)[0].center();
+    let to = crate::geom::Point::new(from.x, 400);
+    test_cx(&theme, |cx| {
+        let up = Gesture::Swipe { dir: crate::ui::gesture::Direction::Up, from, to };
+        for g in [Gesture::Down(from), Gesture::Move(to), up] {
+            let _ = r.on_gesture(g, cx);
+        }
+    });
+    assert!(!matches!(r.overlay, Overlay::None) && r.pdf.as_ref().is_some_and(|v| v.panels));
+    r.overlay = Overlay::None;
     // With the way back there too, both have a row, a gap apart.
     show(&mut r, &panel);
     r.back = Some(Origin { position: Default::default(), page: 4, generation: 1, offset: None });

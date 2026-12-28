@@ -142,7 +142,10 @@ impl WayTab {
                 event = Some(WayEvent::Close(row.way));
             }
         }
-        (true, event)
+        // The way out of a panel stays up while reading, so a swipe from it
+        // turns pages and opens menus as from anywhere else on the page.
+        let stays = self.rows.iter().all(|row| row.way == Way::Whole);
+        (!(stays && matches!(g, Gesture::Swipe { .. })), event)
     }
 
     #[cfg(test)]
@@ -206,7 +209,7 @@ impl Reader {
     }
 
     /// Touches that start on the tab are its own (true): they never turn
-    /// pages or select text.
+    /// pages or select text, but for a swipe from one that stays.
     pub(super) fn ways_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> bool {
         // What it was last drawn with may have gone since.
         if matches!(g, Gesture::Down(_)) && !self.pill_visible() && !self.back_visible() && !self.whole_visible() {
