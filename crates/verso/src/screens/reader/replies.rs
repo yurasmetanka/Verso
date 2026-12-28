@@ -602,11 +602,7 @@ impl Reader {
             None => cx.redraw(),
         }
         self.prefetch();
-        if let Some(bars) = self.overlay.book_bars() {
-            // The knob runs over main pages.
-            bars.bar.progress.value = self.bars.hidden.main_index(page.number, self.pages) as f32;
-            bars.bar.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
-        }
+        self.move_knob(page.number);
         if layout_changed && let Overlay::Contents(contents) = &mut self.overlay {
             let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
             contents.refresh_labels(numbering, self.bars.text.as_deref());

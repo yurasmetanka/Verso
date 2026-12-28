@@ -798,7 +798,7 @@ impl App {
 
     /// Whether this frame is a fast page turn: `forced` asks for the whole
     /// screen at `Fast`, which nothing but the reader does. It then replaces
-    /// the weaker refreshes, whose areas the page's own clean-up covers. Under
+    /// the refreshes up to `Page`, which the page's own clean-up is. Under
     /// a drawer or prompt, or beside a flash, the page comes in as usual.
     /// Any other frame pays what the page on screen owes (`turn_debt`).
     ///
@@ -810,7 +810,7 @@ impl App {
         let is_turn = |u: &Update| u.mode == RefreshMode::Fast && u.rect == bounds;
         if forced.iter().any(is_turn) {
             let covered = self.drawer.is_some() || self.usb_prompt.is_some() || self.exit_prompt.is_some();
-            if !covered && !self.canvas.is_dark() && forced.iter().all(|u| u.mode <= RefreshMode::Ui) {
+            if !covered && !self.canvas.is_dark() && forced.iter().all(|u| u.mode <= RefreshMode::Page) {
                 if let Some(shown) = debt {
                     log::debug!("fast page turn: the page before was up {:?}, not cleaned up", shown.elapsed());
                 }
@@ -1335,10 +1335,11 @@ impl App {
 
     /// The level auto brightness has the light at, every few seconds while
     /// it's on. Asleep or off it does nothing, nor just after a step: the
-    /// sample may be from before the write.
+    /// sample may be from before the write. Nor while a finger slides the
+    /// light, which would move under it; the next sample after that counts.
     /// (A queued sample after sleep is dropped here.)
     pub fn on_auto_light(&mut self, sample: Sample) {
-        if self.asleep || !self.auto_brightness {
+        if self.asleep || !self.auto_brightness || self.stack.last().is_some_and(|s| s.sliding_light()) {
             return;
         }
         if self.auto_stepped.is_some_and(|(_, last)| last.elapsed() < AUTO_STEP_SETTLE) {

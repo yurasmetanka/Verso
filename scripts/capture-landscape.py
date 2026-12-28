@@ -216,6 +216,11 @@ def main():
         scene(on('book-search'), [*find, '--edit', 'submit'], hand, book=True)
         scene(on('passage'), ['--hold-drag', '200,250,600,250'], hand, book=True)
     scene('notes-2', [*page(LAND, 'notes'), '--key', 'next'], book=True)
+    # A note written for the last entry of either column: the list moves up by
+    # whole entries, and none of the other column is cut.
+    for column, x, y in (('left', LAND.w / 4, 0.8), ('right', LAND.w * 3 / 4, 0.52)):
+        write = [*page(LAND, 'notes'), *LAND.tap(x, LAND.h * y), *LAND.entry_panel('note')]
+        scene(f'notes-writing-{column}', write, book=True)
     for name in ('menu', 'contents', 'notes'):
         steps = lambda s: menu(s) if name == 'menu' else page(s, name)
         scene(f'{name}-dark', steps(LAND), DARK, book=True)

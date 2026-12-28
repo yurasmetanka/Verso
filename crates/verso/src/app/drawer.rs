@@ -116,9 +116,6 @@ impl App {
         let net_state = net.state();
         let settings = services.store.settings();
         let tiles = settings.drawer_tiles.clone();
-        if let Some(screen) = self.stack.last_mut() {
-            screen.top_drawer_opened();
-        }
         let now = Instant::now();
         let screen = self.canvas.bounds();
         let hand = Side::of_hand(settings.hand());
@@ -152,6 +149,10 @@ impl App {
         }
         self.drawer = Some(drawer);
         self.needs_redraw = true;
+        self.with_screen(|screen, cx| {
+            screen.top_drawer_opened(cx);
+            Action::None
+        });
     }
 
     /// Closes the drawer back to the screen below and flashes the area it
@@ -1076,7 +1077,7 @@ pub(super) mod tests {
             fn allows_top_drawer(&self) -> bool {
                 true
             }
-            fn top_drawer_opened(&mut self) {
+            fn top_drawer_opened(&mut self, _: &mut EventCx) {
                 self.covered.set(self.covered.get() + 1);
             }
             fn on_return(&mut self, _: &mut EventCx) {

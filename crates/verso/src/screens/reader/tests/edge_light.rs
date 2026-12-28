@@ -89,6 +89,14 @@ impl Script {
         Point::new(from.x, from.y - (levels * popup.level_height(light().range)).round() as i32)
     }
 
+    /// Whether the page under the pop-up at `from` has been refreshed as a turn
+    /// would since the last call.
+    fn cleaned(&mut self, from: Point) -> bool {
+        let side = if from == LEFT { Side::Left } else { Side::Right };
+        let rect = LightPopup::new(&self.theme, self.r.screen, side, from.y, true).bounds();
+        std::mem::take(&mut self.forced).contains(&Update { rect, mode: RefreshMode::Page })
+    }
+
     fn draw(&mut self) -> (Vec<u8>, Vec<Update>) {
         let (mut canvas, mut text, mut icons) = (Canvas::new(600, 800), TextRenderer::new(), IconRenderer::default());
         let mut hints = vec![];
@@ -156,10 +164,11 @@ fn a_slide_is_one_however_the_touch_ends() {
         let mut s = Script::new("light-ends");
         s.hold(0, RIGHT);
         assert!(!s.r.allows_top_drawer(), "a slide down from the top isn't the drawer's");
+        assert!(s.r.sliding_light());
         let slid = s.touch(400, end).expect("the light is saved");
         assert_eq!((slid.1 > 0, slid.2), (by, true), "{end:?}");
         assert!(matches!(s.r.overlay, Overlay::None) && s.r.target == 5, "{end:?}");
-        assert!(s.r.allows_top_drawer());
+        assert!(s.r.allows_top_drawer() && !s.r.sliding_light());
     }
     // A lift the app was late for is reported as the long-press alone; the next
     // touch is a new one.
@@ -242,9 +251,10 @@ fn a_page_turn_right_after_a_slide_works_and_takes_the_pop_up_away() {
     s.hold(0, RIGHT);
     s.touch(600, Gesture::End(RIGHT));
     s.touch(700, Gesture::Down(Point::new(550, 500)));
-    assert!(s.r.edge_light.shown());
+    assert!(s.r.edge_light.shown() && !s.cleaned(RIGHT));
     s.touch(800, swipe(Direction::Left, Point::new(550, 500), Point::new(300, 500)));
     assert_eq!((s.r.target, s.r.edge_light.shown()), (6, false));
+    assert!(s.cleaned(RIGHT), "a page still on its way doesn't clean it");
 
     // One that starts on the pop-up; up or down on it opens no menu.
     s.hold(1000, RIGHT);
@@ -256,6 +266,7 @@ fn a_page_turn_right_after_a_slide_works_and_takes_the_pop_up_away() {
     s.touch(1800, Gesture::Down(on));
     s.touch(1900, swipe(Direction::Right, on, Point::new(580, 400)));
     assert_eq!((s.r.target, s.r.edge_light.shown()), (5, false));
+    assert!(s.cleaned(RIGHT));
 
     // On the edge as well, where the touch could have become another hold.
     s.hold(2000, RIGHT);
@@ -269,6 +280,32 @@ fn a_page_turn_right_after_a_slide_works_and_takes_the_pop_up_away() {
     s.at(4700, |r, cx| r.on_key(KeyAction::PagePrev, cx));
     assert_eq!((s.r.target, s.r.edge_light.shown()), (5, false), "with a button");
     remove_store("light-turn");
+}
+
+/// Where no page turn follows either: the menu, a hold on the other edge, and
+/// Quick settings opened by a swipe that starts on the pop-up.
+#[test]
+fn the_page_under_it_is_cleaned_however_it_goes() {
+    type Case = (&'static str, fn(&mut Script));
+    let gone: [Case; 3] = [
+        ("the menu", |s| {
+            let middle = Point::new(300, 400);
+            s.touch(1000, Gesture::Down(middle));
+            s.touch(1050, Gesture::Tap(middle));
+            assert!(matches!(s.r.overlay, Overlay::Menu(_)));
+        }),
+        ("the other edge", |s| s.hold(1000, LEFT)),
+        ("the drawer", |s| s.at(1000, |r, cx| r.top_drawer_opened(cx))),
+    ];
+    for (name, go) in gone {
+        let mut s = Script::new("light-gone");
+        s.hold(0, RIGHT);
+        s.touch(600, Gesture::End(RIGHT));
+        assert!(!s.cleaned(RIGHT));
+        go(&mut s);
+        assert!(s.cleaned(RIGHT), "{name}");
+    }
+    remove_store("light-gone");
 }
 
 #[test]
