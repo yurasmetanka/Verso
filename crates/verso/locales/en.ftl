@@ -567,7 +567,6 @@ dict-folders-limit = Too many files · { $count }
 dict-folders-always-included = Always included · { $status }
 dict-folders-limit-detail = Verso stopped scanning here, so some dictionaries may be missing.
 dict-folders-verso-detail = Verso always searches its own folder. Copy StarDict dictionaries here, in any subfolder.
-dict-folders-list-heading = Dictionaries:
 dict-folders-config-error = Dictionary folder settings couldn’t be read, so only Verso’s folder is searched. Adding a folder replaces them. { $error }
 dict-folders-note = Verso searches these folders and their subfolders. Removing a folder doesn’t delete anything. Tap a folder for details.
 dict-folder-removed = Removed { $name }
@@ -656,19 +655,12 @@ am-import-note = Only your place in each book. Highlights and notes stay in Amaz
 update-blocked = Start Verso normally to install updates.
 update-action = Update
 update-later = Later
-update-skip = Skip this version
+# The question before an update, and the line under it for a download.
+update-question-title = Update to Verso { $version }?
+update-question-size = It downloads { $size }.
 update-no-notes = No notes for this release.
-update-meta-line = { $size } download · released { $date }
-update-meta-two-lines =
-    { $size } download
-    Released { $date }
-update-meta-file-line = From a file on your { $device } · released { $date }
-update-meta-file-two-lines =
-    From a file on your { $device }
-    Released { $date }
 update-file-parts = Also installs: { $names }
 update-file-blocked = Copy { $files } beside the zip first, or remove that download in Downloads.
-update-whats-new = What’s new
 downloads-title = Downloads
 update-installing-module = Installing { $name }
 update-removing-module = Removing { $name }
@@ -1716,11 +1708,20 @@ dicts-delete-dictionary-title = Delete dictionary
 dicts-delete-set-message = Delete “{ $name }”? Its dictionary order, on/off choices and languages are removed. Books that used it switch to the set for their language, or Default.
 dicts-delete-set-title = Delete set
 dicts-deleting = Deleting…
-dicts-detail-read-error = Read error:
-dicts-detail-source = Source:
-dicts-detail-source-path = Source path:
 dicts-details = Details
-dicts-details-title = Dictionary details
+# A dictionary's page of details: what each row says stands under these.
+dicts-details-place = Where it is
+dicts-details-file-in-folder = The file { $file }, in the folder { $folder }.
+dicts-details-not-read = Couldn’t be read
+dicts-details-from-get-more = From Get more
+# The page of a language's word forms.
+dicts-details-forms-from = Where they are from
+dicts-details-hunspell = The Hunspell dictionary { $dictionary } ({ $encoding }).
+dicts-details-no-base-forms = { $language } words get no base forms until it can be read. Look again, in Folders, tries again.
+dicts-details-hunspell-files = Files in the hunspell folder
+dicts-details-unused = Not used
+dicts-details-unused-own = { $files }. { $language } has its own word forms.
+dicts-details-unused-first = { $files }. Only the first one by name is used.
 dicts-edit-language-codes = Edit language codes
 dicts-editor-languages-placeholder = Language codes
 dicts-enter-set-name = Enter a set name
@@ -1732,9 +1733,7 @@ dicts-needs-preparation = Needs preparation
 dicts-not-read = Read error
 dicts-missing = Missing
 dicts-missing-details = This dictionary is no longer on disk. Its order and on/off choices are kept in every set until you forget it.
-dicts-missing-title = Missing dictionary
 dicts-new-set = New set
-dicts-no-read-error = No read error.
 dicts-not-installed = Not installed
 dicts-note-checking = Checking dictionaries…
 dicts-note-empty-set = No dictionaries found. Add a folder or copy StarDict files into Verso’s dictionaries folder.
@@ -1760,7 +1759,6 @@ dicts-words =
     }
 dicts-from-get-more = From Get more.
 dicts-in-folder = In { $folder }.
-dicts-detail-from-get-more = From Get more: { $name }.
 dicts-delete-pack-message = Delete “{ $name }”? You can download it again from Get more.
 dicts-missing-note = Missing. Its files aren’t there any more.
 dicts-move-up = Move up
@@ -1790,11 +1788,7 @@ dicts-unreadable-tap = Couldn’t be read · Tap for details
 dicts-wordforms = Word forms
 dicts-wordforms-builtin-detail = Built into Verso.
 dicts-wordforms-details-title = { $language } word forms
-dicts-wordforms-error-look-again = Couldn’t be read, so { $language } words get no base forms. Look again, in Folders, tries again.
 dicts-wordforms-unsupported-look-again = The Hunspell dictionary { $dictionary } uses the { $encoding } encoding, which Verso can’t read, so { $language } words get no base forms. Install a UTF-8 copy of it, then tap Look again in Folders.
-dicts-wordforms-files = Files in the hunspell folder: { $files }
-dicts-wordforms-footer = When a dictionary has no entry for a selected { $language } word, Verso looks up its base forms instead.
-dicts-wordforms-hunspell-detail = Source: Hunspell dictionary { $dictionary } ({ $encoding }).
 dicts-wordforms-need-attention =
     { $count ->
         [one] { $count } needs attention
@@ -1802,13 +1796,9 @@ dicts-wordforms-need-attention =
     }
 dicts-wordforms-none = None installed
 dicts-wordforms-not-installed-detail-place = Not installed. When a release offers it, { $language } word forms are in Settings → General → Updates → Downloads.
-dicts-wordforms-not-used = Not used ({ $why }): { $files }
 dicts-wordforms-offer-sub = Not installed · A { $size } download
-dicts-wordforms-pack-detail = Source: { $source }
 dicts-wordforms-russian-available = Russian available
 dicts-wordforms-unsupported-sub = Unsupported encoding { $encoding } · use a UTF-8 copy
-dicts-wordforms-unused-first = only the first by name is used
-dicts-wordforms-unused-own = { $language } uses its own word forms
 lookup-action-highlight = Highlight
 lookup-action-note = Note
 lookup-action-search = Search

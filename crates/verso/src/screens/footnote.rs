@@ -136,7 +136,7 @@ impl Footnote {
             number_style: TextStyle { weight: Weight::SemiBold, ..base }.family(Family::Note),
             number_rect: Rect::default(),
             rtl: first.is_some_and(|p| starts_rtl(&p.text)),
-            text: PagedText::new(blocks, "note").without_pager(),
+            text: PagedText::new(blocks, "note"),
             foot: Foot::default(),
             go: Tile::new(Icon::ChevronRight, l10n.t("footnote-go-to-it")),
             close: Tile::new(Icon::Close, l10n.t("common-close")),

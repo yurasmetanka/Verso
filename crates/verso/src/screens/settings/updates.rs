@@ -16,7 +16,7 @@ use crate::gfx::{TextRenderer, Weight, WrappedLine};
 use crate::i18n::L10n;
 use crate::platform::awake;
 use crate::screens::format;
-use crate::screens::update::{GoBackSheet, OfferEvent, OfferSheet, UpdateScreen, release_date};
+use crate::screens::update::{GoBackSheet, OfferQuestion, UpdateScreen, release_date};
 use crate::screens::{Action, EventCx, release_notes};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
@@ -78,7 +78,7 @@ pub(super) struct UpdatesPage {
     /// off (more access in Wi-Fi transfer's Files).
     version_press: Press,
     version_taps: (u8, Instant),
-    offer: Option<OfferSheet>,
+    offer: Option<OfferQuestion>,
     go_back_sheet: Option<GoBackSheet>,
     /// The page of what's new, asked for.
     next: Option<NotesPage>,
@@ -240,7 +240,7 @@ impl UpdatesPage {
     fn on_button(&mut self, button: HeadButton, cx: &mut EventCx) {
         let Some(offer) = self.status.update().map(|(offer, _)| offer.clone()) else { return };
         match button {
-            HeadButton::Update => self.open_offer(cx),
+            HeadButton::Update => self.ask_update(cx.l10n),
             HeadButton::Changes => self.next = Some(NotesPage::new(Subject::AllChanges, &self.env, cx.theme)),
             HeadButton::Skip => {
                 self.updates.skip(&offer.version);
@@ -278,10 +278,10 @@ impl UpdatesPage {
         cx.toast(text, None);
     }
 
-    fn open_offer(&mut self, cx: &EventCx) {
+    fn ask_update(&mut self, l10n: L10n) {
         if let Some((offer, source)) = self.status.update() {
             let file = self.status.file.clone().filter(|_| source == OfferSource::File);
-            self.offer = Some(OfferSheet::new(cx.theme, cx.screen, offer.clone(), file, cx.l10n));
+            self.offer = Some(OfferQuestion::new(offer.clone(), file, l10n));
         }
     }
 
@@ -507,14 +507,6 @@ impl Page for UpdatesPage {
         }
     }
 
-    /// The open sheet's notes turn, as a swipe would turn them.
-    fn overlay_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) {
-        let offer = self.offer.as_mut().filter(|_| self.go_back_sheet.is_none());
-        if offer.is_some_and(|offer| offer.on_key(key)) {
-            cx.redraw();
-        }
-    }
-
     fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
         if let Some(sheet) = &mut self.go_back_sheet {
             if sheet.on_gesture(g, cx.l10n) == Some(false) {
@@ -523,18 +515,18 @@ impl Page for UpdatesPage {
             return Action::None;
         }
         if let Some(offer) = &mut self.offer
-            && let Some(event) = offer.on_gesture(g)
+            && let Some(update) = offer.on_gesture(g)
         {
             let offer = self.offer.take().expect("open");
-            offer.apply(&event, &self.updates);
-            self.refresh();
-            if event == OfferEvent::Update {
-                self.updating = true;
-                self.unanswered = None;
-                let (updates, waker) = (self.updates.clone(), self.env.waker.clone());
-                let job = offer.job();
-                return Action::Push(Box::new(UpdateScreen::new(updates, waker, job, cx)));
+            if !update {
+                self.updates.postpone(offer.version());
+                self.refresh();
+                return Action::None;
             }
+            self.updating = true;
+            self.unanswered = None;
+            let (updates, waker) = (self.updates.clone(), self.env.waker.clone());
+            return Action::Push(Box::new(UpdateScreen::new(updates, waker, offer.job(), cx)));
         }
         Action::None
     }
@@ -637,7 +629,12 @@ mod tests {
         let update = button(&page, 0);
         tap(&mut *page, &t, screen, update);
         assert!(page.page().offer.is_some() && !page.can_auto_turn());
-        page.page_mut().offer = None;
+        draw(&mut *page, &t, screen);
+        // A tap beside the question means Later, which hides the row on Home.
+        tap(&mut *page, &t, screen, Rect::new(0, 0, 20, 20));
+        assert!(page.page().offer.is_none() && !page.page().updating);
+        page.page_mut().set_status(status.clone(), go_back.clone());
+        draw(&mut *page, &t, screen);
         let changes = button(&page, 1);
         tap(&mut *page, &t, screen, changes);
         assert_eq!(page.name(), "All changes");

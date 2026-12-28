@@ -728,7 +728,7 @@ pub(super) trait Page: Any {
         0
     }
 
-    /// What it shows a text, asks or has something typed with. A page with
+    /// What it asks or has something typed with. A page with
     /// a dialog of another kind has its own hooks below.
     fn over(&self) -> Option<&Overlay> {
         None
@@ -749,7 +749,7 @@ pub(super) trait Page: Any {
 
     /// A dialog over the page, drawn last and touched first, while open.
     fn has_overlay(&self) -> bool {
-        self.over().is_some_and(Overlay::is_open)
+        self.over().is_some_and(Overlay::asks)
     }
 
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
@@ -759,17 +759,10 @@ pub(super) trait Page: Any {
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        if let Some(answer) = self.over_mut().and_then(|over| over.on_gesture(g, cx)) {
+        if let Some(answer) = self.over_mut().and_then(|over| over.on_gesture(g)) {
             self.answer(answer, cx);
         }
         Action::None
-    }
-
-    /// A page button while the overlay is open.
-    fn overlay_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) {
-        if let Some(over) = self.over_mut() {
-            over.on_key(key, cx);
-        }
     }
 
     /// A worker has news for the page.

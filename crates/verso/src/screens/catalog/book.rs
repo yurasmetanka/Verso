@@ -127,8 +127,7 @@ impl BookPage {
             chosen,
             cover: None,
             layout: Layout::default(),
-            text: PagedText::new(prose(entry.summary.as_deref().unwrap_or_default(), t, l10n), "about a book")
-                .without_pager(),
+            text: PagedText::new(prose(entry.summary.as_deref().unwrap_or_default(), t, l10n), "about a book"),
             turns: PageHeader::new("").without_jump(),
             act: None,
             others: None,

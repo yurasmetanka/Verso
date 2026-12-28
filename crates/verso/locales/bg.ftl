@@ -496,7 +496,6 @@ dict-folders-limit = Твърде много файлове · { $count }
 dict-folders-always-included = Винаги включена · { $status }
 dict-folders-limit-detail = Verso спря сканирането тук, затова може да липсват някои речници.
 dict-folders-verso-detail = Verso винаги търси в собствената си папка. Копирайте речници StarDict тук, във всяка подпапка.
-dict-folders-list-heading = Речници:
 dict-folders-config-error = Настройките на папките за речници не могат да се прочетат, затова се търси само в папката на Verso. Добавянето на папка ги замества. { $error }
 dict-folders-note = Verso търси в тези папки и техните подпапки. Премахването на папка не изтрива нищо. Докоснете папка за подробности.
 dict-folder-removed = Премахната е { $name }
@@ -574,13 +573,7 @@ ko-import-note-up-to-date = Няма какво да се импортира: Ve
 update-blocked = Стартирайте Verso нормално, за да инсталирате актуализации.
 update-action = Актуализиране
 update-later = По-късно
-update-skip = Пропускане на тази версия
 update-no-notes = Няма бележки за тази версия.
-update-meta-line = { $size } за изтегляне · издадена { $date }
-update-meta-two-lines =
-    { $size } за изтегляне
-    Издадена { $date }
-update-whats-new = Какво е новото
 downloads-title = Изтегляния
 update-installing-module = Инсталира се { $name }
 update-removing-module = Премахва се { $name }
@@ -1082,11 +1075,7 @@ dicts-delete-dictionary-title = Изтриване на речник
 dicts-delete-set-message = Да се изтрие ли „{ $name }“? Редът на речниците, изборът вкл./изкл. и езиците му се премахват. Книгите, които са го използвали, преминават към набора за своя език или към По подразбиране.
 dicts-delete-set-title = Изтриване на набор
 dicts-deleting = Изтриване…
-dicts-detail-read-error = Грешка при четене:
-dicts-detail-source = Източник:
-dicts-detail-source-path = Път на източника:
 dicts-details = Подробности
-dicts-details-title = Подробности за речника
 dicts-edit-language-codes = Промяна на кодовете
 dicts-editor-languages-placeholder = Езикови кодове
 dicts-enter-set-name = Въведете име на набор
@@ -1096,9 +1085,7 @@ dicts-invalid-language-tag = Невалиден езиков код
 dicts-languages = Езици
 dicts-missing = Липсва
 dicts-missing-details = Този речник вече не е на диска. Редът му и изборът вкл./изкл. се пазят във всеки набор, докато не го забравите.
-dicts-missing-title = Липсващ речник
 dicts-new-set = Нов набор
-dicts-no-read-error = Няма грешка при четене.
 dicts-not-installed = Не е инсталиран
 dicts-note-checking = Проверка на речниците…
 dicts-note-empty-set = Няма намерени речници. Добавете папка или копирайте файлове StarDict в папката за речници на Verso.
@@ -1117,22 +1104,15 @@ dicts-unreadable-tap = Не може да се прочете · Докосне�
 dicts-wordforms = Словоформи
 dicts-wordforms-builtin-detail = Вградени във Verso.
 dicts-wordforms-details-title = Словоформи за { $language }
-dicts-wordforms-files = Файлове в папката hunspell: { $files }
-dicts-wordforms-footer = Когато речникът няма запис за избрана дума на { $language }, Verso търси основните ѝ форми.
-dicts-wordforms-hunspell-detail = Източник: речник Hunspell { $dictionary } ({ $encoding }).
 dicts-wordforms-need-attention =
     { $count ->
         [one] { $count } изисква внимание
        *[other] { $count } изискват внимание
     }
 dicts-wordforms-none = Няма инсталирани
-dicts-wordforms-not-used = Не се използва ({ $why }): { $files }
 dicts-wordforms-offer-sub = Не е инсталирано · Изтегляне от { $size }
-dicts-wordforms-pack-detail = Източник: { $source }
 dicts-wordforms-russian-available = Руски е наличен
 dicts-wordforms-unsupported-sub = Неподдържана кодировка { $encoding } · използвайте копие в UTF-8
-dicts-wordforms-unused-first = използва се само първият по име
-dicts-wordforms-unused-own = { $language } използва собствените си словоформи
 lookup-action-highlight = Маркиране
 lookup-action-note = Бележка
 lookup-action-search = Търсене

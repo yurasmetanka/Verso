@@ -354,10 +354,10 @@ impl Books {
         let started = Instant::now();
         match library::read_synopsis(&book.path) {
             Ok(Some(html)) => {
-                let mut text = PagedText::new(prose(&html, cx.theme, cx.l10n), "synopsis").without_pager();
+                let mut text = PagedText::new(prose(&html, cx.theme, cx.l10n), "synopsis");
                 if text.is_empty() {
                     let empty = cx.l10n.t("library-synopsis-empty-sheet");
-                    text = PagedText::new(prose(&empty, cx.theme, cx.l10n), "synopsis").without_pager();
+                    text = PagedText::new(prose(&empty, cx.theme, cx.l10n), "synopsis");
                 }
                 log::debug!("synopsis read in {:?}", started.elapsed());
                 Some(About::new(self, book, Body::Synopsis(Box::new(text)), cx.theme))

@@ -1194,7 +1194,7 @@ fn a_scan_after_the_install_changed_reads_the_zips_again() {
 }
 
 impl Zips {
-    /// The job the offer sheet starts for the file offer, after a scan (no check: Wi-Fi may be off).
+    /// The job Update starts for the file offer, after a scan (no check: Wi-Fi may be off).
     fn files_job(&self) -> Job {
         drop(self.b.updates.lock_read());
         self.scan();

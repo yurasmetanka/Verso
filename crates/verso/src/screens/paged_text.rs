@@ -1,12 +1,12 @@
-//! Styled text in pages with a pager under it, for sheets:
-//! synopses and release notes. While the text fits one page it gets the
-//! whole area and no pager; otherwise the pager takes the bottom of the area
-//! (‹ 1 of 3 ›) and swipes anywhere turn pages too. Laid out on the first
+//! Styled text in pages: synopses, footnotes and release notes. While the text
+//! fits one page it gets the whole area; otherwise the page buttons take the
+//! bottom of the area. Its owner draws those and turns the pages: `pager` keeps
+//! only their place, the page and the count of them. Laid out on the first
 //! draw, on the UI thread, so it is for short texts of a few pages.
 use crate::{
     geom::Rect,
     gfx::{HAlign, StyledBlock, StyledPagination, TextRenderer},
-    ui::{gesture::Gesture, theme::Theme, widget::DrawCx, widgets::Pager},
+    ui::{theme::Theme, widget::DrawCx, widgets::Pager},
 };
 
 pub struct PagedText {
@@ -20,9 +20,7 @@ pub struct PagedText {
     /// Where the text is drawn: `area` for one page, else `paged`.
     body: Rect,
     pub pager: Pager,
-    /// Its owner draws the page buttons, in `pager`'s place.
-    quiet: bool,
-    /// That place isn't in `area`, which is all the text's.
+    /// The buttons' place isn't in `area`, which is all the text's.
     elsewhere: bool,
     /// Names the text in log lines, e.g. "note".
     what: &'static str,
@@ -39,22 +37,14 @@ impl PagedText {
             paged: Rect::default(),
             body: Rect::default(),
             pager: Pager::new(1),
-            quiet: false,
             elsewhere: false,
             what,
         }
     }
 
-    /// A text whose page buttons its owner draws: `pager` keeps only the
-    /// place, the page and the count of them.
-    pub fn without_pager(mut self) -> Self {
-        self.quiet = true;
-        self
-    }
-
     /// A text whose page buttons are outside its area: that has only the text.
     pub fn with_pager_elsewhere(mut self) -> Self {
-        (self.quiet, self.elsewhere) = (true, true);
+        self.elsewhere = true;
         self
     }
 
@@ -90,6 +80,7 @@ impl PagedText {
 
     /// Where the text is drawn: the whole area for one page (once laid
     /// out), else the part above the pager.
+    #[cfg(test)]
     pub fn body(&self) -> Rect {
         self.body
     }
@@ -137,14 +128,6 @@ impl PagedText {
         log::debug!("{} laid out in {:?}", self.what, started.elapsed());
     }
 
-    /// The pager's arrows, and swipes anywhere, turn pages.
-    pub fn on_gesture(&mut self, g: &Gesture) {
-        self.pager.on_gesture(g);
-        if let Gesture::Swipe { dir, .. } = g {
-            self.pager.on_swipe(*dir);
-        }
-    }
-
     /// A page button turns a page as a swipe would; true when it did.
     pub fn on_key(&mut self, key: crate::platform::KeyAction) -> bool {
         self.pager.on_key(key).is_some()
@@ -166,9 +149,6 @@ impl PagedText {
         if let Some(error) = &self.error {
             let message = cx.l10n.fmt("paged-text-error", &[("error", error.as_str().into())]);
             cx.text.draw(cx.canvas, &message, t.body, self.body, HAlign::Left);
-        }
-        if !self.quiet {
-            self.pager.draw(cx);
         }
     }
 }

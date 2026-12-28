@@ -2,9 +2,11 @@
 //! Default set's is Dictionaries, which has the settings for looking up under
 //! it), the panel of one dictionary (`panel`), the sets (`sets`), the
 //! lookup's text size (`text_size`), word forms (`forms`), the folders
-//! (`folders`), and where a pack's dictionary is in the list (`places`). What
-//! they know comes from the dictionary worker (`shelf`).
+//! (`folders`), where a pack's dictionary is in the list (`places`), and the
+//! details of one of these (`details`). What they know comes from the
+//! dictionary worker (`shelf`).
 
+mod details;
 mod folders;
 mod forms;
 mod panel;
@@ -27,6 +29,8 @@ use super::overlay::{Answer, Overlay};
 use super::typing::Typing;
 use super::{Env, PageId, SettingsScreen};
 
+pub use details::About;
+pub(super) use details::DetailsPage;
 pub(super) use folders::{FolderPanel, FoldersPage};
 pub(super) use forms::FormsPage;
 pub(super) use panel::DictionaryPanel;
@@ -38,6 +42,8 @@ pub(super) use text_size::{TextSizePage, summary as text_size_summary};
 
 /// A dictionary's row.
 const DICTIONARY: &str = "dictionary";
+/// The row that says something couldn't be read.
+const PROBLEMS: RowId = "problems";
 /// The longest name of a set.
 const NAME_LIMIT: usize = 80;
 
@@ -53,13 +59,14 @@ pub(super) fn summary(store: &Store) -> String {
 
 /// The first row where something couldn't be read; a tap says what.
 fn problem_row(shelf: &Shelf, l10n: L10n) -> Option<Row> {
-    let row = || Row::link("problems", l10n.t("dicts-problems-title")).sub(l10n.t("dicts-problems-sub"));
+    let row = || Row::link(PROBLEMS, l10n.t("dicts-problems-title")).sub(l10n.t("dicts-problems-sub"));
     (!shelf.warnings.is_empty()).then(row)
 }
 
-fn read_problems(shelf: &Shelf, over: &mut Overlay, cx: &EventCx) {
-    let text = shelf.warnings.iter().map(|warning| warning.text(cx.l10n)).collect::<Vec<_>>().join("\n\n");
-    over.read(&cx.l10n.t("dicts-problems-title"), text, cx);
+/// The page it opens, `from` this one.
+fn problems_page(env: &Env, shelf: &Shared, from: impl Into<SettingsScreen>) -> Next {
+    let about = About::Problems(Box::new(from.into()));
+    Next::Page(Box::new(DetailsPage::new(env.clone(), shelf.clone(), about)))
 }
 
 /// The field for a set's name, called `label`, with `name` in it.
@@ -242,7 +249,7 @@ impl Page for SetPage {
             return Action::None;
         }
         match id {
-            "problems" => read_problems(&self.shelf.borrow(), &mut self.over, cx),
+            PROBLEMS => self.next = Some(problems_page(&self.env, &self.shelf, self.relayout_screen())),
             "name" => {
                 let shelf = self.shelf.borrow();
                 let Some(set) = shelf.current_set() else { return Action::None };

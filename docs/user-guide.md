@@ -1623,7 +1623,8 @@ opens that set's list.
   drag.
 - To move it without dragging, tap its name. The panel that opens has **Move up**
   and **Move down**. It also says how many words the dictionary has and where it
-  is from.
+  is from. **Details** there opens a page that says in which folder its files
+  are, and why it couldn't be read if something is wrong with it.
 - **Missing** means that the dictionary's files aren't there any more. Verso
   remembers its place in case they come back. To remove it from the list, tap its
   name, then **Forget**.
@@ -1650,6 +1651,10 @@ headwords automatically:
   ISO-8859-1, into `/mnt/us/verso/data/hunspell/` or one subfolder below it.
   Name them by language, for example `de_DE.aff` and `de_DE.dic`. Each file
   can be up to 16 MiB.
+
+**Settings → Reading → Dictionaries → Word forms** lists these languages. Tap one
+to see where its word forms are from, which files it uses, and what is wrong if
+they couldn't be read.
 
 ### Looking up a word
 
@@ -2183,9 +2188,10 @@ day, and not below 20% battery unless the Kindle is charging.
   8 seconds, and a problem report is saved. Free some space or restart the
   Kindle and try again, or install Verso again from its zip or KPM package.
 - **When an update is ready**, the top of **Settings → General → Updates** says
-  what is new. **Update** installs it, **All changes** shows its release notes,
-  and **Skip this one** stops the news about this version. If you leave the page
-  without choosing, the row on Home goes away until Verso next checks for
+  what is new. **All changes** shows its release notes, and **Skip this one**
+  stops the news about this version. **Update** asks first, and says how much it
+  downloads. **Update** there installs it. If you choose **Later**, or leave the
+  page without choosing, the row on Home goes away until Verso next checks for
   updates.
 - **While it downloads**, a panel on the same page shows how much has arrived.
   **Stop** ends the download. When everything is here, Verso checks the files
@@ -2213,7 +2219,7 @@ If your Kindle never goes online, you can update it from a file. This works from
 3. If you installed any downloads from the list below, such as fonts or Russian word forms, copy their files from the same release beside the zip. They are named like `fonts-serif-<version>.tar.gz` (`kobo-fonts-serif-<version>.tar.gz` on a Kobo). A download you installed keeps the old version of its files until you do this, so the update waits for the file of any installed download that the new release changes. A file for a download you haven't installed is installed along with the update.
 4. Eject the Kindle and start Verso.
 
-Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. Skipping works as it does for an online update. If you leave the page without choosing, the offer is hidden on Home until you start Verso again or copy a different file.
+Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** asks first, and says which downloads it also installs. If a file is still missing, it names the file. **Update** there restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. Skipping works as it does for an online update. If you leave the page without choosing, the offer is hidden on Home until you start Verso again or copy a different file.
 
 Once the new version has started, Verso deletes the files the next time it starts, you open **Settings → General → Updates** or you install another update from a file. If the update is rolled back, it keeps them. Only the files the update used are deleted: other copies, such as an older zip or a second copy in another folder, stay until you delete them.
 

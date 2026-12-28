@@ -507,7 +507,6 @@ dict-folders-limit = Demasiados archivos · { $count }
 dict-folders-always-included = Siempre incluida · { $status }
 dict-folders-limit-detail = Verso detuvo el análisis aquí; pueden faltar diccionarios.
 dict-folders-verso-detail = Verso siempre busca en su carpeta. Copia aquí diccionarios StarDict en cualquier subcarpeta.
-dict-folders-list-heading = Diccionarios:
 dict-folders-config-error = Error al leer ajustes de carpetas; solo se usa la de Verso. Añadir una los reemplazará. { $error }
 dict-folders-note = Verso busca en estas carpetas y subcarpetas. Quitar una no borra archivos. Toca una para ver detalles.
 dict-folder-removed = Eliminada { $name }
@@ -585,19 +584,9 @@ ko-import-note-up-to-date = Nada que importar: Verso ya lo tiene todo.
 update-blocked = Inicia Verso normalmente para instalar actualizaciones.
 update-action = Actualizar
 update-later = Más tarde
-update-skip = Omitir versión
 update-no-notes = Sin notas para esta versión.
-update-meta-line = Descarga de { $size } · publicada el { $date }
-update-meta-two-lines =
-    Descarga de { $size }
-    Publicada el { $date }
-update-meta-file-line = Desde archivo en tu { $device } · publicada el { $date }
-update-meta-file-two-lines =
-    Desde archivo en tu { $device }
-    Publicada el { $date }
 update-file-parts = También instala: { $names }
 update-file-blocked = Copia primero { $files } junto al zip, o borra la descarga en Descargas.
-update-whats-new = Novedades
 downloads-title = Descargas
 update-installing-module = Instalando { $name }
 update-removing-module = Eliminando { $name }
@@ -1143,11 +1132,7 @@ dicts-delete-dictionary-title = Eliminar diccionario
 dicts-delete-set-message = ¿Eliminar «{ $name }»? Se perderá su orden, activación e idiomas. Sus libros pasarán al conjunto de su idioma o Por defecto.
 dicts-delete-set-title = Eliminar conjunto
 dicts-deleting = Eliminando…
-dicts-detail-read-error = Error de lectura:
-dicts-detail-source = Origen:
-dicts-detail-source-path = Ruta de origen:
 dicts-details = Detalles
-dicts-details-title = Detalles del diccionario
 dicts-edit-language-codes = Editar códigos de idioma
 dicts-editor-languages-placeholder = Códigos de idioma
 dicts-enter-set-name = Introduce un nombre de conjunto
@@ -1157,9 +1142,7 @@ dicts-invalid-language-tag = Etiqueta de idioma no válida
 dicts-languages = Idiomas
 dicts-missing = Ausente
 dicts-missing-details = Este diccionario ya no está en el disco. Su orden y estado se conservan hasta que lo olvides.
-dicts-missing-title = Diccionario ausente
 dicts-new-set = Nuevo conjunto
-dicts-no-read-error = Sin error de lectura.
 dicts-not-installed = No instalado
 dicts-note-checking = Comprobando diccionarios…
 dicts-note-empty-set = No hay diccionarios. Añade una carpeta o copia archivos StarDict en la carpeta de Verso.
@@ -1178,22 +1161,15 @@ dicts-unreadable-tap = No se pudo leer · Toca para detalles
 dicts-wordforms = Formas de palabras
 dicts-wordforms-builtin-detail = Integrado en Verso.
 dicts-wordforms-details-title = Formas de palabras ({ $language })
-dicts-wordforms-files = Archivos en carpeta hunspell: { $files }
-dicts-wordforms-footer = Si un diccionario no tiene una palabra en { $language }, Verso busca sus formas base.
-dicts-wordforms-hunspell-detail = Origen: diccionario Hunspell { $dictionary } ({ $encoding }).
 dicts-wordforms-need-attention =
     { $count ->
         [one] { $count } requiere atención
        *[other] { $count } requieren atención
     }
 dicts-wordforms-none = Ninguno instalado
-dicts-wordforms-not-used = Sin usar ({ $why }): { $files }
 dicts-wordforms-offer-sub = No instalado · Descarga de { $size }
-dicts-wordforms-pack-detail = Origen: { $source }
 dicts-wordforms-russian-available = Ruso disponible
 dicts-wordforms-unsupported-sub = Codificación { $encoding } no admitida · usa copia UTF-8
-dicts-wordforms-unused-first = solo se usa el primero por nombre
-dicts-wordforms-unused-own = { $language } usa sus propias formas
 lookup-action-highlight = Resaltar
 lookup-action-note = Nota
 lookup-action-search = Buscar

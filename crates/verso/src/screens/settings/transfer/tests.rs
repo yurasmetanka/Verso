@@ -80,7 +80,7 @@ impl Bed {
     /// The reader leaves; whether something is asked first.
     fn leave(&mut self) -> bool {
         assert!(self.with(|page, cx| page.holds(cx)), "it waits for the server");
-        self.page.over.is_open()
+        self.page.over.asks()
     }
 
     fn tap(&mut self, rect: Rect) {
@@ -178,12 +178,12 @@ fn leaving_during_an_upload_asks_then_cancels_it() {
 
     assert!(bed.leave(), "it asks first");
     bed.no();
-    assert!(!bed.page.over.is_open() && !bed.page.has_pending_work());
+    assert!(!bed.page.over.asks() && !bed.page.has_pending_work());
     assert!(part.exists() && bed.live().session.receiving(), "the upload goes on");
 
     // So does switching the code, which starts the server again.
     bed.with(|page, cx| page.on_row("transfer_code", RowEvent::Switch(false), cx));
-    assert!(bed.page.over.is_open());
+    assert!(bed.page.over.asks());
     bed.no();
     assert!(bed.store.settings().transfer_code && bed.live().asks_for_code(), "nothing was switched");
 
@@ -266,7 +266,7 @@ fn leaving_after_live_data_edits_offers_a_restart_that_saves_nothing() {
     assert!(bed.leave());
     bed.page.over.stand(SCREEN, &bed.t);
     bed.tap(Rect::new(SCREEN.w / 2, 40, 1, 1));
-    assert!(!bed.page.over.is_open() && !bed.page.has_pending_work(), "dismissed");
+    assert!(!bed.page.over.asks() && !bed.page.has_pending_work(), "dismissed");
     let locked = |page: &TransferPage| {
         page.sections().iter().flat_map(|s| &s.rows).any(|row| row.id == "transfer_code" && !row.enabled)
     };
@@ -292,7 +292,7 @@ fn leaving_after_live_data_edits_offers_a_restart_that_saves_nothing() {
     assert!(!late.leave());
     late.store.note_live_data_edit();
     assert!(matches!(late.work(), Action::None));
-    assert!(late.page.over.is_open() && late.page.next().is_none());
+    assert!(late.page.over.asks() && late.page.next().is_none());
     late.yes();
     assert!(matches!(late.work(), Action::ExitWith(EXIT_RESTART)));
 

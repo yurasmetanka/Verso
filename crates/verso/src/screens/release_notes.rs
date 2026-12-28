@@ -1,14 +1,12 @@
-//! Release notes as styled text (`NotesLook`), for the update offer and the
+//! Release notes as styled text (`NotesLook`), for the Updates page and the
 //! pages of what's new (`settings/notes.rs`). The format
 //! (`dist/release-notes/<version>.txt`) is plain text that reads as it is:
 //! a line `## Heading` is a section heading, `- ` starts a bullet (its
 //! wrapped lines hang under its text), and a blank line separates
 //! paragraphs. Other lines continue the paragraph or bullet above them.
 use crate::{
-    geom::Rect,
     gfx::{StyledBlock, StyledParagraph, TextStyle, Weight},
     i18n::L10n,
-    screens::paged_text::PagedText,
     ui::theme::{INK2, LineStyle, Theme},
 };
 use verso_update::Version;
@@ -70,20 +68,6 @@ pub struct NotesLook {
 }
 
 impl NotesLook {
-    /// On the sheet that offers an update.
-    fn sheet(t: &Theme) -> Self {
-        let line = t.body.line_height();
-        Self {
-            heading: t.body.weight(Weight::SemiBold),
-            body: t.body,
-            title: t.text.bar_title,
-            line: None,
-            indent: (t.body.size * 1.2).round(),
-            gaps: [line, line * 0.3, line * 0.6],
-            version_gap: 0.0,
-        }
-    }
-
     /// On a page of their own: as what is new shows on the Updates page.
     pub fn page(t: &Theme) -> Self {
         let mm = |mm: f32| t.mm(mm) as f32;
@@ -164,21 +148,13 @@ impl NotesLook {
     }
 }
 
-/// The notes in pages at `area` (see `PagedText::place`), or a line
-/// saying there are none.
-pub fn paged(notes: &str, area: Rect, t: &Theme, l10n: L10n) -> PagedText {
-    let mut text = PagedText::new(NotesLook::sheet(t).blocks_or_none(notes, l10n), "release note");
-    text.place(area, t);
-    text
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// (text, heading, bullet) of each paragraph, and the gaps as "gap".
     fn parts(notes: &str) -> Vec<(String, bool, bool)> {
-        NotesLook::sheet(&Theme::for_dpi(300))
+        NotesLook::page(&Theme::for_dpi(300))
             .blocks(notes)
             .into_iter()
             .map(|b| match b {
@@ -212,8 +188,7 @@ mod tests {
         assert_eq!(points(notes), ["Faster pages, on every Kindle.", "Fewer flashes."]);
         assert_eq!(points("Small fixes.\n\nThanks!"), ["Small fixes.", "Thanks!"]);
         assert!(parts("").is_empty() && parts("\n  \n").is_empty());
-        let t = Theme::for_dpi(300);
-        let none = paged("  ", Rect::new(0, 0, 900, 900), &t, L10n::english());
-        assert!(matches!(none.blocks(), [StyledBlock::Paragraph(p)] if p.text == "No notes for this release."));
+        let none = NotesLook::page(&Theme::for_dpi(300)).blocks_or_none("  ", L10n::english());
+        assert!(matches!(&none[..], [StyledBlock::Paragraph(p)] if p.text == "No notes for this release."));
     }
 }

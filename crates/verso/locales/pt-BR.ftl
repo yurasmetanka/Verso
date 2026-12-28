@@ -490,7 +490,6 @@ dict-folders-limit = Arquivos demais · { $count }
 dict-folders-always-included = Sempre incluída · { $status }
 dict-folders-limit-detail = O Verso interrompeu a pesquisa nesta pasta. Alguns dicionários podem não aparecer.
 dict-folders-verso-detail = O Verso sempre pesquisa na própria pasta. Você pode copiar dicionários StarDict para esta pasta ou qualquer uma de suas subpastas.
-dict-folders-list-heading = Dicionários:
 dict-folders-config-error = Não foi possível ler as configurações das pastas de dicionários. O Verso pesquisa apenas na sua própria pasta. Ao adicionar uma pasta, substitui as configurações anteriores. { $error }
 dict-folders-note = O Verso pesquisa nestas pastas e nas respectivas subpastas. Remover uma pasta da lista não apaga arquivos. Toque em uma pasta para ver os detalhes.
 dict-folder-removed = Pasta removida da lista: { $name }
@@ -571,13 +570,7 @@ ko-import-note-up-to-date = Não há nada a importar: o Verso já tem todos os d
 update-blocked = Inicie o Verso normalmente para instalar atualizações.
 update-action = Atualizar
 update-later = Mais tarde
-update-skip = Ignorar esta versão
 update-no-notes = Não há notas para esta versão.
-update-meta-line = Transferência de { $size } · publicada em { $date }
-update-meta-two-lines =
-    Transferência de { $size }
-    Publicada em { $date }
-update-whats-new = Novidades
 downloads-title = Transferências
 update-installing-module = Instalando { $name }
 update-removing-module = Removendo { $name }
@@ -1082,11 +1075,7 @@ dicts-delete-dictionary-title = Apagar dicionário
 dicts-delete-set-message = Apagar “{ $name }”? Serão removidos a ordem dos dicionários, os estados de ativação e os idiomas do conjunto. Os livros que o usavam passam a usar o conjunto do respectivo idioma ou o conjunto Padrão.
 dicts-delete-set-title = Apagar conjunto
 dicts-deleting = Apagando…
-dicts-detail-read-error = Erro de leitura:
-dicts-detail-source = Origem:
-dicts-detail-source-path = Caminho de origem:
 dicts-details = Detalhes
-dicts-details-title = Detalhes do dicionário
 dicts-edit-language-codes = Editar códigos de idioma
 dicts-editor-languages-placeholder = Códigos de idioma
 dicts-enter-set-name = Digite um nome para o conjunto
@@ -1096,9 +1085,7 @@ dicts-invalid-language-tag = Código de idioma inválido
 dicts-languages = Idiomas
 dicts-missing = Ausente
 dicts-missing-details = Este dicionário não está mais no armazenamento. Sua posição e o estado de ativação são mantidos em todos os conjuntos até você esquecê-lo.
-dicts-missing-title = Dicionário ausente
 dicts-new-set = Novo conjunto
-dicts-no-read-error = Sem erros de leitura.
 dicts-not-installed = Não instalado
 dicts-note-checking = Verificando os dicionários…
 dicts-note-empty-set = Não foram encontrados dicionários. Adicione uma pasta ou copie arquivos StarDict para a pasta de dicionários do Verso.
@@ -1117,22 +1104,15 @@ dicts-unreadable-tap = Não foi possível ler · Toque para ver os detalhes
 dicts-wordforms = Formas das palavras
 dicts-wordforms-builtin-detail = Integradas no Verso.
 dicts-wordforms-details-title = Formas das palavras: { $language }
-dicts-wordforms-files = Arquivos na pasta hunspell: { $files }
-dicts-wordforms-footer = Se o dicionário não tiver uma entrada para a palavra selecionada em { $language }, o Verso procura suas formas de base.
-dicts-wordforms-hunspell-detail = Origem: dicionário Hunspell { $dictionary } ({ $encoding }).
 dicts-wordforms-need-attention =
     { $count ->
         [one] { $count } requer atenção
        *[other] { $count } requerem atenção
     }
 dicts-wordforms-none = Nenhuma instalada
-dicts-wordforms-not-used = Não utilizados ({ $why }): { $files }
 dicts-wordforms-offer-sub = Não instaladas · Transferência de { $size }
-dicts-wordforms-pack-detail = Origem: { $source }
 dicts-wordforms-russian-available = Russo disponível
 dicts-wordforms-unsupported-sub = Codificação { $encoding } não suportada · use uma cópia em UTF-8
-dicts-wordforms-unused-first = só é usado o primeiro por ordem alfabética do nome
-dicts-wordforms-unused-own = { $language } usa suas próprias formas das palavras
 
 ## Consulta, tradução, Wikipédia e erros de conexão
 
@@ -1930,10 +1910,6 @@ update-dl-err-blocked = Copie primeiro { $files } para a pasta onde se encontra 
 sync-err-not-sync-server = O servidor respondeu, mas não como servidor de sincronização. Verifique o endereço.
 toast-auto-brightness-refused = O Kindle não ativou o brilho automático
 tile-calibre = Calibre
-update-meta-file-line = De um arquivo no dispositivo { $device } · publicado em { $date }
-update-meta-file-two-lines =
-    De um arquivo no dispositivo { $device }
-    Publicado em { $date }
 update-file-parts = Também instala: { $names }
 update-file-blocked = Copie primeiro { $files } para a pasta onde se encontra o ZIP ou remova essa transferência em “Transferências”.
 settings-page-calibre = Calibre

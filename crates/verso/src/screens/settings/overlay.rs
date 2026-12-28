@@ -1,21 +1,18 @@
-//! What a settings page shows over itself: a text to read, a question before
-//! something is deleted, or a field above the keyboard. The page opens one,
-//! hands it its overlay calls, and gets the answer. The field isn't drawn or
-//! touched here: the frame does that (`Page::typing`).
+//! What a settings page shows over itself: a question before something is
+//! deleted, or a field above the keyboard. The page opens one, hands it its
+//! overlay calls, and gets the answer. The field isn't drawn or touched here:
+//! the frame does that (`Page::typing`).
 
 #[cfg(test)]
 use crate::geom::Rect;
-use crate::platform::KeyAction;
 use crate::screens::EventCx;
 use crate::screens::question::{Question, Reply, Title};
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
 
-use super::text_sheet::TextSheet;
 use super::typing::Typing;
 
 enum Over {
-    Text(Box<TextSheet>),
     Question(Box<Question<()>>),
     Field(Box<Typing>),
 }
@@ -35,18 +32,8 @@ pub(super) enum Answer {
 pub(super) struct Overlay(Option<Over>);
 
 impl Overlay {
-    /// A text or a question is over the page. A field isn't: the page's rows
-    /// stay in sight above it.
-    pub(super) fn is_open(&self) -> bool {
-        matches!(self.0, Some(Over::Text(_) | Over::Question(_)))
-    }
-
     pub(super) fn close(&mut self) {
         self.0 = None;
-    }
-
-    pub(super) fn read(&mut self, title: &str, text: String, cx: &EventCx) {
-        self.0 = Some(Over::Text(Box::new(TextSheet::new(cx.theme, cx.screen, title, text))));
     }
 
     /// Asks before something is removed: `yes` names the answer that does it.
@@ -58,7 +45,8 @@ impl Overlay {
         self.0 = Some(Over::Question(Box::new(question)));
     }
 
-    /// A question is open: it takes the place of the panel it was asked from.
+    /// A question is over the page, in place of the panel it was asked from. A
+    /// field isn't: the page's rows stay in sight above it.
     pub(super) fn asks(&self) -> bool {
         matches!(self.0, Some(Over::Question(_)))
     }
@@ -83,20 +71,13 @@ impl Overlay {
 
     pub(super) fn draw(&mut self, cx: &mut DrawCx) {
         match &mut self.0 {
-            Some(Over::Text(sheet)) => sheet.draw(cx),
             Some(Over::Question(question)) => question.draw(cx),
             Some(Over::Field(_)) | None => {}
         }
     }
 
-    pub(super) fn on_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Option<Answer> {
+    pub(super) fn on_gesture(&mut self, g: &Gesture) -> Option<Answer> {
         match self.0.as_mut()? {
-            Over::Text(sheet) => {
-                if sheet.on_gesture(g, cx) {
-                    self.close();
-                }
-                None
-            }
             Over::Question(question) => {
                 let answer = match question.on_gesture(g)? {
                     Reply::Answer(0) => Some(Answer::Yes),
@@ -107,12 +88,6 @@ impl Overlay {
                 answer
             }
             Over::Field(_) => None,
-        }
-    }
-
-    pub(super) fn on_key(&mut self, key: KeyAction, cx: &mut EventCx) {
-        if let Some(Over::Text(sheet)) = &mut self.0 {
-            sheet.on_key(key, cx);
         }
     }
 

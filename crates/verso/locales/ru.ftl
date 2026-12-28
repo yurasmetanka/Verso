@@ -500,7 +500,6 @@ dict-folders-limit = Слишком много файлов · { $count }
 dict-folders-always-included = Включена всегда · { $status }
 dict-folders-limit-detail = Verso остановила сканирование здесь, поэтому некоторые словари могут отсутствовать.
 dict-folders-verso-detail = Verso всегда ищет в собственной папке. Скопируйте словари StarDict сюда, в любую подпапку.
-dict-folders-list-heading = Словари:
 dict-folders-config-error = Не удалось прочитать настройки папок словарей, поэтому используется только папка Verso. Добавление папки перезапишет их. { $error }
 dict-folders-note = Verso ищет словари в этих папках и их подпапках. Удаление папки из списка не удаляет файлы. Нажмите на папку для подробностей.
 dict-folder-removed = Удалено: { $name }
@@ -596,13 +595,7 @@ ko-import-note-up-to-date = Нечего импортировать: в Verso у
 update-blocked = Запустите Verso обычным способом для установки обновлений.
 update-action = Обновить
 update-later = Позже
-update-skip = Пропустить
 update-no-notes = К этому выпуску нет описания.
-update-meta-line = Загрузка { $size } · от { $date }
-update-meta-two-lines =
-    Загрузка { $size }
-    Выпущено { $date }
-update-whats-new = Что нового
 downloads-title = Загрузки
 update-installing-module = Установка: { $name }
 update-removing-module = Удаление: { $name }
@@ -1026,11 +1019,7 @@ dicts-delete-dictionary-title = Удалить словарь
 dicts-delete-set-message = Удалить набор «{ $name }»? Порядок словарей, отметки включения и языки будут удалены. Книги, использовавшие его, перейдут на набор для своего языка или «По умолчанию».
 dicts-delete-set-title = Удалить набор
 dicts-deleting = Удаление…
-dicts-detail-read-error = Ошибка чтения:
-dicts-detail-source = Источник:
-dicts-detail-source-path = Путь к файлу:
 dicts-details = Сведения
-dicts-details-title = Сведения о словаре
 dicts-edit-language-codes = Коды языков
 dicts-editor-languages-placeholder = Коды языков
 dicts-enter-set-name = Введите название набора
@@ -1040,9 +1029,7 @@ dicts-invalid-language-tag = Неверный код языка
 dicts-languages = Языки
 dicts-missing = Отсутствует
 dicts-missing-details = Этого словаря больше нет на диске. Его порядок и состояние сохраняются во всех наборах, пока вы не нажмёте «Забыть словарь».
-dicts-missing-title = Отсутствующий словарь
 dicts-new-set = Новый набор
-dicts-no-read-error = Ошибок чтения нет.
 dicts-not-installed = Не установлено
 dicts-note-checking = Проверка словарей…
 dicts-note-empty-set = Словари не найдены. Добавьте папку или скопируйте файлы StarDict в папку словарей Verso (verso/dictionaries).
@@ -1061,9 +1048,6 @@ dicts-unreadable-tap = Ошибка чтения · Нажмите для под
 dicts-wordforms = Словоформы
 dicts-wordforms-builtin-detail = Встроено в Verso.
 dicts-wordforms-details-title = Словоформы ({ $language })
-dicts-wordforms-files = Файлы в папке hunspell: { $files }
-dicts-wordforms-footer = Если в словаре нет точной статьи для выбранного слова ({ $language }), Verso ищет его начальные формы.
-dicts-wordforms-hunspell-detail = Источник: словарь Hunspell { $dictionary } ({ $encoding }).
 dicts-wordforms-need-attention =
     { $count ->
         [one] { $count } требует внимания
@@ -1072,13 +1056,9 @@ dicts-wordforms-need-attention =
        *[other] { $count } требуют внимания
     }
 dicts-wordforms-none = Не установлены
-dicts-wordforms-not-used = Не используются ({ $why }): { $files }
 dicts-wordforms-offer-sub = Не установлены · Размер: { $size }
-dicts-wordforms-pack-detail = Источник: { $source }
 dicts-wordforms-russian-available = Доступен русский
 dicts-wordforms-unsupported-sub = Неподдерживаемая кодировка { $encoding } · нужна копия в UTF-8
-dicts-wordforms-unused-first = используется только первый по имени
-dicts-wordforms-unused-own = у этого языка собственные словоформы
 lookup-action-highlight = Выделить
 lookup-action-note = Заметка
 lookup-action-search = Поиск
@@ -1837,10 +1817,6 @@ sync-err-conflict = На другом устройстве сохранена б
 exit-dictionary-busy = Настройки словаря ещё сохраняются. Повторите попытку через несколько секунд.
 toast-auto-brightness-refused = Не удалось включить автояркость на Kindle
 tile-calibre = Calibre
-update-meta-file-line = Из файла на устройстве { $device } · выпуск от { $date }
-update-meta-file-two-lines =
-    Из файла на устройстве { $device }
-    Выпуск от { $date }
 update-file-parts = Также будут установлены: { $names }
 update-file-blocked = Сначала скопируйте { $files } в папку с ZIP-архивом или удалите эту загрузку в разделе «Загрузки».
 settings-page-catalogs = Каталоги

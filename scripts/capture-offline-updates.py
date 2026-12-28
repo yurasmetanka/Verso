@@ -2,8 +2,8 @@
 """Simulator screenshots, and an end-to-end check, of updating from a file
 (Settings → General → Updates, "Updating without Wi-Fi"). Kindle (pw6,
 portrait): Home with the news of it, "From a file", the Updates page it opens,
-with the files Verso refused, the offer sheet with its
-part ("Also installs: Serif fonts"), and the blocked sheet when the part file
+with the files Verso refused, the question before the update with its
+part ("Also installs: Serif fonts"), and the blocked question when the part file
 is missing. Kobo (clara-bw): the news, and the same install and clean-up.
 
 Run cargo build first (it builds verso-release too); needs minisign. Each
@@ -135,12 +135,12 @@ def home_news(s):
     return sim.tap(sim.home_row_center(s.size, s.dpi, rows - 1))
 
 
-def sheet_update(s):
-    """The offer sheet's Update button: the top of its two bottom rows."""
-    return s.tap(s.w / 2, s.h - s.mm(5) - s.mm(10) - s.mm(3) - s.mm(10) / 2)
+def answer_update(s):
+    """Update in the question."""
+    return s.question_answer(0, bar=sim.NAV_BAR_MM)
 
 
-def open_sheet(s):
+def open_question(s):
     """From Home's row to the Updates page, and its Update."""
     # Taps run before the scan's result is in, so settle first.
     return ['--settle', *home_news(s), '--settle', *s.tap(*sim.update_button(s.size, s.dpi, 1)), '--settle']
@@ -152,7 +152,7 @@ def read(path):
 
 
 def staged_update(name, kobo, key, other_key, shots):
-    """Tap Update on the offer sheet of a fresh device; the app must exit 85
+    """Tap Update in the question on a fresh device; the app must exit 85
     with the update staged and recorded. Returns the device."""
     data, root, drive, new = device(name, kobo, key, other_key)
     e = env(root, key)
@@ -166,21 +166,21 @@ def staged_update(name, kobo, key, other_key, shots):
     sim.run(OUT / f'{name}-home.png', [], data, books, device=dev, screen='home', env=e, quiet=False)
     if shots:
         sim.run(OUT / f'{name}-updates.png', [], data, books, device=dev, screen='settings/updates', env=e, quiet=False)
-        sim.run(OUT / f'{name}-sheet.png', open_sheet(s), data, books, device=dev, screen='home', env=e, quiet=False)
+        sim.run(OUT / f'{name}-question.png', open_question(s), data, books, device=dev, screen='home', env=e, quiet=False)
         # The part file is gone: the installed serif fonts can't be updated, so the update is blocked.
         held = drive / (part_name + '.held')
         (drive / part_name).rename(held)
-        sim.run(OUT / f'{name}-sheet-blocked.png', open_sheet(s), data, books, device=dev, screen='home', env=e,
+        sim.run(OUT / f'{name}-question-blocked.png', open_question(s), data, books, device=dev, screen='home', env=e,
                 quiet=False)
         held.rename(drive / part_name)
     else:
-        sim.run(OUT / f'{name}-sheet.png', open_sheet(s), data, books, device=dev, screen='home', env=e, quiet=False)
+        sim.run(OUT / f'{name}-question.png', open_question(s), data, books, device=dev, screen='home', env=e, quiet=False)
 
     before = read(root / 'verso/update/state.json')
     stats = {n: (drive / n).stat() for n in (zip_name, part_name)}
-    sim.run(OUT / f'{name}-install.png', [*open_sheet(s), *sheet_update(s), '--settle'], data, books, device=dev,
+    sim.run(OUT / f'{name}-install.png', [*open_question(s), *answer_update(s), '--settle'], data, books, device=dev,
             screen='home', env=e, codes=(85,), quiet=False)
-    check(True, f'{label}: Update on the offer sheet exits with 85')
+    check(True, f'{label}: Update in the question exits with 85')
     staged = sim.read_json(root / 'verso/update/staged/staged.json')
     ids = [c['id'] for c in staged['components']]
     check(staged['version'] == NEW and sorted(ids) == ['app', 'fonts-serif'],
@@ -252,7 +252,7 @@ def downloads_from_file(play):
     row = install_button(1)
     sim.run(OUT / 'kindle-downloads-from-file.png', downloads_row(), data, books, device=dev,
             screen='settings/updates', env=e, quiet=False)
-    sim.run(OUT / 'kindle-downloads-from-file-sheet.png', [*downloads_row(), *row, '--settle'], data, books, device=dev,
+    sim.run(OUT / 'kindle-downloads-from-file-question.png', [*downloads_row(), *row, '--settle'], data, books, device=dev,
             screen='settings/updates', env=e, quiet=False)
     sim.run(OUT / 'kindle-downloads-from-file-install.png',
             [*downloads_row(), *row, '--settle', *s.question_answer(0, bar=sim.NAV_BAR_MM), '--settle'],

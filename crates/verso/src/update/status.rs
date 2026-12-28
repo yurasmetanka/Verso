@@ -156,7 +156,7 @@ impl Updates {
         inner.running && !inner.downloading
     }
 
-    /// "Later" on the sheet offering `version`: hides every notice of that
+    /// "Later" in the question before `version`: hides every notice of that
     /// version or older, so the other source can't show it again. An online
     /// offer stays hidden until the next successful check; a file, until the
     /// next start or another file.

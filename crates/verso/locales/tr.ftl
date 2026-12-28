@@ -495,7 +495,6 @@ dict-folders-limit = Çok fazla dosya · { $count }
 dict-folders-always-included = Her zaman dahil · { $status }
 dict-folders-limit-detail = Verso burada taramayı durdurdu, bu yüzden bazı sözlükler eksik olabilir.
 dict-folders-verso-detail = Verso kendi klasörünü her zaman tarar. StarDict sözlüklerini buraya, herhangi bir alt klasöre kopyalayın.
-dict-folders-list-heading = Sözlükler:
 dict-folders-config-error = Sözlük klasörü ayarları okunamadı, bu yüzden yalnızca Verso’nun klasörü taranıyor. Bir klasör eklemek bunları değiştirir. { $error }
 dict-folders-note = Verso bu klasörleri ve alt klasörlerini tarar. Bir klasörü kaldırmak hiçbir şeyi silmez. Ayrıntılar için bir klasöre dokunun.
 dict-folder-removed = { $name } kaldırıldı
@@ -553,19 +552,9 @@ ko-import-note-up-to-date = İçe aktarılacak bir şey yok: Verso’da zaten he
 update-blocked = Güncellemeleri kurmak için Verso’yu normal şekilde başlatın.
 update-action = Güncelle
 update-later = Sonra
-update-skip = Bu sürümü atla
 update-no-notes = Bu sürüm için not yok.
-update-meta-line = { $size } indirme · yayımlandı: { $date }
-update-meta-two-lines =
-    { $size } indirme
-    Yayımlandı: { $date }
-update-meta-file-line = { $device } cihazındaki bir dosyadan · yayımlandı: { $date }
-update-meta-file-two-lines =
-    { $device } cihazındaki bir dosyadan
-    Yayımlandı: { $date }
 update-file-parts = Ayrıca kurar: { $names }
 update-file-blocked = Önce { $files } dosyasını zip’in yanına kopyalayın ya da İndirilenler’den o indirmeyi kaldırın.
-update-whats-new = Yenilikler
 downloads-title = İndirilenler
 update-installing-module = { $name } kuruluyor
 update-removing-module = { $name } kaldırılıyor
@@ -1115,11 +1104,7 @@ dicts-delete-dictionary-title = Sözlüğü sil
 dicts-delete-set-message = “{ $name }” silinsin mi? Sözlük sırası, açık/kapalı seçimleri ve diller kaldırılır. Bunu kullanan kitaplar, dillerine ait kümeye ya da Varsayılan’a geçer.
 dicts-delete-set-title = Kümeyi sil
 dicts-deleting = Siliniyor…
-dicts-detail-read-error = Okuma hatası:
-dicts-detail-source = Kaynak:
-dicts-detail-source-path = Kaynak yolu:
 dicts-details = Ayrıntılar
-dicts-details-title = Sözlük ayrıntıları
 dicts-edit-language-codes = Dil kodlarını düzenle
 dicts-editor-languages-placeholder = Dil kodları
 dicts-enter-set-name = Bir küme adı girin
@@ -1129,9 +1114,7 @@ dicts-invalid-language-tag = Geçersiz dil etiketi
 dicts-languages = Diller
 dicts-missing = Eksik
 dicts-missing-details = Bu sözlük artık diskte değil. Sıra ve açık/kapalı seçimleri, siz unutana kadar her kümede tutulur.
-dicts-missing-title = Eksik sözlük
 dicts-new-set = Yeni küme
-dicts-no-read-error = Okuma hatası yok.
 dicts-not-installed = Kurulu değil
 dicts-note-checking = Sözlükler denetleniyor…
 dicts-note-empty-set = Sözlük bulunamadı. Bir klasör ekleyin ya da StarDict dosyalarını Verso’nun sözlükler klasörüne kopyalayın.
@@ -1150,21 +1133,14 @@ dicts-unreadable-tap = Okunamadı · Ayrıntılar için dokunun
 dicts-wordforms = Kelime biçimleri
 dicts-wordforms-builtin-detail = Verso’ya yerleşik.
 dicts-wordforms-details-title = { $language } kelime biçimleri
-dicts-wordforms-files = hunspell klasöründeki dosyalar: { $files }
-dicts-wordforms-footer = Seçili bir { $language } kelimesinin sözlükte girdisi yoksa, bunun yerine temel biçimleri aranır.
-dicts-wordforms-hunspell-detail = Kaynak: Hunspell sözlüğü { $dictionary } ({ $encoding }).
 dicts-wordforms-need-attention =
     { $count ->
        *[other] { $count } dikkat gerektiriyor
     }
 dicts-wordforms-none = Kurulu değil
-dicts-wordforms-not-used = Kullanılmıyor ({ $why }): { $files }
 dicts-wordforms-offer-sub = Kurulu değil · { $size } indirme
-dicts-wordforms-pack-detail = Kaynak: { $source }
 dicts-wordforms-russian-available = Rusça kullanılabilir
 dicts-wordforms-unsupported-sub = Desteklenmeyen kodlama { $encoding } · UTF-8 kopyasını kullanın
-dicts-wordforms-unused-first = yalnızca ada göre ilki kullanılır
-dicts-wordforms-unused-own = { $language } kendi kelime biçimlerini kullanır
 lookup-action-highlight = Vurgu
 lookup-action-note = Not
 lookup-action-search = Ara

@@ -52,7 +52,6 @@ mod sync;
 #[cfg(test)]
 mod testing;
 mod text_files;
-mod text_sheet;
 mod transfer;
 mod translate;
 mod typing;
@@ -829,6 +828,8 @@ pub enum SettingsScreen {
     DictionaryPack(String),
     /// The panel of a folder with dictionaries.
     DictionaryFolder(String),
+    /// The details of a dictionary, a folder or word forms.
+    DictionaryDetails(dictionaries::About),
     /// calibre's page, connecting as it opens.
     ConnectCalibre,
     /// One catalog, by its id.
@@ -868,6 +869,9 @@ impl SettingsScreen {
             Self::DictionaryPack(pack) => Some(Box::new(get_more::PackPanel::new(env.clone(), pack, opened))),
             Self::ConnectCalibre => Some(Box::new(calibre::CalibrePage::connecting(env.clone()))),
             Self::DictionaryFolder(key) => Some(Box::new(dictionaries::FolderPanel::alone(env.clone(), key, opened))),
+            Self::DictionaryDetails(about) => {
+                Some(Box::new(dictionaries::DetailsPage::alone(env.clone(), about, opened)))
+            }
             Self::Catalog(id) => Some(Box::new(catalogs::CatalogPage::new(env.clone(), id))),
             Self::CatalogKind(id) => Some(Box::new(catalogs::KindPanel::new(env.clone(), id.clone()))),
             Self::Search { .. } => None,
@@ -880,6 +884,7 @@ impl SettingsScreen {
             Self::Page(id) => Some(frame::Reveal::Opens(*id)),
             Self::Alone(at) => at.row(),
             Self::Dictionary { dictionary, .. } => Some(frame::Reveal::Row(dictionaries::row_of(dictionary))),
+            Self::DictionaryDetails(about) => about.row().map(frame::Reveal::Row),
             Self::DictionaryPack(pack) => Some(frame::Reveal::Row(get_more::row_of(pack))),
             _ => None,
         }
@@ -902,6 +907,7 @@ impl SettingsScreen {
             Self::Dictionary { .. } => "Dictionary".into(),
             Self::DictionaryPack(_) => "DictionaryPack".into(),
             Self::DictionaryFolder(_) => "DictionaryFolder".into(),
+            Self::DictionaryDetails(_) => "DictionaryDetails".into(),
             Self::ConnectCalibre => "ConnectCalibre".into(),
             Self::Catalog(_) => "Catalog".into(),
             Self::CatalogKind(_) => "CatalogKind".into(),
@@ -966,6 +972,7 @@ pub fn rebuild(stack: &[SettingsScreen], t: &Theme, screen: Rect, env: &Env) -> 
             | SettingsScreen::Dictionary { .. }
             | SettingsScreen::DictionaryPack(_)
             | SettingsScreen::DictionaryFolder(_)
+            | SettingsScreen::DictionaryDetails(_)
             | SettingsScreen::ConnectCalibre
             | SettingsScreen::Catalog(_)
             | SettingsScreen::CatalogKind(_) => {
@@ -1136,7 +1143,6 @@ pub(super) fn fit_samples(
     let mut samples = report::fit_samples(t, screen, text, l10n);
     samples.extend(transfer::fit_samples(t, screen, text, l10n));
     samples.extend(typing::fit_samples(t, screen, text, l10n));
-    samples.extend(text_sheet::fit_samples(t, screen));
     samples.extend(progress_sync::fit_samples(t, screen, text, l10n));
     samples.extend(crate::screens::downloads::fit_samples(t, screen, text, l10n));
     samples

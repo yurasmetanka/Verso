@@ -1140,9 +1140,8 @@ impl Screen for SettingsFrame {
     }
 
     fn on_key(&mut self, key: KeyAction, cx: &mut EventCx) -> Action {
-        let taken = self.pages().find(|page| page.has_overlay()).map(|page| page.overlay_key(key, cx));
-        if taken.is_some() {
-            self.stale = true;
+        if self.pages().any(|page| page.has_overlay()) {
+            // A question has no pages.
         } else if self.panel.is_none()
             && let View::Page(page) = &mut self.view
             && page.fill().is_some()
