@@ -86,13 +86,23 @@ asleep.
   - problem reports: `/mnt/us/verso/reports/`
   - the KUAL entry: `/mnt/us/extensions/verso/`
   - the library launcher: `/mnt/us/documents/Verso.sh`
-- **First launch:** a short setup walks you through Welcome, Library folders,
-  tap zones, page layout, KOReader import (when KOReader is installed) and
-  gestures. The language button at the top of Welcome changes the interface
-  language (see [Settings](#11-settings-sleep-screen-and-problem-reports)).
-  Folders that hold books are found and ticked for you. Every choice is saved
-  right away, and you can skip any step. To go through setup again,
-  use **Settings → General → Help → Run setup again**.
+- **First launch:** a short setup asks for a few choices, on up to five pages.
+  - **Welcome** has the language, and which hand holds the Kindle. Menus and
+    buttons, setup's own **Next** too, then open on that side.
+  - **Turning pages** has what a tap does besides a sideways swipe: **Tap a
+    side**, **Tap a half** or **Only swipes**. Tap in the field below to see
+    what a tap there would do in a book.
+  - **Your books** has the folders with your books. Verso finds them and turns
+    them on for you. The page also opens Wi-Fi transfer and Catalogs, for when
+    there are no books on the Kindle yet.
+  - **From your other readers** brings over what you read in KOReader and in
+    Amazon's reader. It shows only the readers that are on the device.
+  - **Ready** shows the gestures to use while reading.
+
+  Every choice is saved right away. **Skip setup** and **Start** end setup. If
+  you close Verso before that, setup starts at Welcome the next time, with your
+  choices kept. To go through it again, use **Settings → General → Help → Run
+  setup again**. It shows what is set now, and changes only what you change.
 - **Uninstall:** if you want to keep your progress, highlights, notes and
   exports, first copy `verso/data/` (`/mnt/us/verso/data/`) somewhere safe.
   Then, over USB, delete `verso`, `extensions/verso`, `documents/Verso.sh` and
@@ -1855,9 +1865,9 @@ Amazon's reader saves its place when you leave the book or the Kindle sleeps, so
 leave the book first.
 
 To bring over your place in every such book at once, choose **From Amazon's
-reader** in the first-time setup or in **Settings → Sync**. Verso looks for the
-places, shows how many it found, and changes nothing until you tap **Bring
-over** (**Import** in the first-time setup).
+reader** in **Settings → Sync**, or **Bring over places** in the first-time
+setup. Verso looks for the places, shows how many it found, and changes nothing
+until you tap **Bring over** in the panel.
 The library then shows each book's progress, and the book opens on that page
 without asking. A place you reached later in Verso stays. A book that Amazon's
 reader left on its last pages (99% or more) is marked finished, unless you
@@ -2263,6 +2273,9 @@ its section links work. A book you were reading is closed first, at the page
 you reached. The guide remembers its place, also after updates. It doesn't
 appear in the library, on Home, in reading statistics or on the sleep screen.
 The guide is in English.
+
+**Gestures**, also in Help, shows the swipes and taps to use while reading, each
+with a small picture. It is the last page of the first setup.
 
 **Search** (`🔍`, top right) finds a setting by its name or by a related word:
 *night* finds Dark mode. Names from earlier versions of Verso work too. In

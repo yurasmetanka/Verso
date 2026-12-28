@@ -102,7 +102,8 @@ pub enum BarItem {
     Battery,
 }
 impl BarItem {
-    /// Every item, in the order the slot picker lists them.
+    /// Every item.
+    #[cfg(test)]
     pub const ALL: [BarItem; 14] = [
         BarItem::ChapterTitle,
         BarItem::ChapterPagesLeft,
@@ -242,16 +243,10 @@ impl PageLayout {
     /// at `font_px` for a book reading `rtl` (right-to-left): the setting
     /// on, landscape, not right-to-left, and crengine's sanity rule for the
     /// whole screen (width at least 20 em). The one decision the engine,
-    /// the pre-layout key, the reader and the layout sketch all use, so
-    /// they can never disagree about the pages shown.
+    /// the pre-layout key and the reader all use, so they can never disagree
+    /// about the pages shown.
     pub fn effective_two_pages(&self, width: i32, height: i32, font_px: i32, rtl: bool) -> bool {
         self.two_pages && width > height && !rtl && width >= 20 * font_px
-    }
-
-    /// The gap between the text columns of two side-by-side pages: the
-    /// wider of a page's side margin and 0.8 em (crengine's `updateLayout`).
-    pub fn two_page_gutter(side: i32, font_px: i32) -> i32 {
-        side.max(font_px * 80 / 100)
     }
 
     /// Whether there is anything at the bottom for the text to reach.
@@ -463,10 +458,6 @@ mod tests {
         assert!(!on.moves_text(&off, 800, 1200, 40, false), "in portrait nothing is relaid out");
         assert!(!on.moves_text(&off, 1200, 800, 40, true), "nor for a right-to-left book");
         assert!(!on.moves_fixed(&off), "fixed pages ignore the setting");
-        // The gutter is the wider of the side margin and 0.8 em.
-        assert_eq!(PageLayout::two_page_gutter(35, 40), 35);
-        assert_eq!(PageLayout::two_page_gutter(20, 40), 32);
-        assert_eq!(PageLayout::two_page_gutter(0, 0), 0);
     }
 
     #[test]

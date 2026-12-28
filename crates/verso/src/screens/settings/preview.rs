@@ -24,7 +24,7 @@ use crate::library::format::BookFormat;
 use crate::page_layout::{PageGeometry, PageLayout};
 use crate::reader::bars::BarData;
 use crate::screens::books::book_layout;
-use crate::screens::reader::layout::{sample_data, sample_toc};
+use crate::screens::reader::sample::{sample_data, sample_toc};
 use crate::store::{Settings, Store};
 use crate::ui::theme::{INK, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::DrawCx;

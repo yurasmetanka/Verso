@@ -275,6 +275,7 @@ impl Search {
                     grip: false,
                     split: false,
                     indent: false,
+                    joined: false,
                     ..now
                 },
                 None => RowItem {
@@ -292,6 +293,7 @@ impl Search {
                     split: false,
                     indent: false,
                     low: false,
+                    joined: false,
                     end: End::Arrow,
                     opens: (row.is_none() || page.shape() == Shape::Panel).then_some(page),
                 },

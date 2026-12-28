@@ -10,11 +10,11 @@ use crate::screens::folder_choice::{FolderChoice, Listed, chosen_folders};
 use crate::screens::folders::{FolderPicker, display_folder};
 use crate::screens::{Action, EventCx};
 use crate::store::Store;
-use crate::ui::theme::Theme;
 
 use super::model::{Page, Row, RowEvent, RowId, Section, row_for, row_key};
 use super::{Env, PageId};
 
+/// The kind of the folders' row ids (`row_for`).
 const FOLDER: &str = "folder";
 
 fn name(path: &Path, l10n: L10n) -> String {
@@ -23,6 +23,51 @@ fn name(path: &Path, l10n: L10n) -> String {
         return display_folder(path, l10n);
     }
     path.file_name().map_or_else(|| display_folder(path, l10n), |name| name.to_string_lossy().into_owned())
+}
+
+/// A folder's switch, with how many books it holds: for setup's page too.
+pub(super) fn folder_row(choice: &FolderChoice, folder: &Listed, l10n: L10n) -> Row {
+    let on = choice.ticked(&folder.path);
+    let name_of = |folder: &Listed| name(&folder.path, l10n);
+    let name = name_of(folder);
+    let mut line = match folder.books {
+        None => String::new(),
+        Some(_) if folder.missing => l10n.t("dict-folders-not-found").into_owned(),
+        Some(0) => l10n.t("folder-choice-zero-books").into_owned(),
+        Some(n) if n >= COUNT_CAP => l10n.t("folder-choice-cap-books").into_owned(),
+        Some(n) => l10n.count("folder-choice-books-count", n),
+    };
+    if !on && folder.books.is_some_and(|n| n > 0) {
+        line = l10n.fmt("library-folders-hidden", &[("books", line.into())]);
+    }
+    let parent = folder.path.parent().filter(|_| name != display_folder(&folder.path, l10n));
+    let same_name = choice.rows().iter().filter(|other| name_of(other) == name).count() > 1;
+    // Where it is, when its name doesn't say: another has the same, or
+    // it is inside a folder of the storage.
+    let inside = parent.is_some_and(|parent| Some(parent) != crate::store::storage_root().as_deref());
+    if let Some(parent) = folder.path.parent().filter(|_| same_name || inside) {
+        let place = parent.display().to_string();
+        line = if line.is_empty() {
+            place
+        } else {
+            l10n.fmt("library-folders-place", &[("books", line.into()), ("place", place.into())])
+        };
+    }
+    if folder.koreader_home {
+        line = l10n.fmt("library-folders-koreader", &[("books", line.into())]);
+    }
+    Row::switch(row_for(FOLDER, &folder.path.to_string_lossy()), name, on)
+        .note(line)
+        .enabled(!Store::library_folders_overridden())
+}
+
+/// The switch `id` of one of `choice`'s folders was tapped. Whether it is one.
+pub(super) fn switch_folder(choice: &mut FolderChoice, id: RowId, cx: &mut EventCx) -> bool {
+    let Some(path) = row_key(id, FOLDER) else { return false };
+    if let Some(i) = choice.rows().iter().position(|row| row.path == Path::new(path)) {
+        choice.toggle(i, cx);
+    }
+    true
 }
 
 pub(super) struct LibraryFoldersPage {
@@ -34,46 +79,10 @@ pub(super) struct LibraryFoldersPage {
 }
 
 impl LibraryFoldersPage {
-    pub(super) fn new(t: &Theme, env: Env, opened: bool) -> Self {
+    pub(super) fn new(env: Env, opened: bool) -> Self {
         let l10n = env.store.l10n();
-        let choice = opened.then(|| FolderChoice::new(t, env.store.clone(), env.waker.clone(), false, l10n));
+        let choice = opened.then(|| FolderChoice::new(env.store.clone(), env.waker.clone(), false, l10n));
         Self { settings_seen: env.store.settings_saves(), env, choice }
-    }
-
-    fn row(&self, choice: &FolderChoice, folder: &Listed, l10n: L10n) -> Row {
-        let on = choice.ticked(&folder.path);
-        let name_of = |folder: &Listed| name(&folder.path, l10n);
-        let name = name_of(folder);
-        let mut line = match folder.books {
-            None => String::new(),
-            Some(_) if folder.missing => l10n.t("dict-folders-not-found").into_owned(),
-            Some(0) => l10n.t("folder-choice-zero-books").into_owned(),
-            Some(n) if n >= COUNT_CAP => l10n.t("folder-choice-cap-books").into_owned(),
-            Some(n) => l10n.count("folder-choice-books-count", n),
-        };
-        if !on && folder.books.is_some_and(|n| n > 0) {
-            line = l10n.fmt("library-folders-hidden", &[("books", line.into())]);
-        }
-        let parent = folder.path.parent().filter(|_| name != display_folder(&folder.path, l10n));
-        let same_name = choice.rows().iter().filter(|other| name_of(other) == name).count() > 1;
-        // Where it is, when its name doesn't say: another has the same, or
-        // it is inside a folder of the storage.
-        let inside = parent.is_some_and(|parent| Some(parent) != crate::store::storage_root().as_deref());
-        if let Some(parent) = folder.path.parent().filter(|_| same_name || inside) {
-            let place = parent.display().to_string();
-            line = if line.is_empty() {
-                place
-            } else {
-                l10n.fmt("library-folders-place", &[("books", line.into()), ("place", place.into())])
-            };
-        }
-        if folder.koreader_home {
-            let home = l10n.t("folder-choice-koreader-home");
-            line = if line.is_empty() { home.into_owned() } else { format!("{home} · {line}") };
-        }
-        Row::switch(row_for(FOLDER, &folder.path.to_string_lossy()), name, on)
-            .note(line)
-            .enabled(!Store::library_folders_overridden())
     }
 }
 
@@ -86,7 +95,7 @@ impl Page for LibraryFoldersPage {
         let l10n = self.env.store.l10n();
         let mut rows = Vec::new();
         if let Some(choice) = &self.choice {
-            rows.extend(choice.rows().iter().map(|folder| self.row(choice, folder, l10n)));
+            rows.extend(choice.rows().iter().map(|folder| folder_row(choice, folder, l10n)));
         }
         let add = Row::button("add", l10n.t("folders-add"));
         rows.push(add.enabled(!Store::library_folders_overridden()));
@@ -100,10 +109,7 @@ impl Page for LibraryFoldersPage {
 
     fn on_row(&mut self, id: RowId, _event: RowEvent, cx: &mut EventCx) -> Action {
         let Some(choice) = &mut self.choice else { return Action::None };
-        if let Some(path) = row_key(id, FOLDER) {
-            if let Some(i) = choice.rows().iter().position(|row| row.path == Path::new(path)) {
-                choice.toggle(i, cx);
-            }
+        if switch_folder(choice, id, cx) {
             return Action::None;
         }
         if id == "add" {
@@ -122,16 +128,16 @@ impl Page for LibraryFoldersPage {
         if self.env.store.settings_saves() != self.settings_seen {
             self.settings_seen = self.env.store.settings_saves();
             if chosen_folders(&self.env.store) != choice.folders() {
-                choice.reload(cx.theme);
+                choice.reload();
             }
         }
     }
 
     /// The folder picker may have added one: count again.
-    fn on_return(&mut self, cx: &mut EventCx) {
+    fn on_return(&mut self, _cx: &mut EventCx) {
         self.settings_seen = self.env.store.settings_saves();
         if let Some(choice) = &mut self.choice {
-            choice.reload(cx.theme);
+            choice.reload();
         }
     }
 

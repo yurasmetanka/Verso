@@ -86,6 +86,7 @@ pub enum TapZones {
     Halves,
 }
 impl TapZones {
+    #[cfg(test)]
     pub const ALL: [TapZones; 3] = [TapZones::Standard, TapZones::Mirrored, TapZones::Halves];
     /// The menu box in the middle of `screen`.
     pub fn menu(screen: Rect) -> Rect {
