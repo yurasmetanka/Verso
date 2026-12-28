@@ -120,6 +120,7 @@ struct EntryDraft {
     series: Option<String>,
     summary: Option<String>,
     language: Option<String>,
+    subjects: Vec<String>,
     cover: Option<String>,
     thumbnail: Option<String>,
     acquisitions: AcquisitionList,
@@ -134,7 +135,7 @@ impl EntryDraft {
                 // No acquisition and no subsection link (a related or
                 // alternate link only): not a section we can open, and
                 // not a book. Keep it as a publication with no files —
-                // the sheet says "Not available in Verso".
+                // the page says "Not available in Verso".
                 None => EntryKind::Publication { acquisitions: Vec::new() },
             }
         } else {
@@ -147,6 +148,7 @@ impl EntryDraft {
             summary: self.summary,
             series: self.series,
             language: self.language,
+            subjects: self.subjects,
             cover: self.cover,
             thumbnail: self.thumbnail,
             kind,
@@ -206,6 +208,12 @@ struct Walker {
     /// The live summary capture came from a `<content>`, so its text
     /// is a fallback, not a summary of record.
     capture_from_content: bool,
+}
+
+/// Whether a `<category>` in `scheme` says what a book is about. Project
+/// Gutenberg also gives its shelf mark ("PR") and its kind ("Text") as one.
+fn is_subject(scheme: Option<&str>) -> bool {
+    !scheme.is_some_and(|s| s.ends_with("/LCC") || s.ends_with("/DCMIType"))
 }
 
 /// The part of a prefixed name after its last `:` (the whole name
@@ -480,6 +488,21 @@ impl Walker {
                     && self.stack.get(depth.wrapping_sub(1)).is_some_and(|n| n == "author") =>
             {
                 capture!(Capture::AuthorName)
+            }
+            "category" if direct && self.capture == Capture::None => {
+                if let Some(d) = &mut self.draft
+                    && is_subject(attr(e, decoder, "scheme").as_deref())
+                    && let Some(name) = attr(e, decoder, "label").or_else(|| attr(e, decoder, "term"))
+                {
+                    push_subject(&mut d.subjects, &name);
+                }
+                enter!();
+                if empty {
+                    self.bases.pop();
+                    if pushed {
+                        self.base.pop();
+                    }
+                }
             }
             "language" if direct && self.capture == Capture::None => capture!(Capture::Language),
             "series" if direct && self.capture == Capture::None => capture!(Capture::Series),

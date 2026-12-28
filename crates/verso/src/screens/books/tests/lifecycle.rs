@@ -1275,7 +1275,7 @@ fn the_guide_reopens_by_path_and_stays_off_home_and_the_sleep_cover() -> anyhow:
     Ok(())
 }
 
-/// A catalogue sheet's *Open* (`Action::OpenBook`): the book a download
+/// A catalogue book's *Open* (`Action::OpenBook`): the book a download
 /// just added opens the normal way even though this screen's index
 /// hasn't taken the worker's new snapshot yet — the carried `Book` is
 /// what opens, by id and path, with `Command::Open` sent to the thread

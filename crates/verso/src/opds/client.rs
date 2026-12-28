@@ -1035,6 +1035,30 @@ fn within(answer: Answer, limit: u64) -> Result<Answer, ClientError> {
     if answer.body.len() as u64 > limit { Err(FetchError::TooLarge(limit).into()) } else { Ok(answer) }
 }
 
+/// The host of a catalogue's address as a page shows it: "gutenberg.org",
+/// "192.168.1.20:8083". Never its path or its login, which can hold a password
+/// or an API key. None for an address without one.
+pub fn shown_host(url: &str) -> Option<String> {
+    let rendered = Origin::parse(url.trim())?.render();
+    let host = rendered.split_once("://").map_or(rendered.as_str(), |(_, host)| host);
+    Some(host.strip_prefix("www.").unwrap_or(host).to_owned())
+}
+
+/// Whether `url` is on the reader's own network: a private address, or a name
+/// that only means something there ("nas", "calibre.local").
+pub fn is_home_address(url: &str) -> bool {
+    use std::net::IpAddr;
+    let Some(origin) = Origin::parse(url.trim()) else { return false };
+    match origin.host.parse() {
+        Ok(IpAddr::V4(ip)) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
+        Ok(IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local(),
+        Err(_) => {
+            let ends = [".local", ".lan", ".home", ".internal", ".home.arpa"];
+            !origin.host.contains('.') || ends.iter().any(|end| origin.host.ends_with(end))
+        }
+    }
+}
+
 /// The host a log line may name for `url` (never its path or query).
 pub fn log_host(url: &str) -> String {
     Origin::parse(url).map_or_else(|| "unknown host".into(), |o| o.host_only().to_owned())

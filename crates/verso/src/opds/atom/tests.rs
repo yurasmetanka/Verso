@@ -407,6 +407,8 @@ fn gutenberg_book_fixture() {
     let book = only_book(&feed);
     assert_eq!(book.language.as_deref(), Some("en"));
     assert_eq!(book.authors, ["Shelley, Mary Wollstonecraft"]);
+    assert_eq!(book.subjects[..3], ["Science fiction", "Horror tales", "Gothic fiction"]);
+    assert_eq!(book.subjects.len(), 7, "not its shelf mark or its kind: {:?}", book.subjects);
     assert!(book.summary.as_ref().is_some_and(|s| s.contains("Frankenstein")), "{:?}", book.summary);
     let formats: Vec<_> = book.acquisitions().iter().map(|a| a.format).collect();
     assert!(formats.contains(&Some(BookFormat::Epub)), "{formats:?}");

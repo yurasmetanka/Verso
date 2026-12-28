@@ -34,7 +34,6 @@ impl Books {
         match &mut self.overlay {
             Some(Overlay::Menu(_, panel)) => panel.draw(cx),
             Some(Overlay::Browse(panel)) => panel.draw(cx),
-            Some(Overlay::Catalogs(_, menu)) => menu.draw(cx),
             Some(Overlay::Details(details)) => details.draw(cx),
             Some(Overlay::Synopsis(synopsis)) => synopsis.draw(cx),
             Some(Overlay::ResetStats(confirm)) => confirm.draw(cx),

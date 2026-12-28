@@ -570,25 +570,38 @@ when the server offers it. Only enter credentials over HTTP or in the
 Wi-Fi transfer web app on a network you trust.
 
 Open Library's [browse panel](#browse-panel) and tap **Catalogs**. If you have
-several catalogues, choose one. Tap a section to browse it. Use the pager
-to move through a long list. **Previous** and **Next** fetch more pages
-from the server. If the catalogue offers search, tap the magnifying glass,
-type a query and tap **Done**.
+one catalogue, it opens. If you have several, choose one from the list.
+**Add a catalog** under that list opens the page in Settings.
 
-From any page of the main list, tap **Back** once to close the catalogue.
-From a section or search results, **Back** returns you to the page you left.
-Automatic Wi-Fi keeps the connection on while the catalogue is open.
+A row with an arrow opens another list, and the other rows are books. Turn the
+pages of a long list with the buttons at the top right, a swipe or the page
+keys. Verso shows at most 500 entries of one page from the server. At the end
+of a book's row you see whether it is in your library, waiting, downloading or
+failed.
 
-Tap a book for its details. Choose **Download** or tap the format you want.
-**Sample** downloads only a preview. The sample goes into your library,
-but the book's details still offer the full book's formats. Verso can
-download freely available files. It cannot buy or borrow books for you.
+**Back**, above the bottom bar, goes one step up. From the first list it
+returns to Library. Tap **Library** in the bottom bar to leave the catalogue
+from anywhere. Automatic Wi-Fi keeps the connection on while the catalogue is
+open.
 
-Downloads run one at a time. You can leave the catalogue and read while
-they finish. A cancelled or failed download starts from the beginning
-when you try again. A text or Markdown download that turns out to be a web
-page, such as the server's login page, is refused. Once the book is in your library, tap **Open** on its
-details sheet to read it.
+To search, tap **Search** beside **Back**, type what you're looking for and tap
+**Search** on the keyboard. Verso asks the server only then. If a catalogue
+can't be searched, the button isn't there.
+
+If the catalogue doesn't answer, the page says what happened and what to check.
+Tap **Try again** when you have checked it.
+
+Tap a book to see its cover, what the catalogue says about it, and the files it
+has. **Download** gets the best file for reading, which is EPUB if there is one.
+**Other files** lists the rest with their sizes. Tap one to download it. **The
+first chapters** is only a sample. It goes into your library like a book. Verso
+can download freely available files. It cannot buy or borrow books for you.
+
+Downloads run one at a time, and the others wait. **Stop** ends a download. You
+can look around the catalogue or read while a book downloads. A stopped or
+failed download starts from the beginning when you try again. A text or
+Markdown download that turns out to be a web page, such as the server's login
+page, is refused. Once the book is in your library, its page has **Open**.
 
 By default, Verso saves downloads in the library folder with the most
 books. To change that, open **Settings → Library → Catalogs → Save books

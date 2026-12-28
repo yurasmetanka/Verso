@@ -268,6 +268,23 @@ fn logged_errors_carry_no_path_or_query() {
     assert_eq!(log_host("https://user@example.com/feed?key=1"), "example.com");
 }
 
+/// What a page shows of an address never holds its login or path, and it
+/// says whose network the server is on.
+#[test]
+fn a_page_shows_only_the_host_of_an_address() {
+    for (url, shown, home) in [
+        ("http://me:secret@192.168.1.20:8083/opds/key", Some("192.168.1.20:8083"), true),
+        ("https://www.gutenberg.org/ebooks.opds/?key=1", Some("gutenberg.org"), false),
+        ("http://calibre.local:8080/opds", Some("calibre.local:8080"), true),
+        ("http://nas/opds", Some("nas"), true),
+        ("https://8.8.8.8/opds", Some("8.8.8.8"), false),
+        ("me:secret", None, false),
+    ] {
+        assert_eq!(shown_host(url).as_deref(), shown, "{url}");
+        assert_eq!(is_home_address(url), home, "{url}");
+    }
+}
+
 #[test]
 fn the_capped_save_stops_at_the_cap_and_returns_a_401s_headers() {
     let dir = tempfile::tempdir().unwrap();

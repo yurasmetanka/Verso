@@ -48,8 +48,7 @@ use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_FILL, INK2, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::{
-    BottomBar, BusyDots, Button, ButtonKind, Grid, GridEvent, Keyboard, KeyboardState, MenuEvent, Pager, PopupMenu,
-    Sheet, StatusBar,
+    BottomBar, BusyDots, Button, ButtonKind, Grid, GridEvent, Keyboard, KeyboardState, Pager, Sheet, StatusBar,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -88,7 +87,6 @@ mod synopsis;
 mod text;
 mod thumbnails;
 use browse::{GroupTile, Part};
-pub(crate) use cover_draw::cover_title_style;
 use cover_draw::{
     cover_labels, draw_cover, draw_finished_badge, draw_number_badge, draw_pinned_badge, format_tag, grid_cover_rect,
     grid_folder_rect,
@@ -204,8 +202,6 @@ enum Overlay {
     Menu(MenuTarget, HeldPanel),
     /// What Library shows, in what order and how; Search's sort and scope.
     Browse(BrowsePanel),
-    /// Which catalogue to open, when several exist.
-    Catalogs(Vec<crate::store::Catalog>, PopupMenu),
     /// Go to a letter or a page.
     Jump(JumpPanel),
     Details(Details),

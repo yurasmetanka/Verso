@@ -271,11 +271,14 @@ fn start_screens(
             Box::new(screens::books::Books::with_store(theme, rect, worker, store))
         }
         "catalogs" => {
-            // The first catalogue saved, over a Home underneath (Back from
-            // the catalogue goes there). With none saved, Home alone.
+            // As from the Library: the one saved, or the list of several, over
+            // a Home underneath (Back goes there).
             let mut stack: Vec<Box<dyn Screen>> =
                 vec![Box::new(screens::books::Books::with_store(theme, rect, worker.clone(), store.clone()))];
-            if let Some(catalog) = store.catalogs().into_iter().next() {
+            let mut saved = store.catalogs();
+            if saved.len() > 1 {
+                stack.push(Box::new(screens::catalog::Catalogs::new(theme, rect, store, worker.waker())));
+            } else if let Some(catalog) = saved.pop() {
                 stack.push(Box::new(screens::catalog::Catalog::new(theme, rect, store, worker.waker(), catalog)));
             }
             return Ok(stack);
