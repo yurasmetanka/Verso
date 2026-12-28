@@ -228,7 +228,7 @@ fn sort_save_avoids_prelayout_flushes_for_settings_and_toasts_on_error() -> anyh
         // The Top Drawer, the way to Settings, flushes a pending sort write before Settings reads settings.
         books.set_sort(Sort::Series, cx);
         assert_eq!(store.settings().library_sort, Sort::Author);
-        books.top_drawer_opened();
+        books.top_drawer_opened(cx);
         assert_eq!(store.settings().library_sort, Sort::Series);
         books.on_background(cx);
         assert!(!books.prelayout_due);

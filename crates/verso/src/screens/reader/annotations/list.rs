@@ -153,6 +153,11 @@ impl Layout {
         self.pages.row_rect(page, row)
     }
 
+    /// The rows of `page`, each after the name over it (`Pages::head_rect`).
+    pub fn places(&self, page: usize) -> impl Iterator<Item = (Rect, Rect)> {
+        self.pages.spots(page).iter().map(|spot| (self.pages.head_rect(spot), self.pages.rect(spot)))
+    }
+
     /// The rows of `page`, with a ring around the one `picked`.
     pub fn draw(&self, cx: &mut DrawCx, rows: &[Row], page: usize, picked: Option<usize>) {
         let t = cx.theme;

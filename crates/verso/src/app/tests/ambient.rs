@@ -189,6 +189,7 @@ fn a_drawer_opened_before_the_startup_reading_gets_the_light_and_the_apps_auto()
 struct Levels {
     shown: Rc<Cell<bool>>,
     drawn: Rc<Cell<Option<crate::ui::widget::LightState>>>,
+    sliding: bool,
 }
 impl Screen for Levels {
     fn draw(&mut self, cx: &mut DrawCx) {
@@ -197,7 +198,11 @@ impl Screen for Levels {
     fn shows_light(&self) -> bool {
         self.shown.get()
     }
+    fn sliding_light(&self) -> bool {
+        self.sliding
+    }
     fn on_gesture(&mut self, g: Gesture, _: &mut EventCx) -> Action {
+        self.sliding = !g.ends_touch();
         match g {
             Gesture::Tap(p) if p.y < 400 => Action::StepLight(LightStep::Brightness(Step::More)),
             Gesture::Move(p) => Action::SlideLight { part: LightPart::Warmth, by: p.y, lifted: false },
@@ -214,7 +219,7 @@ fn a_screen_with_the_levels_steps_them_follows_the_kindle_and_saves_once_closed(
     let services = d.app.services.as_mut().unwrap();
     services.store = services.store.clone().with_keeps_light(true);
     let (shown, drawn) = (Rc::new(Cell::new(true)), Rc::new(Cell::new(None)));
-    d.app.push_screen(Box::new(Levels { shown: shown.clone(), drawn: drawn.clone() }));
+    d.app.push_screen(Box::new(Levels { shown: shown.clone(), drawn: drawn.clone(), sliding: false }));
     let level = |app: &mut App| {
         app.frame();
         drawn.get().unwrap().light.brightness
@@ -255,7 +260,7 @@ fn a_slide_moves_a_level_as_far_as_it_goes_and_saves_as_the_finger_lifts() {
     let mut d = ambient_app();
     let services = d.app.services.as_mut().unwrap();
     services.store = services.store.clone().with_keeps_light(true);
-    d.app.push_screen(Box::new(Levels { shown: Rc::new(Cell::new(true)), drawn: Rc::default() }));
+    d.app.push_screen(Box::new(Levels { shown: Rc::new(Cell::new(true)), drawn: Rc::default(), sliding: false }));
     let mut slide = |g| {
         d.app.on_gesture(g);
         d.app.frame();
@@ -267,4 +272,18 @@ fn a_slide_moves_a_level_as_far_as_it_goes_and_saves_as_the_finger_lifts() {
     assert_eq!(slide(Gesture::Move(by(90))), (Some(24), None), "no further than the top");
     assert_eq!(slide(Gesture::Move(by(-1))), (Some(23), None), "and back from there at once");
     assert_eq!(slide(Gesture::End(by(0))), (None, Some(23)));
+}
+
+#[test]
+fn the_kindles_level_waits_while_a_finger_slides_the_light() {
+    let mut d = ambient_app();
+    d.app.push_screen(Box::new(Levels { shown: Rc::new(Cell::new(true)), drawn: Rc::default(), sliding: false }));
+    let level = |app: &App| app.frontlight.map(|l| l.brightness);
+    // Held still: no step just before that would skip the sample.
+    d.app.on_gesture(Gesture::Down(Point::new(5, 5)));
+    d.app.on_auto_light(at(8));
+    assert_eq!(level(&d.app), Some(12));
+    d.app.on_gesture(Gesture::End(Point::new(5, 0)));
+    d.app.on_auto_light(at(8));
+    assert_eq!(level(&d.app), Some(8), "the next one after it lifts");
 }

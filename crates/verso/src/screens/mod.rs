@@ -228,6 +228,12 @@ pub trait Screen {
         false
     }
 
+    /// True while a finger slides the light (`Action::SlideLight`), also while
+    /// it rests: a level the Kindle's auto brightness picks waits for the lift.
+    fn sliding_light(&self) -> bool {
+        false
+    }
+
     /// True in the states where a swipe down, from anywhere, opens the Top
     /// Drawer: no sheet, menu, keyboard or selection open, and nothing under
     /// the finger that follows it. The app then cancels the touch this screen
@@ -270,7 +276,7 @@ pub trait Screen {
 
     /// The Top Drawer opened over this screen: close what it replaces (the
     /// Reader Menu).
-    fn top_drawer_opened(&mut self) {}
+    fn top_drawer_opened(&mut self, _cx: &mut EventCx) {}
 
     /// The screen pushed over this one closed; this one is on top again.
     fn on_return(&mut self, _cx: &mut EventCx) {}

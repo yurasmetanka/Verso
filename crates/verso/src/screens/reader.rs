@@ -140,8 +140,8 @@ pub struct Reader {
     /// The side a panel last opened on: for coming back to the menu, and for
     /// panels a tap opens. None until one has.
     menu_side: Option<Side>,
-    /// Contents and Notes as the reader left them for the other, for the way
-    /// back; a page opened from the menu starts afresh.
+    /// Contents and Notes as the reader left them for the other or for Search,
+    /// for the way back (`go_to_place`); after reading on they start afresh.
     kept_contents: Option<crate::screens::contents::Kept>,
     kept_notes: Option<annotations::Kept>,
     layout: LayoutState,
@@ -728,14 +728,20 @@ impl Reader {
             if let Overlay::Contents(contents) = &mut self.overlay {
                 let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
                 contents.refresh_labels(numbering, self.bars.text.as_deref());
-            } else if let Some(bars) = self.overlay.book_bars()
-                && !bars.bar.progress.is_dragging()
-            {
-                bars.bar.progress.value = self.bars.hidden.main_index(self.target, self.pages) as f32;
-                bars.bar.progress.max = self.bars.hidden.main_total(self.pages).saturating_sub(1) as f32;
+            } else {
+                self.move_knob(self.target);
             }
         }
         changed
+    }
+    /// Puts the knob of an open reading bar at `page`. One under a finger stays
+    /// there.
+    fn move_knob(&mut self, page: usize) {
+        if let Some(bars) = self.overlay.book_bars() {
+            // The knob runs over main pages.
+            let last = self.bars.hidden.main_total(self.pages).saturating_sub(1);
+            bars.bar.progress.follow(self.bars.hidden.main_index(page, self.pages) as f32, last as f32);
+        }
     }
     /// Asks again for the pages the next turns land on, once the target is on
     /// screen with no turn, jump or layout under way (else they ask anyway).

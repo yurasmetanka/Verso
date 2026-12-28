@@ -138,10 +138,17 @@ impl ReadingBar {
                 return Some(BarEvent::Chapter(if forward { 1 } else { -1 }));
             }
         }
-        if pages_ready && let Some(SliderEvent::Released(v)) = self.progress.on_gesture(g) {
-            return Some(BarEvent::Page(v as usize));
+        if !pages_ready {
+            // Pages began to change under the finger.
+            if g.ends_touch() {
+                self.progress.let_go();
+            }
+            return None;
         }
-        None
+        match self.progress.on_gesture(g) {
+            Some(SliderEvent::Released(v)) => Some(BarEvent::Page(v as usize)),
+            _ => None,
+        }
     }
 
     /// `waiting` replaces the chapter bar while the book is laid out.
