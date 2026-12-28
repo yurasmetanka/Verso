@@ -4,10 +4,14 @@ use super::*;
 
 impl State {
     pub fn save(&mut self) {
+        self.save_saying(Some("notes-saved"));
+    }
+    /// Saves, with the message to show once that is done: none where the page
+    /// or the panel shows it already. A failure is always said.
+    pub(super) fn save_saying(&mut self, done: Option<&'static str>) {
         self.pending = true;
         self.changed = true;
-        self.unread_saves += 1;
-        self.quiet = false;
+        self.unread_saves.push_back(done);
         if let Some(w) = &self.service {
             w.send(worker::Command::Save(self.collection.clone()));
         }
@@ -59,17 +63,16 @@ impl State {
                 Some(self.l10n.fmt("notes-load-error", &[("error", e.as_str().into())]))
             }
             worker::Reply::Saved(result) => {
-                self.pending = false;
-                self.unread_saves = self.unread_saves.saturating_sub(1);
-                let quiet = std::mem::take(&mut self.quiet);
+                let done = self.unread_saves.pop_front().flatten();
+                self.pending = !self.unread_saves.is_empty();
                 match result {
                     Ok(()) => {
                         self.saved = true;
                         // The last save holds every edit before it.
-                        self.changed = self.unread_saves > 0;
+                        self.changed = self.pending;
                         let retried = self.save_error.take().is_some();
-                        let key = if retried { "notes-saved-after-retry" } else { "notes-saved" };
-                        (retried || !quiet).then(|| self.l10n.t(key).into_owned())
+                        let key = if retried { Some("notes-saved-after-retry") } else { done };
+                        key.map(|key| self.l10n.t(key).into_owned())
                     }
                     Err(e) => {
                         self.save_error = Some(e.clone());
@@ -79,7 +82,11 @@ impl State {
             }
             worker::Reply::Preview(id, result) if id == self.import_id && self.importing => {
                 match result {
-                    Ok(p) => {
+                    Ok(None) => {
+                        self.importing = false;
+                        self.nothing_to_import = true;
+                    }
+                    Ok(Some(p)) => {
                         let fingerprint = self.fingerprint();
                         send(Command::Resolve {
                             generation,

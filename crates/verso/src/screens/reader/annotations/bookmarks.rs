@@ -21,14 +21,16 @@ impl State {
         self.bookmark_indices(page).next().is_some()
     }
     /// True when a page's bookmark can be toggled now: the saved entries are
-    /// loaded and resolved for this layout, and nothing is being saved.
+    /// loaded and resolved for this layout. A save that runs doesn't matter:
+    /// saves are done in order, and the last one holds every edit.
     pub fn can_toggle(&self) -> bool {
-        self.can_save() && !self.resolving && self.bookmark_request.is_none()
+        !self.checking()
     }
     /// Toggles the bookmark on `page`. A page with bookmarks loses all of
     /// them, so one toggle clears what the page shows; when any has a note,
     /// that waits for `confirmed`. A page without one asks for its opening
-    /// words. Toggling never re-renders a page: the mark is drawn over it.
+    /// words; toggled again before they arrive, it gets no bookmark. Toggling
+    /// never re-renders a page: the mark is drawn over it.
     pub fn toggle_bookmark(
         &mut self,
         generation: u64,
@@ -46,7 +48,14 @@ impl State {
         send: &mut dyn FnMut(Command),
     ) -> Result<Toggle, Cow<'static, str>> {
         if !self.can_toggle() {
-            return Err(not_ready(self.l10n));
+            return Err(self.l10n.t("bookmark-not-ready"));
+        }
+        if let Some((request, _)) = self.bookmark_request {
+            if request.page != page {
+                return Err(self.l10n.t("bookmark-not-ready"));
+            }
+            self.bookmark_request = None;
+            return Ok(Toggle::Removed);
         }
         let marks = self.bookmarks_on(page);
         if marks.is_empty() {
@@ -60,8 +69,7 @@ impl State {
             return Ok(Toggle::Confirm);
         }
         self.remove_resolved(&marks);
-        self.save();
-        self.quiet = true;
+        self.save_saying(None);
         Ok(Toggle::Removed)
     }
     /// Removes saved entries without a new resolution, keeping the resolved
@@ -128,10 +136,8 @@ impl State {
             note: None,
             provenance: None,
         };
-        if let Err(message) = self.add(bookmark) {
-            return Some(message.into());
-        }
-        self.quiet = true;
+        self.collection.add(bookmark);
+        self.save_saying(None);
         // In reading order: the page start comes before anything starting on
         // the page, and unresolved entries stay last.
         let index = self.collection.records.len() - 1;
