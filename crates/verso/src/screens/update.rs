@@ -1,14 +1,12 @@
-//! The update screens: the sheet that offers an
-//! update (Home's notice and Settings open it), the screen that downloads
-//! it and restarts Verso to install it, the question before going back to
-//! the previous version, the sheet that says why the launcher went back,
-//! and "What's new" after an update.
-use std::borrow::Cow;
+//! Updates: the sheet that offers one, the panel that gets it and restarts
+//! Verso to install it, and the question before going back to the previous
+//! version. What an update or a rollback leaves to tell is Home's
+//! (`books/news.rs`).
 use std::sync::Arc;
 
 use verso_update::Version;
 use verso_update::check::Offer;
-use verso_update::launcher::{EXIT_GO_BACK, EXIT_INSTALL, Reason, Rollback};
+use verso_update::launcher::{EXIT_GO_BACK, EXIT_INSTALL};
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
@@ -16,14 +14,14 @@ use crate::i18n::L10n;
 use crate::platform::Waker;
 use crate::screens::format;
 use crate::screens::paged_text::PagedText;
-use crate::screens::question::{Question, Stage, Title};
+use crate::screens::progress::ProgressPanel;
+use crate::screens::question::{Question, Reply, Stage, Title, WIDTHS_MM};
 use crate::screens::{Action, EventCx, Screen, release_notes};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK2, LINE, Theme};
+use crate::ui::theme::{INK2, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind, Sheet, TopBar};
+use crate::ui::widgets::{Button, ButtonKind, Sheet};
 use crate::update::download::{DownloadError, Step};
-use crate::update::whats_new::{self, WhatsNew};
 use crate::update::{self, DownloadState, FileOffer, Job, Status, Updates};
 
 /// A sheet at the bottom in portrait, or at the right in landscape, where a
@@ -208,12 +206,6 @@ impl OfferSheet {
         self.skip.draw(cx);
     }
 
-    pub fn visual_state(&self) -> ([bool; 4], (usize, usize, bool, bool)) {
-        let buttons =
-            [self.sheet.is_pressed(), self.update.is_pressed(), self.later.is_pressed(), self.skip.is_pressed()];
-        (buttons, self.notes.visual_state())
-    }
-
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<OfferEvent> {
         if self.sheet.on_gesture(g) {
             Some(OfferEvent::Close)
@@ -259,11 +251,11 @@ fn fitted_height(sheet: &Sheet, notes: &PagedText, screen: Rect) -> Option<i32> 
     (height != sheet.rect().h).then_some(height)
 }
 
-/// Downloads the update (or stages a module install or removal), then
-/// shows "Updating…" and exits for the launcher to install it. Cancel stops
-/// the download; a failure says why and offers to try again where that helps.
+/// Downloads the update (or stages a module install or removal), says that
+/// Verso restarts, and exits for the launcher to install it: a panel over the
+/// page it was started on. Stop ends the download; what went wrong says why,
+/// and offers to try again where that helps.
 pub struct UpdateScreen {
-    top: TopBar,
     updates: Arc<Updates>,
     waker: Waker,
     job: Job,
@@ -272,10 +264,9 @@ pub struct UpdateScreen {
     /// The download was started (it waits while a check runs).
     started: bool,
     battery: Option<crate::platform::Battery>,
-    cancel: Button,
-    retry: Button,
-    close: Button,
-    body: Rect,
+    panel: ProgressPanel,
+    /// In its place: why it stopped.
+    trouble: Option<Question<()>>,
     /// Exit for the launcher, or close, once this frame is on screen.
     finish: Option<Action>,
     /// The install exit was refused (a save failed): Try again asks once more.
@@ -283,41 +274,24 @@ pub struct UpdateScreen {
 }
 
 impl UpdateScreen {
-    pub fn new(t: &Theme, screen: Rect, updates: Arc<Updates>, waker: Waker, job: Job, cx: &EventCx) -> Self {
-        let l10n = cx.l10n;
-        let mut top = TopBar::new(
-            if job.update_version().is_some() { l10n.t("update-title") } else { l10n.t("downloads-title") },
-            false,
-        );
-        top.place(screen, t);
-        let c = screen.split_top(t.top_bar).1.inset(t.margin);
-        let w = c.w.min(t.mm(110.0));
-        let body = Rect::new(c.x + (c.w - w) / 2, c.y + t.mm(8.0), w, c.h - t.mm(8.0));
-        let bottom = c.bottom() - t.button_h;
-        let mut cancel = Button::new(l10n.t("common-cancel"), ButtonKind::Secondary);
-        cancel.place(Rect::new(body.x, bottom, body.w, t.button_h), t);
-        let mut close = Button::new(l10n.t("common-close"), ButtonKind::Secondary);
-        close.place(Rect::new(body.x, bottom, body.w, t.button_h), t);
-        let mut retry = Button::new(l10n.t("common-try-again"), ButtonKind::Primary);
-        retry.place(Rect::new(body.x, bottom - t.mm(3.0) - t.button_h, body.w, t.button_h), t);
+    pub fn new(updates: Arc<Updates>, waker: Waker, job: Job, cx: &EventCx) -> Self {
         let status = updates.status();
+        let panel = progress_panel(&job, &updates, cx.l10n);
         let mut this = Self {
-            top,
             updates,
             waker,
             job,
             status,
-            l10n,
+            l10n: cx.l10n,
             started: false,
             battery: cx.battery,
-            cancel,
-            retry,
-            close,
-            body,
+            panel,
+            trouble: None,
             finish: None,
             refused: false,
         };
         this.start();
+        this.show();
         this
     }
 
@@ -329,7 +303,8 @@ impl UpdateScreen {
 
     fn failure(&self) -> Option<&DownloadError> {
         match &self.status.download {
-            Some(DownloadState::Failed(e)) if self.started => Some(e),
+            // Stopped by the person: there is nothing to say.
+            Some(DownloadState::Failed(e)) if self.started && *e != DownloadError::Cancelled => Some(e),
             _ => None,
         }
     }
@@ -338,81 +313,91 @@ impl UpdateScreen {
         !self.started || matches!(self.status.download, Some(DownloadState::Working(_)))
     }
 
-    /// The heading, the line under it and how far along (0–1000), if known.
-    fn progress(&self) -> (String, String, Option<u64>) {
-        let l10n = self.l10n;
-        let heading = match &self.job {
-            Job::Update(_) | Job::UpdateFromFiles(_) => {
-                self.job.update_version().map_or_else(String::new, |version| format!("Verso {version}"))
-            }
-            Job::InstallModule(id) => l10n.fmt("update-installing-module", &[("name", self.module_name(id).into())]),
-            Job::InstallModuleFromFile(file) => {
-                l10n.fmt("update-installing-module", &[("name", self.module_name(&file.part.id).into())])
-            }
-            Job::RemoveModule(id) => l10n.fmt("update-removing-module", &[("name", self.module_name(id).into())]),
-        };
+    /// The line on how far it is, and how much is done of a thousand.
+    fn progress(&self) -> (String, Option<u16>) {
+        let text = |key: &str| self.l10n.t(key).into_owned();
         if !self.started {
-            return (heading, l10n.t("update-waiting-check").into_owned(), None);
-        }
-        if self.status.cancelling {
-            return (heading, l10n.t("common-cancelling").into_owned(), None);
-        }
-        if self.refused {
-            return (l10n.t("update-refused-title").into_owned(), l10n.t("update-refused-body").into_owned(), None);
+            return (text("update-waits-for-check"), None);
         }
         match &self.status.download {
-            Some(DownloadState::Working(Step::Preparing)) | None => {
-                (heading, l10n.t("update-preparing").into_owned(), Some(0))
+            Some(DownloadState::Working(Step::Preparing) | DownloadState::Failed(_)) | None => {
+                (text("update-preparing"), None)
             }
-            Some(DownloadState::Working(Step::Downloading { done, total })) => (
-                heading,
-                l10n.fmt(
-                    "update-downloading-progress",
-                    &[("done", megabytes_done(*done, l10n).into()), ("total", format::file_size(*total, l10n).into())],
-                ),
-                Some(done * 1000 / (*total).max(1)),
-            ),
+            Some(DownloadState::Working(Step::Downloading { done, total })) => {
+                let permille = done.saturating_mul(1000) / (*total).max(1);
+                (downloading(*done, *total, self.l10n), Some(permille.min(1000) as u16))
+            }
             Some(DownloadState::Working(Step::Unpacking { .. } | Step::Finishing)) => {
-                (heading, l10n.t("update-checking-files").into_owned(), Some(1000))
+                (text("update-checking"), Some(1000))
             }
-            Some(DownloadState::Ready(_)) => {
-                let heading = if self.job.update_version().is_some() {
-                    l10n.t("update-updating")
-                } else {
-                    l10n.t("update-restarting")
-                };
-                (heading.into_owned(), l10n.t("update-restarts-soon").into_owned(), None)
-            }
-            Some(DownloadState::Failed(e)) => {
-                (format::download_error_title(e, l10n).into_owned(), format::download_error_plain(e, l10n), None)
-            }
+            Some(DownloadState::Ready(_)) => (text("update-restarts-soon"), Some(1000)),
         }
     }
 
-    /// A module's description from the list Downloads shows, else its id.
-    fn module_name(&self, id: &str) -> String {
-        let modules = self.updates.modules();
-        let module = modules.iter().find(|(m, _)| m.id == id);
-        module.map(|(m, _)| m.description.as_str()).filter(|d| !d.is_empty()).unwrap_or(id).to_owned()
+    /// Brings the panel up to the status: whether that shows.
+    fn show(&mut self) -> bool {
+        let had_trouble = self.trouble.is_some();
+        self.trouble = self.trouble_panel();
+        if self.trouble.is_some() {
+            return true;
+        }
+        if self.started && matches!(self.status.download, Some(DownloadState::Failed(_))) {
+            // It stopped, as asked: the panel goes.
+            return had_trouble;
+        }
+        if self.status.cancelling {
+            let stopping = self.l10n.t("transfer-stopping");
+            self.panel.stopping(stopping);
+            return true;
+        }
+        // The files are here: nothing is left to stop.
+        let download = &self.status.download;
+        if self.started
+            && matches!(
+                download,
+                Some(DownloadState::Ready(_) | DownloadState::Working(Step::Unpacking { .. } | Step::Finishing))
+            )
+        {
+            self.panel.past_stop();
+        }
+        let (line, done) = self.progress();
+        self.panel.set(line, done) || had_trouble
     }
 
-    fn sync_buttons(&mut self) {
-        self.cancel.enabled = !self.status.cancelling;
-        // A newer release came out: Try again gets that one.
-        if let Some(DownloadError::ReleaseChanged(newer)) = self.failure() {
-            self.retry.label = self.l10n.fmt("update-to-version", &[("version", newer.to_string().into())]);
+    /// Why it stopped, and that nothing was changed; None while it goes well.
+    fn trouble_panel(&self) -> Option<Question<()>> {
+        let l10n = self.l10n;
+        let mut again = Some(l10n.t("common-try-again").into_owned());
+        let (title, why) = if self.refused {
+            (l10n.t("update-refused-title"), l10n.t("update-refused-body").into_owned())
         } else {
-            self.retry.label = self.l10n.t("common-try-again").into_owned();
-        }
+            let error = self.failure()?;
+            if let DownloadError::ReleaseChanged(newer) = error {
+                // A newer release came out: Try again gets that one.
+                again = Some(l10n.fmt("update-to-version", &[("version", newer.to_string().into())]));
+            } else if !error.retry_helps() {
+                again = None;
+            }
+            (format::download_error_title(error, l10n), format::download_error_plain(error, l10n))
+        };
+        let version = self.status.current.to_string();
+        let unchanged = l10n.fmt("update-note-unchanged", &[("version", version.into())]);
+        let answers = again
+            .map(|again| (Icon::Sync, again))
+            .into_iter()
+            .chain([(Icon::Close, l10n.t("common-close").into_owned())])
+            .collect();
+        let text = format!("{why} {unchanged}");
+        Some(Question::new((), Title::plain(title), text, answers).sized(&WIDTHS_MM[1..], 0.0))
     }
 
-    fn refresh(&mut self) {
+    fn refresh(&mut self) -> bool {
         self.status = self.updates.status();
         if !self.started && !self.updates.checking() {
             self.start();
         }
-        self.sync_buttons();
         self.arm_finish();
+        self.show()
     }
 
     /// Queues the exit (or close) the download's end calls for.
@@ -425,63 +410,89 @@ impl UpdateScreen {
             _ => {}
         }
     }
+
+    /// Try again, or the newer version that came out meanwhile.
+    fn try_again(&mut self, cx: &EventCx) {
+        if self.refused {
+            self.refused = false;
+            self.finish = Some(Action::ExitWith(EXIT_INSTALL));
+        } else {
+            if let Some(DownloadError::ReleaseChanged(newer)) = self.failure() {
+                self.job = Job::Update(newer.clone());
+            }
+            self.battery = cx.battery;
+            self.start();
+        }
+        self.panel = progress_panel(&self.job, &self.updates, self.l10n);
+        self.show();
+    }
 }
 
-/// "2.1" of "6.1 MB": the part done, in megabytes.
-fn megabytes_done(done: u64, l10n: L10n) -> String {
-    format::decimal(done as f64 / 1e6, 1, l10n)
+/// The panel of `job`, with room for all it says.
+fn progress_panel(job: &Job, updates: &Updates, l10n: L10n) -> ProgressPanel {
+    let named = |key, id: &str| Title::named(key, module_name(updates, id));
+    let title = match job {
+        Job::Update(_) | Job::UpdateFromFiles(_) => {
+            let version = job.update_version().map(ToString::to_string).unwrap_or_default();
+            Title::plain(l10n.fmt("update-getting", &[("version", version.into())]))
+        }
+        Job::InstallModule(id) => named("update-installing-module", id),
+        Job::InstallModuleFromFile(file) => named("update-installing-module", &file.part.id),
+        Job::RemoveModule(id) => named("update-removing-module", id),
+    };
+    let keys =
+        ["update-waits-for-check", "update-preparing", "update-checking", "update-restarts-soon", "transfer-stopping"];
+    // As many digits as it will take, where the size is known.
+    let status = updates.status();
+    let size = match job {
+        Job::Update(_) => status.update().map(|(offer, _)| offer.download),
+        _ => None,
+    };
+    let most = if size.is_some_and(|size| size < 9_950_000) { 8_800_000 } else { 88_800_000 };
+    let lines = keys.map(|key| l10n.t(key).into_owned()).into_iter().chain([downloading(most, most, l10n)]);
+    ProgressPanel::new(title, "", lines.collect()).stoppable(l10n)
+}
+
+/// A module's description from the list Downloads shows, else its id.
+fn module_name(updates: &Updates, id: &str) -> String {
+    let modules = updates.modules();
+    let module = modules.iter().find(|(m, _)| m.id == id);
+    module.map(|(m, _)| m.description.as_str()).filter(|d| !d.is_empty()).unwrap_or(id).to_owned()
+}
+
+/// "5 of 8.4 MB. Then it restarts."
+fn downloading(done: u64, total: u64, l10n: L10n) -> String {
+    let megabytes = done as f64 / 1e6;
+    let decimals = if (megabytes * 10.0).round() % 10.0 == 0.0 { 0 } else { 1 };
+    let args =
+        [("done", format::decimal(megabytes, decimals, l10n).into()), ("total", format::file_size(total, l10n).into())];
+    l10n.fmt("update-downloading", &args)
 }
 
 impl Screen for UpdateScreen {
+    fn over(&self) -> bool {
+        true
+    }
+
     fn draw(&mut self, cx: &mut DrawCx) {
-        let t = cx.theme;
-        self.top.draw(cx);
-        let (heading, line, progress) = self.progress();
-        let b = self.body;
-        cx.line(&heading, t.title, Rect::new(b.x, b.y, b.w, t.mm(10.0)), HAlign::Left);
-        // The line under the heading, then the bar (kept in place while one
-        // line of progress changes), then the note.
-        let one_line = cx.text.measure("M", t.body, None).1.ceil() as i32;
-        let height = (cx.text.measure(&line, t.body, Some(b.w as f32)).1.ceil() as i32).clamp(one_line, t.mm(30.0));
-        let line_rect = Rect::new(b.x, b.y + t.mm(13.0), b.w, height);
-        cx.paragraph(&line, t.body, line_rect, HAlign::Left);
-        let bar = Rect::new(b.x, line_rect.bottom() + t.mm(6.0), b.w, t.mm(1.0));
-        if let Some(permille) = progress {
-            cx.fill(bar, LINE);
-            cx.fill(Rect { w: (bar.w as i64 * permille.min(1000) as i64 / 1000) as i32, ..bar }, INK);
-        }
-        let failed = self.failure().is_some() || self.refused;
-        let note = if failed {
-            Cow::Owned(cx.l10n.fmt("update-note-unchanged", &[("version", self.status.current.to_string().into())]))
-        } else if matches!(self.status.download, Some(DownloadState::Ready(_))) {
-            cx.l10n.t("update-note-kept")
-        } else {
-            cx.l10n.t("update-note-restarts")
-        };
-        let note_y = if progress.is_some() { bar.bottom() + t.mm(6.0) } else { line_rect.bottom() + t.mm(5.0) };
-        cx.paragraph(&note, t.small.gray(INK2), Rect::new(b.x, note_y, b.w, t.mm(16.0)), HAlign::Left);
-        if failed {
-            if self.failure().is_none_or(DownloadError::retry_helps) {
-                self.retry.draw(cx);
-            }
-            self.close.draw(cx);
-        } else if self.working() {
-            self.cancel.draw(cx);
+        match &mut self.trouble {
+            Some(trouble) => trouble.draw(cx),
+            None => self.panel.draw(cx),
         }
     }
 
     fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
-        let before = self.visual_state();
+        let pressed = |this: &Self| (this.panel.is_pressed(), this.trouble.as_ref().and_then(Question::pressed));
+        let before = pressed(self);
         let action = self.gesture(g, cx);
-        if !matches!(g, Gesture::Move(_)) || !matches!(action, Action::None) || self.visual_state() != before {
+        if pressed(self) != before {
             cx.redraw();
         }
         action
     }
 
     fn on_background(&mut self, cx: &mut EventCx) {
-        if self.updates.revision() != self.status.revision || !self.started {
-            self.refresh();
+        if (self.updates.revision() != self.status.revision || !self.started) && self.refresh() {
             cx.redraw();
         }
     }
@@ -494,6 +505,7 @@ impl Screen for UpdateScreen {
     fn exit_refused(&mut self) {
         self.finish = None;
         self.refused = true;
+        self.show();
     }
 
     fn has_pending_work(&self) -> bool {
@@ -506,42 +518,27 @@ impl Screen for UpdateScreen {
 }
 
 impl UpdateScreen {
-    /// What shows pressed: whichever of Close, Try again and Cancel the
-    /// state shows, and whether the install was refused.
-    fn visual_state(&self) -> (bool, bool, bool, bool) {
-        (self.close.is_pressed(), self.retry.is_pressed(), self.cancel.is_pressed(), self.refused)
-    }
-
     fn gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
-        if self.refused {
-            if self.close.on_gesture(&g) {
-                return Action::Pop;
-            }
-            if self.retry.on_gesture(&g) {
-                self.refused = false;
-                self.finish = Some(Action::ExitWith(EXIT_INSTALL));
-            }
-        } else if self.failure().is_some() {
-            if self.close.on_gesture(&g) {
-                return Action::Pop;
-            }
-            let retry_helps = self.failure().is_some_and(DownloadError::retry_helps);
-            if retry_helps && self.retry.on_gesture(&g) {
-                if let Some(DownloadError::ReleaseChanged(newer)) = self.failure() {
-                    self.job = Job::Update(newer.clone());
+        if let Some(trouble) = &mut self.trouble {
+            let last = trouble.count() - 1;
+            match trouble.on_gesture(&g) {
+                None => {}
+                // Close is last; beside the panel means it too.
+                Some(Reply::Answer(i)) if i < last => {
+                    self.try_again(cx);
+                    cx.redraw();
                 }
-                self.battery = cx.battery;
-                self.start();
-                self.sync_buttons();
+                Some(_) => return Action::Pop,
             }
-        } else if self.working() && self.cancel.on_gesture(&g) {
-            if self.started {
-                self.updates.cancel_download();
-                self.status = self.updates.status();
-                self.sync_buttons();
-            } else {
+            return Action::None;
+        }
+        if self.panel.on_gesture(&g) {
+            if !self.started {
                 return Action::Pop;
             }
+            self.updates.cancel_download();
+            self.refresh();
+            cx.redraw();
         }
         Action::None
     }
@@ -581,211 +578,6 @@ impl GoBackSheet {
     /// Once "Going back…" is on screen: the exit that asks the launcher.
     pub fn exit(&self) -> Option<Action> {
         (self.0.stage == Stage::Working).then_some(Action::ExitWith(EXIT_GO_BACK))
-    }
-}
-
-/// Why the launcher went back to this version: shown once, on the first
-/// start after a rollback, over whatever screen is open.
-pub struct RollbackSheet {
-    updates: Arc<Updates>,
-    sheet: Sheet,
-    summary: String,
-    reason: Option<String>,
-    details: Vec<String>,
-    text: Rect,
-    ok: Button,
-}
-
-impl RollbackSheet {
-    pub fn new(t: &Theme, screen: Rect, updates: Arc<Updates>, rollback: &Rollback, l10n: L10n) -> Self {
-        let name = |v: &Option<Version>| {
-            v.as_ref().map_or_else(|| l10n.t("rollback-new-version").into_owned(), |v| format!("Verso {v}"))
-        };
-        let from = name(&rollback.from);
-        let back_to =
-            rollback.to.as_ref().map_or_else(|| l10n.t("rollback-previous-version").into_owned(), ToString::to_string);
-        let (title, summary) = if rollback.module_change() {
-            // A module install or removal kept the version: only it was undone.
-            let key = match rollback.reason {
-                Reason::Requested => "rollback-module-requested",
-                _ => "rollback-module-failed",
-            };
-            (l10n.t("rollback-download-undone").into_owned(), l10n.fmt(key, &[("version", from.into())]))
-        } else {
-            let title = rollback.to.as_ref().map_or_else(
-                || l10n.t("rollback-title-previous").into_owned(),
-                |to| l10n.fmt("rollback-title-version", &[("version", to.to_string().into())]),
-            );
-            let mut summary = match rollback.reason {
-                Reason::Requested => l10n.fmt("rollback-summary-requested", &[("version", back_to.into())]),
-                _ => l10n.fmt("rollback-summary-failed", &[("from", from.into()), ("to", back_to.into())]),
-            };
-            if let Some(v) = rollback.from.as_ref() {
-                summary.push(' ');
-                summary.push_str(&l10n.fmt("rollback-wont-offer-again", &[("version", v.to_string().into())]));
-            }
-            (title, summary)
-        };
-        let reason = format::rollback_reason(&rollback.reason, l10n);
-        let details = if reason.is_some() { update::rollback_details(&rollback.log, 8) } else { Vec::new() };
-        let height = if details.is_empty() { t.mm(62.0) } else { t.mm(95.0) };
-        let sheet = sheet(title, height, screen, t);
-        let c = sheet.content(t);
-        let mut ok = Button::new(l10n.t("common-ok"), ButtonKind::Primary);
-        ok.place(Rect::new(c.x, c.bottom() - t.margin - t.button_h, c.w, t.button_h), t);
-        let text = Rect { h: ok.rect().y - c.y - t.mm(3.0), ..c };
-        Self { updates, sheet, summary, reason, details, text, ok }
-    }
-
-    pub fn draw(&self, cx: &mut DrawCx) {
-        let t = cx.theme;
-        self.sheet.draw(cx);
-        let mut y = self.text.y;
-        let block = |cx: &mut DrawCx, text: &str, style: crate::gfx::TextStyle, y: &mut i32| {
-            let h = cx.text.measure(text, style, Some(self.text.w as f32)).1.ceil() as i32;
-            let h = h.min(self.text.bottom() - *y).max(0);
-            cx.paragraph(text, style, Rect { y: *y, h, ..self.text }, HAlign::Left);
-            *y += h + t.mm(3.0);
-        };
-        block(cx, &self.summary, t.body, &mut y);
-        if let Some(reason) = &self.reason {
-            block(cx, reason, t.body.gray(INK2), &mut y);
-        }
-        if !self.details.is_empty() && y + t.mm(12.0) < self.text.bottom() {
-            y += t.mm(2.0);
-            cx.section_label(&cx.l10n.t("common-details"), Rect { y, h: t.mm(8.0), ..self.text });
-            y += t.mm(8.0);
-            block(cx, &self.details.join("\n"), t.caption.gray(INK2), &mut y);
-        }
-        self.ok.draw(cx);
-    }
-
-    /// True when OK was tapped (or the sheet closed): it isn't shown again.
-    pub fn on_gesture(&mut self, g: &Gesture) -> bool {
-        if self.sheet.on_gesture(g) || self.ok.on_gesture(g) {
-            self.updates.dismiss_rollback();
-            return true;
-        }
-        false
-    }
-}
-
-/// "Updated to Verso X": once, on the first start after an update, over
-/// whatever screen is open (an app `Notice`), with the notes of every
-/// version since the one before and "From Verso Y" where that is known.
-/// Settings opens it for this version alone (`for_version`). The notes
-/// fill the sheet above OK; notes that need pages get a pager and, in
-/// portrait, the tallest sheet, as on the offer sheet.
-pub struct WhatsNewSheet {
-    sheet: Sheet,
-    screen: Rect,
-    /// "From Verso Y", small, above the notes.
-    from: Option<String>,
-    from_rect: Rect,
-    notes: PagedText,
-    ok: Button,
-    /// After an update: told on close, so the sheet isn't shown again.
-    updates: Option<Arc<Updates>>,
-}
-
-impl WhatsNewSheet {
-    /// After an update; closing it remembers this version as seen.
-    pub fn after_update(t: &Theme, screen: Rect, updates: Arc<Updates>, news: &WhatsNew, l10n: L10n) -> Self {
-        let from = news.from.as_ref().map(|v| l10n.fmt("whats-new-from", &[("version", v.to_string().into())]));
-        let title = l10n.fmt("whats-new-updated-title", &[("version", news.version.to_string().into())]);
-        Self::new(t, screen, title, from, &news.text(), Some(updates), l10n)
-    }
-
-    /// The built-in notes of one version (Settings: this version), or a
-    /// line saying there are none.
-    pub fn for_version(t: &Theme, screen: Rect, version: &Version, l10n: L10n) -> Self {
-        let notes = whats_new::notes_for(version).unwrap_or_default();
-        let title = l10n.fmt("whats-new-title", &[("version", version.to_string().into())]);
-        Self::new(t, screen, title, None, notes, None, l10n)
-    }
-
-    /// The notes of a version that can be installed (Settings: *All changes*).
-    pub fn for_offer(t: &Theme, screen: Rect, offer: &Offer, l10n: L10n) -> Self {
-        let title = l10n.fmt("whats-new-title", &[("version", offer.version.to_string().into())]);
-        Self::new(t, screen, title, None, &offer.notes, None, l10n)
-    }
-
-    fn new(
-        t: &Theme,
-        screen: Rect,
-        title: String,
-        from: Option<String>,
-        notes: &str,
-        updates: Option<Arc<Updates>>,
-        l10n: L10n,
-    ) -> Self {
-        let mut this = Self {
-            sheet: sheet(title, t.mm(100.0), screen, t),
-            screen,
-            from,
-            from_rect: Rect::default(),
-            notes: release_notes::paged(notes, Rect::default(), t, l10n),
-            ok: Button::new(l10n.t("common-ok"), ButtonKind::Primary),
-            updates,
-        };
-        this.place(t);
-        this
-    }
-
-    /// OK along the bottom, "From" at the top, the notes between.
-    fn place(&mut self, t: &Theme) {
-        let c = self.sheet.content(t);
-        self.ok.place(Rect::new(c.x, c.bottom() - t.margin - t.button_h, c.w, t.button_h), t);
-        self.from_rect = Rect { h: if self.from.is_some() { t.mm(7.0) } else { 0 }, ..c };
-        let top = self.from_rect.bottom() + if self.from.is_some() { t.mm(3.0) } else { 0 };
-        let bottom = self.ok.rect().y - t.mm(4.0);
-        self.notes.place(Rect::new(c.x, top, c.w, (bottom - top).max(1)), t);
-    }
-
-    /// Lays the notes out; notes that need pages get the tallest bottom
-    /// sheet, one page a sheet just tall enough.
-    fn lay_out(&mut self, text: &mut crate::gfx::TextRenderer, t: &Theme) {
-        if self.notes.laid_out() {
-            return;
-        }
-        self.notes.lay_out(text);
-        if let Some(height) = fitted_height(&self.sheet, &self.notes, self.screen) {
-            self.sheet = sheet(self.sheet.title.clone(), height, self.screen, t);
-            self.place(t);
-            self.notes.lay_out(text);
-        }
-    }
-
-    pub fn draw(&mut self, cx: &mut DrawCx) {
-        let t = cx.theme;
-        self.lay_out(cx.text, t);
-        self.sheet.draw(cx);
-        if let Some(from) = &self.from {
-            cx.paragraph(from, t.small.gray(INK2), self.from_rect, HAlign::Left);
-        }
-        self.notes.draw(cx);
-        self.ok.draw(cx);
-    }
-
-    pub fn on_key(&mut self, key: crate::platform::KeyAction) -> bool {
-        self.notes.on_key(key)
-    }
-
-    #[cfg(test)]
-    pub fn page(&self) -> usize {
-        self.notes.pager.page
-    }
-
-    /// True when OK was tapped (or the sheet closed). Swipes turn the pages.
-    pub fn on_gesture(&mut self, g: &Gesture) -> bool {
-        if self.sheet.on_gesture(g) || self.ok.on_gesture(g) {
-            if let Some(updates) = &self.updates {
-                updates.saw_whats_new();
-            }
-            return true;
-        }
-        self.notes.on_gesture(g);
-        false
     }
 }
 
@@ -906,33 +698,50 @@ pub(super) fn fit_samples(
         }
         samples.push(sheet);
     }
-    let several = |n: usize| WhatsNew {
-        version: "10.12.3".parse().unwrap(),
-        from: Some("10.11.0".parse().unwrap()),
-        notes: vec![("10.12.3".parse().unwrap(), "Faster page turns.\n\n- Dictionary fixes.\n"); n],
-    };
+    let back = GoBackSheet::new(&"10.12.3".parse().unwrap(), &"10.11.0".parse().unwrap(), l10n);
+    samples.extend(back.0.fit_parts("GoBackSheet", t, screen, text, l10n));
+    let root = "/nonexistent".into();
     let updates = Arc::new(Updates::new(
-        update::Paths::at("/nonexistent".into(), verso_update::Platform::Kindle),
+        update::Paths::at(root, verso_update::Platform::Kindle),
         update::Source::configured(),
         test_keeper(),
     ));
-    for (name, news) in [("WhatsNewSheet", several(1)), ("WhatsNewSheet pages", several(5))] {
-        let mut w = WhatsNewSheet::after_update(t, screen, updates.clone(), &news, l10n);
-        w.lay_out(text, t);
-        let mut buttons = vec![w.ok.rect()];
-        if w.notes.pager.visible() {
-            buttons.push(w.notes.pager.rect());
-        }
-        let needed = w.notes.one_page_height().unwrap_or(t.body.line_height().ceil() as i32);
-        let from = w.from.clone().unwrap_or_default();
-        samples.push(
-            Parts::new(name, w.sheet.rect(), buttons)
-                .body(w.notes.body(), needed)
-                .body(w.from_rect, text_h(text, &from, t.small, w.from_rect.w)),
-        );
+    let version: Version = "10.12.3".parse().unwrap();
+    for job in [Job::Update(version.clone()), Job::InstallModule("fonts".into()), Job::RemoveModule("fonts".into())] {
+        let panel = progress_panel(&job, &updates, l10n);
+        samples.extend(panel.fit_parts("UpdateScreen", t, screen, text, l10n));
     }
-    let back = GoBackSheet::new(&"10.12.3".parse().unwrap(), &"10.11.0".parse().unwrap(), l10n);
-    samples.extend(back.0.fit_parts("GoBackSheet", t, screen, text, l10n));
+    let mut screen_of = UpdateScreen {
+        status: updates.status(),
+        panel: progress_panel(&Job::Update(version.clone()), &updates, l10n),
+        job: Job::Update(version.clone()),
+        updates,
+        waker: Waker::new(|| {}),
+        l10n,
+        started: true,
+        battery: None,
+        trouble: None,
+        finish: None,
+        refused: true,
+    };
+    samples.extend(screen_of.trouble_panel().unwrap().fit_parts("UpdateScreen refused", t, screen, text, l10n));
+    screen_of.refused = false;
+    let part = || "ru-forms-10.12.3.tar.gz".to_owned();
+    for error in [
+        DownloadError::Check(update::CheckError::WifiOff),
+        DownloadError::Module(verso_update::check::ModuleRefusal::UpdateFirst),
+        DownloadError::LowBattery(19),
+        DownloadError::NotEnoughSpace { needed: 999_900_000, free: 0 },
+        DownloadError::DiskFull,
+        DownloadError::ReleaseChanged(version),
+        DownloadError::Damaged(String::new()),
+        DownloadError::PartDamaged(part()),
+        DownloadError::FilesChanged,
+        DownloadError::Blocked(vec![part(), part()]),
+    ] {
+        screen_of.status.download = Some(DownloadState::Failed(error));
+        samples.extend(screen_of.trouble_panel().unwrap().fit_parts("UpdateScreen trouble", t, screen, text, l10n));
+    }
     samples
 }
 
@@ -1024,60 +833,150 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_refused_install_exit_offers_try_again_and_close() {
-        use crate::geom::Point;
-        use crate::update::Source;
-        use std::time::Instant;
-
+    fn with_panel(test: impl FnOnce(&mut UpdateScreen, &mut EventCx)) {
         let root = tempfile::tempdir().unwrap();
         let updates = Arc::new(Updates::new(
             update::Paths::at(root.path().to_owned(), verso_update::Platform::Kindle),
-            Source::configured(),
+            crate::update::Source::configured(),
             test_keeper(),
         ));
         let t = Theme::for_dpi(300);
-        let screen = Rect::new(0, 0, 1272, 1696);
-        let version: Version = "0.3.0".parse().unwrap();
         let mut cx = EventCx {
             theme: &t,
-            screen,
-            now: Instant::now(),
+            screen: Rect::new(0, 0, 1236, 1648),
+            now: std::time::Instant::now(),
             toast: &mut None,
             forced: &mut vec![],
             needs_redraw: &mut false,
             swipe: &mut None,
             battery: None,
             dark: false,
-            l10n: L10n::default(),
+            l10n: L10n::english(),
         };
-        let mut s = UpdateScreen::new(&t, screen, updates, Waker::new(|| {}), Job::Update(version.clone()), &cx);
-        let tap = |s: &mut UpdateScreen, r: Rect, cx: &mut EventCx| {
-            let p = Point::new(r.x + r.w / 2, r.y + r.h / 2);
-            s.on_gesture(Gesture::Down(p), cx);
-            s.on_gesture(Gesture::Tap(p), cx)
-        };
+        let job = Job::Update("0.7.0".parse().unwrap());
+        let mut panel = UpdateScreen::new(updates, Waker::new(|| {}), job, &cx);
+        panel.started = true;
+        test(&mut panel, &mut cx);
+    }
 
-        // The download finished: the screen asks to exit, once.
-        (s.started, s.status.download) = (true, Some(DownloadState::Ready(version)));
-        s.arm_finish();
-        assert!(matches!(s.run_pending_work(&mut cx), Action::ExitWith(EXIT_INSTALL)));
-        assert!(!s.has_pending_work());
+    /// Draws it, and gives where its answers are, or its Stop.
+    fn drawn(s: &mut UpdateScreen) -> Vec<crate::geom::Point> {
+        use crate::gfx::{Canvas, IconRenderer, TextRenderer};
+        let (mut text, mut icons) = (TextRenderer::new(), IconRenderer::default());
+        let (t, mut canvas) = (Theme::for_dpi(300), Canvas::new(1236, 1648));
+        s.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut vec![]));
+        match &s.trouble {
+            Some(trouble) => trouble.answers().iter().map(|tile| tile.rect().center()).collect(),
+            None => s.panel.stop_rect().into_iter().map(|stop| stop.center()).collect(),
+        }
+    }
 
-        // The exit is refused: nothing re-asks, and the way out is on screen.
-        s.exit_refused();
-        s.arm_finish();
-        assert!(!s.has_pending_work());
-        assert!(s.progress().0.contains("restart"));
+    fn tap(s: &mut UpdateScreen, p: crate::geom::Point, cx: &mut EventCx) -> Action {
+        s.on_gesture(Gesture::Down(p), cx);
+        s.on_gesture(Gesture::Tap(p), cx)
+    }
 
-        // Try again asks for the exit once more.
-        let retry = s.retry.rect();
-        tap(&mut s, retry, &mut cx);
-        assert!(matches!(s.run_pending_work(&mut cx), Action::ExitWith(EXIT_INSTALL)));
+    /// Each step of a download has its line, in a panel that stands still; it
+    /// can be stopped until the files are here, and only a line that changed
+    /// is drawn. A tap beside it does nothing.
+    #[test]
+    fn a_download_says_how_far_it_is_in_one_place() {
+        with_panel(|s, cx| {
+            let mut at = None;
+            s.show();
+            assert_eq!((s.panel.line(), s.panel.done()), ("Getting ready…", None));
+            for (step, line, done, stops) in [
+                (Step::Downloading { done: 0, total: 8_400_000 }, "0 of 8.4 MB. Then it restarts.", Some(0), true),
+                (
+                    Step::Downloading { done: 5_000_000, total: 8_400_000 },
+                    "5 of 8.4 MB. Then it restarts.",
+                    Some(595),
+                    true,
+                ),
+                (Step::Finishing, "Checking the files…", Some(1000), false),
+            ] {
+                s.status.download = Some(DownloadState::Working(step));
+                assert!(s.show() && !s.show(), "{line}");
+                assert_eq!((s.panel.line(), s.panel.done()), (line, done));
+                assert_eq!(drawn(s).len(), usize::from(stops), "{line}");
+                assert_eq!(*at.get_or_insert(s.panel.rect()), s.panel.rect(), "{line}");
+                assert!(matches!(tap(s, crate::geom::Point::new(300, 300), cx), Action::None));
+            }
+            s.status.download = Some(DownloadState::Ready("0.7.0".parse().unwrap()));
+            assert!(s.show() && drawn(s).is_empty());
+            assert_eq!(s.panel.line(), "Verso restarts in a moment.");
+        });
+    }
 
-        // Refused again: Close leaves the screen.
-        s.exit_refused();
-        let close = s.close.rect();
-        assert!(matches!(tap(&mut s, close, &mut cx), Action::Pop));
+    /// Why it stopped, that nothing changed, and Try again only where that
+    /// helps; stopped by the person, the panel just goes.
+    #[test]
+    fn a_stopped_download_says_why() {
+        with_panel(|s, cx| {
+            let current = s.status.current.to_string();
+            let changed = DownloadError::ReleaseChanged("0.7.1".parse().unwrap());
+            for (error, title, why, answers) in [
+                (
+                    DownloadError::Network(crate::net::FetchError::Timeout),
+                    "The download stopped",
+                    "The download was interrupted. Try again to continue it.",
+                    &["Try again", "Close"][..],
+                ),
+                (
+                    DownloadError::Check(update::CheckError::WifiOff),
+                    "Wi-Fi is off",
+                    "Turn on Wi-Fi in Settings → General → Wi-Fi, then try again.",
+                    &["Try again", "Close"],
+                ),
+                (DownloadError::UpToDate, "Already up to date", "Verso is already up to date.", &["Close"]),
+                (
+                    changed,
+                    "A newer version came out",
+                    "Verso 0.7.1 came out in the meantime. Update again to get it.",
+                    &["Update to 0.7.1", "Close"],
+                ),
+            ] {
+                s.status.download = Some(DownloadState::Failed(error));
+                assert!(s.show());
+                let trouble = s.trouble.as_ref().unwrap();
+                assert_eq!(trouble.title(cx.l10n), title);
+                assert_eq!(trouble.text(), format!("{why} Nothing was changed: Verso {current} is still installed."));
+                assert_eq!(trouble.answers().iter().map(|tile| tile.label()).collect::<Vec<_>>(), answers);
+                let close = *drawn(s).last().unwrap();
+                assert!(matches!(tap(s, close, cx), Action::Pop), "{title}");
+            }
+            s.status.download = Some(DownloadState::Failed(DownloadError::Cancelled));
+            s.show();
+            s.arm_finish();
+            assert!(s.trouble.is_none() && matches!(s.run_pending_work(cx), Action::Pop));
+        });
+    }
+
+    #[test]
+    fn a_refused_install_exit_offers_try_again_and_close() {
+        with_panel(|s, cx| {
+            // The download finished: it asks to exit, once.
+            s.status.download = Some(DownloadState::Ready("0.7.0".parse().unwrap()));
+            s.arm_finish();
+            assert!(matches!(s.run_pending_work(cx), Action::ExitWith(EXIT_INSTALL)));
+            assert!(!s.has_pending_work());
+
+            // The exit is refused: nothing re-asks, and the way out is on screen.
+            s.exit_refused();
+            s.arm_finish();
+            assert!(!s.has_pending_work());
+            assert_eq!(s.trouble.as_ref().unwrap().title(cx.l10n), "Couldn't restart");
+
+            // Try again asks for the exit once more.
+            let retry = drawn(s)[0];
+            tap(s, retry, cx);
+            assert!(s.trouble.is_none() && s.panel.line().contains("restarts"));
+            assert!(matches!(s.run_pending_work(cx), Action::ExitWith(EXIT_INSTALL)));
+
+            // Refused again: Close leaves the panel.
+            s.exit_refused();
+            let close = drawn(s)[1];
+            assert!(matches!(tap(s, close, cx), Action::Pop));
+        });
     }
 }

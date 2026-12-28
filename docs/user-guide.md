@@ -127,8 +127,27 @@ opens on **Home**:
 - **No books yet:** Home offers **Send books over Wi-Fi** and **Choose
   folders**, and your catalogues if you have added any. While Verso is still
   looking through your folders, Home says so.
-- **Notices:** the last row tells you when an update is available, or when
-  Verso saved a crash report after an unexpected exit. Tap it for more.
+- **News from Verso:** when Verso has something to tell you, it shows a row in
+  place of the last book. Tap the row for more. If there is more than one piece
+  of news, the next one shows when you're done with the first.
+
+Verso never opens a message over your book or over Home when it starts. If it
+starts in a book, you see the news the next time you're on Home. These are the
+things it tells you:
+
+- **Verso closed by itself:** Verso crashed and saved a report. The panel says
+  where the report is. **Wi-Fi transfer** opens the page to copy it to your
+  computer.
+- **Back to an older version:** the new version didn't start, or you asked to go
+  back. The panel says why. **Details** shows what the new version wrote before
+  it stopped.
+- **Verso is now** a newer version: the row opens **What's new**.
+- **Not tested on this Kindle yet:** nobody has tried Verso on your Kindle model.
+  The panel says what to do if something looks wrong.
+- **An update is ready:** the row opens the page **Updates**.
+
+**OK** in a panel ends that piece of news. A tap beside the panel closes it and
+keeps the row.
 
 In **Settings → Library → Home** you can turn **Recent books** off, to see only
 the current book. Pinning isn't offered then.
@@ -547,6 +566,11 @@ do:
   the rest stays where it was.
 
 Moving keeps your place in each book, and its `.sdr` folder goes along.
+
+If a book can't be moved, Verso stops there and tells you which book it was, how
+many were moved, and what stayed where it was. It does the same when it can't
+mark several books as finished. When it can't delete one of several books, it
+still deletes the others, and then tells you what is left.
 
 ### Catalogs
 
@@ -1783,13 +1807,14 @@ KOReader's files.
   KOReader has saved a newer reading position on a different page, Verso offers
   **Go there** or **Stay here**.
 - **Whole library** (**Settings → Sync → From KOReader**): Verso reads each
-  book's `.sdr` folder and `/mnt/us/koreader/history.lua`. It first shows a
-  preview: how many books will be updated or marked as finished or given up,
-  and how many new highlights, notes and bookmarks it found. Then it imports
-  everything in one pass. It never overwrites a newer position in Verso, and
-  never re-marks a book you unmarked yourself. Highlights are placed in each
-  book the next time you open it, and any bookmark past the end of the book is
-  skipped.
+  book's `.sdr` folder and `/mnt/us/koreader/history.lua`. You can stop it while
+  it looks. Then it says what it found: how many books have a newer place, how
+  many are finished or given up, and how many new highlights, notes and
+  bookmarks there are. **Bring over** copies all of it to Verso, and **Not now**
+  changes nothing. Once Verso has started copying, you can't stop it. It never
+  overwrites a newer position in Verso, and never re-marks a book you unmarked
+  yourself. Highlights are placed in each book the next time you open it, and
+  any bookmark past the end of the book is skipped.
 - **One book:** open it and choose **Reader Menu → Notes**, tap the title
   and then **Import** to preview and import its highlights and bookmarks.
 
@@ -1812,7 +1837,8 @@ leave the book first.
 
 To bring over your place in every such book at once, choose **From Amazon's
 reader** in the first-time setup or in **Settings → Sync**. Verso looks for the
-places, shows how many it found, and changes nothing until you tap **Import**.
+places, shows how many it found, and changes nothing until you tap **Bring
+over** (**Import** in the first-time setup).
 The library then shows each book's progress, and the book opens on that page
 without asking. A place you reached later in Verso stays. A book that Amazon's
 reader left on its last pages (99% or more) is marked finished, unless you
@@ -2095,7 +2121,7 @@ day, and not below 20% battery unless the Kindle is charging.
   is safe. It keeps the previous version in `/mnt/us/verso/update/previous/`
   and starts the new one on a 2-minute trial. If the new version crashes,
   hangs, or fails to start twice in a row across a power loss, the launcher
-  **rolls back automatically** and tells you why.
+  **rolls back automatically**. A row on Home then tells you why.
 - **If switching fails:** if the launcher can't finish switching versions at
   all (for example, because storage is full), Verso doesn't start. Instead,
   plain text on the screen says *Verso couldn't finish switching versions* for
@@ -2103,13 +2129,17 @@ day, and not below 20% battery unless the Kindle is charging.
   Kindle and try again, or install Verso again from its zip or KPM package.
 - **When an update is ready**, the top of **Settings → General → Updates** says
   what is new. **Update** installs it, **All changes** shows its release notes,
-  and **Skip this one** stops the notice about this version. From Home's notice,
-  the same button is **Skip this version**.
-- **Release notes:** an update offer shows the release notes, split into pages
-  when they're long (swipe, or use ‹ and ›). The first time Verso opens after
-  an update, **What’s new** shows the notes for up to five versions since the
-  one you had. **Settings → General → Updates → What’s new** shows the
-  current version's notes again.
+  and **Skip this one** stops the news about this version. If you leave the page
+  without choosing, the row on Home goes away until Verso next checks for
+  updates.
+- **While it downloads**, a panel on the same page shows how much has arrived.
+  **Stop** ends the download. When everything is here, Verso checks the files
+  and restarts by itself. If the download fails, the panel says why, and that
+  nothing was changed. **Try again** is there when trying again can help.
+- **Release notes:** after an update, a row on Home opens **What’s new**, with
+  the notes for up to five versions since the one you had, the newest first.
+  Long notes have pages: swipe, or use ‹ and ›. **Settings → General →
+  Updates → What’s new** shows the current version's notes again.
 - **Go back:** **Settings → General → Updates → Go back to** the version before
   undoes the last update. After you install or remove a download, Go back is hidden until the
   next update.
@@ -2128,7 +2158,7 @@ If your Kindle never goes online, you can update it from a file. This works from
 3. If you installed any downloads from the list below, such as fonts or Russian word forms, copy their files from the same release beside the zip. They are named like `fonts-serif-<version>.tar.gz` (`kobo-fonts-serif-<version>.tar.gz` on a Kobo). A download you installed keeps the old version of its files until you do this, so the update waits for the file of any installed download that the new release changes. A file for a download you haven't installed is installed along with the update.
 4. Eject the Kindle and start Verso.
 
-Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. Skipping works as it does for an online update. **Later** hides the offer until you start Verso again or copy a different file.
+Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. Skipping works as it does for an online update. If you leave the page without choosing, the offer is hidden on Home until you start Verso again or copy a different file.
 
 Once the new version has started, Verso deletes the files the next time it starts, you open **Settings → General → Updates** or you install another update from a file. If the update is rolled back, it keeps them. Only the files the update used are deleted: other copies, such as an older zip or a second copy in another folder, stay until you delete them.
 

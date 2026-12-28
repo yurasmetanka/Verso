@@ -17,7 +17,6 @@ action-ok = D’acord
 action-reset-default = Restableix els valors per defecte
 action-save = Desa
 common-cancel = Cancel·la
-common-cancelling = S’està cancel·lant…
 common-close = Tanca
 common-details = Detalls
 common-ok = D’acord
@@ -532,7 +531,6 @@ dict-folders-list-heading = Diccionaris:
 dict-folders-config-error = No s’ha pogut llegir la configuració de les carpetes de diccionaris. Només se cerca a la carpeta de Verso. Si afegeixes una carpeta, substituiràs la configuració anterior. { $error }
 dict-folders-note = Verso cerca en aquestes carpetes i les seves subcarpetes. Treure una carpeta de la llista no suprimeix cap fitxer. Toca una carpeta per veure’n els detalls.
 dict-folder-removed = S’ha tret { $name }
-ko-import-title = Importació des de KOReader
 ko-import-action = Importa
 ko-import-read-failed = No s’han pogut llegir les dades de KOReader.
 ko-import-failed = No s’ha pogut importar des de KOReader.
@@ -666,23 +664,15 @@ update-meta-file-two-lines =
 update-file-parts = També s’instal·larà: { $names }
 update-file-blocked = Primer copia { $files } a la mateixa carpeta que el ZIP o elimina la baixada a Baixades.
 update-whats-new = Novetats
-update-title = Actualització
 downloads-title = Baixades
 update-installing-module = S’està instal·lant { $name }
 update-removing-module = S’està suprimint { $name }
-update-waiting-check = S’està esperant que acabi la comprovació d’actualitzacions…
 update-refused-title = No s’ha pogut reiniciar
 update-refused-body = Verso no s’ha pogut tancar perquè no ha pogut desar l’estat de lectura. L’actualització ja s’ha baixat i s’instal·larà quan ho tornis a provar.
 update-preparing = S’està preparant…
-update-downloading-progress = S’està baixant… { $done } de { $total }
-update-checking-files = S’estan comprovant els fitxers baixats…
-update-updating = S’està actualitzant…
-update-restarting = S’està reiniciant…
 update-restarts-soon = Verso es reiniciarà d’aquí a un moment.
 update-to-version = Actualitza a la versió { $version }
 update-note-unchanged = No s’ha canviat res: Verso { $version } continua instal·lat.
-update-note-kept = Es conserven els llibres, la configuració i les posicions de lectura.
-update-note-restarts = Verso es reinicia automàticament quan acaba la baixada. Es conserven els llibres, la configuració i les posicions de lectura.
 go-back-title = Vols tornar a Verso { $version }?
 go-back-confirm = Torna a la versió anterior
 go-back-message = Verso es reiniciarà amb la versió { $previous } i no tornarà a oferir la { $current }. Es conserven els llibres, la configuració i les posicions de lectura.
@@ -702,11 +692,7 @@ rollback-module-failed = Verso no s’ha iniciat després del canvi a les baixad
 rollback-title-previous = S’ha tornat a la versió anterior
 rollback-title-version = S’ha tornat a Verso { $version }
 rollback-summary-requested = Verso ha tornat a { $version }, tal com has demanat.
-rollback-summary-failed = No s’ha pogut iniciar { $from } i Verso ha tornat a { $to }.
 rollback-wont-offer-again = No es tornarà a oferir { $version }.
-whats-new-from = A partir de Verso { $version }
-whats-new-updated-title = S’ha actualitzat a Verso { $version }
-whats-new-title = Novetats de Verso { $version }
 
 ## Settings: Top-Level, Pages & Shared
 
@@ -2103,19 +2089,12 @@ book-status-rereading = relectura al { $percent } %
 home-card-library = Biblioteca
 home-card-stats-short = Estadístiques
 home-choose-folders = Tria les carpetes
-home-crash-details = Detalls
-home-crash-notice = Verso s’ha tancat inesperadament. S’ha desat un informe.
-home-crash-saved-to = S’ha desat un informe de problemes a:
-home-crash-title = Verso s’ha tancat inesperadament
 home-folder-missing = Verso no troba la carpeta de la biblioteca. Pot ser que s’hagi mogut, suprimit o que se n’hagi canviat el nom.
 home-open-library-prompt = Obre un llibre des de la biblioteca per començar a llegir
 home-send-books = Envia llibres per Wi-Fi
 home-start-reading = Comença a llegir
 home-stats-goal-min-short = { $done }/{ $goal }
 home-title = Inici
-home-update-action = Actualitza
-home-update-available = Verso { $version } disponible
-home-update-from-file = Verso { $version } des d’un fitxer
 library-action-delete = Esborra
 library-action-details = Detalls
 library-action-move = Mou
@@ -2139,10 +2118,7 @@ library-deleted-book-keep-sidecar = S’ha suprimit «{ $name }», però no se n
 library-deleted-items = S’ha suprimit: { $items }
 library-deleted-items-sidecars = S’ha suprimit: { $items } (s’han conservat les dades de KOReader de { $books })
 library-deleted-name = S’ha suprimit «{ $name }»
-library-deleted-partial-header = S’han suprimit { $deleted } de { $total }:
-library-deleted-sidecars-stayed = S’han suprimit els llibres, però se n’han conservat les dades de KOReader:
 library-deleting = S’està suprimint…
-library-deletion-incomplete-title = Supressió incompleta
 library-empty-folder = Aquesta carpeta és buida
 library-empty-genres = No hi ha gèneres. Es prenen de les etiquetes dels llibres: temes d’EPUB i etiquetes de calibre i Markdown.
 library-empty-group = Aquest grup és buit
@@ -2153,7 +2129,6 @@ library-folder-renamed = S’ha canviat el nom de la carpeta
 library-loading-states = S’estan carregant els estats de lectura…
 library-marked-finished = Marcat com a acabat
 library-marked-group-finished = Marcats com a acabats: { $books } de «{ $name }»
-library-marked-group-partial = No s’ha pogut desar l’estat del llibre: { $error }. S’ha marcat: { $books }.
 library-marked-group-unfinished = Marcats com a no acabats: { $books } de «{ $name }»
 library-marked-unfinished = Marcat com a no acabat
 library-marking-progress = S’està marcant «{ $name }»…
@@ -2167,13 +2142,6 @@ library-move-cancelled =
         [0] S’han mogut { $moved } de { $total } · la resta s’ha deixat on era
        *[other] S’han mogut { $moved } de { $total } · se n’han omès { $skipped } · la resta s’ha deixat on era
     }
-library-move-failed-header =
-    { $skipped ->
-        [0] S’han mogut { $moved } de { $total } abans d’aturar-se.
-       *[other] S’han mogut { $moved } de { $total } (se n’han omès { $skipped }) abans d’aturar-se.
-    }
-library-move-incomplete-title = No s’ha pogut acabar de moure
-library-move-partial-toast = S’han mogut { $moved } de { $total } abans d’aturar-se
 library-moved-items =
     { $skipped ->
         [0] S’ha mogut: { $items }

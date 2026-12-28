@@ -22,13 +22,6 @@ pub struct CrashNotice {
     pub filename: String,
 }
 
-impl CrashNotice {
-    /// Where the user finds the report over USB ([`shown_path`]).
-    pub fn display_path(&self) -> String {
-        shown_path(&self.filename)
-    }
-}
-
 /// The report `filename` as the user finds it over USB, from the root of
 /// the device's storage: `verso/reports/…` on the Kindle,
 /// `.adds/verso/reports/…` on the Kobo.

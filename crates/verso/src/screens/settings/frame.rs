@@ -365,8 +365,11 @@ impl SettingsFrame {
             Some(Reveal::Row(id)) => self.list.reveal(|row| row.id == Some(id)),
             None => {}
         }
-        (self.header.page, self.header.pages) = match &self.view {
-            View::Page(page) if page.fill().is_some() => page.parts(),
+        (self.header.page, self.header.pages) = match &mut self.view {
+            View::Page(page) if page.fill().is_some() => {
+                page.lay_out_fill(text);
+                page.parts()
+            }
             // The part of the list left over the keys is not for turning.
             View::Page(_) if self.typed => (0, 1),
             _ => (self.list.page, self.list.pages()),
@@ -1185,6 +1188,8 @@ impl Screen for SettingsFrame {
         }
     }
 
+    // Not `on_leave`: quitting answers nothing, so an update that is ready is
+    // still told at the next start.
     fn on_quit(&mut self) -> anyhow::Result<()> {
         self.all_pages().try_for_each(|page| page.flush(None))
     }

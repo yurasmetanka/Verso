@@ -295,10 +295,13 @@ pub struct BatchDeletion {
     pub deleted: usize,
     pub removed_books: Vec<String>,
     pub changes: Vec<super::PathChange>,
-    pub errors: Vec<String>,
+    /// What couldn't be deleted, or not all of it, and why.
+    pub errors: Vec<(PathBuf, String)>,
     /// Deleted books whose KOReader sidecar stayed behind. Like a single book
     /// delete, these count as deleted: the book itself is gone.
     pub sidecar_errors: Vec<String>,
+    /// Books gone from folders that couldn't be deleted whole.
+    pub partly: usize,
 }
 /// Continue after failures and return one index batch, including books already
 /// removed by a partially failed folder deletion. Parents are checked only after
@@ -309,7 +312,7 @@ pub fn delete_selection(items: &[DeleteItem], index: &LibraryIndex, store: &Stor
     for item in items {
         let path = item.path();
         if in_store_books(path) {
-            result.errors.push(format!("{}: Store books are read-only", path.display()));
+            result.errors.push((path.to_owned(), "Store books are read-only".into()));
             continue;
         }
         if let Some(parent) = path.parent() {
@@ -334,6 +337,7 @@ pub fn delete_selection(items: &[DeleteItem], index: &LibraryIndex, store: &Stor
                 if deletion.error.is_none() {
                     result.changes.push(super::PathChange::Remove(path.clone()));
                 } else {
+                    result.partly += deletion.books.len();
                     result.changes.extend(deletion.books.into_iter().map(|(_, p)| super::PathChange::Remove(p)));
                     result.changes.extend(
                         index
@@ -351,7 +355,8 @@ pub fn delete_selection(items: &[DeleteItem], index: &LibraryIndex, store: &Stor
             }
         };
         if let Some(error) = error {
-            result.errors.push(format!("{}: {error:#}", path.display()));
+            log::warn!("deleting {}: {error:#}", path.display());
+            result.errors.push((path.to_owned(), format!("{error:#}")));
         } else {
             result.deleted += 1;
         }
@@ -556,18 +561,29 @@ fn move_book_with(
             Ok(outcome)
         }
         // Keep the book with the files that did move rather than split them twice.
-        Err(DataError::Stranded(error)) => bail!("{error:#}. The book is at {}", target.display()),
+        Err(DataError::Stranded(error)) => Err(MovedAlone { at: target.clone(), why: format!("{error:#}") }.into()),
         Err(DataError::Restored(error)) => {
             if let Err(rollback) = rename(target, path) {
-                bail!(
-                    "Couldn't move KOReader data: {error:#}; couldn't restore book: {rollback}. Book is at {}",
-                    target.display()
-                );
+                let why = format!("Couldn't move KOReader data: {error:#}; couldn't restore book: {rollback}");
+                return Err(MovedAlone { at: target.clone(), why }.into());
             }
             bail!("Couldn't move KOReader data; book restored: {error:#}");
         }
     }
 }
+/// The book itself did move, but not all of its KOReader data, and it couldn't
+/// go back.
+#[derive(Debug)]
+pub struct MovedAlone {
+    pub at: PathBuf,
+    why: String,
+}
+impl std::fmt::Display for MovedAlone {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{}. The book is at {}", self.why, self.at.display())
+    }
+}
+impl std::error::Error for MovedAlone {}
 enum DataError {
     /// Nothing of the KOReader data moved.
     Restored(anyhow::Error),
@@ -877,7 +893,7 @@ mod tests {
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755))?;
         assert_eq!(result.deleted, 3, "a book whose sidecar stayed behind is still deleted");
         assert_eq!(result.errors.len(), 1);
-        assert!(result.errors[0].contains("blocked.epub"));
+        assert!(result.errors[0].0.ends_with("blocked.epub"));
         assert_eq!(result.sidecar_errors.len(), 1);
         assert!(result.sidecar_errors[0].contains("kept.epub"));
         assert!(!root.join("kept.epub").exists());
@@ -976,10 +992,12 @@ mod tests {
         store.save_book("gone", &state)?;
         store.save_book("stays", &state)?;
         let deletion = delete_folder(&folder, &index, &store);
+        let several = delete_selection(&[DeleteItem::Folder(folder.clone())], &index, &store);
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755))?;
         // Permissions don't stop root, so there is no partial delete to check.
         if deletion.error.is_some() {
             assert_eq!(deletion.books, [("gone".to_owned(), folder.join("gone.epub"))]);
+            assert_eq!((several.deleted, several.partly, several.errors.len()), (0, 1, 1));
             assert_eq!(store.book("gone").progress, 0);
             assert_eq!(store.book("stays").progress, 1200, "a book left in place keeps its progress");
         }
@@ -1136,6 +1154,7 @@ mod tests {
         })
         .unwrap_err();
         assert!(error.to_string().contains("The book is at"), "{error:#}");
+        assert_eq!(error.downcast_ref::<MovedAlone>().unwrap().at, dest.join("Book.epub"));
         assert!(dest.join("Book.epub").is_file() && dest.join("Book.sdr/metadata.epub.lua").is_file());
 
         // An unreadable sidecar stops the move before anything changes.

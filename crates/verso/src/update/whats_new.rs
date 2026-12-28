@@ -11,33 +11,16 @@ const BUILT_IN: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/release_no
 /// "What's new" was seen (or skipped quietly).
 pub const SEEN_PATH: &str = "verso/update/seen-version";
 
-/// At most this many versions' notes on the sheet, newest first.
+/// At most this many versions' notes on the page, newest first.
 const MAX_VERSIONS: usize = 5;
 
-/// What the sheet shows after an update.
+/// What the page shows after an update.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WhatsNew {
     /// This version.
     pub version: Version,
-    /// The version before the update, where known: "From Verso Y".
-    pub from: Option<Version>,
-    /// The notes of each version since `from`, newest first.
+    /// The notes of each version since the last one, newest first.
     pub notes: Vec<(Version, &'static str)>,
-}
-
-impl WhatsNew {
-    /// The notes as one text: each version under a "Verso X" heading when
-    /// there are several.
-    pub fn text(&self) -> String {
-        match self.notes.as_slice() {
-            [(_, notes)] => (*notes).to_owned(),
-            several => several
-                .iter()
-                .map(|(version, notes)| format!("## Verso {version}\n{}", notes.trim()))
-                .collect::<Vec<_>>()
-                .join("\n\n"),
-        }
-    }
 }
 
 /// What to do at start.
@@ -112,14 +95,6 @@ mod tests {
             let seen = seen.map(v);
             assert_eq!(shown(due(&v(this), seen.as_ref(), dev, &notes)), expected, "{this} after {seen:?}, dev {dev}");
         }
-    }
-
-    #[test]
-    fn notes_of_several_versions_get_headings() {
-        let one = WhatsNew { version: v("0.2.0"), from: None, notes: vec![(v("0.2.0"), "Two.\n")] };
-        assert_eq!(one.text(), "Two.\n");
-        let two = WhatsNew { notes: vec![(v("0.2.0"), "Two.\n"), (v("0.1.0"), "- One.\n")], ..one };
-        assert_eq!(two.text(), "## Verso 0.2.0\nTwo.\n\n## Verso 0.1.0\n- One.");
     }
 
     #[test]

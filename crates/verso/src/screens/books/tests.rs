@@ -19,6 +19,7 @@ mod home;
 mod lifecycle;
 mod moving;
 mod navigating;
+mod news;
 mod places;
 mod searching;
 mod selecting;
@@ -95,6 +96,13 @@ impl Books {
     pub(super) fn name_field(&self) -> Option<&NameField> {
         match &self.overlay {
             Some(Overlay::Name(it)) => Some(it),
+            _ => None,
+        }
+    }
+    /// What the panel of something that stopped halfway says.
+    pub(super) fn stopped(&self) -> Option<(String, &str)> {
+        match &self.overlay {
+            Some(Overlay::Stopped(panel)) => Some((panel.title(L10n::english()), panel.text())),
             _ => None,
         }
     }

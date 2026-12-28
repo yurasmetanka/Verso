@@ -1,23 +1,29 @@
 //! Settings → Sync → *From KOReader* (progress and highlights) and, on a
 //! Kindle, *Import from Amazon's reader* (places): the
-//! sheet that reads that data for the whole library, shows what it
-//! found and imports it after the user confirms. The work runs on a
-//! [`Job`] thread; nothing is written before *Import*. [`Flow`] is that
-//! work without the sheet, which setup's From KOReader and From
-//! Amazon's reader pages also show.
+//! panel that reads that data for the whole library, shows what it found and
+//! brings it over after the user confirms. The work runs on a [`Job`] thread;
+//! nothing is written before *Bring over*, and once it writes it can't be
+//! stopped. [`Flow`] is that work without the panel, which setup's From
+//! KOReader and From Amazon's reader pages also show.
 use std::borrow::Cow;
 
 use crate::geom::Rect;
-use crate::gfx::HAlign;
+use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
 use crate::koreader::bulk::{Event, ImportPhase, Imported, Job, Origin, Preview, Scan, UNREADABLE_SHOWN};
 use crate::platform::Waker;
+use crate::screens::progress::ProgressPanel;
+use crate::screens::question::{Question, Title, WIDTHS_MM};
 use crate::store::Store;
 use crate::sync::service::Job as SyncJob;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK2, Theme};
+use crate::ui::theme::INK2;
+#[cfg(test)]
+use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind, Sheet};
+
+/// More books than anyone has: the longest the panel's line gets.
+const MANY: usize = 88_888;
 
 enum FlowError {
     Read,
@@ -37,8 +43,8 @@ enum Stage {
     Failed(FlowError),
 }
 
-/// The scan, the preview and the import, without the sheet: Settings'
-/// sheet and setup's From KOReader page each drive one.
+/// The scan, the preview and the import, without the panel: Settings'
+/// panel and setup's From KOReader page each drive one.
 pub(crate) struct Flow {
     origin: Origin,
     store: Store,
@@ -65,11 +71,6 @@ impl Flow {
 
     pub(crate) fn importing(&self) -> bool {
         matches!(self.stage, Stage::Importing(..))
-    }
-
-    /// Finished: a preview, the import's result or an error.
-    fn settled(&self) -> bool {
-        matches!(self.stage, Stage::Preview(_) | Stage::Done(_) | Stage::Failed(_))
     }
 
     /// Imports what the preview shows.
@@ -228,149 +229,198 @@ impl Drop for Flow {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Act {
-    /// Cancel the scan, or leave the preview without importing.
-    Cancel,
-    Import,
-    Close,
-}
-
 /// What Settings does after a touch or a job event.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// Close the sheet.
+    /// Close the panel.
     Close,
     /// Close it and say how many books were imported.
     Imported(String),
 }
 
-pub struct ImportSheet {
-    sheet: Sheet,
-    flow: Flow,
-    l10n: L10n,
-    /// The text area above the buttons.
-    body: Rect,
-    buttons: Vec<(Button, Act)>,
+/// What shows for the flow's stage: how far it is, or what it found or what
+/// went wrong, with its answers.
+enum Panel {
+    Works(ProgressPanel),
+    Says(Question<()>),
 }
 
-impl ImportSheet {
-    /// Opens the sheet and starts the scan. `open` is the book open in the
+pub(crate) struct ImportPanel {
+    flow: Flow,
+    panel: Panel,
+    l10n: L10n,
+}
+
+impl ImportPanel {
+    /// Opens the panel and starts looking. `open` is the book open in the
     /// reader under Settings: it's left out.
-    pub fn open(
-        origin: Origin,
-        t: &Theme,
-        screen: Rect,
-        store: Store,
-        waker: Waker,
-        open: Option<String>,
-        l10n: L10n,
-    ) -> Self {
-        // Below the top bar, or the full height under it where a sliver of
-        // the page would be left above it.
-        let full = screen.h - t.top_bar;
-        let height = if full - t.mm(80.0) < t.mm(19.0) { full } else { t.mm(80.0) };
-        let title = match origin {
-            Origin::Koreader => l10n.t("ko-import-title"),
-            Origin::Amazon => l10n.t("am-import-title"),
-        };
-        let sheet = Sheet::open(title, height, screen, t);
-        let mut this = Self {
-            sheet,
-            flow: Flow::scan(origin, store, waker, open),
-            l10n,
-            body: Rect::default(),
-            buttons: Vec::new(),
-        };
-        this.place(t);
-        this
+    pub fn open(origin: Origin, store: Store, waker: Waker, open: Option<String>, l10n: L10n) -> Self {
+        Self::of(Flow::scan(origin, store, waker, open), l10n)
     }
 
-    /// Lays out the buttons for the stage, and the text above them.
-    fn place(&mut self, t: &Theme) {
-        let l10n = self.l10n;
-        let acts: Vec<(Cow<'static, str>, ButtonKind, Act)> = if self.flow.importable() {
-            vec![
-                (l10n.t("common-cancel"), ButtonKind::Secondary, Act::Cancel),
-                (l10n.t("ko-import-action"), ButtonKind::Primary, Act::Import),
-            ]
-        } else if self.flow.importing() {
-            Vec::new()
-        } else if self.flow.settled() {
-            vec![(l10n.t("common-ok"), ButtonKind::Primary, Act::Close)]
-        } else {
-            vec![(l10n.t("common-cancel"), ButtonKind::Secondary, Act::Cancel)]
-        };
-        let c = self.sheet.content(t);
-        let y = c.bottom() - t.margin - t.button_h;
-        let gap = t.mm(3.0);
-        let n = acts.len().max(1) as i32;
-        let w = (c.w - gap * (n - 1)) / n;
-        self.buttons = acts
-            .into_iter()
-            .enumerate()
-            .map(|(i, (label, kind, act))| {
-                let mut b = Button::new(label, kind);
-                b.place(Rect::new(c.x + i as i32 * (w + gap), y, w, t.button_h), t);
-                (b, act)
-            })
-            .collect();
-        self.body = Rect { h: (y - c.y - t.mm(3.0)).max(0), ..c };
+    fn of(flow: Flow, l10n: L10n) -> Self {
+        let panel = panel_for(&flow, l10n);
+        Self { flow, panel, l10n }
     }
 
-    pub fn draw(&self, cx: &mut DrawCx) {
-        self.sheet.draw(cx);
-        let (text, note) = self.flow.text(cx.l10n);
-        draw_text(cx, &text, &note, self.body);
-        for (b, _) in &self.buttons {
-            b.draw(cx);
+    /// The flow moved: the same panel says how much further it is, or the
+    /// next one comes. Whether that shows.
+    fn follow(&mut self) -> bool {
+        let far = how_far(&self.flow.stage, self.l10n);
+        if let (Panel::Works(panel), Some((line, done))) = (&mut self.panel, far)
+            && panel.stops() == self.flow.scanning()
+        {
+            return panel.set(line, done);
+        }
+        self.panel = panel_for(&self.flow, self.l10n);
+        true
+    }
+
+    pub fn draw(&mut self, cx: &mut DrawCx) {
+        match &mut self.panel {
+            Panel::Works(panel) => panel.draw(cx),
+            Panel::Says(question) => question.draw(cx),
         }
     }
 
-    /// Touches go here first while the sheet is open. Nothing closes it
-    /// while the import writes.
-    pub fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<Outcome> {
-        if self.flow.importing() {
-            return None;
-        }
-        let act = if self.sheet.on_gesture(g) {
-            Some(Act::Cancel)
-        } else {
-            self.buttons.iter_mut().find_map(|(b, act)| b.on_gesture(g).then_some(*act))
-        };
-        match act? {
-            Act::Cancel | Act::Close => {
-                self.flow.cancel();
-                Some(Outcome::Close)
-            }
-            Act::Import => {
-                self.flow.import();
-                self.place(t);
-                None
-            }
+    fn pressed(&self) -> Option<usize> {
+        match &self.panel {
+            Panel::Works(panel) => panel.is_pressed().then_some(0),
+            Panel::Says(question) => question.pressed(),
         }
     }
 
-    /// Takes the job's events. Some when the sheet should close; redraws
-    /// when the stage or the progress changed (returns true in `changed`).
-    pub fn on_background(&mut self, t: &Theme, changed: &mut bool) -> Option<Outcome> {
+    /// Touches go here first while the panel is open: whether it changed, and
+    /// what follows. Nothing closes it while the import writes.
+    pub fn on_gesture(&mut self, g: &Gesture) -> (bool, Option<Outcome>) {
+        let was = self.pressed();
+        let closes = match &mut self.panel {
+            Panel::Works(panel) => panel.on_gesture(g),
+            Panel::Says(question) => match question.on_gesture(g) {
+                Some(reply) if reply.accepts() && self.flow.importable() => {
+                    self.flow.import();
+                    return (self.follow(), None);
+                }
+                reply => reply.is_some(),
+            },
+        };
+        if closes {
+            self.flow.cancel();
+        }
+        (self.pressed() != was, closes.then_some(Outcome::Close))
+    }
+
+    /// Takes the job's events: whether the panel changed, and what follows.
+    pub fn on_background(&mut self) -> (bool, Option<Outcome>) {
         let (moved, imported) = self.flow.on_background(self.l10n);
-        *changed |= moved;
-        if moved {
-            self.place(t);
-        }
-        imported.map(Outcome::Imported)
+        (moved && self.follow(), imported.map(Outcome::Imported))
     }
 
+    /// Where the answer or the Stop with this label is.
     #[cfg(test)]
     pub fn button(&self, label: &str) -> Option<Rect> {
-        self.buttons.iter().find(|(b, _)| b.label == label).map(|(b, _)| b.rect())
+        match &self.panel {
+            Panel::Works(panel) => panel.stop_rect().filter(|_| label == "Stop"),
+            Panel::Says(question) => {
+                question.answers().iter().find(|tile| tile.label() == label).map(|tile| tile.rect())
+            }
+        }
     }
 
     /// The scan or the import is running (scripted screenshots wait).
     pub fn busy(&self) -> bool {
         self.flow.busy()
     }
+}
+
+/// How far a stage that takes a while is: the line, and how much is done, of
+/// a thousand, once the total is known.
+fn how_far(stage: &Stage, l10n: L10n) -> Option<(String, Option<u16>)> {
+    let (key, done, total) = match *stage {
+        Stage::Scanning(_, 0) => return Some((l10n.t("import-looking").into_owned(), None)),
+        Stage::Scanning(done, total) => ("import-looked", done, total),
+        Stage::Importing(ImportPhase::Progress, done, total) => ("import-books-done", done, total),
+        Stage::Importing(ImportPhase::Highlights, done, total) => ("import-highlights-done", done, total),
+        Stage::Preview(_) | Stage::Done(_) | Stage::Failed(_) => return None,
+    };
+    let part = (total > 0).then(|| (done.min(total) * 1000 / total) as u16);
+    Some((l10n.fmt(key, &[("done", done.into()), ("total", total.into())]), part))
+}
+
+fn panel_for(flow: &Flow, l10n: L10n) -> Panel {
+    let amazon = flow.origin == Origin::Amazon;
+    let title = Title::plain(l10n.t(if amazon { "sync-from-amazon" } else { "sync-from-koreader" }));
+    if let Some((line, done)) = how_far(&flow.stage, l10n) {
+        let longest = |stage| how_far(&stage, l10n).map(|(line, _)| line);
+        let mut panel = if flow.scanning() {
+            let lines = [Stage::Scanning(0, 0), Stage::Scanning(MANY, MANY)];
+            ProgressPanel::new(title, "", lines.into_iter().filter_map(longest).collect()).stoppable(l10n)
+        } else {
+            let phases = [ImportPhase::Progress, ImportPhase::Highlights];
+            let lines = phases.map(|phase| Stage::Importing(phase, MANY, MANY));
+            ProgressPanel::new(title, "", lines.into_iter().filter_map(longest).collect())
+        };
+        panel.set(line, done);
+        return Panel::Works(panel.sized(&WIDTHS_MM[2..]));
+    }
+    let (text, note) = match &flow.stage {
+        Stage::Preview(scan) => found_text(flow.origin, &scan.preview, l10n),
+        _ => flow.text(l10n),
+    };
+    let answers: &[(Icon, &str)] = if flow.importable() {
+        &[(Icon::Check, "import-bring-over"), (Icon::Close, "import-not-now")]
+    } else {
+        &[(Icon::Check, "common-ok")]
+    };
+    let answers = answers.iter().map(|&(icon, key)| (icon, l10n.t(key).into_owned())).collect();
+    Panel::Says(Question::new((), title, text, answers).sized(&WIDTHS_MM[2..], 0.0).with_soft(note))
+}
+
+/// What was found, for the panel: what would come over, line by line, and the
+/// note under it. Books Verso is further in stay as they are, and aren't named.
+fn found_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static, str>) {
+    if !p.importable() && p.found() + p.open_skipped + p.unreadable == 0 {
+        return preview_text(origin, p, l10n);
+    }
+    let mut lines: Vec<String> = [
+        (p.not_started + p.newer_in_koreader, "import-newer-places"),
+        (p.finished, "import-finished"),
+        (p.did_not_finish, "import-given-up"),
+    ]
+    .into_iter()
+    .filter(|&(count, _)| count > 0)
+    .map(|(count, key)| l10n.count(key, count))
+    .collect();
+    if p.highlight_books > 0 {
+        lines.push(highlight_kinds(p, l10n));
+    }
+    if !p.importable() && p.found() > 0 {
+        lines = vec![l10n.t("ko-import-note-up-to-date").into_owned()];
+    }
+    if p.open_skipped > 0 {
+        lines.push(l10n.count("import-open-skipped", p.open_skipped));
+    }
+    if p.unreadable > 0 {
+        lines.push(unreadable_line(p, l10n));
+    }
+    let note = match (p.importable(), origin) {
+        (false, _) => "".into(),
+        (true, Origin::Amazon) => l10n.t("am-import-note"),
+        (true, Origin::Koreader) => l10n.t("import-one-way"),
+    };
+    if lines.is_empty() {
+        // Only entries of an earlier import get their style.
+        return (note.into_owned(), "".into());
+    }
+    (lines.join("\n"), note)
+}
+
+/// "2 highlights, 3 notes and 1 bookmark".
+fn highlight_kinds(p: &Preview, l10n: L10n) -> String {
+    let kinds =
+        [(p.highlights, "ko-import-hl-count"), (p.notes, "ko-import-note-count"), (p.bookmarks, "ko-import-bm-count")];
+    let kinds = kinds.into_iter().filter(|&(n, _)| n > 0).map(|(n, key)| l10n.count(key, n)).collect();
+    super::books::listed(kinds, l10n)
 }
 
 /// A flow's text in `body`, with its note under it in small gray.
@@ -478,19 +528,7 @@ fn preview_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static
         ));
     }
     if p.unreadable > 0 {
-        let names: Vec<_> =
-            p.unreadable_books.iter().map(|b| b.file_name().unwrap_or_default().to_string_lossy()).collect();
-        let more = p.unreadable - names.len().min(UNREADABLE_SHOWN);
-        let names_joined = names.join(", ");
-        let line = if more > 0 {
-            l10n.fmt(
-                "ko-import-unreadable-more",
-                &[("count", p.unreadable.into()), ("names", names_joined.into()), ("more", more.into())],
-            )
-        } else {
-            l10n.fmt("ko-import-unreadable", &[("count", p.unreadable.into()), ("names", names_joined.into())])
-        };
-        lines.push(line);
+        lines.push(unreadable_line(p, l10n));
     }
     let note = if !p.importable() {
         l10n.t("ko-import-note-up-to-date")
@@ -500,6 +538,22 @@ fn preview_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static
         l10n.t("ko-import-note-one-way")
     };
     (lines.join("\n"), note)
+}
+
+/// "Couldn't read 5 books: a.epub, b.epub and 3 more".
+fn unreadable_line(p: &Preview, l10n: L10n) -> String {
+    let names: Vec<_> =
+        p.unreadable_books.iter().map(|b| b.file_name().unwrap_or_default().to_string_lossy()).collect();
+    let more = p.unreadable - names.len().min(UNREADABLE_SHOWN);
+    let names_joined = names.join(", ");
+    if more > 0 {
+        l10n.fmt(
+            "ko-import-unreadable-more",
+            &[("count", p.unreadable.into()), ("names", names_joined.into()), ("more", more.into())],
+        )
+    } else {
+        l10n.fmt("ko-import-unreadable", &[("count", p.unreadable.into()), ("names", names_joined.into())])
+    }
 }
 
 #[cfg(test)]
@@ -531,7 +585,7 @@ pub(crate) fn fullest_text(l10n: L10n) -> (String, Cow<'static, str>) {
     preview_text(Origin::Koreader, &fullest_preview(), l10n)
 }
 
-/// The preview with every line, for `screens/fit_tests.rs`.
+/// Each thing the panel shows, at its longest, for `screens/fit_tests.rs`.
 #[cfg(test)]
 pub(super) fn fit_samples(
     t: &Theme,
@@ -539,21 +593,40 @@ pub(super) fn fit_samples(
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    let dir = std::env::temp_dir().join("verso-import-fit");
-    let mut sheet = ImportSheet::open(Origin::Koreader, t, screen, Store::at(dir), Waker::new(|| {}), None, l10n);
-    sheet.flow.job = None;
-    let mut scan = Scan::default();
-    scan.preview = fullest_preview();
-    sheet.flow.stage = Stage::Preview(Box::new(scan));
-    sheet.place(t);
-    let (main, note) = sheet.flow.text(l10n);
-    let w = sheet.body.w;
-    let needed =
-        crate::ui::fit::text_h(text, &main, t.body, w) + t.mm(3.0) + crate::ui::fit::text_h(text, &note, t.small, w);
-    let panel = sheet.sheet.rect();
-    assert!(panel.y >= t.top_bar, "ImportSheet at {}x{}: the top bar stays visible", screen.w, screen.h);
-    let buttons = sheet.buttons.iter().map(|(b, _)| b.rect());
-    vec![crate::ui::fit::Parts::new("ImportSheet", panel, buttons).body(sheet.body, needed)]
+    let store = Store::at(std::env::temp_dir().join("verso-import-fit"));
+    let imported = || Imported {
+        written: 12,
+        total: 133,
+        highlights_written: 0,
+        highlights_total: 37,
+        highlighted: Vec::new(),
+        error: None,
+    };
+    let scan = |preview| {
+        let mut scan = Scan::default();
+        scan.preview = preview;
+        Stage::Preview(Box::new(scan))
+    };
+    let mut parts = Vec::new();
+    for origin in [Origin::Koreader, Origin::Amazon] {
+        for stage in [
+            Stage::Scanning(0, 0),
+            Stage::Importing(ImportPhase::Highlights, 0, 1),
+            scan(fullest_preview()),
+            scan(Preview::default()),
+            scan(Preview { up_to_date: 3, ..Default::default() }),
+            Stage::Failed(FlowError::Read),
+            Stage::Failed(FlowError::Import),
+            Stage::Failed(FlowError::Save { imported: imported(), error: "No space left on device".into() }),
+        ] {
+            let flow = Flow { origin, store: store.clone(), waker: Waker::new(|| {}), stage, job: None };
+            parts.extend(match panel_for(&flow, l10n) {
+                Panel::Works(panel) => panel.fit_parts("ImportPanel", t, screen, text, l10n),
+                Panel::Says(question) => question.fit_parts("ImportPanel", t, screen, text, l10n),
+            });
+        }
+    }
+    parts
 }
 
 #[cfg(test)]
@@ -666,6 +739,83 @@ mod tests {
         hl_flow.import();
         assert_eq!(hl_flow.text(l10n), ("Importing highlights… 0 of 4".into(), "".into()));
         hl_flow.job = None;
+    }
+
+    /// Each state of the panel and each error: what it says, whether it can be
+    /// stopped or answered, and that nothing closes it while it writes.
+    #[test]
+    fn the_panel_follows_the_work_and_closes_only_when_nothing_is_written() {
+        use crate::geom::Point;
+        use crate::gfx::{Canvas, IconRenderer, TextRenderer};
+        let (dir, l10n, t) = (tempfile::tempdir().unwrap(), L10n::english(), Theme::for_dpi(300));
+        let store = Store::at(dir.path().to_path_buf());
+        let (mut text, mut icons) = (TextRenderer::new(), IconRenderer::default());
+        let found = |preview| {
+            let mut scan = Scan::default();
+            scan.preview = preview;
+            Stage::Preview(Box::new(scan))
+        };
+        let some = Preview {
+            newer_in_koreader: 4,
+            changes: 5,
+            finished: 1,
+            highlight_books: 1,
+            highlights: 2,
+            notes: 2,
+            ..Default::default()
+        };
+        let imported = |written, total| Imported {
+            written,
+            total,
+            highlights_written: 0,
+            highlights_total: 0,
+            highlighted: Vec::new(),
+            error: None,
+        };
+        let save = FlowError::Save { imported: imported(2, 5), error: "No space left".into() };
+        for (stage, says, answers) in [
+            (Stage::Scanning(0, 0), "Looking…", &["Stop"][..]),
+            (Stage::Scanning(3, 40), "Looked at 3 of 40 books", &["Stop"]),
+            (
+                found(some),
+                "4 books with a newer place\n1 finished book\n2 highlights and 2 notes",
+                &["Bring over", "Not now"],
+            ),
+            (found(Preview::default()), "No KOReader progress or highlights found.", &["OK"]),
+            (Stage::Importing(ImportPhase::Progress, 2, 5), "2 of 5 books", &[]),
+            (Stage::Importing(ImportPhase::Highlights, 0, 1), "Highlights: 0 of 1 books", &[]),
+            (Stage::Failed(FlowError::Read), "Couldn't read KOReader data.", &["OK"]),
+            (Stage::Failed(FlowError::Import), "Couldn't import from KOReader.", &["OK"]),
+            (Stage::Failed(save), "No space left", &["OK"]),
+        ] {
+            let writes = matches!(stage, Stage::Importing(..));
+            let flow =
+                Flow { origin: Origin::Koreader, store: store.clone(), waker: Waker::new(|| {}), stage, job: None };
+            let mut panel = ImportPanel::of(flow, l10n);
+            let mut canvas = Canvas::new(1236, 1648);
+            panel.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut vec![]));
+            match &panel.panel {
+                Panel::Works(p) => assert_eq!(p.line(), says),
+                Panel::Says(q) => assert!(q.text().contains(says), "{says}: {}", q.text()),
+            }
+            let all = ["Stop", "Bring over", "Not now", "OK"];
+            let shown: Vec<_> = all.into_iter().filter(|label| panel.button(label).is_some()).collect();
+            assert_eq!(shown, answers, "{says}");
+            let mut tap = |p: Point| {
+                panel.on_gesture(&Gesture::Down(p));
+                panel.on_gesture(&Gesture::Tap(p)).1
+            };
+            // A tap beside it leaves the work alone, and answers a question.
+            let beside = tap(Point::new(40, 300));
+            assert_eq!(beside.is_some(), !writes && answers != ["Stop"], "{says}");
+            if let Some(way_out) = answers.last() {
+                let at = panel.button(way_out).unwrap().center();
+                panel.on_gesture(&Gesture::Down(at));
+                assert_eq!(panel.on_gesture(&Gesture::Tap(at)).1, Some(Outcome::Close), "{says}");
+            }
+            // Nothing is left for `Drop` to wait for.
+            panel.flow.stage = Stage::Done(imported(0, 0));
+        }
     }
 
     /// The books a bulk import highlighted are marked for sync, with sync

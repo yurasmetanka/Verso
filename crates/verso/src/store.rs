@@ -330,6 +330,8 @@ pub struct Store {
     /// plumbed from `platform.model()` at startup; empty off-device or when
     /// the backend doesn't say.
     model_name: String,
+    /// The model, where Verso hasn't been tested on it: Home says so once.
+    untested_model: Option<std::sync::Arc<crate::platform::DeviceModel>>,
     /// The device has page-turn buttons, so Settings offers to swap them.
     page_buttons: bool,
     /// The device reports frame double-taps, so Settings offers them.
@@ -417,6 +419,7 @@ impl Store {
             panel: (0, 0),
             panel_dpi: 300.0,
             model_name: String::new(),
+            untested_model: None,
             page_buttons: false,
             frame_tap: false,
             eclipse_waveforms: false,
@@ -474,6 +477,14 @@ impl Store {
     /// (see `platform::sysinfo::display_model_name`).
     pub fn model_name(&self) -> Option<String> {
         crate::platform::sysinfo::display_model_name(&self.model_name)
+    }
+    /// `model` as the platform told it.
+    pub fn with_untested_model(mut self, model: &crate::platform::DeviceModel) -> Self {
+        self.untested_model = model.untested.then(|| std::sync::Arc::new(model.clone()));
+        self
+    }
+    pub fn untested_model(&self) -> Option<&std::sync::Arc<crate::platform::DeviceModel>> {
+        self.untested_model.as_ref()
     }
     pub fn with_page_buttons(mut self, page_buttons: bool) -> Self {
         self.page_buttons = page_buttons;
@@ -616,6 +627,7 @@ impl Store {
             panel,
             panel_dpi,
             model_name,
+            untested_model,
             page_buttons,
             frame_tap,
             eclipse_waveforms,
@@ -666,6 +678,7 @@ impl Store {
             panel: *panel,
             panel_dpi: *panel_dpi,
             model_name: model_name.clone(),
+            untested_model: untested_model.clone(),
             page_buttons: *page_buttons,
             frame_tap: *frame_tap,
             eclipse_waveforms: *eclipse_waveforms,
@@ -944,6 +957,17 @@ impl Store {
         if let Err(error) = self.update_home_after_save(id, s) {
             log::warn!("updating Home summary: {error:#}");
         }
+    }
+    /// Of `ids`, those a stopped `set_finished` should have changed and didn't.
+    pub fn left_unmarked(&self, ids: &[String], changed: &[(String, BookState)], finished: bool) -> Vec<String> {
+        let changed: std::collections::HashSet<&str> = changed.iter().map(|(id, _)| id.as_str()).collect();
+        let _lock = self.lock_books();
+        let now = crate::update::unix_now();
+        let left = |id: &&String| {
+            !changed.contains(id.as_str())
+                && self.book_to_edit(id).map_or(true, |mut state| state.mark_finished(finished, now))
+        };
+        ids.iter().filter(left).cloned().collect()
     }
     /// Sets the finished flag of many books, skipping those that already have
     /// it (see `BookState::mark_finished`). Home is updated once, for the books it shows, rather than per
@@ -1468,6 +1492,7 @@ impl Store {
             panel: (0, 0),
             panel_dpi: 300.0,
             model_name: String::new(),
+            untested_model: None,
             page_buttons: false,
             frame_tap: false,
             eclipse_waveforms: false,

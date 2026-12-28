@@ -17,7 +17,6 @@ action-ok = ОК
 action-reset-default = Възстановяване по подразбиране
 action-save = Запазване
 common-cancel = Отказ
-common-cancelling = Отказване…
 common-close = Затваряне
 common-details = Подробности
 common-ok = ОК
@@ -521,7 +520,6 @@ dict-folders-list-heading = Речници:
 dict-folders-config-error = Настройките на папките за речници не могат да се прочетат, затова се търси само в папката на Verso. Добавянето на папка ги замества. { $error }
 dict-folders-note = Verso търси в тези папки и техните подпапки. Премахването на папка не изтрива нищо. Докоснете папка за подробности.
 dict-folder-removed = Премахната е { $name }
-ko-import-title = Импортиране от KOReader
 ko-import-action = Импортиране
 ko-import-read-failed = Данните на KOReader не могат да се прочетат.
 ko-import-failed = Не може да се импортира от KOReader.
@@ -649,23 +647,15 @@ update-meta-two-lines =
     { $size } за изтегляне
     Издадена { $date }
 update-whats-new = Какво е новото
-update-title = Актуализация
 downloads-title = Изтегляния
 update-installing-module = Инсталира се { $name }
 update-removing-module = Премахва се { $name }
-update-waiting-check = Изчакване на приключването на проверката за актуализации…
 update-refused-title = Не може да се рестартира
 update-refused-body = Verso не можа да запази състоянието на четене, затова остана отворен. Актуализацията е изтеглена и ще се инсталира при следващия опит.
 update-preparing = Подготовка…
-update-downloading-progress = Изтегляне… { $done } от { $total }
-update-checking-files = Проверка на изтеглените файлове…
-update-updating = Актуализиране…
-update-restarting = Рестартиране…
 update-restarts-soon = Verso ще се рестартира след малко.
 update-to-version = Актуализиране до { $version }
 update-note-unchanged = Нищо не е променено: Verso { $version } остава инсталиран.
-update-note-kept = Книгите, настройките и позициите ви за четене остават непроменени.
-update-note-restarts = Verso се рестартира сам след края на изтеглянето. Книгите, настройките и позициите ви за четене остават непроменени.
 go-back-title = Връщане към Verso { $version }?
 go-back-confirm = Връщане
 go-back-message = Verso ще се рестартира с версия { $previous } и повече няма да предлага { $current }. Книгите, настройките и позициите ви за четене остават непроменени.
@@ -685,11 +675,7 @@ rollback-module-failed = Verso не стартира след промяната
 rollback-title-previous = Обратно към предишната версия
 rollback-title-version = Обратно към Verso { $version }
 rollback-summary-requested = Verso се върна към { $version } по ваше искане.
-rollback-summary-failed = { $from } не стартира, затова Verso се върна към { $to }.
 rollback-wont-offer-again = Повече няма да предлага { $version }.
-whats-new-from = От Verso { $version }
-whats-new-updated-title = Актуализирано до Verso { $version }
-whats-new-title = Какво е новото във Verso { $version }
 
 ## Settings: Top-Level, Pages & Shared
 
@@ -1950,18 +1936,12 @@ book-status-rereading = препрочита се { $percent }%
 home-card-library = Библиотека
 home-card-stats-short = Статистика
 home-choose-folders = Избор на папки
-home-crash-details = Подробности
-home-crash-notice = Verso се затвори неочаквано. Запазен е отчет.
-home-crash-saved-to = Отчет за проблем е запазен в:
-home-crash-title = Verso се затвори неочаквано
 home-folder-missing = Verso не може да намери папката на вашата библиотека. Може да е преименувана, преместена или изтрита.
 home-open-library-prompt = Отворете книга от Библиотека, за да започнете да четете
 home-send-books = Изпращане на книги през Wi-Fi
 home-start-reading = Започване на четенето
 home-stats-goal-min-short = { $done }/{ $goal }
 home-title = Начало
-home-update-action = Актуализиране
-home-update-available = Verso { $version } е наличен
 library-action-delete = Изтрий
 library-action-details = Детайли
 library-action-move = Къде
@@ -1985,10 +1965,7 @@ library-deleted-book-keep-sidecar = Изтрита е „{ $name }“, но да
 library-deleted-items = Изтрити: { $items }
 library-deleted-items-sidecars = Изтрити: { $items } (запазени данни от KOReader за { $books })
 library-deleted-name = Изтрита е „{ $name }“
-library-deleted-partial-header = Изтрити { $deleted } от { $total }:
-library-deleted-sidecars-stayed = Изтрити, но данните им от KOReader останаха:
 library-deleting = Изтриване…
-library-deletion-incomplete-title = Изтриването е непълно
 library-empty-folder = Тази папка е празна
 library-empty-genres = Няма жанрове. Те идват от собствените етикети на книгите: теми на EPUB, етикети на calibre, етикети на Markdown.
 library-empty-group = Тази група е празна
@@ -1999,7 +1976,6 @@ library-folder-renamed = Папката е преименувана
 library-loading-states = Зареждане на състоянията на четене…
 library-marked-finished = Отбелязана като прочетена
 library-marked-group-finished = Отбелязани като прочетени: { $books } в „{ $name }“
-library-marked-group-partial = Състоянието на книгата не може да се запази: { $error }. Отбелязани: { $books }.
 library-marked-group-unfinished = Отбелязани като незавършени: { $books } в „{ $name }“
 library-marked-unfinished = Отбелязана като незавършена
 library-marking-progress = Отбелязване на „{ $name }“…
@@ -2013,13 +1989,6 @@ library-move-cancelled =
         [0] Преместени { $moved } от { $total } · останалите са оставени на място
        *[other] Преместени { $moved } от { $total } · пропуснати: { $skipped } · останалите са оставени на място
     }
-library-move-failed-header =
-    { $skipped ->
-        [0] Преместени { $moved } от { $total }, преди да спре.
-       *[other] Преместени { $moved } от { $total } (пропуснати: { $skipped }), преди да спре.
-    }
-library-move-incomplete-title = Преместването е непълно
-library-move-partial-toast = Преместени { $moved } от { $total }, преди да спре
 library-moved-items =
     { $skipped ->
         [0] Преместени: { $items }

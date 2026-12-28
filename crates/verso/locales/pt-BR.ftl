@@ -13,7 +13,6 @@ action-ok = OK
 action-reset-default = Restaurar padrão
 action-save = Salvar
 common-cancel = Cancelar
-common-cancelling = Cancelando…
 common-close = Fechar
 common-details = Detalhes
 common-ok = OK
@@ -518,7 +517,6 @@ dict-folder-removed = Pasta removida da lista: { $name }
 
 ## Importação do KOReader
 
-ko-import-title = Importar do KOReader
 ko-import-action = Importar
 ko-import-read-failed = Não foi possível ler os dados do KOReader.
 ko-import-failed = Não foi possível importar os dados do KOReader.
@@ -646,23 +644,15 @@ update-meta-two-lines =
     Transferência de { $size }
     Publicada em { $date }
 update-whats-new = Novidades
-update-title = Atualização
 downloads-title = Transferências
 update-installing-module = Instalando { $name }
 update-removing-module = Removendo { $name }
-update-waiting-check = Aguardando o fim da verificação de atualizações…
 update-refused-title = Não foi possível reiniciar
 update-refused-body = O Verso não conseguiu salvar o estado de leitura, por isso ficou aberto. A atualização já foi baixada e será instalada quando tentar novamente.
 update-preparing = Preparando…
-update-downloading-progress = Baixando… { $done } de { $total }
-update-checking-files = Verificando os arquivos baixados…
-update-updating = Atualizando…
-update-restarting = Reiniciando…
 update-restarts-soon = O Verso vai reiniciar dentro de instantes.
 update-to-version = Atualizar para { $version }
 update-note-unchanged = Nada foi alterado: o Verso { $version } continua instalado.
-update-note-kept = Os livros, as configurações e as posições de leitura são mantidos.
-update-note-restarts = O Verso reinicia automaticamente quando a transferência terminar. Os livros, as configurações e as posições de leitura são mantidos.
 go-back-title = Voltar ao Verso { $version }?
 go-back-confirm = Voltar
 go-back-message = O Verso reinicia com a versão { $previous } e não oferecerá novamente a versão { $current }. Os livros, as configurações e as posições de leitura são mantidos.
@@ -682,11 +672,7 @@ rollback-module-failed = O Verso não iniciou após a alteração nas transferê
 rollback-title-previous = Retorno à versão anterior
 rollback-title-version = Retorno ao Verso { $version }
 rollback-summary-requested = O Verso voltou à versão { $version }, conforme solicitado.
-rollback-summary-failed = A versão { $from } não iniciou, por isso o Verso voltou à versão { $to }.
 rollback-wont-offer-again = A versão { $version } não será oferecida novamente.
-whats-new-from = A partir do Verso { $version }
-whats-new-updated-title = Atualizado para o Verso { $version }
-whats-new-title = Novidades no Verso { $version }
 
 ## Configurações: menu principal, páginas e termos comuns
 
@@ -1985,10 +1971,6 @@ book-status-rereading = Em releitura: { $percent }%
 home-card-library = Biblioteca
 home-card-stats-short = Estatísticas
 home-choose-folders = Escolher pastas
-home-crash-details = Detalhes
-home-crash-notice = O Verso fechou inesperadamente. Foi salvo um relatório.
-home-crash-saved-to = Foi salvo um relatório de problema em:
-home-crash-title = O Verso fechou inesperadamente
 home-folder-missing = O Verso não encontra a pasta da biblioteca. A pasta pode ter sido movida, apagada ou ter mudado de nome.
 home-open-library-prompt = Abra um livro na Biblioteca para começar a ler
 home-send-books = Enviar livros por Wi-Fi
@@ -1996,8 +1978,6 @@ home-start-reading = Começar a ler
 home-stats-goal-min-short = { $done }/{ $goal }
 
 home-title = Início
-home-update-action = Atualizar
-home-update-available = Verso { $version } disponível
 library-action-delete = Apagar
 library-action-details = Detalhes
 library-action-move = Mov.
@@ -2022,10 +2002,7 @@ library-deleted-book-keep-sidecar = “{ $name }” foi apagado, mas não foi po
 library-deleted-items = Itens apagados: { $items }
 library-deleted-items-sidecars = Itens apagados: { $items } (dados do KOReader mantidos: { $books })
 library-deleted-name = Item apagado: “{ $name }”
-library-deleted-partial-header = Apagados { $deleted } de { $total }:
-library-deleted-sidecars-stayed = Itens apagados cujos dados do KOReader foram mantidos:
 library-deleting = Apagando…
-library-deletion-incomplete-title = Exclusão incompleta
 library-empty-folder = Esta pasta está vazia
 library-empty-genres = Não há gêneros. Os gêneros são extraídos das tags dos livros: temas EPUB, tags do calibre e tags Markdown.
 library-empty-group = Este grupo está vazio
@@ -2037,7 +2014,6 @@ library-loading-states = Carregando os estados de leitura…
 
 library-marked-finished = Marcado como concluído
 library-marked-group-finished = Estado alterado para concluído: { $books } em “{ $name }”
-library-marked-group-partial = Não foi possível salvar o estado de leitura: { $error }. Estado alterado: { $books }.
 library-marked-group-unfinished = Estado alterado para não concluído: { $books } em “{ $name }”
 library-marked-unfinished = Marcado como não concluído
 library-marking-progress = Atualizando o estado de “{ $name }”…
@@ -2051,13 +2027,6 @@ library-move-cancelled =
         [0] Movidos: { $moved } de { $total } · os demais ficaram no mesmo local
        *[other] Movidos: { $moved } de { $total } · ignorados: { $skipped } · os demais ficaram no mesmo local
     }
-library-move-failed-header =
-    { $skipped ->
-        [0] Movidos antes da interrupção: { $moved } de { $total }.
-       *[other] Movidos antes da interrupção: { $moved } de { $total } (ignorados: { $skipped }).
-    }
-library-move-incomplete-title = Movimentação incompleta
-library-move-partial-toast = Movidos antes da interrupção: { $moved } de { $total }
 
 library-moved-items =
     { $skipped ->
@@ -2236,4 +2205,3 @@ web-shots-newest = Mais recentes primeiro
 web-shots-oldest = Mais antigas primeiro
 web-shots-sort-label = Ordenar capturas de tela
 layout-two-pages = 2 páginas na horizontal
-home-update-from-file = Verso { $version } de um arquivo

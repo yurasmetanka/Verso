@@ -20,6 +20,7 @@ pub mod koreader_import;
 pub mod light_columns;
 pub mod nav;
 pub mod paged_text;
+pub mod progress;
 pub mod prompts;
 pub(crate) mod question;
 pub mod reader;
@@ -185,6 +186,12 @@ pub trait Screen {
         false
     }
 
+    /// True for a panel that stands on the screen below it, which is drawn
+    /// under it as it was.
+    fn over(&self) -> bool {
+        false
+    }
+
     /// True for a screen with its own flash cadence (the reader's
     /// `page_flash`): the app's `screen_flash` count skips it.
     fn paces_flashes(&self) -> bool {
@@ -249,7 +256,7 @@ pub trait Screen {
     fn on_leave(&mut self) {}
 
     /// Whether the app shows something over this screen: the Top Drawer, a
-    /// prompt or notice, or a screen pushed on top. Set before each
+    /// prompt, or a screen pushed on top. Set before each
     /// `after_present` and when a screen is pushed, so the reader's timer
     /// pauses under them and frames drawn under them never restart it.
     fn set_covered(&mut self, _covered: bool) {}
