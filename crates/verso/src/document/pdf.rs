@@ -206,6 +206,10 @@ pub struct PdfView {
     /// it and keeps the book's place.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub panels: bool,
+    /// Holding a page without panels zoomed into its quarters from this view,
+    /// to go back to (`view` is Grid then). A build without it stays in Grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoomed_from: Option<View>,
     /// Crop the margins.
     pub crop: bool,
     /// This book's reading direction override (comics only; `None` reads
@@ -223,13 +227,31 @@ pub struct PdfView {
 
 impl Default for PdfView {
     fn default() -> Self {
-        Self { view: View::Page, panels: false, crop: true, direction: None, contrast: 0, boxes: None }
+        Self {
+            view: View::Page,
+            panels: false,
+            zoomed_from: None,
+            crop: true,
+            direction: None,
+            contrast: 0,
+            boxes: None,
+        }
     }
 }
 
 impl PdfView {
     /// Gamma 1.25^-3 (lighter) to 1.25^5 (darker).
     pub const CONTRAST: Steps = Steps::new(-3, 5, 1);
+
+    /// The view with the whole page again, from panel by panel or from the
+    /// quarters a hold zoomed into; None when it isn't zoomed.
+    pub fn zoomed_out(&self) -> Option<Self> {
+        match self.zoomed_from {
+            _ if self.panels => Some(Self { panels: false, ..self.clone() }),
+            Some(view) => Some(Self { view, zoomed_from: None, ..self.clone() }),
+            None => None,
+        }
+    }
 }
 
 /// `PdfView::direction` as read: anything but a known progression reads
@@ -1110,6 +1132,8 @@ pub struct PdfDocument {
     pdf: Pdf,
     pages: usize,
     screen: (u32, u32),
+    dpi: u32,
+    layout: PageLayout,
     viewport: Rect,
     view: PdfView,
     page: usize,
@@ -1194,7 +1218,9 @@ impl PdfDocument {
             pdf,
             pages,
             screen,
-            viewport: viewport(screen.0, screen.1, dpi, layout),
+            dpi,
+            layout: layout.clone(),
+            viewport: Rect::default(),
             view,
             page: 0,
             part: 0,
@@ -1218,6 +1244,7 @@ impl PdfDocument {
             d.comic_rtl = Document::metadata(&mut d).page_progression;
         }
         d.set_contrast(d.view.contrast);
+        d.place_viewport();
         if d.view.boxes.is_none_or(|c| c.pages != pages) {
             let started = Instant::now();
             d.view.boxes = Some(d.compute_crop(near.min(pages - 1)));
@@ -1258,7 +1285,25 @@ impl PdfDocument {
         if panels_changed {
             self.part = 0;
         }
+        self.place_viewport();
         self.part();
+    }
+
+    /// Whether a comic shows zoomed in, with the way out on the screen (the
+    /// reader's `Way::Whole`).
+    fn zoomed(&self) -> bool {
+        self.comic && self.view.zoomed_out().is_some()
+    }
+
+    /// Where the page goes: between the bars, and above the tab with the way
+    /// out of a zoomed comic.
+    fn place_viewport(&mut self) {
+        let (w, h) = self.screen;
+        self.viewport = viewport(w, h, self.dpi, &self.layout);
+        if self.zoomed() {
+            let tab = crate::ui::widgets::toast::edge_h(&crate::ui::theme::Theme::for_dpi(self.dpi));
+            self.viewport.h = self.viewport.h.min(h as i32 - tab - self.viewport.y);
+        }
     }
 
     fn compute_crop(&mut self, near: usize) -> Crop {
@@ -1654,14 +1699,17 @@ impl Document for PdfDocument {
 
     fn page_info(&mut self) -> Result<PageInfo> {
         let (part, parts) = self.part();
+        let (panels, rtl) = (self.view.panels && self.comic, self.rtl());
         Ok(PageInfo {
             page: self.page,
             position: position(self.page, part),
             progress: self.progress(self.page, part, parts),
             offset: None,
             has_images: self.images.get(&self.page).copied().unwrap_or(false),
-            panels: self.view.panels && self.comic,
-            grid: self.view.view == View::Grid && !(self.view.panels && self.comic),
+            panels,
+            on_panel: panels && !self.panels(self.page, rtl).is_empty(),
+            grid: self.view.view == View::Grid && !panels,
+            zoomed: self.zoomed(),
             links: Vec::new(),
             images: Vec::new(),
         })
@@ -1740,7 +1788,8 @@ impl Document for PdfDocument {
 
     /// Only the page layout applies: its bars set the viewport.
     fn set_typography(&mut self, _t: &Typography, dpi: u32, layout: &PageLayout) -> Result<()> {
-        self.viewport = viewport(self.screen.0, self.screen.1, dpi, layout);
+        (self.dpi, self.layout) = (dpi, layout.clone());
+        self.place_viewport();
         self.part();
         Ok(())
     }

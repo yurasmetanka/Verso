@@ -267,9 +267,6 @@ impl Reader {
         {
             self.anchor = pdf::position(self.target, 0);
         }
-        if view.view != pdf::View::Grid {
-            self.grid_return = None;
-        }
         self.saved_pdf = Some(view.clone());
         self.persistence.save_pdf_view(view.clone());
         self.pdf = Some(view);

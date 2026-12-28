@@ -35,7 +35,12 @@ impl Reader {
                     ticks = Some(data.chapter_starts());
                     data.ticks = ticks.as_deref();
                 }
-                let own = if tiled { LayoutPanel::takes(layout, geometry) } else { geometry };
+                let own = match self.whole_covers(cx) {
+                    _ if tiled => LayoutPanel::takes(layout, geometry),
+                    // Also while the tab is away, so the bars don't move.
+                    Some(tab) => bars::beside(geometry, tab, t),
+                    None => geometry,
+                };
                 bars::draw(cx, layout, &own, &data, self.is_rtl());
                 if let Some(ticks) = ticks {
                     self.bars.ticks = Some(ticks);
@@ -150,6 +155,7 @@ pub(super) fn bar_data<'a>(
         clock: bars.clock,
         battery: bars.battery,
         pages_stale: bars.pages_stale,
+        piece: page.and_then(reader::bars::Piece::of),
         l10n,
     }
 }

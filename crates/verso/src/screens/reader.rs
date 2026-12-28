@@ -226,9 +226,6 @@ pub struct Reader {
     next_panel: u64,
     /// The current touch was a comic long-press: its lift is spent.
     panel_touch: bool,
-    /// A long-press on a comic page without panels switched to Grid from
-    /// this view; the next long-press outside Panels goes back to it.
-    grid_return: Option<crate::document::pdf::View>,
     /// The word marked where the reader stopped, cleared on a page turn.
     reading_mark: reading_mark::ReadingMarkState,
     /// The light's pop-up and the touch that slides it.
@@ -593,7 +590,6 @@ impl Reader {
             panel_pending: None,
             next_panel: 0,
             panel_touch: false,
-            grid_return: None,
             reading_mark: reading_mark::ReadingMarkState::default(),
             edge_light: edge_light::EdgeLight::default(),
             offer: offer::Check::default(),
