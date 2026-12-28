@@ -72,8 +72,7 @@ impl State {
         self.remove_resolved(&lost);
         self.removed.extend(lost);
         if changed {
-            self.save();
-            self.quiet = true;
+            self.save_saying(None);
         }
     }
     pub fn start_import(&mut self, path: PathBuf) {
@@ -83,6 +82,7 @@ impl State {
         self.import_id += 1;
         self.importing = true;
         self.import_error = None;
+        self.nothing_to_import = false;
         self.preview = None;
         self.preview_resolved.clear();
         if let Some(w) = &self.service {
@@ -96,6 +96,7 @@ impl State {
         self.import_id += 1;
         self.importing = false;
         self.import_error = None;
+        self.nothing_to_import = false;
         self.preview = None;
         self.preview_resolved.clear();
     }

@@ -134,24 +134,39 @@ pub fn keep_pending(
 }
 
 /// The per-book import: reads a whole metadata file, which must have
-/// KOReader's modern `annotations` table.
+/// KOReader's modern `annotations` table. None when KOReader has nothing for
+/// the book: no file, or no entries in it.
 pub fn read(
     book: &str,
     fingerprint: &str,
     path: &Path,
     known: &BTreeSet<String>,
     cancelled: &dyn Fn() -> bool,
-) -> Result<Preview> {
+) -> Result<Option<Preview>> {
     use std::io::Read;
     let mut bytes = Vec::new();
-    std::fs::File::open(path)?.take(16 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+    let file = match std::fs::File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    file.take(16 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
     let data = lua::parse_cancellable(&bytes, cancelled)?;
-    let table = data
-        .table()?
-        .get("annotations")
-        .context("unsupported legacy KOReader format: modern annotations table required")?
-        .table()?;
-    records(book, fingerprint, &path.display().to_string(), table, known, cancelled)
+    let data = data.table()?;
+    let Some(table) = data.get("annotations") else {
+        // An older KOReader's own tables, also in a book without any notes.
+        let filled = |key| data.get(key).and_then(|v| v.table().ok()).is_some_and(|t| !t.is_empty());
+        ensure!(
+            !filled("highlight") && !filled("bookmarks"),
+            "unsupported legacy KOReader format: modern annotations table required"
+        );
+        return Ok(None);
+    };
+    let table = table.table()?;
+    if table.is_empty() {
+        return Ok(None);
+    }
+    records(book, fingerprint, &path.display().to_string(), table, known, cancelled).map(Some)
 }
 
 /// Builds the records of KOReader's `annotations` table for the book with
@@ -234,7 +249,7 @@ mod tests {
     use super::*;
     use crate::library::Book;
     fn preview(book: &Book, path: &Path, known: &BTreeSet<String>) -> Result<Preview> {
-        read(&book.annotation_id, &book.fingerprint, path, known, &|| false)
+        Ok(read(&book.annotation_id, &book.fingerprint, path, known, &|| false)?.expect("something to import"))
     }
     #[test]
     fn drawers_and_colours_map_to_styles_and_colours_and_restyle_earlier_imports_once() -> Result<()> {
@@ -320,6 +335,14 @@ mod tests {
         assert_eq!(b.note.as_deref(), Some("Come back"));
         assert_eq!(b.fingerprint, "content");
         assert!(b.id.starts_with("import-"));
+        // No file, or one without entries, is nothing to import; a folder is an error.
+        let read = |path: &Path| read("book", "content", path, &known, &|| false);
+        assert!(read(&root.join("none.sdr/metadata.epub.lua"))?.is_none());
+        for empty in ["{ annotations = {} }", "{ highlight = {}, last_xpointer = '/body' }"] {
+            std::fs::write(root.join("empty.lua"), format!("return {empty}"))?;
+            assert!(read(&root.join("empty.lua"))?.is_none(), "{empty}");
+        }
+        assert!(read(&root).is_err());
         // Importing the same file again finds nothing new.
         let mut all = known.clone();
         all.insert(b.provenance.as_ref().unwrap().entry.clone());
@@ -348,7 +371,7 @@ mod tests {
         assert_eq!(preview(&book, &path, &known)?.duplicates, 1);
         std::fs::write(&path, data.replace("Привет!", "Привет?"))?;
         assert_eq!(preview(&book, &path, &known)?.records.len(), 1);
-        std::fs::write(&path, "return {highlight={}}")?;
+        std::fs::write(&path, "return {highlight={[3]={{text='Old'}}}}")?;
         assert!(preview(&book, &path, &known).unwrap_err().to_string().contains("legacy"));
         // Optional local-only sample copied read-only from the installed version;
         // no personal quotations become repository fixtures.

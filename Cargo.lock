@@ -3423,6 +3423,7 @@ dependencies = [
  "tempfile",
  "tiny-skia 0.12.0",
  "unic-langid",
+ "unicode-linebreak",
  "unicode-normalization",
  "unicode-script",
  "unicode-segmentation",

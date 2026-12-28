@@ -68,9 +68,8 @@ impl State {
         }
         let (id, new) = (old.id.clone(), old.with_style(style, color));
         self.collection.replace(&id, new);
-        self.save();
-        // The picked button is the confirmation; failures still show.
-        self.quiet = true;
+        // The picked button is the confirmation.
+        self.save_saying(None);
         self.resolve_with(generation, send);
         Ok(true)
     }
@@ -125,12 +124,11 @@ impl State {
     }
     pub(super) fn remove_with(&mut self, index: usize, generation: u64, send: &mut dyn FnMut(Command)) -> bool {
         let Some(a) = self.collection.records.get(index) else { return false };
-        if a.kind == Kind::Bookmark && !self.resolving && self.resolved.len() == self.collection.records.len() {
-            self.remove_resolved(&[index]);
-            self.save();
-        } else {
-            self.remove_resolved(&[index]);
-            self.save();
+        let resolved = !self.resolving && self.resolved.len() == self.collection.records.len();
+        let stays = a.kind == Kind::Bookmark && resolved;
+        self.remove_resolved(&[index]);
+        self.save_saying(Some("notes-removed"));
+        if !stays {
             self.resolve_with(generation, send);
         }
         true

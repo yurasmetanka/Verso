@@ -221,7 +221,8 @@ fn the_corner_and_the_menu_ribbon_toggle_the_bookmark_without_rendering_the_page
         tap(&mut r, ribbon, cx);
     });
     assert!(matches!(r.overlay, Overlay::Menu(_)) && !r.annotations.bookmarked(3));
-    // Tapping again while the removal saves says it isn't ready yet.
+    // While the bookmarks are looked for, a tap says that they aren't ready yet.
+    r.annotations.resolving = true;
     let mut toast = None;
     let Overlay::Menu(menu) = &r.overlay else { unreachable!() };
     let ribbon = menu.tile(MenuEvent::Bookmark).unwrap().rect().center();
@@ -255,8 +256,8 @@ fn the_corner_and_the_menu_ribbon_toggle_the_bookmark_without_rendering_the_page
             l10n: L10n::default(),
         },
     );
-    assert_eq!(toast.map(|t| t.text).as_deref(), Some("Highlights aren’t ready to save yet. Try again in a moment."));
-    r.annotations.pending = false;
+    assert_eq!(toast.map(|t| t.text).as_deref(), Some("Bookmarks aren’t ready yet. Try again in a moment."));
+    r.annotations.resolving = false;
     r.overlay = Overlay::None;
     // A bookmark with a note is removed only after asking.
     test_cx(&theme, |cx| tap(&mut r, corner, cx));
