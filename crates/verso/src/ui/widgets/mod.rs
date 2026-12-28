@@ -38,7 +38,7 @@ pub use action_panel::{ActionPanel, PanelRow};
 pub use bottom_bar::{BottomBar, NavButton};
 pub use busy::BusyDots;
 pub use button::{Button, ButtonKind, IconButton};
-pub use grid::{Grid, GridEvent};
+pub use grid::{Grid, GridEvent, Headings};
 pub use light_popup::{LightPart, LightPopup};
 pub use list::{List, ListEvent, Row};
 pub use page_header::PageHeader;

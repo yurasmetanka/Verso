@@ -356,6 +356,7 @@ impl Books {
             return;
         }
         let started = std::time::Instant::now();
+        self.request_group_states();
         let lead = self.lead();
         let books = &self.books;
         let index = &self.index.books;
@@ -386,6 +387,23 @@ impl Books {
             "startup stage: cached states reads={reads} listed={listed} elapsed_us={}",
             started.elapsed().as_micros()
         );
+    }
+    /// The rows of the page of series say how many books are finished: asks
+    /// the worker for the states missing for that, and reads none here. The
+    /// rows leave it out until they are in (`group_line`).
+    fn request_group_states(&mut self) {
+        if self.navigation.browse != Browse::Series || self.tiles.is_empty() {
+            return;
+        }
+        let tiles = self.grid.cells().into_iter().filter_map(|(i, _)| self.tile(i));
+        let books = tiles.filter(|tile| !tile.group.is_empty()).flat_map(|tile| &tile.books);
+        let missing = books
+            .filter_map(|&i| self.index.books.get(i))
+            .filter(|b| b.metadata.amazon.is_none() && !self.states.contains_key(&b.id))
+            .count();
+        if missing > 0 {
+            self.request_states(missing);
+        }
     }
     /// Asks the worker for every reading state, once per warm-up.
     pub(super) fn request_states(&mut self, missing: usize) {
@@ -436,14 +454,12 @@ impl Books {
         self.warm_seq = self.warm_seq.wrapping_add(1);
         self.warm_touched.clear();
         self.opened_touched = false;
-        let per_page = self.browsing_grid(0, t).paging().per_page;
-        // List shows folder icons: it picks no previews.
-        let list = self.view == LibraryView::List;
+        let per_page = self.browsing_grid(Items::Count(0), t).paging().per_page;
         self.library.warm(WarmRequest {
             seq: self.warm_seq,
             navigation: self.navigation.clone(),
             per_page,
-            folder_preview: if list { FolderPreview::Icon } else { self.folder_preview },
+            folder_preview: self.folder_preview,
             need_states: !self.states_loaded,
             known_ranks: self.previews.ranks(),
             sort: self.sort,
@@ -497,15 +513,15 @@ impl Books {
     /// Converts the worker's single-page `WarmTile`s into `CoverSpec`s using
     /// the exact same grid and tile geometry as `page_covers`.
     pub(super) fn warm_covers(&self, warm: &WarmResult, t: &Theme) -> Vec<CoverSpec> {
-        let grid = self.browsing_grid(warm.total_items, t);
+        let grid = self.browsing_grid(Items::Count(warm.total_items), t);
         let list = self.view == LibraryView::List;
         let mut specs: Vec<_> = self.strip_cover(t).into_iter().collect();
         let mut add = |id: &str, cover: &Cover, rect: Rect, fit: Fit| specs.extend(CoverSpec::of(id, cover, rect, fit));
         for ((_, cell), tile) in grid.cells_for_page(warm.page).into_iter().zip(&warm.tiles) {
             match tile {
-                WarmTile::Folder { .. } if list => {}
                 WarmTile::Folder { parent_line, picks } => {
-                    let r = grid_folder_rect(&grid, cell, *parent_line, t);
+                    let r =
+                        if list { rows::row_stack(cell, t) } else { grid_folder_rect(&grid, cell, *parent_line, t) };
                     for (k, rect, fit) in folder_tile::covers(self.folder_preview, picks.len(), r, t) {
                         let (id, cover) = &picks[k];
                         add(id, cover, rect, fit);

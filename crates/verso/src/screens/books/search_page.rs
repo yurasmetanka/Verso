@@ -8,7 +8,7 @@
 //! While the keyboard is open the bottom bar isn't there, the page above works
 //! as usual, and a tap on nothing in it puts the keyboard away.
 use super::home::{draw_divider, draw_lines};
-use super::panels::Section;
+use super::panels::{HeldText, Section};
 use super::*;
 use crate::ui::theme::{INK_FILL, INK_SOFT, PAPER};
 use crate::ui::widgets::search_field::quiet_words;
@@ -69,6 +69,11 @@ impl Books {
     /// Opens Search, empty, with the keyboard. In a folder or a group it
     /// starts with what is in there.
     pub(super) fn open_search(&mut self, cx: &mut EventCx) {
+        self.open_search_in(None, cx);
+    }
+    /// The same, starting in `place`: the folder or group shown where that
+    /// is None.
+    pub(super) fn open_search_in(&mut self, place: Option<Scope>, cx: &mut EventCx) {
         self.end_selection(cx);
         self.leave_search();
         self.save_navigation();
@@ -78,7 +83,9 @@ impl Books {
         cache.sync(&self.index);
         log::info!("search cache: {} books in {:?}", self.index.books.len(), started.elapsed());
         // At the top of a view, "here" is the whole library.
-        let here = if self.home_active || self.is_top_level() {
+        let here = if place.is_some() {
+            place
+        } else if self.home_active || self.is_top_level() {
             None
         } else if self.in_groups() {
             self.group_scope()
@@ -269,7 +276,8 @@ impl Books {
         let (i, held) = match search.rows.on_gesture(g) {
             Some(GridEvent::Tapped(i)) => (i, false),
             Some(GridEvent::LongPressed(i)) => (i, true),
-            None => return false,
+            // The earlier searches have no parts.
+            Some(GridEvent::HeadingHeld(_)) | None => return false,
         };
         let Some(words) = search.before.get(i).cloned() else { return false };
         if held {
@@ -278,7 +286,7 @@ impl Books {
             // The panel gets the rest of the touch, so the row would stay
             // pressed under it.
             search.rows.on_gesture(&Gesture::Cancel(g.pos()));
-            self.open_held(MenuTarget::Search(words.clone()), words, tiles, g.pos(), cx.theme);
+            self.open_held(MenuTarget::Search(words.clone()), HeldText::Title(words), tiles, g.pos(), cx.theme);
         } else {
             self.search_again(&words, cx);
         }

@@ -249,8 +249,8 @@ fn search_starts_where_it_was_opened_and_names_the_place() -> anyhow::Result<()>
     // Opens the tile named `name` in the current view of groups.
     fn open(b: &mut Books, name: &str, cx: &mut EventCx) {
         let tile = b.tiles.iter().find(|t| t.name == name).unwrap_or_else(|| panic!("no tile {name}"));
-        let (group, series) = (tile.group.clone(), tile.series.clone());
-        b.open_group(Some(group), series, cx);
+        let group = tile.group.clone();
+        b.open_group(Some(group), cx);
     }
     let everything: Vec<String> = (0..17).map(|i| i.to_string()).collect();
     type Place = fn(&mut Books, &mut EventCx);
@@ -267,23 +267,22 @@ fn search_starts_where_it_was_opened_and_names_the_place() -> anyhow::Result<()>
             vec!["16".into()],
         ),
         (
-            "standalones",
+            "books in no series",
             |b, cx| {
                 b.set_browse(Browse::Series, cx);
-                open(b, "Standalones", cx);
+                open(b, "Not in a series", cx);
             },
-            Some("Standalones"),
+            Some("Not in a series"),
             (0..14).chain([16]).map(|i| i.to_string()).collect(),
         ),
         (
-            "a genre's series",
+            "a genre",
             |b, cx| {
                 b.set_browse(Browse::Genres, cx);
                 open(b, "Fantasy", cx);
-                open(b, "Farseer", cx);
             },
-            Some("Farseer"),
-            vec!["14".into(), "15".into()],
+            Some("Fantasy"),
+            (0..16).map(|i| i.to_string()).collect(),
         ),
         ("the Authors top", |b, cx| b.set_browse(Browse::Authors, cx), None, everything.clone()),
         ("the single-root Folders top", |b, cx| b.set_browse(Browse::Folders, cx), None, everything.clone()),

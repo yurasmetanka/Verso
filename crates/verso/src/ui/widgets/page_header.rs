@@ -42,6 +42,8 @@ pub struct PageHeader {
     pub menu: bool,
     /// Beside the page buttons, in gray: "16 books".
     pub note: String,
+    /// What the note says where all of it doesn't fit. Empty for nothing.
+    pub note_short: String,
     pub page: usize,
     pub pages: usize,
     /// Whether a tap on the page count asks for Go to page.
@@ -70,6 +72,7 @@ impl PageHeader {
             title: title.into(),
             menu: false,
             note: String::new(),
+            note_short: String::new(),
             page: 0,
             pages: 1,
             jumps: true,
@@ -188,12 +191,14 @@ impl PageHeader {
         }
         if !self.note.is_empty() {
             let style = t.text.detail;
-            let w = cx.text.width(&self.note, style.style).ceil() as i32;
-            let note = Rect::new(right - w, self.rect.y, w, self.rect.h);
             // The title goes first: a note with too little room beside it is
-            // left out.
-            if w <= self.rect.w / 3 {
-                cx.label(&self.note, style, INK_SOFT, note, HAlign::Left);
+            // shorter, or left out.
+            let mut forms = [&self.note, &self.note_short].into_iter().filter(|form| !form.is_empty());
+            let mut width = |form: &str| cx.text.width(form, style.style).ceil() as i32;
+            let fits = forms.find_map(|form| Some((form, width(form))).filter(|&(_, w)| w <= self.rect.w / 3));
+            if let Some((form, w)) = fits {
+                let note = Rect::new(right - w, self.rect.y, w, self.rect.h);
+                cx.label(form, style, INK_SOFT, note, HAlign::Left);
                 right = note.x - t.mm(2.7);
             }
         }

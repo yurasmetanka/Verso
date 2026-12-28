@@ -304,7 +304,7 @@ fn folder_previews_decode_one_page_per_mode_and_icon_decodes_nothing() -> anyhow
             .thumbnails
             .images
             .iter()
-            .filter(|((_, _, _, f), _)| matches!(f, Fit::Behind(_)) == behind)
+            .filter(|((_, _, _, f), _)| matches!(f, Fit::Behind { .. }) == behind)
             .map(|(_, e)| e.cover.sample_pixel(5, 5))
             .collect::<Vec<_>>()
     };

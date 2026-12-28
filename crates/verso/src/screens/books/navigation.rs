@@ -59,6 +59,18 @@ impl Books {
         self.apply_pending(cx);
         Action::None
     }
+    /// The Library button while Library is open: to the top of the view shown,
+    /// and there to its first page. Not out of a selection.
+    pub(super) fn go_to_top(&mut self, cx: &mut EventCx) {
+        if self.selection.is_some() && !self.carrying() {
+            return;
+        }
+        if !self.is_top_level() {
+            if self.in_groups() { self.open_group(None, cx) } else { self.navigate(None, cx) }
+        } else if self.pager.page > 0 {
+            self.go_to_page(0, cx);
+        }
+    }
     pub(super) fn navigate(&mut self, folder: Option<PathBuf>, cx: &mut EventCx) {
         if !self.carrying() {
             self.end_selection(cx);

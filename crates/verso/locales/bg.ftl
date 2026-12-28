@@ -122,22 +122,9 @@ browse-count-genres =
         [one] { $count } жанр
        *[other] { $count } жанра
     }
-browse-count-groups =
-    { $count ->
-        [one] { $count } група
-       *[other] { $count } групи
-    }
 status-reading = Чете се
-status-unread = Непрочетена
 status-finished = Прочетена
-status-did-not-finish = Недочетена
 library-unknown-author = Неизвестен автор
-library-standalones = Самостоятелни
-library-count-standalones =
-    { $count ->
-        [one] { $count } самостоятелна книга
-       *[other] { $count } самостоятелни книги
-    }
 library-language-unknown = Неизвестен
 library-language-detected = { $language } (разпознат)
 library-language-detected-tagged = { $language } (разпознат; отбелязан { $tagged })
@@ -647,12 +634,6 @@ ko-import-finished-only =
         [one] { "    " }{ $count } отбелязана като прочетена
        *[other] { "    " }{ $count } отбелязани като прочетени
     }
-ko-import-dnf-only =
-    { $count ->
-        [one] { "    " }{ $count } отбелязана като недочетена
-       *[other] { "    " }{ $count } отбелязани като недочетени
-    }
-ko-import-finished-and-dnf = { "    " }прочетени: { $finished }, недочетени: { $dnf }
 ko-import-hl-count =
     { $count ->
         [one] { $count } маркировка
@@ -1966,8 +1947,6 @@ stats-zero-mins = 0 мин
 
 web-book-added = Добавена е „{ $title }“.
 web-book-added-as = Добавена е „{ $title }“ (запазена като { $filename }).
-web-book-dnf = недочетена
-web-book-dnf-progress = недочетена · { $percent }%
 web-book-done = прочетена
 web-book-done-rereading = прочетена · препрочита се { $percent }%
 web-book-download-title = Изтегляне на { $name }
@@ -2526,49 +2505,15 @@ library-deleted-sidecars-stayed = Изтрити, но данните им от 
 library-deleting = Изтриване…
 library-deleting-items = Изтриване на { $items }…
 library-deletion-incomplete-title = Изтриването е непълно
-library-empty = Празно
 library-empty-folder = Тази папка е празна
 library-empty-genres = Няма жанрове. Те идват от собствените етикети на книгите: теми на EPUB, етикети на calibre, етикети на Markdown.
 library-empty-group = Тази група е празна
 library-empty-series = Няма серии. Те идват от метаданните на EPUB, FB2 и calibre.
 library-finding-books = Търсене на книги
-library-folder-books-including-subfolders = { $books }, включително подпапките
 library-folder-created = Папката е създадена
-library-folder-details-title = Подробности за папката
 library-folder-name-placeholder = Име на папка
 library-folder-renamed = Папката е преименувана
-library-go-to-page = Към страница
 library-loading-states = Зареждане на състоянията на четене…
-library-mark-confirm-finished = Отбелязване като прочетени
-library-mark-confirm-unfinished = Отбелязване като незавършени
-library-mark-folder-finished-body =
-    { $count ->
-        [one] Да се отбележи ли 1 книга в „{ $name }“ и нейните подпапки като прочетена? Позициите за четене се запазват.
-       *[other] Да се отбележат ли { $count } книги в „{ $name }“ и нейните подпапки като прочетени? Позициите за четене се запазват.
-    }
-library-mark-folder-finished-title = Да се отбележи ли папката като прочетена?
-library-mark-folder-finished-unknown-body = Да се отбележат ли книгите в „{ $name }“ и нейните подпапки като прочетени? Позициите за четене се запазват.
-library-mark-folder-unfinished-body =
-    { $count ->
-        [one] Да се отбележи ли 1 книга в „{ $name }“ и нейните подпапки като незавършена? Тя се връща там, където сте спрели да четете.
-       *[other] Да се отбележат ли { $count } книги в „{ $name }“ и нейните подпапки като незавършени? Те се връщат там, където сте спрели да четете.
-    }
-library-mark-folder-unfinished-title = Да се отбележи ли папката като незавършена?
-library-mark-folder-unfinished-unknown-body = Да се отбележат ли книгите в „{ $name }“ и нейните подпапки като незавършени? Те се връщат там, където сте спрели да четете.
-library-mark-group-finished-body =
-    { $count ->
-        [one] Да се отбележи ли 1 книга в „{ $name }“ като прочетена? Позициите за четене се запазват.
-       *[other] Да се отбележат ли { $count } книги в „{ $name }“ като прочетени? Позициите за четене се запазват.
-    }
-library-mark-group-finished-title = Да се отбележат ли всички като прочетени?
-library-mark-group-finished-unknown-body = Да се отбележат ли книгите в „{ $name }“ като прочетени? Позициите за четене се запазват.
-library-mark-group-unfinished-body =
-    { $count ->
-        [one] Да се отбележи ли 1 книга в „{ $name }“ като незавършена? Тя се връща там, където сте спрели да четете.
-       *[other] Да се отбележат ли { $count } книги в „{ $name }“ като незавършени? Те се връщат там, където сте спрели да четете.
-    }
-library-mark-group-unfinished-title = Да се отбележат ли всички като незавършени?
-library-mark-group-unfinished-unknown-body = Да се отбележат ли книгите в „{ $name }“ като незавършени? Те се връщат там, където сте спрели да четете.
 library-marked-finished = Отбелязана като прочетена
 library-marked-group-finished = Отбелязани като прочетени: { $books } в „{ $name }“
 library-marked-group-partial = Състоянието на книгата не може да се запази: { $error }. Отбелязани: { $books }.
@@ -2601,7 +2546,6 @@ library-new-folder-title = Нова папка
 library-no-books-short = Няма книги
 library-open-book-removed = Книгата е премахната
 library-open-state-unreadable = Запазеното място на тази книга не може да се прочете. Опитайте отново след малко.
-library-page-of = Страница { $page } от { $pages }
 library-paste-choose-dest = Изберете папка за местоназначение
 library-paste-choose-other = Изберете друга папка
 library-paste-inside-moving = Не може да се постави в папка, която се премества
@@ -2626,7 +2570,6 @@ library-selection-count =
     }
 library-selection-moving = Преместване на { $items }
 library-selection-word = избрани
-library-starts-with = Започва с { $start }
 library-synopsis-empty = Тази книга няма резюме
 library-synopsis-empty-sheet = Тази книга няма резюме.
 library-synopsis-error = Резюмето не може да се прочете: { $error }

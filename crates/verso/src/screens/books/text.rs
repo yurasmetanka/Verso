@@ -22,18 +22,18 @@ pub(super) fn missing_message(missing: &[PathBuf], l10n: L10n) -> String {
     format!("{line1}\n{line2}")
 }
 
-/// Smart folder/book count omitting zero parts:
-/// `"23 folders · 7 books"`, `"14 books"`, `"5 folders"`, or `"Empty"`.
+/// Folders and books, without a part that is zero: `"23 folders, 7 books"`,
+/// `"14 books"`, `"5 folders"`, or nothing.
 pub(super) fn smart_counts(folders: usize, books: usize, l10n: L10n) -> String {
     match (folders, books) {
-        (0, 0) => l10n.t("library-empty").into_owned(),
+        (0, 0) => String::new(),
         (f, 0) => counted(f, CountNoun::Folder, l10n),
         (0, b) => counted(b, CountNoun::Book, l10n),
-        (f, b) => format!("{} · {}", counted(f, CountNoun::Folder, l10n), counted(b, CountNoun::Book, l10n)),
+        (f, b) => format!("{}, {}", counted(f, CountNoun::Folder, l10n), counted(b, CountNoun::Book, l10n)),
     }
 }
 /// The status text for Details: `New`, `34%`, `Finished · 23 Nov 2026`,
-/// `Finished · 23 Nov 2026 · re-reading 34%`, `Did not finish · 23 Nov 2026 · 34%`
+/// `Finished · 23 Nov 2026 · re-reading 34%`, `Gave up · 23 Nov 2026 · 34%`
 /// (no date for books marked before dates were kept).
 pub(super) fn status(state: &BookState, l10n: L10n) -> String {
     let percent = state.progress.min(10000) / 100;
@@ -115,13 +115,11 @@ pub(super) fn folder_name(path: &std::path::Path, l10n: L10n) -> String {
         collections::name(path)
     }
 }
-/// A folder holding only empty folders is not itself "Empty". A library
-/// folder (no parent) with nothing listed may still hold other files, so it
-/// says "No books".
+/// A folder with only folders in it counts those. One with nothing listed may
+/// still hold other files: it says "No books", not that it is empty.
 pub(super) fn folder_subtitle(folder: &collections::Folder, l10n: L10n) -> String {
     match (folder.count, folder.children.len()) {
-        (0, 0) if folder.parent.is_none() => l10n.t("library-no-books-short").into_owned(),
-        (0, 0) => l10n.t("library-empty").into_owned(),
+        (0, 0) => l10n.t("library-no-books-short").into_owned(),
         (0, children) => counted(children, CountNoun::Folder, l10n),
         (count, _) => counted(count, CountNoun::Book, l10n),
     }

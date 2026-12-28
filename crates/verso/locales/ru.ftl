@@ -128,25 +128,9 @@ browse-count-genres =
         [many] { $count } жанров
        *[other] { $count } жанров
     }
-browse-count-groups =
-    { $count ->
-        [one] { $count } группа
-        [few] { $count } группы
-        [many] { $count } групп
-       *[other] { $count } групп
-    }
 status-reading = Читаю
-status-unread = Непрочитанные
 status-finished = Прочитанные
-status-did-not-finish = Брошенные
 library-unknown-author = Неизвестный автор
-library-standalones = Вне серий
-library-count-standalones =
-    { $count ->
-        [one] { $count } книга вне серий
-        [few] { $count } книги вне серий
-       *[many] { $count } книг вне серий
-    }
 library-language-unknown = Неизвестен
 library-language-detected = { $language } (определён)
 library-language-detected-tagged = { $language } (определён; в тегах: { $tagged })
@@ -678,14 +662,6 @@ ko-import-finished-only =
         [many] { "    " }{ $count } прочитано
        *[other] { "    " }{ $count } прочитано
     }
-ko-import-dnf-only =
-    { $count ->
-        [one] { "    " }{ $count } брошена
-        [few] { "    " }{ $count } брошены
-        [many] { "    " }{ $count } брошено
-       *[other] { "    " }{ $count } брошено
-    }
-ko-import-finished-and-dnf = { "    " }прочитано: { $finished }, брошено: { $dnf }
 ko-import-hl-count =
     { $count ->
         [one] { $count } выделение
@@ -1925,8 +1901,6 @@ stats-zero-mins = 0 мин
 
 web-book-added = Добавлена «{ $title }».
 web-book-added-as = Добавлена «{ $title }» (сохранена как { $filename }).
-web-book-dnf = брошена
-web-book-dnf-progress = брошена · { $percent }%
 web-book-done = прочитана
 web-book-done-rereading = прочитана · перечитывается { $percent }%
 web-book-download-title = Скачать { $name }
@@ -2478,53 +2452,15 @@ library-deleted-sidecars-stayed = Удалено, но данные KOReader о�
 library-deleting = Удаление…
 library-deleting-items = Удаление ({ $items })…
 library-deletion-incomplete-title = Удаление не завершено
-library-empty = Пусто
 library-empty-folder = Эта папка пуста
 library-empty-genres = Нет жанров. Они берутся из тегов самих книг (EPUB, calibre, Markdown).
 library-empty-group = Эта группа пуста
 library-empty-series = Нет серий. Они берутся из метаданных EPUB, FB2 и calibre.
 library-finding-books = Поиск книг
-library-folder-books-including-subfolders = { $books }, включая подпапки
 library-folder-created = Папка создана
-library-folder-details-title = Сведения о папке
 library-folder-name-placeholder = Имя папки
 library-folder-renamed = Папка переименована
-library-go-to-page = Перейти к странице
 library-loading-states = Загрузка статусов…
-library-mark-confirm-finished = Отметить
-library-mark-confirm-unfinished = Снять отметку
-library-mark-folder-finished-body =
-    { $count ->
-        [one] Отметить { $count } книгу в папке «{ $name }» и её подпапках как прочитанную? Позиции чтения сохранятся.
-        [few] Отметить { $count } книги в папке «{ $name }» и её подпапках как прочитанные? Позиции чтения сохранятся.
-       *[many] Отметить { $count } книг в папке «{ $name }» и её подпапках как прочитанные? Позиции чтения сохранятся.
-    }
-library-mark-folder-finished-title = Отметить папку прочитанной?
-library-mark-folder-finished-unknown-body = Отметить книги в папке «{ $name }» и её подпапках как прочитанные? Позиции чтения сохранятся.
-library-mark-folder-unfinished-body =
-    { $count ->
-        [one] Отметить { $count } книгу в папке «{ $name }» и её подпапках как непрочитанную? Чтение продолжится с места остановки.
-        [few] Отметить { $count } книги в папке «{ $name }» и её подпапках как непрочитанные? Чтение продолжится с места остановки.
-       *[many] Отметить { $count } книг в папке «{ $name }» и её подпапках как непрочитанные? Чтение продолжится с места остановки.
-    }
-library-mark-folder-unfinished-title = Отметить папку непрочитанной?
-library-mark-folder-unfinished-unknown-body = Отметить книги в папке «{ $name }» и её подпапках как непрочитанные? Чтение продолжится с места остановки.
-library-mark-group-finished-body =
-    { $count ->
-        [one] Отметить { $count } книгу в «{ $name }» как прочитанную? Позиции чтения сохранятся.
-        [few] Отметить { $count } книги в «{ $name }» как прочитанные? Позиции чтения сохранятся.
-       *[many] Отметить { $count } книг в «{ $name }» как прочитанные? Позиции чтения сохранятся.
-    }
-library-mark-group-finished-title = Отметить все прочитанными?
-library-mark-group-finished-unknown-body = Отметить книги в «{ $name }» как прочитанные? Позиции чтения сохранятся.
-library-mark-group-unfinished-body =
-    { $count ->
-        [one] Отметить { $count } книгу в «{ $name }» как непрочитанную? Чтение продолжится с места остановки.
-        [few] Отметить { $count } книги в «{ $name }» как непрочитанные? Чтение продолжится с места остановки.
-       *[many] Отметить { $count } книг в «{ $name }» как непрочитанные? Чтение продолжится с места остановки.
-    }
-library-mark-group-unfinished-title = Отметить все непрочитанными?
-library-mark-group-unfinished-unknown-body = Отметить книги в «{ $name }» как непрочитанные? Чтение продолжится с места остановки.
 library-marked-finished = Отмечена прочитанной
 library-marked-group-finished = Отмечено в «{ $name }» (прочитанными): { $books }
 library-marked-group-partial = Ошибка сохранения: { $error }. Отмечено: { $books }.
@@ -2557,7 +2493,6 @@ library-new-folder-title = Новая папка
 library-no-books-short = Книг нет
 library-open-book-removed = Книга удалена
 library-open-state-unreadable = Не удалось прочитать сохранённое место в книге. Попробуйте ещё раз чуть позже.
-library-page-of = Страница { $page } из { $pages }
 library-paste-choose-dest = Выберите папку назначения
 library-paste-choose-other = Выберите другую папку
 library-paste-inside-moving = Нельзя вставить внутрь перемещаемой папки
@@ -2583,7 +2518,6 @@ library-selection-count =
     }
 library-selection-moving = Перемещение ({ $items })
 library-selection-word = выбрано
-library-starts-with = Начинается с: { $start }
 library-synopsis-empty = У этой книги нет аннотации
 library-synopsis-empty-sheet = У этой книги нет аннотации.
 library-synopsis-error = Не удалось прочитать аннотацию: { $error }

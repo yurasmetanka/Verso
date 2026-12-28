@@ -198,6 +198,10 @@ impl Books {
         // An empty place says so below.
         let nothing = self.shows_nothing() && !self.scanning && !self.status_waiting();
         self.frame.head.note = if nothing { String::new() } else { self.library_subtitle_with(cx.l10n) };
+        // Without the folders.
+        let books_only = !self.folders.is_empty() && !self.books.is_empty() && !self.scanning;
+        self.frame.head.note_short =
+            if books_only { counted(self.books.len(), CountNoun::Book, cx.l10n) } else { String::new() };
         self.frame.head.draw(cx);
     }
     /// The status bar, and when its time changes.

@@ -110,36 +110,35 @@ fn page_jump_moves_browsing_and_search_pages_and_defers_updates() -> anyhow::Res
     books.refresh(&t);
     assert_eq!(books.pager.pages, 2);
     let counter = books.page_count(&t);
-    let last = |books: &Books| {
-        let r = books.jump().unwrap().slider.rect();
-        Point::new(r.right() - 1, r.center().y)
-    };
+    let forward = |books: &Books| books.jump().unwrap().steps()[1].center();
     with_cx(&t, screen, |cx| {
-        // Page buttons page like a swipe, stopping at the ends, but not under a sheet.
+        // Page buttons page like a swipe, stopping at the ends, but not under a panel.
         books.on_key(KeyAction::PageNext, cx);
         assert_eq!((books.pager.page, books.grid.page), (1, 1));
         books.on_key(KeyAction::PageNext, cx);
         assert_eq!(books.pager.page, 1);
         books.on_key(KeyAction::PagePrev, cx);
         assert_eq!((books.pager.page, books.grid.page), (0, 0));
-        // Tapping above the sheet closes it without moving.
+        // A tap outside the panel closes it without moving.
         tap(&mut books, counter, cx);
         assert!(books.jump().is_some());
         books.on_key(KeyAction::PageNext, cx);
         assert_eq!(books.pager.page, 0);
-        assert_eq!(books.page_start(1), books.shown_book(12).unwrap().metadata.title);
         books.pending = Some(Snapshot { index: books.index.clone(), ..Default::default() });
         books.apply_pending(cx);
-        assert!(books.pending.is_some(), "library updates wait for the sheet");
+        assert!(books.pending.is_some(), "library updates wait for the panel");
         tap(&mut books, Point::new(600, 400), cx);
         assert!(books.jump().is_none());
         assert_eq!(books.pager.page, 0);
-        // Releasing the slider jumps and saves the page.
+        // + turns the page behind the panel, up to the last.
         tap(&mut books, counter, cx);
-        let p = last(&books);
-        tap(&mut books, p, cx);
-        assert!(books.jump().is_none());
-        assert_eq!((books.pager.page, books.grid.page), (1, 1));
+        let p = forward(&books);
+        for _ in 0..2 {
+            tap(&mut books, p, cx);
+            assert_eq!(books.jump().map(JumpPanel::page), Some(1));
+            assert_eq!((books.pager.page, books.grid.page), (1, 1));
+        }
+        books.overlay = None;
         // Navigation goes to the writer once the frame showing it is presented.
         assert_ne!(store.navigation().page(), 1);
         books.after_present();
@@ -149,11 +148,20 @@ fn page_jump_moves_browsing_and_search_pages_and_defers_updates() -> anyhow::Res
         books.toggle_search(cx);
         books.search_for("Title", cx);
         assert_eq!((books.pager.page, books.pager.pages), (0, 3), "eight rows to a page");
+        // The panel stands on the bottom bar, so the keyboard goes first.
+        books.show_keyboard(true, &t);
+        assert!(books.pager.pages > 3, "fewer rows over the keyboard");
         let search_counter = books.page_count(&t);
         tap(&mut books, search_counter, cx);
-        let p = last(&books);
+        assert!(!books.typing());
+        assert_eq!(books.jump().unwrap().rect().bottom(), books.nav.rect().y);
+        let p = forward(&books);
+        for page in 1..=2 {
+            tap(&mut books, p, cx);
+            assert_eq!(books.search.as_ref().unwrap().page, page);
+        }
         tap(&mut books, p, cx);
-        assert_eq!(books.search.as_ref().unwrap().page, 2);
+        assert_eq!(books.pager.page, 2, "the last of the three pages without the keyboard");
     });
     drop(books);
     std::fs::remove_dir_all(root)?;
@@ -643,7 +651,7 @@ fn a_single_root_library_skips_the_chooser() -> anyhow::Result<()> {
         assert!(!books.is_home());
         assert_eq!(books.navigation.folder, Some(library.clone()));
         assert!(books.is_top_level());
-        assert_eq!(books.library_subtitle(), "1 folder · 2 books");
+        assert_eq!(books.library_subtitle(), "1 folder, 1 book");
         assert!(books.frame.back.is_none(), "no Back at single-root top level");
         assert!(books.new_folder_parent().is_some(), "New folder at single-root top level");
         // Entering a subfolder shows Back.
@@ -720,7 +728,12 @@ fn browse_by_groups_navigate_like_folders_without_folder_actions() -> anyhow::Re
         let hobb = books.grid.cells()[0].1.center();
         tap(&mut books, hobb, cx);
         assert_eq!(books.breadcrumb(), ["Authors", "Hobb, Robin"]);
-        assert_eq!((names(&books), books.books.len(), books.pager.pages), (vec!["Farseer".into()], 14, 2));
+        // Her series comes first, in its order whatever the sort, then the rest.
+        let headings = |b: &Books| b.grid.headings().iter().map(|&(i, _)| b.parts[i].name(b.l10n)).collect::<Vec<_>>();
+        assert_eq!(headings(&books), ["Farseer", "Other books"]);
+        assert_eq!((books.tiles.len(), books.books.len(), books.pager.pages), (0, 16, 3));
+        assert_eq!(ids(&books)[..3], ["15", "14", "0"]);
+        assert_eq!(books.library_subtitle(), "16 books");
         // Book actions: no Move, in the menu or the selection.
         books.open_menu("0".into(), Point::new(600, 600), &t);
         let labels = books.menu_labels();
@@ -733,18 +746,18 @@ fn browse_by_groups_navigate_like_folders_without_folder_actions() -> anyhow::Re
         let next = books.next_button(&t);
         tap(&mut books, next, cx);
         assert_eq!(books.pager.page, 1);
-        let (group, series) = (books.tiles[0].group.clone(), books.tiles[0].series.clone());
-        books.open_group(Some(group), series, cx);
-        assert_eq!(books.breadcrumb(), ["Authors", "Hobb, Robin", "Farseer"]);
-        assert_eq!(ids(&books), ["15", "14"], "series order, whatever the sort");
-        books.open_browse_panel(books.hand(), &t);
-        assert!(books.browse_panel().unwrap().tile(BrowseChoice::Sort(Sort::Title)).unwrap().dimmed);
-        books.overlay = None;
+        assert_eq!(headings(&books), ["Other books"], "a part that goes on repeats its heading");
         let back = books.back_button();
         tap(&mut books, back, cx);
-        assert_eq!((books.breadcrumb().len(), books.pager.page), (2, 1), "back to the author at its page");
-        tap(&mut books, back, cx);
         assert!(books.is_top_level());
+        tap(&mut books, hobb, cx);
+        assert_eq!(books.pager.page, 1, "each place keeps its page");
+        // The Library button goes to the view's top, and from there nowhere.
+        let library = books.nav.rect().columns(4, 0)[Place::Library.index()].center();
+        for _ in 0..2 {
+            tap(&mut books, library, cx);
+            assert!(books.is_top_level() && books.navigation.browse == Browse::Authors);
+        }
 
         // A group's menu: no folder actions; its search finds only its books.
         books.open_group_menu(1, Point::new(600, 600), &t);
@@ -830,55 +843,98 @@ fn all_books_lists_every_library_book_in_sort_order_and_is_remembered() -> anyho
 }
 
 #[test]
-fn jump_letters_mark_first_new_letters_and_fold_accents() {
-    // The issue's example: B, F, G and T start over the pages, G on F's
-    // page. On each page the first letter not seen before gets a marker,
-    // so C, G and Z, which share a page with an earlier new letter, get none.
-    let texts = ["Apple", "Apricot", "Banana", "Cherry", "Fig", "Grape", "Tango", "Zebra"];
-    assert_eq!(Books::jump_markers(texts, 2), [('A', 0), ('B', 1), ('F', 2), ('T', 3)]);
+fn letters_are_of_alphabetical_listings_only_and_fold_accents() {
+    // Every letter counts, however many start on one page.
+    let texts = ["Apple", "Apricot", "Banana", "Cherry", "Fig", "Grape", "Tango"];
+    assert_eq!(Books::letters(texts), [('A', 0), ('B', 2), ('C', 3), ('F', 4), ('G', 5), ('T', 6)]);
 
     // Accents fold as search folds them, digits share `#` (a shorter number
     // sorts first, so 300 before 2001 is in order). In the sort's own byte
     // order ASCII Z comes before É, so the accented titles after Zebra add
-    // no second E and the markers stay.
+    // no second E and the letters stay.
     let texts = ["300", "2001", "Eel", "Zebra", "Éclair", "Émile", "Ωmega"];
-    assert_eq!(Books::jump_markers(texts, 1), [('#', 0), ('E', 2), ('Z', 3), ('Ω', 6)]);
+    assert_eq!(Books::letters(texts), [('#', 0), ('E', 2), ('Z', 3), ('Ω', 6)]);
 
     // A text starting with neither a letter nor a digit sorts ahead of the
-    // letters and gets no marker, not the letter after its quote.
-    assert_eq!(Books::jump_markers(["\"Quoted\"", "Apple", "Quince"], 1), [('A', 1), ('Q', 2)]);
+    // letters and gets none, not the letter after its quote.
+    assert_eq!(Books::letters(["\"Quoted\"", "Apple", "Quince"]), [('A', 1), ('Q', 2)]);
 
-    // A listing whose first characters go backwards has no markers: a folder's
-    // name after a book's, and any other out-of-order text. (The Recent sorts
-    // are covered at screen level: every label is empty, so no letter shows.)
+    // A listing whose first characters go backwards has none. (The Recently
+    // sorts are covered at screen level: every text is empty.)
     for texts in [["Zoo", "Apple"], ["b", "A"]] {
-        assert!(Books::jump_markers(texts, 2).is_empty(), "{texts:?}");
+        assert!(Books::letters(texts).is_empty(), "{texts:?}");
     }
-    assert!(Books::jump_markers([""; 0], 2).is_empty());
-    assert!(Books::jump_markers(["Apple"], 0).is_empty());
+    assert!(Books::letters([""; 0]).is_empty());
 }
 
+/// The panel has a button for every letter on every screen, up to two
+/// alphabets, inside the page and big enough to hit: a seventh in a row where
+/// ten rows would make them lower.
 #[test]
-fn jump_letter_labels_drop_when_they_would_overlap() {
+fn every_letter_has_a_button_that_goes_to_its_page() {
+    let l10n_letters = |n: usize| ('A'..='Z').chain('А'..='Я').chain(['#', 'Ω']).take(n).zip(0..).collect::<Vec<_>>();
+    for (w, h, dpi) in [(1236, 1648, 300), (1648, 1236, 300), (600, 800, 167), (800, 600, 167)] {
+        let t = Theme::for_dpi(dpi);
+        let area = Rect::new(0, 0, w, h - t.sizes.reading_bar_h);
+        for (n, columns, width) in [(0, 4, 500), (12, 4, 500), (24, 4, 500), (25, 6, 660), (54, 6, 660), (60, 7, 763)] {
+            for side in [Side::Left, Side::Right] {
+                let mut panel = JumpPanel::new(side, area, l10n_letters(n), (3, 60), &t);
+                let letters: Vec<_> =
+                    panel.letters().into_iter().map(|(label, page, r)| (label.to_owned(), page, r)).collect();
+                assert_eq!(letters.len(), n, "{w}x{h}: {n} letters");
+                assert!(area.contains_rect(&panel.rect()), "{w}x{h}: {n} letters leave the page: {:?}", panel.rect());
+                assert!(letters.iter().all(|(_, _, r)| panel.rect().contains_rect(r)));
+                if (w, h) == (1236, 1648) {
+                    let lines = letters.iter().filter(|(_, _, r)| r.y == letters[0].2.y).count();
+                    assert_eq!((panel.rect().w, lines), (width, n.min(columns)), "{n} letters");
+                    assert!(letters.iter().all(|(_, _, r)| r.h == t.target), "{n} letters");
+                    if n == 12 {
+                        assert_eq!((panel.rect().y, panel.rect().h), (768, 604), "the design's panel");
+                    }
+                }
+                let now = std::time::Instant::now();
+                for (label, page, r) in letters {
+                    panel.on_gesture(&Gesture::Down(r.center()), now);
+                    let event = panel.on_gesture(&Gesture::Tap(r.center()), now);
+                    assert_eq!(event, Some(PanelEvent::Chosen(JumpEvent::Go(page))), "{label}");
+                }
+            }
+        }
+        // A script with no alphabet: as many as fit, from the first on.
+        let many: Vec<_> = (0x4e00..0x5000).filter_map(char::from_u32).zip(0..).collect();
+        let panel = JumpPanel::new(Side::Right, area, many, (0, 9), &t);
+        assert!(area.contains_rect(&panel.rect()) && panel.letters().len() > 24, "{w}x{h}");
+        assert_eq!(panel.letters()[0].1, 0);
+    }
+}
+
+/// While + or − is held only the number changes; the page turns on release,
+/// also when the finger slid off, and both stop at the ends.
+#[test]
+fn a_held_step_turns_the_page_on_release() {
     let t = Theme::for_dpi(300);
-    let screen = Rect::new(0, 0, 1272, 1696);
-    let mut jump = PageJump::new(&t, screen, 0, 20, L10n::default(), vec![('A', 0), ('B', 1), ('C', 2), ('D', 19)]);
-    let placed = jump.layout_markers(|_| 60);
-    let letters: Vec<char> = placed.iter().map(|(c, _, _)| *c).collect();
-    assert_eq!(letters, ['A', 'C', 'D'], "B sits on A's label and drops; D keeps the far edge");
-    // Only a drawn label is tappable: B's slot still exists, but no label
-    // was placed there, so a tap on the part of the slot clear of A's and
-    // C's labels jumps nowhere.
-    let slot = jump.marker_rects[1];
-    let right_of_a = placed[0].1.right();
-    let left_of_c = placed[1].1.x;
-    let x = (right_of_a + left_of_c) / 2;
-    assert!(slot.contains(Point::new(x, slot.center().y)), "the point is on B's slot");
-    assert!(jump.on_gesture(&Gesture::Tap(Point::new(x, slot.center().y))).is_none(), "a dropped label isn't tappable");
+    let mut panel = JumpPanel::new(Side::Right, Rect::new(0, 0, 1236, 1372), Vec::new(), (3, 7), &t);
+    let mut now = std::time::Instant::now();
+    let [less, more] = panel.steps().map(|r| r.center());
+    let off = Point::new(20, 20);
+    for (at, end, page) in [(more, Gesture::End(more), 6), (less, Gesture::End(less), 0), (more, Gesture::End(off), 6)]
+    {
+        panel.on_gesture(&Gesture::Down(at), now);
+        assert_eq!(panel.on_gesture(&Gesture::LongPress(at), now), None);
+        while let Some(due) = panel.deadline() {
+            now = due;
+            assert!(panel.on_tick(now));
+        }
+        assert_eq!(panel.page(), page, "as far as it goes");
+        assert_eq!(panel.on_gesture(&end, now), Some(PanelEvent::Chosen(JumpEvent::Turn(page))));
+    }
+    // At the end there is nothing to press.
+    panel.on_gesture(&Gesture::Down(more), now);
+    assert_eq!(panel.on_gesture(&Gesture::Tap(more), now), None);
 }
 
 #[test]
-fn jump_sheet_letters_follow_the_sort_and_tapping_one_jumps() -> anyhow::Result<()> {
+fn letters_follow_the_listing_and_tapping_one_goes_to_its_page() -> anyhow::Result<()> {
     let root = temp_root("jump-letters");
     let store = Store::at(root.clone());
     store.save_library_folders(vec!["/books".into()])?;
@@ -905,22 +961,21 @@ fn jump_sheet_letters_follow_the_sort_and_tapping_one_jumps() -> anyhow::Result<
         assert_eq!(books.pager.pages, 2, "24 books at 12 per page");
         let counter = books.page_count(&t);
         tap(&mut books, counter, cx);
-        let jump = books.jump().expect("the sheet opens");
-        assert_eq!(jump.markers, [('A', 0), ('F', 1)]);
-        // The drawn label: its slot is a whole page wide, the label sits
-        // at the slot's right end (page 1 is the track's far end).
-        let rect = jump.layout_markers(|_| 20)[1].1;
-        tap(&mut books, rect.center(), cx);
+        let jump = books.jump().expect("the panel opens");
+        let letters: Vec<_> = jump.letters().into_iter().map(|(letter, page, _)| (letter, page)).collect();
+        assert_eq!(letters, [("A", 0), ("B", 0), ("F", 1), ("T", 1)]);
+        let f = jump.letters()[2].2.center();
+        tap(&mut books, f, cx);
         assert_eq!(books.pager.page, 1, "tapping F jumps to its page");
         assert!(books.jump().is_none());
 
         // The Recently sorts have no text to show.
         books.set_sort(Sort::RecentlyAdded, cx);
-        assert!(books.jump_markers_for_listing().is_empty());
+        assert!(books.listing_letters().is_empty());
         books.set_sort(Sort::RecentlyRead, cx);
-        assert!(books.jump_markers_for_listing().is_empty());
+        assert!(books.listing_letters().is_empty());
 
-        // A folder ahead of the books goes backwards in Author order.
+        // With a folder ahead of them, the books, which are more.
         let mut index = store.library();
         let mut folder_book = book(24);
         folder_book.path = "/books/Zoo/z.epub".into();
@@ -930,16 +985,16 @@ fn jump_sheet_letters_follow_the_sort_and_tapping_one_jumps() -> anyhow::Result<
         store.save_library(&index).unwrap();
         books.receive(Snapshot { index: Arc::new(index), ..Default::default() }, cx);
         books.set_sort(Sort::Author, cx);
-        assert!(books.jump_markers_for_listing().is_empty(), "folders then books");
+        assert_eq!(books.listing_letters(), [('A', 0), ('B', 0), ('F', 1), ('T', 1)]);
 
         // The Authors view orders by surname, not the displayed name: every
         // tile displays "Test …uthor NN" but sorts by "…uthor NN, Test".
         books.set_browse(Browse::Authors, cx);
-        assert_eq!(books.jump_markers_for_listing(), [('A', 0), ('F', 1), ('Z', 2)]);
+        assert_eq!(books.listing_letters(), [('A', 0), ('B', 0), ('F', 1), ('T', 2), ('Z', 3)]);
 
-        // The Status view is left out explicitly.
+        // Status groups have no order of letters.
         books.set_browse(Browse::Status, cx);
-        assert!(books.jump_markers_for_listing().is_empty(), "Status shows none");
+        assert!(books.listing_letters().is_empty(), "Status shows none");
     });
     drop(books);
     std::fs::remove_dir_all(root)?;

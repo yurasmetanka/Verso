@@ -1402,7 +1402,7 @@ function renderBooks() {
       prog.textContent = b.finished
         ? (b.rereading ? tr("web-book-done-rereading", { percent: b.progress || 0 }) : tr("web-book-done"))
         : b.did_not_finish
-          ? (typeof b.progress === "number" ? tr("web-book-dnf-progress", { percent: b.progress }) : tr("web-book-dnf"))
+          ? (typeof b.progress === "number" ? tr("web-book-gave-up-progress", { percent: b.progress }) : tr("web-book-gave-up"))
           : (typeof b.progress === "number" ? b.progress + "%" : tr("web-book-new"));
       if (b.finished && b.finished_at) {
         const finishedDate = new Date(b.finished_at * 1000).toLocaleDateString(LANG, { day: "numeric", month: "short", year: "numeric" });

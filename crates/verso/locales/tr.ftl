@@ -116,20 +116,9 @@ browse-count-genres =
     { $count ->
        *[other] { $count } tür
     }
-browse-count-groups =
-    { $count ->
-       *[other] { $count } grup
-    }
 status-reading = Okunuyor
-status-unread = Okunmadı
 status-finished = Bitti
-status-did-not-finish = Yarım bırakıldı
 library-unknown-author = Bilinmeyen yazar
-library-standalones = Seri dışı
-library-count-standalones =
-    { $count ->
-       *[other] { $count } seri dışı
-    }
 library-language-unknown = Bilinmiyor
 library-language-detected = { $language } (algılandı)
 library-language-detected-tagged = { $language } (algılandı; etiketi: { $tagged })
@@ -627,11 +616,6 @@ ko-import-finished-only =
     { $count ->
        *[other] { "    " }{ $count } bitti olarak işaretlendi
     }
-ko-import-dnf-only =
-    { $count ->
-       *[other] { "    " }{ $count } yarım bırakıldı olarak işaretlendi
-    }
-ko-import-finished-and-dnf = { "    " }{ $finished } bitti, { $dnf } yarım bırakıldı
 ko-import-hl-count =
     { $count ->
        *[other] { $count } vurgu
@@ -2045,8 +2029,6 @@ stats-zero-mins = 0 dk
 
 web-book-added = “{ $title }” eklendi.
 web-book-added-as = “{ $title }” eklendi (şu adla kaydedildi: { $filename }).
-web-book-dnf = yarım bırakıldı
-web-book-dnf-progress = yarım bırakıldı · %{ $percent }
 web-book-done = bitti
 web-book-done-rereading = bitti · yeniden okunuyor %{ $percent }
 web-book-download-title = { $name } indir
@@ -2618,45 +2600,15 @@ library-deleted-sidecars-stayed = Silindi, ama KOReader verileri yerinde kaldı:
 library-deleting = Siliniyor…
 library-deleting-items = { $items } siliniyor…
 library-deletion-incomplete-title = Silme tamamlanmadı
-library-empty = Boş
 library-empty-folder = Bu klasör boş
 library-empty-genres = Tür yok. Türler kitapların kendi etiketlerinden gelir: EPUB konuları, calibre etiketleri, Markdown etiketleri.
 library-empty-group = Bu grup boş
 library-empty-series = Seri yok. Seriler EPUB, FB2 ve calibre meta verilerinden gelir.
 library-finding-books = Kitaplar bulunuyor
-library-folder-books-including-subfolders = { $books }, alt klasörler dahil
 library-folder-created = Klasör oluşturuldu
-library-folder-details-title = Klasör ayrıntıları
 library-folder-name-placeholder = Klasör adı
 library-folder-renamed = Klasörün adı değiştirildi
-library-go-to-page = Sayfaya git
 library-loading-states = Okuma durumları yükleniyor…
-library-mark-confirm-finished = Bitti olarak işaretle
-library-mark-confirm-unfinished = Bitmemiş olarak işaretle
-library-mark-folder-finished-body =
-    { $count ->
-       *[other] “{ $name }” ve alt klasörlerindeki { $count } kitap bitti olarak işaretlensin mi? Okuma konumları korunur.
-    }
-library-mark-folder-finished-title = Klasör bitti olarak işaretlensin mi?
-library-mark-folder-finished-unknown-body = “{ $name }” ve alt klasörlerindeki kitaplar bitti olarak işaretlensin mi? Okuma konumları korunur.
-library-mark-folder-unfinished-body =
-    { $count ->
-       *[other] “{ $name }” ve alt klasörlerindeki { $count } kitap bitmemiş olarak işaretlensin mi? Kaldıkları yere döner.
-    }
-library-mark-folder-unfinished-title = Klasör bitmemiş olarak işaretlensin mi?
-library-mark-folder-unfinished-unknown-body = “{ $name }” ve alt klasörlerindeki kitaplar bitmemiş olarak işaretlensin mi? Kaldıkları yere döner.
-library-mark-group-finished-body =
-    { $count ->
-       *[other] “{ $name }” içindeki { $count } kitap bitti olarak işaretlensin mi? Okuma konumları korunur.
-    }
-library-mark-group-finished-title = Tümü bitti olarak işaretlensin mi?
-library-mark-group-finished-unknown-body = “{ $name }” içindeki kitaplar bitti olarak işaretlensin mi? Okuma konumları korunur.
-library-mark-group-unfinished-body =
-    { $count ->
-       *[other] “{ $name }” içindeki { $count } kitap bitmemiş olarak işaretlensin mi? Kaldıkları yere döner.
-    }
-library-mark-group-unfinished-title = Tümü bitmemiş olarak işaretlensin mi?
-library-mark-group-unfinished-unknown-body = “{ $name }” içindeki kitaplar bitmemiş olarak işaretlensin mi? Kaldıkları yere döner.
 library-marked-finished = Bitti olarak işaretlendi
 library-marked-group-finished = “{ $name }” içindeki { $books } bitti olarak işaretlendi
 library-marked-group-partial = Kitap durumu kaydedilemedi: { $error }. { $books } işaretlendi.
@@ -2689,7 +2641,6 @@ library-new-folder-title = Yeni klasör
 library-no-books-short = Kitap yok
 library-open-book-removed = Kitap kaldırıldı
 library-open-state-unreadable = Bu kitabın kayıtlı konumu okunamadı. Birazdan yeniden deneyin.
-library-page-of = Sayfa { $page } / { $pages }
 library-paste-choose-dest = Bir hedef klasör seçin
 library-paste-choose-other = Başka bir klasör seçin
 library-paste-inside-moving = Taşınan bir klasörün içine yapıştırılamaz
@@ -2713,7 +2664,6 @@ library-selection-count =
     }
 library-selection-moving = { $items } taşınıyor
 library-selection-word = seçili
-library-starts-with = { $start } ile başlıyor
 library-synopsis-empty = Bu kitabın özeti yok
 library-synopsis-empty-sheet = Bu kitabın özeti yok.
 library-synopsis-error = Özet okunamadı: { $error }

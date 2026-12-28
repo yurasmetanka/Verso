@@ -141,11 +141,13 @@ ways:
   panel](#browse-panel), where you choose what Library shows and how.
 - **Page buttons:** at the top right, beside the number of books. You can also
   swipe left or right to turn pages. The buttons turn gray on the first and the
-  last page. Tap the page number (`1 of 5`) for a **Go to page** slider.
+  last page. Tap the page number (`1 of 5`) to [go to a letter or a
+  page](#folder-browser).
 - **Current book:** the book you're reading stays above the bottom buttons.
   Tap it to go on reading.
 - **Back:** inside a folder or a group, **Back** beside the current book takes
-  you up one level.
+  you up one level. To go straight to the top, tap **Library** at the bottom.
+  At the top, another tap goes to the first page.
 - **No books:** if Verso finds no books at all, Library offers the same ways to
   add some as Home.
 
@@ -317,16 +319,21 @@ seconds of opening it, you may see the Kindle's Home for a moment.
 
 - **Ordering:** subfolders come first, by name, including empty ones. Books
   follow, in the order you chose under **Sort**.
-- **Going to a page:** when the list is in alphabetical order, such as sorted
-  by title or author, letters under the **Go to page** slider mark the pages
-  where they start. Tap a letter to go to its page. Accented letters count as
-  plain ones, and every digit shows as `#`. Letters that would overlap are left
-  out.
-- **Full location:** to see where a folder is on the device, hold it and tap
-  **Details**.
+- **Counts:** beside the page number, Library says how many folders and books
+  the list has on all its pages. Books inside those folders aren't counted.
+- **Going to a letter or a page:** tap the page number. When the list is in
+  alphabetical order, such as sorted by title or author, **Go to a letter** has
+  a button for every letter a name starts with. Tap one to go to the page where
+  it starts. Accented letters count as plain ones, and every digit is under
+  `#`. In a folder with both folders and books, the letters are those of
+  whichever there are more of. Under **Go to a page**, **−** and **+** turn the
+  page behind the panel. Hold one to count through the pages quickly; the page
+  turns when you let go. Tap outside the panel to close it.
+- **Full location:** inside a folder, tap the title to see which folders it is
+  in. Holding a folder shows that too.
 - **Covers** (**Settings → Library → Covers**):
-  - **Folder previews**: **Stack** (default, three covers with the book you read
-    last in front), **Latest** (the cover of the book you read last under a
+  - **Folder previews**: **Stack** (default, up to three covers with the book
+    you read last in front), **Latest** (the cover of the book you read last under a
     folder tab), or **Icon** (a folder icon with the number of books). A book
     without a cover shows its title and author on a plain card, as it does on
     its own.
@@ -368,8 +375,8 @@ can see the result behind it. Tap outside to close it.
 - **All books:** every book in one list, without folders.
 - **Folders:** your folders, as they are on the Kindle.
 - **Authors**, **Series**, **Genres** or **Status:** the whole library in
-  groups. The Status groups are **Reading**, **Unread**, **Finished** and **Did
-  not finish**.
+  groups. The Status groups are **Reading**, **Not started**, **Finished** and
+  **Gave up**.
 
 **Sort** puts the books in order. Search has the same choices in its own
 panel:
@@ -387,7 +394,9 @@ panel:
 - **Recently added** (the newest files first)
 
 **Show** switches between **Covers** and a **List** with each book's title,
-author, series and progress. Verso remembers both. Search always shows a list.
+author, series and progress. Authors, series, genres and statuses are always a
+list; Show changes only the books inside them. Search always shows a list. Verso
+remembers what you choose under Sort and Show.
 
 **Folders and files** has the rest:
 
@@ -400,15 +409,18 @@ Groups work like folders, and Verso remembers which view you chose and your
 place in it.
 
 - Authors are sorted by surname, and a book with several authors appears under
-  each of them. Books in a series stay in series order. Inside an author or a
-  genre, two or more books from the same series are gathered into a subfolder.
-- In **Series**, books without a series name appear together in **Standalones**
-  at the end of the list. You can sort the books inside this folder.
+  each of them.
+- On an author's or genre's page, two or more books from the same series are
+  together under the name of the series, in series order. All the other books
+  follow under **Other books**, in the order you chose under **Sort**.
+- In **Series**, each row says how many of the books you've finished. Books
+  without a series name are together in **Not in a series** at the end of the
+  list. You can sort those.
 - Genres come from the tags inside the books. Verso merges different spellings
   of the same genre and drops labels such as *Retail*. A genre appears only
   when at least two books have it.
-- Hold a group to search in it, or to mark all its books finished or
-  unfinished.
+- Hold a group, or the name of a series on an author's or genre's page, to
+  search in it or to mark all its books as finished.
 
 ### Search
 
@@ -421,7 +433,8 @@ Accents don't matter: `di tim` finds *Đi tìm*, and `елка` finds *Ёлка*
 
 - **Open a book:** tap it. Hold it for the same panel as in Library.
 - **More books:** if they don't fit on one page, turn pages with the buttons at
-  the top right, or swipe left or right.
+  the top right, or swipe left or right. Tap the page number to go to a letter
+  or a page, as in Library.
 - **Put the keyboard away:** press **Search** on it, or tap an empty part of the
   page. The page then has room for more books, and the field stays above the
   bottom buttons. Tap the field to type again.
@@ -480,11 +493,22 @@ Tap outside the panel to close it.
     when you hold a book on Home.
   - **Select**, **Move** and **Delete**. Deleting a book removes the file along
     with its reading state, cached cover and KOReader `.sdr` folder.
-- **Folders:** **Details**, **Search** inside the folder, **Finished** for all
-  its books, **Select**, **Move**, **New folder** inside it, **Rename** and
-  **Delete**. Before deleting a folder, Verso tells you how many folders and
-  books are inside. Your library's top-level folders can't be selected, moved,
-  renamed or deleted.
+- **Folders:** the panel says how many books the folder has, counting those in
+  the folders inside it, and where it is.
+  - **Search** looks for books inside the folder.
+  - **Finished** marks all its books as finished. Verso first tells you how
+    many will change, and you can still choose **Leave as is**. Your place in
+    each book stays. When all of them are finished the button is black, and
+    tapping it takes the marks off.
+  - **Select**, **Rename**, **Move** and **Delete**. Before deleting a folder,
+    Verso tells you how many folders and books are inside. Your library's
+    top-level folders can't be selected, moved, renamed or deleted, so these
+    buttons are gray.
+  - To make a new folder inside it, open the folder, tap the title and choose
+    **New folder**.
+- **Authors, series, genres and statuses:** the panel says how many books there
+  are and how many of them you've finished. It has **Search** and **Finished**,
+  which work as they do for a folder.
 
 **Select** lets you tick several items, even on different pages, and then
 **Move** or **Delete** them with the buttons above the bottom bar. **Select
@@ -1596,7 +1620,7 @@ KOReader's files.
 - **Whole library** (**Settings → Library → Import → KOReader
   import**): Verso reads each
   book's `.sdr` folder and `/mnt/us/koreader/history.lua`. It first shows a
-  preview: how many books will be updated or marked finished or did not finish,
+  preview: how many books will be updated or marked as finished or given up,
   and how many new highlights, notes and bookmarks it found. Then it imports
   everything in one pass. It never overwrites a newer position in Verso, and
   never re-marks a book you unmarked yourself. Highlights are placed in each

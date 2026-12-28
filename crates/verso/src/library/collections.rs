@@ -24,8 +24,9 @@ pub struct Navigation {
     pub folder_pages: BTreeMap<PathBuf, usize>,
     /// Folders, where `folder` is the place, or a view of groups.
     pub browse: Browse,
-    /// In a view of groups: the open group's key (none at the top), and the
-    /// series sub-folder's key inside it.
+    /// In a view of groups: the open group's key (none at the top). A series
+    /// inside an author or genre was a sub-folder once: its key is still
+    /// read, and then left empty (`Books::old_series_start`).
     pub group: Option<String>,
     pub series: Option<String>,
     /// Pages in views of groups, by [`Navigation::group_place`].
@@ -216,7 +217,7 @@ impl Collections {
     }
 
     /// The name `path` sorts by: its own, or the store books' one.
-    fn sort_name(&self, path: &Path) -> String {
+    pub fn sort_name(&self, path: &Path) -> String {
         if self.store_books.as_deref() != Some(path) {
             name(path)
         } else if path == Path::new(super::amazon::FOLDER) {

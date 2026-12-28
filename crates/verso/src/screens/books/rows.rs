@@ -1,9 +1,14 @@
 //! Library's grid (`library_grid`): covers with their titles, or in List rows
 //! of one height, one column of them (two in landscape), which Search always
-//! has (`list_grid`). A row has a small cover, title over author · series · format
-//! tag, and at the right how far the book is read; a folder's or group's has
-//! its icon, name and count.
+//! has (`list_grid`). A row has a small cover, title over author · series ·
+//! format tag, and at the right how far the book is read; a folder's or
+//! group's has its picture (`folder_tile`) small, its name and count, and a ›.
+//! Groups are always rows, whatever the view (`Books::list`).
+//!
+//! An author's or genre's series are parts of the grid with a heading over
+//! each (`headings`, `Books::draw_headings`).
 use super::cover_draw::{draw_cover, format_tag, labels_h};
+use super::folder_tile;
 use super::home::{draw_divider, draw_press};
 use super::progress::{self, Fill};
 use super::text::{CountNoun, counted, folder_name, folder_subtitle, path_tail};
@@ -16,7 +21,7 @@ use crate::platform::RefreshMode;
 use crate::store::LibraryView;
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::Grid;
+use crate::ui::widgets::{Grid, Headings};
 
 /// A cover's width where there is room for it: 222 px at 300 dpi.
 const COVER_W_MM: f32 = 18.8;
@@ -25,6 +30,17 @@ const COLUMN_GAP_MM: f32 = 3.05;
 const ROW_GAP_MM: f32 = 1.02;
 /// A list row's cover.
 const ROW_COVER_MM: f32 = 10.67;
+/// The width of a folder's or group's picture in a row, as high as a cover.
+const ROW_STACK_MM: f32 = 8.47;
+/// Before the › of a row, and between its text and what stands before that.
+const ROW_END_GAP_MM: f32 = 1.2;
+/// Over a series heading at the top of a page, more where another part ends
+/// above it, and under it.
+const HEADING_ABOVE_MM: f32 = 0.68;
+const HEADING_MORE_MM: f32 = 1.69;
+const HEADING_BELOW_MM: f32 = 1.69;
+/// Between a heading and its count.
+const HEADING_COUNT_MM: f32 = 1.69;
 /// Between a row's cover and its text.
 const ROW_GAP_X_MM: f32 = 2.71;
 /// The right end of a book's row: the percentage and its bar.
@@ -51,10 +67,24 @@ fn cover_rows(screen: Rect, h: i32, t: &Theme) -> (i32, i32) {
     (rows, w.min(cover_h * 2 / 3).max(1))
 }
 
-/// Library's grid of `count` items in `area`: covers, or rows in List. Shared
-/// by `refresh` and Home's off-thread warm-up, so a warmed page is the page
+/// What a grid holds: so many items, or parts with a heading over each.
+#[derive(Clone, Copy)]
+pub(super) enum Items<'a> {
+    Count(usize),
+    Parts(&'a [usize]),
+}
+
+/// The room over a part's first line.
+fn headings(t: &Theme) -> Headings {
+    let h = t.mm(HEADING_ABOVE_MM) + t.text.bar_title.line + t.mm(HEADING_BELOW_MM);
+    Headings { h, gap: t.mm(HEADING_MORE_MM) }
+}
+
+/// Library's grid of `items` in `area`: covers, or rows in List. Shared by
+/// `refresh` and Home's off-thread warm-up, so a warmed page is the page
 /// `refresh` shows.
-pub(super) fn library_grid(screen: Rect, area: Rect, count: usize, view: LibraryView, t: &Theme) -> Grid {
+pub(super) fn library_grid(screen: Rect, area: Rect, items: Items, view: LibraryView, t: &Theme) -> Grid {
+    let count = if let Items::Count(count) = items { count } else { 0 };
     match view {
         LibraryView::Tiles => {
             let least = t.mm(COLUMN_GAP_MM);
@@ -67,13 +97,20 @@ pub(super) fn library_grid(screen: Rect, area: Rect, count: usize, view: Library
             let (cell_h, gap_y) = (w * 3 / 2 + labels_h(t), t.mm(ROW_GAP_MM));
             let mut grid = Grid::new(count, cols as usize, rows as usize);
             let (w, h) = (cols * w + (cols - 1) * gap_x, rows * cell_h + (rows - 1) * gap_y);
+            if let Items::Parts(parts) = items {
+                grid.place_parts(Rect { w, ..area }, gap_x, gap_y, cell_h, parts.iter().copied(), headings(t));
+                return grid;
+            }
             grid.place(Rect { w, h, ..area }, gap_x, gap_y);
             grid
         }
         LibraryView::List => {
-            // The first divider is a little above where covers start.
-            let up = t.mm(0.34);
-            list_grid(screen, Rect { y: area.y - up, h: area.h + up, ..area }, count, t.sizes.list_row_h, t)
+            let mut grid = list_grid(screen, area, count, t.sizes.list_row_h, t);
+            if let Items::Parts(parts) = items {
+                let (parts, row_h) = (parts.iter().copied(), t.sizes.list_row_h);
+                grid.place_parts(area, t.sizes.margin_page, 0, row_h, parts, headings(t));
+            }
+            grid
         }
     }
 }
@@ -98,6 +135,11 @@ pub(super) fn row_cover(cell: Rect, t: &Theme) -> Rect {
 pub(super) fn row_icon(cell: Rect, t: &Theme) -> Rect {
     let cover = row_cover(cell, t);
     cover.center_box(cover.w, cover.w)
+}
+
+/// A folder's or group's picture in a list row.
+pub(super) fn row_stack(cell: Rect, t: &Theme) -> Rect {
+    Rect { w: t.mm(ROW_STACK_MM), ..row_cover(cell, t) }
 }
 
 /// A book row's second line: author, series and number, then the format
@@ -130,40 +172,63 @@ fn author_series(book: &Book, l10n: L10n) -> String {
     if authors.is_empty() { series_part } else { format!("{} · {series_part}", crate::gfx::isolate_bidi(authors)) }
 }
 
+/// A folder's or group's row, but its picture.
+struct NamedRow<'a> {
+    name: &'a str,
+    line: &'a str,
+    /// Before the ›: "1 of 4 finished".
+    end: &'a str,
+}
+
 impl Books {
-    /// The grid has rows: always in Search, never on Home.
+    /// The grid has rows (Home always shows covers): always in Search, in
+    /// List, and at the top of a view of groups, where Show only decides how
+    /// the books inside look.
     pub(super) fn list(&self) -> bool {
-        self.search.is_some() || self.view == LibraryView::List && !self.is_home()
+        !self.is_home() && self.shown_view() == LibraryView::List
+    }
+    /// The view the grid is laid out in.
+    pub(super) fn shown_view(&self) -> LibraryView {
+        if self.search.is_some() || self.at_groups() { LibraryView::List } else { self.view }
     }
 
-    /// Item `i` as a row in `cell`, with a line above it, but not above
-    /// Search's first ones. A pressed book's
-    /// cover gets an outline, as in the grid; a folder's icon turns black.
+    /// Item `i` as a row in `cell`, with a line above it, but not above the
+    /// first ones or under a heading. A pressed book's cover gets an outline,
+    /// as in the grid; so does a folder's picture.
     pub(super) fn draw_row(&mut self, cx: &mut DrawCx, i: usize, cell: Rect) {
         let t = cx.theme;
-        if self.search.is_none() || cell.y > self.grid.rect().y {
+        let under_heading = self.grid.headings().iter().any(|(_, room)| room.bottom() == cell.y);
+        if cell.y > self.grid.rect().y && !under_heading {
             draw_divider(cx, cell);
         }
         let pressed = self.grid.pressed() == Some(i);
         let cover = row_cover(cell, t);
-        let x = cover.right() + t.mm(ROW_GAP_X_MM);
+        // Books among folders have their text under the folders' names.
+        let picture = if self.lead() > 0 { row_stack(cell, t) } else { cover };
+        let x = picture.right() + t.mm(ROW_GAP_X_MM);
         let text = Rect { x, w: cell.right() - x, ..cell };
-        let target = if let Some(path) = self.folders.get(i) {
+        let (target, tick) = if let Some(path) = self.folders.get(i) {
             let Some(folder) = self.collections.folders.get(path) else { return };
             let mut line = folder_subtitle(folder, cx.l10n);
             if self.shared_names.contains(&collections::name(path)) {
                 // Two roots with one name: the parent tells them apart.
                 let parent = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
                 let used = cx.text.width(&format!("{line} · "), t.text.detail.style).ceil() as i32;
-                let parent = path_tail(cx.text, &parent, t.text.detail.style, (text.w - used).max(0));
+                let end = t.sizes.icon_small + t.mm(ROW_END_GAP_MM);
+                let parent = path_tail(cx.text, &parent, t.text.detail.style, (text.w - end - used).max(0));
                 line = format!("{line} · {parent}");
             }
-            draw_named_row(cx, &folder_name(path, cx.l10n), &line, cell, text, pressed);
-            Target::Folder(path.clone())
+            let path = path.clone();
+            let name = folder_name(&path, cx.l10n);
+            draw_named_row(cx, NamedRow { name: &name, line: &line, end: "" }, text);
+            let picks = self.previews.get(&path).unwrap_or_default().to_vec();
+            (Target::Folder(path), self.draw_row_picture(cx, &picks, cell, pressed))
         } else if let Some(tile) = self.tile(i) {
             // Groups aren't selected: no tick.
-            let count = counted(tile.books.len(), CountNoun::Book, cx.l10n);
-            draw_named_row(cx, &tile.name, &count, cell, text, pressed);
+            let (line, end) = self.group_line(tile, cx.l10n);
+            draw_named_row(cx, NamedRow { name: &tile.name, line: &line, end: &end }, text);
+            let picks = self.previews.get_group(&tile.place).unwrap_or_default().to_vec();
+            self.draw_row_picture(cx, &picks, cell, pressed);
             return;
         } else if let Some(book) = i.checked_sub(self.lead()).and_then(|i| self.books.get(&self.index.books, i)) {
             draw_cover(cx, book, cover, &self.store, &mut self.thumbnails, None);
@@ -175,12 +240,55 @@ impl Books {
             if library::format::is_store_book(&book.path) {
                 return;
             }
-            Target::Book(book.id.clone())
+            (Target::Book(book.id.clone()), cover)
         } else {
             return;
         };
         if self.selection.is_some() {
-            self.draw_tick(cx, target, cell, cover);
+            self.draw_tick(cx, target, cell, tick);
+        }
+    }
+
+    /// The picture of a folder or group whose books to show are `picks`, or
+    /// its icon: black while pressed. Returns the cover a tick goes on.
+    fn draw_row_picture(&mut self, cx: &mut DrawCx, picks: &[usize], cell: Rect, pressed: bool) -> Rect {
+        let t = cx.theme;
+        let mode = self.folder_preview;
+        let books: Vec<&Book> = picks.iter().take(mode.slots()).filter_map(|&i| self.index.books.get(i)).collect();
+        let place = row_stack(cell, t);
+        if let Some(drawn) = folder_tile::draw(cx, mode, &books, None, place, &self.store, &mut self.thumbnails) {
+            if self.selection.is_none() || pressed {
+                draw_press(cx, drawn.bounds, pressed);
+            }
+            return drawn.front;
+        }
+        let square = row_icon(cell, t);
+        let (fill, ink) = if pressed { (INK_FILL, PAPER) } else { (BAR, INK) };
+        cx.canvas.fill_rounded_rect(square, t.sizes.radius_tile as f32, fill);
+        if pressed {
+            cx.hint(square, RefreshMode::Fast);
+        }
+        cx.icon(Icon::FolderTile, square, t.sizes.icon_small, ink);
+        row_cover(cell, t)
+    }
+
+    /// The headings of the series on the page: each one's name and how many
+    /// books it has.
+    pub(super) fn draw_headings(&self, cx: &mut DrawCx) {
+        let t = cx.theme;
+        for &(part, room) in self.grid.headings() {
+            let Some(part) = self.parts.get(part) else { continue };
+            let name = part.name(cx.l10n);
+            let count = counted(part.books, CountNoun::Book, cx.l10n);
+            let (title, detail) = (t.text.bar_title, t.text.detail);
+            let line = heading_line(room, t);
+            let count_w = cx.text.width(&count, detail.style).ceil() as i32 + 1;
+            let gap = t.mm(HEADING_COUNT_MM);
+            let w = (cx.text.width(&name, title.style).ceil() as i32 + 1).min((line.w - gap - count_w).max(0));
+            cx.label(&name, title, INK, Rect { w, ..line }, HAlign::Left);
+            // On the name's baseline: its smaller line ends a little higher.
+            let count_line = Rect { x: line.x + w + gap, y: line.y + t.mm(0.17), w: count_w, ..line };
+            cx.label(&count, detail, INK_SOFT, count_line, HAlign::Left);
         }
     }
 
@@ -217,17 +325,28 @@ impl Books {
     }
 }
 
-/// A folder's or group's row: its icon, its name and `line`.
-fn draw_named_row(cx: &mut DrawCx, name: &str, line: &str, cell: Rect, text: Rect, pressed: bool) {
+/// A heading's own line in the room it has over its part.
+pub(super) fn heading_line(room: Rect, t: &Theme) -> Rect {
+    let h = t.text.bar_title.line;
+    Rect { y: room.bottom() - t.mm(HEADING_BELOW_MM) - h, h, ..room }
+}
+
+/// A folder's or group's name, count and ›, in what its picture leaves.
+fn draw_named_row(cx: &mut DrawCx, row: NamedRow, r: Rect) {
     let t = cx.theme;
-    let square = row_icon(cell, t);
-    let (fill, ink) = if pressed { (INK_FILL, PAPER) } else { (BAR, INK) };
-    cx.canvas.fill_rounded_rect(square, t.sizes.radius_tile as f32, fill);
-    if pressed {
-        cx.hint(square, RefreshMode::Fast);
+    let icon = t.sizes.icon_small;
+    let (chevron, mut rest) = r.split_right(icon);
+    cx.icon(Icon::ChevronRight, chevron, icon, INK);
+    rest.w -= t.mm(ROW_END_GAP_MM);
+    if !row.end.is_empty() {
+        let style = t.text.detail;
+        // A long name is cut, not this.
+        let w = (cx.text.width(row.end, style.style).ceil() as i32 + 1).min(rest.w / 2);
+        let (end, text) = rest.split_right(w);
+        cx.label(row.end, style, INK_SOFT, end, HAlign::Right);
+        rest = Rect { w: (text.w - t.mm(ROW_GAP_X_MM)).max(0), ..text };
     }
-    cx.icon(Icon::FolderTile, square, t.sizes.icon_small, ink);
-    draw_two_lines(cx, name, line, text);
+    draw_two_lines(cx, row.name, row.line, rest);
 }
 
 /// A row's title over its second line, centred together in `r`.

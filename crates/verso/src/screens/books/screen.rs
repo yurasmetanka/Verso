@@ -3,8 +3,8 @@
 use super::*;
 
 impl Books {
-    /// Beside Library's page buttons: `"Scanning…"` or the smart folder/book
-    /// count (counting all books in this folder and its subfolders).
+    /// Beside Library's page buttons: `"Scanning…"` or how many folders and
+    /// books are listed here, not those inside the folders.
     #[cfg(test)]
     pub(super) fn library_subtitle(&self) -> String {
         self.library_subtitle_with(self.l10n)
@@ -15,7 +15,16 @@ impl Books {
         } else if self.scanning {
             l10n.t("library-scanning").into_owned()
         } else {
-            smart_counts(self.folders.len(), self.collections.book_count(self.navigation.folder.as_deref()), l10n)
+            smart_counts(self.folders.len(), self.books.len(), l10n)
+        }
+    }
+    /// What was accepted in a sheet or a question, and waits for the frame
+    /// saying so to be on screen.
+    fn accepted_request(&self) -> Option<&ConfirmRequest> {
+        match &self.overlay {
+            Some(Overlay::Confirm(confirm)) => confirm.working.then_some(&confirm.target),
+            Some(Overlay::Ask(question)) => question.working.then_some(&question.request),
+            _ => None,
         }
     }
     /// Every page has one, but not an open book.
@@ -204,6 +213,9 @@ impl Screen for Books {
         }
         let cells = if self.is_home() { Vec::new() } else { self.grid.cells() };
         self.pictures_drawn = !self.is_home() && self.has_pictures();
+        if !self.is_home() {
+            self.draw_headings(cx);
+        }
         for (i, cell) in cells {
             if self.list() {
                 self.draw_row(cx, i, cell);
@@ -251,10 +263,6 @@ impl Screen for Books {
                 if self.selection.is_some() {
                     self.draw_tick(cx, Target::Folder(path.clone()), cell, front);
                 }
-                continue;
-            }
-            if self.tile(i).is_some() {
-                self.draw_group_tile(cx, i, cell);
                 continue;
             }
             let Some(book) = self.books.get(&self.index.books, i - self.lead()) else { continue };
@@ -308,16 +316,6 @@ impl Screen for Books {
             selection.paste.enabled = paste_reason.is_none();
             selection.draw(cx, paste_reason.as_deref());
         }
-        if matches!(self.overlay, Some(Overlay::Jump(_))) {
-            let page = match &self.overlay {
-                Some(Overlay::Jump(jump)) => jump.page(),
-                _ => unreachable!(),
-            };
-            let start = self.page_start(page);
-            if let Some(Overlay::Jump(jump)) = &mut self.overlay {
-                jump.draw(cx, self.pager.pages, &start);
-            }
-        }
         match &mut self.overlay {
             Some(Overlay::Menu(_, panel)) => panel.draw(cx),
             Some(Overlay::Browse(panel)) => panel.draw(cx),
@@ -329,7 +327,9 @@ impl Screen for Books {
             Some(Overlay::Name(sheet)) => sheet.draw(cx),
             Some(Overlay::Offer(offer)) => offer.draw(cx),
             Some(Overlay::Crash(sheet)) => sheet.draw(cx),
-            Some(Overlay::Jump(_)) | None => {}
+            Some(Overlay::Jump(jump)) => jump.draw(cx),
+            Some(Overlay::Ask(question)) => question.draw(cx),
+            None => {}
         }
         if !self.thumbnails.requests.is_empty() {
             self.library.repair(std::mem::take(&mut self.thumbnails.requests));
@@ -401,7 +401,7 @@ impl Screen for Books {
             cx.redraw();
             return true;
         }
-        if matches!(self.overlay, Some(Overlay::Confirm(_))) || self.carrying() {
+        if matches!(self.overlay, Some(Overlay::Confirm(_) | Overlay::Ask(_))) || self.carrying() {
             return true;
         }
         if self.search.is_none() {
@@ -437,7 +437,7 @@ impl Screen for Books {
         self.reader.is_none()
             && self.pending_deletes.is_empty()
             && self.pending_marks.is_empty()
-            && matches!(&self.overlay, Some(Overlay::Confirm(c)) if c.working)
+            && self.accepted_request().is_some()
     }
     fn run_pending_work(&mut self, cx: &mut EventCx) -> Action {
         if let Some(location) = self.amazon_open.take() {
@@ -446,13 +446,7 @@ impl Screen for Books {
         if !self.pending_deletes.is_empty() || !self.pending_marks.is_empty() {
             return Action::None;
         }
-        let Some(Overlay::Confirm(confirm)) = &self.overlay else {
-            return Action::None;
-        };
-        if !confirm.working {
-            return Action::None;
-        }
-        let request = confirm.target.clone();
+        let Some(request) = self.accepted_request().cloned() else { return Action::None };
         match request {
             ConfirmRequest::CountItem(_) | ConfirmRequest::CountSelection(_) => self.count_delete_target(request, cx),
             _ => self.delete_target(request, cx),
@@ -470,7 +464,8 @@ impl Screen for Books {
         let scanning_dots = self.showing_finding_notice().then(|| self.scanning_dots.deadline()).flatten();
         let debounce = self.search.as_ref().and_then(|s| s.debounce_at);
         let clock = self.shows_status_bar().then_some(self.clock_due).flatten();
-        [debounce, self.prelayout_at(), self.warm_at(), scanning_dots, self.count_held_until, clock]
+        let held_step = if let Some(Overlay::Jump(jump)) = &self.overlay { jump.deadline() } else { None };
+        [debounce, self.prelayout_at(), self.warm_at(), scanning_dots, self.count_held_until, clock, held_step]
             .into_iter()
             .flatten()
             .min()
@@ -490,6 +485,11 @@ impl Screen for Books {
         }
         if self.search.as_ref().and_then(|s| s.debounce_at).is_some_and(|at| cx.now >= at) {
             self.apply_search(cx);
+        }
+        if let Some(Overlay::Jump(jump)) = &mut self.overlay
+            && jump.on_tick(cx.now)
+        {
+            cx.redraw();
         }
         if self.count_held_until.is_some_and(|at| cx.now >= at) {
             self.take_deletes(cx);
@@ -599,7 +599,10 @@ impl Screen for Books {
         if let Some(warm) = self.library.take_warm() {
             let waiting = self.status_waiting();
             self.apply_warm(warm, cx.theme);
-            if self.relabel_mark_all() {
+            let relabelled = self.relabel_mark_all();
+            // Its rows can say now how many books are finished.
+            let series = self.reader.is_none() && self.at_groups() && self.navigation.browse == Browse::Series;
+            if relabelled || (series && !self.is_home()) {
                 cx.redraw();
             }
             if waiting && self.reader.is_none() && !self.is_home() {

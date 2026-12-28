@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Library captures: covers and list, its browse panel from both sides and
-with catalogs, the panels of a held book, folder and group, inside
-a folder and a group, selecting and moving, and Library with nothing in it.
+with catalogs, the panels of a held book, folder, group and series, the
+question Finished asks, Go to a letter, inside a folder and a group, an
+author's series as headings, selecting and moving, and Library with nothing in
+it.
 The main scenes in landscape, dark and on small and large screens too.
 
 Books are original EPUBs with generated covers. Run `cargo build` first.
@@ -37,6 +39,10 @@ BOOKS = [
     ('The Weight of Feathers', 'Lena Marsh', None, None, 55),
     ('Small Hours', 'Oskar Lind', None, None, None),
     ('Tidewater', 'Priya Raman', None, None, 'done'),
+    ('Winter Garden 1', 'Mara Ellison', 'Winter Garden', 1, 'done'),
+    ('Winter Garden 2', 'Mara Ellison', 'Winter Garden', 2, 'done'),
+    ('Letters to the Lighthouse', 'Mara Ellison', None, None, None),
+    ('Émile and the Fox', 'Mara Ellison', None, None, None),
 ]
 FOLDERS = {'Short stories': ['Morning Glass', 'Evening Salt'], 'Novellas': ['The Thin Bridge']}
 CATALOGS = {'version': 1, 'catalogs': [dict(id='one', name='Catalogue', url='http://127.0.0.1:9/opds', username='',
@@ -125,10 +131,17 @@ def main():
     shutil.rmtree(unread / 'books')
     inside = {'folder': str(root / 'Short stories')}
     author = {'browse': 'authors', 'group': 'mara ellison'}
+    scene('folders-list', base, folders, settings={'library_view': 'list'})
     scene('inside-folder', base, inside)
     scene('inside-folder-nothing-read', unread, inside)
     scene('inside-group', base, author)
-    scene('authors', base, {'browse': 'authors'})
+    scene('inside-group-list', base, author, settings={'library_view': 'list'})
+    scene('inside-group-page-2', base, author, lambda s: s.tap(*sim.library_page_buttons(s.size, s.dpi)[1]))
+    for suffix, kind in [('-landscape', {'wide': True}), ('-basic-167', {'device': 'basic-167'})]:
+        scene('inside-group' + suffix, base, author, **kind)
+        scene('authors' + suffix, base, {'browse': 'authors'}, **kind)
+    for by in ('authors', 'series', 'genres', 'status'):
+        scene(by, base, {'browse': by})
     scene('page-2', base, every, lambda s: s.tap(*sim.library_page_buttons(s.size, s.dpi)[1]))
     scene('strip-pressed', base, every, lambda s: ['--press', f'{s.w // 2},{round(sim.library_strip(s.size, s.dpi)[1] + 20)}'])
 
@@ -139,9 +152,30 @@ def main():
     scene('held-right-column', base, every, held(7))
     scene('held-left-handed', base, every, held(0), settings={'tap_zones': 'mirrored'})
     scene('held-folder', base, folders, cell(2, 0))
-    scene('held-group', base, {'browse': 'authors'}, cell(1, 0))
+    scene('held-group', base, {'browse': 'authors'}, lambda s: s.long_press(*sim.list_row_center(s.size, s.dpi, 1)))
     scene('held-list', base, every, lambda s: s.long_press(*sim.list_row_center(s.size, s.dpi, 2)),
           settings={'library_view': 'list'})
+
+    scene('held-folder-left', base, folders, cell(2, 0), settings={'tap_zones': 'mirrored'})
+    row = lambda i: lambda s: s.long_press(*sim.list_row_center(s.size, s.dpi, i))
+    scene('held-series', base, {'browse': 'series'}, row(1))
+    # The first heading: its name is a little under the title row.
+    scene('held-heading', base, author, lambda s: s.long_press(s.w * 0.1, s.mm(15.9)))
+
+    # Finished asks first, about a folder and about a series that is all
+    # finished; Go to a letter, from both sides.
+    finished = lambda names, hold: lambda s: [*hold(s), *s.tap(*sim.held_tile(s.size, s.dpi, 'Finished', names))]
+    letters = lambda s: s.tap(*sim.library_page_number(s.size, s.dpi))
+    by_title = {'library_sort': 'title'}
+    for suffix, kind in [('', {}), ('-landscape', {'wide': True}), ('-basic-167', {'device': 'basic-167'})]:
+        folder = 1 if kind.get('wide') else 2
+        scene('finish-folder' + suffix, base, folders, finished(sim.FOLDER_ACTIONS, cell(folder, 0)), **kind)
+        scene('letters' + suffix, base, every, letters, settings=by_title, **kind)
+    scene('unfinish-series', base, {'browse': 'series'}, finished(sim.GROUP_ACTIONS, row(3)))
+    scene('letters-left', base, every, letters, settings={**by_title, 'tap_zones': 'mirrored'})
+    scene('pages-only', base, every, letters, settings={'library_sort': 'recently_added'})
+    # The title of an open folder says where it is.
+    scene('browse-in-folder', base, inside, browse)
 
     # Selecting and moving, in the strip's place.
     choose = lambda col, row, name: lambda s: [

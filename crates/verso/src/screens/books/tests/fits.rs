@@ -4,7 +4,7 @@
 use super::super::home::{LeadText, home_row_cover, notice_titles};
 use super::*;
 use crate::screens::books::cover_draw::{cover_labels, cover_title_style};
-use crate::screens::books::rows::{library_area, library_grid};
+use crate::screens::books::rows::{Items, library_area, library_grid};
 use crate::store::ProgressStyle;
 use crate::ui::widgets::first_fitting;
 
@@ -25,7 +25,7 @@ fn library_grid_columns_follow_the_screen_size() {
         let t = Theme::for_dpi(dpi);
         let screen = Rect::new(0, 0, w, h);
         let area = library_area(screen, &t);
-        let grid = library_grid(screen, area, 100, LibraryView::Tiles, &t);
+        let grid = library_grid(screen, area, Items::Count(100), LibraryView::Tiles, &t);
         let cells = grid.cells();
         let cols = cells.iter().filter(|(_, c)| c.y == cells[0].1.y).count();
         assert_eq!((cols, cells.len() / cols), want, "{w}x{h} @ {dpi}");
@@ -133,7 +133,7 @@ fn number_badges_follow_the_setting_and_multiselect() -> anyhow::Result<()> {
 }
 
 #[test]
-fn list_view_keeps_the_first_item_and_loads_only_books_covers() -> anyhow::Result<()> {
+fn list_view_keeps_the_first_item_and_loads_covers_at_a_rows_size() -> anyhow::Result<()> {
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let shows = |books: &Books, item: usize| books.grid.cells().iter().any(|(i, _)| *i == item);
@@ -158,8 +158,8 @@ fn list_view_keeps_the_first_item_and_loads_only_books_covers() -> anyhow::Resul
     drop(books);
     std::fs::remove_dir_all(root)?;
 
-    // Folders with art and books with covers: List picks no previews, and
-    // decodes, prefetches and warms covers of books at a row's size.
+    // Folders with art and books with covers: List picks previews for its
+    // small stacks, and decodes, prefetches and warms covers at a row's size.
     let (store, root) = preview_fixture("list-view")?;
     store.update_settings(|s| s.library_view = LibraryView::List)?;
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store);
@@ -167,9 +167,8 @@ fn list_view_keeps_the_first_item_and_loads_only_books_covers() -> anyhow::Resul
     for folder in [None, Some("/books/F00")] {
         with_cx(&t, screen, |cx| books.navigate(folder.map(PathBuf::from), cx));
         books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
-        assert!(books.previews.get(std::path::Path::new("/books/F00")).is_none(), "{folder:?}");
-        let loads = !books.thumbnails.images.is_empty() || !books.thumbnails.requests.is_empty();
-        assert_eq!(loads, folder.is_some(), "{folder:?}");
+        assert!(books.previews.get(std::path::Path::new("/books/F00")).is_some(), "{folder:?}");
+        assert!(!books.thumbnails.images.is_empty() || !books.thumbnails.requests.is_empty(), "{folder:?}");
     }
     let book = books.shown_book(0).unwrap();
     let warm = WarmResult {
@@ -316,7 +315,7 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
 
         // Library tiles: folder previews inside their tile, selection badges inside
         // their cover and clear of the count badge.
-        let grid = library_grid(screen, library_area(screen, &t), 12, LibraryView::Tiles, &t);
+        let grid = library_grid(screen, library_area(screen, &t), Items::Count(12), LibraryView::Tiles, &t);
         let cell = grid.cells()[0].1;
         let r = grid_folder_rect(&grid, cell, false, &t);
         let count_w = text.width("999", t.caption.weight(Weight::SemiBold).gray(INK)).ceil() as i32;

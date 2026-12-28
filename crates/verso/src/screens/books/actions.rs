@@ -1,5 +1,6 @@
-//! What held books and folders offer, marking finished, naming folders, and
-//! deleting books and folders.
+//! What held books offer, marking finished, naming folders, and deleting books
+//! and folders. What held folders and groups offer is in `held_place`.
+use super::panels::HeldText;
 use super::selection::selection_delete_message;
 use super::*;
 
@@ -69,7 +70,7 @@ impl Books {
         if !store_book {
             push(BookAction::Delete, Icon::Trash, "library-action-delete", false);
         }
-        self.open_held(MenuTarget::Book(id, actions), title, tiles, anchor, t);
+        self.open_held(MenuTarget::Book(id, actions), HeldText::Title(title), tiles, anchor, t);
     }
     pub(super) fn book_menu_chosen(&mut self, id: String, action: BookAction, cx: &mut EventCx) {
         match action {
@@ -159,41 +160,6 @@ impl Books {
     /// `ensure_states` first.
     pub(super) fn is_finished(&self, id: &str) -> bool {
         self.states.get(id).is_some_and(|state| state.finished)
-    }
-    /// The tile that marks every book of a held folder or group, `ids`, and
-    /// whether as finished. Black when all are, once their states are known.
-    pub(super) fn mark_all_tile(&mut self, ids: &[String]) -> (bool, HeldTile) {
-        let all = self.ensure_states(ids) && !ids.is_empty() && ids.iter().all(|id| self.is_finished(id));
-        (!all, HeldTile { on: all, off: ids.is_empty(), ..held(Icon::Check, &self.l10n.t("book-status-finished")) })
-    }
-    /// Corrects the open panel's `mark_all_tile` once every state is loaded;
-    /// true when it changed.
-    pub(super) fn relabel_mark_all(&mut self) -> bool {
-        if !self.states_loaded {
-            return false;
-        }
-        let ids = match &self.overlay {
-            Some(Overlay::Menu(MenuTarget::Folder(path, _), _)) => self.folder_book_ids(path),
-            Some(Overlay::Menu(MenuTarget::Group(group, series, _), _)) => {
-                let tile = self.tiles.iter().find(|t| &t.group == group && &t.series == series);
-                tile.map(|tile| self.tile_ids(tile)).unwrap_or_default()
-            }
-            _ => return false,
-        };
-        let (finished, tile) = self.mark_all_tile(&ids);
-        let Some(Overlay::Menu(target, panel)) = &mut self.overlay else { return false };
-        let slot = match target {
-            MenuTarget::Folder(_, actions) => {
-                let slot = actions.iter().position(|a| matches!(a, FolderAction::MarkAll(_)));
-                slot.inspect(|&i| actions[i] = FolderAction::MarkAll(finished))
-            }
-            MenuTarget::Group(_, _, actions) => {
-                let slot = actions.iter().position(|a| matches!(a, GroupAction::MarkAll(_)));
-                slot.inspect(|&i| actions[i] = GroupAction::MarkAll(finished))
-            }
-            MenuTarget::Book(..) | MenuTarget::Search(_) => None,
-        };
-        slot.is_some_and(|i| std::mem::replace(&mut panel.tiles[i].on, tile.on) != tile.on)
     }
     pub(super) fn mark_book(&mut self, id: &str, finished: bool, cx: &mut EventCx) {
         if let Some(book) = self.book(id) {
@@ -388,62 +354,6 @@ impl Books {
             .map(|b| b.id.clone())
             .collect()
     }
-    pub(super) fn ask_mark_folder(&mut self, path: PathBuf, finished: bool, cx: &mut EventCx) {
-        let ids = self.folder_book_ids(&path);
-        self.ask_mark_books(folder_name(&path, self.l10n), ids, finished, true, cx);
-    }
-    /// Asks before marking `ids`, the books of the folder or group `name`
-    /// (a folder's include its subfolders').
-    pub(super) fn ask_mark_books(
-        &mut self,
-        name: String,
-        ids: Vec<String>,
-        finished: bool,
-        folder: bool,
-        cx: &mut EventCx,
-    ) {
-        // The choice follows the menu's label; without the states (the
-        // worker still loading them) the count is left out.
-        let title_key = match (finished, folder) {
-            (true, true) => "library-mark-folder-finished-title",
-            (true, false) => "library-mark-group-finished-title",
-            (false, true) => "library-mark-folder-unfinished-title",
-            (false, false) => "library-mark-group-unfinished-title",
-        };
-        let message = if self.ensure_states(&ids) {
-            let count = ids.iter().filter(|id| self.is_finished(id) != finished).count();
-            let key = match (finished, folder) {
-                (true, true) => "library-mark-folder-finished-body",
-                (true, false) => "library-mark-group-finished-body",
-                (false, true) => "library-mark-folder-unfinished-body",
-                (false, false) => "library-mark-group-unfinished-body",
-            };
-            cx.l10n.fmt(key, &[("name", name.as_str().into()), ("count", count.into())])
-        } else {
-            let key = match (finished, folder) {
-                (true, true) => "library-mark-folder-finished-unknown-body",
-                (true, false) => "library-mark-group-finished-unknown-body",
-                (false, true) => "library-mark-folder-unfinished-unknown-body",
-                (false, false) => "library-mark-group-unfinished-unknown-body",
-            };
-            cx.l10n.fmt(key, &[("name", name.as_str().into())])
-        };
-        let (action_key, icon) = if finished {
-            ("library-mark-confirm-finished", Icon::Check)
-        } else {
-            ("library-mark-confirm-unfinished", Icon::Close)
-        };
-        self.overlay = Some(Overlay::Confirm(ConfirmDelete::with_action(
-            cx.theme,
-            self.screen,
-            ConfirmRequest::Mark(name, ids, finished),
-            cx.l10n.t(title_key),
-            message,
-            cx.l10n.t(action_key),
-            icon,
-            cx.l10n,
-        )));
-    }
     /// Dispatches the whole batch to the library worker. Only titles are
     /// resolved here; all directory and record I/O belongs to the worker.
     pub(super) fn mark_books(&mut self, name: &str, ids: &[String], finished: bool) {
@@ -472,7 +382,7 @@ impl Books {
         self.pending_marks.pop_front();
         let closed = self
             .overlay
-            .take_if(|o| matches!(o, Overlay::Confirm(c) if c.working && matches!(c.target, ConfirmRequest::Mark(..))))
+            .take_if(|o| matches!(o, Overlay::Ask(q) if q.working && matches!(q.request, ConfirmRequest::Mark(..))))
             .is_some();
         let MarkFinishedResult { name, finished, changed, error, .. } = result;
         let count = changed.len();
@@ -514,62 +424,6 @@ impl Books {
     pub(super) fn folder_creatable(&self, path: &std::path::Path) -> bool {
         self.roots.iter().any(|r| path.starts_with(r) && !self.missing_roots.contains(r))
             && !files::is_store_books_folder(path)
-    }
-    pub(super) fn open_folder_menu(&mut self, path: PathBuf, anchor: Point, t: &Theme) {
-        let ids = self.folder_book_ids(&path);
-        let (finished, mark_all) = self.mark_all_tile(&ids);
-        let fixed = self.folder_protected(&path);
-        let creatable = self.folder_creatable(&path);
-        let tile = |icon, key: &str, off| HeldTile { off, ..held(icon, &self.l10n.t(key)) };
-        let (actions, tiles) = [
-            (FolderAction::Details, tile(Icon::Info, "library-action-details", false)),
-            (FolderAction::Search, tile(Icon::Search, "library-search-title", false)),
-            (FolderAction::MarkAll(finished), mark_all),
-            (FolderAction::Select, tile(Icon::SquareCheck, "library-action-select", fixed)),
-            (FolderAction::Move, tile(Icon::FolderInput, "library-action-move", fixed)),
-            (FolderAction::NewFolder, tile(Icon::FolderPlus, "library-new-folder-title", !creatable)),
-            (FolderAction::Rename, tile(Icon::Pencil, "library-rename", fixed)),
-            (FolderAction::Delete, tile(Icon::Trash, "library-action-delete", fixed)),
-        ]
-        .into_iter()
-        .unzip();
-        let title = folder_name(&path, self.l10n);
-        self.open_held(MenuTarget::Folder(path, actions), title, tiles, anchor, t);
-    }
-    pub(super) fn folder_menu_chosen(&mut self, path: PathBuf, action: FolderAction, cx: &mut EventCx) {
-        match action {
-            FolderAction::Details => self.folder_details(&path, cx.theme),
-            FolderAction::Search => {
-                self.navigate(Some(path), cx);
-                self.open_search(cx);
-            }
-            FolderAction::MarkAll(finished) => self.ask_mark_folder(path, finished, cx),
-            FolderAction::Select => self.start_selection(Target::Folder(path), cx),
-            FolderAction::Move => self.start_move(vec![Target::Folder(path)], cx),
-            FolderAction::NewFolder => self.start_name(NameOperation::Create(path), cx.theme),
-            FolderAction::Rename => self.start_name(NameOperation::Rename(path), cx.theme),
-            FolderAction::Delete => self.ask_delete_folder(path, cx),
-        }
-    }
-    pub(super) fn folder_details(&mut self, path: &std::path::Path, t: &Theme) {
-        let count = self.collections.folders.get(path).map_or(0, |f| f.count);
-        let books = counted(count, CountNoun::Book, self.l10n);
-        let books_line =
-            self.l10n.fmt("library-folder-books-including-subfolders", &[("books", books.as_str().into())]);
-        let name = folder_name(path, self.l10n);
-        // The store folder's real path (.kobo/kepub) stays hidden: the name
-        // alone identifies it.
-        let body = if files::is_store_books_folder(path) {
-            format!("{name}\n\n{books_line}")
-        } else {
-            format!("{name}\n\n{books_line}\n\n{}", path.display())
-        };
-        self.overlay = Some(Overlay::Details(Details::from_text(
-            t,
-            self.screen,
-            &self.l10n.t("library-folder-details-title"),
-            body,
-        )));
     }
     pub(super) fn start_name(&mut self, operation: NameOperation, t: &Theme) {
         self.overlay = Some(Overlay::Name(NameSheet::new(t, self.screen, operation, &self.store, self.l10n)));

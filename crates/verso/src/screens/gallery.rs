@@ -290,7 +290,7 @@ impl Gallery {
                     self.open_menu(r.center(), cx.theme);
                 }
             }
-            None => {}
+            Some(GridEvent::HeadingHeld(_)) | None => {}
         }
     }
 

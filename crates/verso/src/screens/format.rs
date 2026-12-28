@@ -97,7 +97,8 @@ pub fn browse_counted(browse: Browse, count: usize, l10n: L10n) -> String {
         Browse::Authors => "browse-count-authors",
         Browse::Series => "browse-count-series",
         Browse::Genres => "browse-count-genres",
-        Browse::Status => "browse-count-groups",
+        // Always the same few.
+        Browse::Status => return String::new(),
     };
     l10n.count(key, count)
 }
@@ -106,15 +107,15 @@ pub fn browse_counted(browse: Browse, count: usize, l10n: L10n) -> String {
 pub fn reading_status_name(status: ReadingStatus, l10n: L10n) -> Cow<'static, str> {
     let key = match status {
         ReadingStatus::Reading => "status-reading",
-        ReadingStatus::Unread => "status-unread",
+        ReadingStatus::Unread => "status-not-started",
         ReadingStatus::Finished => "status-finished",
-        ReadingStatus::DidNotFinish => "status-did-not-finish",
+        ReadingStatus::DidNotFinish => "library-gave-up",
     };
     l10n.t(key)
 }
 
-/// A library group's name: Status, Unknown author and Standalones are worded
-/// here, the others named by their books.
+/// A library group's name: Status, Unknown author and Not in a series
+/// are worded here, the others named by their books.
 pub fn group_display_name<'a>(browse: Browse, group: &'a Group, l10n: L10n) -> Cow<'a, str> {
     if browse == Browse::Status
         && let Some(status) = ReadingStatus::from_key(&group.key)
@@ -125,7 +126,7 @@ pub fn group_display_name<'a>(browse: Browse, group: &'a Group, l10n: L10n) -> C
         return l10n.t("library-unknown-author");
     }
     if browse == Browse::Series && group.key.is_empty() {
-        return l10n.t("library-standalones");
+        return l10n.t("library-not-in-a-series");
     }
     Cow::Borrowed(&group.name)
 }

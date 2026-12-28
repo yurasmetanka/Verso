@@ -139,7 +139,7 @@ impl SidePanel {
 
     /// Under the last row. It sits a little nearer the bottom bar than the
     /// pad: the bar has room of its own above its buttons.
-    fn pad_below(from: From, t: &Theme) -> i32 {
+    pub fn pad_below(from: From, t: &Theme) -> i32 {
         if from == From::Bottom { t.mm(1.85) } else { t.sizes.pad_panel }
     }
 

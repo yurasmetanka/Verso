@@ -122,22 +122,9 @@ browse-count-genres =
         [one] { $count } gènere
        *[other] { $count } gèneres
     }
-browse-count-groups =
-    { $count ->
-        [one] { $count } grup
-       *[other] { $count } grups
-    }
 status-reading = Llegint
-status-unread = No llegit
 status-finished = Acabat
-status-did-not-finish = Abandonat
 library-unknown-author = Autor desconegut
-library-standalones = Llibres sense sèrie
-library-count-standalones =
-    { $count ->
-        [one] { $count } llibre sense sèrie
-       *[other] { $count } llibres sense sèrie
-    }
 library-language-unknown = Desconegut
 library-language-detected = { $language } (detecció automàtica)
 library-language-detected-tagged = { $language } (detecció automàtica; a les metadades: { $tagged })
@@ -658,12 +645,6 @@ ko-import-finished-only =
         [one] { "    " }{ $count } acabat
        *[other] { "    " }{ $count } acabats
     }
-ko-import-dnf-only =
-    { $count ->
-        [one] { "    " }{ $count } abandonat
-       *[other] { "    " }{ $count } abandonats
-    }
-ko-import-finished-and-dnf = { "    " }{ $finished } acabats, { $dnf } abandonats
 ko-import-hl-count =
     { $count ->
         [one] { $count } ressaltat
@@ -2111,8 +2092,6 @@ stats-zero-mins = 0 min
 
 web-book-added = S’ha afegit «{ $title }».
 web-book-added-as = S’ha afegit «{ $title }» (desat com a { $filename }).
-web-book-dnf = abandonat
-web-book-dnf-progress = abandonat · { $percent } %
 web-book-done = acabat
 web-book-done-rereading = acabat · relectura al { $percent } %
 web-book-download-title = Baixa { $name }
@@ -2703,49 +2682,15 @@ library-deleted-sidecars-stayed = S’han suprimit els llibres, però se n’han
 library-deleting = S’està suprimint…
 library-deleting-items = S’està suprimint: { $items }…
 library-deletion-incomplete-title = Supressió incompleta
-library-empty = Buit
 library-empty-folder = Aquesta carpeta és buida
 library-empty-genres = No hi ha gèneres. Es prenen de les etiquetes dels llibres: temes d’EPUB i etiquetes de calibre i Markdown.
 library-empty-group = Aquest grup és buit
 library-empty-series = No hi ha sèries. Es prenen de les metadades d’EPUB, FB2 i calibre.
 library-finding-books = S’estan cercant llibres
-library-folder-books-including-subfolders = { $books }, incloses les subcarpetes
 library-folder-created = S’ha creat la carpeta
-library-folder-details-title = Detalls de la carpeta
 library-folder-name-placeholder = Nom de la carpeta
 library-folder-renamed = S’ha canviat el nom de la carpeta
-library-go-to-page = Ves a la pàgina
 library-loading-states = S’estan carregant els estats de lectura…
-library-mark-confirm-finished = Marca com a acabat
-library-mark-confirm-unfinished = Marca com a no acabat
-library-mark-folder-finished-body =
-    { $count ->
-        [one] Vols marcar com a acabat 1 llibre de «{ $name }» i les seves subcarpetes? Es conservarà la posició de lectura.
-       *[other] Vols marcar com a acabats { $count } llibres de «{ $name }» i les seves subcarpetes? Es conservaran les posicions de lectura.
-    }
-library-mark-folder-finished-title = Vols marcar els llibres de la carpeta com a acabats?
-library-mark-folder-finished-unknown-body = Vols marcar com a acabats els llibres de «{ $name }» i les seves subcarpetes? Es conservaran les posicions de lectura.
-library-mark-folder-unfinished-body =
-    { $count ->
-        [one] Vols marcar com a no acabat 1 llibre de «{ $name }» i les seves subcarpetes? Tornarà a la posició on vas deixar la lectura.
-       *[other] Vols marcar com a no acabats { $count } llibres de «{ $name }» i les seves subcarpetes? Tornaran a les posicions on vas deixar la lectura.
-    }
-library-mark-folder-unfinished-title = Vols marcar els llibres de la carpeta com a no acabats?
-library-mark-folder-unfinished-unknown-body = Vols marcar com a no acabats els llibres de «{ $name }» i les seves subcarpetes? Tornaran a les posicions on vas deixar la lectura.
-library-mark-group-finished-body =
-    { $count ->
-        [one] Vols marcar com a acabat 1 llibre de «{ $name }»? Es conservarà la posició de lectura.
-       *[other] Vols marcar com a acabats { $count } llibres de «{ $name }»? Es conservaran les posicions de lectura.
-    }
-library-mark-group-finished-title = Vols marcar-los tots com a acabats?
-library-mark-group-finished-unknown-body = Vols marcar com a acabats els llibres de «{ $name }»? Es conservaran les posicions de lectura.
-library-mark-group-unfinished-body =
-    { $count ->
-        [one] Vols marcar com a no acabat 1 llibre de «{ $name }»? Tornarà a la posició on vas deixar la lectura.
-       *[other] Vols marcar com a no acabats { $count } llibres de «{ $name }»? Tornaran a les posicions on vas deixar la lectura.
-    }
-library-mark-group-unfinished-title = Vols marcar-los tots com a no acabats?
-library-mark-group-unfinished-unknown-body = Vols marcar com a no acabats els llibres de «{ $name }»? Tornaran a les posicions on vas deixar la lectura.
 library-marked-finished = Marcat com a acabat
 library-marked-group-finished = Marcats com a acabats: { $books } de «{ $name }»
 library-marked-group-partial = No s’ha pogut desar l’estat del llibre: { $error }. S’ha marcat: { $books }.
@@ -2778,7 +2723,6 @@ library-new-folder-title = Carpeta nova
 library-no-books-short = No hi ha llibres
 library-open-book-removed = S’ha tret el llibre
 library-open-state-unreadable = No s’ha pogut llegir la posició desada d’aquest llibre. Torna-ho a provar d’aquí a un moment.
-library-page-of = Pàgina { $page } de { $pages }
 library-paste-choose-dest = Tria una carpeta de destinació
 library-paste-choose-other = Tria una altra carpeta
 library-paste-inside-moving = No es pot enganxar dins d’una carpeta que s’està movent
@@ -2804,7 +2748,6 @@ library-selection-count =
     }
 library-selection-moving = S’està movent: { $items }
 library-selection-word = seleccionats
-library-starts-with = Comença per { $start }
 library-synopsis-empty = Aquest llibre no té sinopsi
 library-synopsis-empty-sheet = Aquest llibre no té sinopsi.
 library-synopsis-error = No s’ha pogut llegir la sinopsi: { $error }
