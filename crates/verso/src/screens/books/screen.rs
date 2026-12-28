@@ -6,8 +6,9 @@ use crate::screens::sleep_line::{SleepLine, Under};
 use crate::store::SleepBackground;
 
 impl Books {
-    /// Beside Library's page buttons: `"Scanning…"` or how many folders and
-    /// books are listed here, not those inside the folders.
+    /// Beside Library's page buttons: how many folders and books are listed
+    /// here, not those inside the folders. A scan is told in a toast
+    /// (`rescan`) or by `draw_finding`, not here.
     #[cfg(test)]
     pub(super) fn library_subtitle(&self) -> String {
         self.library_subtitle_with(self.l10n)
@@ -15,8 +16,6 @@ impl Books {
     pub(super) fn library_subtitle_with(&self, l10n: L10n) -> String {
         if self.in_groups() {
             self.group_subtitle(l10n)
-        } else if self.scanning {
-            l10n.t("library-scanning").into_owned()
         } else {
             smart_counts(self.folders.len(), self.books.len(), l10n)
         }
@@ -662,7 +661,7 @@ impl Screen for Books {
         if let Some(r) = &mut self.reader {
             r.on_background(cx);
         }
-        // Status only redraws when the displayed scanning label actually changes.
+        // Status only redraws an empty Library, which says whether a scan is on.
         if let Some(status) = status {
             let was_scanning = self.scanning;
             // An earlier pass ending doesn't end the asked rescan or a folder/text-file change.
@@ -673,7 +672,12 @@ impl Screen for Books {
             if !self.scanning && self.pending_home.is_none() && self.scanned.as_ref() == Some(&self.roots) {
                 self.library_counts_scanning = false;
             }
-            if self.reader.is_none() && was_scanning != self.scanning && !self.is_home() && self.search.is_none() {
+            if self.reader.is_none()
+                && was_scanning != self.scanning
+                && !self.is_home()
+                && self.search.is_none()
+                && self.shows_nothing()
+            {
                 cx.redraw();
             }
             // A wake's rescan repeats what is already known; Refresh announces it all.

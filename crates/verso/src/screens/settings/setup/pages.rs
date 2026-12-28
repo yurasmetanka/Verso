@@ -435,7 +435,7 @@ impl Content<'_> {
             let below = if i + 1 == touches.len() { 0.5 } else { 0.0 };
             column.block(touch.id(), (0.0, below), Part::Gesture { touch, first });
         }
-        let updates = Row::switch("updates", l10n.t("setup-updates"), self.settings.check_updates);
+        let updates = Row::switch("updates", l10n.t("updates-auto-check-search"), self.settings.check_updates);
         self.second().row(updates.note(l10n.t("setup-updates-line")));
         self.second().row(Row::text("again", l10n.t("setup-ready-again")));
         self.columns

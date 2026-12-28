@@ -652,11 +652,12 @@ fn a_single_root_library_skips_the_chooser() -> anyhow::Result<()> {
     with_cx(&t, screen, |cx| {
         let card = books.nav.rect().columns(4, 0)[Place::Library.index()].center();
         tap(&mut books, card, cx);
-        books.scanning = false;
         assert!(!books.is_home());
         assert_eq!(books.navigation.folder, Some(library.clone()));
         assert!(books.is_top_level());
-        assert_eq!(books.library_subtitle(), "1 folder, 1 book");
+        assert!(books.scanning);
+        assert_eq!(books.library_subtitle(), "1 folder, 1 book", "a scan isn't told here");
+        books.scanning = false;
         assert!(books.frame.back.is_none(), "no Back at single-root top level");
         assert!(books.new_folder_parent().is_some(), "New folder at single-root top level");
         // Entering a subfolder shows Back.

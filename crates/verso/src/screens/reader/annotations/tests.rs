@@ -424,7 +424,7 @@ fn a_failed_save_keeps_the_note_in_memory_and_exports_never_touch_save_errors() 
     let mut send = |_: Command| {};
     state.set_note(0, Some("Kept".into())).unwrap();
     let message = state.apply(worker::Reply::Saved(Err("disk full".into())), 1, &mut send);
-    assert!(message.unwrap().starts_with("Couldn't save"));
+    assert!(message.unwrap().starts_with("Couldn’t save"));
     assert_eq!(state.collection.records[0].note.as_deref(), Some("Kept"), "visible until a retry");
     assert!(
         state.export("Title".into(), "Author".into(), 412, &PageMap::default()),

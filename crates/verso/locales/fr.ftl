@@ -642,7 +642,6 @@ settings-page-language = Langue
 settings-page-library-folders = Dossiers de livres
 settings-page-home = Accueil
 settings-page-covers = Couvertures
-settings-page-top-drawer = Volet supérieur
 settings-page-text = Texte
 settings-page-page-layout = Mise en page
 settings-page-text-files = Fichiers texte
@@ -684,7 +683,6 @@ settings-what-corner-tap = le toucher dans un coin
 settings-what-reading-mark = le repère de lecture
 settings-what-dark-mode = le mode nuit
 settings-what-deepl-key = la clé API DeepL
-settings-what-drawer-tiles = les tuiles du volet supérieur
 settings-what-exit-confirm = la confirmation de fermeture
 settings-what-folder-previews = les aperçus des dossiers
 settings-what-hanging = la ponctuation suspendue
@@ -1048,7 +1046,6 @@ sync-note-error = { $error }. Dernière tentative : { $when }.
 sync-note-idle = Envoie les positions qui ne l’ont pas encore été et vérifie celle du livre ouvert.
 sync-now = Synchroniser maintenant
 sync-off-note = Reprenez votre lecture sur un téléphone, un lecteur Web ou une autre liseuse via un serveur de synchronisation BookOrbit ou KOReader.
-sync-send-position = Envoyer ma position
 sync-kw-sync = synchronisation, position, bookorbit, koreader, crosspoint, serveur
 sync-kw-send = synchronisation, automatique, manuel, transmettre
 sync-kw-actions = vérifier, envoyer
@@ -1257,7 +1254,6 @@ online-err-tls = Vérifiez la date et l’heure de { $device }, puis réessayez.
 online-err-too-large = La réponse est trop volumineuse pour être affichée.
 online-err-unreachable = Ce réseau n’a peut-être pas accès à Internet.
 online-err-unreadable = Impossible de lire la réponse.
-online-err-wifi-off = Activez le Wi-Fi depuis le volet supérieur ou les paramètres de { $device }, puis réessayez.
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
@@ -1646,7 +1642,6 @@ web-shots-count =
         [one] { $count } capture d’écran
        *[other] { $count } captures d’écran
     }
-web-shots-empty = Aucune capture d’écran pour l’instant. Sur { $device }, touchez la tuile Capture dans le volet supérieur pour effectuer une capture après 3 secondes.
 web-shots-newest = Les plus récentes
 web-shots-oldest = Les plus anciennes
 web-shots-sort-label = Trier les captures d’écran
@@ -1848,7 +1843,6 @@ book-fact-status-removed = { $status } (retiré de l’accueil)
 book-fact-time-read = Temps de lecture
 book-stats-heading = Statistiques de lecture
 book-status-finished = Terminé
-book-status-new = Nouveau
 book-status-rereading = relecture : { $percent } %
 home-card-library = Bibliothèque
 home-card-stats-short = Stats
@@ -1924,7 +1918,6 @@ library-rename = Renommer
 library-save-choices-error = Impossible d’enregistrer le tri et l’affichage : { $error }
 library-save-nav-error = Impossible d’enregistrer la navigation dans la bibliothèque : { $error }
 library-save-status-error = Impossible d’enregistrer le statut du livre : { $error }
-library-scanning = Analyse…
 library-search-placeholder = Titre, auteur, série ou genre
 library-search-title = Trouver
 library-selection-changed = La sélection a changé. Sélectionnez de nouveau les éléments.

@@ -34,7 +34,7 @@ pub(super) fn smart_counts(folders: usize, books: usize, l10n: L10n) -> String {
         (f, b) => format!("{}, {}", counted(f, CountNoun::Folder, l10n), counted(b, CountNoun::Book, l10n)),
     }
 }
-/// The status text for Details: `New`, `34%`, `Finished · 23 Nov 2026`,
+/// The status text for Details: `Not started`, `34%`, `Finished · 23 Nov 2026`,
 /// `Finished · 23 Nov 2026 · re-reading 34%`, `Gave up · 23 Nov 2026 · 34%`
 /// (no date for books marked before dates were kept).
 pub(super) fn status(state: &BookState, l10n: L10n) -> String {
@@ -51,7 +51,7 @@ pub(super) fn status(state: &BookState, l10n: L10n) -> String {
     }
     if !state.finished {
         return if state.position.0.is_empty() {
-            l10n.t("book-status-new").into_owned()
+            l10n.t("status-not-started").into_owned()
         } else {
             format!("{percent}%")
         };

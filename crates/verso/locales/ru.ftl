@@ -650,7 +650,6 @@ settings-page-language = Язык интерфейса
 settings-page-library-folders = Папки библиотеки
 settings-page-home = Главная
 settings-page-covers = Обложки
-settings-page-top-drawer = Верхняя шторка
 settings-page-text = Текст
 settings-page-page-layout = Макет страницы
 settings-page-text-files = Текстовые файлы
@@ -687,7 +686,6 @@ settings-what-auto-wifi = автоматический Wi-Fi
 settings-what-corner-tap = нажатие в угол
 settings-what-dark-mode = тёмная тема
 settings-what-deepl-key = API-ключ DeepL
-settings-what-drawer-tiles = плитки верхней шторки
 settings-what-exit-confirm = подтверждение выхода
 settings-what-folder-previews = превью папок
 settings-what-hanging = висячая пунктуация
@@ -970,7 +968,6 @@ sync-note-error = { $error }. Попытка: { $when }.
 sync-note-idle = Отправляет новые позиции и проверяет открытую книгу.
 sync-now = Синхронизировать
 sync-off-note = Продолжайте чтение с того же места на телефоне, в веб-читалке или на другой электронной книге через сервер синхронизации BookOrbit или KOReader.
-sync-send-position = Отправлять позицию
 sync-kw-sync = синхронизация, позиция, сервер
 sync-kw-send = отправка, синхронизация
 sync-kw-actions = синхронизировать, проверить, отправить
@@ -1188,7 +1185,6 @@ online-err-tls = Проверьте дату и время на { $device }, з�
 online-err-too-large = Ответ слишком большой для отображения.
 online-err-unreachable = Возможно, в этой сети нет доступа в интернет.
 online-err-unreadable = Не удалось прочитать ответ.
-online-err-wifi-off = Включите его в верхней шторке или в настройках { $device }, затем повторите.
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
@@ -1541,7 +1537,6 @@ web-shots-count =
         [few] { $count } скриншота
        *[many] { $count } скриншотов
     }
-web-shots-empty = Скриншотов пока нет. На { $device } нажмите плитку «Скриншот» в верхней шторке — снимок будет сделан через 3 секунды.
 web-signin-code-label = Код
 web-signin-connect = Подключиться
 web-signin-prompt = Введите код, показанный на вашем { $device }.
@@ -1735,7 +1730,6 @@ book-fact-status-removed = { $status } (убрана с главной)
 book-fact-time-read = Время чтения
 book-stats-heading = Статистика чтения
 book-status-finished = Прочитана
-book-status-new = Новая
 book-status-rereading = перечитывается { $percent }%
 home-card-library = Библиотека
 home-card-stats-short = Статистика
@@ -1811,7 +1805,6 @@ library-rename = Назвать
 library-save-choices-error = Не удалось сохранить сортировку и вид: { $error }
 library-save-nav-error = Не удалось сохранить навигацию библиотеки: { $error }
 library-save-status-error = Не удалось сохранить статус книги: { $error }
-library-scanning = Сканирование…
 library-search-placeholder = Название, автор, серия или жанр
 library-search-title = Поиск
 library-selection-changed = Выбор изменился; выберите заново
