@@ -245,20 +245,24 @@ impl Screen for About {
     /// The reset has ended.
     fn on_background(&mut self, cx: &mut EventCx) {
         if self.resetting.borrow_mut().ended(cx) {
-            self.frame.reload();
-            self.reload(cx.theme);
-            cx.redraw();
+            self.stats_were_reset(cx);
         }
+    }
+
+    fn stats_were_reset(&mut self, cx: &mut EventCx) {
+        self.frame.reload();
+        self.reload(cx.theme);
+        cx.redraw();
     }
 
     fn busy(&self) -> bool {
         self.resetting.borrow().running()
     }
 
-    /// Back from Settings, where the hand may have changed.
+    /// Back from Settings, where the hand may have changed, or the stats reset.
     fn on_return(&mut self, cx: &mut EventCx) {
         self.frame.reload();
-        self.place(cx.theme);
+        self.reload(cx.theme);
         self.on_background(cx);
         cx.redraw();
     }

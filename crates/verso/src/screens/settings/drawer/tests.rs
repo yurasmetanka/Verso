@@ -6,6 +6,7 @@ use super::super::testing::{env, with_cx};
 use super::super::tests::Bench;
 use super::*;
 use crate::gfx::ColorMode;
+use crate::platform::Update;
 use crate::screens::Screen;
 use crate::store::{Hand, MAX_DRAWER_TILES};
 use crate::ui::fit::SCREENS;
@@ -264,9 +265,9 @@ fn a_tile_without_room_does_not_turn_up_later() {
 }
 
 /// A tile turns black when it can be dragged, not before, and then the line
-/// follows the finger. Only places in the two blocks are refreshed, in `Fast`:
-/// also the one the line has left. When the tile lands nothing asks for `Fast`,
-/// so the blocks get their one clean refresh.
+/// follows the finger. Both are refreshed in `Fast`, but not the gray the line
+/// has left: `Fast` would make it white. When the tile lands nothing asks for
+/// `Fast`, so the blocks get their one clean refresh.
 #[test]
 fn a_drag_shows_the_tile_and_the_line_in_fast() {
     use crate::gfx::{Canvas, IconRenderer};
@@ -291,14 +292,19 @@ fn a_drag_shows_the_tile_and_the_line_in_fast() {
     assert_eq!(at(&shot(&mut b).0, sleep), INK_FILL, "held");
     b.gesture(Gesture::Move(spots.beside(Wifi, true)));
     let (canvas, dragging) = shot(&mut b);
-    assert!(dragging.iter().all(|hint| hint.mode == RefreshMode::Fast));
     let line = spots.layout().gap_at(spots.beside(Wifi, true)).unwrap().1;
-    for place in [line, spots.layout().block.rect()] {
-        assert!(dragging.iter().any(|hint| hint.rect.contains_rect(&place)), "{place:?}");
-    }
+    let mode = |hints: &[Update], p: Point| hints.iter().filter(|h| h.rect.contains(p)).map(|h| h.mode).max();
+    assert_eq!([line.center(), sleep].map(|p| mode(&dragging, p)), [Some(RefreshMode::Fast); 2]);
     assert_eq!(at(&canvas, line.center()), INK_FILL);
-    b.gesture(Gesture::Move(spots.nowhere()));
-    assert_eq!(at(&shot(&mut b).0, line.center()), BAR, "it has left");
+    let (on, off) = ((INK_FILL, Some(RefreshMode::Fast)), (BAR, Some(RefreshMode::Ui)));
+    for (to, shows) in [(spots.nowhere(), off), (spots.beside(Wifi, true), on), (spots.beside(Wifi, false), off)] {
+        // Not `Bench::gesture`: the first draw after the move is the one that asks.
+        with_cx(&b.t, b.screen, &mut false, |cx| {
+            b.frame.on_gesture(Gesture::Move(to), cx);
+        });
+        let (canvas, dragging) = shot(&mut b);
+        assert_eq!((at(&canvas, line.center()), mode(&dragging, line.center())), shows, "{to:?}");
+    }
     b.gesture(Gesture::Move(spots.beside(Wifi, true)));
     b.gesture(Gesture::End(spots.beside(Wifi, true)));
     assert!(shot(&mut b).1.is_empty());

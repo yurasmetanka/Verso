@@ -69,6 +69,8 @@ pub(super) struct DrawerPage {
     /// The panel's tiles, then the others.
     tiles: Vec<(Tile, TileButton)>,
     held: Option<Held>,
+    /// The line drawn last.
+    line: Option<Rect>,
     /// The finger went down on this page.
     touched: bool,
     /// The tile under the finger.
@@ -85,6 +87,7 @@ impl DrawerPage {
             layout: None,
             tiles: Vec::new(),
             held: None,
+            line: None,
             touched: false,
             pressed: None,
         }
@@ -280,13 +283,22 @@ impl DrawerPage {
         }
     }
 
-    /// What a drag changes is black and white and must be quick. The line leaves
-    /// its old place too, so it asks for both blocks: only what changed in them
-    /// is refreshed.
-    fn hint_drag(&self, cx: &mut DrawCx, layout: &Layout) {
-        if let Some(Held::Dragged(..)) = self.held {
-            cx.hint(layout.panel.rect(), RefreshMode::Fast);
-            cx.hint(layout.block.rect(), RefreshMode::Fast);
+    /// The black tile and the line a drag draws must be quick. Where the line
+    /// was is gray again, which `Fast` would show as a white stripe until the
+    /// finger lifts: that place asks for `Ui`, also where it is next to the tile.
+    fn draw_drag(&mut self, cx: &mut DrawCx) {
+        let was = std::mem::take(&mut self.line);
+        let Some(Held::Dragged(tile, place)) = self.held else { return };
+        if let Some((_, button)) = self.tiles.iter().find(|(kind, _)| *kind == tile) {
+            cx.hint(button.rect(), RefreshMode::Fast);
+        }
+        self.line = place.map(|(_, line)| line);
+        if let Some(line) = self.line {
+            cx.canvas.fill_rounded_rect(line, line.w as f32 / 2.0, INK_FILL);
+            cx.hint(line, RefreshMode::Fast);
+        }
+        if let Some(was) = was.filter(|_| was != self.line) {
+            cx.hint(was, RefreshMode::Ui);
         }
     }
 }
@@ -323,10 +335,7 @@ impl Page for DrawerPage {
         for (_, button) in &self.tiles {
             button.draw(cx);
         }
-        if let Some(Held::Dragged(_, Some((_, line)))) = self.held {
-            cx.canvas.fill_rounded_rect(line, line.w as f32 / 2.0, INK_FILL);
-        }
-        self.hint_drag(cx, layout);
+        self.draw_drag(cx);
     }
 
     fn fill_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {

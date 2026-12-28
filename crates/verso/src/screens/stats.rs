@@ -44,7 +44,7 @@ use crate::i18n::L10n;
 use crate::platform::Waker;
 use crate::screens::nav::{self, Place};
 use crate::screens::question::{Question, Reply, Title};
-use crate::screens::{Action, EventCx, RelayoutState, Screen};
+use crate::screens::{Action, EventCx, RelayoutState, Screen, unheard};
 use crate::stats::Day;
 use crate::stats::aggregate::{Filter, History, Period, Span};
 use crate::stats::store::Books;
@@ -152,10 +152,23 @@ struct Shown {
     panel: Option<(Kind, usize)>,
 }
 
-/// The resets of reading statistics still running, each on a thread of its
-/// own that wakes the UI with the outcome.
+/// The resets of reading statistics a page started. Those still running when it
+/// goes are the app's to tell of (`unheard`).
 #[derive(Default)]
-pub(crate) struct Resets {
+pub(crate) struct Resets(Running);
+
+impl Drop for Resets {
+    fn drop(&mut self) {
+        if self.running() {
+            unheard::leave_resets(std::mem::take(&mut self.0));
+        }
+    }
+}
+
+/// Resets still running, each on a thread of its own that wakes the UI with the
+/// outcome.
+#[derive(Default)]
+pub(crate) struct Running {
     running: Vec<Receiver<anyhow::Result<()>>>,
     /// One failed since any was running: the others' success doesn't take
     /// its message away.
@@ -177,13 +190,29 @@ impl Resets {
             }
         });
         match spawned {
-            Ok(_) => self.running.push(rx),
+            Ok(_) => self.0.running.push(rx),
             Err(e) => log::error!("resetting reading stats: {e}"),
         }
     }
 
     pub(crate) fn running(&self) -> bool {
+        self.0.any()
+    }
+
+    /// `Running::ended`.
+    pub(crate) fn ended(&mut self, cx: &mut EventCx) -> bool {
+        self.0.ended(cx)
+    }
+}
+
+impl Running {
+    pub(crate) fn any(&self) -> bool {
         !self.running.is_empty()
+    }
+
+    pub(crate) fn add(&mut self, more: Self) {
+        self.running.extend(more.running);
+        self.failed |= more.failed;
     }
 
     /// Takes in the outcomes that are here, with a toast. Whether a reset
@@ -209,7 +238,7 @@ impl Resets {
         } else if ended && !self.failed {
             cx.toast(cx.l10n.t("stats-reset-done"), None);
         }
-        self.failed &= self.running();
+        self.failed &= self.any();
         ended
     }
 }
@@ -741,6 +770,13 @@ impl Screen for StatsScreen {
         }
     }
 
+    /// What is being read now can be from before it.
+    fn stats_were_reset(&mut self, _cx: &mut EventCx) {
+        let read = self.loading.take();
+        let opening = read.as_ref().is_some_and(|read| read.opening);
+        self.start_loading((self.day_now)(), opening, read.and_then(|read| read.restore));
+    }
+
     fn busy(&self) -> bool {
         self.loading.is_some() || self.resetting.running() || self.covers.busy()
     }
@@ -801,7 +837,7 @@ impl StatsScreen {
                 place => Action::OpenPlace(place),
             };
         }
-        if self.status.on_gesture(&g) {
+        if self.status.on_gesture(&g) && self.allows_top_drawer() {
             return Action::OpenTopDrawer;
         }
         if let Some(panel) = &mut self.panel {

@@ -589,6 +589,9 @@ impl Screen for Books {
         self.returned(cx);
         cx.toast(cx.l10n.t("library-open-book-removed"), None);
     }
+    fn stats_were_reset(&mut self, cx: &mut EventCx) {
+        self.reload_reset_stats(cx);
+    }
     fn on_background(&mut self, cx: &mut EventCx) {
         if let Some(e) = self.navigation_writer.errors().last() {
             self.navigation_failed(e);

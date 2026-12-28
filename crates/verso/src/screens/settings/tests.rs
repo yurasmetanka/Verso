@@ -381,6 +381,117 @@ fn settings_screens_turn_with_the_screen() {
     assert_eq!(simulator_stack("settings/nowhere"), None);
 }
 
+/// A list turned to a later part comes back at the row that was on top, under
+/// an open panel and in Search too, and turning there and back again ends
+/// where it began.
+#[test]
+fn a_turned_list_stays_at_its_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let env = env(&store);
+    // A 6" Kindle, and one that shows less.
+    for dpi in [167, 230] {
+        turned_lists_stay(&env, &Theme::for_dpi(dpi));
+    }
+}
+
+fn turned_lists_stay(env: &Env, t: &Theme) {
+    let (upright, wide) = (Rect::new(0, 0, 600, 800), Rect::new(0, 0, 800, 600));
+    let frame = |at: &SettingsScreen, screen| {
+        let mut frame = SettingsFrame::new(t, screen, env.clone(), at).expect("a page of the frame");
+        draw(&mut frame, t, screen);
+        frame
+    };
+    let state = |frame: &SettingsFrame| {
+        let mut state = RelayoutState::default();
+        frame.relayout_state(&mut state);
+        state.settings.remove(0)
+    };
+    let search = SettingsScreen::Search { query: "e".into(), tab: PageId::Library, panel: None };
+    let alone = SettingsScreen::Alone(Box::new(PageId::Advanced.into()));
+    let pages = PageId::ALL.into_iter().filter(|id| id.in_frame() && id.shape() != Shape::Panel);
+    let mut turned = 0;
+    for at in pages.map(SettingsScreen::Page).chain([search, alone]) {
+        let mut before = frame(&at, upright);
+        for _ in 1..before.list().pages() {
+            before.turn_list();
+            draw(&mut before, t, upright);
+            let page = before.list().page;
+            let Some(top) = before.list().top_row() else { panic!("{at:?}: no row on page {page}") };
+            let there = frame(&state(&before), wide);
+            assert!(there.list().rect_of(|row| top.is(row)).is_some(), "{at:?}: page {page}, turned");
+            let back = frame(&state(&there), upright);
+            assert_eq!(back.list().page, page, "{at:?}: turned back");
+            turned += 1;
+        }
+    }
+    assert!(turned > 1, "only {turned} lists had more than one part");
+    // Under a panel: a row further on opened it.
+    let mut b = frame(&PageId::Advanced.into(), upright);
+    while b.list().rect_of(|row| row.opens == Some(PageId::Prelayout)).is_none() {
+        b.turn_list();
+        draw(&mut b, t, upright);
+    }
+    let row = b.list().rect_of(|row| row.opens == Some(PageId::Prelayout)).unwrap();
+    tap(&mut b, t, upright, row);
+    assert!(b.panel().is_some());
+    let there = frame(&state(&b), wide);
+    assert!(there.panel().is_some() && there.list().rect_of(|row| row.opens == Some(PageId::Prelayout)).is_some());
+}
+
+/// A reset or a report whose page closed before it was done is told of all the
+/// same.
+#[test]
+fn what_a_closed_page_started_is_told_of() {
+    use crate::screens::unheard;
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let told = |b: &Bench| {
+        assert!(unheard::any(), "left to the app");
+        for _ in 0..1000 {
+            let toast = with_cx(&b.t, b.screen, &mut false, |cx| {
+                unheard::tell(cx);
+            });
+            if !unheard::any() {
+                return toast.expect("a toast");
+            }
+            assert_eq!(toast, None);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("it ends");
+    };
+    let mut b = Bench::new(&store, PageId::Home);
+    b.press("reset_stats");
+    let page: &dyn std::any::Any = b.frame.panel().expect("a panel").page.as_ref();
+    let question = page.downcast_ref::<library::HomePage>().and_then(|home| home.question()).expect("it asks");
+    let yes = question.answers()[0].rect();
+    b.tap(yes);
+    b.close_panel();
+    assert_eq!(told(&b), "Reading stats reset");
+    let mut b = Bench::new(&store, PageId::Help);
+    b.press("report");
+    crate::report::platform_logged();
+    b.tap(b.frame.back_button());
+    assert!(told(&b).starts_with("Report saved: "));
+    // Without an answer yet to wait for, nothing is left.
+    b.frame = SettingsFrame::at(&b.t, b.screen, env(&store), PageId::Help);
+    drop(b);
+    assert!(!unheard::any());
+}
+
+/// A gray button is only as wide as its words, and so is what takes its taps.
+#[test]
+fn a_gray_button_takes_taps_only_where_it_is_drawn() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let mut b = Bench::new(&store, PageId::LibraryFolders);
+    let button = b.frame.control("add");
+    let beside = b.screen.w - b.t.sizes.margin_page - 1;
+    let (action, _) = b.tap(Rect::new(beside, button.y, 1, button.h));
+    assert!(matches!(action, Action::None), "beside it");
+    assert!(matches!(b.press("add"), Action::Push(_)));
+}
+
 /// The settings that rows of the five pages and their panels change. A setting
 /// that a row no longer reaches is missing from what they changed.
 #[test]

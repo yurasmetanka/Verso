@@ -355,6 +355,17 @@ fn a_panel_opens_on_the_side_of_the_hand_or_of_the_swipe() {
     assert_eq!(side(&x), Some(Side::Left));
 }
 
+/// Over a panel the battery is only a place beside it.
+#[test]
+fn the_battery_opens_quick_settings_only_without_a_panel() {
+    let mut x = Test::new(&[("a", "2026-12-01", 20)], &[]);
+    let battery = x.s.status.battery_rect().center();
+    x.tap_hit(&Hit::Day(day("2026-12-01")));
+    assert!(matches!(x.tap(battery), Action::None));
+    assert!(x.s.panel.is_none(), "closed, as by any tap beside it");
+    assert!(matches!(x.tap(battery), Action::OpenTopDrawer));
+}
+
 #[test]
 fn the_goal_steps_from_off_to_its_most() {
     use crate::ui::widgets::Step::{Less, More};
@@ -724,19 +735,19 @@ fn a_books_reset_asks_then_forgets_only_its_sessions_and_reads_again() {
     // Another before the first has ended: that one's failure is still told,
     // and stays when a third then succeeds.
     let (first, outcome) = mpsc::channel();
-    x.s.resetting.running.push(outcome);
+    x.s.resetting.0.running.push(outcome);
     x.draw();
     x.tap_hit(&Hit::Book("b".into()));
     x.tap_tile(&Do::Reset);
     let [delete, _] = x.answers();
     x.tap(delete);
-    while x.s.resetting.running.len() > 1 {
+    while x.s.resetting.0.running.len() > 1 {
         woke.recv_timeout(Duration::from_secs(10)).expect("the thread wakes the UI when done");
         x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
     }
     assert!(x.s.busy(), "the first is still running");
     let (third, outcome) = mpsc::channel();
-    x.s.resetting.running.push(outcome);
+    x.s.resetting.0.running.push(outcome);
     first.send(Err(anyhow::anyhow!("no room"))).unwrap();
     x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
     assert_eq!(x.toast.take().as_deref(), Some("Couldn’t reset the reading stats"));
@@ -744,6 +755,23 @@ fn a_books_reset_asks_then_forgets_only_its_sessions_and_reads_again() {
     x.s.waker.wake();
     assert_eq!(x.settle(&woke), [""; 0]);
     assert_eq!(left(&x, "b"), 0);
+}
+
+/// The app says that a page which has closed reset them: what was read before is
+/// thrown away, also where the screen is only opening.
+#[test]
+fn a_reset_from_elsewhere_reads_the_history_again() {
+    for opening in [false, true] {
+        let mut x = Test::new(&[("a", "2026-12-01", 20)], &[]);
+        let today = Some(day("2026-12-01"));
+        let (tx, rx) = mpsc::channel();
+        tx.send(read(&x.s.store, today)).unwrap();
+        x.s.store.reset_stats(None).unwrap();
+        x.s.loading = Some(Loading { rx, today, opening, restore: None });
+        x.with_cx(Instant::now(), |s, cx| s.stats_were_reset(cx));
+        x.s.poll(true);
+        assert!(x.s.history.is_empty(), "opening: {opening}");
+    }
 }
 
 #[test]

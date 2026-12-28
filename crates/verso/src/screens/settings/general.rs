@@ -3,7 +3,7 @@ use std::borrow::Cow;
 
 use crate::i18n::{self, L10n};
 use crate::screens::{Action, EventCx};
-use crate::store::{Hand, Store};
+use crate::store::{Hand, Store, TapZones};
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
 use super::{PageId, save};
@@ -82,11 +82,12 @@ impl Page for HandPage {
 
     fn sections(&self) -> Vec<Section> {
         let l10n = self.store.l10n();
-        let hand = self.store.settings().hand();
+        let s = self.store.settings();
         let names = HANDS.map(|hand| hand_label(hand, l10n));
-        vec![Section::new(vec![
-            Row::choice("hand", "", names, HANDS.iter().position(|&h| h == hand)).note(l10n.t("hand-note")),
-        ])]
+        // Half is the same for both hands.
+        let follow = s.tap_turns && s.tap_zones != TapZones::Halves;
+        let note = l10n.t(if follow { "hand-note" } else { "hand-note-panels" });
+        vec![Section::new(vec![Row::choice("hand", "", names, HANDS.iter().position(|&h| h == s.hand())).note(note)])]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
