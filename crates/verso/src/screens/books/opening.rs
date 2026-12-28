@@ -438,7 +438,7 @@ impl Books {
             && !self.in_groups()
             && self.is_home()
             && self.reader.is_none()
-            && self.selection.is_none()
+            && !self.choosing()
             && !self.overlay_open()
             && !self.touching
             && !self.scanning

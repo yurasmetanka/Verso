@@ -1,7 +1,9 @@
 //! The field of a search page: a white tile with a magnifier, the words, how
 //! much was found, and an × that empties it. It stands in the keyboard's block
 //! (`Keyboard::head`), or in the bottom bar while the keyboard is away; its
-//! owner places it, and holds the keyboard that types in it.
+//! owner places it, and holds the keyboard that types in it. A field for
+//! something else (a folder's name) says what it is for in the magnifier's
+//! place (`SearchField::named`).
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextStyle, Weight};
@@ -36,6 +38,8 @@ pub fn quiet_words(t: &Theme) -> LineStyle {
 
 pub struct SearchField {
     text: TextField,
+    /// Stands at the left in place of the magnifier. Empty in a search.
+    name: String,
     placeholder: String,
     rect: Rect,
     press: Press,
@@ -43,9 +47,15 @@ pub struct SearchField {
 }
 
 impl SearchField {
+    /// A field to type `name` in: "New folder".
+    pub fn named(name: impl Into<String>) -> Self {
+        Self { name: name.into(), ..Self::new("") }
+    }
+
     pub fn new(placeholder: impl Into<String>) -> Self {
         Self {
             text: TextField::default(),
+            name: String::new(),
             placeholder: placeholder.into(),
             rect: Rect::default(),
             press: Press::default(),
@@ -105,9 +115,16 @@ impl SearchField {
         let t = cx.theme;
         let (r, gap, icon) = (self.rect, t.mm(GAP_MM), t.sizes.icon_small);
         cx.canvas.fill_rounded_rect(r, t.sizes.radius_tile as f32, PAPER);
-        let glass = Rect::new(r.x + t.mm(PAD_MM), r.y, icon, r.h);
-        cx.icon(Icon::Search, glass, icon, INK);
-        let x = glass.right() + gap;
+        let start = Rect::new(r.x + t.mm(PAD_MM), r.y, icon, r.h);
+        let x = if self.name.is_empty() {
+            cx.icon(Icon::Search, start, icon, INK);
+            start.right() + gap
+        } else {
+            let style = t.text.detail;
+            let w = (cx.text.width(&self.name, style.style).ceil() as i32 + 1).min(r.w / 2);
+            cx.label(&self.name, style, INK_SOFT, Rect { w, ..start }, HAlign::Left);
+            start.x + w + gap
+        };
         let mut right = r.right() - gap;
         if let Some(clear) = self.clear_rect(t) {
             let ink = if self.clear.is_down() {

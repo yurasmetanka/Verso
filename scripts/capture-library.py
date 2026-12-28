@@ -2,8 +2,8 @@
 """Library captures: covers and list, its browse panel from both sides and
 with catalogs, the panels of a held book, folder, group and series, the
 question Finished asks, Go to a letter, inside a folder and a group, an
-author's series as headings, selecting and moving, and Library with nothing in
-it.
+author's series as headings, and Library with nothing in it. Selecting and
+moving are in capture-library-moves.py.
 The main scenes in landscape, dark and on small and large screens too.
 
 Books are original EPUBs with generated covers. Run `cargo build` first.
@@ -176,15 +176,6 @@ def main():
     scene('pages-only', base, every, letters, settings={'library_sort': 'recently_added'})
     # The title of an open folder says where it is.
     scene('browse-in-folder', base, inside, browse)
-
-    # Selecting and moving, in the strip's place.
-    choose = lambda col, row, name: lambda s: [
-        *cell(col, row)(s), *s.tap(*sim.held_tile(s.size, s.dpi, name, sim.BOOK_ACTIONS))]
-    for suffix, kind in [('', {}), ('-basic-167', {'device': 'basic-167'}), ('-landscape', {'wide': True})]:
-        # Paper Boats: unopened, so without Gave up.
-        col = 1 if kind.get('wide') else 3
-        scene('selecting' + suffix, base, folders, choose(col, 1, 'Select'), **kind)
-        scene('moving' + suffix, base, folders, choose(col, 1, 'Move'), **kind)
 
     # Nothing to show.
     scene('empty-folder', base, {'folder': str(root / 'Empty shelf')})

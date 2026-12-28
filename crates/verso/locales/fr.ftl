@@ -2497,17 +2497,9 @@ library-action-delete = Effacer
 library-action-details = Détails
 library-action-move = Placer
 library-action-open = Ouvrir
-library-action-paste = Coller
 library-action-select = Sélectionner
-library-action-select-all = Tout
 library-action-synopsis = Résumé
-library-clash-apply-all = Appliquer au reste
-library-clash-book = « { $name } » ou ses données KOReader existent déjà ici.
-library-clash-file = « { $name } » existe déjà ici.
-library-clash-folder = Un dossier nommé « { $name } » existe déjà ici.
 library-clash-keep-both = Garder les deux
-library-clash-skip = Ignorer
-library-clash-title = Nom déjà utilisé
 library-count-items =
     { $count ->
         [one] { $count } élément
@@ -2518,29 +2510,8 @@ library-count-other-files =
         [one] { $count } autre fichier
        *[other] { $count } autres fichiers
     }
-library-counting-folder = Comptage du contenu du dossier…
-library-counting-selection = Comptage des éléments sélectionnés…
-library-create-button = Créer
-library-delete-book-body = « { $title } » et sa progression de lecture seront supprimés de cet appareil.
 library-delete-book-error = Impossible de supprimer le livre : { $error }
-library-delete-book-title = Supprimer le livre ?
-library-delete-books-with-progress =
-    { $count ->
-        [one] { $count } livre et sa progression de lecture
-       *[other] { $count } livres et leur progression de lecture
-    }
-library-delete-folder-body = « { $name } » et tout son contenu seront supprimés de cet appareil : { $items }.
-library-delete-folder-empty =
-    { $count ->
-        [0] Le dossier vide « { $name } » sera supprimé de cet appareil.
-        [1] « { $name } » et le dossier vide qu’il contient seront supprimés de cet appareil.
-       *[other] « { $name } » et les { $count } dossiers vides qu’il contient seront supprimés de cet appareil.
-    }
 library-delete-folder-partial = { $error }. Éléments supprimés avant l’arrêt : { $books }.
-library-delete-folder-title = Supprimer le dossier ?
-library-delete-selection-body = Les éléments suivants seront supprimés de cet appareil : { $items }.
-library-delete-selection-title = Supprimer la sélection ?
-library-delete-selection-with-folders = La sélection et tout le contenu des dossiers sélectionnés seront supprimés de cet appareil : { $items }.
 library-deleted-book-keep-sidecar = « { $name } » a été supprimé, mais pas ses données KOReader
 library-deleted-items = Éléments supprimés : { $items }
 library-deleted-items-sidecars = Éléments supprimés : { $items } (données KOReader conservées pour { $books })
@@ -2548,7 +2519,6 @@ library-deleted-name = « { $name } » supprimé
 library-deleted-partial-header = Éléments supprimés : { $deleted } sur { $total } :
 library-deleted-sidecars-stayed = Livres supprimés dont les données KOReader sont encore présentes :
 library-deleting = Suppression…
-library-deleting-items = Suppression : { $items }…
 library-deletion-incomplete-title = Suppression incomplète
 library-empty-folder = Ce dossier est vide
 library-empty-genres = Aucun genre. Les genres proviennent des étiquettes des livres : sujets EPUB, étiquettes calibre et Markdown.
@@ -2556,7 +2526,6 @@ library-empty-group = Ce groupe est vide
 library-empty-series = Aucune série. Les séries proviennent des métadonnées EPUB, FB2 et calibre.
 library-finding-books = Recherche de livres
 library-folder-created = Dossier créé
-library-folder-name-placeholder = Nom du dossier
 library-folder-renamed = Dossier renommé
 library-loading-states = Chargement des statuts de lecture…
 library-marked-finished = Marqué comme terminé
@@ -2594,16 +2563,10 @@ library-new-folder-title = Créer dossier
 library-no-books-short = Aucun livre
 library-open-book-removed = Le livre a été retiré
 library-open-state-unreadable = Impossible de lire la position enregistrée pour ce livre. Réessayez dans un instant.
-library-paste-choose-dest = Choisissez un dossier de destination
-library-paste-choose-other = Choisissez un autre dossier
-library-paste-inside-moving = Impossible de coller dans un dossier en cours de déplacement
-library-paste-or-cancel-first = Collez ou annulez d’abord
 library-pin-limit = Vous pouvez épingler jusqu’à { $max } livres. Désépinglez-en d’abord un.
 library-pinned = Épinglé à l’accueil
 library-removed-from-home = Retiré de l’accueil
 library-rename = Renommer
-library-rename-button = Renommer
-library-rename-folder-title = Renommer le dossier
 library-save-choices-error = Impossible d’enregistrer le tri et l’affichage : { $error }
 library-save-nav-error = Impossible d’enregistrer la navigation dans la bibliothèque : { $error }
 library-save-status-error = Impossible d’enregistrer le statut du livre : { $error }
@@ -2616,8 +2579,6 @@ library-selection-count =
         [one] { $count } élément sélectionné
        *[other] { $count } éléments sélectionnés
     }
-library-selection-moving = Déplacement : { $items }
-library-selection-word = sélectionné(s)
 library-synopsis-empty = Ce livre n’a pas de résumé
 library-synopsis-empty-sheet = Ce livre n’a pas de résumé.
 library-synopsis-error = Impossible de lire le résumé : { $error }

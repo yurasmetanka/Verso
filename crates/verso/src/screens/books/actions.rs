@@ -1,5 +1,6 @@
 //! What held books offer, marking finished, naming folders, and deleting books
 //! and folders. What held folders and groups offer is in `held_place`.
+use super::held_place::Marked;
 use super::panels::HeldText;
 use super::selection::selection_delete_message;
 use super::*;
@@ -64,7 +65,7 @@ impl Books {
         if !self.is_home() && !store_book {
             push(BookAction::Select, Icon::SquareCheck, "library-action-select", false);
         }
-        if !store_book && !self.is_home() && self.can_move() {
+        if !store_book && !self.is_home() {
             push(BookAction::Move, Icon::FolderInput, "library-action-move", false);
         }
         if !store_book {
@@ -91,21 +92,7 @@ impl Books {
             BookAction::RemoveFromHome => self.hide_from_continue(&id, cx),
             BookAction::Select => self.start_selection(Target::Book(id), cx),
             BookAction::Move => self.start_move(vec![Target::Book(id)], cx),
-            BookAction::Delete => {
-                if let Some(book) = self.book(&id) {
-                    let title: String = book.metadata.title.chars().take(160).collect();
-                    let bidi = crate::gfx::isolate_bidi(&title);
-                    let message = cx.l10n.fmt("library-delete-book-body", &[("title", bidi.as_ref().into())]);
-                    self.overlay = Some(Overlay::Confirm(ConfirmDelete::new(
-                        cx.theme,
-                        self.screen,
-                        ConfirmRequest::Item(Target::Book(id)),
-                        cx.l10n.t("library-delete-book-title"),
-                        message,
-                        cx.l10n,
-                    )));
-                }
-            }
+            BookAction::Delete => self.ask_delete(vec![Target::Book(id)], cx.theme),
         }
     }
     /// Reads the book's synopsis from its file and shows it.
@@ -191,16 +178,23 @@ impl Books {
     pub(super) fn ask_reset_stats(&mut self, id: String, cx: &mut EventCx) {
         let name = self.book(&id).map(|b| b.metadata.title.clone()).unwrap_or_default();
         let message = cx.l10n.fmt("stats-reset-book-message", &[("title", crate::gfx::isolate_bidi(&name).into())]);
-        self.overlay = Some(Overlay::Confirm(ConfirmDelete::with_action(
+        self.overlay = Some(Overlay::ResetStats(ConfirmDelete::with_action(
             cx.theme,
             self.screen,
-            ConfirmRequest::ResetStats(id),
+            id,
             cx.l10n.t("stats-reset-book-title"),
             message,
             cx.l10n.t("stats-reset"),
             Icon::Trash,
             cx.l10n,
         )));
+    }
+    pub(super) fn reset_stats(&mut self, id: String) {
+        if self.stats_reset.is_none() {
+            let waker = self.worker.waker();
+            self.stats_reset = crate::screens::stats::start_reset(&self.store, Some(id.clone()), &waker);
+            self.stats_reset_book = id;
+        }
     }
     /// Takes in a book's stats reset once its thread is done: its state
     /// and today's reading are read again.
@@ -356,7 +350,7 @@ impl Books {
     }
     /// Dispatches the whole batch to the library worker. Only titles are
     /// resolved here; all directory and record I/O belongs to the worker.
-    pub(super) fn mark_books(&mut self, name: &str, ids: &[String], finished: bool) {
+    pub(super) fn mark_books(&mut self, marked: &Marked, ids: &[String], finished: bool) {
         // A folder's subfolders and a group's books aren't all shown: name
         // them from the index for the reading statistics.
         let titles = {
@@ -367,7 +361,7 @@ impl Books {
         self.pending_marks.push_back(self.mark_seq);
         self.library.mark_finished(MarkFinishedRequest {
             seq: self.mark_seq,
-            name: name.to_owned(),
+            name: marked.name().to_owned(),
             ids: ids.to_vec(),
             finished,
             titles,
@@ -382,7 +376,9 @@ impl Books {
         self.pending_marks.pop_front();
         let closed = self
             .overlay
-            .take_if(|o| matches!(o, Overlay::Ask(q) if q.working && matches!(q.request, ConfirmRequest::Mark(..))))
+            .take_if(|o| {
+                matches!(o, Overlay::Ask(q) if q.stage == Stage::Working && matches!(q.request, ConfirmRequest::Mark(..)))
+            })
             .is_some();
         let MarkFinishedResult { name, finished, changed, error, .. } = result;
         let count = changed.len();
@@ -394,9 +390,20 @@ impl Books {
         }
         if closed {
             cx.redraw();
+            // Selecting ends with it, but not after a failure: the rest can
+            // be tried again.
+            if error.is_none() {
+                self.end_selection(cx);
+            }
         }
         let books = counted(count, CountNoun::Book, cx.l10n);
         let msg = match error {
+            // Several things have no name.
+            None if name.is_empty() => {
+                let key =
+                    if finished { "library-marked-several-finished" } else { "library-marked-several-unfinished" };
+                cx.l10n.fmt(key, &[("books", books.as_str().into())])
+            }
             None => {
                 let key = if finished { "library-marked-group-finished" } else { "library-marked-group-unfinished" };
                 cx.l10n.fmt(key, &[("books", books.as_str().into()), ("name", name.as_str().into())])
@@ -426,12 +433,12 @@ impl Books {
             && !files::is_store_books_folder(path)
     }
     pub(super) fn start_name(&mut self, operation: NameOperation, t: &Theme) {
-        self.overlay = Some(Overlay::Name(NameSheet::new(t, self.screen, operation, &self.store, self.l10n)));
+        self.overlay = Some(Overlay::Name(NameField::new(t, self.screen, operation, &self.store, self.l10n)));
     }
     pub(super) fn submit_name(&mut self, cx: &mut EventCx) {
-        let Some(Overlay::Name(sheet)) = &self.overlay else { return };
-        let operation = sheet.operation.clone();
-        let name = sheet.field.value().to_owned();
+        let Some(Overlay::Name(naming)) = &self.overlay else { return };
+        let operation = naming.operation.clone();
+        let name = naming.field.value().to_owned();
         let result = match &operation {
             NameOperation::Create(parent) => {
                 if !self.folder_creatable(parent) {
@@ -453,9 +460,10 @@ impl Books {
                 cx.redraw();
             }
             Ok(path) => {
+                let made = matches!(operation, NameOperation::Create(_)).then(|| path.clone());
                 let (changes, key) = match operation {
                     NameOperation::Create(parent) => {
-                        if self.in_groups() {
+                        if self.in_groups() && self.moving.is_none() {
                             // From a view without folders: show where it is.
                             self.navigation.set_page(self.pager.page);
                             self.navigation.browse = Browse::Folders;
@@ -470,13 +478,15 @@ impl Books {
                 };
                 self.overlay = None;
                 self.apply_changes(changes, cx);
+                // What is being moved can go in it at once.
+                if let Some(path) = made {
+                    self.choose_folder(&path, cx.theme);
+                }
                 cx.toast(cx.l10n.t(key), None);
             }
             Err(e) => {
-                let Some(Overlay::Name(sheet)) = &mut self.overlay else { unreachable!() };
-                sheet.error = format!("{e:#}");
-                sheet.field.focused = true;
-                sheet.keyboard.visible = true;
+                let Some(Overlay::Name(naming)) = &mut self.overlay else { unreachable!() };
+                naming.fail(format!("{e:#}"), cx.theme);
                 cx.redraw();
             }
         }
@@ -522,39 +532,26 @@ impl Books {
             self.refresh_grid(cx, old_grid);
         }
     }
-    pub(super) fn ask_delete_folder(&mut self, path: PathBuf, cx: &mut EventCx) {
-        if self.folder_protected(&path) {
-            return;
-        }
-        let mut confirm = ConfirmDelete::new(
-            cx.theme,
-            self.screen,
-            ConfirmRequest::CountItem(Target::Folder(path)),
-            cx.l10n.t("library-delete-folder-title"),
-            String::new(),
-            cx.l10n,
-        );
-        confirm.start_counting();
-        self.overlay = Some(Overlay::Confirm(confirm));
-    }
     pub(super) fn request_delete(&mut self, operation: DeleteOperation) {
         self.delete_seq = self.delete_seq.wrapping_add(1);
         self.pending_deletes.push_back(self.delete_seq);
         self.library.delete_files(DeleteRequest { seq: self.delete_seq, operation });
     }
-    pub(super) fn count_delete_target(&mut self, request: ConfirmRequest, cx: &EventCx) {
+    /// Has the worker count what goes with `targets`. The open question can be
+    /// closed meanwhile, so its reply is for this one only.
+    pub(super) fn count_delete_target(&mut self, targets: &[Target], cx: &EventCx) {
         let text_files = self.store.settings().text_files();
-        let operation = match request {
-            ConfirmRequest::CountItem(Target::Folder(path)) => DeleteOperation::CountFolder { path, text_files },
-            ConfirmRequest::CountSelection(targets) => {
-                DeleteOperation::CountSelection { items: self.delete_items(&targets), text_files }
-            }
-            _ => unreachable!("only a new folder or selection delete counts first"),
+        let operation = match targets {
+            [Target::Folder(path)] => DeleteOperation::CountFolder { path: path.clone(), text_files },
+            targets => DeleteOperation::CountSelection { items: self.delete_items(targets), text_files },
         };
         self.count_held_until = Some(cx.now + COUNT_SETTLE);
         self.request_delete(operation);
+        if let Some(Overlay::Ask(question)) = &mut self.overlay {
+            question.stage = Stage::Counting(Some(self.delete_seq));
+        }
     }
-    /// Applies the worker's count and delete replies, unless a count's sheet
+    /// Applies the worker's count and delete replies, unless a count's panel
     /// is still being refreshed: `on_tick` then takes them.
     pub(super) fn take_deletes(&mut self, cx: &mut EventCx) {
         if self.count_held_until.is_some_and(|at| cx.now < at) {
@@ -572,71 +569,50 @@ impl Books {
         }
         self.pending_deletes.pop_front();
         match result {
-            DeleteResult::Contents { result, .. } => self.apply_delete_contents(result, cx),
+            DeleteResult::Contents { seq, result } => self.apply_delete_contents(seq, result, cx),
             DeleteResult::Folder { path, parent_empty, deletion, .. } => {
                 self.apply_folder_delete(path, parent_empty, deletion, cx)
             }
             DeleteResult::Selection { item_count, result, .. } => self.apply_selection_delete(item_count, result, cx),
         }
     }
-    fn apply_delete_contents(&mut self, result: anyhow::Result<files::Contents>, cx: &mut EventCx) {
-        let request = match &self.overlay {
-            Some(Overlay::Confirm(confirm))
-                if confirm.working
-                    && matches!(confirm.target, ConfirmRequest::CountItem(_) | ConfirmRequest::CountSelection(_)) =>
-            {
-                confirm.target.clone()
-            }
-            _ => return,
+    fn apply_delete_contents(&mut self, seq: u64, result: anyhow::Result<files::Contents>, cx: &mut EventCx) {
+        let l10n = cx.l10n;
+        let Some(Overlay::Ask(question)) = &mut self.overlay else { return };
+        let (Stage::Counting(Some(counted)), ConfirmRequest::Delete(targets)) = (question.stage, &question.request)
+        else {
+            return;
         };
-        let contents = match result {
-            Ok(contents) => contents,
-            Err(e) => {
+        if counted != seq {
+            return;
+        }
+        cx.redraw();
+        let text = match (result, &targets[..]) {
+            (Ok(contents), [_]) => folder_delete_message(&contents, l10n),
+            (Ok(contents), _) => selection_delete_message(&contents, l10n),
+            (Err(e), _) => {
                 self.overlay = None;
-                cx.redraw();
                 cx.toast(format!("{e:#}"), None);
                 return;
             }
         };
-        let (request, message) = match request {
-            ConfirmRequest::CountItem(Target::Folder(path)) => {
-                let message = folder_delete_message(&folder_name(&path, cx.l10n), &contents, cx.l10n);
-                (ConfirmRequest::Item(Target::Folder(path)), message)
-            }
-            ConfirmRequest::CountSelection(targets) => {
-                let has_folders = targets.iter().any(|t| matches!(t, Target::Folder(_)));
-                let message = selection_delete_message(&contents, has_folders, cx.l10n);
-                (ConfirmRequest::Selection(targets), message)
-            }
-            _ => unreachable!("only folders and selections have their contents counted"),
-        };
-        let Some(Overlay::Confirm(confirm)) = &mut self.overlay else { return };
-        confirm.finish_counting(request, message);
-        cx.redraw();
+        question.counted(text);
     }
-    pub(super) fn delete_target(&mut self, request: ConfirmRequest, cx: &mut EventCx) {
-        let target = match request {
-            ConfirmRequest::Item(target) => target,
-            ConfirmRequest::Selection(targets) => {
-                self.delete_selection(targets, cx);
+    /// Does what was accepted in a question.
+    pub(super) fn carry_out(&mut self, request: ConfirmRequest, cx: &mut EventCx) {
+        let mut targets = match request {
+            ConfirmRequest::Delete(targets) => targets,
+            ConfirmRequest::Mark(marked, ids, finished) => {
+                self.mark_books(&marked, &ids, finished);
                 return;
             }
-            ConfirmRequest::Mark(name, ids, finished) => {
-                self.mark_books(&name, &ids, finished);
-                return;
-            }
-            ConfirmRequest::ResetStats(id) => {
-                self.overlay = None;
-                if self.stats_reset.is_none() {
-                    let waker = self.worker.waker();
-                    self.stats_reset = crate::screens::stats::start_reset(&self.store, Some(id.clone()), &waker);
-                    self.stats_reset_book = id;
-                }
-                return;
-            }
-            ConfirmRequest::CountItem(_) | ConfirmRequest::CountSelection(_) => return,
         };
-        match target {
+        // Selecting ends in `apply_selection_delete`, for one item too.
+        if self.selection.is_some() || targets.len() != 1 {
+            self.delete_selection(targets, cx);
+            return;
+        }
+        match targets.remove(0) {
             Target::Book(id) => {
                 self.overlay = None;
                 self.delete(&id, cx);
@@ -650,13 +626,13 @@ impl Books {
             }
         }
     }
+    /// Closes the panel that says "Deleting…"; true if it was open.
+    pub(super) fn close_deleting(&mut self) -> bool {
+        let deleting = |o: &mut Overlay| matches!(o, Overlay::Ask(q) if q.stage == Stage::Working && matches!(q.request, ConfirmRequest::Delete(_)));
+        self.overlay.take_if(deleting).is_some()
+    }
     fn apply_folder_delete(&mut self, path: PathBuf, parent_empty: bool, deletion: files::Deletion, cx: &mut EventCx) {
-        let closed = self
-            .overlay
-            .take_if(|o| {
-                matches!(o, Overlay::Confirm(c) if c.working && matches!(c.target, ConfirmRequest::Item(Target::Folder(_))))
-            })
-            .is_some();
+        let closed = self.close_deleting();
         for (id, _) in &deletion.books {
             self.forget_deleted(id);
         }

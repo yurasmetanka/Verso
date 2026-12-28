@@ -217,7 +217,7 @@ impl Dictionaries {
     ) -> (
         Option<[bool; 3]>,
         Option<(bool, (usize, usize, bool, bool), bool)>,
-        Option<([bool; 3], bool)>,
+        Option<[bool; 3]>,
         Option<(bool, (Rect, KeyboardState), bool, bool)>,
         bool,
         Vec<bool>,

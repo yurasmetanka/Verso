@@ -1,5 +1,5 @@
-//! Multi-select: selection across pages, ticks, ending rules and batch
-//! delete.
+//! Selecting: across pages, the circles, what ends it, and finishing and
+//! deleting several.
 
 use super::*;
 
@@ -14,20 +14,28 @@ fn selection_across_pages_and_ending_rules() -> anyhow::Result<()> {
         let first = Target::Book(books.shown_book(0).unwrap().id.clone());
         books.open_menu(books.shown_book(0).unwrap().id.clone(), Point::new(190, 650), &t);
         books.tap_menu("Select", cx);
-        assert!(books.selection.as_ref().unwrap().items.contains(&first));
-        let all = books.selection.as_ref().unwrap().all.rect().center();
-        tap(&mut books, all, cx);
-        assert_eq!(books.selection.as_ref().unwrap().items.len(), 20);
+        assert!(books.selected().contains(&first));
+        books.tap_select(SelectAction::All, cx);
+        assert_eq!(books.selected().len(), 20);
+        // Again when all are: nothing, and nothing to do with it.
+        books.tap_select(SelectAction::All, cx);
+        assert!(books.selected().is_empty());
+        for action in [SelectAction::Finished, SelectAction::Move, SelectAction::Delete] {
+            assert!(books.select_action(action).1, "{action:?} is off");
+            books.tap_select(action, cx);
+        }
+        assert!(books.overlay.is_none() && books.moving.is_none());
+        books.tap_select(SelectAction::All, cx);
         books.go_to_page(1, cx);
-        assert_eq!(books.selection.as_ref().unwrap().items.len(), 20);
+        assert_eq!(books.selected().len(), 20);
         let p = books.grid.cells()[0].1.center();
         tap(&mut books, p, cx);
-        assert_eq!(books.selection.as_ref().unwrap().items.len(), 19);
+        assert_eq!(books.selected().len(), 19);
         books.on_gesture(Gesture::Down(p), cx);
         books.on_gesture(Gesture::LongPress(p), cx);
         books.on_gesture(Gesture::End(p), cx);
         assert!(books.menu().is_none() && books.reader.is_none());
-        assert_eq!(books.selection.as_ref().unwrap().items.len(), 19);
+        assert_eq!(books.selected().len(), 19);
         books.navigate(None, cx);
         assert!(books.selection.is_none());
         books.start_selection(Target::Folder("/books".into()), cx);
@@ -46,20 +54,18 @@ fn selection_across_pages_and_ending_rules() -> anyhow::Result<()> {
         books.edit_search(&TextInput::Insert("e".into()), cx);
         assert!(books.selection.is_none(), "query changes end selection");
         books.start_selection(Target::Book("0".into()), cx);
-        let all = books.selection.as_ref().unwrap().all.rect().center();
-        tap(&mut books, all, cx);
-        assert_eq!(books.selection.as_ref().unwrap().items.len(), 20, "Select all uses the whole scoped result");
-        books.toggle_search(cx);
-        books.start_selection(Target::Book("0".into()), cx);
-        let p = books.selection.as_ref().unwrap().cancel.rect().center();
-        tap(&mut books, p, cx);
+        books.tap_select(SelectAction::All, cx);
+        assert_eq!(books.selected().len(), 20, "All takes the whole scoped result");
+        books.tap_select(SelectAction::Cancel, cx);
         assert!(books.selection.is_none());
+        assert_eq!((books.search.is_some(), books.shown_books().count()), (true, 20), "back to the results");
+        books.toggle_search(cx);
         books.home_active = true;
         books.refresh(&t);
         books.start_selection(Target::Book("0".into()), cx);
         assert!(books.selection.is_none(), "Home has no selection");
         // A folder holding a library folder can be neither deleted nor
-        // moved, so it is never selectable, by menu, tap or Select all.
+        // moved, so it is never selectable, by menu, tap or All.
         books.home_active = false;
         books.navigate(Some("/books/Fiction".into()), cx);
         let nested = PathBuf::from("/books/Fiction/Nested");
@@ -88,14 +94,14 @@ fn scans_end_selection_only_when_they_move_the_folder() -> anyhow::Result<()> {
         books.navigate(Some("/books/Fiction/Nested".into()), cx);
         books.start_selection(Target::Book("0".into()), cx);
         books.toggle_selection(1);
-        assert_eq!(books.selection.as_ref().unwrap().items.len(), 2);
+        assert_eq!(books.selected().len(), 2);
         // A scan that drops one selected book keeps the rest selected.
         let mut index = store.library();
         index.books.retain(|b| b.id != "0");
         books.pending = Some(Snapshot { index: Arc::new(index.clone()), ..Default::default() });
         books.apply_pending(cx);
         assert_eq!(books.navigation.folder, Some("/books/Fiction/Nested".into()));
-        assert_eq!(books.selection.as_ref().unwrap().items.len(), 1);
+        assert_eq!(books.selected().len(), 1);
         // A scan that removes the folder moves to the nearest shown ancestor
         // (the emptied Fiction root is hidden too) and ends selection.
         index.books.retain(|b| !b.path.starts_with("/books/Fiction/Nested"));
@@ -110,7 +116,7 @@ fn scans_end_selection_only_when_they_move_the_folder() -> anyhow::Result<()> {
 }
 
 #[test]
-fn selection_ticks_refresh_in_grayscale_without_covering_the_cover() -> anyhow::Result<()> {
+fn selection_circles_refresh_in_grayscale_at_the_covers_corner() -> anyhow::Result<()> {
     let (store, root) = collection_fixture("selection-hints")?;
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
@@ -122,10 +128,9 @@ fn selection_ticks_refresh_in_grayscale_without_covering_the_cover() -> anyhow::
     let cell1 = books.grid.cells()[1].1;
     let cover0 = books.cover_rect(cell0, &t);
     let cover1 = books.cover_rect(cell1, &t);
-    let badge0 = selection::badge_rect(cover0, &t);
-    let badge1 = selection::badge_rect(cover1, &t);
-    assert_eq!((badge0.w, badge0.h), (52, 52), "52 × 52 px circular badge at 300 dpi");
-    assert_eq!((badge0.x - cover0.x, badge0.y - cover0.y), (12, 12), "12 px inset from cover top-left");
+    let badge0 = selection::circle_rect(cover0, &t);
+    let badge1 = selection::circle_rect(cover1, &t);
+    assert_eq!(badge0, Rect::new(cover0.x + 10, cover0.y + 10, 62, 62), "the design's place and size");
     let mut draw = |books: &mut Books| {
         let mut hints = Vec::new();
         canvas.fill(PAPER);
@@ -135,27 +140,28 @@ fn selection_ticks_refresh_in_grayscale_without_covering_the_cover() -> anyhow::
     };
     assert_eq!(draw(&mut books).0, Some(RefreshMode::Ui));
     with_cx(&t, screen, |cx| books.start_selection(Target::Book(books.shown_book(0).unwrap().id.clone()), cx));
-    // Neither a cover that loads while selecting nor the badge hints a mode:
-    // a Fast badge would stay black and white for the whole selection.
-    assert_eq!(draw(&mut books), (None, None));
+    // The circle hints no mode of its own: a Fast one would stay black and
+    // white for the whole selection.
+    assert_ne!(draw(&mut books).1, Some(RefreshMode::Fast));
     let px = |x: i32, y: i32| canvas.gray_data()[y as usize * 1272 + x as usize];
-    // Selected badge: solid INK_FILL circle with white checkmark inside.
-    assert_eq!(px(badge0.x + 12, badge0.y + 12), INK_FILL, "selected badge fills solid INK");
+    // Selected: a filled circle with a white tick, in a white ring.
+    assert_eq!(px(badge0.center().x, badge0.y + 8), INK_FILL, "a selected circle is filled");
+    assert_eq!(px(badge0.center().x, badge0.y + 2), PAPER, "its ring stands out on a dark cover");
     let check_white = (badge0.y + 10..badge0.bottom() - 10)
         .flat_map(|y| (badge0.x + 10..badge0.right() - 10).map(move |x| px(x, y)))
         .any(|g| g > 200);
-    assert!(check_white, "selected badge draws a white checkmark");
-    // Unselected badge: white interior with 4 px INK ring.
-    assert_eq!(px(badge1.center().x, badge1.center().y), PAPER, "unselected badge has white interior");
-    assert_eq!(px(badge1.center().x, badge1.y + 2), INK, "unselected badge has 4 px INK border");
+    assert!(check_white, "a selected circle has a white tick");
+    // Unselected: white with a 4 px line.
+    assert_eq!(px(badge1.center().x, badge1.center().y), PAPER, "one not selected is white");
+    assert_eq!(px(badge1.center().x, badge1.y + 2), INK, "with a line around it");
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())
 }
 
 #[test]
-fn selection_controls_take_the_strips_place_and_nothing_else_moves() -> anyhow::Result<()> {
-    let (store, root) = collection_fixture("multi-select-header")?;
+fn selecting_has_a_bar_as_high_as_the_librarys_and_nothing_moves() -> anyhow::Result<()> {
+    let (store, root) = collection_fixture("selection-bar")?;
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store);
@@ -164,14 +170,15 @@ fn selection_controls_take_the_strips_place_and_nothing_else_moves() -> anyhow::
         books.navigate(Some("/books/Fiction/Nested".into()), cx);
         let normal = (books.grid.rect(), books.frame.strip, books.back_button());
 
-        // The controls take the strip's place and Back's; the title opens nothing.
+        // Its bar takes the place of the whole bottom bar; the title opens
+        // nothing.
+        let bar = books.nav.rect();
         books.start_selection(Target::Book(books.shown_book(0).unwrap().id.clone()), cx);
         assert_eq!(books.grid.rect(), normal.0, "covers stay in place");
         assert!(books.frame.back.is_none());
-        let selection = books.selection.as_ref().unwrap();
-        for button in [&selection.all, &selection.move_items, &selection.delete, &selection.cancel] {
-            assert!(books.frame.strip.contains_rect(&button.rect()));
-        }
+        assert_eq!(books.selection.as_ref().unwrap().bar.rect(), bar);
+        assert_eq!(bar.h, 276, "the design's height");
+        assert!(books.nav.on_gesture(&Gesture::Tap(bar.center())).is_none());
         let head = books.frame.head.rect();
         tap(&mut books, Point::new(head.x + 5, head.center().y), cx);
         assert!(books.overlay.is_none() && books.selection.is_some());
@@ -182,11 +189,10 @@ fn selection_controls_take_the_strips_place_and_nothing_else_moves() -> anyhow::
         assert_eq!(books.pager.page, 1);
         let p = books.grid.cells()[0].1.center();
         tap(&mut books, p, cx);
-        assert_eq!(books.selection.as_ref().unwrap().items.len(), 2);
+        assert_eq!(books.selected().len(), 2);
 
         // Cancel brings them back without leaving the folder.
-        let cancel = books.selection.as_ref().unwrap().cancel.rect().center();
-        tap(&mut books, cancel, cx);
+        books.tap_select(SelectAction::Cancel, cx);
         assert!(books.selection.is_none());
         assert_eq!(books.navigation.folder, Some("/books/Fiction/Nested".into()));
         assert_eq!((books.grid.rect(), books.frame.strip, books.back_button()), normal);
@@ -258,57 +264,56 @@ fn mixed_selection_delete_confirms_once_and_batches_updates() -> anyhow::Result<
         targets.push(Target::Folder(library.clone()));
         books.start_move(targets.clone(), cx);
         books.delete_selection(targets.clone(), cx);
-        assert!(!books.carrying() && books.pending_deletes.is_empty());
+        assert!(books.moving.is_none() && books.pending_deletes.is_empty());
         targets.pop();
         targets.push(Target::Book("missing".into()));
         books.start_move(targets, cx);
-        assert!(!books.carrying());
+        assert!(books.moving.is_none());
         assert_eq!(cx.toast.take().unwrap().text, cx.l10n.t("library-selection-changed"));
         books.start_selection(Target::Folder(folder.clone()), cx);
-        let all = books.selection.as_ref().unwrap().all.rect().center();
-        tap(&mut books, all, cx);
+        books.tap_select(SelectAction::All, cx);
         let extra = books.folders.len() + books.shown_books().position(|b| b.id == "3").unwrap();
         books.toggle_selection(extra);
-        let delete = books.selection.as_ref().unwrap().delete.rect().center();
-        tap(&mut books, delete, cx);
-        assert!(books.confirm().unwrap().working && folder.exists());
+        books.tap_select(SelectAction::Delete, cx);
+        let counting = |books: &Books| matches!(books.ask().unwrap().stage, Stage::Counting(_));
+        assert!(counting(&books) && folder.exists());
+        assert_eq!(books.ask().unwrap().text(), "Counting…");
+        books.answer(true, cx);
+        assert!(counting(&books), "Delete waits for the count");
         books.run_pending_work(cx);
         assert!(!books.has_pending_work() && folder.exists(), "counting does not delete or redispatch");
         wait_deleting(&mut books, cx);
-        let confirm = books.confirm().unwrap();
+        let question = books.ask().unwrap();
+        assert_eq!(question.title(cx.l10n), "Delete these 2?");
         assert_eq!(
-            confirm.message,
-            "The selection and everything in its folders will be removed from this device: \
-                 2 books and their reading progress, 2 folders, 1 other file."
+            question.text(),
+            "2 folders, 2 books and 1 other file go from this Kindle, with your place in each book."
         );
-        let cancel = confirm.cancel.rect().center();
-        tap(&mut books, cancel, cx);
+        books.answer(false, cx);
         assert!(folder.exists() && books.selection.is_some());
         books.toggle_selection(extra);
         Arc::make_mut(&mut books.index).books.iter_mut().find(|b| b.id == "3").unwrap().path = library.join("old.epub");
-        tap(&mut books, delete, cx);
+        books.tap_select(SelectAction::Delete, cx);
         books.run_pending_work(cx);
         wait_deleting(&mut books, cx);
         // Confirmation resolves paths again after the count.
         Arc::make_mut(&mut books.index).books.iter_mut().find(|b| b.id == "3").unwrap().path =
             library.join("another.epub");
-        let delete = books.confirm().unwrap().delete.rect().center();
-        tap(&mut books, delete, cx);
-        // The sheet shows progress first; deleting waits for that frame.
-        let confirm = books.confirm().unwrap();
-        assert!(confirm.working && confirm.message == "Deleting 3 items…");
-        assert!(books.has_pending_work() && folder.exists());
-        let cancel = confirm.cancel.rect().center();
-        tap(&mut books, cancel, cx);
-        assert!(books.confirm().is_some(), "the sheet ignores touches while deleting");
+        books.answer(true, cx);
+        // The panel says so first; deleting waits for that frame.
+        let deleting =
+            |books: &Books| books.ask().is_some_and(|q| q.stage == Stage::Working && q.text() == "Deleting…");
+        assert!(deleting(&books) && books.has_pending_work() && folder.exists());
+        books.answer(false, cx);
+        assert!(deleting(&books), "the panel ignores touches while deleting");
         books.run_pending_work(cx);
         // The worker may already be deleting, so the folder can be gone here.
         assert!(!books.has_pending_work() && books.pending_deletes.len() == 1, "a confirmed delete dispatches once");
-        assert!(books.confirm().is_some_and(|c| c.working), "progress sheet stays open while deleting");
-        tap(&mut books, cancel, cx);
-        assert!(books.confirm().is_some(), "the sheet keeps ignoring touches while deleting");
+        assert!(deleting(&books), "it stays open while deleting");
+        books.answer(false, cx);
+        assert!(deleting(&books), "and keeps ignoring touches");
         wait_deleting(&mut books, cx);
-        assert!(books.selection.is_none() && books.confirm().is_none());
+        assert!(books.selection.is_none() && books.ask().is_none());
         assert!(!folder.exists() && !library.join("loose.epub").exists() && !library.join("another.epub").exists());
         assert!(books.index.books.is_empty());
         assert_eq!(store.book("0").progress, 0);
@@ -339,6 +344,56 @@ fn mixed_selection_delete_confirms_once_and_batches_updates() -> anyhow::Result<
     Ok(())
 }
 
+/// Finished marks the books selected and those in the folders selected, once
+/// asked; when all are finished already, the other way round.
+#[test]
+fn finishing_several_counts_the_books_in_folders_and_ends_the_selection() -> anyhow::Result<()> {
+    let (store, root) = collection_fixture("selection-finish")?;
+    let mut settings = store.settings();
+    settings.library_folders = Some(vec!["/books".into()]);
+    store.save_settings(&settings)?;
+    store.save_book("3", &BookState { finished: true, ..Default::default() })?;
+    let t = Theme::for_dpi(300);
+    let screen = Rect::new(0, 0, 1272, 1696);
+    let mut books = browsing_books_live(&t, screen, Rc::new(Worker::stub()), store.clone());
+    with_cx(&t, screen, |cx| {
+        books.navigate(Some("/books".into()), cx);
+        for (title, text, done, toast) in [
+            (
+                "Finish these 2?",
+                "The 20 books not finished yet will be marked as finished. Your place in each stays.",
+                true,
+                "Marked 20 books finished",
+            ),
+            (
+                "Not finished any more?",
+                "The 21 books will be marked as not finished.",
+                false,
+                "Marked 21 books unfinished",
+            ),
+        ] {
+            books.start_selection(Target::Book("20".into()), cx);
+            books.tap_select(SelectAction::All, cx);
+            books.tap_select(SelectAction::Finished, cx);
+            let question = books.ask().expect("it asks first");
+            assert_eq!(question.title(cx.l10n), title);
+            assert!(question.text().starts_with(text), "{}", question.text());
+            books.answer(false, cx);
+            assert_eq!(books.selected().len(), 2, "Leave as is goes back to the selection");
+            books.tap_select(SelectAction::Finished, cx);
+            books.answer(true, cx);
+            books.run_pending_work(cx);
+            wait_marking(&mut books, cx);
+            assert!(books.ask().is_none() && books.selection.is_none());
+            assert_eq!(cx.toast.take().unwrap().text, toast);
+            assert!((0..21).all(|id| store.book(&id.to_string()).finished == done));
+        }
+    });
+    drop(books);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
 /// `id` names a store book shown in the current view: its context menu
 /// hides Select, Move and Delete, and neither the menu nor a bulk selection
 /// takes it.
@@ -353,7 +408,7 @@ fn assert_store_book_protected(books: &mut Books, id: &str, t: &Theme, cx: &mut 
     books.start_selection(store.clone(), cx);
     assert!(books.selection.is_none(), "the menu cannot select a store book");
     // With an ordinary book selected, tapping the store book's cell and
-    // Select all both leave it out.
+    // All both leave it out.
     let normal = books
         .shown_books()
         .find(|b| b.id != id && !crate::library::format::is_store_book(&b.path))
@@ -362,10 +417,9 @@ fn assert_store_book_protected(books: &mut Books, id: &str, t: &Theme, cx: &mut 
         books.start_selection(Target::Book(normal), cx);
         let index = books.lead() + books.shown_books().position(|b| b.id == id).unwrap();
         books.toggle_selection(index);
-        assert!(!books.selection.as_ref().unwrap().items.contains(&store), "a tap ticks no store book");
-        let all = books.selection.as_ref().unwrap().all.rect().center();
-        tap(books, all, cx);
-        assert!(!books.selection.as_ref().unwrap().items.contains(&store), "Select all skips store books");
+        assert!(!books.selected().contains(&store), "a tap selects no store book");
+        books.tap_select(SelectAction::All, cx);
+        assert!(!books.selected().contains(&store), "All skips store books");
         books.end_selection(cx);
     }
 }

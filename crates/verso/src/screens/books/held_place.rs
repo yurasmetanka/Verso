@@ -3,8 +3,25 @@
 //! Finished asks before it marks them all.
 use super::actions::held;
 use super::panels::HeldText;
-use super::question::{NamedTitle, Wording};
+use super::question::{Title, Wording};
 use super::*;
+
+/// Whose books are marked finished.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Marked {
+    /// One book, by its title.
+    Book(String),
+    /// Those of a folder or group, by its name.
+    Named(String),
+    /// So many books and folders selected.
+    Several(usize),
+}
+impl Marked {
+    /// The folder or group the books are in. Empty for none.
+    pub(super) fn name(&self) -> &str {
+        if let Self::Named(name) = self { name } else { "" }
+    }
+}
 
 /// The books of a held group, or of a series under a heading.
 struct HeldGroup {
@@ -17,8 +34,12 @@ impl Books {
     /// The tile that marks every book of a held folder or group, `ids`, and
     /// whether as finished. Black when all are, once their states are known.
     fn mark_all_tile(&mut self, ids: &[String]) -> (bool, HeldTile) {
-        let all = self.ensure_states(ids) && !ids.is_empty() && ids.iter().all(|id| self.is_finished(id));
+        let all = !ids.is_empty() && self.all_finished(ids);
         (!all, HeldTile { on: all, off: ids.is_empty(), ..held(Icon::Check, &self.l10n.t("book-status-finished")) })
+    }
+    /// Whether all of `ids` are finished, once their states are known.
+    pub(super) fn all_finished(&mut self, ids: &[String]) -> bool {
+        self.ensure_states(ids) && ids.iter().all(|id| self.is_finished(id))
     }
     /// Corrects the open panel's `mark_all_tile` once every state is loaded,
     /// and what it says about a group; true when it changed.
@@ -115,11 +136,11 @@ impl Books {
             FolderAction::Select => self.start_selection(Target::Folder(path), cx),
             FolderAction::MarkAll(finished) => {
                 let ids = self.folder_book_ids(&path);
-                self.ask_mark_books(folder_name(&path, self.l10n), ids, finished, cx.theme);
+                self.ask_mark_books(Marked::Named(folder_name(&path, self.l10n)), ids, finished, cx.theme);
             }
             FolderAction::Rename => self.start_name(NameOperation::Rename(path), cx.theme),
             FolderAction::Move => self.start_move(vec![Target::Folder(path)], cx),
-            FolderAction::Delete => self.ask_delete_folder(path, cx),
+            FolderAction::Delete => self.ask_delete(vec![Target::Folder(path)], cx.theme),
         }
     }
 
@@ -185,11 +206,11 @@ impl Books {
         match action {
             GroupAction::MarkAll(finished) => {
                 let ids = self.markable_ids(&held.books);
-                self.ask_mark_books(held.name, ids, finished, cx.theme);
+                self.ask_mark_books(Marked::Named(held.name), ids, finished, cx.theme);
             }
             GroupAction::Search if series.is_some() => {
-                let paths = held.books.iter().filter_map(|&i| self.index.books.get(i)).map(|b| b.path.clone());
-                let scope = Scope::Group(held.name, Arc::new(paths.collect()));
+                let ids = held.books.iter().filter_map(|&i| self.index.books.get(i)).map(|b| b.id.clone());
+                let scope = Scope::Group(held.name, Arc::new(ids.collect()));
                 self.open_search_in(Some(scope), cx);
             }
             GroupAction::Search => {
@@ -199,10 +220,10 @@ impl Books {
         }
     }
 
-    /// Asks before marking `ids`, the books of the folder or group `name`
-    /// (a folder's include its subfolders'). It says how many change, unless
-    /// the worker is still loading their states.
-    pub(super) fn ask_mark_books(&mut self, name: String, ids: Vec<String>, finished: bool, t: &Theme) {
+    /// Asks before marking `ids`, the books of what is `marked` (a folder's
+    /// include its subfolders'). It says how many change, unless the worker is
+    /// still loading their states.
+    pub(super) fn ask_mark_books(&mut self, marked: Marked, ids: Vec<String>, finished: bool, t: &Theme) {
         let change = self.ensure_states(&ids).then(|| ids.iter().filter(|id| self.is_finished(id) != finished).count());
         let l10n = self.l10n;
         let text = match (finished, change) {
@@ -216,19 +237,38 @@ impl Books {
         } else {
             ("library-unfinish-title", (Icon::Close, l10n.t("library-not-finished").into_owned()))
         };
-        let wording = Wording { title: NamedTitle { key, name: name.clone() }, text, answer };
-        let request = ConfirmRequest::Mark(name, ids, finished);
-        let question = Question::new(self.hand(), self.page_area(), request, wording, l10n, t);
+        let title = match &marked {
+            &Marked::Several(count) if finished => Title::Plain(l10n.count("library-finish-several-title", count)),
+            Marked::Several(_) => Title::Plain(l10n.t(key).into_owned()),
+            Marked::Book(name) | Marked::Named(name) => Title::Named { key, name: name.clone() },
+        };
+        let wording = Wording { title, text, answer, leave: l10n.t("library-leave-as-is").into_owned() };
+        let request = ConfirmRequest::Mark(marked, ids, finished);
+        let question = Question::new(self.hand(), self.page_area(), request, wording, t);
         self.overlay = Some(Overlay::Ask(question));
     }
     /// The question was answered: say so first, then act in
-    /// `run_pending_work` once that frame is on screen.
-    pub(super) fn accept_question(&mut self) {
+    /// `run_pending_work` once that frame is on screen. One book is gone in a
+    /// moment.
+    pub(super) fn accept_question(&mut self, cx: &mut EventCx) {
         let l10n = self.l10n;
+        let held = self.selection.is_none();
         let Some(Overlay::Ask(question)) = &mut self.overlay else { return };
-        if let ConfirmRequest::Mark(name, ..) = &question.request {
-            let text = l10n.fmt("library-marking-progress", &[("name", name.as_str().into())]);
-            question.start_working(text);
+        if let ConfirmRequest::Delete(targets) = &question.request
+            && held
+            && matches!(targets[..], [Target::Book(_)])
+        {
+            let request = question.request.clone();
+            self.carry_out(request, cx);
+            return;
         }
+        let text = match &question.request {
+            ConfirmRequest::Mark(Marked::Book(name) | Marked::Named(name), ..) => {
+                l10n.fmt("library-marking-progress", &[("name", name.as_str().into())])
+            }
+            ConfirmRequest::Mark(Marked::Several(_), ..) => l10n.t("library-marking-several").into_owned(),
+            ConfirmRequest::Delete(_) => l10n.t("library-deleting").into_owned(),
+        };
+        question.start_working(text);
     }
 }

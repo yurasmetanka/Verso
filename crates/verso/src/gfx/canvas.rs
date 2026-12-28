@@ -359,17 +359,6 @@ impl Canvas {
         }
     }
 
-    /// Blend a carried library card towards paper while preserving its details.
-    pub fn fade_rect(&mut self, rect: Rect) {
-        let Some(r) = rect.intersect(&self.bounds()) else { return };
-        let fade = |v: u8| 153 + (v as u16 * 102 / 255) as u8;
-        self.rows_mut(
-            r,
-            |_, row| row.iter_mut().for_each(|v| *v = fade(*v)),
-            |_, row| row.iter_mut().for_each(|px| *px = [fade(px[0]), fade(px[1]), fade(px[2]), 255]),
-        );
-    }
-
     /// A saved highlight's fill: light gray (or pre-flipped dark gray) on a
     /// gray canvas, the tint's fill on a color one.
     pub fn highlight_rect(&mut self, rect: Rect, tint: Tint) {
