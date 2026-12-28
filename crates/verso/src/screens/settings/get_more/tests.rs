@@ -449,28 +449,39 @@ fn an_installed_pack_leads_to_the_list_or_is_removed() {
     assert_eq!(store.dictionary_downloads().status().queued, [Job::Remove("fr-en".into())]);
 }
 
-/// With a set for its language, a pack was turned on there and not in the
-/// Default list: that is the place the panel speaks of and leads to.
+/// With a set for its language, a pack is turned on there and not in the
+/// Default list: that is the place the panel speaks of and leads to. Where it
+/// is on only in the Default one, that is.
 #[test]
-fn a_pack_of_a_language_with_its_own_set_leads_to_that_list() {
-    let dir = tempfile::tempdir().unwrap();
-    let id = Store::at(dir.path().join("data")).dictionary_downloads_dir().join("fr-en/French.ifo");
-    let sets = |of: &str, languages: &[&str], disabled: bool| {
-        let dictionaries = serde_json::json!([{ "id": id, "disabled": disabled }]);
-        serde_json::json!({ "id": of, "name": of, "languages": languages, "dictionaries": dictionaries })
-    };
-    let saved = serde_json::json!({ "sets": [sets("default", &[], true), sets("french", &["fr"], false)] });
-    std::fs::create_dir_all(dir.path().join("data")).unwrap();
-    std::fs::write(dir.path().join("data/dictionaries.json"), saved.to_string()).unwrap();
-    let (mut b, _store) = with_french(&dir);
-    b.press("get_more");
-    b.settle();
-    b.press(row_of("fr-en"));
-    b.settle();
-    assert_eq!(panel(&b)[0].1, "45 MB on the Kindle. It’s first in your list of dictionaries.");
-    b.press("dictionaries");
-    let list = b.frame.page::<crate::screens::settings::dictionaries::SetPage>().unwrap().relayout_screen();
-    assert_eq!(list, SettingsScreen::DictionarySet("french".into()));
+fn a_pack_of_a_language_with_its_own_set_leads_to_the_list_it_is_on_in() {
+    let own = SettingsScreen::DictionarySet("french".into());
+    let table = [
+        (true, false, "first", own.clone()),
+        (false, true, "last", PageId::Lookup.into()),
+        (true, true, "turned off", own),
+    ];
+    for (off_in_default, off_in_own, place, list) in table {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let id = Store::at(data.clone()).dictionary_downloads_dir().join("fr-en/French.ifo");
+        let set = |of: &str, languages: &[&str], disabled: bool| {
+            let oxford = serde_json::json!({ "id": "Oxford.ifo", "disabled": of != "default" });
+            let french = serde_json::json!({ "id": id, "disabled": disabled });
+            serde_json::json!({ "id": of, "name": of, "languages": languages, "dictionaries": [oxford, french] })
+        };
+        let sets = [set("default", &[], off_in_default), set("french", &["fr"], off_in_own)];
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("dictionaries.json"), serde_json::json!({ "sets": sets }).to_string()).unwrap();
+        let (mut b, _store) = with_french(&dir);
+        b.press("get_more");
+        b.settle();
+        b.press(row_of("fr-en"));
+        b.settle();
+        assert_eq!(panel(&b)[0].1, format!("45 MB on the Kindle. It’s {place} in your list of dictionaries."));
+        b.press("dictionaries");
+        let page = b.frame.page::<crate::screens::settings::dictionaries::SetPage>().unwrap();
+        assert_eq!(page.relayout_screen(), list);
+    }
 }
 
 /// The field above the keys finds as it is typed in, and says how many; its ×

@@ -28,6 +28,8 @@ pub(in crate::screens::settings) struct PackPanel {
     /// Where dictionaries are in the list; asked for once the pack is
     /// installed.
     places: Option<Places>,
+    /// Dictionaries was tapped before the list was read.
+    leads: bool,
     next: Option<Next>,
 }
 
@@ -35,7 +37,7 @@ impl PackPanel {
     pub(in crate::screens::settings) fn new(env: Env, id: &str, opened: bool) -> Self {
         let downloads = env.store.dictionary_downloads();
         let status = downloads.status();
-        let mut this = Self { env, id: id.to_owned(), downloads, status, places: None, next: None };
+        let mut this = Self { env, id: id.to_owned(), downloads, status, places: None, leads: false, next: None };
         if opened {
             this.find_place();
         }
@@ -55,6 +57,19 @@ impl PackPanel {
         }
     }
 
+    /// Goes to its place in the list, once that is known.
+    fn lead(&mut self) {
+        let language = self.pack().map(|pack| pack.languages.from).unwrap_or_default();
+        let (place, list) = match &self.places {
+            Some(places) => places.of(&self.id, &language),
+            None => (Place::Missing, PageId::Lookup.into()),
+        };
+        self.leads = place == Place::Unknown;
+        if !self.leads {
+            self.next = Some(Next::To(list, place.row()));
+        }
+    }
+
     /// "39 MB on the Kindle. It’s last in your list of dictionaries." The other
     /// is what it can still become, while the list isn't known.
     fn installed(&self, pack: &Pack, l10n: L10n) -> (String, Option<String>) {
@@ -62,7 +77,7 @@ impl PackPanel {
         let size = l10n.fmt("pack-panel-installed", &[("unpacked", unpacked.into()), ("device", device_name().into())]);
         let with = |place: String| format!("{size} {place}");
         let last = || l10n.t("pack-panel-last").into_owned();
-        let place = match self.places.as_ref().map(|places| places.of(&self.id, &pack.languages.from)) {
+        let place = match self.places.as_ref().map(|places| places.of(&self.id, &pack.languages.from).0) {
             None => return (size, None),
             Some(Place::Unknown) => {
                 let longest = with(last());
@@ -177,12 +192,7 @@ impl Page for PackPanel {
             "stop" => self.downloads.cancel(&self.id),
             "remove" => self.downloads.remove(&self.id, &self.env.waker),
             "dictionaries" => {
-                let language = self.pack().map(|pack| pack.languages.from).unwrap_or_default();
-                let (list, row) = match &self.places {
-                    Some(places) => (places.list_for(&language), places.of(&self.id, &language).row()),
-                    None => (PageId::Lookup.into(), None),
-                };
-                self.next = Some(Next::To(list, row));
+                self.lead();
                 return Action::None;
             }
             _ => return Action::None,
@@ -196,6 +206,9 @@ impl Page for PackPanel {
             && places.receive(cx)
         {
             cx.redraw();
+            if std::mem::take(&mut self.leads) {
+                self.lead();
+            }
         }
         if self.downloads.revision() == self.status.revision {
             return;
