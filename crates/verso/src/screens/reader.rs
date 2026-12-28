@@ -15,6 +15,7 @@ mod draw;
 mod edge_light;
 mod end;
 mod gesture;
+mod grouped;
 mod image_viewer;
 pub(crate) mod layout;
 mod lifecycle;
@@ -58,7 +59,7 @@ use crate::screens::update::UpdateScreen;
 use crate::screens::{Action, EventCx, Screen};
 use crate::stats::tracker::{Moment, ReadingTracker};
 use crate::store::{
-    HiddenSection, Settings, Store,
+    HiddenSection, SearchedIn, Settings, Store,
     position::{Status, Writer},
 };
 use crate::ui::gesture::{Direction, Gesture};
@@ -71,7 +72,7 @@ use end::{EndEvent, EndSheet};
 use image_viewer::ImageViewer;
 use menu_sync::{notes_numbering_for, page_numbering_for, stable_pages};
 use panels::{PanelEvent, layout::LayoutPanel, text::TextPanel, view::ViewPanel};
-use search::{Origin, SearchBar, SearchView, Session};
+use search::{Origin, SearchBar, SearchEvent, SearchView, Session};
 use selection::SelectionState;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -882,7 +883,7 @@ pub(super) fn fit_samples(
 ) -> Vec<crate::ui::fit::Parts> {
     let mut samples = end::fit_samples(t, screen, l10n);
     samples.extend(offer::fit_samples(t, screen, l10n));
-    samples.extend(SearchBar::new(t, screen, l10n).fit_samples(t, text));
+    samples.extend(SearchBar::new(t, screen, l10n).fit_samples(t, text, l10n));
     samples.extend(layout::fit_samples(t, screen, text, l10n));
     samples.extend(panels::fit_samples(t, screen, text, l10n));
     samples.extend(annotations::fit_samples(t, screen, text, l10n));

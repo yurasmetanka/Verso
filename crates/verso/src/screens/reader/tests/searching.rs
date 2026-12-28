@@ -1,6 +1,7 @@
 //! Searching the book: hits, their highlights and the way back.
 
 use super::*;
+use crate::screens::book_page::Place;
 use crate::screens::reader::search::{BarEvent, SearchEvent};
 
 #[test]
@@ -105,7 +106,7 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
     assert_eq!((highlight.page, highlight.id & HIGHLIGHT_ID), (3, HIGHLIGHT_ID));
     let folded = |r: &Reader| r.search_bar.as_ref().unwrap().folded();
     assert!(!folded(&r));
-    // A hit under the bar leaves the bar open: only the reader folds it.
+    // The bar would stand over this hit: it goes small.
     let rects = vec![Rect::new(10, 780, 50, 15)];
     let found = Selection {
         start_page: 0,
@@ -121,10 +122,9 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
     };
     r.receive(Reply::Selection { request: highlight, result: Ok(Some(found.clone())) }, &mut cx);
     assert_eq!(r.highlight.as_ref().map(|(_, r)| r.clone()), Some(rects));
-    assert!(!folded(&r));
+    assert!(folded(&r));
     // Opening the hit already shown settles at once: no turn stays pending.
-    // Opening a hit from Results unfolds the bar.
-    r.search_bar.as_mut().unwrap().set_folded(true);
+    // Opening a hit from the results shows the bar large.
     r.open_hit(0, true, &mut cx);
     assert!(!r.turn_pending);
     assert!(!folded(&r));
@@ -133,7 +133,7 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
     // Touches on the bar never turn pages or follow a link under it;
     // touches above it still do.
     let bar = r.search_bar.as_ref().unwrap().rect();
-    let on_bar = Point::new(bar.center().x - 60, bar.center().y);
+    let on_bar = Point::new(bar.x + 4, bar.center().y);
     let mut linked = (**r.shown.as_ref().unwrap()).clone();
     linked.links = vec![(0, Rect::new(on_bar.x - 20, on_bar.y - 10, 40, 20))];
     r.shown = Some(Arc::new(linked));
@@ -142,11 +142,10 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
     assert_eq!(r.shown.as_ref().unwrap().number, 3);
     assert!(r.link_pending.is_none());
 
-    // The fold button folds the bar; the rest of the strip is the page's
-    // again. With the bottom bar on, the folded bar shows in its band:
-    // Show bar unfolds it, and so does a swipe up from anywhere on the
-    // bottom edge, which opens no menu meanwhile. A swipe down on the bar
-    // folds it too.
+    // The line at the top makes the bar small, and so does a swipe down on
+    // it. Small, it takes the page's bottom bar's place: a tap on its middle
+    // opens it, and so does a swipe up from anywhere on the bottom edge,
+    // which opens no menu meanwhile.
     assert!(r.settings.page_layout.bottom.on);
     let swipe = |r: &mut Reader, cx: &mut EventCx, dir: Direction, from: Point, to_y: i32| {
         r.on_gesture(Gesture::Down(from), cx);
@@ -156,16 +155,17 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
         r.on_gesture(Gesture::Down(p), cx);
         r.on_gesture(Gesture::Tap(p), cx);
     };
-    let fold = r.search_bar.as_ref().unwrap().fold_button().center();
+    let fold = r.search_bar.as_ref().unwrap().line_touch().center();
     tap(&mut r, &mut cx, fold);
     assert!(folded(&r));
     draw_reader(&mut r, &theme);
-    let [_, next, show] = r.search_bar.as_ref().unwrap().folded_touch()[..] else {
-        panic!("expected ‹, › and Show bar")
+    let [previous, middle, next] = r.search_bar.as_ref().unwrap().folded_touch()[..] else {
+        panic!("expected ‹, the middle and ›")
     };
     let beside = Point::new(bar.x + 2, bar.bottom() - 2);
-    assert!(!r.search_bar.as_mut().unwrap().on_gesture(&Gesture::Down(beside)).0);
-    tap(&mut r, &mut cx, show.center());
+    tap(&mut r, &mut cx, previous.center());
+    assert_eq!((r.search.current, r.shown.as_ref().unwrap().number), (Some(0), 3), "nothing before the first");
+    tap(&mut r, &mut cx, middle.center());
     assert!(!folded(&r));
     swipe(&mut r, &mut cx, Direction::Down, bar.center(), 799);
     assert!(folded(&r));
@@ -180,7 +180,7 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
 
     // An uncached hit asks the book thread to locate it; only that jump's
     // reply decides the page, not an earlier prefetch. Stepping with the
-    // folded › keeps the bar folded.
+    // small bar's › keeps it small.
     tap(&mut r, &mut cx, fold);
     tap(&mut r, &mut cx, next.center());
     let (jump, highlight) = match drain().as_slice() {
@@ -257,11 +257,12 @@ fn search_hits_highlight_navigate_and_return_to_where_search_began() {
         }
         _ => panic!("expected a relayout and a fresh search"),
     }
-    // Closing the bar after a sleep interrupted the search doesn't restart it.
+    // Ending the search after a sleep interrupted the search doesn't restart it.
     r.search.cancel(&r.worker);
     drain();
-    r.on_bar(BarEvent::Close, &mut cx);
+    r.on_bar(BarEvent::Stay, &mut cx);
     assert!(drain().is_empty());
+    assert!(r.search_bar.is_none() && r.search.origin.is_none() && r.highlight.is_none());
 }
 
 #[test]
@@ -366,4 +367,204 @@ fn a_pdf_hit_opens_the_part_holding_it_and_is_marked_there_only() {
     assert_eq!(r.highlight.clone().map(|(_, r)| r), Some(rects));
     assert!(r.highlight_found.is_none());
     remove_store("pdf-hit");
+}
+
+fn hits(count: usize) -> Vec<crate::document::SearchHit> {
+    use crate::document::{SearchHit, TextRange};
+    let hit = |i: usize| SearchHit {
+        range: TextRange { start: Position(format!("hit-{i}")), end: Position(format!("end-{i}")) },
+        page: i,
+        before: "Paragraph. ".into(),
+        matched: "Ada".into(),
+        after: " watched the tide come in over the flats. ".repeat(1 + i % 3),
+        boxes: vec![],
+        offset: None,
+    };
+    (0..count).map(hit).collect()
+}
+
+fn searching(name: &str, count: usize) -> (Reader, std::sync::mpsc::Receiver<Command>) {
+    use crate::document::SearchStatus;
+    let (mut r, commands) = test_reader(name);
+    (r.pages, r.layout) = (200, LayoutState::Idle { trying: false });
+    place(&mut r, 94);
+    r.search.query = "Ada".into();
+    (r.search.hits, r.search.pages) = (hits(count), 200);
+    (r.search.searched_pages, r.search.status) = (50, Some(SearchStatus::Searching));
+    (r, commands)
+}
+
+fn view(r: &Reader) -> &super::super::search::SearchView {
+    let Overlay::Search(view) = &r.overlay else { panic!("the search page is open") };
+    view
+}
+
+/// The first button of the page and of the bar go to the page where the
+/// search began, and both name it.
+#[test]
+fn the_way_back_names_the_page_where_the_search_began() {
+    let theme = Theme::for_dpi(150);
+    let (mut r, commands) = searching("search-back", 3);
+    test_cx(&theme, |cx| {
+        r.open_hit(1, true, cx);
+        assert_eq!(r.search_began().as_deref(), Some("95"));
+        // From one result to the next it stays.
+        r.shown = Some(test_page(1, 1));
+        r.on_bar(BarEvent::Next, cx);
+        assert_eq!(r.search_began().as_deref(), Some("95"));
+        r.open_search(None, cx);
+    });
+    draw_reader(&mut r, &theme);
+    let button = view(&r).shell().button(Place::Page).expect("the way back");
+    commands.try_iter().for_each(drop);
+    tap_at(&mut r, &theme, button.center());
+    let back = |c: Command| matches!(c, Command::Position { position, .. } if position.0 == "page-94");
+    assert!(commands.try_iter().any(back), "to where it began, not to the last result");
+    assert!(r.search.origin.is_none() && r.search_bar.is_none());
+    // Page numbers of an earlier layout say nothing.
+    test_cx(&theme, |cx| r.open_hit(1, true, cx));
+    r.cache.generation += 1;
+    assert_eq!(r.search_began(), None);
+    remove_store("search-back");
+}
+
+/// A swipe down on the bar makes it small and one on the small bar does
+/// nothing: neither opens Quick settings. A result opened over the bar starts
+/// small, and ‹ and › keep the size there is.
+#[test]
+fn swipes_on_the_bar_change_its_size_and_never_open_quick_settings() {
+    use crate::geom::Point;
+    let theme = Theme::for_dpi(150);
+    let (mut r, _commands) = searching("search-swipes", 3);
+    test_cx(&theme, |cx| r.open_hit(1, true, cx));
+    let folded = |r: &Reader| r.search_bar.as_ref().unwrap().folded();
+    let swipe = |r: &mut Reader, dir, from: Point, y| {
+        let mut action = Action::None;
+        test_cx(&theme, |cx| {
+            r.on_gesture(Gesture::Down(from), cx);
+            action = r.on_gesture(Gesture::Swipe { dir, from, to: Point::new(from.x, y) }, cx);
+        });
+        action
+    };
+    // Both with the page's bottom bar and with only the line on the edge.
+    for bottom_bar in [true, false] {
+        r.settings.page_layout.bottom.on = bottom_bar;
+        r.search_bar.as_mut().unwrap().set_folded(false);
+        draw_reader(&mut r, &theme);
+        let bar = r.search_bar.as_ref().unwrap().rect();
+        assert!(!matches!(swipe(&mut r, Direction::Down, bar.center(), 799), Action::OpenTopDrawer));
+        assert!(folded(&r));
+        draw_reader(&mut r, &theme);
+        let middle =
+            r.search_bar.as_ref().unwrap().folded_touch().iter().find(|m| m.contains(Point::new(300, 795))).copied();
+        let middle = middle.expect("the line takes a touch");
+        assert!(!matches!(swipe(&mut r, Direction::Down, middle.center(), 799), Action::OpenTopDrawer));
+        assert!(folded(&r) && matches!(r.overlay, Overlay::None));
+        tap_at(&mut r, &theme, middle.center());
+        assert!(!folded(&r));
+        swipe(&mut r, Direction::Down, bar.center(), 799);
+        draw_reader(&mut r, &theme);
+        swipe(&mut r, Direction::Up, middle.center(), 500);
+        assert!(!folded(&r));
+    }
+
+    let (under, above) = (vec![Rect::new(10, 760, 50, 15)], vec![Rect::new(10, 300, 50, 15)]);
+    let request = SelectionRequest { generation: 1, page: 1, id: 1 };
+    let shows = |r: &mut Reader, word: &[Rect]| {
+        r.show_hit(request, word.to_vec());
+        folded(r)
+    };
+    test_cx(&theme, |cx| r.open_hit(1, true, cx));
+    assert!(!shows(&mut r, &above));
+    test_cx(&theme, |cx| r.on_bar(BarEvent::Next, cx));
+    assert!(!shows(&mut r, &under), "it keeps its size");
+    test_cx(&theme, |cx| r.open_hit(1, true, cx));
+    assert!(shows(&mut r, &under));
+    test_cx(&theme, |cx| r.on_bar(BarEvent::Next, cx));
+    assert!(shows(&mut r, &above), "it keeps its size");
+    remove_store("search-swipes");
+}
+
+/// Results that arrive go after those on the page; the list opens on the page
+/// with the one opened last.
+#[test]
+fn more_results_leave_the_ones_on_the_page_where_they_are() {
+    let theme = Theme::for_dpi(150);
+    let (mut r, _commands) = searching("search-more", 12);
+    let shown = |r: &Reader| (0..500).filter_map(|i| Some((i, view(r).result(i)?))).collect::<Vec<_>>();
+    test_cx(&theme, |cx| r.open_search(None, cx));
+    draw_reader(&mut r, &theme);
+    let (first, pages) = (shown(&r), view(&r).shell().header.pages);
+    assert!(pages > 1 && first.len() > 2, "{first:?}");
+    for count in [13, 40, 500] {
+        r.search.hits = hits(count);
+        draw_reader(&mut r, &theme);
+        assert_eq!(shown(&r), first, "{count} results");
+    }
+    assert!(view(&r).shell().header.pages > pages);
+    test_cx(&theme, |cx| {
+        r.open_hit(300, true, cx);
+        r.open_search(None, cx);
+    });
+    draw_reader(&mut r, &theme);
+    let again = shown(&r);
+    assert!(again.iter().any(|&(i, _)| i == 300), "{again:?}");
+    // A tap opens the one under it.
+    let (index, at) = again[1];
+    tap_at(&mut r, &theme, at.center());
+    assert_eq!(r.search.current, Some(index));
+    assert!(matches!(r.overlay, Overlay::None) && r.search_bar.is_some());
+    remove_store("search-more");
+}
+
+/// The empty field shows what was searched for in this book before, and a held
+/// one can be forgotten.
+#[test]
+fn each_book_shows_its_own_searches() {
+    use crate::store::SearchedIn;
+    let theme = Theme::for_dpi(150);
+    let (mut r, commands) = test_reader("search-before");
+    (r.pages, r.layout) = (200, LayoutState::Idle { trying: false });
+    place(&mut r, 4);
+    let typed = r.store.typed();
+    for (searched, words) in [
+        (SearchedIn::Library, "library words"),
+        (SearchedIn::Book("another"), "other words"),
+        (SearchedIn::Book("book"), "marsh light"),
+        (SearchedIn::Book("book"), "Hosmer"),
+    ] {
+        typed.add_search(searched, words);
+    }
+    test_cx(&theme, |cx| r.open_search(None, cx));
+    draw_reader(&mut r, &theme);
+    assert!(view(&r).typing() && !r.allows_top_drawer(), "the keyboard is open");
+    let rows = |r: &Reader| view(r).before().rows().cells().iter().map(|(_, row)| row.center()).collect::<Vec<_>>();
+    let kept = |r: &Reader| r.store.typed().searches(SearchedIn::Book("book"));
+    assert_eq!((kept(&r), rows(&r).len()), (vec!["Hosmer".to_owned(), "marsh light".into()], 2));
+    // A tap searches for it again and puts it first.
+    let second = rows(&r)[1];
+    tap_at(&mut r, &theme, second);
+    let asked = |c: Command| matches!(c, Command::Search { query, .. } if query == "marsh light");
+    assert!(commands.try_iter().any(asked));
+    assert!(!view(&r).typing() && r.allows_top_drawer());
+    assert_eq!(kept(&r), ["marsh light", "Hosmer"]);
+    // Emptied, the field has them again; a held one has its panel.
+    test_cx(&theme, |cx| {
+        r.on_search(SearchEvent::Cleared, cx);
+        r.open_search(None, cx);
+    });
+    draw_reader(&mut r, &theme);
+    let held = rows(&r)[0];
+    test_cx(&theme, |cx| {
+        for g in [Gesture::Down(held), Gesture::LongPress(held), Gesture::End(held)] {
+            r.on_gesture(g, cx);
+        }
+    });
+    draw_reader(&mut r, &theme);
+    let [remove, _] = view(&r).forget_tiles().expect("the panel of a held search");
+    tap_at(&mut r, &theme, remove.center());
+    assert_eq!(kept(&r), ["Hosmer"]);
+    assert_eq!(r.store.typed().searches(SearchedIn::Library), ["library words"]);
+    assert_eq!(r.store.typed().searches(SearchedIn::Book("another")), ["other words"]);
+    remove_store("search-before");
 }

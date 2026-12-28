@@ -2257,31 +2257,10 @@ bookmark-remove-title = Удалить закладку и заметку?
 bookmark-remove-several-message = На этой странице несколько закладок, и у одной из них есть заметка. Если убрать закладки, заметка тоже удалится.
 bookmark-remove-one-message = У этой закладки есть заметка. Если убрать закладку, заметка тоже удалится.
 bookmark-remove-action = Удалить
-search-title = Поиск в книге
 search-placeholder = Слово или фраза
-search-submit = Поиск
-search-return = Назад
-search-return-page = Вернуться к стр. { $page }
-search-result-page = { $chapter } · стр. { $page }
 search-results = Все
-search-show-bar = Показать панель
 search-counter = { $current } из { $total }
-search-prompt = Введите слово или фразу
-search-error = Не удалось выполнить поиск: { $error }
 search-searching = Поиск… { $percent }%
-search-searching-matches =
-    { $count ->
-        [one] { $count } совпадение
-        [few] { $count } совпадения
-       *[many] { $count } совпадений
-    } · { $percent }%
-search-no-matches = Нет совпадений для «{ $query }»
-search-matches =
-    { $count ->
-        [one] { $count } совпадение
-        [few] { $count } совпадения
-       *[many] { $count } совпадений
-    }
 search-first-matches =
     { $count ->
         [one] Первое { $count } совпадение

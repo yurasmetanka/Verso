@@ -560,6 +560,20 @@ impl TextRenderer {
         longest
     }
 
+    /// Width of each word of `text`, which has one space between words and no
+    /// line breaks: from one layout of it rather than one per word.
+    pub fn word_widths(&mut self, text: &str, style: TextStyle) -> Vec<f32> {
+        let starts: Vec<usize> =
+            text.split(' ').scan(0, |at, word| Some(std::mem::replace(at, *at + word.len() + 1))).collect();
+        let mut widths = vec![0.0; starts.len()];
+        for run in self.layout(text, style, None, 0, HAlign::Left).layout_runs() {
+            for g in run.glyphs.iter().filter(|g| run.text[g.start..g.end] != *" ") {
+                widths[starts.partition_point(|&start| start <= g.start) - 1] += g.w;
+            }
+        }
+        widths
+    }
+
     /// Byte offsets where each wrapped line of `text` starts (at least `[0]`).
     /// Hard paragraph breaks start a new line too.
     pub fn line_starts(&mut self, text: &str, style: TextStyle, width: i32) -> Vec<usize> {
@@ -1189,6 +1203,17 @@ mod tests {
                     assert_eq!(face, expected, "{:?} {family} {weight:?} {style:?}", &text[g.start..g.end]);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn word_widths_are_each_words_own() {
+        let mut t = TextRenderer::new();
+        for text in ["“Paragraph 12. Ada watched", "שלום עליכם today", "one", ""] {
+            let widths = t.word_widths(text, STYLE);
+            let alone: Vec<f32> = text.split(' ').map(|word| t.width(word, STYLE)).collect();
+            assert_eq!(widths.len(), alone.len());
+            assert!(widths.iter().zip(&alone).all(|(a, b)| (a - b).abs() < 1.0), "{text}: {widths:?} {alone:?}");
         }
     }
 

@@ -2815,28 +2815,23 @@ bookmark-remove-title = Remove bookmark and its note?
 bookmark-remove-several-message = This page has several bookmarks, and one has a note. Removing them deletes the note too.
 bookmark-remove-one-message = This bookmark has a note. Removing the bookmark deletes the note too.
 bookmark-remove-action = Remove
-search-title = Search in book
+# The title of the page that searches in a book.
+search-page-title = Search
 search-placeholder = Word or phrase
-search-submit = Search
-search-return = Return
-search-return-page = Return to page { $page }
-search-result-page = { $chapter } · page { $page }
 search-results = Results
-search-show-bar = Show bar
+# A button on the bar over the page: end the search and keep reading here.
+search-stay = Stay here
 search-counter = { $current } of { $total }
-search-prompt = Type a word or phrase
-search-error = Couldn't search this book: { $error }
+# The bar over the page when it is small: "Hosmer, 1 of 23".
+search-bar-small = { $query }, { $counter }
+search-failed = Couldn't search this book
+search-nothing-line = Try another word or fewer letters.
 search-searching = Searching… { $percent }%
-search-searching-matches =
+search-found-so-far = { $count } found, { $percent }%
+search-found =
     { $count ->
-        [one] { $count } match
-       *[other] { $count } matches
-    } so far · { $percent }%
-search-no-matches = No matches for “{ $query }”
-search-matches =
-    { $count ->
-        [one] { $count } match
-       *[other] { $count } matches
+        [one] { $count } found
+       *[other] { $count } found
     }
 search-first-matches =
     { $count ->

@@ -230,7 +230,8 @@ class Screen:
         return self.tap(x, self.h - self.mm(23.4) + self.mm(1.2) + self.mm(9.5) / 2)
 
     def searched_before(self, row, hold=False):
-        """An earlier search, on Search's empty page."""
+        """An earlier search, on Search's empty page: the library's or a
+        book's."""
         y = self.mm(18.8) + (row + 0.5) * self.mm(9.5)
         return (self.long_press if hold else self.tap)(self.w / 3, y)
 
@@ -248,11 +249,28 @@ class Screen:
         return (self.long_press if hold else self.tap)(self.mm(5) + width / 14, y + h / 2)
 
     def book_bar(self, index, count=4):
-        """Button `index` of the bottom bar on Contents and Notes: the page,
+        """Button `index` of the bottom bar on Contents, Notes and Search: the page,
         Contents, Notes and Search, without the ones the book hasn't got."""
         pad, gap = self.mm(2.2), self.mm(1.0)
         width = (self.w - 2 * pad - (count - 1) * gap) / count
         return self.tap(pad + index * (width + gap) + width / 2, self.h - self.mm(13.9) / 2)
+
+    def search_bar(self, name):
+        """A part of the bar over the page of a search result: 'page',
+        'results', 'stay', 'previous', 'next', or the 'line' that makes it
+        small. On a screen where its buttons have their full width."""
+        pad, gap, button, arrow = self.mm(2.2), self.mm(1.0), self.mm(16.6), self.mm(11.85)
+        y = self.h - self.mm(1.7) - self.mm(10.5) / 2
+        if name == 'line':
+            return self.tap(self.w / 2, self.h - self.mm(15.75) + self.mm(1.6))
+        if name in ('previous', 'next'):
+            return self.tap(self.w - pad - arrow / 2 - (arrow + gap) * (name == 'previous'), y)
+        return self.tap(pad + button / 2 + ['page', 'results', 'stay'].index(name) * (button + gap), y)
+
+    def small_search_bar(self, name):
+        """The same bar when it is small: 'previous', the 'middle' that makes
+        it large again, or 'next'."""
+        return self.tap(self.w * {'previous': 0.05, 'middle': 0.5, 'next': 0.95}[name], self.h - self.mm(3))
 
     def page_title(self):
         """The title of Contents or Notes, which opens the page's panel."""

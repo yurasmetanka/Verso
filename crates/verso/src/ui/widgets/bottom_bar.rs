@@ -25,6 +25,44 @@ impl NavButton {
     pub fn new(icon: Icon, labels: Vec<String>) -> Self {
         Self { icon, labels, rect: Rect::default(), press: Press::default() }
     }
+
+    pub fn place(&mut self, rect: Rect) {
+        self.rect = rect;
+    }
+
+    pub fn rect(&self) -> Rect {
+        self.rect
+    }
+
+    pub fn is_pressed(&self) -> bool {
+        self.press.is_down()
+    }
+
+    /// True when it was tapped.
+    pub fn on_gesture(&mut self, g: &Gesture) -> bool {
+        matches!(self.press.on_gesture(g, self.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+    }
+
+    /// The room its label has: it keeps clear of the rounded sides.
+    pub fn label_width(&self, t: &Theme) -> i32 {
+        self.rect.w - 2 * t.sizes.gap
+    }
+
+    /// `open`: white, for the page that is on.
+    pub fn draw(&self, cx: &mut DrawCx, open: bool) {
+        let t = cx.theme;
+        let pressed = self.press.is_down();
+        let fill = if pressed { Some(INK_FILL) } else { open.then_some(PAPER) };
+        if let Some(fill) = fill {
+            cx.canvas.fill_rounded_rect(self.rect, t.sizes.radius_tile as f32, fill);
+        }
+        if pressed {
+            cx.hint(self.rect, RefreshMode::Fast);
+        }
+        let ink = if pressed { PAPER } else { INK };
+        let room = self.label_width(t);
+        draw_stacked(cx, self.rect, self.icon, &self.labels, t.text.nav_label, t.mm(0.7), room, ink);
+    }
 }
 
 pub struct BottomBar {
@@ -54,7 +92,7 @@ impl BottomBar {
         };
         let columns = row.columns(self.buttons.len(), s.gap);
         for (button, rect) in self.buttons.iter_mut().zip(columns) {
-            button.rect = rect;
+            button.place(rect);
         }
     }
 
@@ -75,14 +113,14 @@ impl BottomBar {
 
     /// The button held down.
     pub fn pressed(&self) -> Option<usize> {
-        self.buttons.iter().position(|b| b.press.is_down())
+        self.buttons.iter().position(NavButton::is_pressed)
     }
 
     /// The button tapped, the open one too.
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<usize> {
         let mut tapped = None;
         for (i, b) in self.buttons.iter_mut().enumerate() {
-            if matches!(b.press.on_gesture(g, b.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+            if b.on_gesture(g) {
                 tapped = Some(i);
             }
         }
@@ -90,28 +128,16 @@ impl BottomBar {
     }
 
     pub fn draw(&self, cx: &mut DrawCx) {
-        let t = cx.theme;
         cx.fill(self.rect, BAR);
         for (i, b) in self.buttons.iter().enumerate() {
-            let pressed = b.press.is_down();
-            let fill = if pressed { Some(INK_FILL) } else { (self.open == Some(i)).then_some(PAPER) };
-            if let Some(fill) = fill {
-                cx.canvas.fill_rounded_rect(b.rect, t.sizes.radius_tile as f32, fill);
-            }
-            if pressed {
-                cx.hint(b.rect, RefreshMode::Fast);
-            }
-            let ink = if pressed { PAPER } else { INK };
-            // The label keeps clear of the button's rounded sides.
-            let room = b.rect.w - 2 * t.sizes.gap;
-            draw_stacked(cx, b.rect, b.icon, &b.labels, t.text.nav_label, t.mm(0.7), room, ink);
+            b.draw(cx, self.open == Some(i));
         }
     }
 
     /// The room a label has, for choosing or checking its forms.
     #[cfg(test)]
     pub fn label_width(&self, t: &Theme) -> i32 {
-        self.buttons[0].rect.w - 2 * t.sizes.gap
+        self.buttons[0].label_width(t)
     }
 }
 

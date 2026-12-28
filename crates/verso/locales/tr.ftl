@@ -2421,27 +2421,10 @@ bookmark-remove-title = Yer imi ve notu kaldırılsın mı?
 bookmark-remove-several-message = Bu sayfada birkaç yer imi var ve birinde not var. Kaldırırsanız not da silinir.
 bookmark-remove-one-message = Bu yer iminin bir notu var. Yer imini kaldırırsanız not da silinir.
 bookmark-remove-action = Kaldır
-search-title = Kitapta ara
 search-placeholder = Kelime ya da ifade
-search-submit = Ara
-search-return = Dön
-search-return-page = { $page }. sayfaya dön
-search-result-page = { $chapter } · s. { $page }
 search-results = Sonuç
-search-show-bar = Çubuğu göster
 search-counter = { $current } / { $total }
-search-prompt = Bir kelime ya da ifade yazın
-search-error = Bu kitapta aranamadı: { $error }
 search-searching = Aranıyor… %{ $percent }
-search-searching-matches =
-    { $count ->
-       *[other] { $count } eşleşme
-    } şimdiye kadar · %{ $percent }
-search-no-matches = “{ $query }” için eşleşme yok
-search-matches =
-    { $count ->
-       *[other] { $count } eşleşme
-    }
 search-first-matches =
     { $count ->
        *[other] İlk { $count } eşleşme

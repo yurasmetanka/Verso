@@ -6,6 +6,7 @@ use super::*;
 use crate::screens::books::cover_draw::{cover_labels, cover_title_style};
 use crate::screens::books::rows::{Items, library_area, library_grid};
 use crate::store::ProgressStyle;
+use crate::store::SearchedIn;
 use crate::ui::widgets::first_fitting;
 
 #[test]
@@ -207,7 +208,9 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
     }
     store.rebuild_home_summary(&index)?;
     // What was searched before: as many as are kept.
-    ["one", "two", "three", "four", "five"].iter().for_each(|words| store.typed().add_search(words));
+    ["one", "two", "three", "four", "five"]
+        .iter()
+        .for_each(|words| store.typed().add_search(SearchedIn::Library, words));
     let offer = Offer {
         version: "0.9.0".parse()?,
         released: "2026-12-01".into(),

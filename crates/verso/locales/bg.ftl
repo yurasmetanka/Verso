@@ -2319,29 +2319,10 @@ bookmark-remove-title = Да се премахне ли отметката и б
 bookmark-remove-several-message = Тази страница има няколко отметки и една от тях има бележка. Премахването им изтрива и бележката.
 bookmark-remove-one-message = Тази отметка има бележка. Премахването на отметката изтрива и бележката.
 bookmark-remove-action = Премахване
-search-title = Търсене в книгата
 search-placeholder = Дума или фраза
-search-submit = Търсене
-search-return = Назад
-search-return-page = Връщане към страница { $page }
-search-result-page = { $chapter } · страница { $page }
 search-results = Обзор
-search-show-bar = Показване на лентата
 search-counter = { $current } от { $total }
-search-prompt = Въведете дума или фраза
-search-error = Тази книга не може да се търси: { $error }
 search-searching = Търсене… { $percent }%
-search-searching-matches =
-    { $count ->
-        [one] { $count } съвпадение
-       *[other] { $count } съвпадения
-    } досега · { $percent }%
-search-no-matches = Няма съвпадения за „{ $query }“
-search-matches =
-    { $count ->
-        [one] { $count } съвпадение
-       *[other] { $count } съвпадения
-    }
 search-first-matches =
     { $count ->
         [one] Първо { $count } съвпадение

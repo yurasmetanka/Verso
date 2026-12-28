@@ -978,26 +978,39 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   - **Very large books:** the contents can arrive a few seconds after the first
     page, when the book opens or after you change the text. Until then, Contents
     shows "Loading contents…" and the bars show no chapter.
-- **The bar below Contents and Notes** has four buttons. The first shows the
-  page you were on, and takes you back to it. The others open **Contents**,
+- **The bar below Contents, Notes and Search** has four buttons. The first shows
+  the page you were on, and takes you back to it. If you opened a result of a
+  search, it shows the page where you began to search. The others open **Contents**,
   **Notes** and **Search**. Contents and Notes keep their place in the list while
   you change between them. PDFs and comics have no **Search** in this bar, and a
   book without a table of contents has no **Contents**.
-- **Pages of a list:** when Contents or Notes has more than one page, turn them
+- **Pages of a list:** when a list has more than one page, turn them
   with the buttons at the top right or by swiping sideways.
 - **Panels on Contents and Notes** open on the side where a panel last opened.
   Tap beside a panel to close it.
-- **Search in book:** matches appear as they're found, each with its chapter,
-  page (following **Page numbers**) and surrounding text. Tap a match to jump
-  to it and step between results from the bar at the bottom. A search typed
-  without accents or vowel marks also finds words written with them, so
-  "cafe" finds "café". A search with accents finds only that spelling. In Thai
-  and the Indian scripts, vowel signs always count. Tap `⌄` (**Fold**)
-  or swipe down to tuck the bar away so the whole page shows. The page's bottom
-  bar then shows your search and `‹ 10 of 200 ›`, so you can keep stepping
-  through matches. Tap **Show bar** or swipe up from the bottom edge to bring
-  the search bar back (if you've turned the page's bottom bar off, a short line
-  on the bottom edge marks where to tap).
+- **Search** finds a word or a phrase in the book. Type it and press **Search**
+  on the keyboard. The results appear as they're found, under the names of their
+  chapters. Each has the text around the match and its page (following **Page
+  numbers**). The field shows how many there are. Verso shows the first 500 at
+  most.
+  - **Accents:** a search typed without accents or vowel marks also finds words
+    written with them, so "cafe" finds "café". A search with accents finds only
+    that spelling. In Thai and the Indian scripts, vowel signs always count.
+  - **Searched before:** while the field is empty, the page lists your last five
+    searches in this book. Each book has its own. Tap one to search for it
+    again, or hold it to remove it.
+  - **Opening a result:** tap it. The page opens with the match in black and a
+    bar below it. `‹` and `›` go to the result before and after. **Results**
+    opens the list again, at the result you opened last.
+  - **Leaving the search:** the first button of the bar names the page where you
+    began to search, such as **Page 95**. It takes you back there and ends the
+    search. **Stay here** ends the search and leaves you on this page.
+  - **Making the bar small:** the bar covers the last lines of the page. Swipe
+    down on it, or tap the short line at its top. It then takes the place of the
+    page's own bottom bar, with `‹`, `›` and your place in the results, and
+    covers no text. Tap its middle or swipe up on it to make it large again. If
+    you turned the page's bottom bar off, only the short line stays, at the edge
+    of the screen. The bar opens small when it would cover the match.
 - **Footnotes and links:** tapping a footnote marker opens the note in a
   **Note** sheet, with pages if it's long. The note's text is in your reading
   font. With **Publisher font** it is in Literata. It is a little smaller than

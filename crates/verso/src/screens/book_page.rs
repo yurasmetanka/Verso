@@ -1,6 +1,6 @@
-//! What Contents and Notes of an open book share: the status bar, the page's
-//! title and page buttons, and the book's bottom bar, whose first button is the
-//! way back to the page being read. Each page draws its rows between them and
+//! What Contents, Notes and Search of an open book share: the status bar, the
+//! page's title and page buttons, and the book's bottom bar, whose first button
+//! is the way back to the page being read. Each page draws its rows between them and
 //! has at most one side panel up from the bar (`touch_panel`).
 //!
 //! `Shell` works out what a touch on any of these means; the reader acts on it
@@ -91,7 +91,14 @@ pub enum PanelTouch<E> {
     None,
 }
 
-fn book_bar(places: &[Place], open: Place, screen: Rect, t: &Theme, l10n: L10n) -> BottomBar {
+/// The forms of the button that goes back to the page named `label` ("107");
+/// None while the page isn't known.
+pub fn back_labels(label: Option<&str>, l10n: L10n) -> Vec<String> {
+    let named = |label: &str| vec![l10n.fmt("reading-bar-page", &[("page", label.into())]), label.to_owned()];
+    label.map_or_else(|| vec![l10n.t("book-page-back").into_owned()], named)
+}
+
+fn book_bar(places: &[Place], open: Place, strip: bool, screen: Rect, t: &Theme, l10n: L10n) -> BottomBar {
     let button = |&place: &Place| {
         let (icon, key) = match place {
             Place::Page => (Icon::BookOpen, "book-page-back"),
@@ -103,7 +110,7 @@ fn book_bar(places: &[Place], open: Place, screen: Rect, t: &Theme, l10n: L10n) 
     };
     let buttons: Vec<NavButton> = places.iter().map(button).collect();
     let mut bar = BottomBar::new(buttons, places.iter().position(|&p| p == open));
-    bar.place(screen, false, t);
+    bar.place(screen, strip, t);
     bar
 }
 
@@ -117,6 +124,10 @@ pub struct Shell {
     clock_due: Instant,
     pub header: PageHeader,
     bar: BottomBar,
+    /// The bar has room for a search field over its buttons (`with_strip`).
+    strip: bool,
+    /// The keyboard that stands in the bar's place.
+    keyboard: Option<Rect>,
     /// Only a panel shows, over the page being read (`hide_bars`).
     bars_hidden: bool,
     /// The touch started beside the open panel.
@@ -131,7 +142,7 @@ impl Shell {
         status.place(screen, t);
         let mut header = PageHeader::new(title).without_jump();
         header.place(screen, t);
-        let bar = book_bar(&setup.places, open, screen, t, l10n);
+        let bar = book_bar(&setup.places, open, false, screen, t, l10n);
         let clock_due = setup.now;
         let mut shell = Self {
             screen,
@@ -142,6 +153,8 @@ impl Shell {
             clock_due,
             header,
             bar,
+            strip: false,
+            keyboard: None,
             bars_hidden: false,
             outside: false,
             settled_at: None,
@@ -151,16 +164,35 @@ impl Shell {
         shell
     }
 
+    /// With room in the bar for a search field.
+    pub fn with_strip(mut self, t: &Theme) -> Self {
+        self.strip = true;
+        self.bar = book_bar(&self.setup.places, self.open, true, self.screen, t, self.l10n);
+        self
+    }
+    /// Where the search field goes in the bar.
+    pub fn strip(&self) -> Rect {
+        self.bar.strip().unwrap_or_default()
+    }
+    /// An open keyboard stands in the bar's place.
+    pub fn set_keyboard(&mut self, keyboard: Option<Rect>) {
+        self.keyboard = keyboard;
+    }
+    /// What the page ends at: the bar, or the keyboard.
+    fn foot(&self) -> Rect {
+        self.keyboard.unwrap_or(self.bar.rect())
+    }
+
     /// The screen between the two bars, where panels stand.
     pub fn page(&self) -> Rect {
-        let (top, bottom) = (self.status.rect().bottom(), self.bar.rect().y);
+        let (top, bottom) = (self.status.rect().bottom(), self.foot().y);
         Rect::new(self.screen.x, top, self.screen.w, bottom - top)
     }
 
     /// Where the page's rows go, the full width of the screen.
     pub fn list(&self, t: &Theme) -> Rect {
         let top = self.screen.y + t.sizes.content_y;
-        Rect::new(self.screen.x, top, self.screen.w, self.bar.rect().y - top)
+        Rect::new(self.screen.x, top, self.screen.w, self.foot().y - top)
     }
 
     /// For a panel over the page being read: the bars don't show, and a touch
@@ -177,7 +209,7 @@ impl Shell {
     /// Other buttons in the bar.
     pub fn set_places(&mut self, places: Vec<Place>, t: &Theme) {
         if places != self.setup.places {
-            self.bar = book_bar(&places, self.open, self.screen, t, self.l10n);
+            self.bar = book_bar(&places, self.open, self.strip, self.screen, t, self.l10n);
             self.setup.places = places;
         }
     }
@@ -190,8 +222,7 @@ impl Shell {
     /// The place named `label` ("107") is the way back; None while the page
     /// isn't known.
     fn name_page(&mut self, label: Option<&str>) {
-        let named = |label: &str| vec![self.l10n.fmt("reading-bar-page", &[("page", label.into())]), label.to_owned()];
-        self.bar.buttons[0].labels = label.map_or_else(|| vec![self.l10n.t("book-page-back").into_owned()], named);
+        self.bar.buttons[0].labels = back_labels(label, self.l10n);
     }
 
     /// The page's ground and its bars. Its rows go over this, then its panel.
@@ -200,7 +231,9 @@ impl Shell {
         cx.canvas.fill(PAPER);
         self.status.draw(cx);
         self.header.draw(cx);
-        self.bar.draw(cx);
+        if self.keyboard.is_none() {
+            self.bar.draw(cx);
+        }
     }
 
     fn read_clock(&mut self, now: Instant) {
@@ -228,6 +261,9 @@ impl Shell {
     fn touch_bars(&mut self, g: &Gesture) -> Option<ShellEvent> {
         if self.status.on_gesture(g) {
             return Some(ShellEvent::QuickSettings);
+        }
+        if self.keyboard.is_some() {
+            return None;
         }
         self.bar.on_gesture(g).map(|button| ShellEvent::Go(self.setup.places[button]))
     }
@@ -262,7 +298,7 @@ impl Shell {
     ) -> PanelTouch<E> {
         if let Gesture::Down(p) = g {
             self.ignoring = self.settled_at.is_some_and(|at| now < at);
-            let bars = [self.status.rect(), self.bar.rect()];
+            let bars = [self.status.rect(), self.foot()];
             let on_bars = !self.bars_hidden && bars.iter().any(|r| r.contains(*p));
             self.outside = !panel.contains(*p) && !on_bars;
         }
