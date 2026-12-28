@@ -438,7 +438,7 @@ impl Gallery {
             Option<(bool, bool, Option<crate::ui::widgets::Step>, i32, usize, usize, bool)>,
             Option<(Option<usize>, usize, Option<usize>)>,
             bool,
-            (usize, usize, bool, bool, bool),
+            (usize, usize, bool, bool),
         ),
         ([bool; 4], Vec<bool>, [bool; 2], usize, (u32, bool), (usize, Option<usize>, bool)),
         (Option<crate::ui::widgets::Step>, i32, (usize, Option<usize>, bool), bool, bool, Option<usize>, usize),

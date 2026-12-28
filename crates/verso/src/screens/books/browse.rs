@@ -349,7 +349,7 @@ impl Books {
             }
             GroupAction::Search => {
                 self.open_group(Some(group), series, cx);
-                self.toggle_search(cx);
+                self.open_search(cx);
             }
         }
     }

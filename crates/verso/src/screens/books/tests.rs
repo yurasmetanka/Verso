@@ -26,11 +26,22 @@ impl Books {
             _ => None,
         }
     }
-    pub(super) fn sort_menu(&self) -> Option<&PopupMenu> {
-        match &self.overlay {
-            Some(Overlay::Sort(it)) => Some(it),
-            _ => None,
+    /// Opens Search, or goes back to where it was opened.
+    pub(super) fn toggle_search(&mut self, cx: &mut EventCx) {
+        if self.search.is_none() {
+            return self.open_search(cx);
         }
+        self.end_selection(cx);
+        self.leave_search();
+        self.refresh(cx.theme);
+        self.save_navigation();
+    }
+    /// Types `words` in the open Search and puts the keyboard away. "Title"
+    /// finds every book of the fixtures.
+    pub(super) fn search_for(&mut self, words: &str, cx: &mut EventCx) {
+        self.edit_search(&TextInput::Clear, cx);
+        self.edit_search(&TextInput::Insert(words.into()), cx);
+        self.edit_search(&TextInput::Submit, cx);
     }
     #[track_caller]
     pub(super) fn menu_labels(&self) -> Vec<&str> {

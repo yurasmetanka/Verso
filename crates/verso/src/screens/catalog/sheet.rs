@@ -520,7 +520,7 @@ impl BookSheet {
     /// What shows pressed: the close button, the format buttons, the
     /// format pager row, Cancel and Open, and the text's pager.
     #[allow(clippy::type_complexity)]
-    pub(super) fn visual_state(&self) -> (bool, u64, Option<[bool; 2]>, bool, bool, (usize, usize, bool, bool, bool)) {
+    pub(super) fn visual_state(&self) -> (bool, u64, Option<[bool; 2]>, bool, bool, (usize, usize, bool, bool)) {
         let formats = self
             .format_buttons
             .iter()

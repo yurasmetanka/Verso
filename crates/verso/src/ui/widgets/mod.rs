@@ -1,8 +1,9 @@
 //! The widgets. Each is a plain struct: place it, draw it, feed it gestures.
 //!
 //! The redesign's shared parts are `status_bar`, `bottom_bar`, `side_panel`,
-//! `action_panel`, `tile`, `level_column`, `page_header` and `progress`: pages
-//! move to them one by one. They take their looks from `Theme::text` and `Theme::sizes`.
+//! `action_panel`, `tile`, `level_column`, `page_header`, `progress`,
+//! `search_field` and `keyboard`: pages move to them one by one. They take their
+//! looks from `Theme::text` and `Theme::sizes`.
 
 pub mod action_panel;
 pub mod bottom_bar;
@@ -19,6 +20,7 @@ pub mod popup_menu;
 pub mod progress;
 pub mod qr;
 pub mod rotation_picker;
+pub mod search_field;
 pub mod segmented;
 pub mod sheet;
 pub mod side_panel;
@@ -45,6 +47,7 @@ pub use popup_menu::{MenuEvent, PopupMenu};
 pub use progress::{BarLook, Mark, draw_chapter_bar, draw_progress};
 pub use qr::draw_qr;
 pub use rotation_picker::RotationPicker;
+pub use search_field::{SearchField, SearchFieldEvent};
 pub use segmented::{Segment, Segmented};
 pub use sheet::Sheet;
 pub use slider::{Slider, SliderEvent};
@@ -55,6 +58,6 @@ pub use toast::Toast;
 pub use toggle::{Toggle, ToggleCell};
 pub use top_bar::TopBar;
 
-pub use keyboard::{Keyboard, KeyboardLayout, fix_keyboard_layouts};
+pub use keyboard::{Keyboard, KeyboardLayout, KeyboardState, fix_keyboard_layouts, with_layout};
 pub use text_area::TextArea;
 pub use text_field::TextField;

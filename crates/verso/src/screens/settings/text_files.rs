@@ -37,12 +37,11 @@ pub(super) struct TextFilesPage {
 
 impl TextFilesPage {
     pub(super) fn new(t: &Theme, screen: Rect, store: Store) -> Self {
-        let layouts = store.settings().keyboard_layouts;
         let l10n = store.l10n();
         let panel = InputPanel::new(
             t,
             screen,
-            &layouts,
+            &store,
             l10n.t("text-files-min-heading"),
             l10n.t("text-files-min-placeholder"),
             l10n,

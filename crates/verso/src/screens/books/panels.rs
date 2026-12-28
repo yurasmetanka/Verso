@@ -1,10 +1,11 @@
 //! The two side panels of Library: `BrowsePanel` (what to show, in what
-//! order and how, new folders, rescan) and `HeldPanel`, a held book's,
-//! folder's or group's actions, which Home and Search open too.
+//! order and how, new folders, rescan; in Search only the order and where to
+//! look) and `HeldPanel`, a held book's, folder's or group's actions, which
+//! Home and Search open too, Search also for an earlier search.
 //!
-//! Both only lay out tiles and say which was tapped; `actions` and `browse`
-//! decide what they hold and what a tap does. A tap outside closes a panel
-//! and does nothing else.
+//! Both only lay out tiles and say which was tapped; `actions`, `browse` and
+//! `search_page` decide what they hold and what a tap does. A tap outside
+//! closes a panel and does nothing else.
 use super::home::draw_lines;
 use super::*;
 use crate::store::TapZones;
@@ -17,6 +18,8 @@ const BROWSE_W_MM: f32 = 42.3;
 /// Between the browse panel's lines, and under its last one.
 const BROWSE_GAP_MM: f32 = 1.54;
 const BROWSE_BELOW_MM: f32 = 1.02;
+/// Under the last tile of a panel with one column.
+const COLUMN_BELOW_MM: f32 = 1.85;
 /// A heading is set in from the tiles' edge, a held book's title too.
 const TEXT_INSET_MM: f32 = 0.5;
 /// Between the held panel's title and its rows of tiles.
@@ -32,6 +35,9 @@ pub(super) enum BrowseChoice {
     NewFolder,
     Rescan,
     Catalogs,
+    /// Search where Search was opened, or everywhere.
+    Here,
+    AllBooks,
 }
 
 /// What a panel does with a touch.
@@ -59,9 +65,19 @@ pub(super) struct BrowsePanel {
 impl BrowsePanel {
     /// `page` is the screen between its bars.
     pub(super) fn new(side: Side, page: Rect, sections: Vec<Section>, t: &Theme) -> Self {
+        Self::with_columns(2, side, page, sections, t)
+    }
+
+    /// Search's: one column of wide tiles where the page is high enough.
+    pub(super) fn column(side: Side, page: Rect, sections: Vec<Section>, t: &Theme) -> Self {
+        Self::with_columns(1, side, page, sections, t)
+    }
+
+    fn with_columns(least: usize, side: Side, page: Rect, sections: Vec<Section>, t: &Theme) -> Self {
         let s = &t.sizes;
         let heading_h = t.text.status.line;
-        let below = t.mm(BROWSE_BELOW_MM);
+        let (gap, below) =
+            if least == 1 { (s.gap, t.mm(COLUMN_BELOW_MM)) } else { (t.mm(BROWSE_GAP_MM), t.mm(BROWSE_BELOW_MM)) };
         // How high tiles can be in `columns` columns, and the whole panel then.
         let fit = |columns: usize| {
             let rows: usize = sections.iter().map(|sec| sec.tiles.len().div_ceil(columns)).sum();
@@ -69,14 +85,17 @@ impl BrowsePanel {
             let gaps = rows + headings - 1;
             let fixed = s.pad_panel + below + headings * heading_h;
             let tile_h = ((page.h - fixed - gaps * s.gap) / rows).clamp(1, t.target);
-            (tile_h, fixed + rows * tile_h + gaps * t.mm(BROWSE_GAP_MM))
+            (tile_h, fixed + rows * tile_h + gaps * gap)
         };
-        // Three columns where two would leave the tiles much too low: landscape.
-        let columns = if fit(2).0 * 100 >= t.target * 85 { 2 } else { 3 };
+        // One more column where the tiles would be much too low: landscape.
+        let columns = (least..3).find(|&columns| fit(columns).0 * 100 >= t.target * 85).unwrap_or(3);
         let (tile_h, h) = fit(columns);
         let two = t.mm(BROWSE_W_MM);
         let tile_w = (two - 2 * s.pad_panel - s.gap) / 2;
-        let w = two + (columns as i32 - 2) * (tile_w + s.gap);
+        let w = match columns {
+            1 => SidePanel::width(2, t),
+            _ => two + (columns as i32 - 2) * (tile_w + s.gap),
+        };
         let panel = SidePanel::new(side, From::Bottom, w, h, page, t).with_pad_below(below);
 
         let mut heights = Vec::new();
@@ -152,30 +171,38 @@ pub(super) struct HeldPanel {
 }
 
 impl HeldPanel {
+    /// How high the panel is without its tiles, how many rows of them it has,
+    /// and the height of one that isn't cut.
+    fn heights(tiles: usize, columns: usize, t: &Theme) -> (i32, i32, i32) {
+        // Two lines of title: the most a panel shows, and every panel has.
+        let title_h = 2 * t.text.strip_title.line;
+        let rows = tiles.div_ceil(columns) as i32;
+        (2 * t.sizes.pad_panel + title_h + rows * t.mm(HELD_GAP_MM), rows, t.sizes.tile_h)
+    }
     /// `cover` is the held item's on the page, and `page` the screen between
-    /// its bars.
+    /// its bars. In one column the tiles are wide, as a last one alone in its
+    /// row is in two.
     pub(super) fn new(
         side: Side,
         page: Rect,
         title: String,
         tiles: Vec<HeldTile>,
+        columns: usize,
         cover: Option<Rect>,
         t: &Theme,
     ) -> Self {
         let s = &t.sizes;
         let gap = t.mm(HELD_GAP_MM);
-        // Two lines of title: the most a panel shows, and every panel has.
         let title_h = 2 * t.text.strip_title.line;
-        let rows = tiles.len().div_ceil(2) as i32;
-        let fixed = 2 * s.pad_panel + title_h + rows * gap;
-        let tile_h = ((page.h - fixed) / rows.max(1)).clamp(1, s.tile_h);
+        let (fixed, rows, tile_h) = Self::heights(tiles.len(), columns, t);
+        let tile_h = ((page.h - fixed) / rows.max(1)).clamp(1, tile_h);
         let panel = SidePanel::new(side, From::Edge, SidePanel::width(2, t), fixed + rows * tile_h, page, t);
         let content = panel.content();
         let count = tiles.len();
         let tiles = tiles.into_iter().enumerate().map(|(i, tile)| {
-            let y = content.y + title_h + gap + (i as i32 / 2) * (tile_h + gap);
+            let y = content.y + title_h + gap + (i / columns) as i32 * (tile_h + gap);
             let row = Rect { y, h: tile_h, ..content };
-            let alone = i + 1 == count && i % 2 == 0;
+            let alone = columns == 1 || i + 1 == count && i % 2 == 0;
             let (mut placed, place) = if alone {
                 (Tile::wide(tile.icon, tile.label), row)
             } else {
@@ -260,7 +287,7 @@ pub(super) fn fit_samples(
     ]
     .map(label);
     let tiles = held_names.iter().map(|name| super::actions::held(Icon::Check, name)).collect();
-    let held = HeldPanel::new(Side::Right, page, String::new(), tiles, None, t);
+    let held = HeldPanel::new(Side::Right, page, String::new(), tiles, 2, None, t);
     let mut samples = Vec::new();
     let mut add = |what, panel: Rect, tile: &Tile, name: &str, style: crate::gfx::TextStyle| {
         let style = stacked_style(text, name, style, tile.rect().w, s.gap);
@@ -314,15 +341,19 @@ impl Books {
         }
     }
     /// The screen between its bars, where panels open.
-    fn page_area(&self, t: &Theme) -> Rect {
-        let (top, bottom) = if self.search.is_some() {
-            (self.screen.y + t.top_bar, self.screen.bottom())
-        } else {
-            (self.status.rect().bottom(), self.nav.rect().y)
+    pub(super) fn page_area(&self) -> Rect {
+        let top = self.status.rect().bottom();
+        let bottom = match &self.search {
+            Some(search) if search.typing() => search.keyboard.rect().y,
+            _ => self.nav.rect().y,
         };
         Rect { y: top, h: bottom - top, ..self.screen }
     }
     pub(super) fn open_browse_panel(&mut self, side: Side, t: &Theme) {
+        if self.search.is_some() {
+            self.open_search_panel(side, t);
+            return;
+        }
         let choice = |choice: BrowseChoice, label: String, on: bool| (choice, Tile::choice(label).switched(on));
         let l10n = self.l10n;
         let text = |key: &str| l10n.t(key).into_owned();
@@ -362,10 +393,10 @@ impl Books {
             }
         }
         sections.push(Section { heading: text("library-browse-files"), tiles });
-        self.overlay = Some(Overlay::Browse(BrowsePanel::new(side, self.page_area(t), sections, t)));
+        self.overlay = Some(Overlay::Browse(BrowsePanel::new(side, self.page_area(), sections, t)));
         self.grid.on_gesture(&Gesture::Cancel(Point::default()));
     }
-    /// Opens the panel of a held book, folder or group.
+    /// Opens the panel of a held book, folder, group or earlier search.
     pub(super) fn open_held(
         &mut self,
         target: MenuTarget,
@@ -374,8 +405,14 @@ impl Books {
         anchor: Point,
         t: &Theme,
     ) {
+        let columns = if matches!(target, MenuTarget::Search(_)) { 1 } else { 2 };
+        // In landscape there can be too little room above the keyboard.
+        let (fixed, rows, tile_h) = HeldPanel::heights(tiles.len(), columns, t);
+        if self.typing() && fixed + rows * tile_h > self.page_area().h {
+            self.show_keyboard(false, t);
+        }
         let cover = self.held_cover(&target, t);
-        let panel = HeldPanel::new(self.hand(), self.page_area(t), title, tiles, cover, t);
+        let panel = HeldPanel::new(self.hand(), self.page_area(), title, tiles, columns, cover, t);
         self.overlay = Some(Overlay::Menu(target, panel));
         self.home_view.lead_press = Press::default();
         self.grid.on_gesture(&Gesture::Cancel(anchor));
@@ -389,6 +426,7 @@ impl Books {
             return Some(self.home_view.lead_cover);
         }
         let held = |i: usize| match target {
+            MenuTarget::Search(_) => false,
             MenuTarget::Book(id, _) => self.grid_book(i).is_some_and(|b| &b.id == id),
             MenuTarget::Folder(path, _) => self.folders.get(i) == Some(path),
             MenuTarget::Group(group, series, _) => {

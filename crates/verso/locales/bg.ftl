@@ -1007,7 +1007,6 @@ interface-font-not-found = { $font } не е намерен, използва с
 interface-page-sub = Шрифт, тъмен режим, горен панел, клавиатурни подредби и език
 interface-kw-keyboard = език, писане, руски, датски
 keyboard-kw-layout = клавиатура, подредба, език
-keyboard-layouts-note = Когато са включени повече от една, клавишът с глобус на клавиатурата превключва между тях.
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
@@ -2495,11 +2494,6 @@ library-count-other-files =
         [one] 1 друг файл
        *[other] { $count } други файла
     }
-library-count-results =
-    { $count ->
-        [one] 1 резултат
-       *[other] { $count } резултата
-    }
 library-counting-folder = Преброяване на съдържанието на папката…
 library-counting-selection = Преброяване на избраните елементи…
 library-create-button = Създаване
@@ -2622,13 +2616,6 @@ library-save-choices-error = Сортирането и изгледът не м�
 library-save-nav-error = Навигацията в библиотеката не може да се запази: { $error }
 library-save-status-error = Състоянието на книгата не може да се запази: { $error }
 library-scanning = Сканиране…
-library-scope-author = Този автор
-library-scope-folder = Тази папка
-library-scope-genre = Този жанр
-library-scope-group = Тази група
-library-scope-series = Тази серия
-library-search-empty-scope = Няма книги в този обхват.
-library-search-no-match = Няма съвпадащи книги. Опитайте друго заглавие, автор или име на файл.
 library-search-placeholder = Заглавие, автор, серия или жанр
 library-search-title = Търси
 library-selection-changed = Изборът се промени; изберете отново
@@ -2647,6 +2634,4 @@ library-synopsis-title = Резюме
 library-title = Библиотека
 library-unpinned = Откачена от Начало
 library-updated = Библиотеката е актуализирана
-library-view-label = Изглед
 library-view-list = Списък
-library-view-tiles = Плочки

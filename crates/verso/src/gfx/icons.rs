@@ -96,11 +96,16 @@ pub enum Icon {
     Contrast,
     /// The Top Drawer's Tap turns tile (Lucide `pointer`).
     Pointer,
+    /// The keyboard's → (Lucide `arrow-right`), Shift (`arrow-big-up`) and
+    /// Backspace (`delete`).
+    ArrowRight,
+    Shift,
+    Backspace,
 }
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 63] = [
+    pub const ALL: [Icon; 66] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -164,6 +169,9 @@ impl Icon {
         Icon::Zap,
         Icon::Contrast,
         Icon::Pointer,
+        Icon::ArrowRight,
+        Icon::Shift,
+        Icon::Backspace,
     ];
 
     fn svg(self) -> &'static str {
@@ -231,6 +239,9 @@ impl Icon {
             Icon::Zap => include_str!("../../../../assets/icons/zap.svg"),
             Icon::Contrast => include_str!("../../../../assets/icons/contrast.svg"),
             Icon::Pointer => include_str!("../../../../assets/icons/pointer.svg"),
+            Icon::ArrowRight => include_str!("../../../../assets/icons/arrow-right.svg"),
+            Icon::Shift => include_str!("../../../../assets/icons/arrow-big-up.svg"),
+            Icon::Backspace => include_str!("../../../../assets/icons/delete.svg"),
         }
     }
 }

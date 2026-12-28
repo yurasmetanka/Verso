@@ -1,6 +1,6 @@
-//! The Catalogs top-bar icon: it follows the "a catalogue exists" flag
-//! (including one saved while Books sits under Settings), sits just left
-//! of Wi-Fi transfer, and opens directly or through the chooser.
+//! The way to the catalogues: it follows the "a catalogue exists" flag
+//! (including one saved while Books sits under Settings), and opens one
+//! directly or several through the chooser.
 
 use super::*;
 
@@ -15,52 +15,24 @@ fn catalogue(id: &str, name: &str) -> crate::store::Catalog {
     }
 }
 
-fn tray_fits(books: &Books, screen: Rect) {
-    assert!(books.search_action.rect().right() <= books.rescan_action.rect().x, "search|rescan");
-    assert!(books.rescan_action.rect().right() < books.transfer_action.rect().x, "rescan|transfer: gap");
-    assert!(books.transfer_action.rect().right() <= books.settings_action.rect().x, "transfer|settings");
-    assert!(books.battery_rect.right() <= books.search_action.rect().x, "battery|search");
-    assert!(books.title_rect.right() <= books.battery_rect.x, "title|battery");
-    assert!(books.exit.rect().right() <= screen.right(), "exit inside");
-}
-
 #[test]
-fn the_catalogs_icon_follows_the_flag_including_one_saved_under_settings() -> anyhow::Result<()> {
+fn a_catalogue_saved_or_removed_under_settings_is_taken_in() -> anyhow::Result<()> {
     let (store, root) = collection_fixture("catalogs-icon")?;
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
-    assert!(!books.has_catalogs && !books.catalogs_action.enabled, "no catalogue, no icon");
-
-    // A catalogue saved while Books is under Settings: returning applies
-    // it, although no settings save happened.
+    assert!(!books.has_catalogs);
+    // Coming back applies it, although no settings save happened.
     store.update_catalogs(|catalogs| catalogs.push(catalogue("one", "One")))?;
     with_cx(&t, screen, |cx| books.on_return(cx));
-    assert!(books.has_catalogs && books.catalogs_action.enabled, "the icon appears");
-    tray_fits(&books, screen);
-    let catalogs_rect = books.catalogs_action.rect();
-    assert!(catalogs_rect.right() <= books.transfer_action.rect().x, "left of Wi-Fi transfer");
-    assert!(catalogs_rect.x >= books.rescan_action.rect().right(), "right of rescan");
-
-    // Applying again with nothing new changes nothing.
-    let settled = books.catalogs_action.rect();
-    with_cx(&t, screen, |cx| books.on_return(cx));
-    assert_eq!(books.catalogs_action.rect(), settled);
-
-    // The last catalogue removed elsewhere: the icon goes and the tray
-    // closes up where it was.
+    assert!(books.has_catalogs);
     store.update_catalogs(|catalogs| catalogs.clear())?;
     with_cx(&t, screen, |cx| books.on_return(cx));
-    assert!(!books.has_catalogs && !books.catalogs_action.enabled, "the icon goes");
-    tray_fits(&books, screen);
-    assert!(!books.catalogs_action.enabled, "hidden and inert, wherever it last lay");
-
-    // A catalogue saved behind Books' back is also taken in on the next
-    // background pass (`apply_settings_changes`), with no settings change.
+    assert!(!books.has_catalogs);
+    // So does the next background pass (`apply_settings_changes`).
     store.update_catalogs(|catalogs| catalogs.push(catalogue("two", "Two")))?;
     with_cx(&t, screen, |cx| books.apply_folder_changes(cx));
-    assert!(books.has_catalogs && books.catalogs_action.enabled, "the background pass applies it too");
-    tray_fits(&books, screen);
+    assert!(books.has_catalogs);
     drop(books);
     std::fs::remove_dir_all(root)?;
     Ok(())

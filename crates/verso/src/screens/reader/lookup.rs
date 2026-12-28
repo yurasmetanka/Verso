@@ -87,7 +87,7 @@ impl Reader {
         let context = self.selection.selected.as_ref().and_then(|s| s.context.as_ref()).map(Into::into);
         let mut lookup =
             Lookup::in_context(query, context, service, cx.theme, self.screen, word, selection, tabs, cx.l10n)
-                .with_keyboard_layouts(&settings.keyboard_layouts, cx.theme)
+                .with_keyboard(&self.store, cx.theme)
                 .with_forms_offer(offer, cx.theme)
                 .with_text_size(self.lookup_text_size(&settings));
         if settings.dictionary_expanded {

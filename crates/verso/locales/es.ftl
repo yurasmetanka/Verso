@@ -1042,7 +1042,6 @@ interface-font-not-found = No se encontró { $font }, usando Inter
 interface-page-sub = Fuente, modo oscuro, panel superior, teclados e idioma
 interface-kw-keyboard = idioma, escritura, ruso, danés
 keyboard-kw-layout = teclado, distribución, idioma
-keyboard-layouts-note = Con más de uno activo, la tecla del globo en el teclado alterna entre ellos.
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
@@ -2682,11 +2681,6 @@ library-count-other-files =
         [one] 1 otro archivo
        *[other] { $count } otros archivos
     }
-library-count-results =
-    { $count ->
-        [one] 1 resultado
-       *[other] { $count } resultados
-    }
 library-counting-folder = Contando contenido…
 library-counting-selection = Contando selección…
 library-create-button = Crear
@@ -2809,13 +2803,6 @@ library-save-choices-error = Error al guardar orden y vista: { $error }
 library-save-nav-error = Error al guardar navegación: { $error }
 library-save-status-error = Error al guardar estado del libro: { $error }
 library-scanning = Explorando…
-library-scope-author = Este autor
-library-scope-folder = Esta carpeta
-library-scope-genre = Este género
-library-scope-group = Este grupo
-library-scope-series = Esta serie
-library-search-empty-scope = Sin libros en este ámbito.
-library-search-no-match = Sin coincidencias. Prueba otro título, autor o archivo.
 library-search-placeholder = Título, autor, serie o género
 library-search-title = Buscar
 library-selection-changed = Cambió la selección; elige de nuevo
@@ -2834,6 +2821,4 @@ library-synopsis-title = Sinopsis
 library-title = Biblioteca
 library-unpinned = Desfijado de Inicio
 library-updated = Biblioteca actualizada
-library-view-label = Vista
 library-view-list = Lista
-library-view-tiles = Mosaico

@@ -1,6 +1,6 @@
 //! Selection belongs to one browsing list; only the page may change. Its
-//! controls take the strip's place in Library's bottom bar, and the top bar's
-//! in Search.
+//! controls take the place of the strip in the bottom bar, or of Search's
+//! field.
 use super::*;
 use crate::i18n::L10n;
 use crate::ui::theme::{INK_FILL, PAPER};
@@ -169,24 +169,17 @@ impl Books {
         if !self.selectable().contains(&target) {
             return;
         }
-        if let Some(search) = &mut self.search {
-            search.field.focused = false;
-            search.keyboard.visible = false;
-        }
+        self.show_keyboard(false, cx.theme);
         let mut selection = Selection::new(target, cx.l10n);
         selection.can_move = self.can_move();
         self.selection = Some(selection);
         self.place_controls(cx.theme);
         cx.refresh(self.screen, RefreshMode::Ui);
     }
-    /// The controls' place: in Library the bar's upper row, which
-    /// `place_frame` set, clear of its round corners.
+    /// The controls' place: the bar's upper row, which `place_frame` or
+    /// `place_search` set, clear of its round corners.
     pub(super) fn place_selection(&mut self, t: &Theme) {
-        let area = if self.search.is_some() {
-            self.screen.split_top(t.top_bar).0.inset_xy(t.margin, 0)
-        } else {
-            self.frame.strip.inset_xy(t.mm(1.2), 0)
-        };
+        let area = self.frame.strip.inset_xy(t.mm(1.2), 0);
         if let Some(selection) = &mut self.selection {
             selection.place(area, t);
         }

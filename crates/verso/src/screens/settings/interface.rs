@@ -18,7 +18,7 @@ use crate::store::{Settings, Store, UiFont};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{PAPER, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{KeyboardLayout, TopBar, fix_keyboard_layouts};
+use crate::ui::widgets::{KeyboardLayout, TopBar, with_layout};
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
 use super::picker::{top_bar, top_bar_gesture};
@@ -175,7 +175,7 @@ impl Page for KeyboardLayoutsPage {
                     .keywords(kw.clone())
             })
             .collect();
-        rows.push(Row::text("keyboard_note", l10n.t("keyboard-layouts-note")));
+        rows.push(Row::text("keyboard_note", l10n.t("keyboard-layouts-globe-note")));
         let mid = rows.len().div_ceil(2);
         let second = rows.split_off(mid);
         vec![Section::new(rows), Section::new(second)]
@@ -185,11 +185,7 @@ impl Page for KeyboardLayoutsPage {
         let layout = KeyboardLayout::ALL.into_iter().find(|&l| layout_row(l) == id);
         if let (Some(layout), RowEvent::Switch(on)) = (layout, event) {
             save(&self.store, cx, "settings-what-keyboard-layouts", |s| {
-                let others = s.keyboard_layouts.iter().copied().filter(|&l| l != layout);
-                let chosen: Vec<_> = others.chain(on.then_some(layout)).collect();
-                if !chosen.is_empty() {
-                    s.keyboard_layouts = fix_keyboard_layouts(chosen);
-                }
+                s.keyboard_layouts = with_layout(&s.keyboard_layouts, layout, on);
             });
         }
         Action::None

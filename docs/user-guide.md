@@ -149,8 +149,8 @@ ways:
 - **No books:** if Verso finds no books at all, Library offers the same ways to
   add some as Home.
 
-To leave Verso, open **Search** and tap **Exit** at its top right. You can also
-use the **Exit** tile in the [Top Drawer](#top-drawer).
+To leave Verso, tap the **Exit** tile in the [Top Drawer](#top-drawer). If it
+isn't there, add it in **Settings → Display → Interface → Top Drawer**.
 
 ### Reading stats
 
@@ -371,8 +371,8 @@ can see the result behind it. Tap outside to close it.
   groups. The Status groups are **Reading**, **Unread**, **Finished** and **Did
   not finish**.
 
-**Sort** puts the books in order. Search has the same choices behind its sort
-button:
+**Sort** puts the books in order. Search has the same choices in its own
+panel:
 
 - **Title** (default). When a book has a sort title in its metadata, Verso uses
   it, so *The Hobbit* is filed under H.
@@ -387,8 +387,7 @@ button:
 - **Recently added** (the newest files first)
 
 **Show** switches between **Covers** and a **List** with each book's title,
-author, series and progress. Sort and Show apply to Search too, and Verso
-remembers them.
+author, series and progress. Verso remembers both. Search always shows a list.
 
 **Folders and files** has the rest:
 
@@ -411,23 +410,56 @@ place in it.
 - Hold a group to search in it, or to mark all its books finished or
   unfinished.
 
-### Search and touch keyboard
+### Search
 
-Tap **Search** at the bottom of Home or Library to find books by title, author, series, genre or file
-name. Search looks either through **All books** or through the folder or group
-you opened it from (**This folder**, **This author**, **This series** and so
-on), including everything inside it. It defaults to that folder or group, or to
-**All books** when opened from Home or the top level of a view. Accents don't
-matter: `di tim` finds *Đi tìm*, and `елка` finds *Ёлка*.
+Tap **Search** at the bottom of the screen to find books by title, author,
+series, genre or file name. The keyboard opens, and what you type shows in the
+field above it. The books appear on the page as you type, and the field shows
+how many there are.
 
-The touch keyboard types in **English** by default. Verso also has **Deutsch**,
+Accents don't matter: `di tim` finds *Đi tìm*, and `елка` finds *Ёлка*.
+
+- **Open a book:** tap it. Hold it for the same panel as in Library.
+- **More books:** if they don't fit on one page, turn pages with the buttons at
+  the top right, or swipe left or right.
+- **Put the keyboard away:** press **Search** on it, or tap an empty part of the
+  page. The page then has room for more books, and the field stays above the
+  bottom buttons. Tap the field to type again.
+- **Empty the field:** tap `×` at its end.
+- **Order and place:** tap the title **Search**, or swipe up, to open a panel
+  with the sort order. If you opened Search from a folder or a group, the panel
+  also has **Search in**. There you choose between that folder or group, with
+  everything inside it, and **All books**. Search starts with the folder or
+  group.
+
+**Searched before:** while the field is empty, the page lists your last five
+searches, with the newest first. Tap one to search for it again. Verso keeps a
+search when you press **Search** on the keyboard or open a book you found. To
+forget a search, hold it and tap **Remove**. **Remove all** clears the list.
+
+When you come back from a book, your search is still there. If you go to Home,
+Library or Stats, the next search starts empty.
+
+### Touch keyboard
+
+The keyboard opens wherever Verso needs text, such as in Search, notes and
+passwords. It types in **English** by default. Verso also has **Deutsch**,
 **Español**, **Dansk**, **Norsk**, **Svenska / Suomi** (one layout for Swedish
 and Finnish), **Русский**, **Українська**, **العربية** (Arabic) and **עברית**
-(Hebrew) layouts. Turn the ones you want on in
-**Settings → Display → Interface → Keyboard layouts**. The globe key then
-switches between the layouts you turned on. The keyboard has Shift
-(double-tap it for Caps Lock), `123` and `ABC` to switch to symbols and back,
-cursor arrows (`←` and `→`) and a submit key.
+(Hebrew).
+
+- **Choose languages:** hold the globe key to see them all. The black ones are
+  on. Tap a language to turn it on or off. The keyboard switches to a language
+  when you turn it on. One language always stays on. Tap outside the list to
+  close it. The same choice is in **Settings → Display → Interface → Keyboard
+  layouts**.
+- **Switch languages:** tap the globe key to go to the next language that is on.
+  If only one is on, a tap opens the list. The keyboard opens in the language
+  you used last.
+- **Capitals:** tap Shift for one capital letter. Double-tap it for Caps Lock.
+- **Symbols:** `123` shows numbers and symbols, and `ABC` brings the letters
+  back.
+- **Cursor:** `←` and `→` move the cursor.
 
 ### Book actions, multi-select and moving
 
@@ -1422,8 +1454,7 @@ when Wi-Fi is already on.
 
 ## 7. Wi-Fi transfer web app
 
-Start it from the **Transfer** (`⇄`) icon in Search, from **Top
-Drawer → Transfer**, or from **Settings → Wi-Fi & transfer → Wi-Fi
+Start it from **Top Drawer → Transfer**, or from **Settings → Wi-Fi & transfer → Wi-Fi
 transfer**.
 
 On a phone or computer on the same Wi-Fi network, scan the **QR code** on the
@@ -1957,7 +1988,7 @@ prepared in the background may take longer to open the first time.
 
 ## 11. Settings, sleep screen and problem reports
 
-**Settings** (in the Top Drawer, or the gear in Search) groups
+**Settings** (a tile in the Top Drawer) groups
 everything into eight pages, each showing a summary of its current settings:
 **Reading**, **Display**, **Library**, **Dictionaries & translation**, **Wi-Fi
 & transfer**, **Updates & downloads** (marked with a dot when an update is

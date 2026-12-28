@@ -1,16 +1,8 @@
 //! `impl Screen` for `Books`: drawing, keys, ticks, background work,
 //! sleep and wake, and the sleep picture or cover.
 use super::*;
-use crate::ui::widgets::tile::draw_dot;
 
 impl Books {
-    /// The style of Search's title: shrunk as button labels
-    /// are where a translation is longer than the room left of the battery
-    /// on a 6" screen.
-    pub(super) fn top_title_fit(&self, text: &mut crate::gfx::TextRenderer, title: &str, t: &Theme) -> TextStyle {
-        // Lower than a button label goes: Turkish "Ana sayfa" on a 6" screen.
-        crate::ui::widgets::button::shrink_to(text, title, top_title_style(t, self.screen), self.title_rect.w, 0.7)
-    }
     /// Beside Library's page buttons: `"Scanning…"` or the smart folder/book
     /// count (counting all books in this folder and its subfolders).
     #[cfg(test)]
@@ -26,9 +18,9 @@ impl Books {
             smart_counts(self.folders.len(), self.collections.book_count(self.navigation.folder.as_deref()), l10n)
         }
     }
-    /// Home and Library have one; Search doesn't.
+    /// Every page has one, but not an open book.
     fn shows_status_bar(&self) -> bool {
-        self.reader.is_none() && self.search.is_none()
+        self.reader.is_none()
     }
     /// A scan is on that may still find what belongs here.
     pub(super) fn finding_books(&self) -> bool {
@@ -185,13 +177,13 @@ impl Screen for Books {
     fn shows_light(&self) -> bool {
         self.reader.as_ref().is_some_and(Screen::shows_light)
     }
-    /// Home and Library in their normal states: no book, sheet, menu,
-    /// search, multi-select or Cut-and-paste.
+    /// The pages in their normal states: no book, sheet, menu, keyboard,
+    /// multi-select or Cut-and-paste.
     fn allows_top_drawer(&self) -> bool {
         if let Some(reader) = &self.reader {
             return reader.allows_top_drawer();
         }
-        !self.overlay_open() && self.search.is_none() && self.selection.is_none() && self.carry.is_none()
+        !self.overlay_open() && !self.typing() && self.selection.is_none() && self.carry.is_none()
     }
     fn draw(&mut self, cx: &mut DrawCx) {
         if let Some(reader) = &mut self.reader {
@@ -203,54 +195,11 @@ impl Screen for Books {
         if self.thumbnails.set_deep_blacks(self.store.settings().deep_blacks) {
             self.neighbours_due = true;
         }
-        if self.search.is_some() && self.selection.is_none() {
-            let title = cx.l10n.t("library-search-title");
-            let style = self.top_title_fit(cx.text, &title, t);
-            cx.line(&title, style, self.title_rect, HAlign::Left);
-            self.search_action.draw(cx);
-            cx.battery_indicator(self.battery_rect);
-            self.rescan_action.draw(cx);
-            if self.has_catalogs {
-                self.catalogs_action.draw(cx);
-            }
-            self.transfer_action.draw(cx);
-            self.settings_action.draw(cx);
-            if self.update_dot {
-                let icon = Rect::centered(self.settings_action.rect().center(), t.icon, t.icon);
-                draw_dot(cx, icon, PAPER, INK);
-            }
-            self.exit.draw(cx);
-        }
-        if let Some(search) = &mut self.search {
-            search.field.draw(cx);
-            search.all.draw(cx);
-            search.current.draw(cx);
-            let label = match &search.scope {
-                Scope::All => counted(self.books.len(), CountNoun::Result, cx.l10n),
-                Scope::Collection { folder, .. } => {
-                    format!(
-                        "{} · {}",
-                        counted(self.books.len(), CountNoun::Result, cx.l10n),
-                        crate::gfx::isolate_bidi(&folder_name(folder, cx.l10n))
-                    )
-                }
-                Scope::Group(name, _) => {
-                    format!(
-                        "{} · {}",
-                        counted(self.books.len(), CountNoun::Result, cx.l10n),
-                        crate::gfx::isolate_bidi(name)
-                    )
-                }
-            };
-            cx.line(&label, t.heading, self.header, HAlign::Left);
-            if self.show_sort() {
-                self.sort_button.draw(cx);
-            }
-            self.pager.draw(cx);
-        }
         if self.is_home() {
             self.draw_home(cx);
-        } else if self.search.is_none() {
+        } else if self.search.is_some() {
+            self.draw_search_page(cx);
+        } else {
             self.draw_head(cx);
         }
         let cells = if self.is_home() { Vec::new() } else { self.grid.cells() };
@@ -339,20 +288,16 @@ impl Screen for Books {
                 self.draw_tick(cx, Target::Book(book.id.clone()), cell, cover);
             }
         }
-        if let Some(search) = &self.search {
-            if self.books.is_empty() {
-                let key =
-                    if search.folded.is_empty() { "library-search-empty-scope" } else { "library-search-no-match" };
-                let area =
-                    Rect::new(t.margin, self.grid.rect().y + t.mm(4.0), self.screen.w - 2 * t.margin, t.mm(24.0));
-                cx.paragraph(&cx.l10n.t(key), t.body.gray(INK2), area, HAlign::Left);
-            }
+        if self.search.is_some() {
+            // `draw_search_page` says what it has in place of books.
         } else if self.finding_books() {
             self.draw_finding(cx);
         } else {
             self.draw_empty(cx);
         }
-        if self.search.is_none() {
+        if self.search.is_some() {
+            self.draw_search_field(cx);
+        } else {
             self.nav.draw(cx);
             if !self.is_home() {
                 self.draw_upper_row(cx);
@@ -362,9 +307,6 @@ impl Screen for Books {
         if let Some(selection) = &mut self.selection {
             selection.paste.enabled = paste_reason.is_none();
             selection.draw(cx, paste_reason.as_deref());
-        }
-        if let Some(search) = &self.search {
-            search.keyboard.draw(cx);
         }
         if matches!(self.overlay, Some(Overlay::Jump(_))) {
             let page = match &self.overlay {
@@ -379,7 +321,7 @@ impl Screen for Books {
         match &mut self.overlay {
             Some(Overlay::Menu(_, panel)) => panel.draw(cx),
             Some(Overlay::Browse(panel)) => panel.draw(cx),
-            Some(Overlay::Sort(menu) | Overlay::Catalogs(_, menu)) => menu.draw(cx),
+            Some(Overlay::Catalogs(_, menu)) => menu.draw(cx),
             Some(Overlay::Details(details)) => details.draw(cx),
             Some(Overlay::Synopsis(synopsis)) => synopsis.draw(cx),
             Some(Overlay::Confirm(confirm)) => confirm.draw(cx),
@@ -439,13 +381,7 @@ impl Screen for Books {
             }
             Some(_) => {}
             None => {
-                let page = if self.is_home() {
-                    None
-                } else if self.search.is_some() {
-                    self.pager.on_key(key)
-                } else {
-                    self.frame.head.on_key(key)
-                };
+                let page = if self.is_home() { None } else { self.frame.head.on_key(key) };
                 if let Some(page) = page {
                     self.go_to_page(page, cx);
                 }
@@ -475,7 +411,7 @@ impl Screen for Books {
         if self.overlay.is_some() || self.touching {
             return true;
         }
-        if !self.search.as_ref().is_some_and(|s| s.field.focused) {
+        if !self.typing() {
             return false;
         }
         self.edit_search(input, cx);
@@ -825,11 +761,12 @@ impl Screen for Books {
     fn waiting_for_dark(&self) -> bool {
         self.reader.as_ref().is_some_and(Screen::waiting_for_dark)
     }
-    /// Plain reading, or Home or Library with nothing open over them.
+    /// Plain reading, or Home or Library with nothing open over them. Not
+    /// Search, which a turn would close.
     fn can_auto_turn(&self) -> bool {
         match &self.reader {
             Some(reader) => reader.can_auto_turn(),
-            None => self.allows_top_drawer(),
+            None => self.search.is_none() && self.allows_top_drawer(),
         }
     }
     fn sleep_art(&mut self, width: u32, height: u32) -> Option<SleepArt> {

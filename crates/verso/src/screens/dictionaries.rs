@@ -35,7 +35,7 @@ use crate::{
         gesture::Gesture,
         theme::{INK2, Theme},
         widget::DrawCx,
-        widgets::{Button, ButtonKind, Keyboard, KeyboardLayout, List, ListEvent, Pager, Row, Step, TextField, TopBar},
+        widgets::{Button, ButtonKind, Keyboard, KeyboardState, List, ListEvent, Pager, Row, Step, TextField, TopBar},
     },
 };
 use verso_update::check::Module;

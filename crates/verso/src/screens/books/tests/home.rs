@@ -82,7 +82,7 @@ fn home_is_summary_only_and_defers_updates_under_touch_and_details() -> anyhow::
         books.toggle_search(cx);
         assert!(books.browsing_ready);
         assert_eq!(books.search.as_ref().unwrap().scope, Scope::All);
-        assert!(!books.search.as_ref().unwrap().current.enabled);
+        assert!(books.search.as_ref().unwrap().here.is_none());
         books.toggle_search(cx);
         assert!(books.is_home());
     });
@@ -221,11 +221,20 @@ fn the_bottom_bar_opens_each_place_and_stats_goes_over_books() -> anyhow::Result
     assert!(books.is_home());
     assert_eq!(books.nav.open, Some(Place::Home.index()));
     tap_place(&mut books, Place::Search);
-    assert!(books.search.is_some(), "Search has its own bar, with Close");
+    assert!(books.search.is_some() && books.typing());
+    // The keyboard stands where the bar is; without it Search is a place like
+    // the others, and coming back to it starts empty.
+    with_cx(&t, screen, |cx| books.search_for("Title", cx));
+    assert_eq!(books.nav.open, Some(Place::Search.index()));
+    assert!(matches!(tap_place(&mut books, Place::Stats), Action::Push(_)));
     // From Stats, over whatever Books shows.
     with_cx(&t, screen, |cx| {
-        books.toggle_search(cx);
-        assert!(books.is_home(), "Close goes back to where Search was opened");
+        assert!(books.is_home(), "the page Search was opened from");
+        for place in [Place::Search, Place::Home, Place::Search] {
+            books.open_place(place, cx);
+        }
+        assert_eq!(books.search.as_ref().unwrap().field.value(), "");
+        assert!(books.books.is_empty());
         books.open_place(Place::Library, cx);
         assert!(!books.is_home());
         books.open_place(Place::Library, cx);

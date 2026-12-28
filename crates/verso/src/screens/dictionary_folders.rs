@@ -521,9 +521,9 @@ impl DictionaryFolders {
     fn visual_state(
         &self,
     ) -> (
-        Option<(bool, (usize, usize, bool, bool, bool), bool)>,
+        Option<(bool, (usize, usize, bool, bool), bool)>,
         bool,
-        (usize, usize, bool, bool, bool),
+        (usize, usize, bool, bool),
         Vec<bool>,
         (Option<usize>, bool),
         bool,
