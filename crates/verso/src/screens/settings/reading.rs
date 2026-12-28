@@ -30,8 +30,7 @@ fn page_numbers_index(mode: PageNumbers) -> usize {
 
 pub(super) struct ReadingPage {
     env: Env,
-    /// Counts the dictionaries, on `verso-dictionary`; None once it has, and
-    /// for search.
+    /// Counts the dictionaries, on `verso-dictionary`; None for search.
     dictionaries: Option<Worker>,
 }
 
