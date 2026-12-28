@@ -55,7 +55,7 @@ use super::{Env, PageId, save};
 use bar::{Bar, Go};
 use pages::{Column, Shown, Target};
 pub use readers::Imports;
-use readers::Readers;
+use readers::{Brought, Readers};
 
 /// Between the two columns of a screen on its side.
 const COLUMNS_MM: f32 = 4.1;
@@ -87,6 +87,10 @@ pub struct SetupResume {
     /// The untested-model line on Welcome.
     pub untested: bool,
     pub imports: Imports,
+    pub brought: Brought,
+    /// How many screens of Settings are under it. Those over it, opened from
+    /// a page of setup or from the Top Drawer, don't come back.
+    pub under: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,7 +173,13 @@ pub struct SetupScreen {
 
 impl SetupScreen {
     pub fn new(t: &Theme, screen: Rect, store: Store, waker: Waker, untested: bool) -> Self {
-        Self::build(t, screen, store, waker, &SetupResume { page: 0, untested, imports: Imports::on_this_device() })
+        Self::build(
+            t,
+            screen,
+            store,
+            waker,
+            &SetupResume { untested, imports: Imports::on_this_device(), ..SetupResume::default() },
+        )
     }
 
     /// Setup rebuilt after the display turned, on the page it showed.
@@ -197,7 +207,7 @@ impl SetupScreen {
             header: PageHeader::new("").without_jump(),
             bar: Bar::default(),
             folders: FolderChoice::new(store.clone(), waker.clone(), true, l10n),
-            readers: Readers::new(state.imports, store.clone(), waker.clone()),
+            readers: Readers::new(state.imports, state.brought.clone(), store.clone(), waker.clone()),
             tried: None,
             over: None,
             columns: Vec::new(),
@@ -302,6 +312,10 @@ impl SetupScreen {
             }
             self.key = Some(key);
             self.stale = true;
+            // Chosen in Settings, over setup.
+            if !self.bar.is_for(self.store.settings().hand()) {
+                self.place_bar(t);
+            }
         }
         let area = self.between();
         if let Some(Over::Language(panel)) = &mut self.over
@@ -584,7 +598,13 @@ impl Screen for SetupScreen {
     }
 
     fn relayout_state(&self, state: &mut RelayoutState) {
-        state.setup = Some(SetupResume { page: self.page, untested: self.untested, imports: self.readers.imports });
+        state.setup = Some(SetupResume {
+            page: self.page,
+            untested: self.untested,
+            imports: self.readers.imports,
+            brought: self.readers.all_brought(),
+            under: state.settings.len(),
+        });
     }
 
     /// Not with something over the page: a rebuild would end an import.

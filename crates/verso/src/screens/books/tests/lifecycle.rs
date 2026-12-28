@@ -165,15 +165,18 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     // Setup run again over Settings keeps its page.
     let resume = crate::screens::setup::SetupResume { page: 1, ..Default::default() };
     let setup = crate::screens::setup::SetupScreen::resume(&t, portrait, store.clone(), worker.waker(), &resume);
+    // What stands over setup doesn't come back.
+    let over = PageId::CatalogFolder.open(&t, portrait, &env);
+    let with_over = snapshot(&[&books, dark.as_ref(), transfer.as_ref(), &setup, over.as_ref()]);
     let state = snapshot(&[&books, dark.as_ref(), transfer.as_ref(), &setup]);
     let pages = [SettingsScreen::Page(PageId::DarkMode), SettingsScreen::Page(PageId::Transfer)];
     assert_eq!(state.settings, pages);
     assert_eq!(state.open_book.as_deref(), Some(id.as_str()));
-    assert_eq!(state.setup, Some(resume));
+    assert_eq!(state.setup, Some(crate::screens::setup::SetupResume { under: 2, ..resume }));
     books.on_quit()?;
-    drop((books, dark, transfer, setup));
+    drop((books, dark, transfer, setup, over));
     let books = Books::with_library(&t, landscape, worker.clone(), store.clone(), Some(LibraryWorker::stub()));
-    let stack = relayout_stack_from(books, &state, &t, store.clone(), worker.waker(), net.clone(), None);
+    let stack = relayout_stack_from(books, &with_over, &t, store.clone(), worker.waker(), net.clone(), None);
     assert_eq!(stack.len(), 4);
     let after = snapshot(&stack.iter().map(|s| s.as_ref()).collect::<Vec<_>>());
     assert_eq!(after, RelayoutState { book_generation: state.book_generation + 1, ..state });

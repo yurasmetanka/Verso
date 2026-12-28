@@ -166,6 +166,12 @@ fn the_hand_moves_next_the_panels_and_the_sides() {
     store.update_settings(|s| s.set_tap_zones(TapZones::Halves)).unwrap();
     b.choose(Target::Hand(Hand::Left));
     assert_eq!(store.settings().tap_zones, TapZones::Halves);
+    // Changed in Settings, opened over setup.
+    let next = |b: &Bench| b.setup.bar.button(Go::Next).unwrap().rect().x;
+    let left = next(&b);
+    store.update_settings(|s| s.set_hand(Hand::Right)).unwrap();
+    b.draw();
+    assert!(next(&b) > left);
 }
 
 /// Trying the field changes nothing but the field.
@@ -305,7 +311,21 @@ fn bring_over_waits_for_the_folders_and_then_says_what_came() {
     assert!(!b.setup.bar.button(Go::Next).unwrap().off);
     assert!(!b.setup.readers.offers(Origin::Koreader), "nothing more to bring over");
     assert!(b.setup.targets.is_empty(), "the button went");
-    assert_ne!(b.setup.readers.says(Origin::Koreader, b.setup.l10n), "Looking…");
+    let said = b.setup.readers.says(Origin::Koreader, b.setup.l10n);
+    assert!(said.contains("for 1 book"), "{said}");
+    // Still so once the display turned.
+    let mut state = RelayoutState::default();
+    b.setup.relayout_state(&mut state);
+    let turned = SetupScreen::resume(&b.t, SCREEN, store.clone(), Waker::new(|| {}), &state.setup.unwrap());
+    b.setup = turned.with_open_book(None);
+    b.draw();
+    assert_eq!(b.setup.readers.says(Origin::Koreader, b.setup.l10n), said);
+    // Not in another language, which is saved before setup is built again.
+    store.update_settings(|s| s.language = "ru".into()).unwrap();
+    let mut state = RelayoutState::default();
+    b.setup.relayout_state(&mut state);
+    let again = SetupScreen::resume(&b.t, SCREEN, store.clone(), Waker::new(|| {}), &state.setup.unwrap());
+    assert_ne!(again.readers.says(Origin::Koreader, again.l10n), said);
     b.open(Page::Ready);
 }
 

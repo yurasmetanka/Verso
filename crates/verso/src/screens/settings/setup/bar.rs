@@ -21,6 +21,8 @@ pub(super) enum Go {
 #[derive(Default)]
 pub(super) struct Bar {
     rect: Rect,
+    /// The one it is for, once it is placed.
+    hand: Option<Hand>,
     count: Rect,
     of: String,
     buttons: Vec<(Go, NavButton)>,
@@ -53,11 +55,15 @@ impl Bar {
             buttons.push(button(Go::Next, next, Icon::ChevronRight, &["setup-next"]));
         }
         let of = l10n.fmt("setup-page-count", &[("current", (page + 1).into()), ("total", pages.into())]);
-        Self { rect, count: places[count], of, buttons }
+        Self { rect, hand: Some(hand), count: places[count], of, buttons }
     }
 
     pub(super) fn rect(&self) -> Rect {
         self.rect
+    }
+
+    pub(super) fn is_for(&self, hand: Hand) -> bool {
+        self.hand == Some(hand)
     }
 
     /// Gray, without touches: nothing leaves the page now.

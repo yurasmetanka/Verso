@@ -200,13 +200,18 @@ impl Flow {
         let Stage::Preview(scan) = &self.stage else { return self.text(l10n).0 };
         let p = &scan.preview;
         let places = p.not_started + p.newer_in_koreader;
-        if p.importable() && self.origin == Origin::Amazon {
+        let amazon = self.origin == Origin::Amazon;
+        if p.importable() && amazon && places > 0 {
             return l10n.count("setup-amazon-places", places);
         }
         let mut parts = count_lines([(places, "setup-koreader-places"), (p.finished, "import-finished")], l10n);
         parts.extend(count_lines([(p.did_not_finish, "import-given-up")], l10n));
         parts.extend(highlight_kinds(p, l10n));
         if p.importable() && !parts.is_empty() {
+            // Only books to mark finished: every place is here already.
+            if amazon {
+                return super::books::listed(parts, l10n);
+            }
             return l10n.fmt("setup-koreader-found", &[("found", super::books::listed(parts, l10n).into())]);
         }
         let (text, note) = self.text(l10n);
@@ -619,6 +624,7 @@ mod tests {
             (Origin::Koreader, up_to_date, "Nothing to import"),
             (Origin::Koreader, Preview::default(), "No KOReader progress or highlights found."),
             (Origin::Amazon, some, "4 books you read there"),
+            (Origin::Amazon, Preview { finished: 1, changes: 1, ..Default::default() }, "1 finished book"),
             (Origin::Amazon, Preview::default(), "No Amazon’s reader progress found."),
         ] {
             let mut flow = fullest(origin, store.clone());

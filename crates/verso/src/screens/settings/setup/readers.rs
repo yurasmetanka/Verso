@@ -41,6 +41,10 @@ impl Imports {
     }
 }
 
+/// What was brought over from each reader, for when the screen turns: the
+/// language it is said in, and the text.
+pub(super) type Brought = [Option<(&'static str, String)>; 2];
+
 const ORIGINS: [Origin; 2] = [Origin::Koreader, Origin::Amazon];
 
 #[derive(Default)]
@@ -58,6 +62,9 @@ pub(super) struct Readers {
     pub(super) imports: Imports,
     store: Store,
     waker: Waker,
+    /// The one its texts are in: another may be saved before setup is built
+    /// again in it.
+    language: &'static str,
     /// Only with one of them.
     library: Option<LibraryWorker>,
     /// The book open in the reader under Settings: it is left out.
@@ -68,9 +75,18 @@ pub(super) struct Readers {
 }
 
 impl Readers {
-    pub(super) fn new(imports: Imports, store: Store, waker: Waker) -> Self {
+    pub(super) fn new(imports: Imports, brought: Brought, store: Store, waker: Waker) -> Self {
         let library = imports.any().then(|| store.library_worker(waker.clone()));
-        Self { imports, store, waker, library, open: None, folders: Vec::new(), sources: Default::default() }
+        let (folders, language) = (store.library_folders(), store.l10n().code());
+        let sources = brought.map(|said| Source {
+            done: said.filter(|(said_in, _)| *said_in == language).map(|(_, text)| text),
+            ..Source::default()
+        });
+        Self { imports, store, waker, language, library, open: None, folders, sources }
+    }
+
+    pub(super) fn all_brought(&self) -> Brought {
+        ORIGINS.map(|origin| self.source(origin).done.clone().map(|text| (self.language, text)))
     }
 
     fn source(&self, origin: Origin) -> &Source {
@@ -84,7 +100,7 @@ impl Readers {
     /// Reads them again without the book now open.
     pub(super) fn leave_out(&mut self, open: Option<String>) {
         self.open = open;
-        self.sources = Default::default();
+        self.read_others_again();
     }
 
     /// Hands the chosen folders to the library, and while the page `shows`
