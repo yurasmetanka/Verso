@@ -146,6 +146,9 @@ fn an_end_under_the_bar_of_select_more_moves_the_page_up_by_whole_lines() {
     assert!(lift > 0 && last.bottom() - lift < bar.y && bar.y < last.bottom(), "{lift}");
     // Over the short message on the bar too, which its words would be under.
     assert!(last.bottom() - (lift - 2 * PITCH) > bar.y - theme.mm(10.0), "no more than it takes: {lift}");
+    // The short message is no part of the page.
+    tap_at(&mut r, &theme, Point::new(10, bar.y - 10));
+    assert!(commands.try_iter().all(|c| !matches!(c, Command::Select { .. })));
     // Its handle is taken where it shows, and the page stays for the touch.
     let handle = Point::new(last.right(), last.bottom() + theme.mm(1.2) - lift);
     let to = Point::new(300, 200);

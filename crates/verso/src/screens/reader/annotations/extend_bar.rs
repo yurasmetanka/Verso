@@ -33,7 +33,7 @@ impl ExtendBar {
         });
         let mut bar = BottomBar::new(buttons, None);
         bar.place(screen, false, t);
-        Self { bar, order, hint: Toast::working(l10n.t("extend-hint")), owns: false }
+        Self { bar, order, hint: Toast::working(l10n.t("extend-hint")), hint_at: Rect::default(), owns: false }
     }
     pub fn rect(&self) -> Rect {
         self.bar.rect()
@@ -62,9 +62,10 @@ impl ExtendBar {
         }
     }
     /// Where the line that says how goes. It stands on the bar.
-    pub fn hint_rect(&self, cx: &mut DrawCx) -> Rect {
+    pub fn hint_rect(&mut self, cx: &mut DrawCx) -> Rect {
         cx.page_ends(self.bar.rect().y);
-        self.hint.rect(cx)
+        self.hint_at = self.hint.rect(cx);
+        self.hint_at
     }
     pub fn draw(&self, cx: &mut DrawCx) {
         self.bar.draw(cx);
@@ -73,14 +74,14 @@ impl ExtendBar {
             self.hint.draw(cx);
         }
     }
-    /// Returns whether the bar owns this touch. Ownership is decided by where
+    /// Returns whether the bar, or its line, owns this touch. Ownership is decided by where
     /// the touch starts, so a drag that began on a selection handle (which
     /// takes priority over the buttons under it) is never swallowed on its way
     /// through the strip, and a touch that began on the bar never reaches the
     /// selection.
     pub fn gesture(&mut self, g: &Gesture, on_handle: bool) -> (bool, Option<Extend>) {
         if let Gesture::Down(p) = *g {
-            self.owns = self.bar.rect().contains(p) && !on_handle;
+            self.owns = (self.bar.rect().contains(p) || self.hint_at.contains(p)) && !on_handle;
         }
         if !self.owns {
             return (false, None);

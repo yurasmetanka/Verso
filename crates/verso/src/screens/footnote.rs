@@ -69,12 +69,19 @@ pub struct Footnote {
 }
 
 /// Takes the note's own number off its text, where a book prints it there
-/// without a link back: "12. Text" or "[12] Text".
+/// without a link back: "12. Text", "[12] Text" or "* Text". Only what can't
+/// be the text itself goes: not "12 of them", "1.5 million" or "c. 1900".
 fn cut_number(p: &mut StyledParagraph, number: &str) {
-    let rest = p.text.trim_start().trim_start_matches(['[', '(']);
-    let Some(rest) = rest.strip_prefix(number).filter(|_| !number.is_empty()) else { return };
-    let text = rest.trim_start_matches(['.', ')', ']', ':']).trim_start();
-    if text.is_empty() || text.len() == rest.len() {
+    let start = p.text.trim_start();
+    let inner = start.trim_start_matches(['[', '(']);
+    let Some(rest) = inner.strip_prefix(number) else { return };
+    let after = rest.trim_start_matches(['.', ')', ']', ':']);
+    let text = after.trim_start();
+    let ended = after.len() < rest.len() && text.len() < after.len();
+    let closed = inner.len() < start.len() && rest.starts_with([')', ']']);
+    let sign = !number.is_empty() && !number.contains(char::is_alphanumeric);
+    let digits = !number.is_empty() && number.chars().all(char::is_numeric);
+    if text.is_empty() || !(sign || digits && ended || closed) {
         return;
     }
     let cut = p.text.len() - text.len();
@@ -191,6 +198,12 @@ impl Footnote {
         self.foot.set_turns((pages > 1).then_some(turns));
         let area = self.field.inset_xy(self.stand().field_side(t), 0);
         self.foot.lay_out(Rect { h: area.h - t.mm(FIELD_BOTTOM_MM), ..area }, true, cx.text, t);
+    }
+
+    /// The book was laid out again: the number isn't where it was.
+    pub fn page_changed(&mut self) {
+        self.place.marker = Rect::default();
+        self.place.lines = Rc::default();
     }
 
     /// Marks the number on the page, and leaves out the lines there that only
@@ -354,7 +367,10 @@ mod tests {
         for (label, html, text) in [
             ("12", "<p><b>12.</b> See <i>there</i>.</p>", "See there."),
             ("1", "<p>[1] See.</p>", "See."),
-            ("1", "<p>12 of them.</p>", "12 of them."),
+            ("*", "<p>* See.</p>", "See."),
+            ("12", "<p>12 of them.</p>", "12 of them."),
+            ("1", "<p>1.5 million.</p>", "1.5 million."),
+            ("c", "<p>c. 1900</p>", "c. 1900"),
             ("1", "<p>1</p>", "1"),
         ] {
             let f = note(label, html, at(), &t);
@@ -417,6 +433,9 @@ mod tests {
             let lift = f.stand().lift(f.block, &t);
             assert_eq!(lift > 0, moves);
             assert!(y + 40 - lift <= f.block.y);
+            let mut f = f;
+            f.page_changed();
+            assert_eq!(f.stand().lift(f.block, &t), 0, "the number is elsewhere");
         }
         // In landscape the block goes to the other side.
         let wide = Rect::new(0, 0, 1648, 1236);

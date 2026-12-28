@@ -73,13 +73,16 @@ impl PageLines {
         }
     }
 
-    /// The last place to cut the page that is no lower than `y`.
+    /// The last place to cut the page that is no lower than `y`, not far over
+    /// it.
     pub fn above(&self, y: i32, t: &Theme) -> i32 {
         if self.bands.is_empty() {
             return y;
         }
         let gaps = (0..self.bands.len()).rev().map(Some).chain([None]).map(|after| self.between(after, t));
-        gaps.into_iter().find(|gap| gap.start <= y).map_or(y, |gap| y.min(gap.end))
+        let cut = gaps.into_iter().find(|gap| gap.start <= y).map_or(y, |gap| y.min(gap.end));
+        // As in `nearest`: lines too close for a gap, or a picture.
+        if y - cut <= t.mm(LINE_MM) { cut } else { self.lightest(y - t.mm(5.0)..y + 1, y) }
     }
 
     /// The row with the least ink in `rows`, the nearest to `y` of several.
@@ -209,6 +212,9 @@ mod tests {
             assert_eq!((lines.lift_over(108..134, 150, &t), lines.lift_over(108..134, 200, &t)), (29, 0));
             assert_eq!((lines.whole_above(120, &t), lines.whole_above(135, &t)), (110, 135));
         }
+        // A picture is cut near where it was asked, not over all of it.
+        let picture = PageLines::read(&page(0xff, 0, std::slice::from_ref(&(30..350))), 100, 1, 0..100);
+        assert!((281..=340).contains(&picture.above(340, &t)), "{}", picture.above(340, &t));
         // Columns apart from each other: only those asked for.
         let half = PageLines::read(&page(0xff, 0, &text), 100, 1, 60..100);
         assert_eq!(half.nearest(120, 0, &t), 120);

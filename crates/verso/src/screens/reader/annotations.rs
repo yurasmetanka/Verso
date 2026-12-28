@@ -283,7 +283,9 @@ pub(super) struct ExtendBar {
     /// What each button does; Done is by the hand.
     order: [Extend; 4],
     hint: Toast,
-    /// The current touch started on the bar (and not on a selection handle).
+    /// Where it was drawn.
+    hint_at: Rect,
+    /// The current touch started on the bar or the hint (and not on a selection handle).
     owns: bool,
 }
 

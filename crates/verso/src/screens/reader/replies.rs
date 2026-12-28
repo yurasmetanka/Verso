@@ -175,6 +175,9 @@ impl Reader {
                 let places = self.bar_places();
                 self.target = current.min(self.pages - 1);
                 self.target_part = part;
+                if let Overlay::Footnote(note) = &mut self.overlay {
+                    note.page_changed();
+                }
                 if matches!(self.overlay, Overlay::Contents(_)) {
                     self.reopen_contents(cx.theme, cx.now);
                     cx.redraw();

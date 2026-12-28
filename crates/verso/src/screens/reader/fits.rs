@@ -39,7 +39,7 @@ pub(in crate::screens) fn fills(
         .collect();
     let (mut canvas, mut icons, mut hints) = (Canvas::new(1, 1), IconRenderer::default(), Vec::new());
     for adjusting in [false, true] {
-        let bar = annotations::ExtendBar::new(t, screen, hand, l10n, adjusting);
+        let mut bar = annotations::ExtendBar::new(t, screen, hand, l10n, adjusting);
         let hint = bar.hint_rect(&mut DrawCx::new(&mut canvas, text, &mut icons, t, l10n, &mut hints));
         all.push(fills("Select more", bar.buttons().iter().map(|button| button.rect()).collect(), vec![hint]));
     }
