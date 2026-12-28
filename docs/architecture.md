@@ -60,7 +60,8 @@ Settings pages are data (`screens/settings/`): sections of rows built from the
 stored settings and the page's state, which search also indexes, so a new
 setting is one row rather than drawing and touch code. `SettingsFrame` holds
 the five tabs and draws a page as a list or, where `PageId` says so, as a panel
-over the page its row is on. Open any of them with `PageId::open`. All build
+over the page its row is on; one that isn't a list (Quick settings) fills the frame
+itself (`Page::fill`). Open any of them with `PageId::open`. All build
 their rows again only after a save or a call into the page (a touch on a row, a
 key, a worker's news, a tick), not on every draw.
 

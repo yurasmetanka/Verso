@@ -9,6 +9,17 @@ const WIDE_MM: f32 = 50.8;
 /// Tiles in two columns; more take three.
 const TWO_COLUMNS_MAX: usize = 8;
 
+/// The columns of a panel with this many tiles, on an upright or a `wide`
+/// screen.
+pub fn columns(wide: bool, tiles: usize) -> usize {
+    if wide || tiles > TWO_COLUMNS_MAX { 3 } else { 2 }
+}
+
+/// The panel's width with those columns.
+pub fn width(wide: bool, columns: usize, t: &Theme) -> i32 {
+    if wide { t.mm(WIDE_MM) } else { SidePanel::width(columns as i32, t) }
+}
+
 impl TopDrawer {
     /// How many tiles each row has. An odd last tile takes its whole row, and
     /// the last two of three columns share theirs.
@@ -24,13 +35,13 @@ impl TopDrawer {
         let page = self.screen.split_top(s.status_h).1;
         let kinds = self.tile_kinds();
         let wide = self.screen.w > self.screen.h;
-        let columns = if wide || kinds.len() > TWO_COLUMNS_MAX { 3 } else { 2 };
-        let width = if wide { t.mm(WIDE_MM) } else { SidePanel::width(columns, t) };
+        let columns = columns(wide, kinds.len());
+        let width = width(wide, columns, t);
         let gap_mm = if wide { 1.4 } else { 1.3 };
         let gaps = |n: usize| t.mm(gap_mm * n.saturating_sub(1) as f32);
         let height = |rows: &[i32]| 2 * s.pad_panel + rows.iter().sum::<i32>() + gaps(rows.len());
 
-        let counts = Self::rows_of(columns as usize, kinds.len());
+        let counts = Self::rows_of(columns, kinds.len());
         let tiles: Vec<i32> = counts.iter().map(|&n| if n == 1 { s.nav_h } else { s.tile_h_quick }).collect();
         let light = LevelColumn::height(t);
         let mut heights = tiles.clone();
@@ -61,7 +72,7 @@ impl TopDrawer {
             let mut kinds = kinds.into_iter();
             for (row, count) in rows.into_iter().zip(counts) {
                 for (cell, kind) in row.columns(count, s.gap).into_iter().zip(kinds.by_ref().take(count)) {
-                    let (icon, label) = (kind.icon(), kind.short_label(self.l10n));
+                    let (icon, label) = (kind.icon(), kind.label(self.l10n));
                     let mut tile =
                         if count == 1 { TileButton::wide(icon, label) } else { TileButton::new(icon, label) };
                     tile.place(cell);

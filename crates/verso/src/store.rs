@@ -41,9 +41,9 @@ use serde::{Deserialize, Serialize};
 #[allow(unused_imports)]
 pub use settings::MAX_DAILY_GOAL_PAGES;
 pub use settings::{
-    AutoRotate, DRAWER_TILES, FolderPreview, GoalKind, Hand, KeptLight, LibraryView, MAX_DAILY_GOAL_MINS,
-    MAX_DRAWER_TILES, PrelayoutMode, ProgressStyle, Settings, SleepBackground, SleepFit, SleepOrder, SleepProgress,
-    SleepShow, SleepText, UiFont, fix_drawer_tiles,
+    AutoRotate, FolderPreview, GoalKind, Hand, KeptLight, LibraryView, MAX_DAILY_GOAL_MINS, MAX_DRAWER_TILES,
+    PrelayoutMode, ProgressStyle, Settings, SleepBackground, SleepFit, SleepOrder, SleepProgress, SleepShow, SleepText,
+    UiFont, fix_drawer_tiles,
 };
 #[cfg(test)]
 pub(crate) use settings::{DEFAULT_PAGE_FLASH, LEGACY_DRAWER_TILES};

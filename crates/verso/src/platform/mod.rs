@@ -717,6 +717,8 @@ pub enum ScriptStep {
     DoubleTap(Point),
     LongPress(Point),
     HoldDrag(Point, Point),
+    /// Held, then dragged and never lifted (to capture a drag).
+    HoldMove(Point, Point),
     /// Finger down, never lifted (to capture pressed states).
     Press(Point),
     Swipe(Point, Point),

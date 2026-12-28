@@ -14,7 +14,6 @@ decimal-separator = ,
 action-cancel = İptal
 action-done = Tamam
 action-ok = Tamam
-action-reset-default = Varsayılana sıfırla
 action-save = Kaydet
 common-cancel = İptal
 common-close = Kapat
@@ -405,8 +404,6 @@ developer-keep-awake-error = Uyanık tut değiştirilemedi
 
 ## Top Drawer & Rotation
 
-tile-dark-mode = Karanlık
-tile-orientation = Yön
 tile-refresh = Yenile
 tile-transfer = Wi-Fi aktarımı
 tile-transfer-short = Aktarım
@@ -415,9 +412,6 @@ tile-settings = Ayarlar
 tile-sleep = Uyku
 tile-exit = Çık
 tile-report = Rapor
-tile-page-animation = Sayfa çevirme animasyonu
-tile-swap-page-buttons = Sayfa düğmelerini değiştir
-tile-sync = İlerleme eşitlemesi
 tile-screenshot = Yakala
 tile-about = Hakkında
 drawer-checking = Denetleniyor…
@@ -770,35 +764,10 @@ keyboard-kw-layout = klavye, düzen, dil
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
-drawer-tile-wifi-note = Wi-Fi’yi açın ya da kapatın
-drawer-tile-bluetooth-note = Bluetooth’u açın ya da kapatın
-drawer-tile-ssh-note = Wi-Fi üzerinden geliştirici erişimi
-drawer-tile-dark-note = Karanlık modu açın ya da kapatın
-drawer-tile-orientation-note = Ekranı döndürün
-drawer-tile-refresh-note = Hayalet görüntüyü temizleyin
-drawer-tile-transfer-note = Tarayıcıdan kitaplar ve dosyalar
-drawer-tile-calibre-note = Bilgisayarınızdaki calibre’dan kitaplar
-drawer-tile-settings-note = Tüm seçenekler
-drawer-tile-sleep-note = Güç düğmesi gibi
-drawer-tile-exit-note = { $device } ana ekranına dön
-drawer-tile-report-note = Bir sorun raporu kaydedin
-drawer-tile-page-animation-note = Animasyonu açın ya da kapatın
-drawer-tile-swap-buttons-note = Her düğme ters yönde çalışır
-drawer-tile-sync-note = Okuma konumunuzu şimdi eşitleyin
-drawer-tile-screenshot-note =
-    { $count ->
-       *[other] { $count } saniye sonra yakalamak için dokunun
-    }
-drawer-tile-about-note = Cihaz, bellek, depolama ve CPU
 drawer-tiles-count =
     { $count ->
        *[other] { $count } kutucuk
     }
-drawer-shown-count = { $shown } / { $max }
-drawer-shown = Gösterilen
-drawer-more-tiles = Daha fazla kutucuk
-drawer-always-last = Her zaman sonda
-drawer-full = En fazla 12 kutucuk. Önce birini kapatın.
 help-creating-report = Rapor oluşturuluyor…
 help-open-guide = Kullanım kılavuzu
 help-kw-guide = kılavuz, el kitabı, talimatlar

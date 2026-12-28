@@ -6,14 +6,8 @@ use crate::ui::theme::INK2;
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Toggle;
 
-// The vertical rhythm, in millimetres: a section is a label, a control and
-// a gray note, and sections are a gap apart.
-/// Choices and buttons.
-pub(super) const CONTROL_MM: f32 = 8.0;
-/// A section label's strip above its control.
-pub(super) const LABEL_MM: f32 = 5.5;
-/// Between sections.
-pub(super) const SECTION_GAP_MM: f32 = 5.0;
+/// Below a switch row, in millimetres.
+const SECTION_GAP_MM: f32 = 5.0;
 /// A switch row in a column `w` wide from `x`: its label beside the toggle
 /// (on two lines when it needs them) and a note below. Places the toggle;
 /// returns the next row's top.

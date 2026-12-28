@@ -111,7 +111,6 @@ fn move_redraws_only_when_pressed_state_changes() {
             // Stop, at the bottom of its panel.
             Point::new(screen.right() - t.mm(20.0), screen.bottom() - t.mm(7.0)),
         ),
-        ("Drawer", Box::new(super::super::drawer::DrawerScreen::new(&t, screen, store.clone())), back_p),
     ];
 
     for (name, mut s, p) in rows {

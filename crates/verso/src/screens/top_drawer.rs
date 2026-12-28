@@ -41,6 +41,7 @@ mod state;
 mod tiles;
 mod worker;
 
+pub use layout::{columns, width};
 pub use tiles::shown_tiles;
 
 use crate::lock::MutexExt;

@@ -31,9 +31,6 @@ pub enum Lead {
     /// A filled circle with a 1-based position, or an empty circle for an
     /// item without one.
     Rank(Option<usize>),
-    /// A rank circle with a position that can't change: drawn like
-    /// `Rank`, it ignores taps.
-    Pinned(usize),
     /// A small triangle for a row with rows under it: pointing down when
     /// they are shown (true), right when they are folded away.
     Disclosure(bool),
@@ -131,11 +128,6 @@ impl Row {
 
     pub fn dim(mut self) -> Self {
         self.dim = true;
-        self
-    }
-
-    pub fn pinned(mut self, rank: usize) -> Self {
-        self.lead = Lead::Pinned(rank);
         self
     }
 
@@ -342,12 +334,7 @@ impl List {
             }
             match row.lead {
                 Lead::None => {}
-                Lead::Rank(_) | Lead::Pinned(_) => {
-                    let rank = match row.lead {
-                        Lead::Pinned(n) => Some(n),
-                        Lead::Rank(n) => n,
-                        _ => None,
-                    };
+                Lead::Rank(rank) => {
                     let d = t.mm(6.5);
                     let circle = Rect::new(lead_x, r.center().y - d / 2, d, d);
                     draw_rank(cx, circle, rank, row.enabled, pressed == Some(Part::Lead), pressed == Some(Part::Row));
@@ -440,7 +427,7 @@ impl List {
 }
 
 /// A two-line row's label and sub-label lines in `text`. Rows lower than
-/// `row2` (the Top Drawer editor's) center the pair, which would overlap
+/// `row2` center the pair, which would overlap
 /// otherwise.
 pub fn two_lines(t: &Theme, text: Rect) -> (Rect, Rect) {
     if text.h >= t.row2 {
@@ -600,15 +587,11 @@ mod tests {
         l.on_gesture(&Gesture::Down(p));
         l.on_gesture(&Gesture::Move(Point::new(300, 150)));
         assert_eq!(l.on_gesture(&Gesture::Tap(Point::new(300, 150))), None);
-        // An inert row ignores taps on itself, not on its parts; a pinned
-        // rank ignores them too.
+        // An inert row ignores taps on itself, not on its parts.
         l.rows[0] = Row::new("Inert").rank(Some(1)).reorder(true, true).inert();
         assert_eq!(tap(&mut l, Point::new(300, 150)), None);
         assert_eq!(tap(&mut l, Point::new(5, 150)), Some(ListEvent::Lead(0)));
         assert_eq!(tap(&mut l, Point::new(460, 150)), Some(ListEvent::Up(0)));
-        l.rows[0] = Row::new("Pinned").pinned(2).inert();
-        assert_eq!(tap(&mut l, Point::new(5, 150)), None);
-        assert_eq!(tap(&mut l, Point::new(300, 150)), None);
         // A disclosure's touch area follows the row's indent (50 + 40 + 60).
         l.rows[0] = Row::new("Part").disclosure(false).indent(40);
         assert_eq!(tap(&mut l, Point::new(145, 150)), Some(ListEvent::Lead(0)));

@@ -326,7 +326,7 @@ impl SettingsFrame {
     }
 
     /// Where a panel stands: between the bars.
-    fn panel_area(&self) -> Rect {
+    pub(super) fn panel_area(&self) -> Rect {
         let top = self.status.rect().bottom();
         Rect { y: top, h: self.nav.rect().y - top, ..self.screen }
     }
@@ -1430,6 +1430,9 @@ impl SettingsFrame {
         let (needs, room) = self.header.title_fit(t, text);
         if needs > room {
             errors.push(format!("the title {:?} needs {needs} of {room}", self.header.title));
+        }
+        if let View::Page(page) = &self.view {
+            errors.extend(page.fill_fit_errors(text, t));
         }
         if let Some(panel) = &self.panel {
             errors.extend(panel.fit_errors(text, t));

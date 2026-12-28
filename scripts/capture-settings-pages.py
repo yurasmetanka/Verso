@@ -3,12 +3,12 @@
 (`--screen settings/<page>`) as the design draws them, with a Kindle's rows
 (Amazon's books and reader); a panel of each tab with the left hand; the search,
 with what it finds; a page and panels in dark mode, on a colour screen, on the
-10" Scribe, whose panels keep their size, and sideways. The sync server's page
-with each kind of server, off, and typing its address; and About this Kindle with
-fixed readings. Then the pages that are screens of their own, on pw6: the quick
-settings editor (9 tiles, and paged on a 6" Basic in landscape). The pages behind
-Reading and Library have scripts of their own (`capture-settings-library.py`,
-`-dictionaries.py`, `capture-transfer.py`, `capture-calibre.py`).
+10" Scribe, whose panels keep their size, and sideways. Quick settings while a
+tile is dragged and after it, with 1 to 12 tiles, for both hands and sideways.
+The sync server's page with each kind of server, off, and typing its address;
+and About this Kindle with fixed readings. The pages behind Reading and Library
+have scripts of their own (`capture-settings-library.py`, `-dictionaries.py`,
+`capture-transfer.py`, `capture-calibre.py`).
 
 Run `cargo build` first. Output and disposable state stay under
 screenshots/settings-pages.
@@ -40,9 +40,13 @@ DESIGN = {'page_flash': 6, 'screen_flash': 0, 'fast_page_turns': True, 'format_t
           'drawer_tiles': ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'settings'],
           'amazon_books': True, 'amazon_progress': True, 'koreader_progress': False, 'series_badges': True,
           'daily_reading_goal_mins': 30, **SYNC_HTTP}
-# A new install's tiles; files without the key keep the old eight.
-NEW_DRAWER = {'drawer_tiles': ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'tap_turns',
-                               'exit', 'settings']}
+# Quick settings by its number of tiles; the design has seven.
+SEVEN = ['wifi', 'dark_mode', 'tap_turns', 'refresh', 'transfer', 'exit', 'settings']
+EIGHT = ['wifi', 'dark_mode', 'tap_turns', 'sleep', 'refresh', 'transfer', 'exit', 'settings']
+TILES = {1: ['settings'], 7: SEVEN, 8: EIGHT, 9: ['bluetooth', *EIGHT],
+         12: ['bluetooth', 'orientation', 'calibre', 'report', *EIGHT]}
+# From Sleep to the gap between Tap turns and Refresh, on pw5: the design's drag.
+SLEEP_TO_TURNS = '468,1390,1050,337'
 
 # The design's screens, by number: what is different from DESIGN.
 SCREENS = {
@@ -96,6 +100,20 @@ if __name__ == '__main__':
         shoot(framed, 'basic-167-dark-mode', 'dark-mode', device='basic-167')
         shoot(framed, 'basic-167-general', 'general', device='basic-167')
 
+        def tiles(n, **more):
+            return {'drawer_tiles': TILES[n], **more}
+
+        shoot(framed, '46-drag-a-tile', 'top-drawer', tiles(7), steps=['--hold-move', SLEEP_TO_TURNS])
+        shoot(framed, '47-let-go', 'top-drawer', tiles(7), steps=['--hold-drag', SLEEP_TO_TURNS])
+        for n in TILES:
+            shoot(framed, f'quick-settings-{n}', 'top-drawer', tiles(n))
+            shoot(framed, f'left-quick-settings-{n}', 'top-drawer', tiles(n, hand='left'))
+        for n in (1, 7, 12):
+            shoot(framed, f'landscape-quick-settings-{n}', 'top-drawer', tiles(n), orientation='landscape')
+            shoot(framed, f'basic-167-landscape-quick-settings-{n}', 'top-drawer', tiles(n), 'basic-167', 'landscape')
+        shoot(framed, 'basic-167-quick-settings-1', 'top-drawer', tiles(1), 'basic-167')
+        shoot(framed, 'landscape-left-quick-settings-9', 'top-drawer', tiles(9, hand='left'), orientation='landscape')
+
         # Without a book: with one it is in capture-sleep-pictures.py.
         shoot(framed, 'sleep-line', 'sleep-line')
         shoot(framed, 'landscape-sleep-line', 'sleep-line', orientation='landscape')
@@ -115,9 +133,6 @@ if __name__ == '__main__':
         shoot(framed, 'sync-send-bookorbit', 'sync-send')
         shoot(framed, 'sync-server-off', 'sync-server', {'progress_sync': {}})
         shoot(framed, 'sync-match', 'sync-match')
-
-        shoot(capture, 'top-drawer', 'top-drawer', settings=NEW_DRAWER)
-        shoot(capture, 'top-drawer-basic-167-landscape', 'top-drawer', 'basic-167', 'landscape', NEW_DRAWER)
     for job in jobs:
         job.result()
     print('captured', sorted(p.name for p in OUT.glob('*.png')))

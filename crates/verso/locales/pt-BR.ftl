@@ -10,7 +10,6 @@ decimal-separator = ,
 action-cancel = Cancelar
 action-done = Concluir
 action-ok = OK
-action-reset-default = Restaurar padrão
 action-save = Salvar
 common-cancel = Cancelar
 common-close = Fechar
@@ -398,8 +397,6 @@ developer-keep-awake-error = Não foi possível alterar a opção Manter ativo
 
 ## Painel superior e rotação
 
-tile-dark-mode = Escuro
-tile-orientation = Orientação
 tile-refresh = Atualizar
 tile-transfer = Transferência por Wi-Fi
 tile-transfer-short = Transferir
@@ -407,9 +404,6 @@ tile-settings = Ajustes
 tile-sleep = Suspender
 tile-exit = Sair
 tile-report = Relatório
-tile-page-animation = Animação ao virar a página
-tile-swap-page-buttons = Inverter botões de página
-tile-sync = Sincronizar progresso
 tile-screenshot = Captura
 tile-about = Sobre
 drawer-checking = Verificando…
@@ -775,36 +769,11 @@ keyboard-kw-layout = teclado, disposição, idioma
 
 ## Configurações: painel superior, ajuda, biblioteca, dicionários e arquivos de texto
 
-drawer-tile-wifi-note = Ligar ou desligar o Wi-Fi
-drawer-tile-bluetooth-note = Ligar ou desligar o Bluetooth
-drawer-tile-ssh-note = Acesso de programador por Wi-Fi
-drawer-tile-dark-note = Ativar ou desativar o modo escuro
-drawer-tile-orientation-note = Rodar a tela
-drawer-tile-refresh-note = Eliminar imagens residuais
-drawer-tile-transfer-note = Transferir livros e arquivos pelo navegador
-drawer-tile-settings-note = Todas as opções
-drawer-tile-sleep-note = Funciona como o botão de alimentação
-drawer-tile-exit-note = Voltar à tela inicial de { $device }
-drawer-tile-report-note = Salvar um relatório de problema
-drawer-tile-page-animation-note = Ativar ou desativar a animação
-drawer-tile-swap-buttons-note = Cada botão passa a virar a página no sentido oposto
-drawer-tile-sync-note = Sincronizar agora a posição de leitura
-drawer-tile-screenshot-note =
-    { $count ->
-        [one] Toque para capturar a tela dentro de { $count } segundo
-       *[other] Toque para capturar a tela dentro de { $count } segundos
-    }
-drawer-tile-about-note = Dispositivo, memória, armazenamento e CPU
 drawer-tiles-count =
     { $count ->
         [one] { $count } mosaico
        *[other] { $count } mosaicos
     }
-drawer-shown-count = { $shown } de { $max }
-drawer-shown = Visíveis
-drawer-more-tiles = Mais mosaicos
-drawer-always-last = Sempre no fim
-drawer-full = Até 12 mosaicos. Desative primeiro um dos que estão visíveis.
 help-creating-report = Criando o relatório…
 help-open-guide = Manual do usuário
 help-kw-guide = manual, guia, instruções
@@ -1979,7 +1948,6 @@ settings-kw-calibre = calibre, dispositivo sem fio, enviar para o dispositivo, c
 settings-kw-calibre-folder = calibre, onde guardar os livros
 about-ip-address = Endereço IP
 about-not-connected = Sem conexão
-drawer-tile-calibre-note = Livros do Calibre no seu computador
 settings-what-calibre-address = endereço do calibre
 settings-what-calibre-password = senha do calibre
 settings-what-calibre-folder = onde o calibre guarda os livros enviados

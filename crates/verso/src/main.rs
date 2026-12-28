@@ -3,7 +3,8 @@
 //! Simulator only: `--screenshot out.png` renders without a window, saves a
 //! grayscale PNG at device size and exits. `--screen books|settings|catalogs|gallery` picks the
 //! start screen (`settings/<page>` opens a settings page over the list, as
-//! `settings/dark-mode`); `--tap x,y`, `--double-tap x,y`, `--press x,y` (finger down, not lifted) and
+//! `settings/dark-mode`); `--tap x,y`, `--double-tap x,y`, `--press x,y` (finger down, not lifted),
+//! `--hold-drag x1,y1,x2,y2`, `--hold-move x1,y1,x2,y2` (not lifted) and
 //! `--swipe x1,y1,x2,y2`, `--key next|prev` (a page-turn button),
 //! `--settle` (a second for background work), `--usb` (a cable to a
 //! computer) and `--sleep` (the power button; all repeatable, played in
@@ -230,6 +231,10 @@ fn parse_args() -> Result<Options> {
             "--hold-drag" => {
                 let v = numbers(args.next(), 4, "--hold-drag")?;
                 opts.script.push(ScriptStep::HoldDrag(Point::new(v[0], v[1]), Point::new(v[2], v[3])));
+            }
+            "--hold-move" => {
+                let v = numbers(args.next(), 4, "--hold-move")?;
+                opts.script.push(ScriptStep::HoldMove(Point::new(v[0], v[1]), Point::new(v[2], v[3])));
             }
             "--press" => {
                 let v = numbers(args.next(), 2, "--press")?;

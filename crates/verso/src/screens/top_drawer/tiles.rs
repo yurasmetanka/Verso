@@ -26,11 +26,13 @@ impl TileSupport {
 /// The saved tiles (`Settings::drawer_tiles`) the drawer shows, in order:
 /// those the device can't show left out. A saved list can hold more than
 /// fit when it has tiles only some Kindles show (`store::fix_drawer_tiles`):
-/// the last ones before Settings give way.
+/// the last ones give way, but never Settings.
 pub fn shown_tiles(saved: &[Tile], support: TileSupport) -> Vec<Tile> {
     let mut shown: Vec<Tile> = saved.iter().copied().filter(|&k| support.has(k)).collect();
-    if shown.len() > MAX_DRAWER_TILES {
-        shown.drain(MAX_DRAWER_TILES - 1..shown.len() - 1);
+    while shown.len() > MAX_DRAWER_TILES
+        && let Some(last) = shown.iter().rposition(|&k| k != Tile::Settings)
+    {
+        shown.remove(last);
     }
     shown
 }
@@ -60,46 +62,29 @@ impl Tile {
         Tile::Settings,
     ];
 
-    /// Its localized name in the Top Drawer editor.
+    /// Its name in the drawer and its editor, short enough for a tile.
     pub fn label(self, l10n: L10n) -> Cow<'static, str> {
         match self {
             Tile::Wifi => "Wi-Fi".into(),
             Tile::Bluetooth => "Bluetooth".into(),
             Tile::Ssh => "SSH".into(),
-            Tile::DarkMode => l10n.t("tile-dark-mode"),
-            Tile::Orientation => l10n.t("tile-orientation"),
+            Tile::DarkMode => l10n.t("drawer-tile-dark"),
+            Tile::Orientation => l10n.t("drawer-tile-rotate"),
             Tile::Refresh => l10n.t("tile-refresh"),
-            Tile::Transfer => l10n.t("tile-transfer"),
+            Tile::Transfer => l10n.t("tile-transfer-short"),
             Tile::Calibre => l10n.t("tile-calibre"),
             Tile::Settings => l10n.t("tile-settings"),
             Tile::Sleep => l10n.t("tile-sleep"),
             Tile::Exit => l10n.t("tile-exit"),
             Tile::Report => l10n.t("tile-report"),
-            Tile::PageAnimation => l10n.t("tile-page-animation"),
-            Tile::SwapPageButtons => l10n.t("tile-swap-page-buttons"),
-            // As their switches in Settings.
-            Tile::TapTurns => l10n.t("zones-tap-turns"),
-            Tile::SwipeFlashes => l10n.t("refresh-swipe-flashes"),
-            Tile::DeepBlacks => l10n.t("interface-deep-blacks"),
-            Tile::Sync => l10n.t("tile-sync"),
-            Tile::Screenshot => l10n.t("tile-screenshot"),
-            Tile::About => l10n.t("tile-about"),
-        }
-    }
-
-    /// Its name in the drawer, short enough for a tile.
-    pub fn short_label(self, l10n: L10n) -> Cow<'static, str> {
-        match self {
-            Tile::DarkMode => l10n.t("drawer-tile-dark"),
-            Tile::Orientation => l10n.t("drawer-tile-rotate"),
-            Tile::Transfer => l10n.t("tile-transfer-short"),
             Tile::PageAnimation => l10n.t("drawer-tile-animation"),
             Tile::SwapPageButtons => l10n.t("drawer-tile-swap-keys"),
             Tile::TapTurns => l10n.t("drawer-tile-tap-turns"),
             Tile::SwipeFlashes => l10n.t("drawer-tile-swipe-flashes"),
             Tile::DeepBlacks => l10n.t("drawer-tile-deep-blacks"),
             Tile::Sync => l10n.t("drawer-tile-sync"),
-            _ => self.label(l10n),
+            Tile::Screenshot => l10n.t("tile-screenshot"),
+            Tile::About => l10n.t("tile-about"),
         }
     }
 

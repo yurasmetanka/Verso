@@ -683,6 +683,12 @@ pub(super) trait Page: Any {
 
     fn fill_key(&mut self, _key: crate::platform::KeyAction, _cx: &mut EventCx) {}
 
+    /// What doesn't fit, one line per broken rule.
+    #[cfg(test)]
+    fn fill_fit_errors(&self, _text: &mut TextRenderer, _t: &Theme) -> Vec<String> {
+        Vec::new()
+    }
+
     /// The name on top of its panel; None where the tiles say enough.
     fn panel_title(&self, l10n: L10n) -> Option<Cow<'static, str>> {
         Some(self.id().title(l10n))

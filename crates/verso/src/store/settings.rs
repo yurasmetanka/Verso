@@ -243,8 +243,8 @@ pub struct Settings {
     pub sleep_line_texts: Vec<SleepText>,
     /// The line's progress line, over the texts.
     pub sleep_line_progress: SleepProgress,
-    /// The Top Drawer's tiles in drawer order, Settings last. A file without
-    /// the key keeps the set from before tiles could be chosen (SSH
+    /// The Top Drawer's tiles in drawer order, Settings always among them. A
+    /// file without the key keeps the set from before tiles could be chosen (SSH
     /// included); new installs get `DRAWER_TILES`. Read forgivingly
     /// (`read_drawer_tiles`).
     #[serde(default = "legacy_drawer_tiles", deserialize_with = "read_drawer_tiles")]
@@ -617,17 +617,19 @@ fn shown_on_some(tile: Tile) -> bool {
             | Tile::Sync
     )
 }
-/// Drops repeats, puts Settings last (adding it when missing) and keeps at
+/// Drops repeats, adds Settings at the end when it is missing and keeps at
 /// most `MAX_DRAWER_TILES`, Settings included and the tiles not always
-/// shown (`TileSupport`) not counted.
+/// shown (`TileSupport`) not counted. Settings stays where it is, but can't be
+/// left out: it is the way back here. (Versions before the drag editor put it
+/// last when they read the file.)
 pub fn fix_drawer_tiles(tiles: impl IntoIterator<Item = Tile>) -> Vec<Tile> {
     let mut fixed = Vec::new();
     let mut counted = 1;
     for tile in tiles {
-        if tile == Tile::Settings || fixed.contains(&tile) {
+        if fixed.contains(&tile) {
             continue;
         }
-        if !shown_on_some(tile) {
+        if tile != Tile::Settings && !shown_on_some(tile) {
             if counted == MAX_DRAWER_TILES {
                 continue;
             }
@@ -635,7 +637,9 @@ pub fn fix_drawer_tiles(tiles: impl IntoIterator<Item = Tile>) -> Vec<Tile> {
         }
         fixed.push(tile);
     }
-    fixed.push(Tile::Settings);
+    if !fixed.contains(&Tile::Settings) {
+        fixed.push(Tile::Settings);
+    }
     fixed
 }
 /// Skips codes this build doesn't know (a newer build's layout, after a
@@ -940,7 +944,8 @@ fn offer_exit_tile(settings: &mut Settings) {
     // All count here, also those this device may not show: which it shows
     // isn't known yet.
     if tiles.len() < MAX_DRAWER_TILES && !tiles.contains(&Tile::Exit) {
-        tiles.insert(tiles.len() - 1, Tile::Exit);
+        let settings = tiles.iter().position(|&tile| tile == Tile::Settings);
+        tiles.insert(settings.unwrap_or(tiles.len()), Tile::Exit);
     }
 }
 
@@ -1403,9 +1408,10 @@ mod tests {
                 "settings"
             ])
         );
-        // Unknown names and repeats go, Settings moves (or is added) last.
+        // Unknown names and repeats go. Settings stays in its place, or is
+        // added last.
         let wild = r#"{"drawer_tiles":["report","settings","shiny","wifi","report",7,"dark_mode"],"page_flash":3}"#;
-        assert_eq!(read(wild)?, [Tile::Report, Tile::Wifi, Tile::DarkMode, Tile::Settings]);
+        assert_eq!(read(wild)?, [Tile::Report, Tile::Settings, Tile::Wifi, Tile::DarkMode]);
         assert_eq!(read(r#"{"drawer_tiles":["sleep"]}"#)?, [Tile::Sleep, Tile::Settings]);
         // About keeps the name it was first saved under.
         assert_eq!(read(r#"{"drawer_tiles":["system_info"]}"#)?, [Tile::About, Tile::Settings]);

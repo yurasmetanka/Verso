@@ -216,6 +216,7 @@ impl PageId {
         match self {
             Self::Reading | Self::Library | Self::Screen | Self::Sync | Self::General => Shape::Tab,
             Self::Advanced
+            | Self::TopDrawer
             | Self::Lookup
             | Self::GetMore
             | Self::DictionarySets
@@ -409,6 +410,7 @@ impl PageId {
             Self::Sync => l10n.t("settings-head-sync"),
             Self::General => l10n.t("settings-head-general"),
             Self::GetMore => l10n.t("lookup-get-dictionaries"),
+            Self::TopDrawer => self.row_name(l10n),
             other => other.title(l10n),
         }
     }
@@ -704,7 +706,6 @@ impl PageId {
             Self::CatalogFolder | Self::CalibreFolder => {
                 Box::new(catalogs::CatalogFolderScreen::new(self, t, screen, store, env.library.clone()))
             }
-            Self::TopDrawer => Box::new(drawer::DrawerScreen::new(t, screen, store)),
             _ => unreachable!("{self:?} is a page of the frame"),
         }
     }
@@ -766,6 +767,7 @@ impl PageId {
             Self::Gestures => Box::new(gestures::GesturesPage::new(store)),
             Self::About if opened => Box::new(about::AboutPage::new(env.clone()).opened()),
             Self::About => Box::new(about::AboutPage::new(env.clone())),
+            Self::TopDrawer => Box::new(drawer::DrawerPage::new(&store)),
             _ => return None,
         })
     }

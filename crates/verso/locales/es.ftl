@@ -14,7 +14,6 @@ decimal-separator = ,
 action-cancel = Cancelar
 action-done = Hecho
 action-ok = Aceptar
-action-reset-default = Restablecer valores
 action-save = Guardar
 common-cancel = Cancelar
 common-close = Cerrar
@@ -414,8 +413,6 @@ developer-keep-awake-error = No se pudo cambiar «Mantener activo»
 
 ## Top Drawer & Rotation
 
-tile-dark-mode = Oscuro
-tile-orientation = Orientación
 tile-refresh = Refrescar
 tile-transfer = Transf. Wi-Fi
 tile-transfer-short = Transferir
@@ -424,9 +421,6 @@ tile-settings = Ajustes
 tile-sleep = Suspender
 tile-exit = Salir
 tile-report = Informe
-tile-page-animation = Animación de paso
-tile-swap-page-buttons = Invertir botones
-tile-sync = Sincronizar
 tile-screenshot = Captura
 tile-about = Acerca de
 drawer-checking = Comprobando…
@@ -801,37 +795,11 @@ keyboard-kw-layout = teclado, distribución, idioma
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
-drawer-tile-wifi-note = Enciende o apaga el Wi-Fi
-drawer-tile-bluetooth-note = Enciende o apaga el Bluetooth
-drawer-tile-ssh-note = Acceso de desarrollador por Wi-Fi
-drawer-tile-dark-note = Activa o desactiva el modo oscuro
-drawer-tile-orientation-note = Gira la pantalla
-drawer-tile-refresh-note = Limpia el ghosting
-drawer-tile-transfer-note = Libros y archivos desde un navegador
-drawer-tile-calibre-note = Libros de calibre desde tu ordenador
-drawer-tile-settings-note = Todas las opciones
-drawer-tile-sleep-note = Igual que el botón de encendido
-drawer-tile-exit-note = Volver al inicio de { $device }
-drawer-tile-report-note = Guarda un informe de problemas
-drawer-tile-page-animation-note = Activa o desactiva la animación
-drawer-tile-swap-buttons-note = Cada botón pasa hacia el otro lado
-drawer-tile-sync-note = Sincroniza tu lectura ahora
-drawer-tile-screenshot-note =
-    { $count ->
-        [one] Toca para capturar tras { $count } segundo
-       *[other] Toca para capturar tras { $count } segundos
-    }
-drawer-tile-about-note = Dispositivo, memoria, almacenamiento y CPU
 drawer-tiles-count =
     { $count ->
         [one] { $count } icono
        *[other] { $count } iconos
     }
-drawer-shown-count = { $shown } de { $max }
-drawer-shown = Visibles
-drawer-more-tiles = Más iconos
-drawer-always-last = Siempre al final
-drawer-full = Máximo 12 iconos. Desactiva uno primero.
 help-creating-report = Creando informe…
 help-open-guide = Guía de usuario
 help-kw-guide = manual, guía, instrucciones
