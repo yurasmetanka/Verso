@@ -347,7 +347,8 @@ fn row_parts(row: Row) -> Vec<Part> {
             vec![line(vec![slot(RowEvent::Switch(!on), row.label, Face::Text, on)], columns)]
         }
         Kind::Link { .. } | Kind::Button { .. } => {
-            vec![line(vec![slot(RowEvent::Tap, row.label, Face::Text, false)], 1)]
+            let columns = if look.half { 2 } else { 1 };
+            vec![line(vec![slot(RowEvent::Tap, row.label, Face::Text, false)], columns)]
         }
         Kind::Stepper { value, less, more, types } => {
             vec![Part::Stepper { row: row.id, value, less, more, types, enabled: row.enabled }]

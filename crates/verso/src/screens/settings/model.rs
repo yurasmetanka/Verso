@@ -20,11 +20,33 @@ use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::{ButtonKind, Step};
 
+use super::overlay::{Answer, Overlay};
 use super::{PageId, SettingsScreen};
 
 /// A row's stable name on its page: its widget is kept by it, and its
 /// touches come back with it.
 pub(super) type RowId = &'static str;
+
+/// The id of a row for one thing of a list (a dictionary, a folder): `kind`
+/// and the thing's own key. Kept for as long as the app runs, once for each
+/// thing.
+pub(super) fn row_for(kind: &str, key: &str) -> RowId {
+    thread_local!(static IDS: std::cell::RefCell<std::collections::HashSet<&'static str>> = Default::default());
+    let id = format!("{kind}:{key}");
+    IDS.with_borrow_mut(|ids| match ids.get(id.as_str()) {
+        Some(id) => id,
+        None => {
+            let id: &'static str = Box::leak(id.into_boxed_str());
+            ids.insert(id);
+            id
+        }
+    })
+}
+
+/// The key of a `row_for` id of that `kind`.
+pub(super) fn row_key(id: RowId, kind: &str) -> Option<&'static str> {
+    id.strip_prefix(kind)?.strip_prefix(':')
+}
 
 /// Rows that stay together: in landscape a section is never split between
 /// the two columns.
@@ -93,6 +115,26 @@ pub(super) struct Look {
     pub(super) dot: bool,
     /// Switching: its tile takes no touches.
     pub(super) waiting: bool,
+    /// On a page, it can be dragged to another place among the rows like it
+    /// (`RowEvent::Move`).
+    pub(super) grip: bool,
+    /// On a page, a tap on a switch's name is `RowEvent::Tap`, and only one
+    /// on the switch itself switches it.
+    pub(super) split: bool,
+    /// On a page, its name starts where those of the rows with a grip do.
+    pub(super) indent: bool,
+    /// What a page shows after a link's value.
+    pub(super) end: End,
+}
+
+/// The right end of a row that opens something.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) enum End {
+    /// An arrow: another page or a panel opens.
+    #[default]
+    Arrow,
+    Nothing,
+    Icon(Icon),
 }
 
 /// One of a choice's options: its name, which search results show, and
@@ -327,6 +369,29 @@ impl Row {
         self
     }
 
+    /// A switch whose name opens something, and which can be dragged to
+    /// another place.
+    pub(super) fn in_order(mut self) -> Self {
+        (self.look.grip, self.look.split) = (true, true);
+        self
+    }
+
+    pub(super) fn split(mut self) -> Self {
+        self.look.split = true;
+        self
+    }
+
+    /// In line with the rows that have a grip, without one.
+    pub(super) fn indented(mut self) -> Self {
+        self.look.indent = true;
+        self
+    }
+
+    pub(super) fn end(mut self, end: End) -> Self {
+        self.look.end = end;
+        self
+    }
+
     /// The line under its name on one of the five pages.
     pub(super) fn line(&self) -> Option<&str> {
         match &self.kind {
@@ -365,6 +430,31 @@ pub(super) enum RowEvent {
     Step(Step),
     /// The finger left the stepper: save what it was stepped to.
     Release,
+    /// The row was dragged to this place among the rows with a grip.
+    Move(usize),
+}
+
+/// What a page asks of the frame it is in, after a call into it.
+pub(super) enum Next {
+    /// Another page, one step deeper: Back returns to this one.
+    Page(Box<dyn Page>),
+    /// A panel over the page.
+    Panel(Box<dyn Page>),
+    /// The part of the list with this row, which a panel moved.
+    Show(RowId),
+    /// The page, or the panel, is done.
+    Back,
+    /// It has finished what it was left for (`Page::holds`).
+    Leave,
+}
+
+/// How a page that shows no rows fills the frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Fill {
+    /// Below the title.
+    BelowTitle,
+    /// Everything between the bars.
+    All,
 }
 
 /// A settings page: what it shows and what its rows do. A page owns its
@@ -387,7 +477,54 @@ pub(super) trait Page {
         SettingsScreen::Page(self.id())
     }
 
+    /// The page Back goes to where it was opened by itself; None on a tab.
+    fn up(&self) -> Option<SettingsScreen> {
+        self.id().parent().map(SettingsScreen::Page)
+    }
+
+    /// The title of its page in the frame.
+    fn heading(&self, l10n: L10n) -> Cow<'static, str> {
+        self.id().heading(l10n)
+    }
+
     fn sections(&self) -> Vec<Section>;
+
+    /// The panel `at` over this page, which can share what the page knows.
+    fn panel_at(&mut self, _at: &SettingsScreen) -> Option<Box<dyn Page>> {
+        None
+    }
+
+    /// What it asks for since the last call: another page, or to be left.
+    fn next(&mut self) -> Option<Next> {
+        None
+    }
+
+    /// The reader leaves the page (Back, a tab). True holds it: the page asks
+    /// something first or has work to end, and goes with `Next::Leave`.
+    fn holds(&mut self, _cx: &mut EventCx) -> bool {
+        false
+    }
+
+    /// It fills the frame itself, with the hooks below in place of rows.
+    fn fill(&self) -> Option<Fill> {
+        None
+    }
+
+    /// `area` is what it fills; `screen` for what covers the bar too.
+    fn place_fill(&mut self, _screen: Rect, _area: Rect, _t: &Theme) {}
+
+    fn draw_fill(&mut self, _cx: &mut DrawCx) {}
+
+    /// Something of it (a keyboard) is over the bottom bar.
+    fn covers_bar(&self) -> bool {
+        false
+    }
+
+    fn fill_gesture(&mut self, _g: &Gesture, _cx: &mut EventCx) -> Action {
+        Action::None
+    }
+
+    fn fill_key(&mut self, _key: crate::platform::KeyAction, _cx: &mut EventCx) {}
 
     /// The name on top of its panel; None where the tiles say enough.
     fn panel_title(&self, l10n: L10n) -> Option<Cow<'static, str>> {
@@ -428,23 +565,52 @@ pub(super) trait Page {
         0
     }
 
-    /// A dialog over the page, drawn last and touched first, while open.
-    fn has_overlay(&self) -> bool {
-        false
+    /// What it shows a text, asks or has something typed with. A page with
+    /// a dialog of another kind has its own hooks below.
+    fn over(&self) -> Option<&Overlay> {
+        None
     }
 
-    fn draw_overlay(&mut self, _cx: &mut DrawCx) {}
+    fn over_mut(&mut self) -> Option<&mut Overlay> {
+        None
+    }
 
-    fn overlay_gesture(&mut self, _g: &Gesture, _cx: &mut EventCx) -> Action {
+    /// The reader answered `over`.
+    fn answer(&mut self, _answer: Answer, _cx: &mut EventCx) {}
+
+    /// A dialog over the page, drawn last and touched first, while open.
+    fn has_overlay(&self) -> bool {
+        self.over().is_some_and(Overlay::is_open)
+    }
+
+    fn draw_overlay(&mut self, cx: &mut DrawCx) {
+        if let Some(over) = self.over_mut() {
+            over.draw(cx);
+        }
+    }
+
+    fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
+        if let Some(answer) = self.over_mut().and_then(|over| over.on_gesture(g, cx)) {
+            self.answer(answer, cx);
+        }
         Action::None
     }
 
     /// A page button while the overlay is open.
-    fn overlay_key(&mut self, _key: crate::platform::KeyAction, _cx: &mut EventCx) {}
+    fn overlay_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) {
+        if let Some(over) = self.over_mut() {
+            over.on_key(key, cx);
+        }
+    }
 
     /// Typed text, when the page has a field focused.
-    fn on_text_input(&mut self, _input: &TextInput, _cx: &mut EventCx) -> bool {
-        false
+    fn on_text_input(&mut self, input: &TextInput, cx: &mut EventCx) -> bool {
+        let Some(answer) = self.over_mut().and_then(|over| over.on_text_input(input)) else { return false };
+        cx.redraw();
+        if let Some(answer) = answer {
+            self.answer(answer, cx);
+        }
+        true
     }
 
     /// A worker has news for the page.

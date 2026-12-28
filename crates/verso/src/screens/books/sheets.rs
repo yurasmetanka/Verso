@@ -131,11 +131,6 @@ impl Details {
         let (id, button) = self.reset.as_mut()?;
         button.on_gesture(g).then(|| id.clone())
     }
-    /// What shows pressed: the close button, the pager and Reset.
-    pub(crate) fn visual_state(&self) -> (bool, (usize, usize, bool, bool), bool) {
-        (self.sheet.is_pressed(), self.pager.visual_state(), self.reset.as_ref().is_some_and(|(_, b)| b.is_pressed()))
-    }
-
     /// True when the sheet should close.
     pub(crate) fn on_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> bool {
         if self.sheet.on_gesture(g) {

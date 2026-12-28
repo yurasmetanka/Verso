@@ -283,11 +283,8 @@ fn start_screens(
         "transfer" => Box::new(screens::transfer::TransferScreen::new(theme, rect, store, worker.waker())),
         "calibre" => Box::new(screens::calibre::CalibreScreen::new(theme, rect, store, worker.waker())),
         "downloads" => Box::new(screens::downloads::DownloadsScreen::new(theme, rect, store, worker.waker())),
-        "get-dictionaries" => {
-            Box::new(screens::get_dictionaries::GetDictionaries::new(theme, rect, store, worker.waker()))
-        }
         other => bail!(
-            "unknown screen {other:?}; try home, library, {}, transfer, calibre, downloads, get-dictionaries, catalogs or gallery",
+            "unknown screen {other:?}; try home, library, {}, transfer, calibre, downloads, catalogs or gallery",
             screens::settings::simulator_names()
         ),
     }])

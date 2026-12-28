@@ -177,11 +177,11 @@ fn hidden_rows_are_not_found() {
     let store = store(&dir);
     let rows = |query| found(&entries(&store), query).into_iter().filter_map(|(_, row)| row).collect::<Vec<_>>();
     assert!(!rows("developer").contains(&"developer"));
-    assert!(!rows("deepl api key").contains(&"deepl_key"));
+    assert!(!rows("deepl api key").contains(&"type_key"));
     assert!(!rows("auto-rotate").contains(&"auto_rotate"));
     store.update_settings(|s| (s.developer, s.translate_provider) = (true, TranslateProvider::DeepL)).unwrap();
     assert!(rows("developer").contains(&"developer"));
-    assert!(rows("deepl api key").contains(&"deepl_key"));
+    assert!(rows("deepl api key").contains(&"type_key"));
 }
 
 /// Results work where they are: a switch switches, a choice of a panel opens the

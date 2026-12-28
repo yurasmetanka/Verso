@@ -177,7 +177,8 @@ fn typing_rebuilds_rows_once_per_changed_query() {
     let store = Store::at(dir.path().to_owned());
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
-    let mut page = GetDictionaries::new(&t, screen, store, Waker::new(|| {}));
+    let mut page = GetMorePage::new(&t, screen, crate::screens::settings::screen::tests::env(&store), true);
+    page.place_fill(screen, Rect::new(0, 164, screen.w, 1392), &t);
     page.packs = catalog();
     page.items = arrange(&page.packs, &page.book_languages, &page.query, page.l10n);
     page.rebuild_rows();
@@ -204,10 +205,10 @@ fn typing_rebuilds_rows_once_per_changed_query() {
 
     // Opening the keyboard lays out geometry without rebuilding rows.
     let closed_bottom = page.list.rect().bottom();
-    let field_center = Point::new(screen.w / 2, page.field_rect_bottom(&t) - t.target / 2);
+    let field_center = Point::new(screen.w / 2, 164 + t.target / 2);
     with_cx(&mut |cx| {
-        page.on_gesture(Gesture::Down(field_center), cx);
-        page.on_gesture(Gesture::Tap(field_center), cx);
+        page.fill_gesture(&Gesture::Down(field_center), cx);
+        page.fill_gesture(&Gesture::Tap(field_center), cx);
     });
     assert!(page.keyboard.visible);
     assert!(page.list.rect().bottom() < closed_bottom, "list shrinks above keyboard");
@@ -218,11 +219,11 @@ fn typing_rebuilds_rows_once_per_changed_query() {
     let key_d = Point::new(kb.x + kb.w * 6 / 20, kb.y + kb.h * 3 / 8);
     let key_e = Point::new(kb.x + kb.w * 5 / 20, kb.y + kb.h / 8);
     with_cx(&mut |cx| {
-        page.on_gesture(Gesture::Down(key_d), cx);
-        page.on_gesture(Gesture::Move(Point::new(key_d.x + 1, key_d.y)), cx);
+        page.fill_gesture(&Gesture::Down(key_d), cx);
+        page.fill_gesture(&Gesture::Move(Point::new(key_d.x + 1, key_d.y)), cx);
         for p in [key_d, key_e] {
-            page.on_gesture(Gesture::Down(p), cx);
-            page.on_gesture(Gesture::Tap(p), cx);
+            page.fill_gesture(&Gesture::Down(p), cx);
+            page.fill_gesture(&Gesture::Tap(p), cx);
         }
     });
     assert_eq!(page.field.value(), "de");

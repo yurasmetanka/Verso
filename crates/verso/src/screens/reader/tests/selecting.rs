@@ -1015,7 +1015,7 @@ fn a_retained_reader_rediscovers_after_dictionary_folders_change() -> anyhow::Re
     let button = crate::geom::Point::new(screen.w / 2, screen.h - theme.mm(20.0));
     r.on_gesture(Gesture::Down(button), &mut cx);
     let action = r.on_gesture(Gesture::Tap(button), &mut cx);
-    assert!(matches!(action, Action::Push(_)));
+    assert!(matches!(action, Action::OpenSettings(Some(_))));
     assert!(matches!(r.overlay, Overlay::Lookup(_)));
     assert_eq!(r.anchor, before);
     assert_eq!(r.target, before_target);

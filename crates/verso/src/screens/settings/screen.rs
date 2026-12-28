@@ -517,6 +517,18 @@ pub(super) mod tests {
         toast.map(|t| t.text)
     }
 
+    /// Typed text: whether it was taken, and its toast.
+    pub(in crate::screens::settings) fn type_text(
+        s: &mut dyn Screen,
+        t: &Theme,
+        screen: Rect,
+        input: TextInput,
+    ) -> (bool, Option<String>) {
+        let mut taken = false;
+        let toast = with_cx(t, screen, &mut false, |cx| taken = s.on_text_input(&input, cx));
+        (taken, toast)
+    }
+
     /// The top bar's back arrow.
     pub(in crate::screens::settings) fn back(t: &Theme) -> Rect {
         Rect::new(t.margin + t.target / 2 - t.mm(2.0), t.top_bar / 2, 1, 1)
@@ -550,6 +562,9 @@ pub(super) mod tests {
                 dark: false,
             };
             s.on_background(&mut cx);
+            if s.has_pending_work() {
+                s.run_pending_work(&mut cx);
+            }
             if !s.busy() {
                 break;
             }
@@ -642,11 +657,9 @@ pub(super) mod tests {
         use crate::screens::{
             calibre::CalibreScreen,
             developer::DeveloperScreen,
-            dictionary_folders::DictionaryFolders,
             downloads::DownloadsScreen,
             folders::{FolderPicker, LibraryFolders},
             gallery::Gallery,
-            get_dictionaries::GetDictionaries,
             prompts::UsbPrompt,
             setup::SetupScreen,
             stats::StatsScreen,
@@ -697,18 +710,8 @@ pub(super) mod tests {
                 back_p,
             ),
             ("Downloads", Box::new(DownloadsScreen::new(&t, screen, store.clone(), waker())), back_p),
-            ("GetDictionaries", Box::new(GetDictionaries::new(&t, screen, store.clone(), waker())), back_p),
             ("Settings", PageId::Reading.open(&t, screen, &env(&store)), settings_close),
-            (
-                "DictionaryFolders",
-                Box::new(DictionaryFolders::new(&t, screen, store.clone(), waker(), L10n::default())),
-                back_p,
-            ),
-            (
-                "Dictionaries",
-                Box::new(crate::screens::dictionaries::Dictionaries::new(&t, screen, store.clone(), waker(), None)),
-                back_p,
-            ),
+            ("Get more", PageId::GetMore.open(&t, screen, &env(&store)), settings_close),
             (
                 "UsbPrompt",
                 Box::new(UsbPrompt::new(&t, screen, L10n::default())),
@@ -763,36 +766,33 @@ pub(super) mod tests {
     /// elsewhere, and a page rebuilt after a turn lays itself out anew.
     #[test]
     fn rows_are_built_again_after_a_save_and_a_turn() {
+        use super::super::progress_sync::SyncOptionsPage;
         use super::super::rebuild;
-        use super::super::translate::TranslatePage;
-        use crate::store::TranslateProvider;
+        use crate::sync::Matching;
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, tall, wide) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696), Rect::new(0, 0, 1696, 1272));
         let page = |screen| {
-            let page = TranslatePage::new(&t, screen, store.clone(), crate::platform::Waker::new(|| {}));
-            let mut page = SettingsPage::new(&t, screen, store.clone(), page);
+            let mut page = SettingsPage::new(&t, screen, store.clone(), SyncOptionsPage::new(store.clone()));
             draw(&mut page, &t, screen);
             page
         };
         let mut upright = page(tall);
-        let has_key = |page: &SettingsPage<TranslatePage>| page.placed.iter().any(|(id, _)| *id == "deepl_key");
-        assert!(!has_key(&upright));
-        store.update_settings(|s| s.translate_provider = TranslateProvider::DeepL).unwrap();
-        draw(&mut upright, &t, tall);
-        assert!(has_key(&upright));
+        let before = draw(&mut upright, &t, tall);
+        store.update_settings(|s| s.progress_sync.matching = Matching::Filename).unwrap();
+        assert_ne!(draw(&mut upright, &t, tall).gray_data(), before.gray_data());
 
         // Turned, the page comes back laid out sideways: a tap where the
         // choice is now reaches it.
         let mut state = RelayoutState::default();
         upright.relayout_state(&mut state);
-        assert_eq!(state.settings, [SettingsScreen::Page(PageId::Translate)]);
+        assert_eq!(state.settings, [SettingsScreen::Page(PageId::ProgressSyncOptions)]);
         let mut turned = rebuild(&state.settings, &t, wide, &env(&store)).pop().unwrap();
         draw(turned.as_mut(), &t, wide);
-        let sideways = page(wide).control("provider");
-        assert_ne!(sideways, upright.control("provider"));
+        let sideways = page(wide).control("matching");
+        assert_ne!(sideways, upright.control("matching"));
         tap(turned.as_mut(), &t, wide, sideways.columns(2, 0)[0]);
-        assert_eq!(store.settings().translate_provider, TranslateProvider::Google);
+        assert_eq!(store.settings().progress_sync.matching, Matching::Contents);
     }
 
     impl<P: Page> SettingsPage<P> {

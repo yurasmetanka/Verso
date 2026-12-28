@@ -44,7 +44,7 @@ use crate::{
     i18n::L10n,
     online::{Error, QUERY_LIMIT, translate::Provider, wikipedia::Edition},
     platform::{RefreshMode, TextInput},
-    screens::{EventCx, dictionaries::set_display_name, format},
+    screens::{EventCx, format, settings::set_display_name},
     store::Store,
     ui::{
         gesture::Gesture,

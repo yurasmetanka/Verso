@@ -123,7 +123,7 @@ pub(super) fn content(
                 blocks.extend(styled_blocks(&entry.blocks, t, l10n));
             }
         }
-        State::Missing => blocks.push(plain(l10n.t("lookup-msg-missing").into_owned(), t.body, true)),
+        State::Missing => blocks.push(plain(l10n.t("lookup-msg-none-found").into_owned(), t.body, true)),
         State::Disabled => blocks.push(plain(l10n.t("lookup-msg-disabled").into_owned(), t.body, true)),
         State::NoResult => {
             let key = if long { "lookup-msg-no-result-long" } else { "lookup-msg-no-result" };

@@ -75,9 +75,6 @@ impl SizeRow {
         self.stepper.place(stepper, t.mm(12.0).min(stepper.w / 3));
         self.automatic.place(automatic, t);
     }
-    pub fn visual_state(&self) -> (Option<Step>, bool) {
-        (self.stepper.pressed(), self.automatic.is_pressed())
-    }
     /// The new size, when this touch chose one.
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<TextSize> {
         if let Some(step) = self.stepper.on_gesture(g) {

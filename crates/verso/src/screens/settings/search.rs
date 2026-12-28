@@ -29,8 +29,8 @@ use crate::store::Store;
 use crate::ui::theme::Theme;
 use crate::ui::widgets::{Keyboard, SearchField};
 
-use super::model::{Kind, Page, Row, RowId};
-use super::rows::{Item, RowItem};
+use super::model::{End, Kind, Page, Row, RowId};
+use super::rows::{Form, Item, RowItem};
 use super::{Env, PageId, Shape};
 
 /// One thing search finds: a page, or a row on one.
@@ -307,16 +307,29 @@ impl Search {
             let entry = &self.index[i];
             let sub = entry.place(l10n);
             items.push(Item::Row(match now {
-                Some(now) => RowItem { name: entry.name.clone(), sub, dot: false, ..now },
+                Some(now) => RowItem {
+                    name: entry.name.clone(),
+                    sub,
+                    dot: false,
+                    grip: false,
+                    split: false,
+                    indent: false,
+                    ..now
+                },
                 None => RowItem {
                     page,
                     id: row,
+                    form: Form::Row,
                     name: entry.name.clone(),
                     sub,
                     value: entry.value.clone(),
                     switch: None,
                     enabled: true,
                     dot: false,
+                    grip: false,
+                    split: false,
+                    indent: false,
+                    end: End::Arrow,
                     opens: (row.is_none() || page.shape() == Shape::Panel).then_some(page),
                 },
             }));

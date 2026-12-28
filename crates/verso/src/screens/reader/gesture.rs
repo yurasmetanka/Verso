@@ -325,13 +325,7 @@ impl Reader {
                         return Action::None;
                     }
                     if let LookupEvent::Manage(set) = &event {
-                        return Action::Push(Box::new(crate::screens::dictionaries::Dictionaries::new(
-                            cx.theme,
-                            self.screen,
-                            self.store.clone(),
-                            self.worker.waker(),
-                            set.as_deref(),
-                        )));
+                        return Action::OpenSettings(Some(crate::screens::settings::dictionaries_of(set.as_deref())));
                     }
                     match event {
                         // Each opens its own screen or closes the card on success.

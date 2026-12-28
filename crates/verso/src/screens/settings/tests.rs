@@ -36,13 +36,13 @@ pub(super) struct Bench {
 
 impl Bench {
     /// Page or panel `id` on the Paperwhite 5.
-    pub(super) fn new(store: &Store, id: PageId) -> Self {
-        Self::with_env(env(store), id)
+    pub(super) fn new(store: &Store, at: impl Into<SettingsScreen>) -> Self {
+        Self::with_env(env(store), at)
     }
 
-    pub(super) fn with_env(env: Env, id: PageId) -> Self {
+    pub(super) fn with_env(env: Env, at: impl Into<SettingsScreen>) -> Self {
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-        let frame = SettingsFrame::new(&t, screen, env, id);
+        let frame = SettingsFrame::at(&t, screen, env, at);
         let mut this = Self { t, screen, frame };
         this.draw();
         this
@@ -85,6 +85,39 @@ impl Bench {
         let found = sections.iter().flat_map(|s| &s.rows).find(|r| r.id == row).expect(row);
         let Kind::Choice { selected, .. } = found.kind else { panic!("{row} is a choice") };
         selected
+    }
+
+    /// Waits for the workers' answers; the last toast.
+    pub(super) fn settle(&mut self) -> Option<String> {
+        let toast = super::screen::tests::settle(&mut self.frame, &self.t, self.screen);
+        self.draw();
+        toast
+    }
+
+    /// Types `value` in the open field in place of what is there, and saves it.
+    pub(super) fn type_and_save(&mut self, value: &str) -> Option<String> {
+        use crate::platform::TextInput;
+        let mut toast = None;
+        for input in [TextInput::Clear, TextInput::Insert(value.into()), TextInput::Submit] {
+            let (taken, said) = super::screen::tests::type_text(&mut self.frame, &self.t, self.screen, input);
+            assert!(taken, "a field is open");
+            toast = said;
+        }
+        self.draw();
+        toast
+    }
+
+    /// Answers the question asked.
+    pub(super) fn answer(&mut self, yes: bool) -> (Action, Option<String>) {
+        let over = self.frame.top_page().and_then(|page| page.over()).expect("something asks");
+        let button = if yes { over.yes() } else { over.cancel() };
+        self.tap(button)
+    }
+
+    /// The rows of the list: their names, the lines under them, and values.
+    pub(super) fn rows(&self) -> Vec<(String, String, String)> {
+        let rows = self.frame.list().rows();
+        rows.map(|r| (r.name.clone(), r.sub.clone().unwrap_or_default(), r.value.clone().unwrap_or_default())).collect()
     }
 
     pub(super) fn gesture(&mut self, g: Gesture) {
@@ -235,7 +268,6 @@ fn every_page_opens_from_its_row() {
     let on = (&t, screen);
     opens(sleep::SleepPage::new(env.clone()), "pictures", PageId::SleepOptions, &store, on);
     opens(sleep::SleepOptionsPage::new(env.clone()), "picture", PageId::SleepPicture, &store, on);
-    opens(lookup::LookupPage::new(env.clone()), "translate", PageId::Translate, &store, on);
     opens(help::HelpPage::new(env.clone()), "about", PageId::About, &store, on);
     opens(progress_sync::ServerSettingsPage::new(env.clone()), "server", PageId::SyncServer, &store, on);
     opens(progress_sync::ServerSettingsPage::new(env.clone()), "options", PageId::ProgressSyncOptions, &store, on);
@@ -269,7 +301,7 @@ fn links_from_elsewhere_open_the_tab_and_the_panel() {
         (Tile::Ssh, PageId::General, None),
     ] {
         let id = tile.settings_page().unwrap();
-        let frame = SettingsFrame::new(&t, screen, env.clone(), id);
+        let frame = SettingsFrame::at(&t, screen, env.clone(), id);
         assert_eq!((frame.tab(), frame.panel().map(|p| p.page.id())), (tab, panel), "{tile:?}");
         if tile == Tile::Ssh {
             assert_eq!(frame.name(), "Advanced");
@@ -423,6 +455,16 @@ fn every_page_and_panel_fits_every_screen() {
         "/../../assets/font-packs/sans/AtkinsonHyperlegibleNext-Regular.ttf"
     ));
     let sizes = [(1236, 1648), (1648, 1236), (1860, 2480), (2480, 1860)].map(|(w, h)| (w, h, 300));
+    // Pages of one thing: a set, a dictionary, a folder.
+    super::dictionaries::tests::install(&store.dictionary_dir(), &["Oxford"]);
+    let sets = r#"{"sets": [{"id": "default", "name": "Default", "languages": [], "dictionaries": []},
+        {"id": "x", "name": "Ukrainian books", "languages": ["uk"], "dictionaries": []}]}"#;
+    std::fs::write(store.dictionary_preferences(), sets).unwrap();
+    let dictionary = SettingsScreen::Dictionary { set: "default".into(), dictionary: "Oxford.ifo".into() };
+    let folder = SettingsScreen::DictionaryFolder("verso".into());
+    let of_one = [SettingsScreen::DictionarySet("x".into()), dictionary, folder];
+    let pages = PageId::ALL.into_iter().filter(|id| id.in_frame()).map(SettingsScreen::from).chain(of_one);
+    let pages: Vec<_> = pages.collect();
     let mut errors = Vec::new();
     for font in [None, Some(("Atkinson", wide.as_path()))] {
         let mut text = TextRenderer::new();
@@ -433,10 +475,10 @@ fn every_page_and_panel_fits_every_screen() {
             store.update_settings(|s| s.language = l10n.code().into()).unwrap();
             for (w, h, dpi) in SCREENS.into_iter().chain(sizes) {
                 let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
-                for id in PageId::ALL.into_iter().filter(|id| id.in_frame()) {
-                    let mut frame = SettingsFrame::new(&t, screen, env.clone(), id);
+                for at in &pages {
+                    let mut frame = SettingsFrame::at(&t, screen, env.clone(), at.clone());
                     errors.extend(frame.fit_errors(&mut text, &t));
-                    if id == PageId::Home {
+                    if *at == PageId::Home.into() {
                         let goal = frame.control("daily_goal");
                         tap(&mut frame, &t, screen, goal);
                         errors.extend(frame.fit_errors(&mut text, &t));
@@ -457,7 +499,7 @@ fn panels_keep_their_size_in_millimetres() {
     for (w, h) in [(1236, 1648), (1860, 2480), (2480, 1860)] {
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, w, h));
         for (id, width) in [(PageId::Hand, 500), (PageId::Refresh, 660)] {
-            let mut frame = SettingsFrame::new(&t, screen, env(&store), id);
+            let mut frame = SettingsFrame::at(&t, screen, env(&store), id);
             assert_eq!(frame.fit_errors(&mut text, &t), Vec::<String>::new());
             let rect = frame.panel().unwrap().rect();
             assert!((rect.w - width).abs() <= 2, "{id:?} is {} wide on {w}x{h}", rect.w);
@@ -478,21 +520,19 @@ pub(super) fn offer() -> verso_update::check::Offer {
 
 /// Every page still in the old look in its fullest state: an update and a
 /// version to go back to (and Go back without the update), developer mode, many
-/// sleep pictures, Translate with DeepL with and without a key.
+/// sleep pictures.
 #[test]
 fn every_old_page_fits_every_screen() {
     use crate::library::sleep::{Pictures, Ready};
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     store.update_settings(|s| (s.developer, s.sleep_show) = (true, SleepShow::Pictures)).unwrap();
-    let key = Some("12345678-1234-1234-1234-1234567890ab:fx".to_owned());
     let mut errors = Vec::new();
     for &l10n in crate::i18n::locales() {
         store.update_settings(|s| s.language = l10n.code().into()).unwrap();
         for (w, h, dpi) in SCREENS {
             let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
             let env = env(&store);
-            errors.extend(fit(&t, screen, &store, lookup::LookupPage::new(env.clone())));
             errors.extend(fit(&t, screen, &store, transfer::TransferPage::new(env.clone())));
             let mut status = store.updates().status();
             let go_back = Some(("0.2.0".parse().unwrap(), "0.1.0".parse().unwrap()));
@@ -593,15 +633,6 @@ fn every_old_page_fits_every_screen() {
             sleep.pictures = Arc::new(Pictures { ready: vec![ready; 1000], skipped: 1000, subfolders: 0 });
             errors.extend(fit(&t, screen, &store, sleep));
             errors.extend(fit(&t, screen, &store, sleep::SleepOptionsPage::new(super::screen::tests::env(&store))));
-            for key in [key.clone(), None] {
-                store
-                    .update_settings(|s| (s.translate_provider, s.deepl_api_key) = (TranslateProvider::DeepL, key))
-                    .unwrap();
-                let page = translate::TranslatePage::new(&t, screen, store.clone(), Waker::new(|| {}));
-                let translate = SettingsPage::new(&t, screen, store.clone(), page);
-                assert!(translate.row_ids().contains(&"transfer"));
-                errors.extend(translate.fit_errors(&t, screen));
-            }
         }
     }
     assert!(errors.is_empty(), "{}", errors.join("\n"));

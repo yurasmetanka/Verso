@@ -16,7 +16,6 @@ use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
 use crate::platform::{RefreshMode, Waker};
 use crate::screens::format::{self, check_error_plain, file_size};
-use crate::screens::get_dictionaries::GetDictionaries;
 use crate::screens::update::{UpdateScreen, sheet};
 use crate::screens::{Action, EventCx, Screen};
 use crate::store::Store;
@@ -53,7 +52,6 @@ fn module_name(module: &Module) -> &str {
 
 pub struct DownloadsScreen {
     top: TopBar,
-    store: Store,
     l10n: L10n,
     updates: Arc<Updates>,
     waker: Waker,
@@ -100,7 +98,6 @@ impl DownloadsScreen {
         }
         let mut this = Self {
             top,
-            store,
             l10n,
             status: updates.status(),
             updates,
@@ -363,12 +360,7 @@ impl DownloadsScreen {
             return Action::Pop;
         }
         if self.dict_press.on_gesture(&g, self.dict_row) == Some(PressEvent::Tap) {
-            return Action::Push(Box::new(GetDictionaries::new(
-                cx.theme,
-                self.screen,
-                self.store.clone(),
-                self.waker.clone(),
-            )));
+            return Action::OpenSettings(Some(crate::screens::settings::PageId::GetMore.into()));
         }
         if let Gesture::Swipe { dir, from, .. } = g
             && self.list.contains(from)
@@ -618,8 +610,8 @@ mod tests {
         let p = screen.dict_row.center();
         assert!(matches!(screen.on_gesture(Gesture::Down(p), &mut cx), Action::None));
         match screen.on_gesture(Gesture::Tap(p), &mut cx) {
-            Action::Push(next) => assert_eq!(next.name(), "Get dictionaries"),
-            _ => panic!("tapping the Get dictionaries row should push GetDictionaries"),
+            Action::OpenSettings(Some(at)) => assert_eq!(at.log_name(), "GetMore"),
+            _ => panic!("tapping the Get dictionaries row should open them"),
         }
     }
 

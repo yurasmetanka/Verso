@@ -979,7 +979,9 @@ fn a_missing_library_folder_offers_choose_folders_until_it_returns() -> anyhow::
         assert!(
             matches!(
                 books.on_gesture(Gesture::Tap(choose.center()), cx),
-                Action::OpenSettings(Some(crate::screens::settings::PageId::Library))
+                Action::OpenSettings(Some(crate::screens::settings::SettingsScreen::Page(
+                    crate::screens::settings::PageId::Library
+                )))
             ),
             "Library folders opens Settings"
         );

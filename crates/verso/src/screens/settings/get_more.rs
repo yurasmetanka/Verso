@@ -1,5 +1,4 @@
-//! Settings → Reading → Dictionaries → Get dictionaries (also the
-//! first row of Manage dictionaries): the packs of the signed dictionary
+//! Get more, behind Dictionaries: the packs of the signed dictionary
 //! catalog (`dictionary::downloads`), searchable by English and native
 //! language names and pair codes (`de-en`). Packs for the languages of the
 //! library's books come first, most books first, then the others A–Z by
@@ -7,6 +6,7 @@
 //! Installed, Update, or how far an install got. Tapping one opens its
 //! sheet: description, sizes, the large-download warning (from [`LARGE`]),
 //! licence, attribution and source, and Install, Update, Remove or Stop.
+//! It fills the frame below the title itself, and its keyboard covers the bar.
 //!
 //! Opening the page fetches the catalog (Automatic Wi-Fi); the saved one
 //! shows meanwhile, and offline with a line saying so. Jobs run on
@@ -27,18 +27,21 @@ use crate::geom::Rect;
 use crate::gfx::{HAlign, Weight};
 use crate::i18n::L10n;
 use crate::library::search::fold;
-use crate::platform::{TextInput, Waker};
+use crate::platform::TextInput;
 use crate::screens::format::{file_size, install_error_plain};
 use crate::screens::format::{language_label, language_name as localized_name};
 use crate::screens::update::{release_date, sheet};
-use crate::screens::{Action, EventCx, SEARCH_DEBOUNCE, Screen};
+use crate::screens::{Action, EventCx, SEARCH_DEBOUNCE};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK2, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::{
-    Button, ButtonKind, Keyboard, KeyboardState, List, ListEvent, Pager, PagerEvent, Row, Sheet, TextField, TopBar,
+    Button, ButtonKind, Keyboard, KeyboardState, List, ListEvent, Pager, PagerEvent, Row, Sheet, TextField,
 };
+
+use super::model::{Fill, Page, RowEvent, RowId, Section};
+use super::{Env, PageId};
 
 /// Downloads of this many bytes or more warn first.
 pub const LARGE: u64 = 100_000_000;
@@ -210,8 +213,8 @@ fn book_languages(store: &Store) -> Vec<String> {
     languages.into_iter().map(|(code, _)| code).collect()
 }
 
-/// A pack's licence, attribution and source, for its sheet and Manage
-/// dictionaries' details.
+/// A pack's licence, attribution and source, for its sheet and its
+/// dictionary's details.
 pub fn credits(pack: &Pack, l10n: L10n) -> String {
     let attribution = pack.attribution.trim();
     let mut text = l10n.fmt("get-dicts-licence", &[("licence", pack.licence.trim_end_matches('.').into())]);
@@ -223,12 +226,27 @@ pub fn credits(pack: &Pack, l10n: L10n) -> String {
     format!("{text} {source}")
 }
 
-pub struct GetDictionaries {
+/// Counts them on a thread that wakes the page.
+fn count_languages(env: &Env) -> Option<Receiver<Vec<String>>> {
+    let (tx, rx) = mpsc::channel();
+    let (store, waker) = (env.store.clone(), env.waker.clone());
+    let spawned = std::thread::Builder::new().name("verso-book-languages".into()).spawn(move || {
+        let _ = tx.send(book_languages(&store));
+        waker.wake();
+    });
+    if let Err(e) = &spawned {
+        log::warn!("counting the books' languages: {e}");
+    }
+    spawned.ok().map(|_| rx)
+}
+
+pub(super) struct GetMorePage {
     downloads: Arc<Downloads>,
-    waker: Waker,
+    env: Env,
     l10n: L10n,
     screen: Rect,
-    top: TopBar,
+    /// Between the title and the bar.
+    area: Rect,
     field: TextField,
     keyboard: Keyboard,
     status: Status,
@@ -252,39 +270,33 @@ pub struct GetDictionaries {
     row_rebuilds: usize,
 }
 
-impl GetDictionaries {
-    pub fn new(t: &Theme, screen: Rect, store: Store, waker: Waker) -> Self {
+impl GetMorePage {
+    /// `opened`: it shows, so the catalog is fetched.
+    pub(super) fn new(t: &Theme, screen: Rect, env: Env, opened: bool) -> Self {
+        let store = &env.store;
         let l10n = store.l10n();
         let downloads = store.dictionary_downloads();
-        downloads.fetch_catalog(&waker);
-        let mut top = TopBar::new(l10n.t("lookup-get-dictionaries"), true);
-        top.place(screen, t);
-        let mut keyboard = Keyboard::new(&store);
+        let mut keyboard = Keyboard::new(store);
         keyboard.set_submit(l10n.t("action-done"));
         keyboard.place(screen, t);
         keyboard.visible = false;
-        let (tx, rx) = mpsc::channel();
-        let (counter, wake) = (store, waker.clone());
-        let spawned = std::thread::Builder::new().name("verso-book-languages".into()).spawn(move || {
-            let _ = tx.send(book_languages(&counter));
-            wake.wake();
+        let counting = opened.then(|| {
+            downloads.fetch_catalog(&env.waker);
+            count_languages(&env)
         });
-        if let Err(e) = &spawned {
-            log::warn!("counting the books' languages: {e}");
-        }
         let mut this = Self {
             status: downloads.status(),
             app: crate::update::app_version(),
             downloads,
-            waker,
+            env,
             l10n,
             screen,
-            top,
+            area: Rect::default(),
             field: TextField::new(l10n.t("get-dicts-search-placeholder")),
             keyboard,
             packs: Vec::new(),
             book_languages: Vec::new(),
-            counting: spawned.ok().map(|_| rx),
+            counting: counting.flatten(),
             query: String::new(),
             items: Vec::new(),
             debounce_at: None,
@@ -376,28 +388,23 @@ impl GetDictionaries {
         }
     }
 
-    /// The field under the top bar, the list below it down to the keyboard
-    /// or the pager, and the note at the bottom.
+    /// The field under the title, the list below it down to the keyboard or
+    /// the pager, and the note at the bottom.
     fn place(&mut self, t: &Theme) {
-        let s = self.screen;
-        let c = s.split_top(t.top_bar).1.inset_xy(t.margin, 0);
-        self.field.place(Rect::new(c.x, c.y + t.mm(2.0), c.w, t.target));
-        let top = self.field_rect_bottom(t) + t.mm(2.0);
+        let c = self.area.inset_xy(t.sizes.margin_page, 0);
+        self.field.place(Rect { h: t.target, ..c });
+        let top = c.y + t.target + t.mm(2.0);
         let bottom = if self.keyboard.visible {
             self.keyboard.rect().y
         } else {
-            self.note = Rect::new(c.x, s.bottom() - t.margin - t.mm(13.0), c.w, t.mm(13.0));
+            self.note = Rect::new(c.x, c.bottom() - t.mm(15.0), c.w, t.mm(13.0));
             self.pager.place(Rect::new(c.x, self.note.y - t.mm(12.0), c.w, t.mm(11.0)), t);
             self.pager.rect().y
         };
-        self.list_rect = Rect::new(s.x, top, s.w, (bottom - top).max(0));
-        self.list.place(self.list_rect, t.row2, t.margin);
+        self.list_rect = Rect { y: top, h: (bottom - top).max(0), ..self.area };
+        self.list.place(self.list_rect, t.row2, t.sizes.margin_page);
         self.pager.set(self.list.page, self.list.paging().pages());
         self.list.page = self.pager.page;
-    }
-
-    fn field_rect_bottom(&self, t: &Theme) -> i32 {
-        self.screen.y + t.top_bar + t.mm(2.0) + t.target
     }
 
     /// The list for what's typed now.
@@ -488,23 +495,43 @@ impl GetDictionaries {
     }
 }
 
-impl Screen for GetDictionaries {
-    fn name(&self) -> &'static str {
-        "Get dictionaries"
+impl Page for GetMorePage {
+    fn id(&self) -> PageId {
+        PageId::GetMore
     }
 
-    fn draw(&mut self, cx: &mut DrawCx) {
+    fn sections(&self) -> Vec<Section> {
+        Vec::new()
+    }
+
+    fn on_row(&mut self, _id: RowId, _event: RowEvent, _cx: &mut EventCx) -> Action {
+        Action::None
+    }
+
+    fn fill(&self) -> Option<Fill> {
+        Some(Fill::BelowTitle)
+    }
+
+    fn place_fill(&mut self, _screen: Rect, area: Rect, t: &Theme) {
+        self.area = area;
+        self.place(t);
+    }
+
+    fn covers_bar(&self) -> bool {
+        self.keyboard.visible
+    }
+
+    fn draw_fill(&mut self, cx: &mut DrawCx) {
         let t = cx.theme;
-        self.top.draw(cx);
         self.field.draw(cx);
         self.list.draw(cx);
         let page = self.list.paging().range(self.list.page);
         for (k, i) in page.enumerate() {
             if let Item::Heading(heading) = self.items[i] {
                 let r = Rect::new(
-                    self.list_rect.x + t.margin,
+                    self.list_rect.x + t.sizes.margin_page,
                     self.list_rect.y + k as i32 * t.row2,
-                    self.list_rect.w - 2 * t.margin,
+                    self.list_rect.w - 2 * t.sizes.margin_page,
                     t.row2,
                 );
                 // Nearer the line below it, which starts its section.
@@ -513,12 +540,8 @@ impl Screen for GetDictionaries {
             }
         }
         if self.items.is_empty() {
-            let l = Rect::new(
-                self.screen.x + t.margin,
-                self.field_rect_bottom(t) + t.mm(4.0),
-                self.screen.w - 2 * t.margin,
-                t.row,
-            );
+            let l =
+                Rect { y: self.list_rect.y + t.mm(2.0), h: t.row, ..self.list_rect }.inset_xy(t.sizes.margin_page, 0);
             let text = if !self.query.trim().is_empty() && !self.packs.is_empty() {
                 cx.l10n.t("get-dicts-empty-search")
             } else if self.status.fetching || self.status.catalog.is_none() && self.status.catalog_error.is_none() {
@@ -536,23 +559,42 @@ impl Screen for GetDictionaries {
             }
             cx.paragraph(&self.note_text(cx.l10n), t.small.gray(INK2), self.note, HAlign::Left);
         }
+    }
+
+    fn has_overlay(&self) -> bool {
+        self.sheet.is_some()
+    }
+
+    fn draw_overlay(&mut self, cx: &mut DrawCx) {
         if let Some(sheet) = &self.sheet {
             sheet.draw(cx);
         }
     }
 
-    /// Swipes page under the keyboard too, so the buttons do.
-    fn on_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) -> Action {
-        if self.sheet.is_none()
-            && let Some(page) = self.pager.on_key(key)
-        {
-            self.list.page = page;
-            cx.redraw();
+    fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
+        let Some(open) = &mut self.sheet else { return Action::None };
+        let Some(choice) = open.on_gesture(g) else { return Action::None };
+        let id = open.pack.id.clone();
+        self.sheet = None;
+        match choice {
+            Choice::Close => {}
+            Choice::Install => self.downloads.install(&id, cx.battery, &self.env.waker),
+            Choice::Remove => self.downloads.remove(&id, &self.env.waker),
+            Choice::Stop => self.downloads.cancel(&id),
         }
+        self.reload(cx.theme);
         Action::None
     }
 
-    fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
+    /// Swipes page under the keyboard too, so the buttons do.
+    fn fill_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) {
+        if let Some(page) = self.pager.on_key(key) {
+            self.list.page = page;
+            cx.redraw();
+        }
+    }
+
+    fn fill_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
         let before = self.visual_state();
         let action = self.gesture(g, cx);
         if !matches!(g, Gesture::Move(_)) || !matches!(action, Action::None) || self.visual_state() != before {
@@ -600,47 +642,24 @@ impl Screen for GetDictionaries {
     }
 }
 
-impl GetDictionaries {
-    /// What shows pressed or open: the pack sheet, the keyboard and its
-    /// pressed key, the back arrow, the field, the pager and the list.
+impl GetMorePage {
+    /// What shows pressed: the keyboard and its pressed key, the field, the pager and the list.
     #[allow(clippy::type_complexity)]
     fn visual_state(
         &self,
-    ) -> (
-        Option<(bool, Vec<bool>)>,
-        (bool, Rect, KeyboardState),
-        bool,
-        bool,
-        (usize, usize, bool, bool),
-        (usize, Option<usize>, bool),
-    ) {
+    ) -> ((bool, Rect, KeyboardState), bool, (usize, usize, bool, bool), (usize, Option<usize>, bool)) {
         (
-            self.sheet.as_ref().map(|s| s.visual_state()),
             (self.keyboard.visible, self.keyboard.rect(), self.keyboard.visual_state()),
-            self.top.is_pressed(),
             self.field.focused,
             self.pager.visual_state(),
             self.list.visual_state(),
         )
     }
 
-    fn gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
+    fn gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
         let t = cx.theme;
-        if let Some(open) = &mut self.sheet {
-            let Some(choice) = open.on_gesture(&g) else { return Action::None };
-            let id = open.pack.id.clone();
-            self.sheet = None;
-            match choice {
-                Choice::Close => {}
-                Choice::Install => self.downloads.install(&id, cx.battery, &self.waker),
-                Choice::Remove => self.downloads.remove(&id, &self.waker),
-                Choice::Stop => self.downloads.cancel(&id),
-            }
-            self.reload(t);
-            return Action::None;
-        }
         if self.keyboard.visible
-            && let Some(input) = self.keyboard.on_gesture_inside(&g, t)
+            && let Some(input) = self.keyboard.on_gesture_inside(g, t)
         {
             if let Some(input) = input {
                 self.edit(&input, cx);
@@ -648,24 +667,21 @@ impl GetDictionaries {
             self.place(t);
             return Action::None;
         }
-        if self.top.on_gesture(&g) {
-            return Action::Pop;
-        }
-        if self.field.on_gesture(&g) {
+        if self.field.on_gesture(g) {
             self.keyboard.catch_up(t);
             (self.keyboard.visible, self.field.focused) = (true, true);
             self.place(t);
             return Action::None;
         }
         let paged = match g {
-            Gesture::Swipe { dir, .. } => self.pager.on_swipe(dir).is_some(),
-            _ => !self.keyboard.visible && matches!(self.pager.on_gesture(&g), Some(PagerEvent::Changed(_))),
+            Gesture::Swipe { dir, .. } => self.pager.on_swipe(*dir).is_some(),
+            _ => !self.keyboard.visible && matches!(self.pager.on_gesture(g), Some(PagerEvent::Changed(_))),
         };
         if paged {
             self.list.page = self.pager.page;
             return Action::None;
         }
-        if let Some(ListEvent::Tapped(i)) = self.list.on_gesture(&g)
+        if let Some(ListEvent::Tapped(i)) = self.list.on_gesture(g)
             && let Some(Item::Pack(p)) = self.items.get(i)
         {
             (self.keyboard.visible, self.field.focused) = (false, false);
@@ -801,11 +817,6 @@ impl PackSheet {
         }
     }
 
-    /// What shows pressed: the close button and the choice buttons.
-    fn visual_state(&self) -> (bool, Vec<bool>) {
-        (self.sheet.is_pressed(), self.buttons.iter().map(|(b, _)| b.is_pressed()).collect())
-    }
-
     fn on_gesture(&mut self, g: &Gesture) -> Option<Choice> {
         if self.sheet.on_gesture(g) {
             return Some(Choice::Close);
@@ -817,7 +828,7 @@ impl PackSheet {
 /// A large pack's install sheet with a failure, and an installed pack's,
 /// for `screens/fit_tests.rs`.
 #[cfg(test)]
-pub(super) fn fit_samples(
+pub(in crate::screens) fn fit_samples(
     t: &Theme,
     screen: Rect,
     text: &mut crate::gfx::TextRenderer,
