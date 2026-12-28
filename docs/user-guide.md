@@ -118,8 +118,8 @@ Four buttons at the bottom of the screen take you to **Home**, **Library**,
 **Search** and **Stats**. The button of the page you're on is white. Verso
 opens on **Home**:
 
-- **Status bar:** the time, and the battery. Tap the battery to open the Top
-  Drawer.
+- **Status bar:** the time, and the battery. Tap the battery to open quick
+  settings.
 - **Current book:** the book in progress (or being re-read) that you opened
   last is shown large. Beside its cover are the title and author, the start of
   its synopsis when there is room for it, the chapter you're in, and how much
@@ -138,7 +138,7 @@ opens on **Home**:
   large. If you haven't opened any book yet, Home shows the newest one large,
   with **Start reading** and when it was added, and more new books under it.
 - **No books yet:** Home offers **Send books over Wi-Fi** and **Choose
-  folders**, and your catalogues if you have added any. While Verso is still
+  folders**, and your catalogs if you have added any. While Verso is still
   looking through your folders, Home says so.
 - **News from Verso:** when Verso has something to tell you, it shows a row in
   place of the last book. Tap the row for more. If there is more than one piece
@@ -188,7 +188,7 @@ Library's list, Search, the settings, and a book's contents, notes and search
 results. Read the first column down, then the second. On a 6" screen lists keep
 one column.
 
-To leave Verso, tap the **Exit** tile in the [Top Drawer](#top-drawer). If it
+To leave Verso, tap the **Exit** tile in [quick settings](#quick-settings). If it
 isn't there, add it in **Settings → General → Quick settings**.
 
 ### Reading stats
@@ -442,7 +442,7 @@ remembers what you choose under Sort and Show.
 - **New folder** makes a folder inside the one you're in. From a view without
   folders, it goes into your first library folder.
 - **Rescan** picks up books you've added, moved or changed.
-- **Catalogs** opens your catalogues, if you have added any.
+- **Catalogs** opens your catalogs, if you have added any.
 
 Groups work like folders, and Verso remembers which view you chose and your
 place in it.
@@ -597,7 +597,7 @@ still deletes the others, and then tells you what is left.
 
 ### Catalogs
 
-You can browse an OPDS 1 or OPDS 2 catalogue over Wi-Fi and download books
+You can browse an OPDS 1 or OPDS 2 catalog over Wi-Fi and download books
 straight to your library. For example, you can use Calibre's content server
 on a computer connected to the same network.
 
@@ -608,22 +608,22 @@ computer's address and the server's port followed by `/opds`, for example
 Keep Calibre's server running while you browse and download. For a
 server that isn't in the list, choose **Other** and enter its full OPDS address.
 
-Give the catalogue a **Name**, and if the server requires a login, tap **Name and
+Give the catalog a **Name**, and if the server requires a login, tap **Name and
 password**. It asks for the user name first and then for the password. Each one
 saves when you finish typing it. **Test the connection** checks the address and
 the login without downloading anything, and shows **Works** or what went wrong.
-**Remove** asks first. To change a catalogue later, tap it in the list. You can
+**Remove** asks first. To change a catalog later, tap it in the list. You can
 also paste these
 details into **Catalogs** on the **Settings** tab of the Wi-Fi transfer
 web app. Leave the password blank there to keep the saved password.
 
-Verso stores catalogue passwords in plain text on the Kindle. Use HTTPS
-when the server offers it. A catalogue with a login and without HTTPS says that
+Verso stores catalog passwords in plain text on the Kindle. Use HTTPS
+when the server offers it. A catalog with a login and without HTTPS says that
 others on the network can read your password. Only enter credentials over HTTP or in the
 Wi-Fi transfer web app on a network you trust.
 
 Open Library's [browse panel](#browse-panel) and tap **Catalogs**. If you have
-one catalogue, it opens. If you have several, choose one from the list.
+one catalog, it opens. If you have several, choose one from the list.
 **Add a catalog** under that list opens the page in Settings.
 
 A row with an arrow opens another list, and the other rows are books. Turn the
@@ -633,25 +633,25 @@ of a book's row you see whether it is in your library, waiting, downloading or
 failed.
 
 **Back**, above the bottom bar, goes one step up. From the first list it
-returns to Library. Tap **Library** in the bottom bar to leave the catalogue
-from anywhere. Automatic Wi-Fi keeps the connection on while the catalogue is
+returns to Library. Tap **Library** in the bottom bar to leave the catalog
+from anywhere. Automatic Wi-Fi keeps the connection on while the catalog is
 open.
 
 To search, tap **Search** beside **Back**, type what you're looking for and tap
-**Search** on the keyboard. Verso asks the server only then. If a catalogue
+**Search** on the keyboard. Verso asks the server only then. If a catalog
 can't be searched, the button isn't there.
 
-If the catalogue doesn't answer, the page says what happened and what to check.
+If the catalog doesn't answer, the page says what happened and what to check.
 Tap **Try again** when you have checked it.
 
-Tap a book to see its cover, what the catalogue says about it, and the files it
+Tap a book to see its cover, what the catalog says about it, and the files it
 has. **Download** gets the best file for reading, which is EPUB if there is one.
 **Other files** lists the rest with their sizes. Tap one to download it. **The
 first chapters** is only a sample. It goes into your library like a book. Verso
 can download freely available files. It cannot buy or borrow books for you.
 
 Downloads run one at a time, and the others wait. **Stop** ends a download. You
-can look around the catalogue or read while a book downloads. A stopped or
+can look around the catalog or read while a book downloads. A stopped or
 failed download starts from the beginning when you try again. A text or
 Markdown download that turns out to be a web page, such as the server's login
 page, is refused. Once the book is in your library, its page has **Open**.
@@ -659,7 +659,7 @@ page, is refused. Once the book is in your library, its page has **Open**.
 By default, Verso saves downloads in the library folder with the most
 books. To change that, tap **Save books to** in **Settings → Library →
 Catalogs**. If the chosen folder becomes unavailable, Verso uses the default.
-Removing a catalogue leaves its downloaded books in your library.
+Removing a catalog leaves its downloaded books in your library.
 
 ---
 
@@ -683,7 +683,7 @@ notice instead of opening. Most books bought from Amazon are protected. The
 Library doesn't list a protected AZW3 at all.
 
 - **PDFs** support **Contents**, **Search** and page **Bookmarks**. Search is in
-  the Reader Menu, and not in the bar below Contents and Notes. You can't
+  the book menu, and not in the bar below Contents and Notes. You can't
   select text or look words up in a PDF yet. A PDF or comic that is
   password-protected or can't be read shows a notice instead of opening.
 - **Comics:** a comic is a `.cbz` (ZIP) or `.cbt` (TAR) file of page images.
@@ -764,7 +764,7 @@ Library doesn't list a protected AZW3 at all.
 
 ### Turning pages and menus
 
-- **Tap areas:** a tap in the centre of the page opens the **Reader Menu**, and
+- **Tap areas:** a tap in the centre of the page opens the **book menu**, and
   the rest of the screen turns pages. In **Settings → Reading → By tap**, choose
   how:
   - **Side** (default): a strip along one side, 30% of the screen wide, goes
@@ -777,15 +777,15 @@ Library doesn't list a protected AZW3 at all.
   so you can reach them with your thumb. **Close** in Settings is there too, and
   the tap areas follow.
 - **Turning pages by tap** (**On** in **Settings → Reading → By tap**, or the
-  **Tap turns** tile in the [Top Drawer](#top-drawer), on by default): turn it
+  **Tap turns** tile in [quick settings](#quick-settings), on by default): turn it
   off if you turn pages by swiping and taps turn them by accident. Tapping the
   sides of a page then does nothing. Swipes, page-turn buttons and remotes still
-  turn pages. A tap in the middle still opens the **Reader Menu**, and links,
+  turn pages. A tap in the middle still opens the **book menu**, and links,
   highlights and the bookmark corner still work. Verso keeps your tap areas,
   shown in gray, for when you turn it on again.
 - **Swipes:** swipe left for the next page and right for the previous one.
-  Swipe up anywhere on the page for the **Reader Menu**, and down for the
-  **Top Drawer**.
+  Swipe up anywhere on the page for the **book menu**, and down for
+  **quick settings**.
 - **Light from the edge of the page:** hold a finger on the left or right edge
   of the page for about a third of a second. A small pop-up with the light's
   level appears beside your finger. Without lifting it, slide up for more light
@@ -803,7 +803,7 @@ Library doesn't list a protected AZW3 at all.
 - **Right-to-left books:** books in Arabic, Hebrew, Persian, Urdu and other
   right-to-left languages turn pages the other way. The tap areas swap sides,
   so where a tap went back, it goes forward. Swiping right goes to the next
-  page. The progress bar on the page and in the **Reader Menu** fills from the
+  page. The progress bar on the page and in the **book menu** fills from the
   right. Verso uses the direction the book declares, and otherwise the book's
   language. To keep left-to-right page turns for every book, turn off **Settings
   → Reading → Right-to-left books turn the other way**. Page-turn buttons and
@@ -903,21 +903,21 @@ Library doesn't list a protected AZW3 at all.
   way out, and a tap beside the question leaves things as they are.
   **Settings → General → Your hand** sets which hand you hold the device with.
 
-### Top Drawer
+### Quick settings
 
-The **Top Drawer** is a panel at the side of the screen with quick tiles and
-the light. To open it, swipe down anywhere on Home, in Library, in Stats, on a
+**Quick settings** is a panel at the side of the screen with tiles and the
+light. To open it, swipe down anywhere on Home, in Library, in Stats, on a
 page of a book or in its Contents and Notes. You can also tap the battery on
-Home, in Library or in the Reader Menu.
+Home, in Library or in the book menu.
 
 It opens on the right. If **Settings → General → Your hand** is **Left**, it
 opens on the left. To open it on the other side, swipe down near that edge of
 the screen. To close it, tap beside it or swipe up.
 
 While you select text, look at a zoomed picture or drag something, a swipe down
-does what it always does there, and the Top Drawer stays closed.
+does what it always does there, and quick settings stays closed.
 
-- Up to 12 quick tiles, the same on every screen. Up to 8 stand in two columns,
+- Up to 12 tiles, the same on every screen. Up to 8 stand in two columns,
   and more than 8 in three. When the Kindle is turned to landscape, they are
   always in three columns. A black tile is on and a white one is off. A tile
   with a dashed outline is still switching. A tile with a gray name can't be
@@ -954,7 +954,7 @@ does what it always does there, and the Top Drawer stays closed.
     off.
   - **Deep black**, on devices with a black and white screen. It switches
     **Settings → Screen → Deeper blacks in pictures** on or off,
-    and the pictures below the Top Drawer change at once.
+    and the pictures below quick settings change at once.
   - **Sync**, while sync with a server is on. It works like **Sync now** in
     **Settings → Sync → A server**, and a message shows the result.
   - **About**, which opens [About this Kindle](#about-this-kindle) over the
@@ -993,7 +993,7 @@ finger anywhere, and nothing in Settings changes. The other tiles do nothing whe
 held.
 
 Choose and order the tiles in **Settings → General → Quick settings**. The page
-shows the tiles where they are in the drawer. The tiles that aren't in it are at
+shows the tiles where they are in the panel. The tiles that aren't in it are at
 the bottom, under **Not in the panel**.
 
 To move a tile, hold it until it turns black, and then drag it. A black line
@@ -1006,7 +1006,7 @@ the tile it should go before, or an empty place in the panel to put it last. To
 take it out, tap the tiles at the bottom. Tap the black tile again to leave it
 where it is.
 
-The drawer has room for 12 tiles. When it is full, the tiles at the bottom are
+The panel has room for 12 tiles. When it is full, the tiles at the bottom are
 gray until you take one out. **Settings** can move, but it can't be taken out.
 Every change is saved at once.
 
@@ -1015,10 +1015,10 @@ panel**. The **Exit** tile is the one exception. If you didn't have it and had
 fewer than 12 tiles, it was added once, before **Settings**. If you take it out,
 it stays out.
 
-**Screenshot** isn't in the drawer on a new install: add it as described above.
-Tapping it closes the Top Drawer and shows "Screenshot in 5 seconds". Tap that
+**Screenshot** isn't in the panel on a new install: add it as described above.
+Tapping it closes quick settings and shows "Screenshot in 5 seconds". Tap that
 message to cancel. The five seconds give you time to open what you want in the
-picture, such as a lookup, a menu or the Top Drawer itself. The picture shows the
+picture, such as a lookup, a menu or quick settings itself. The picture shows the
 screen as it is when the time is up, without the countdown or other messages.
 Verso saves it as a PNG named by the date and time, such as `2026-12-08 14-03-21.png`, in the
 `verso/data/screenshots` folder. You can copy it over USB, or from the
@@ -1079,9 +1079,9 @@ When you leave Verso, even through a crash, Wi-Fi goes back to how it was
 before, unless that would cut off a running SSH server. Bluetooth stays on, but
 a remote may disconnect for a moment when Wi-Fi turns off.
 
-### Reader Menu, Contents, Search and Footnotes
+### Book menu, Contents, Search and Footnotes
 
-- **Reader Menu:** tap the middle of the page or swipe up anywhere on it. The
+- **Book menu:** tap the middle of the page or swipe up anywhere on it. The
   menu is a panel at the side of the page, above a bar with your place in the
   book. Tap the page beside it to close it.
   - **Side:** the panel opens on the right. If **Settings → General → Your
@@ -1102,7 +1102,7 @@ a remote may disconnect for a moment when Wi-Fi turns off.
     you to where you were. The bar is divided into chapters, or into parts
     when the book has too many chapters to show. A book without chapters has a
     plain bar, and no `‹` and `›`.
-  - Tap the battery in the top corner for the **Top Drawer**.
+  - Tap the battery in the top corner for **quick settings**.
 - **Contents:** the table of contents fills the screen. It opens at the chapter
   you're reading. That chapter is bold, has a black mark at the edge of the
   screen or of its column, and shows how many pages of it are left. If the chapter is inside a
@@ -1232,14 +1232,14 @@ Typography and layout settings are **global**: they apply to every book, so
 books reopen instantly.
 
 While you read, **Text**, **Layout** and, for PDFs and comics, **View** open as
-panels at the side of the page. They open from the Reader Menu, on the side the
+panels at the side of the page. They open from the book menu, on the side the
 menu is on.
 
 - Every tap in a panel changes the page beside it at once, and the panel stays
   open.
 - Hold `−` or `+` beside a number to keep changing it. A gray `−` or `+` means
   the number is at its limit.
-- **Back**, the arrow in the panel's lowest row, returns to the Reader Menu. It
+- **Back**, the arrow in the panel's lowest row, returns to the book menu. It
   is at the edge of the screen: on the right when the panel is on the right, and
   on the left when it is on the left.
 - To close a panel, tap the page beside it.
@@ -1309,7 +1309,7 @@ the panel goes back too.
     In Settings these three are called **Book margins**, **Book line spacing**
     and **Book styles**, and they work the other way round. There, on means
     that the book's own is used.
-- **View**, for PDFs and comics, is in the place of **Text** in the Reader Menu.
+- **View**, for PDFs and comics, is in the place of **Text** in the book menu.
   Verso remembers it for each book.
   - **Show:** *Page* fits the whole page on the screen. *Width* fills the
     screen's width and steps down the page in screen-high parts that overlap a
@@ -1349,7 +1349,7 @@ the panel goes back too.
     columns still go right to left.
   - **Crop margins** trims blank margins automatically.
   - **Contrast**, from `-3` to `+5`.
-- **Layout:** open it from the Reader Menu, or hold the bottom bar while
+- **Layout:** open it from the book menu, or hold the bottom bar while
   reading. When the bottom bar is off, holding the progress line at the bottom
   works too. If you opened it with a hold, **Back** closes the panel. In a PDF
   or a comic, the panel leaves out what doesn't apply to them.
@@ -1363,7 +1363,7 @@ the panel goes back too.
     The chapter title is the title of the deepest Contents entry you're in.
     When that title is only a number, such as *Chapter 8*, the title of the
     part around it comes first, as in *The Silent Witness · Chapter 8*. The
-    reader menu, search results and new highlights name chapters the same way.
+    book menu, search results and new highlights name chapters the same way.
     *Book page* shows the publisher's page numbers, which don't change with
     your font settings. Only some EPUBs have them. In a book without them,
     *Book page* shows generated pages instead: one generated page per **Characters
@@ -1403,7 +1403,7 @@ the panel goes back too.
     numbers** and reading stats count both pages. PDFs and comics aren't
     affected: they keep their own **View**.
 - **Page numbers** (**Settings → Reading → Page numbers**) chooses whether
-  Contents, the Reader Menu, the Notes page, Search results and the way back
+  Contents, the book menu, the Notes page, Search results and the way back
   show *Screen pages* (default) or *Book pages*. *Book pages* uses the
   publisher's page numbers when the book has them. A book without them gets
   generated pages instead: one generated page per **Characters on a page**
@@ -1525,9 +1525,9 @@ the panel goes back too.
   marks**. On a Kindle without a colour screen, only the style is there. New
   highlights start as yellow shaded highlights until you pick something else.
 - **Bookmarks:** tap the top-right corner of the page, or **Bookmark** in the
-  Reader Menu, to add or remove a bookmark. If the bookmark has a note, Verso
+  book menu, to add or remove a bookmark. If the bookmark has a note, Verso
   asks before it removes both.
-- **Notes page** (Reader Menu → **Notes**): your highlights and bookmarks in
+- **Notes page** (book menu → **Notes**): your highlights and bookmarks in
   reading order, under the names of their chapters. It opens near the page
   you're reading. A highlight looks as it does in the book, with your note
   below it. A bookmark shows the first words of its page. The page number at the
@@ -1715,8 +1715,8 @@ them turns Wi-Fi on (“Connecting to Wi-Fi…”). With it off and Wi-Fi off, t
 
 ## 7. Wi-Fi transfer web app
 
-Open **Settings → Library → Wi-Fi transfer**, or tap **Transfer** in the Top
-Drawer, which opens the same page. Transfer starts when the page opens and stops
+Open **Settings → Library → Wi-Fi transfer**, or tap **Transfer** in quick
+settings, which opens the same page. Transfer starts when the page opens and stops
 when you leave it.
 
 On a phone or computer on the same Wi-Fi network, scan the **QR code** on the
@@ -1806,7 +1806,7 @@ must be on the same Wi-Fi network.
    connection**. The first time, calibre asks you to confirm its settings;
    the defaults work.
 2. On the Kindle, open **Settings → Library → calibre** and tap **Connect to
-   calibre**. You can also add a **Calibre** tile to the Top Drawer, which opens
+   calibre**. You can also add a **Calibre** tile to quick settings, which opens
    the page and connects at once.
 3. Verso finds calibre on its own and shows **Connected to** with the name of
    your calibre library. Calibre shows the Kindle as a connected device.
@@ -1823,7 +1823,7 @@ While connected, calibre can also:
 
 - list the books it sent, and mark them as on the device in its library;
 - send a book again after you change its details, which replaces the file and
-  keeps your reading position;
+  keeps your place;
 - delete books from the Kindle, from calibre's **Device** view.
 
 Books calibre sent to the Kindle earlier over USB or an MTP app are
@@ -1857,7 +1857,7 @@ KOReader imports only go one way, from KOReader to Verso. Verso never changes
 KOReader's files.
 
 - **When you open a book** (on by default; **Settings → Sync → KOReader**): if
-  KOReader has saved a newer reading position on a different page, Verso offers
+  KOReader has saved a newer place on a different page, Verso offers
   **Go there** or **Stay here**.
 - **Whole library** (**Settings → Sync → From KOReader**): Verso reads each
   book's `.sdr` folder and `/mnt/us/koreader/history.lua`. You can stop it while
@@ -1865,10 +1865,10 @@ KOReader's files.
   many are finished or given up, and how many new highlights, notes and
   bookmarks there are. **Bring over** copies all of it to Verso, and **Not now**
   changes nothing. Once Verso has started copying, you can't stop it. It never
-  overwrites a newer position in Verso, and never re-marks a book you unmarked
+  overwrites a newer place in Verso, and never re-marks a book you unmarked
   yourself. Highlights are placed in each book the next time you open it, and
   any bookmark past the end of the book is skipped.
-- **One book:** open it and choose **Reader Menu → Notes**, tap the title
+- **One book:** open it and choose **book menu → Notes**, tap the title
   and then **Import** to preview and import its highlights and bookmarks.
 
 Importing is safe to run more than once: it won't duplicate anything already
@@ -1906,11 +1906,11 @@ MOBI files, or for picture books in KFX. If Amazon's reader has a newer place
 that you haven't answered for yet, Verso leaves it alone and asks again the next
 time you open the book.
 
-## 9. Syncing your reading position
+## 9. Syncing your place
 
 Progress sync keeps your place in a book the same on every device that reads
 against the same server: Verso on this Kindle, KOReader on another reader,
-BookOrbit's web reader in a browser, or the Readest apps. Reading positions are
+BookOrbit's web reader in a browser, or the Readest apps. Your places are
 synced. With *CrossPoint*, *Readest* or *Another*, Verso can also send your
 highlights (see **What to send** below). Books, bookmarks and reading statistics never leave the
 Kindle.
@@ -1924,15 +1924,15 @@ has everything about it: the address and login, a test, and how it syncs.
 and keeps your choices for when you turn sync on again.
 
 **Sync now**, at the bottom of the page, sends your place in the open book, sends
-any other positions that haven't been sent yet, and checks the open book. The
+any other places that haven't been sent yet, and checks the open book. The
 words beside it say when that last worked, or what went wrong. If the server's
 record for one book can't be read, that book is skipped and tried again next
 time, and the others are still sent. The same happens when the server answers
 409 for a book, as Komga does when its library holds two copies of it, and when
-the server accepts a book's first position but then has no record of it. This
+the server accepts a book's first place but then has no record of it. This
 usually means the address or name isn't the account you look at elsewhere. If
 the server keeps none of the books Verso sends, automatic sync waits longer
-between tries, and the words read *"The server didn't keep the position"*.
+between tries, and the words read *"The server didn’t keep your place"*.
 
 The first rows of the page set up the server:
 
@@ -1984,7 +1984,7 @@ Under **Syncing**, **What to send** has two choices:
   Verso remembers your choice separately for each option.
   All addresses you enter under *Another* share one choice.
   When this is on, Verso sends the book's title, author, language and file name
-  with each position.
+  with each place.
   When it is off or unavailable, Verso sends only the code that matches the
   book, your place in it, how far through it you are, and the device's name
   and random code.
@@ -2028,15 +2028,15 @@ which never shows them again.
 While you read and when the Kindle goes to sleep, Verso can only send if Wi-Fi is
 already connected. Otherwise, it saves your place and tries again when Wi-Fi
 connects or the Kindle wakes. If you're switching devices, use **Sync now** before
-putting the Kindle to sleep. It is also a tile in the Top Drawer.
+putting the Kindle to sleep. It is also a tile in quick settings.
 
 **Find books by** sets how the server tells which book is which: *Their contents*
 (the default) or *Their file name*. Pick the same as on your other devices. In
 KOReader this is the **Document matching method**, and its *Binary* setting is
 *Their contents*. With *Their file name*, renaming a book's file makes it a
-different book on the server: its position goes out under the new name.
+different book on the server: its place goes out under the new name.
 
-When another device has a newer position, Verso says so, for
+When another device has a newer place, Verso says so, for
 example *"Phone is ahead"*, with the page, the percentage and when it was saved.
 **Go there** takes you to that page and **Stay here** keeps you on this one.
 Turning the page is the same as **Stay here**. An answer that arrives after
@@ -2045,19 +2045,19 @@ bottom of the page instead, such as `Phone: page 214 ›`. Tap it to go there. I
 goes away on the next turn, or when you tap its `×`. Verso never jumps on its own: **Go there** is the only thing
 that moves you, and it leaves a way back.
 
-A newer position can be earlier in the book. If another device has a new
-position you haven't seen, Verso keeps it on the server. **Sync now** tells
-you when this happens in the open book. Verso remembers the position so it
+A newer place can be earlier in the book. If another device has a new
+place you haven't seen, Verso keeps it on the server. **Sync now** tells
+you when this happens in the open book. Verso remembers the place so it
 can offer it the next time you open the book, even with both checks off
 or without a network.
 
-The first **Sync now** for an account also sends the position of every book
+The first **Sync now** for an account also sends your place in every book
 you've opened before, the most recently opened first. Verso skips books
-with a newer position on another device and tells you about it when you
-next open them. Later taps send the open book's position and any other pending
-positions. After you switch to another server or account, the first
+with a newer place on another device and tells you about it when you
+next open them. Later taps send your place in the open book and any other pending
+places. After you switch to another server or account, the first
 **Sync now** sends all your books again. If another device read further in a
-book on the new account, Verso offers that position instead of sending over
+book on the new account, Verso offers that place instead of sending over
 it.
 
 ### Syncing with Komga
@@ -2067,7 +2067,7 @@ Things to know:
 - Komga remembers only the chapter in an EPUB, not the page. **Go there** takes
   you to the start of the chapter the other device was in. PDFs and comics sync
   to the page.
-- Komga doesn't say when a position was saved, so Verso shows no time for it.
+- Komga doesn't say when a place was saved, so Verso shows no time for it.
 
 ### Syncing with Readest
 
@@ -2098,7 +2098,7 @@ Things to know:
 - Readest saves the start of its own page, which often holds more text than the
   Kindle's. Verso therefore doesn't offer a place in Readest that is only up to
   three pages behind yours. A place just behind the one Verso sent last counts
-  as yours too, so it doesn't stop Verso from sending your position.
+  as yours too, so it doesn't stop Verso from sending your place.
 - With **Highlights and notes** on, your highlights appear in Readest in yellow.
   Verso doesn't send their notes and colours, because Readest doesn't keep them.
   Removing a highlight in Verso removes it in Readest too, but a change to one
@@ -2109,10 +2109,10 @@ Things to know:
 ### Sending highlights
 
 With **Highlights and notes** on, a new, edited or removed highlight goes out at the
-same moments as a position: when you close the book, when the Kindle sleeps,
+same moments as your place: when you close the book, when the Kindle sleeps,
 when it wakes, and while you read. Verso sends a book's highlights only after
-that book's position is on the server, because the server needs to know the
-book first, and it sends them after the positions. Turning the switch on, or
+your place in that book is on the server, because the server needs to know the
+book first, and it sends them after the places. Turning the switch on, or
 the first **Sync now** after you switch accounts, also sends the highlights in
 every book you have highlighted, a few books at a time in the background
 (**Sync now** sends them all). Highlights you made while the switch was off go
@@ -2144,7 +2144,7 @@ skips a book BookOrbit doesn't have and goes on with the others. Only EPUB,
 PDF, CBZ and CBT books sync.
 
 An `http://` address (one without encryption) works, with a warning in **What to
-send**: your login and reading positions can be read on the network. Only
+send**: your login and places can be read on the network. Only
 progress sync accepts such an address; everything else in Verso that talks to
 a server stays encrypted.
 
@@ -2269,7 +2269,7 @@ prepared in the background may take longer to open the first time.
 
 ## 11. Settings, sleep screen and problem reports
 
-**Settings** (a tile in the Top Drawer) has five pages, with a tab for each at the
+**Settings** (a tile in quick settings) has five pages, with a tab for each at the
 bottom of the screen:
 
 - **Reading:** text, layout, page numbers, highlights, dictionaries and turning
@@ -2278,7 +2278,7 @@ bottom of the screen:
 - **Screen:** dark mode, clearing the page, rotation and the sleep screen.
 - **Sync:** keeping your place the same in other readers, and bringing it over
   from them once.
-- **General:** your hand, the tiles of the Top Drawer, Wi-Fi, languages, the
+- **General:** your hand, the tiles of quick settings, Wi-Fi, languages, the
   interface font, updates, help and **Advanced**. **Updates** has a dot when an
   update is available.
 
@@ -2406,7 +2406,7 @@ shows no firmware version there yet.
 The page shows no serial number, network details or account information, so
 it is safe to photograph for a [problem report](#problem-reports).
 
-The optional **About** tile in the [Top Drawer](#top-drawer) opens this page
+The optional **About** tile in [quick settings](#quick-settings) opens this page
 over the screen you are on, such as an open book.
 
 ### Sleep screen

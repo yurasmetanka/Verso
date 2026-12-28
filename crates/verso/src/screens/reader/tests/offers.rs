@@ -319,7 +319,7 @@ fn an_imported_position_not_in_the_book_says_so() {
     };
     assert_eq!(
         toast_for(&imported, true).as_deref(),
-        Some("Couldn't find your KOReader position. Opened at the start.")
+        Some("Couldn’t find your place from KOReader. Opened at the start.")
     );
     assert_eq!(toast_for(&imported, false), None, "found");
     let own = BookState { position: Position("/v".into()), ..imported.clone() };

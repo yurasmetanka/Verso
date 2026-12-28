@@ -222,7 +222,7 @@ impl Api {
             (Method::Delete, "/api/catalogs") => {
                 self.catalogs().map_or_else(not_found, |c| match request.param("id") {
                     Some(id) => c.delete(&id),
-                    None => err(400, "Which catalogue?"),
+                    None => err(400, "Which catalog?"),
                 })
             }
             _ => not_found(),

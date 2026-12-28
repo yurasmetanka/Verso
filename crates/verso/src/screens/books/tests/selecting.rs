@@ -371,7 +371,7 @@ fn finishing_several_counts_the_books_in_folders_and_ends_the_selection() -> any
                 "Not finished any more?",
                 "The 21 books will be marked as not finished.",
                 false,
-                "Marked 21 books unfinished",
+                "Marked 21 books as not finished",
             ),
         ] {
             books.start_selection(Target::Book("20".into()), cx);

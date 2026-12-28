@@ -496,7 +496,7 @@ mod tests {
         let l10n = L10n::default();
         assert_eq!(session.found(l10n), "2 found, 50%");
         let broken = Session { hits: vec![hit("", "Ada", "")], error: Some("broken".into()), ..Session::default() };
-        assert_eq!(broken.found(l10n), "Couldn't search this book", "not all of them");
+        assert_eq!(broken.found(l10n), "Couldn’t search this book", "not all of them");
         session.current = Some(1);
         session.start("other", 4, &worker);
         assert!(!session.receive(first, Ok(batch(3, SearchStatus::Finished))), "obsolete request");

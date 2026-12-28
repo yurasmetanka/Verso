@@ -201,7 +201,7 @@ mod tests {
         let import = page.page().import.as_ref().unwrap().button("Bring over").unwrap();
         assert_eq!(tap(&mut *page, &t, screen, import).1, None);
         let toast = settle(&mut *page, &t, screen);
-        assert_eq!(toast.as_deref(), Some("Imported KOReader progress for 1 book"));
+        assert_eq!(toast.as_deref(), Some("Brought over KOReader progress for 1 book"));
         assert!(page.page().import.is_none());
         assert_eq!((store.book("0").position.0.as_str(), store.book("1").position.0.as_str()), ("/k", ""));
         Ok(())

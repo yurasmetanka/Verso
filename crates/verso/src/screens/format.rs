@@ -581,7 +581,7 @@ pub fn online_error_plain(error: &OnlineError, l10n: L10n) -> Cow<'static, str> 
     use FetchError as F;
     let device = || [("device", FluentValue::from(crate::platform::device_name()))];
     match error {
-        OnlineError::WifiOff => l10n.fmt("online-err-wifi-off", &device()).into(),
+        OnlineError::WifiOff => l10n.fmt("online-err-wifi-off-turn-on", &device()).into(),
         OnlineError::Connecting => l10n.t("online-err-connecting"),
         OnlineError::NoConnection => l10n.t("online-err-no-connection"),
         OnlineError::Fetch(F::Tls(_)) => l10n.fmt("online-err-tls", &device()).into(),

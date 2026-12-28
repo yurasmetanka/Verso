@@ -240,7 +240,7 @@ fn an_entrys_page_is_named_as_the_book_is_numbered_and_an_unresolved_one_says_so
     assert_eq!(detail(&book), "15 November");
     // The unresolved bookmark is last, and the line above the bar counts it.
     assert_eq!(screen.view.entries().last(), Some(&3));
-    assert_eq!(screen.view.message.what, What::Text("1 note isn't found in the book".into()));
+    assert_eq!(screen.view.message.what, What::Text("1 note isn’t found in the book".into()));
     let mut lost = Page::pw5(&state);
     lost.open(3, &state);
     assert_eq!(detail(&lost), "Unresolved, 15 November");
