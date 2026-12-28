@@ -137,6 +137,14 @@ fn details_reset_asks_then_clears_the_books_stats_off_the_ui_thread() -> anyhow:
         with_cx(&t, screen, |cx| page.on_background(cx));
     }
     assert!(page.reset().is_none() && page.known().stats.is_empty());
+    // They can be reset in Settings over it, too.
+    let stats = crate::stats::BookStats { read_secs: 600, ..Default::default() };
+    store.save_book("1", &BookState { stats: Some(stats), ..Default::default() })?;
+    let mut page = books.details_page("1", &t).unwrap();
+    assert!(page.reset().is_some());
+    store.reset_stats(None)?;
+    with_cx(&t, screen, |cx| page.on_return(cx));
+    assert!(page.reset().is_none() && page.known().stats.is_empty());
     Ok(())
 }
 

@@ -76,6 +76,7 @@ pub(super) use dictionaries::set_display_name;
 pub(super) use layout::switch_row;
 use model::{Page, Row, RowId, Section};
 use notes::{NotesPage, Subject};
+pub use rows::TopRow;
 
 /// Every settings page and panel: the five tabs, the pages behind their rows,
 /// the panels, then the screens of their own.
@@ -840,6 +841,11 @@ pub enum SettingsScreen {
         tab: PageId,
         panel: Option<PageId>,
     },
+    /// Any of them with its list further on: from this row.
+    From {
+        at: Box<SettingsScreen>,
+        row: TopRow,
+    },
 }
 
 impl From<PageId> for SettingsScreen {
@@ -854,7 +860,7 @@ impl SettingsScreen {
     fn frame_page(&self, t: &Theme, screen: Rect, env: &Env, opened: bool) -> Option<Box<dyn Page>> {
         match self {
             Self::Page(id) => id.frame_page(t, screen, env, opened),
-            Self::Alone(at) => at.frame_page(t, screen, env, opened),
+            Self::Alone(at) | Self::From { at, .. } => at.frame_page(t, screen, env, opened),
             Self::WhatsNew(versions) => Some(Self::notes_page(Subject::WhatsNew(versions.clone()), env, t)),
             Self::AllChanges => Some(Self::notes_page(Subject::AllChanges, env, t)),
             Self::RollbackLog => Some(Self::notes_page(Subject::RollbackLog, env, t)),
@@ -876,7 +882,7 @@ impl SettingsScreen {
     fn row(&self) -> Option<frame::Reveal> {
         match self {
             Self::Page(id) => Some(frame::Reveal::Opens(*id)),
-            Self::Alone(at) => at.row(),
+            Self::Alone(at) | Self::From { at, .. } => at.row(),
             Self::Dictionary { dictionary, .. } => Some(frame::Reveal::Row(dictionaries::row_of(dictionary))),
             Self::DictionaryPack(pack) => Some(frame::Reveal::Row(get_more::row_of(pack))),
             _ => None,
@@ -891,7 +897,7 @@ impl SettingsScreen {
     pub fn log_name(&self) -> String {
         match self {
             Self::Page(id) => format!("{id:?}"),
-            Self::Alone(at) => at.log_name(),
+            Self::Alone(at) | Self::From { at, .. } => at.log_name(),
             Self::WhatsNew(_) => "WhatsNew".into(),
             Self::AllChanges => "AllChanges".into(),
             Self::RollbackLog => "RollbackLog".into(),
@@ -911,7 +917,7 @@ impl SettingsScreen {
     fn is_panel(&self) -> bool {
         match self {
             Self::Page(id) => id.shape() == Shape::Panel,
-            Self::Alone(at) => at.is_panel(),
+            Self::Alone(at) | Self::From { at, .. } => at.is_panel(),
             Self::Dictionary { .. } | Self::DictionaryPack(_) | Self::DictionaryFolder(_) | Self::CatalogKind(_) => {
                 true
             }
@@ -927,10 +933,7 @@ pub fn open_last(t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
 
 /// `at`, for a screen outside Settings: Back returns there.
 pub fn open_alone(at: &SettingsScreen, t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
-    match frame::SettingsFrame::new(t, screen, env.clone(), at) {
-        Some(frame) => Box::new(frame.alone()),
-        None => rebuild(std::slice::from_ref(at), t, screen, env).remove(0),
-    }
+    open(&SettingsScreen::Alone(Box::new(at.clone())), t, screen, env)
 }
 
 /// `at` during first-time setup: with Back and no other settings to go to.
@@ -951,30 +954,16 @@ pub fn dictionaries_of(set: Option<&str>) -> SettingsScreen {
 
 /// The settings screens as they were before the screen turned.
 pub fn rebuild(stack: &[SettingsScreen], t: &Theme, screen: Rect, env: &Env) -> Vec<Box<dyn Screen>> {
-    stack
-        .iter()
-        .map(|shown| match shown {
-            SettingsScreen::Page(id) => id.open(t, screen, env),
-            SettingsScreen::Alone(at) => open_alone(at, t, screen, env),
-            SettingsScreen::WhatsNew(_)
-            | SettingsScreen::AllChanges
-            | SettingsScreen::RollbackLog
-            | SettingsScreen::DictionarySet(_)
-            | SettingsScreen::SetLanguages(_)
-            | SettingsScreen::Dictionary { .. }
-            | SettingsScreen::DictionaryPack(_)
-            | SettingsScreen::DictionaryFolder(_)
-            | SettingsScreen::ConnectCalibre
-            | SettingsScreen::Catalog(_)
-            | SettingsScreen::CatalogKind(_) => {
-                let frame = frame::SettingsFrame::new(t, screen, env.clone(), shown);
-                Box::new(frame.expect("a page of the frame"))
-            }
-            SettingsScreen::Search { query, tab, panel } => {
-                Box::new(frame::SettingsFrame::searching(t, screen, env.clone(), *tab, query, *panel))
-            }
-        })
-        .collect()
+    stack.iter().map(|shown| open(shown, t, screen, env)).collect()
+}
+
+fn open(at: &SettingsScreen, t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
+    match (frame::SettingsFrame::new(t, screen, env.clone(), at), at) {
+        (Some(frame), _) => Box::new(frame),
+        (None, SettingsScreen::Alone(at)) => open(at, t, screen, env),
+        (None, SettingsScreen::Page(id)) => id.open(t, screen, env),
+        (None, at) => unreachable!("{} is a page of the frame", at.log_name()),
+    }
 }
 
 /// The simulator's `--screen settings` (the Reading tab), `settings/<page>`

@@ -4,7 +4,7 @@
 use crate::report::Building;
 use crate::screens::question::Question;
 use crate::screens::setup::SetupScreen;
-use crate::screens::{Action, EventCx};
+use crate::screens::{Action, EventCx, unheard};
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
 
@@ -26,6 +26,15 @@ impl HelpPage {
 
     fn start_report(&mut self) {
         self.report = Some(Building::start(self.env.store.root(), self.env.waker.clone()));
+    }
+}
+
+/// The app says that a report is there once the page can't.
+impl Drop for HelpPage {
+    fn drop(&mut self) {
+        if let Some(report) = self.report.take() {
+            unheard::leave_report(report);
+        }
     }
 }
 
@@ -104,7 +113,7 @@ impl Page for HelpPage {
         cx.redraw();
     }
 
-    /// A rebuilt page would never hear of the report.
+    /// A rebuilt page wouldn't hear of the report, and not show its name.
     fn can_auto_turn(&self) -> bool {
         self.report.is_none()
     }

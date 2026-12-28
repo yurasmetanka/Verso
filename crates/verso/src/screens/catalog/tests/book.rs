@@ -84,10 +84,12 @@ fn other_files_opens_a_panel_where_a_tap_downloads() {
     let panel = test.book().panel().expect("the panel");
     assert_eq!(panel.row_rects().len(), 3);
     assert!(!test.page.allows_top_drawer());
-    // Back, the button and a tap beside it close only the panel.
+    // Back, the button and a tap beside it, on the battery too, close only
+    // the panel.
     let beside = Rect::new(SCREEN.w / 4, SCREEN.h / 3, 2, 2);
-    for close in [test.page.frame.back_rect(), others, beside] {
-        test.tap(close);
+    let battery = test.page.frame.battery_rect();
+    for close in [test.page.frame.back_rect(), others, beside, battery] {
+        assert!(matches!(test.tap(close), Action::None), "{close:?}");
         assert!(test.page.book.is_some() && test.book().panel().is_none(), "{close:?}");
         test.tap(others);
     }

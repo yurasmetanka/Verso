@@ -34,6 +34,11 @@ impl StatusBar {
         self.battery_press.on_gesture(g, self.battery) == Some(PressEvent::Tap)
     }
 
+    #[cfg(test)]
+    pub(crate) fn battery_rect(&self) -> Rect {
+        self.battery
+    }
+
     pub fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
         cx.fill(self.rect, BAR);

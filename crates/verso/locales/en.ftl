@@ -1009,6 +1009,7 @@ general-ask-exit = Ask before exit
 hand-left = Left
 hand-right = Right
 hand-note = Panels open on this side, and the tap areas follow.
+hand-note-panels = Panels open on this side.
 advanced-kindle-store = Stop the Kindle Store
 advanced-kindle-store-line = Frees 10 MB of memory, from the next start of Verso
 advanced-developer = Developer

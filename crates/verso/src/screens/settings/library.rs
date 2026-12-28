@@ -151,6 +151,12 @@ impl HomePage {
         Self { env, goal, goal_open: false, confirm_reset: None, resetting: Resets::default() }
     }
 
+    /// "Reset reading stats?", while it asks.
+    #[cfg(test)]
+    pub(super) fn question(&self) -> Option<&Question<()>> {
+        self.confirm_reset.as_ref()
+    }
+
     fn save_goal(&mut self, pick: GoalPick, cx: &mut EventCx) {
         save_goal(&mut self.goal, pick, &self.env.store, cx);
         cx.redraw();

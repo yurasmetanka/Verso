@@ -781,8 +781,8 @@ Library doesn't list a protected AZW3 at all.
     the same for both hands.
 - **Your hand** (**Settings → General → Your hand**): choose the hand you hold
   the Kindle with, **Right** (default) or **Left**. Panels open on that side,
-  so you can reach them with your thumb. **Close** in Settings is there too, and
-  the tap areas follow.
+  so you can reach them with your thumb. **Close** in Settings is there too. With
+  **Side**, the tap areas follow.
 - **Turning pages by tap** (**On** in **Settings → Reading → By tap**, or the
   **Tap turns** tile in [quick settings](#quick-settings), on by default): turn it
   off if you turn pages by swiping and taps turn them by accident. Tapping the
@@ -977,7 +977,8 @@ does what it always does there, and quick settings stays closed.
 - **Auto**, the word under the sun, on Kindles with a light sensor (see below).
 
 Hold a tile for about half a second to open its settings instead of switching
-it. These tiles have settings to open:
+it. If Settings is already open, it goes to that page there. These tiles have
+settings to open:
 
 | Tile | What it opens |
 |---|---|
