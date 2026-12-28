@@ -242,8 +242,7 @@ impl Books {
     /// Search's own controls while the page takes touches: the field in the
     /// bottom bar, and the earlier searches.
     pub(super) fn search_controls(&mut self, g: &Gesture, cx: &mut EventCx) -> bool {
-        let choosing = self.selection.is_some();
-        let Some(search) = self.search.as_mut().filter(|_| !choosing) else { return false };
+        let Some(search) = &mut self.search else { return false };
         if !search.typing() {
             match search.field.on_gesture(g, cx.theme) {
                 Some(SearchFieldEvent::Clear) => {
