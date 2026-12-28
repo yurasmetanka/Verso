@@ -191,7 +191,13 @@ fn next_hit(session: &Session) -> usize {
 }
 
 impl Reader {
+    /// Opens Search from the page or the menu: Contents and Notes start afresh
+    /// from there.
     pub(super) fn open_search(&mut self, prefill: Option<&str>, cx: &mut EventCx) {
+        (self.kept_contents, self.kept_notes) = (None, None);
+        self.show_search(prefill, cx);
+    }
+    pub(super) fn show_search(&mut self, prefill: Option<&str>, cx: &mut EventCx) {
         let generation = self.cache.generation;
         let query = prefill.map(|q| q.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
         if !query.is_empty() {

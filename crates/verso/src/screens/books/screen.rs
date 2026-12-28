@@ -221,6 +221,9 @@ impl Screen for Books {
     fn shows_light(&self) -> bool {
         self.reader.as_ref().is_some_and(Screen::shows_light)
     }
+    fn sliding_light(&self) -> bool {
+        self.reader.as_ref().is_some_and(Screen::sliding_light)
+    }
     /// The pages in their normal states: no book, sheet, menu, keyboard,
     /// selection or move.
     fn allows_top_drawer(&self) -> bool {
@@ -550,10 +553,10 @@ impl Screen for Books {
     fn open_book(&mut self, book: &crate::library::Book, cx: &mut EventCx) -> bool {
         self.open_downloaded(book, cx)
     }
-    fn top_drawer_opened(&mut self) {
+    fn top_drawer_opened(&mut self, cx: &mut EventCx) {
         self.flush_navigation();
         if let Some(reader) = &mut self.reader {
-            reader.top_drawer_opened();
+            reader.top_drawer_opened(cx);
         }
     }
     /// Back from Settings or Wi-Fi transfer: take in the KOReader import's

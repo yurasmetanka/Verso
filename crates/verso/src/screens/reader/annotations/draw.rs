@@ -40,7 +40,8 @@ impl View {
     }
 
     /// Moves the list up for the entry whose note is written to stay above the
-    /// editor, by whole entries. One that is cut there isn't shown.
+    /// editor, by whole entries of its column. One of the other column that is
+    /// cut there or at the top isn't shown, nor is the page's bottom bar.
     fn lift_to_note(&self, cx: &mut DrawCx) {
         let Mode::Note(editor) = &self.mode else { return };
         let (NoteTarget::Existing(index), Some(top), None, false) =
@@ -49,16 +50,27 @@ impl View {
             return;
         };
         let (Some(entry), Some(laid)) = (self.row_rect(*index), &self.laid) else { return };
-        let page = self.shell.header.page;
-        let rows = || (0..self.rows.len()).filter_map(|row| laid.row_rect(page, row));
+        let places: Vec<(Rect, Rect)> = laid.places(self.shell.header.page).collect();
         let hidden = (entry.bottom() - top).max(0);
-        let column = rows().filter(|row| row.x == entry.x);
-        let starts = std::iter::once(0).chain(column.map(|row| row.y));
+        let column = places.iter().filter(|(_, row)| row.x == entry.x);
+        let starts = std::iter::once(0).chain(column.map(|(_, row)| row.y));
         let lift = starts.filter(|y| *y >= hidden).min().unwrap_or(entry.y).min(entry.y);
         let end = top + lift;
-        for cut in rows().filter(|row| *row != entry && row.y < end && end < row.bottom()) {
-            // Not the margins: the ring of the entry beside it reaches into them.
-            cx.fill(Rect { h: end - cut.y, ..cut }.inset_xy(cx.theme.sizes.margin_page, 0), PAPER);
+        let margin = cx.theme.sizes.margin_page;
+        // Not the margins: the ring of the entry beside it reaches into them.
+        let mut clear = |of: Rect, y: i32, to: i32| cx.fill(Rect { y, h: to - y, ..of }.inset_xy(margin, 0), PAPER);
+        for &(head, row) in places.iter().filter(|(_, row)| *row != entry) {
+            // A name doesn't stay without its row.
+            if head.y < end && end < row.bottom() {
+                clear(row, head.y, end);
+            }
+            for part in [head, row].into_iter().filter(|part| part.y < lift && lift < part.bottom()) {
+                clear(part, lift, part.bottom());
+            }
+        }
+        let foot = self.shell.list(cx.theme).bottom();
+        if foot < end {
+            cx.fill(Rect { y: foot, h: end - foot, ..self.screen }, PAPER);
         }
         cx.canvas.shift_up(lift, PAPER);
     }

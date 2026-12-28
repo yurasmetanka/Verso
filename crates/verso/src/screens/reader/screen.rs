@@ -71,6 +71,10 @@ impl Screen for Reader {
         matches!(self.overlay, Overlay::Menu(_)) || self.edge_light.shown()
     }
 
+    fn sliding_light(&self) -> bool {
+        self.edge_light.sliding()
+    }
+
     /// Plain reading (no selection, highlight extension or search bar) and
     /// the Reader Menu and its panels, which the drawer replaces, unless the
     /// finger has the reading bar's knob.
@@ -90,9 +94,9 @@ impl Screen for Reader {
         }
     }
 
-    fn top_drawer_opened(&mut self) {
+    fn top_drawer_opened(&mut self, cx: &mut EventCx) {
         self.reading_mark.drop_waiting();
-        self.edge_light.close();
+        self.close_light(cx);
         self.offer_answer(offer::Answer::Stay, None);
         // Settings opens from the drawer: a pending text or layout save would
         // otherwise be written over what it changes. A failure shows in the pill.
