@@ -21,7 +21,7 @@ use crate::platform::{
 use crate::reader::FAST_TURN_PAUSE;
 use crate::screens::prompts::{ExitChoice, ExitPrompt, UsbPrompt};
 use crate::screens::top_drawer::{DrawerWorker, TopDrawer};
-use crate::screens::{Action, EventCx, LightStep, RelayoutState, Screen, SleepArt};
+use crate::screens::{Action, EventCx, LightStep, RelayoutState, Screen, SleepArt, unheard};
 use crate::store::{AutoRotate, SleepBackground};
 use crate::ui::damage::{self, FrameDiff};
 use crate::ui::gesture::Gesture;
@@ -562,6 +562,10 @@ impl App {
         self.ground = None;
         self.toast_touch = false;
         self.touch_down = false;
+        // It can have ended before, and won't wake the app again.
+        if !self.asleep {
+            self.tell_unheard();
+        }
         self.refresh_all(RefreshMode::Full);
     }
 
@@ -1078,6 +1082,7 @@ impl App {
     pub fn busy(&self) -> bool {
         self.dark_pending.is_some()
             || self.report.is_some()
+            || unheard::any()
             || self.screenshot.is_some()
             || self.screenshot_due.is_some()
             || self.stack.last().is_some_and(|s| s.busy())
@@ -1104,6 +1109,7 @@ impl App {
         self.finish_report();
         self.finish_screenshot();
         self.finish_sync();
+        self.tell_unheard();
         self.with_screen(|screen, cx| {
             screen.on_background(cx);
             Action::None
@@ -1422,20 +1428,25 @@ impl App {
         self.needs_redraw = true;
     }
 
+    /// What pages that closed didn't hear the end of.
+    fn tell_unheard(&mut self) {
+        let dark = self.dark_mode();
+        self.with_event_cx(dark, |cx, stack| {
+            if unheard::tell(cx)
+                && let Some(top) = stack.last_mut()
+            {
+                top.stats_were_reset(cx);
+            }
+        });
+    }
+
     /// The drawer's problem report, once built: a toast names the file, in
     /// `verso/reports/` (the path doesn't fit a 6" toast).
     fn finish_report(&mut self) {
         let Some(result) = self.report.as_ref().and_then(crate::report::Building::finished) else { return };
         self.report = None;
-        let now = Instant::now();
-        self.toast = Some(match result {
-            Ok(filename) => Toast::new(self.l10n.fmt("report-saved", &[("name", filename.into())]), None, now),
-            Err(e) => {
-                log::error!("creating problem report: {e:#}");
-                Toast::error(self.l10n.t("report-failed"), now)
-            }
-        });
-        self.needs_redraw = true;
+        let dark = self.dark_mode();
+        self.with_event_cx(dark, |cx, _| unheard::tell_report(result, cx));
     }
 
     pub fn on_sleep(&mut self) {

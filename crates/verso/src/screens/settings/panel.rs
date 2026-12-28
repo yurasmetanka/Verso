@@ -185,6 +185,11 @@ impl PanelView {
         if let Gesture::Down(p) = g {
             self.outside = !self.contains(*p);
         }
+        // What follows a cancelled touch is another one's: of a tile held in
+        // quick settings, which can lead here.
+        if matches!(g, Gesture::Cancel(_)) {
+            self.outside = false;
+        }
         if self.outside {
             return if matches!(g, Gesture::Tap(_) | Gesture::End(_)) { PanelEvent::Close } else { PanelEvent::None };
         }

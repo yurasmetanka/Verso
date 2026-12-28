@@ -169,6 +169,11 @@ impl Frame {
     }
 
     #[cfg(test)]
+    pub(in crate::screens) fn battery_rect(&self) -> Rect {
+        self.status.battery_rect()
+    }
+
+    #[cfg(test)]
     pub(in crate::screens) fn back_rect(&self) -> Rect {
         self.back.rect()
     }

@@ -4,7 +4,7 @@ use super::*;
 use crate::annotations::{Color, Mark, Style};
 use crate::geom::Point;
 use crate::platform::Orientation;
-use crate::store::{AutoRotate, DarkPictures, GoalKind, PrelayoutMode, UiFont};
+use crate::store::{AutoRotate, DarkPictures, GoalKind, PrelayoutMode, TapZones, UiFont};
 
 fn is_saved(dir: &tempfile::TempDir, check: impl Fn(&Settings) -> bool) -> bool {
     check(&Store::at(dir.path().join("data")).settings())
@@ -302,6 +302,25 @@ fn home_sets_the_daily_goal() {
     assert_eq!(s.daily_reading_goal_mins, Settings::default().daily_reading_goal_mins);
     b.press("daily_goal");
     assert!(!b.ids().contains(&"goal"));
+}
+
+/// The tap areas follow the hand only where they are at the side, and where taps
+/// turn pages.
+#[test]
+fn the_hand_says_what_follows_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    for (on, zones, follow) in [
+        (true, TapZones::Halves, false),
+        (true, Hand::Right.side_zones(), true),
+        (false, Hand::Right.side_zones(), false),
+    ] {
+        store.update_settings(|s| (s.tap_turns, s.tap_zones) = (on, zones)).unwrap();
+        let b = Bench::new(&store, PageId::Hand);
+        let sections = b.frame.top_page().unwrap().sections();
+        let note = sections[0].rows[0].note.clone().expect("a note");
+        assert_eq!(note.contains("tap areas"), follow, "{zones:?}, {on}");
+    }
 }
 
 /// Reset asks before it resets, and Cancel leaves the panel open.

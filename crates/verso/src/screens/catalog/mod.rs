@@ -733,6 +733,8 @@ impl Catalog {
         }
         match self.frame.on_gesture(&g) {
             Some(FrameEvent::Back) => return self.back(t),
+            // Over a panel the bar is only a place beside it.
+            Some(FrameEvent::Leave(Action::OpenTopDrawer)) if !self.allows_top_drawer() => {}
             Some(FrameEvent::Leave(action)) => return action,
             None => {}
         }
@@ -949,6 +951,12 @@ impl Screen for Catalog {
         if self.hold.is_none() {
             self.hold = self.service.hold_wifi();
         }
+    }
+
+    /// Today's reading is in the bottom bar.
+    fn stats_were_reset(&mut self, cx: &mut EventCx) {
+        self.frame.reload();
+        cx.redraw();
     }
 
     /// Back from Settings, where the hand or the catalog's login may have

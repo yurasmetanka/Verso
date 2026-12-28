@@ -34,6 +34,7 @@ pub mod sleep_line;
 pub mod stats;
 pub mod text_choices;
 pub mod top_drawer;
+pub(crate) mod unheard;
 pub mod untested;
 pub mod update;
 
@@ -258,6 +259,18 @@ pub trait Screen {
     /// screen, so Books opens the book the normal way. False where this
     /// screen opens no books; the app then shows the book as gone.
     fn open_book(&mut self, _book: &crate::library::Book, _cx: &mut EventCx) -> bool {
+        false
+    }
+
+    /// The reading statistics were reset by a page that has closed: reads again
+    /// what it shows of them. The screens below do so when they are back on top
+    /// (`on_return`).
+    fn stats_were_reset(&mut self, _cx: &mut EventCx) {}
+
+    /// Settings, for a quick settings tile that opens them (`at`; None: just
+    /// Settings): goes there itself. False on every other screen, and where it
+    /// can't; the app then opens them on top.
+    fn go_to_settings(&mut self, _at: Option<&settings::SettingsScreen>, _cx: &mut EventCx) -> bool {
         false
     }
 
