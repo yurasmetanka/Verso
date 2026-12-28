@@ -142,18 +142,25 @@ pub struct StatsScreen {
     counted: Shown,
 }
 
-/// The page that shows: the tab, its period or its books and their page, and
-/// the open panel's page.
+/// A tab, and its period or its books and their page.
+type ShownPage = (Tab, Option<Period>, Option<(Filter, usize)>);
+
+/// The page that shows, and the open panel's page.
 #[derive(Clone, Default, PartialEq, Eq)]
 struct Shown {
-    page: Option<(Tab, Option<Period>, Option<(Filter, usize)>)>,
+    page: Option<ShownPage>,
     panel: Option<(Kind, usize)>,
 }
 
 /// The resets of reading statistics still running, each on a thread of its
 /// own that wakes the UI with the outcome.
 #[derive(Default)]
-pub(crate) struct Resets(Vec<Receiver<anyhow::Result<()>>>);
+pub(crate) struct Resets {
+    running: Vec<Receiver<anyhow::Result<()>>>,
+    /// One failed since any was running: the others' success doesn't take
+    /// its message away.
+    failed: bool,
+}
 
 impl Resets {
     /// Resets the statistics of `book`, or of every book.
@@ -170,20 +177,20 @@ impl Resets {
             }
         });
         match spawned {
-            Ok(_) => self.0.push(rx),
+            Ok(_) => self.running.push(rx),
             Err(e) => log::error!("resetting reading stats: {e}"),
         }
     }
 
     pub(crate) fn running(&self) -> bool {
-        !self.0.is_empty()
+        !self.running.is_empty()
     }
 
-    /// Takes in the outcomes that are here, with one toast: an error if any
-    /// failed. Whether a reset ended.
+    /// Takes in the outcomes that are here, with a toast. Whether a reset
+    /// ended.
     pub(crate) fn ended(&mut self, cx: &mut EventCx) -> bool {
         let (mut ended, mut failed) = (false, false);
-        self.0.retain(|rx| {
+        self.running.retain(|rx| {
             let result = match rx.try_recv() {
                 Ok(result) => result,
                 Err(TryRecvError::Empty) => return true,
@@ -196,11 +203,13 @@ impl Resets {
             }
             false
         });
-        match (ended, failed) {
-            (_, true) => cx.toast_error(cx.l10n.t("stats-reset-error")),
-            (true, false) => cx.toast(cx.l10n.t("stats-reset-done"), None),
-            (false, false) => {}
+        self.failed |= failed;
+        if failed {
+            cx.toast_error(cx.l10n.t("stats-reset-error"));
+        } else if ended && !self.failed {
+            cx.toast(cx.l10n.t("stats-reset-done"), None);
         }
+        self.failed &= self.running();
         ended
     }
 }

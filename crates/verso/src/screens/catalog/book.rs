@@ -279,6 +279,11 @@ impl BookPage {
         self.text.pager.page
     }
 
+    /// See `FilesPanel::take_turned`.
+    pub(super) fn take_panel_turned(&mut self) -> bool {
+        self.panel.as_mut().is_some_and(FilesPanel::take_turned)
+    }
+
     pub(super) fn has_panel(&self) -> bool {
         self.panel.is_some()
     }

@@ -612,9 +612,10 @@ server that isn't in the list, choose **Other** and enter its full OPDS address.
 
 Give the catalogue a **Name**, and if the server requires a login, tap **Name and
 password**. It asks for the user name first and then for the password. Each one
-saves when you finish typing it. If you go back without entering anything, the
-new catalogue isn't kept. **Test the connection** checks the address and
-the login without downloading anything, and shows **Works** or what went wrong.
+saves when you finish typing it. If you go back and the catalogue has no name,
+no address and no login, Verso doesn't keep it. **Test the connection** checks
+the address and the login without downloading anything, and shows **Works** or
+what went wrong.
 **Remove** asks first. To change a catalogue later, tap it in the list. You can
 also paste these
 details into **Catalogs** on the **Settings** tab of the Wi-Fi transfer

@@ -852,7 +852,7 @@ impl Screen for Catalog {
         let shown = self.shown();
         let changed = shown != self.counted;
         self.counted = shown;
-        changed
+        self.book.as_mut().is_some_and(BookPage::take_panel_turned) || changed
     }
 
     fn allows_top_drawer(&self) -> bool {

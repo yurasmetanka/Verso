@@ -127,11 +127,12 @@ pub(super) struct FilesPanel {
     arrows: Option<[Tile; 2]>,
     /// The touch under way started outside.
     outside: bool,
+    turned: bool,
 }
 
 impl FilesPanel {
     pub(super) fn new(files: Vec<File>, side: Side) -> Self {
-        Self { files, side, page: 0, panel: None, rows: Vec::new(), arrows: None, outside: false }
+        Self { files, side, page: 0, panel: None, rows: Vec::new(), arrows: None, outside: false, turned: false }
     }
 
     /// `page` is the screen between its bars.
@@ -189,10 +190,15 @@ impl FilesPanel {
             }
         }
         if let Some(to) = turned {
-            self.page = to;
+            (self.page, self.turned) = (to, true);
             self.place(page, t);
         }
         chosen.map(FilesEvent::Chosen)
+    }
+
+    /// Whether a page was turned since this was last asked.
+    pub(super) fn take_turned(&mut self) -> bool {
+        std::mem::take(&mut self.turned)
     }
 
     pub(super) fn pressed(&self) -> (usize, Option<usize>, Option<usize>) {

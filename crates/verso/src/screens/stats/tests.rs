@@ -697,7 +697,7 @@ fn every_page_counts_once() {
         x.tap(row);
     });
     check("closing it", false, &mut |x| {
-        x.tap(x.s.tabs.tab_rect(Tab::Books).center());
+        x.tap(x.s.tabs.tab_rect(Tab::Week).center());
     });
     check("a tab", true, &mut |x| x.open(Tab::Books));
     check("a page of books", true, &mut |x| x.key(KeyAction::PageNext));
@@ -723,22 +723,28 @@ fn a_books_reset_asks_then_forgets_only_its_sessions_and_reads_again() {
     let left = |x: &Test, id| x.s.history.book(id).map_or(0, |b| b.totals.secs);
     assert_eq!((left(&x, "a"), left(&x, "b")), (0, 1800), "only that book's time is gone");
 
-    // Another before the first has ended: that one's failure is still told.
+    // Another before the first has ended: that one's failure is still told,
+    // and stays when a third then succeeds.
     let (first, outcome) = mpsc::channel();
-    x.s.resetting.0.push(outcome);
+    x.s.resetting.running.push(outcome);
     x.draw();
     x.tap_hit(&Hit::Book("b".into()));
     x.tap_tile(&Do::Reset);
     let [delete, _] = x.answers();
     x.tap(delete);
-    while x.s.resetting.0.len() > 1 {
+    while x.s.resetting.running.len() > 1 {
         woke.recv_timeout(Duration::from_secs(10)).expect("the thread wakes the UI when done");
         x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
     }
     assert!(x.s.busy(), "the first is still running");
+    let (third, outcome) = mpsc::channel();
+    x.s.resetting.running.push(outcome);
     first.send(Err(anyhow::anyhow!("no room"))).unwrap();
+    x.with_cx(Instant::now(), |s, cx| s.on_background(cx));
+    assert_eq!(x.toast.take().as_deref(), Some("Couldn't reset the reading stats"));
+    third.send(Ok(())).unwrap();
     x.s.waker.wake();
-    assert_eq!(x.settle(&woke), ["Couldn't reset the reading stats"]);
+    assert_eq!(x.settle(&woke), [""; 0]);
     assert_eq!(left(&x, "b"), 0);
 }
 

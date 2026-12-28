@@ -295,7 +295,7 @@ impl Page for CatalogPage {
         self.is_testing()
     }
 
-    /// A new one that nothing was typed for goes again.
+    /// One with nothing typed for it goes: a new one, or one emptied again.
     fn on_leave(&mut self) {
         let store = &self.env.store;
         let is_blank = |catalog: &Catalog| catalog.id == self.id && catalog.is_blank();

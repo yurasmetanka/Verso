@@ -2,7 +2,7 @@
 //! books behind a day's bar, when the reader reads, and what a week was
 //! mostly about. Pure, like the rest of `aggregate`.
 
-use super::{BookLine, Entry, History, Measure, Period, Span};
+use super::{BookLine, Entry, History, Measure, Period};
 use crate::clock::LocalTime;
 use crate::stats::{Day, Totals};
 use std::collections::HashMap;
@@ -228,6 +228,7 @@ impl History {
 
 #[cfg(test)]
 mod tests {
+    use super::super::Span;
     use super::super::tests::{day, history, record, session, totals};
     use super::*;
 

@@ -859,6 +859,20 @@ impl Reader {
     pub(crate) fn show_search_bar(&mut self, t: &Theme) {
         self.search_bar = Some(SearchBar::new(t, self.screen, self.hand(), self.store.l10n()));
     }
+    /// For the page count test in `books/tests`: opens a Contents of several
+    /// pages.
+    #[cfg(test)]
+    pub(crate) fn show_long_contents(&mut self, t: &Theme) {
+        let entry = |i| TocEntry {
+            title: format!("Chapter {i}"),
+            level: 1,
+            page: i,
+            position: Position(format!("{i}")),
+            y: None,
+        };
+        self.toc = (0..200).map(entry).collect();
+        self.open_contents(t, Instant::now());
+    }
     /// The lookup's button for its dictionaries, once it has its answer.
     #[cfg(test)]
     pub(crate) fn dictionaries_point(&mut self, t: &Theme) -> crate::geom::Point {
