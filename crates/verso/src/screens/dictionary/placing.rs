@@ -13,6 +13,16 @@ const LOW_MM: f32 = 65.87;
 const TALL_MM: f32 = 109.7;
 const LANDSCAPE_MM: f32 = 68.6;
 const BRIEF_MM: f32 = 34.5;
+
+/// Which of these heights the block has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Size {
+    /// The usual one, in landscape too.
+    Low,
+    Tall,
+    /// For a message in place of an article.
+    Brief,
+}
 /// The title's row, and from it to the text.
 const HEADING_MM: f32 = 6.1;
 const UNDER_HEADING_MM: f32 = 0.5;
@@ -30,22 +40,32 @@ impl Lookup {
     }
     /// At its full height: as it was left, and for an article.
     pub(super) fn is_tall(&self) -> bool {
-        match self.wikipedia_tall {
+        self.size_now() == Size::Tall
+    }
+    /// While Wikipedia's answer is on its way the block stays as it is, so the
+    /// page behind it moves once, for the answer.
+    fn size_now(&self) -> Size {
+        if self.on_wikipedia() && self.tabs.wikipedia().pending() {
+            return self.size;
+        }
+        let tall = match self.wikipedia_tall {
             _ if self.landscape() => false,
             _ if !self.on_wikipedia() => self.tall,
             Some(tall) => tall,
             None => !self.brief(),
+        };
+        match tall {
+            true => Size::Tall,
+            false if self.brief() && !self.grew => Size::Brief,
+            false => Size::Low,
         }
     }
     fn height(&self, t: &Theme) -> i32 {
-        t.mm(if self.is_tall() {
-            TALL_MM
-        } else if self.brief() && !self.grew {
-            BRIEF_MM
-        } else if self.landscape() {
-            LANDSCAPE_MM
-        } else {
-            LOW_MM
+        t.mm(match self.size {
+            Size::Tall => TALL_MM,
+            Size::Brief => BRIEF_MM,
+            Size::Low if self.landscape() => LANDSCAPE_MM,
+            Size::Low => LOW_MM,
         })
     }
     /// The page above the bar.
@@ -243,6 +263,7 @@ impl Lookup {
         for i in 0..self.bar.buttons.len() {
             self.bar.buttons[i].off = long && self.bar_tab(i) == Some(Tab::Wikipedia);
         }
+        self.size = self.size_now();
         self.block = self.stand().about(self.height(t), t);
         let (gap, pad) = (t.sizes.gap, t.sizes.pad_panel);
         let inner = Rect { h: self.block.h - pad, ..self.block.inset(pad) };

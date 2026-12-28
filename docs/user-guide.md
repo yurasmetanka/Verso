@@ -177,8 +177,8 @@ ways:
   page](#folder-browser).
 - **Current book:** the book you're reading stays above the bottom buttons.
   Tap it to go on reading.
-- **Back:** inside a folder or a group, **Back** beside the current book takes
-  you up one level. To go straight to the top, tap **Library** at the bottom.
+- **Back:** inside a folder or a group, **Back** takes you up one level. It is
+  beside the current book, at the edge near your hand. To go straight to the top, tap **Library** at the bottom.
   At the top, another tap goes to the first page.
 - **No books:** if Verso finds no books at all, Library offers the same ways to
   add some as Home.
@@ -579,10 +579,10 @@ top-level folders have no circle, because Verso can't move or delete them.
 
 **Move** opens the page **Move to**, with all the folders in your library. A
 folder inside another one starts further to the right. Tap the folder you want,
-then **Move here**. A folder is gray when your books are already in it, or when
-you're moving that folder. **New folder** makes a folder inside the one you
-chose, or in your first library folder if you haven't chosen one. **Cancel**
-goes back without moving anything. After a move you're back where you started.
+then **Move here**. **New folder** makes a folder inside the one you chose, or
+in your first library folder if you haven't chosen one. The folder your books
+are already in works only for **New folder**. A folder is gray when you're moving
+it, or a folder it is in. **Cancel** goes back without moving anything. After a move you're back where you started.
 
 If something with the same name is already in that folder, Verso asks what to
 do:
@@ -2326,7 +2326,7 @@ you put in order yourself, has one column in the middle.
 
 **Close**, at the bottom right, leaves Settings. If **Your hand** is **Left**, it
 is at the bottom left. One level deeper, as in **Advanced** or **Quick
-settings**, it is **Back** instead. Settings opens on the page you used last, until you leave Verso.
+settings**, it is **Back** instead. Settings opens on the page you last chose at the bottom, until you leave Verso.
 
 Help has [About this Kindle](#about-this-kindle) and **User guide**, which
 opens this guide, for the installed version, as a book. It has Contents, and
@@ -2343,7 +2343,7 @@ with a small picture. It is the last page of the first setup.
 another interface language, so do the English names and words. Under each result
 you see where it lives. The results are the settings themselves, so you can
 change one right there. The ones that open a page or a panel open it, and
-**Back** then goes to the settings page it belongs to.
+**Back** then returns to the results.
 
 ### Dark mode
 

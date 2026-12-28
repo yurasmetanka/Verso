@@ -233,8 +233,20 @@ fn tabs_and_close(hand: Hand) {
     b.tap(last);
     assert_eq!(b.frame.name(), "General settings");
     assert!(matches!(b.tap(last).0, Action::Pop), "Close leaves Settings");
-    // It opens again on the tab used last.
-    assert_eq!(open_last(&b.t, b.screen, &env(&store)).name(), "General settings");
+    // It opens again on the tab chosen last, not on one a link or Search led to.
+    let opens = |b: &Bench| open_last(&b.t, b.screen, &env(&store)).name();
+    assert_eq!(opens(&b), "General settings");
+    b = Bench::new(&store, PageId::DarkMode);
+    assert_eq!((b.frame.tab(), opens(&b)), (PageId::Screen, "General settings"));
+    b.close_panel();
+    b.tap(b.frame.nav_button(2));
+    assert_eq!(opens(&b), PageId::Screen.log_name(), "a tap on the white tab counts");
+    b.tap(b.frame.nav_button(4));
+    b = Bench::searching(&store, "advanced");
+    b.tap(b.frame.list().rect_of(|row| row.name == "Advanced").unwrap());
+    b = Bench::searching(&store, "sync");
+    b.tap(b.frame.list().rect_of(|row| row.name == "Sync").unwrap());
+    assert_eq!((b.frame.tab(), opens(&b)), (PageId::Sync, "General settings"));
 }
 
 /// A tap outside a panel only closes it: the row under it does nothing.

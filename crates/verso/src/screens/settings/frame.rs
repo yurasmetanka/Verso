@@ -4,8 +4,9 @@
 //! Search in place of a page; there Back takes the place of Close, and the tab
 //! stays white. Close is at the edge where the hand is: last, or first for the
 //! left hand. The pages a deeper one was opened from stay under it (`under`),
-//! as they were. One opened from elsewhere (a quick settings tile, a lookup)
-//! has none, and Back returns there (`alone`).
+//! as they were, and so does Search under what it found: a tab found there has
+//! Back too. One opened from elsewhere (a quick settings tile, a lookup) has
+//! none, and Back returns there (`alone`).
 //!
 //! A page can fill the space between the bars itself (`Page::fill`), and can
 //! hold the reader who leaves it, to ask or to end something (`Page::holds`).
@@ -60,6 +61,58 @@ enum View {
     Search(Box<Search>),
 }
 
+impl View {
+    fn page(&self) -> Option<&dyn Page> {
+        match self {
+            View::Page(page) => Some(page.as_ref()),
+            View::Search(_) => None,
+        }
+    }
+
+    fn page_mut(&mut self) -> Option<&mut Box<dyn Page>> {
+        match self {
+            View::Page(page) => Some(page),
+            View::Search(_) => None,
+        }
+    }
+
+    /// Saves what its pages still hold: they go.
+    fn leave(&mut self, cx: &mut EventCx) {
+        match self {
+            View::Page(page) => leave(page, cx),
+            View::Search(search) => search.live.drain(..).for_each(|mut page| leave(&mut page, cx)),
+        }
+    }
+}
+
+/// What the page shown was opened from.
+struct Under {
+    view: View,
+    /// The tab that was white.
+    tab: PageId,
+    /// The part of its list that showed.
+    shown: usize,
+    /// Search's row on top there: its list has other parts once the keyboard
+    /// is away.
+    top: Option<TopRow>,
+}
+
+impl Under {
+    /// It for the turned screen, for `SettingsScreen::Found`.
+    fn relayout_screen(&self) -> SettingsScreen {
+        let at = match &self.view {
+            View::Page(page) => page.relayout_screen(),
+            View::Search(search) => {
+                SettingsScreen::Search { query: search.finder.value().to_owned(), tab: self.tab, panel: None }
+            }
+        };
+        match self.top {
+            Some(row) => SettingsScreen::From { at: Box::new(at), row },
+            None => at,
+        }
+    }
+}
+
 /// A row of the list to show.
 #[derive(Clone, Copy)]
 pub(super) enum Reveal {
@@ -91,9 +144,8 @@ pub(super) struct SettingsFrame {
     /// The tab that is white.
     tab: PageId,
     view: View,
-    /// The pages the one shown was opened from, with the part of their list
-    /// that showed.
-    under: Vec<(Box<dyn Page>, usize)>,
+    /// The pages the one shown was opened from, and Search if it found one.
+    under: Vec<Under>,
     /// Opened from elsewhere on a page behind a row: Back returns there.
     alone: bool,
     /// The panel is what was opened from elsewhere; its page only stands under
@@ -136,6 +188,17 @@ impl SettingsFrame {
             SettingsScreen::From { at, row } => {
                 let mut this = Self::new(t, screen, env, at)?;
                 this.reveal = this.reveal.or(Some(Reveal::Top(*row)));
+                return Some(this);
+            }
+            SettingsScreen::Found { under, at } => {
+                let mut this = Self::new(t, screen, env.clone(), at)?;
+                for at in under {
+                    let from = Self::new(t, screen, env.clone(), at)?;
+                    let top = if let Some(Reveal::Top(top)) = from.reveal { Some(top) } else { None };
+                    this.under.push(Under { view: from.view, tab: from.tab, shown: 0, top });
+                }
+                // A tab has Back now.
+                this.place(t);
                 return Some(this);
             }
             SettingsScreen::Search { query, tab, panel } => {
@@ -227,15 +290,8 @@ impl SettingsFrame {
             kept_top: None,
             page_changed: false,
         };
-        this.remember_tab();
         this.place(t);
         this
-    }
-
-    fn remember_tab(&self) {
-        if let Some(i) = PageId::TABS.iter().position(|&tab| tab == self.tab) {
-            self.env.store.set_settings_tab(i);
-        }
     }
 
     /// The page shown; None in Search.
@@ -253,9 +309,15 @@ impl SettingsFrame {
         }
     }
 
-    /// One of the five pages shows, with nothing deeper.
+    /// One of the five pages shows, with nothing deeper, and not as something
+    /// Search found.
     fn at_tab(&self) -> bool {
-        self.page_id() == Some(self.tab)
+        self.page_id() == Some(self.tab) && !self.was_found()
+    }
+
+    /// The page shown was opened from the results of Search.
+    fn was_found(&self) -> bool {
+        matches!(self.under.last(), Some(Under { view: View::Search(_), .. }))
     }
 
     /// The field that finds something: Search's, or the page's.
@@ -463,10 +525,9 @@ impl SettingsFrame {
     fn show_page(&mut self, page: Box<dyn Page>, cx: &mut EventCx) {
         self.leave_page(cx);
         (self.alone, self.for_panel) = (false, false);
-        self.under.drain(..).rev().for_each(|(mut page, _)| leave(&mut page, cx));
+        self.under.drain(..).rev().for_each(|mut under| under.view.leave(cx));
         self.tab = page.id().tab();
         self.view = View::Page(page);
-        self.remember_tab();
         self.start_over(cx.theme);
     }
 
@@ -513,23 +574,29 @@ impl SettingsFrame {
         true
     }
 
-    /// Goes one step deeper, to `page`; the one shown stays under it.
+    /// Goes one step deeper, to `page`; the one shown stays under it, or
+    /// Search with its results.
     fn go_deeper(&mut self, page: Box<dyn Page>, cx: &mut EventCx) {
-        if let View::Search(_) = &self.view {
-            self.leave_page(cx);
-            self.tab = page.id().tab();
-            self.remember_tab();
-            self.view = View::Page(page);
-            return self.start_over(cx.theme);
-        }
         self.close_panel(cx);
-        if let View::Page(under) = std::mem::replace(&mut self.view, View::Page(page)) {
-            let mut under = under;
-            // A failed save has said so in a toast.
-            let _ = under.flush(Some(cx));
-            if !std::mem::take(&mut self.for_panel) {
-                self.under.push((under, self.list.page));
+        let (tab, shown) = (self.tab, self.list.page);
+        let top = match &self.view {
+            View::Page(_) => None,
+            View::Search(_) => {
+                let top = self.top_row();
+                self.put_keyboard_away(cx.theme);
+                self.tab = page.id().tab();
+                top
             }
+        };
+        let mut view = std::mem::replace(&mut self.view, View::Page(page));
+        match &mut view {
+            // A failed save has said so in a toast.
+            View::Page(page) => drop(page.flush(Some(cx))),
+            // Back finds the switches again as they are then.
+            View::Search(_) => view.leave(cx),
+        }
+        if !std::mem::take(&mut self.for_panel) {
+            self.under.push(Under { view, tab, shown, top });
         }
         self.start_over(cx.theme);
     }
@@ -546,10 +613,7 @@ impl SettingsFrame {
     /// Saves what the pages still hold, before they go.
     fn leave_page(&mut self, cx: &mut EventCx) {
         self.close_panel(cx);
-        match &mut self.view {
-            View::Page(page) => leave(page, cx),
-            View::Search(search) => search.live.iter_mut().for_each(|page| leave(page, cx)),
-        }
+        self.view.leave(cx);
     }
 
     fn close_panel(&mut self, cx: &mut EventCx) {
@@ -578,11 +642,11 @@ impl SettingsFrame {
                 self.stale = true;
                 Action::None
             }
-            Shape::Tab => {
+            Shape::Tab if self.page_id().is_some() => {
                 self.show(&SettingsScreen::Page(id), cx);
                 Action::None
             }
-            Shape::Deeper => {
+            Shape::Tab | Shape::Deeper => {
                 if let Some(page) = id.frame_page(cx.theme, self.screen, &self.env, true) {
                     self.go_deeper(page, cx);
                 }
@@ -621,12 +685,19 @@ impl SettingsFrame {
     /// Goes back to page `at`, or a step deeper to it.
     fn go_to_page(&mut self, at: &SettingsScreen, row: Option<RowId>, cx: &mut EventCx) {
         self.close_panel(cx);
-        let before = match (self.under.last(), &self.view) {
-            (Some((page, _)), _) => Some(page.relayout_screen()),
+        let before = match (self.under.last().and_then(|under| under.view.page()), &self.view) {
+            (Some(page), _) => Some(page.relayout_screen()),
             (None, View::Page(page)) if !self.alone => page.up(),
             _ => None,
         };
-        if before.as_ref() == Some(at) {
+        if before.as_ref() == Some(at) && self.was_found() {
+            // In its place, so that Back still returns to the results.
+            if let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) {
+                self.leave_page(cx);
+                self.view = View::Page(page);
+                self.start_over(cx.theme);
+            }
+        } else if before.as_ref() == Some(at) {
             self.back(cx);
         } else if let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) {
             self.go_deeper(page, cx);
@@ -690,6 +761,13 @@ impl SettingsFrame {
         self.go_to(goal, cx)
     }
 
+    /// Settings opens on `tab` again: only for one the reader tapped.
+    fn remember_tab(&self, tab: PageId) {
+        if let Some(i) = PageId::TABS.iter().position(|&id| id == tab) {
+            self.env.store.set_settings_tab(i);
+        }
+    }
+
     fn go_to(&mut self, goal: Goal, cx: &mut EventCx) -> Action {
         self.goal = None;
         self.waiting = None;
@@ -697,6 +775,7 @@ impl SettingsFrame {
             Goal::Back => self.back(cx),
             Goal::Tab(tab) => {
                 self.show(&SettingsScreen::Page(tab), cx);
+                self.remember_tab(tab);
                 Action::None
             }
         }
@@ -773,7 +852,7 @@ impl SettingsFrame {
             View::Search(search) => (None, Some(search.live.iter_mut())),
         };
         let panel = self.panel.as_mut().map(|panel| &mut panel.page).into_iter();
-        let under = self.under.iter_mut().rev().map(|(page, _)| page);
+        let under = self.under.iter_mut().rev().filter_map(|under| under.view.page_mut());
         panel.chain(page).chain(live.into_iter().flatten()).chain(under)
     }
 
@@ -844,13 +923,15 @@ impl SettingsFrame {
 
     /// Back, or Close on one of the five pages.
     fn back(&mut self, cx: &mut EventCx) -> Action {
-        if let Some((page, shown)) = self.under.pop() {
+        if let Some(Under { view, tab, shown, top }) = self.under.pop() {
             self.leave_page(cx);
-            self.view = View::Page(page);
+            (self.view, self.tab) = (view, tab);
             self.start_over(cx.theme);
             self.list.page = shown;
-            if let View::Page(page) = &mut self.view {
-                page.on_return(cx);
+            self.reveal = top.map(Reveal::Top);
+            match &mut self.view {
+                View::Page(page) => page.on_return(cx),
+                View::Search(search) => search.reindex(cx.theme, self.screen, &self.env),
             }
             return Action::None;
         }
@@ -1016,7 +1097,10 @@ impl SettingsFrame {
             let tab = i.checked_sub(usize::from(self.close_first));
             return match tab.and_then(|i| PageId::TABS.get(i)) {
                 // The white tab: its page again, from one step deeper.
-                Some(&tab) if tab == self.tab && self.at_tab() => Action::None,
+                Some(&tab) if tab == self.tab && self.at_tab() => {
+                    self.remember_tab(tab);
+                    Action::None
+                }
                 Some(&tab) if !self.only_back => self.leave_for(Goal::Tab(tab), cx),
                 _ if self.page_id().is_some() && self.finder().is_some() => {
                     self.stop_finding(cx);
@@ -1178,6 +1262,13 @@ impl Screen for SettingsFrame {
             Some(row) => SettingsScreen::From { at: Box::new(at), row },
             None => at,
         };
+        let at = match self.under.iter().rposition(|under| matches!(under.view, View::Search(_))) {
+            Some(search) => SettingsScreen::Found {
+                under: self.under[search..].iter().map(Under::relayout_screen).collect(),
+                at: Box::new(at),
+            },
+            None => at,
+        };
         let returns = self.alone && self.under.is_empty() && matches!(self.view, View::Page(_));
         state.settings.push(if returns { SettingsScreen::Alone(Box::new(at)) } else { at });
     }
@@ -1191,14 +1282,14 @@ impl Screen for SettingsFrame {
     }
 
     /// Not while typing, and not when a page would lose something, the ones
-    /// under it too: a turn makes only the page shown again.
+    /// under it too: a turn makes the pages again.
     fn can_auto_turn(&self) -> bool {
         !self.finder().is_some_and(|finder| finder.is_typing() || finder.deadline().is_some())
             && !self.list.is_dragging()
             && self.field().is_none()
             && self.panel.as_ref().is_none_or(PanelView::is_settled)
             && self.each_page().all(|page| !page.has_overlay() && !page.has_pending_work() && page.can_auto_turn())
-            && self.under.iter().all(|(page, _)| page.can_auto_turn())
+            && self.under.iter().filter_map(|under| under.view.page()).all(|page| page.can_auto_turn())
     }
 
     fn draw(&mut self, cx: &mut DrawCx) {

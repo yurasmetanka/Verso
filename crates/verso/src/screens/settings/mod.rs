@@ -10,8 +10,8 @@
 //! After the screen turns, or the language or font changed, Settings comes
 //! back as it was, the open panel too: each screen notes itself in
 //! `RelayoutState::settings` and `rebuild` makes them again. Settings opens on
-//! the tab used last since Verso started (`Store::settings_tab`). Links from
-//! elsewhere (a long press on a quick settings tile, a notice) open the page or
+//! the tab last chosen in its bar since Verso started (`Store::settings_tab`):
+//! not one that a link or Search led to. Links from elsewhere (a long press on a quick settings tile, a notice) open the page or
 //! panel they are about: `PageId::open` finds its tab.
 mod about;
 mod advanced;
@@ -843,6 +843,12 @@ pub enum SettingsScreen {
         tab: PageId,
         panel: Option<PageId>,
     },
+    /// `at`, opened from Search's results, which are the first of the pages
+    /// `under` it.
+    Found {
+        under: Vec<SettingsScreen>,
+        at: Box<SettingsScreen>,
+    },
     /// Any of them with its list further on: from this row.
     From {
         at: Box<SettingsScreen>,
@@ -862,7 +868,7 @@ impl SettingsScreen {
     fn frame_page(&self, t: &Theme, screen: Rect, env: &Env, opened: bool) -> Option<Box<dyn Page>> {
         match self {
             Self::Page(id) => id.frame_page(t, screen, env, opened),
-            Self::Alone(at) | Self::From { at, .. } => at.frame_page(t, screen, env, opened),
+            Self::Alone(at) | Self::Found { at, .. } | Self::From { at, .. } => at.frame_page(t, screen, env, opened),
             Self::WhatsNew(versions) => Some(Self::notes_page(Subject::WhatsNew(versions.clone()), env, t)),
             Self::AllChanges => Some(Self::notes_page(Subject::AllChanges, env, t)),
             Self::RollbackLog => Some(Self::notes_page(Subject::RollbackLog, env, t)),
@@ -887,7 +893,7 @@ impl SettingsScreen {
     fn row(&self) -> Option<frame::Reveal> {
         match self {
             Self::Page(id) => Some(frame::Reveal::Opens(*id)),
-            Self::Alone(at) | Self::From { at, .. } => at.row(),
+            Self::Alone(at) | Self::Found { at, .. } | Self::From { at, .. } => at.row(),
             Self::Dictionary { dictionary, .. } => Some(frame::Reveal::Row(dictionaries::row_of(dictionary))),
             Self::DictionaryDetails(about) => about.row().map(frame::Reveal::Row),
             Self::DictionaryPack(pack) => Some(frame::Reveal::Row(get_more::row_of(pack))),
@@ -903,7 +909,7 @@ impl SettingsScreen {
     pub fn log_name(&self) -> String {
         match self {
             Self::Page(id) => format!("{id:?}"),
-            Self::Alone(at) | Self::From { at, .. } => at.log_name(),
+            Self::Alone(at) | Self::Found { at, .. } | Self::From { at, .. } => at.log_name(),
             Self::WhatsNew(_) => "WhatsNew".into(),
             Self::AllChanges => "AllChanges".into(),
             Self::RollbackLog => "RollbackLog".into(),
@@ -924,7 +930,7 @@ impl SettingsScreen {
     fn is_panel(&self) -> bool {
         match self {
             Self::Page(id) => id.shape() == Shape::Panel,
-            Self::Alone(at) | Self::From { at, .. } => at.is_panel(),
+            Self::Alone(at) | Self::Found { at, .. } | Self::From { at, .. } => at.is_panel(),
             Self::Dictionary { .. } | Self::DictionaryPack(_) | Self::DictionaryFolder(_) | Self::CatalogKind(_) => {
                 true
             }
@@ -933,7 +939,7 @@ impl SettingsScreen {
     }
 }
 
-/// Settings on the tab used last since Verso started.
+/// Settings on the tab last chosen in its bar since Verso started.
 pub fn open_last(t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
     PageId::TABS[env.store.settings_tab().min(PageId::TABS.len() - 1)].open(t, screen, env)
 }

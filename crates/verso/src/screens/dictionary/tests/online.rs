@@ -32,6 +32,7 @@ fn tabs_ask_when_first_shown_and_once_per_word() {
     go(&mut lookup, Tab::Wikipedia);
     assert_eq!(hits(), 1);
     assert_eq!(online_text(&lookup, &t), "First match\nSecond match");
+    lookup.place(&t);
     assert!(lookup.block.h > low.h && lookup.tools.iter().all(|tile| tile.rect().is_empty()));
     draw_hints(&mut lookup, &t, screen, &mut text);
     go(&mut lookup, Tab::Dictionary);
@@ -245,6 +246,46 @@ fn wikipedia_lists_matches_and_reports_misses_and_errors() {
         shows(&mut lookup);
         assert!(online_text(&lookup, &t).starts_with("No article found"));
         assert!(lookup.has_pencil() && lookup.block.h == low && lookup.foot.acts() == [Act::Edition]);
+    }
+}
+
+/// The page behind the block moves with its height, so that changes once: for
+/// the answer, not while it is waited for.
+#[test]
+fn the_block_keeps_its_height_until_wikipedia_answers() {
+    use placing::Size::{self, Brief, Low, Tall};
+    let t = Theme::for_dpi(300);
+    let screen = Rect::new(0, 0, 1272, 1696);
+    let (server, link) = (wikipedias(), Arc::new(AtomicU64::new(2)));
+    let size = |lookup: &mut Lookup| -> Size {
+        lookup.place(&t);
+        lookup.size
+    };
+    let mut lookup = wikipedia_card("nothing", &server, &link, &t, screen);
+    assert!(lookup.tabs.waiting());
+    assert_eq!(size(&mut lookup), Low, "as the dictionaries have it");
+    for (query, was, then) in [("usa", Brief, Tall), ("nothing", Tall, Brief), ("mercury", Brief, Tall)] {
+        answered(&mut lookup, &t, screen);
+        assert_eq!(size(&mut lookup), was);
+        submit(&mut lookup, query, &t, screen);
+        assert!(lookup.tabs.waiting());
+        assert_eq!(size(&mut lookup), was, "{query} is asked");
+        answered(&mut lookup, &t, screen);
+        assert_eq!(size(&mut lookup), then, "{query}");
+    }
+    // The reader can still change it meanwhile, and that counts for the answer.
+    submit(&mut lookup, "usa", &t, screen);
+    lookup.place(&t);
+    let line = lookup.pull_reach(&t).unwrap().center();
+    tap(&mut lookup, line, &t, screen);
+    assert!(lookup.tabs.waiting());
+    assert_eq!(size(&mut lookup), Low);
+    answered(&mut lookup, &t, screen);
+    assert_eq!(size(&mut lookup), Low);
+    // One left pulled up opens so on Wikipedia too, but not in landscape.
+    for (screen, opens) in [(screen, Tall), (Rect::new(0, 0, 1696, 1272), Low)] {
+        let lookup = wikipedia_card("usa", &server, &link, &t, screen).pulled_up(true, &t);
+        assert_eq!(lookup.size, opens);
     }
 }
 

@@ -569,6 +569,8 @@ impl Screen for Books {
     fn on_return(&mut self, cx: &mut EventCx) {
         self.sync_catalogs_action(cx);
         self.reload_bulk_states(cx);
+        // Settings may have changed the hand, which has Back at its side.
+        self.place_controls(cx.theme);
         if self.reload_stats_label() {
             cx.redraw();
         }

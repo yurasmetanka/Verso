@@ -63,6 +63,7 @@ use crate::{
 use choices::{Choice, Choices, Chosen};
 use content::{Choosing, Snapshot, Visit, WordPress, one_line};
 use foot::{Act, Chip};
+use placing::Size;
 use std::rc::Rc;
 use tabs::{Replies, too_long};
 use verso_update::check::Module;
@@ -89,6 +90,8 @@ pub struct Lookup {
     wikipedia_tall: Option<bool>,
     /// A message too long for the low block got the usual one.
     grew: bool,
+    /// The height it was last placed with.
+    size: Size,
     /// The gray block down to the bar, and the white field in it.
     block: Rect,
     field_rect: Rect,
@@ -227,6 +230,7 @@ impl Lookup {
             tall: false,
             wikipedia_tall: None,
             grew: false,
+            size: Size::Low,
             block: Rect::default(),
             field_rect: Rect::default(),
             bar: BottomBar::new(Vec::new(), None),
@@ -318,6 +322,8 @@ impl Lookup {
     /// Opens at its full height, as the last one was left.
     pub fn pulled_up(mut self, tall: bool, t: &Theme) -> Self {
         self.tall = tall;
+        // Wikipedia opens with the dictionaries' height too, until its answer.
+        self.size = if tall && !self.landscape() { Size::Tall } else { Size::Low };
         self.place(t);
         self
     }

@@ -277,8 +277,12 @@ fn screen_changes_flash_every_screen_flash() {
         shade: u8,
         paces: bool,
         page: Rc<Cell<bool>>,
+        kept: Rc<Cell<bool>>,
     }
     impl Screen for Paged {
+        fn keeps_canvas(&self) -> bool {
+            self.kept.get()
+        }
         fn draw(&mut self, cx: &mut DrawCx) {
             cx.canvas.fill(self.shade);
         }
@@ -294,7 +298,8 @@ fn screen_changes_flash_every_screen_flash() {
     }
     let mut d = super::drawer_app(false, false);
     let page = Rc::new(Cell::new(false));
-    let screen = |shade, paces| Box::new(Paged { shade, paces, page: page.clone() });
+    let kept = Rc::new(Cell::new(false));
+    let screen = |shade, paces| Box::new(Paged { shade, paces, page: page.clone(), kept: kept.clone() });
     let full = |app: &mut App| app.frame().iter().any(|u| u.mode == RefreshMode::Full && u.rect == app.canvas.bounds());
     let change = |app: &mut App, action: Action| {
         app.apply(action);
@@ -318,7 +323,12 @@ fn screen_changes_flash_every_screen_flash() {
     assert!(!change(&mut d.app, Action::Push(screen(160, false))));
     assert!(!change(&mut d.app, Action::Pop));
     assert!(!change(&mut d.app, Action::Push(screen(140, false))));
-    assert!(change(&mut d.app, Action::Push(screen(120, false))));
+    // One that keeps the screen before it for a moment flashes once it shows.
+    kept.set(true);
+    assert!(!change(&mut d.app, Action::Push(screen(120, false))));
+    kept.set(false);
+    d.app.needs_redraw = true;
+    assert!(full(&mut d.app));
 
     // The reader paces its own: changes onto it don't count.
     for shade in [100, 90, 80] {

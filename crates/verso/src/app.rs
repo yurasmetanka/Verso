@@ -846,6 +846,10 @@ impl App {
     /// The reader keeps its own count of the book's pages
     /// (`Screen::paces_flashes`), so only its lists count here.
     fn pace_screen_flash(&mut self, forced: &mut Vec<Update>, bounds: Rect) {
+        // It counts once it shows: a flash now would be of the screen before.
+        if self.stack.last().is_some_and(|s| s.keeps_canvas() && !s.paces_flashes()) {
+            return;
+        }
         let page = self.stack.last_mut().is_some_and(|s| s.take_page_change());
         let opened = std::mem::take(&mut self.screen_changed);
         let changed = page || opened && !self.stack.last().is_some_and(|s| s.paces_flashes());

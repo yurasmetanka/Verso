@@ -13,6 +13,7 @@ use super::*;
 use crate::screens::nav::{self, Place};
 use crate::ui::theme::INK_SOFT;
 use crate::ui::widgets::page_header::PageHeader;
+use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::Tile;
 
 /// Back's width beside the strip.
@@ -148,8 +149,19 @@ impl Books {
         self.place_nav(Place::Library, back || beside || choosing, t);
         let mut row = self.nav.strip().unwrap_or_default();
         if back {
-            let (place, rest) = if beside { row.split_right(t.mm(BACK_W_MM)) } else { (row, Rect::default()) };
-            row = Rect { w: (rest.w - t.sizes.gap).max(0), ..rest };
+            let (w, gap) = (t.mm(BACK_W_MM), t.sizes.gap);
+            let place;
+            (place, row) = match self.hand() {
+                _ if !beside => (row, Rect::default()),
+                Side::Right => {
+                    let (back, rest) = row.split_right(w);
+                    (back, Rect { w: (rest.w - gap).max(0), ..rest })
+                }
+                Side::Left => {
+                    let (back, rest) = row.split_left(w);
+                    (back, Rect { x: rest.x + gap, w: (rest.w - gap).max(0), ..rest })
+                }
+            };
             if self.frame.back.is_none() || self.frame.back_wide == beside {
                 let label = self.l10n.t("library-back");
                 let tile = if beside { Tile::new } else { Tile::wide }(Icon::ArrowLeft, label);
