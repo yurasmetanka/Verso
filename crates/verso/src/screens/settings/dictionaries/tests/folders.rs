@@ -10,7 +10,9 @@ use crate::screens::{Action, Screen};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
 
+use super::super::About;
 use super::super::folders::Places;
+use super::open;
 
 /// KOReader's folder on a Kindle, as the preset.
 const KOREADER: &str = "/mnt/us/koreader/data/dict";
@@ -72,9 +74,11 @@ fn versos_own_are_fixed_and_others_are_added_and_removed() {
     b.settle();
     assert_eq!(names(&b)[3].0, "en");
     assert!(names(&b)[2].1.starts_with("No dictionaries · "), "{:?}", names(&b)[2]);
-    let details = |key: &str| places.borrow().details(key, l10n);
-    assert!(details("downloads").starts_with(&f.store.dictionary_downloads_dir().display().to_string()));
-    assert!(details("verso").starts_with(&f.store.dictionary_dir().display().to_string()), "the full path");
+    for (key, folder) in [("downloads", f.store.dictionary_downloads_dir()), ("verso", f.store.dictionary_dir())] {
+        let details = open(&f.store, SettingsScreen::DictionaryDetails(About::Folder(key.into())));
+        let place = crate::screens::folders::display_folder(&folder, l10n);
+        assert!(details.rows().iter().any(|row| row.0 == "Where it is" && row.1 == place));
+    }
 
     // Removing the parent keeps the child added by itself.
     b.press(super::super::row_for("folder", &parent.to_string_lossy()));
@@ -127,7 +131,8 @@ fn a_symlinked_child_its_parent_covers_reports_its_dictionaries() {
     let status = places.status(&real.to_string_lossy(), l10n);
     assert!(status.starts_with("2 dictionaries"), "{status} {:?}", places.shelf.borrow().sources);
     assert!(places.status(&alias, l10n).starts_with("1 dictionary"));
-    assert!(places.details(&alias, l10n).contains("words"));
+    let details = places.details(&alias, l10n);
+    assert_eq!(details[1].rows.iter().map(|row| row.label.as_str()).collect::<Vec<_>>(), ["words"]);
 }
 
 #[test]

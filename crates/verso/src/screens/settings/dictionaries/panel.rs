@@ -1,5 +1,6 @@
 //! One dictionary: on or off, a step up or down for those who don't drag it,
-//! where it is from, and Delete. It shares the shelf of the page it is over.
+//! where it is from, its details, and Delete. It shares the shelf of the page
+//! it is over.
 
 use std::borrow::Cow;
 
@@ -7,13 +8,14 @@ use crate::dictionary::Dictionary;
 use crate::dictionary::sets::{DEFAULT, Edit};
 use crate::gfx::Icon;
 use crate::i18n::L10n;
-use crate::screens::settings::get_more::{credits, languages};
+use crate::screens::settings::get_more::languages;
 use crate::screens::settings::model::{Next, Page, Row, RowEvent, RowId, Section};
 use crate::screens::settings::overlay::{Answer, Overlay};
 use crate::screens::settings::{Env, PageId, SettingsScreen};
 use crate::screens::stats::grouped;
 use crate::screens::{Action, EventCx};
 
+use super::details::{About, DetailsPage};
 use super::row_of;
 use super::shelf::{Item, Shared, Shelf};
 
@@ -50,34 +52,6 @@ impl DictionaryPanel {
         };
         let language = pack.map(|pack| format!("{}.", languages(pack, l10n)));
         language.into_iter().chain(words).chain([from]).collect::<Vec<_>>().join(" ")
-    }
-
-    fn details(&self, l10n: L10n) -> Option<(String, String)> {
-        let shelf = self.shelf.borrow();
-        let d = match shelf.item(&self.dictionary)? {
-            Item::Found(d) => d,
-            Item::Missing { id, .. } => {
-                let text = format!("{id}\n\n{}", l10n.t("dicts-missing-details"));
-                return Some((l10n.t("dicts-missing-title").into_owned(), text));
-            }
-        };
-        let read = match &d.error {
-            None => l10n.t("dicts-no-read-error").into_owned(),
-            Some(e) => format!("{}\n{e}", l10n.t("dicts-detail-read-error")),
-        };
-        let mut text = format!(
-            "{}\n\n{}\n{}\n\n{}\n{}\n\n{read}",
-            d.name,
-            l10n.t("dicts-detail-source"),
-            d.location(&shelf.sources),
-            l10n.t("dicts-detail-source-path"),
-            d.path.display(),
-        );
-        if let Some(pack) = shelf.pack(d) {
-            let from = l10n.fmt("dicts-detail-from-get-more", &[("name", pack.name.as_str().into())]);
-            text.push_str(&format!("\n\n{from}\n\n{}", credits(pack, l10n)));
-        }
-        Some((l10n.t("dicts-details-title").into_owned(), text))
     }
 
     fn ask_delete(&mut self, cx: &EventCx) {
@@ -182,9 +156,9 @@ impl Page for DictionaryPanel {
             }
             ("retry", _) => self.shelf.borrow_mut().retry(&dictionary),
             ("details", _) => {
-                if let Some((title, text)) = self.details(cx.l10n) {
-                    self.over.read(&title, text, cx);
-                }
+                let about = About::Dictionary { set, dictionary };
+                let page = DetailsPage::new(self.env.clone(), self.shelf.clone(), about);
+                self.next = Some(Next::Page(Box::new(page)));
             }
             ("delete", _) => self.ask_delete(cx),
             ("forget", _) => {

@@ -12,6 +12,7 @@ mod typing;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use super::dictionaries::About;
 use super::frame::SettingsFrame;
 use super::model::{Kind, RowEvent, RowId};
 use super::testing::{back, draw, env, tap, with_cx};
@@ -601,6 +602,18 @@ fn every_page_and_panel_fits_every_screen() {
     std::fs::write(store.dictionary_preferences(), sets).unwrap();
     let dictionary = SettingsScreen::Dictionary { set: "default".into(), dictionary: "Oxford.ifo".into() };
     let folder = SettingsScreen::DictionaryFolder("verso".into());
+    let details = [
+        About::Dictionary { set: "default".into(), dictionary: "Oxford.ifo".into() },
+        About::Folder("verso".into()),
+        About::WordForms("de".into()),
+        About::WordForms("fr".into()),
+        About::WordForms("it".into()),
+        About::WordForms("ru".into()),
+    ];
+    crate::dictionary::install_hunspell_fixture(&store.hunspell_dir(), "de_DE");
+    crate::dictionary::write_hunspell(&store.hunspell_dir(), "de_AT", "SET UTF-8\n", "1\nWort\n");
+    crate::dictionary::write_hunspell(&store.hunspell_dir(), "fr_FR", "SET KOI8-R\n", "1\nmot\n");
+    crate::dictionary::write_hunspell(&store.hunspell_dir(), "it_IT", "SET UTF-8\n", "no count\n");
     let catalog = crate::store::Catalog {
         id: "home".into(),
         name: "Home server".into(),
@@ -618,6 +631,7 @@ fn every_page_and_panel_fits_every_screen() {
         SettingsScreen::CatalogKind(None),
     ];
     let pages = PageId::ALL.into_iter().filter(|id| id.in_frame()).map(SettingsScreen::from).chain(of_one);
+    let pages = pages.chain(details.map(SettingsScreen::DictionaryDetails));
     let pages: Vec<_> = pages.collect();
     let mut errors = Vec::new();
     for font in [None, Some(("Atkinson", wide.as_path()))] {

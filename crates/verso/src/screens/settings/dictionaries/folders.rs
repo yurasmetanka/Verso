@@ -15,7 +15,6 @@ use crate::i18n::L10n;
 use crate::library::collections::normalize;
 use crate::screens::folders::{FolderPicker, FolderTarget, display_folder};
 use crate::screens::settings::model::{Next, Page, Row, RowEvent, RowId, Section, row_for, row_key};
-use crate::screens::settings::overlay::Overlay;
 use crate::screens::settings::{Env, PageId, SettingsScreen};
 use crate::screens::{Action, EventCx};
 use crate::store::{
@@ -23,13 +22,19 @@ use crate::store::{
     without_dictionary_folder,
 };
 
+use super::details::{DetailsPage, line};
 use super::shelf::{Item, Shared, Shelf};
-use super::{problem_row, read_problems};
+use super::{PROBLEMS, problem_row, problems_page};
 
 const FOLDER: &str = "folder";
 /// The keys of the two that are always there; an added one's is its path.
 const VERSO: &str = "verso";
 const DOWNLOADS: &str = "downloads";
+
+/// The row of the folder with this key.
+pub(super) fn row_of(key: &str) -> RowId {
+    row_for(FOLDER, key)
+}
 
 /// A short name for a configured folder: **KOReader** for its standard
 /// folder (`preset`), otherwise the folder's own name (rows show the path
@@ -140,7 +145,7 @@ impl Places {
         }
     }
 
-    fn on_background(&mut self, cx: &mut EventCx) {
+    pub(super) fn on_background(&mut self, cx: &mut EventCx) {
         if Store::dictionary_folder_saves() != self.saves_seen {
             self.changed();
         }
@@ -253,29 +258,35 @@ impl Places {
         }
     }
 
-    /// The full path, the state and the dictionaries.
-    pub(super) fn details(&self, key: &str, l10n: L10n) -> String {
+    /// What it is for, what is wrong with it, where it is, and the dictionaries
+    /// in it.
+    pub(super) fn details(&self, key: &str, l10n: L10n) -> Vec<Section> {
         let shelf = self.shelf.borrow();
-        let mut text = format!("{}\n\n{}", self.path(key).display(), self.state(&shelf, key, l10n));
-        let mut add = |more: &str| text.push_str(&format!("\n\n{more}"));
-        match self.source(&shelf, key).map(|(_, s)| &s.status) {
-            Some(SourceStatus::Unreadable(e)) => add(e),
-            Some(SourceStatus::LimitReached) => add(&l10n.t("dict-folders-limit-detail")),
-            _ => {}
-        }
+        let mut rows = Vec::new();
         match key {
-            VERSO => add(&l10n.t("dict-folders-verso-detail")),
-            DOWNLOADS => add(&l10n.t("dict-folders-get-more-detail")),
+            VERSO => rows.push(Row::text("own", l10n.t("dict-folders-verso-detail"))),
+            DOWNLOADS => rows.push(Row::text("get_more", l10n.t("dict-folders-get-more-detail"))),
             _ => {}
         }
-        let found = self.found(&shelf, key);
-        if !found.is_empty() {
-            let isolate = crate::gfx::isolate_bidi;
-            let line =
-                |d: &&Dictionary| format!("\n• {} ({})", isolate(&d.name), isolate(&d.relative.display().to_string()));
-            add(&(l10n.t("dict-folders-list-heading").into_owned() + &found.iter().map(line).collect::<String>()));
+        let mut unread = false;
+        match self.source(&shelf, key).map(|(_, s)| &s.status) {
+            Some(SourceStatus::Unreadable(e)) => {
+                unread = true;
+                rows.push(line("error", l10n.t("dicts-details-not-read"), e.as_str()));
+            }
+            Some(SourceStatus::LimitReached) => rows.push(Row::text("limit", l10n.t("dict-folders-limit-detail"))),
+            _ => {}
         }
-        text
+        rows.push(line("place", l10n.t("dicts-details-place"), display_folder(&self.path(key), l10n)));
+        let found = self.found(&shelf, key);
+        if found.is_empty() {
+            if !unread {
+                rows.push(Row::text("status", self.state(&shelf, key, l10n)));
+            }
+            return vec![Section::new(rows)];
+        }
+        let row = |d: &&Dictionary| line(row_for("found", &d.id), &*d.name, d.relative.display().to_string()).low();
+        vec![Section::new(rows), Section::labelled(l10n.t("dicts-title"), found.iter().map(row).collect())]
     }
 
     /// Saves `folders`, then shows what is on disk and looks through them.
@@ -312,7 +323,6 @@ impl Places {
 pub(in crate::screens::settings) struct FoldersPage {
     env: Env,
     places: Rc<RefCell<Places>>,
-    over: Overlay,
     next: Option<Next>,
 }
 
@@ -323,7 +333,7 @@ impl FoldersPage {
 
     pub(super) fn with_preset(env: Env, opened: bool, preset: Option<PathBuf>) -> Self {
         let places = Places::new(env.clone(), opened, preset);
-        Self { env, places, over: Overlay::default(), next: None }
+        Self { env, places, next: None }
     }
 }
 
@@ -344,7 +354,7 @@ impl Page for FoldersPage {
             places
                 .keys()
                 .iter()
-                .map(|key| Row::link(row_for(FOLDER, key), places.label(key, l10n)).sub(places.status(key, l10n))),
+                .map(|key| Row::link(row_of(key), places.label(key, l10n)).sub(places.status(key, l10n))),
         );
         let button = |id, name: &str| Row::button(id, l10n.t(name));
         rows.push(button("add", "folders-add").search(l10n.t("dict-folders-add-search")));
@@ -364,13 +374,7 @@ impl Page for FoldersPage {
 
     fn panel_at(&mut self, at: &SettingsScreen) -> Option<Box<dyn Page>> {
         let SettingsScreen::DictionaryFolder(key) = at else { return None };
-        Some(Box::new(FolderPanel {
-            env: self.env.clone(),
-            places: self.places.clone(),
-            key: key.clone(),
-            over: Overlay::default(),
-            next: None,
-        }))
+        Some(Box::new(FolderPanel { env: self.env.clone(), places: self.places.clone(), key: key.clone(), next: None }))
     }
 
     fn next(&mut self) -> Option<Next> {
@@ -384,7 +388,7 @@ impl Page for FoldersPage {
         }
         let mut places = self.places.borrow_mut();
         match id {
-            "problems" => read_problems(&places.shelf.borrow(), &mut self.over, cx),
+            PROBLEMS => self.next = Some(problems_page(&self.env, &places.shelf, PageId::DictionaryFolders)),
             "add" => {
                 let picker = FolderPicker::with_target(cx.theme, cx.screen, Box::new(places.target()), cx.l10n);
                 return Action::Push(Box::new(picker));
@@ -394,14 +398,6 @@ impl Page for FoldersPage {
             _ => {}
         }
         Action::None
-    }
-
-    fn over(&self) -> Option<&Overlay> {
-        Some(&self.over)
-    }
-
-    fn over_mut(&mut self) -> Option<&mut Overlay> {
-        Some(&mut self.over)
     }
 
     /// The picker closed (it may have saved), or the scan ended.
@@ -423,7 +419,6 @@ pub(in crate::screens::settings) struct FolderPanel {
     env: Env,
     places: Rc<RefCell<Places>>,
     key: String,
-    over: Overlay,
     next: Option<Next>,
 }
 
@@ -431,7 +426,7 @@ impl FolderPanel {
     /// The panel of a folder, with nothing under it to share.
     pub(in crate::screens::settings) fn alone(env: Env, key: &str, opened: bool) -> Self {
         let places = Places::new(env.clone(), opened, koreader_dictionary_folder());
-        Self { env, places, key: key.to_owned(), over: Overlay::default(), next: None }
+        Self { env, places, key: key.to_owned(), next: None }
     }
 }
 
@@ -475,8 +470,8 @@ impl Page for FolderPanel {
     fn on_row(&mut self, id: RowId, _event: RowEvent, cx: &mut EventCx) -> Action {
         match id {
             "details" => {
-                let places = self.places.borrow();
-                self.over.read(&places.label(&self.key, cx.l10n), places.details(&self.key, cx.l10n), cx);
+                let page = DetailsPage::of_folder(self.env.clone(), self.places.clone(), &self.key);
+                self.next = Some(Next::Page(Box::new(page)));
             }
             "remove" => {
                 self.places.borrow_mut().remove(&self.key, cx);
@@ -485,14 +480,6 @@ impl Page for FolderPanel {
             _ => {}
         }
         Action::None
-    }
-
-    fn over(&self) -> Option<&Overlay> {
-        Some(&self.over)
-    }
-
-    fn over_mut(&mut self) -> Option<&mut Overlay> {
-        Some(&mut self.over)
     }
 
     fn on_background(&mut self, cx: &mut EventCx) {

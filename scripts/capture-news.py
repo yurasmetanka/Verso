@@ -213,6 +213,9 @@ def main():
     untested = {'VERSO_SIM_UNTESTED': '1'}
     scene('untested', tap_row, env=untested)
     scene('updates-page', tap_row, ready)
+    ask = lambda s, hand: ['--settle', *s.tap(*sim.update_button(s.size, s.dpi, 3)), '--settle']
+    for name, kinds in [('', {}), ('-left', {'hand': 'left'}), ('-landscape', {'wide': True})]:
+        scene(f'update-question{name}', ask, ready, screen='settings/updates', **kinds)
     scene('no-books', nothing, everything, titles=[])
     scene('one-book', nothing, everything, titles=TITLES[:1])
 
@@ -228,7 +231,7 @@ def main():
         out, key = release(OUT / 'state/release')
         # Update on the page, then Update in the question.
         update = lambda s, hand: ['--settle', *s.tap(*sim.update_button(s.size, s.dpi, 3)), '--settle',
-                                  *s.tap(s.w / 2, s.h - s.mm(5) - s.mm(10) - s.mm(3) - s.mm(10) / 2)]
+                                  *s.question_answer(0, side=hand, bar=sim.NAV_BAR_MM)]
         to = lambda **kinds: {'VERSO_UPDATE_URL': serve(out, **kinds), 'VERSO_UPDATE_KEY': str(key)}
         scene('24-getting-an-update', update, screen='settings/updates', env=to(slow=0.1), codes=(85,),
               run=partial(passing, pick=lambda frames: frames[len(frames) * 3 // 5]))

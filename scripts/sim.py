@@ -611,8 +611,10 @@ def settings_tab(size, dpi, name):
 
 def update_button(size, dpi, news):
     """Update in the head of the Updates page, under `news` lines of what is
-    new, one or more."""
-    return mm(18, dpi), mm(32.1 + 4.23 * news, dpi)
+    new, one or more. On a wide screen the page is one column in the middle."""
+    w, h = size
+    x = (w - mm(96.52, dpi)) / 2 + mm(14, dpi) if w > h else mm(18, dpi)
+    return x, mm(32.1 + 4.23 * news, dpi)
 
 
 def settings_row(size, dpi, above, noted=False, column=0):

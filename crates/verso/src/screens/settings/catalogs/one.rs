@@ -303,7 +303,7 @@ impl Page for CatalogPage {
 
     /// A test on its way holds the turn: its answer would have nowhere to go.
     fn can_auto_turn(&self) -> bool {
-        !self.over.is_open() && !self.is_testing()
+        !self.over.asks() && !self.is_testing()
     }
 }
 

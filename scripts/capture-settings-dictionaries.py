@@ -3,7 +3,8 @@
 of the Default set, dragging one, one's panel (from Get more, from a folder,
 missing), Translate with, Text size (the book's, and one of its own), Sets for languages with one set and its
 languages, Word forms and Folders; no dictionary, 20 and one that is missing;
-and the panels with the left hand and sideways.
+the panels with the left hand and sideways; and the pages with the details of
+dictionaries, folders and word forms, and with what couldn't be read.
 
 Run `cargo build` first. Output and disposable state stay under
 screenshots/settings-dictionaries.
@@ -15,6 +16,7 @@ import sim
 OUT = sim.out_dir('settings-dictionaries', clean=True)
 JOBS = 4
 SCREEN = sim.Screen(*sim.DEVICES['pw5'])
+WIDE = sim.Screen(SCREEN.h, SCREEN.w, SCREEN.dpi)
 WORDS = [('hello', '<k>hello</k> a greeting')]
 NAMES = ['Wiktionary, English', 'Open English WordNet', 'Wiktionary, Ukrainian']
 # The one that Get more downloaded.
@@ -29,13 +31,25 @@ def row(index, x=400):
     return SCREEN.tap(x, TOP + ROW * index + ROW // 2)
 
 
-def dictionaries(data, names, off=(), sets=(), missing=()):
-    """Installs `names` (the second one from Get more) and saves their order."""
+def details(index, tiles=2, screen=SCREEN, side='right'):
+    """Details in the panel of row `index` of a list whose rows have two lines,
+    over the panel's `tiles` - 1 last ones."""
+    return [*screen.tap(400, TOP + 150 * index + 75),
+            *screen.panel_tile(42.3, [10.5] * tiles, side=side)]
+
+
+def dictionaries(data, names, off=(), sets=(), missing=(), broken=()):
+    """Installs `names` (the second one from Get more) and saves their order.
+    Those in `broken` can't be read."""
     ids = []
     for name in names:
         if name != NAMES[1]:
             sim.dictionary(data, name, WORDS)
             ids.append(f'{name}/test.ifo')
+            if name in broken:
+                index = data / 'dictionaries' / name / 'test.idx'
+                index.unlink()
+                index.mkdir()
             continue
         sim.dictionary(data, PACK, WORDS)
         folder = data.parent / 'dictionaries' / PACK
@@ -46,9 +60,11 @@ def dictionaries(data, names, off=(), sets=(), missing=()):
         sim.write_json(folder / 'pack.json', {'id': PACK, 'version': 'a'})
         sim.write_json(folder.parent / 'installed.json', {'format': 1, 'packs': [{
             'id': PACK, 'version': 'a', 'name': name, 'description': '', 'kind': 'dictionary',
-            'languages': {'from': ['en'], 'to': ['en']}, 'variant': 'full', 'download': 1, 'unpacked': 1,
-            'sha256': '', 'archive': f'{PACK}.tar.gz', 'index_format': 1, 'licence': '', 'attribution': '',
-            'source_url': '', 'min_app': '0.1.0'}]})
+            'languages': {'from': 'en', 'to': 'en'}, 'variant': 'full', 'download': 1, 'unpacked': 1,
+            'sha256': '', 'archive': f'{PACK}.tar.gz', 'index_format': 1, 'licence': 'CC BY 4.0',
+            'attribution': 'From Open English WordNet 2025 by John P. McCrae and the Open English WordNet contributors, '
+                           'based on Princeton WordNet 3.0 (© 2006 Princeton University).',
+            'source_url': 'https://en-word.net/', 'min_app': '0.1.0'}]})
     order = [{'id': i, 'disabled': False} for i in [*ids, *missing]]
     if ids:
         sim.write_json(data / 'dictionaries.json', {'sets': [
@@ -56,12 +72,13 @@ def dictionaries(data, names, off=(), sets=(), missing=()):
 
 
 def capture(name, page='dictionaries', steps=(), names=NAMES, settings=None, orientation='portrait', folders=(), **saved):
-    data = sim.state(OUT / 'state' / name / 'data', OUT / 'state' / name / 'books',
+    storage = OUT / 'state' / name
+    data = sim.state(storage / 'verso/data', storage / 'books',
                      {'orientation': orientation, 'developer': True, **(settings or {})},
                      {'dictionary-folders.json': {'version': 1, 'folders': list(folders)}})
     dictionaries(data, names, **saved)
     sim.run(OUT / f'{name}.png', [*steps, '--settle'], data, device='pw5', screen=f'settings/{page}',
-            env={'VERSO_AMAZON_CATALOG': '/none'})
+            env={'VERSO_AMAZON_CATALOG': '/none', 'VERSO_STORAGE': str(storage)})
 
 
 def main():
@@ -94,6 +111,17 @@ def main():
         ('left-dictionary', dict(steps=row(1), settings={'hand': 'left'})),
         ('landscape-dictionaries', dict(orientation='landscape')),
         ('landscape-dictionary', dict(orientation='landscape', steps=row(1))),
+        ('details', dict(steps=details(1))),
+        ('details-get-more', dict(steps=details(2))),
+        ('details-missing', dict(steps=details(2), missing=['Longman/longman.ifo'])),
+        ('details-unread', dict(steps=details(1), broken=NAMES[2:])),
+        ('details-left', dict(steps=details(2, side='left'), settings={'hand': 'left'})),
+        ('details-landscape', dict(orientation='landscape', steps=details(2, screen=WIDE))),
+        ('details-folder', dict(page='dictionary-folders', steps=details(0, tiles=1))),
+        ('details-folder-many', dict(page='dictionary-folders', steps=details(0, tiles=1), names=many)),
+        ('details-word-forms', dict(page='word-forms', steps=SCREEN.tap(400, TOP + 75))),
+        ('details-problems', dict(page='dictionary-folders', steps=SCREEN.tap(400, TOP + 75),
+                                  folders=['/mnt/us/dictionaries', '/mnt/us/koreader/dict'])),
     ]
     with ThreadPoolExecutor(JOBS) as pool:
         jobs = [pool.submit(capture, name, **options) for name, options in scenes]

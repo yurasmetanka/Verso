@@ -1,4 +1,4 @@
-//! Updates: the sheet that offers one, the panel that gets it and restarts
+//! Updates: the question before one, the panel that gets it and restarts
 //! Verso to install it, and the question before going back to the previous
 //! version. What an update or a rollback leaves to tell is Home's
 //! (`books/news.rs`).
@@ -8,31 +8,21 @@ use verso_update::Version;
 use verso_update::check::{Module, ModuleState, Offer};
 use verso_update::launcher::{EXIT_GO_BACK, EXIT_INSTALL};
 
+#[cfg(test)]
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon};
+use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::platform::Waker;
-use crate::screens::paged_text::PagedText;
 use crate::screens::progress::ProgressPanel;
 use crate::screens::question::{Question, Reply, Stage, Title, WIDTHS_MM};
-use crate::screens::{Action, EventCx, Screen, release_notes};
+use crate::screens::{Action, EventCx, Screen};
 use crate::screens::{downloads, format};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK2, Theme};
+#[cfg(test)]
+use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind, Sheet};
 use crate::update::download::{DownloadError, Step};
 use crate::update::{self, DownloadState, FileOffer, Job, Status, Updates};
-
-/// A sheet at the bottom in portrait, or at the right in landscape, where a
-/// bottom sheet tall enough for its text would cover nearly everything.
-pub(crate) fn sheet(title: impl Into<String>, height: i32, screen: Rect, t: &Theme) -> Sheet {
-    if screen.w > screen.h {
-        Sheet::side(title, screen.w * 11 / 20, true, screen, t)
-    } else {
-        Sheet::open(title, height.min(screen.h - t.top_bar), screen, t)
-    }
-}
 
 /// `2026-12-01` → `1 December 2026`; anything else as it is.
 pub fn release_date(date: &str, l10n: L10n) -> String {
@@ -46,45 +36,36 @@ pub fn release_date(date: &str, l10n: L10n) -> String {
     }
 }
 
-/// What the person chose on the offer sheet.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum OfferEvent {
-    Close,
-    Update,
-    Later,
-    Skip,
-}
-
-/// "Verso 0.3.0": the download size and date, what's new, and Update /
-/// Later / Skip this version. The notes (`release_notes`) fill the room
-/// between the date and the buttons; longer ones turn in pages with a pager
-/// above the buttons, or by swiping. Portrait gets a bottom sheet of a fixed
-/// height, or the tallest one for notes that need pages; landscape a side
-/// sheet.
-pub struct OfferSheet {
-    sheet: Sheet,
-    screen: Rect,
-    pub offer: Offer,
-    meta: Rect,
-    notes: PagedText,
+/// "Update to Verso 0.7.0?": how much it downloads, or that it is from a file
+/// and what else that installs, with Update and Later. Where it can't be
+/// installed Update is gray, and the text says why.
+pub struct OfferQuestion {
+    question: Question<()>,
+    offer: Offer,
     /// The file offer the update is from, if it is not a download: what
     /// Update installs, whatever a rescan finds meanwhile.
-    pub(crate) file: Option<Arc<FileOffer>>,
-    /// Under the notes, a line each: the parts a file also installs, and why
-    /// Update is off (a part file to copy, or no launcher that installs).
-    foot: String,
-    /// The height `foot` needs at the sheet's width, once measured.
-    foot_h: i32,
-    update: Button,
-    later: Button,
-    skip: Button,
+    file: Option<Arc<FileOffer>>,
 }
 
-impl OfferSheet {
+impl OfferQuestion {
     /// `file`: the file offer this update comes from, if it does.
-    pub fn new(t: &Theme, screen: Rect, offer: Offer, file: Option<Arc<FileOffer>>, l10n: L10n) -> Self {
-        let (mut foot, mut can_update) = (Vec::new(), true);
+    pub fn new(offer: Offer, file: Option<Arc<FileOffer>>, l10n: L10n) -> Self {
+        Self::asking(offer, file, update::can_install(), l10n)
+    }
+
+    /// `can_install`: whether what started Verso installs updates.
+    fn asking(offer: Offer, file: Option<Arc<FileOffer>>, can_install: bool, l10n: L10n) -> Self {
+        let mut lines = Vec::new();
+        let mut blocked = false;
         if let Some(found) = file.as_ref().map(|f| &f.found) {
+            if found.missing.is_empty() {
+                let device = crate::platform::device_name();
+                lines.push(l10n.fmt("updates-file-ready", &[("device", device.into())]));
+            } else {
+                let files: Vec<&str> = found.missing.iter().map(|m| m.name.as_str()).collect();
+                lines.push(l10n.fmt("update-file-blocked", &[("files", files.join(", ").into())]));
+                blocked = true;
+            }
             let names: Vec<&str> = found
                 .parts
                 .iter()
@@ -94,38 +75,27 @@ impl OfferSheet {
                 })
                 .collect();
             if !names.is_empty() {
-                foot.push(l10n.fmt("update-file-parts", &[("names", names.join(", ").into())]));
+                lines.push(l10n.fmt("update-file-parts", &[("names", names.join(", ").into())]));
             }
-            if !found.missing.is_empty() {
-                let files: Vec<&str> = found.missing.iter().map(|m| m.name.as_str()).collect();
-                foot.push(l10n.fmt("update-file-blocked", &[("files", files.join(", ").into())]));
-                can_update = false;
-            }
+        } else {
+            let size = format::file_size(offer.download, l10n);
+            lines.push(l10n.fmt("update-question-size", &[("size", size.into())]));
         }
-        if !update::can_install() {
-            foot.push(l10n.t("update-blocked").into_owned());
-            can_update = false;
+        if !can_install {
+            lines.push(l10n.t("update-blocked").into_owned());
+            blocked = true;
         }
-        let mut update = Button::new(l10n.t("update-action"), ButtonKind::Primary);
-        update.enabled = can_update;
-        let mut this = Self {
-            sheet: sheet(format!("Verso {}", offer.version), t.mm(100.0), screen, t),
-            screen,
-            notes: release_notes::paged(&offer.notes, Rect::default(), t, l10n),
-            offer,
-            meta: Rect::default(),
-            file,
-            foot: foot.join("\n"),
-            foot_h: t.mm(7.0),
-            update,
-            later: Button::new(l10n.t("update-later"), ButtonKind::Secondary),
-            skip: Button::new(l10n.t("update-skip"), ButtonKind::Secondary),
-        };
-        this.place(t);
-        this
+        let title = l10n.fmt("update-question-title", &[("version", offer.version.to_string().into())]);
+        let answers = vec![
+            (Icon::Download, l10n.t("update-action").into_owned()),
+            (Icon::Close, l10n.t("update-later").into_owned()),
+        ];
+        let question = Question::new((), Title::plain(title), lines.join("\n"), answers);
+        let question = if blocked { question.refused() } else { question };
+        Self { question, offer, file }
     }
 
-    /// The job Update runs: the sheet's own file offer, or the download of its version.
+    /// The job Update runs: its own file offer, or the download of its version.
     pub fn job(&self) -> Job {
         match &self.file {
             Some(file) => Job::UpdateFromFiles(file.clone()),
@@ -133,122 +103,19 @@ impl OfferSheet {
         }
     }
 
-    /// Lays the sheet out at its size: the buttons along its bottom, the
-    /// notes above them.
-    fn place(&mut self, t: &Theme) {
-        let c = self.sheet.content(t);
-        let bottom = c.bottom() - t.margin - t.button_h;
-        let w = (c.w - t.mm(3.0)) / 2;
-        self.later.place(Rect::new(c.x, bottom, w, t.button_h), t);
-        self.skip.place(Rect::new(c.right() - w, bottom, w, t.button_h), t);
-        self.update.place(Rect::new(c.x, bottom - t.mm(3.0) - t.button_h, c.w, t.button_h), t);
-        // Room for two lines: the meta line splits on 800x600.
-        self.meta = Rect { h: t.mm(7.0), ..c };
-        let notes_top = c.y + t.mm(6.0) + t.mm(12.0);
-        let notes_bottom =
-            if self.foot.is_empty() { self.update.rect().y - t.mm(4.0) } else { self.foot_rect(t).y - t.mm(3.0) };
-        self.notes.place(Rect::new(c.x, notes_top, c.w, (notes_bottom - notes_top).max(1)), t);
-    }
-
-    /// Lays the notes out. Notes that need pages get the tallest bottom
-    /// sheet, for fewer of them; one page, a sheet just tall enough.
-    fn lay_out(&mut self, text: &mut crate::gfx::TextRenderer, t: &Theme) {
-        if self.notes.laid_out() {
-            return;
-        }
-        let foot_h = text.measure(&self.foot, t.small, Some(self.meta.w as f32)).1.ceil() as i32;
-        if !self.foot.is_empty() && foot_h.max(t.mm(7.0)) != self.foot_h {
-            self.foot_h = foot_h.max(t.mm(7.0));
-            self.place(t);
-        }
-        self.notes.lay_out(text);
-        if let Some(height) = fitted_height(&self.sheet, &self.notes, self.screen) {
-            self.sheet = sheet(self.sheet.title.clone(), height, self.screen, t);
-            self.place(t);
-            self.notes.lay_out(text);
-        }
-    }
-
-    /// One line, or two split at the dot where one doesn't fit (800x600).
-    fn meta_line(&self, text: &mut crate::gfx::TextRenderer, t: &Theme, l10n: L10n) -> String {
-        let date = release_date(&self.offer.released, l10n);
-        let (one, two, first) = if self.file.is_some() {
-            ("update-meta-file-line", "update-meta-file-two-lines", ("device", crate::platform::device_name().into()))
-        } else {
-            let size = format::file_size(self.offer.download, l10n);
-            ("update-meta-line", "update-meta-two-lines", ("size", size.into()))
-        };
-        let args = [first, ("date", date.into())];
-        let line = l10n.fmt(one, &args);
-        if text.width(&line, t.small) <= self.meta.w as f32 { line } else { l10n.fmt(two, &args) }
-    }
-
-    /// The lines under the notes: the parts a file installs, and where Update is off, why.
-    fn foot_rect(&self, t: &Theme) -> Rect {
-        let m = self.meta;
-        Rect::new(m.x, self.update.rect().y - self.foot_h - t.mm(2.0), m.w, self.foot_h)
+    pub fn version(&self) -> &Version {
+        &self.offer.version
     }
 
     pub fn draw(&mut self, cx: &mut DrawCx) {
-        let t = cx.theme;
-        self.lay_out(cx.text, t);
-        self.sheet.draw(cx);
-        let meta = self.meta_line(cx.text, t, cx.l10n);
-        cx.paragraph(&meta, t.small.gray(INK2), self.meta, HAlign::Left);
-        let notes = self.notes.body();
-        cx.section_label(&cx.l10n.t("update-whats-new"), Rect::new(notes.x, notes.y - t.mm(8.0), notes.w, t.mm(8.0)));
-        self.notes.draw(cx);
-        if !self.foot.is_empty() {
-            cx.paragraph(&self.foot, t.small.gray(INK2), self.foot_rect(t), HAlign::Left);
-        }
-        self.update.draw(cx);
-        self.later.draw(cx);
-        self.skip.draw(cx);
+        self.question.draw(cx);
     }
 
-    pub fn on_gesture(&mut self, g: &Gesture) -> Option<OfferEvent> {
-        if self.sheet.on_gesture(g) {
-            Some(OfferEvent::Close)
-        } else if self.update.on_gesture(g) {
-            Some(OfferEvent::Update)
-        } else if self.later.on_gesture(g) {
-            Some(OfferEvent::Later)
-        } else if self.skip.on_gesture(g) {
-            Some(OfferEvent::Skip)
-        } else {
-            self.notes.on_gesture(g);
-            None
-        }
+    /// Some(true) to update, Some(false) for Later, which a tap beside it
+    /// means too.
+    pub fn on_gesture(&mut self, g: &Gesture) -> Option<bool> {
+        self.question.on_gesture(g).map(Reply::accepts)
     }
-
-    pub fn on_key(&mut self, key: crate::platform::KeyAction) -> bool {
-        self.notes.on_key(key)
-    }
-
-    /// Carries out Later or Skip.
-    pub fn apply(&self, event: &OfferEvent, updates: &Updates) {
-        match event {
-            OfferEvent::Later => updates.postpone(&self.offer.version),
-            OfferEvent::Skip => updates.skip(&self.offer.version),
-            OfferEvent::Close | OfferEvent::Update => {}
-        }
-    }
-}
-
-/// The bottom sheet's height once its notes are laid out, when it should
-/// change: the whole screen for notes in pages, or less for one page so the
-/// refreshed area stays tight. None in landscape (a full-height side sheet)
-/// or when the height is already right.
-fn fitted_height(sheet: &Sheet, notes: &PagedText, screen: Rect) -> Option<i32> {
-    if screen.w > screen.h {
-        return None;
-    }
-    let height = match notes.one_page_height() {
-        Some(needed) => sheet.rect().h - (notes.body().h - needed).max(0),
-        None if notes.pager.pages > 1 => screen.h,
-        None => return None,
-    };
-    (height != sheet.rect().h).then_some(height)
 }
 
 /// Downloads the update (or stages a module install or removal), says that
@@ -647,21 +514,14 @@ pub(crate) fn sample_file(
     })
 }
 
-/// Release notes too long for one page of the offer sheet on any screen.
 /// A keeper with Automatic mode off, for an `Updates` in tests.
 #[cfg(test)]
 pub(crate) fn test_keeper() -> Arc<crate::platform::wifi::Keeper> {
     Arc::new(crate::platform::wifi::Keeper::new(Arc::new(crate::platform::wifi::DeviceRadio), false))
 }
 
-#[cfg(test)]
-fn long_notes() -> String {
-    let item = "- A change that takes a line or two to describe on a small screen.\n";
-    format!("The tenth beta.\n\n## Reading\n{}\n## Library\n{}", item.repeat(12), item.repeat(12))
-}
-
-/// The offer (with one page of notes, and with several) and go-back
-/// sheets, for `screens/fit_tests.rs`.
+/// The offer, going back, and an update under way or stopped, for
+/// `screens/fit_tests.rs`.
 #[cfg(test)]
 pub(super) fn fit_samples(
     t: &Theme,
@@ -669,7 +529,6 @@ pub(super) fn fit_samples(
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    use crate::ui::fit::{Parts, text_h};
     let mut samples = Vec::new();
     // From a file, with a part to install and two part files to copy.
     let file = sample_file(
@@ -677,26 +536,9 @@ pub(super) fn fit_samples(
         &[("fonts-sans", "fonts-sans-10.12.3.tar.gz"), ("ru-forms", "ru-forms-10.12.3.tar.gz")],
         &[],
     );
-    for (name, notes, file) in [
-        ("OfferSheet", "Faster page turns.\n\n- Dictionary fixes.".into(), None),
-        ("OfferSheet pages", long_notes(), None),
-        ("OfferSheet from file", "Faster page turns.\n\n- Dictionary fixes.".into(), Some(file)),
-    ] {
-        let mut o = OfferSheet::new(t, screen, sample_offer(&notes), file, l10n);
-        o.lay_out(text, t);
-        let mut buttons = vec![o.update.rect(), o.later.rect(), o.skip.rect()];
-        if o.notes.pager.visible() {
-            buttons.push(o.notes.pager.rect());
-        }
-        let needed = o.notes.one_page_height().unwrap_or(t.body.line_height().ceil() as i32);
-        let mut sheet = Parts::new(name, o.sheet.rect(), buttons).body(o.notes.body(), needed);
-        let meta = o.meta_line(text, t, l10n);
-        sheet = sheet.body(o.meta, text_h(text, &meta, t.small, o.meta.w));
-        if !o.foot.is_empty() {
-            let r = o.foot_rect(t);
-            sheet = sheet.body(r, text_h(text, &o.foot, t.small, r.w));
-        }
-        samples.push(sheet);
+    for (name, file) in [("OfferQuestion", None), ("OfferQuestion from file", Some(file))] {
+        let offer = OfferQuestion::new(sample_offer("Faster page turns."), file, l10n);
+        samples.extend(offer.question.fit_parts(name, t, screen, text, l10n));
     }
     let back = GoBackSheet::new(&"10.12.3".parse().unwrap(), &"10.11.0".parse().unwrap(), l10n);
     samples.extend(back.0.fit_parts("GoBackSheet", t, screen, text, l10n));
@@ -769,78 +611,36 @@ mod tests {
         assert_eq!(release_date("2026-13-01", l10n), "2026-13-01");
     }
 
-    /// A file offer says it is from a file (no download size), lists the
-    /// parts it also installs, and while a part file is missing says which
-    /// to copy and turns Update off; an online one has none of that.
+    /// The question names the size of a download. For a file it says so, with
+    /// the parts it also installs; while a part file is missing it says which
+    /// to copy, and Update takes no touches.
     #[test]
     fn a_file_offer_lists_its_parts_and_waits_for_the_missing_ones() {
-        let (l10n, t) = (L10n::default(), Theme::for_dpi(300));
-        let screen = Rect::new(0, 0, 1272, 1696);
-        let mut text = crate::gfx::TextRenderer::new();
-        let device = crate::platform::device_name();
-        let sheet = |file| OfferSheet::new(&t, screen, sample_offer("Notes."), file, l10n);
-
-        // Without a launcher that installs (as in tests), "Start Verso normally…" is the last line.
-        let first = |s: &OfferSheet| s.foot.lines().next().unwrap_or_default().to_owned();
-        let online = sheet(None);
-        assert_eq!(online.foot.lines().count(), usize::from(!update::can_install()));
-        assert!(online.meta_line(&mut text, &t, l10n).contains("12.3 MB download"));
-
-        let ready = sheet(Some(sample_file(&[("fonts-serif", "Serif fonts")], &[], &[])));
-        assert_eq!(first(&ready), "Also installs: Serif fonts");
-        let meta = ready.meta_line(&mut text, &t, l10n);
-        assert_eq!(meta, format!("From a file on your {device} · released 1 December 2026"));
-
-        let blocked = sheet(Some(sample_file(&[], &[("fonts-sans", "fonts-sans-10.12.3.tar.gz")], &[])));
-        assert_eq!(
-            first(&blocked),
-            "Copy fonts-sans-10.12.3.tar.gz beside the zip first, or remove that download in Downloads."
-        );
-    }
-
-    /// The sheet starts the job for the offer it showed, with no lookup on tap.
-    #[test]
-    fn the_sheet_starts_the_job_for_its_own_offer() {
-        let (l10n, t) = (L10n::default(), Theme::for_dpi(300));
-        let screen = Rect::new(0, 0, 1272, 1696);
-        let file = sample_file(&[], &[], &[]);
-        let sheet = OfferSheet::new(&t, screen, sample_offer("Notes."), Some(file.clone()), l10n);
-        assert!(matches!(sheet.job(), Job::UpdateFromFiles(a) if Arc::ptr_eq(&a, &file)));
-        let online = OfferSheet::new(&t, screen, sample_offer("Notes."), None, l10n);
-        assert!(matches!(online.job(), Job::Update(v) if v == "10.12.3".parse().unwrap()));
-    }
-
-    #[test]
-    fn long_notes_turn_in_pages_and_short_ones_fit() {
-        use crate::gfx::{Canvas, IconRenderer, TextRenderer};
-        use crate::ui::gesture::Direction;
         let l10n = L10n::default();
-        let (mut text, mut icons) = (TextRenderer::new(), IconRenderer::default());
-        for (w, h, dpi) in [(1272, 1696, 300), (800, 600, 167)] {
-            let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
-            let mut canvas = Canvas::new(w as u32, h as u32);
-            let mut draw =
-                |o: &mut OfferSheet| o.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut vec![]));
-            let mut short = OfferSheet::new(&t, screen, sample_offer("Faster page turns."), None, l10n);
-            let (before, sheet_h) = (short.notes.body(), short.sheet.rect().h);
-            draw(&mut short);
-            assert!(!short.notes.pager.visible(), "{w}x{h}");
-            if w > h {
-                assert!(short.notes.body().h > before.h, "{w}x{h}: one page takes the pager's room too");
-            } else {
-                assert!(short.sheet.rect().h < sheet_h, "{w}x{h}: the bottom sheet shrinks to its notes");
-                assert!(short.notes.one_page_height().is_some_and(|n| n <= short.notes.body().h), "{w}x{h}");
-            }
-            let mut long = OfferSheet::new(&t, screen, sample_offer(&long_notes()), None, l10n);
-            draw(&mut long);
-            assert!(long.notes.pager.visible() && long.notes.pager.pages > 1, "{w}x{h}");
-            let (body, pager) = (long.notes.body(), long.notes.pager.rect());
-            assert!(body.bottom() < pager.y && pager.bottom() < long.update.rect().y, "{w}x{h}: pager between");
-            let at = body.center();
-            assert_eq!(long.on_gesture(&Gesture::Swipe { dir: Direction::Left, from: at, to: at }), None);
-            assert_eq!(long.notes.pager.page, 1, "{w}x{h}: a swipe turns the page");
-            draw(&mut long);
-        }
+        let ask = |file, can_install| {
+            let asked = OfferQuestion::asking(sample_offer("Notes."), file, can_install, l10n).question;
+            (asked.text().to_owned(), !asked.answers()[0].dimmed)
+        };
+        assert_eq!(ask(None, true), ("It downloads 12.3 MB.".into(), true));
+        let by_hand = "It downloads 12.3 MB.\nStart Verso normally to install updates.";
+        assert_eq!(ask(None, false), (by_hand.into(), false));
+        let device = crate::platform::device_name();
+        let from_file = format!("Ready to install from a file on your {device}.\nAlso installs: Serif fonts");
+        assert_eq!(ask(Some(sample_file(&[("fonts-serif", "Serif fonts")], &[], &[])), true), (from_file, true));
+        let missing = "Copy fonts-sans-10.12.3.tar.gz beside the zip first, or remove that download in Downloads.";
+        let file = sample_file(&[], &[("fonts-sans", "fonts-sans-10.12.3.tar.gz")], &[]);
+        assert_eq!(ask(Some(file), true), (missing.into(), false));
+    }
+
+    /// It starts the job for the offer it showed, with no lookup on tap.
+    #[test]
+    fn the_question_starts_the_job_for_its_own_offer() {
+        let l10n = L10n::default();
+        let file = sample_file(&[], &[], &[]);
+        let offer = OfferQuestion::new(sample_offer("Notes."), Some(file.clone()), l10n);
+        assert!(matches!(offer.job(), Job::UpdateFromFiles(a) if Arc::ptr_eq(&a, &file)));
+        let online = OfferQuestion::new(sample_offer("Notes."), None, l10n);
+        assert!(matches!(online.job(), Job::Update(v) if v == "10.12.3".parse().unwrap()));
     }
 
     fn with_panel(test: impl FnOnce(&mut UpdateScreen, &mut EventCx)) {

@@ -504,7 +504,6 @@ dict-folders-limit = Trop de fichiers · { $count }
 dict-folders-always-included = Toujours inclus · { $status }
 dict-folders-limit-detail = Verso a arrêté la recherche dans ce dossier. Certains dictionnaires peuvent manquer.
 dict-folders-verso-detail = Verso effectue toujours une recherche dans son propre dossier. Vous pouvez copier vos dictionnaires StarDict ici ou dans un sous-dossier.
-dict-folders-list-heading = Dictionnaires :
 dict-folders-config-error = Impossible de lire la configuration des dossiers de dictionnaires. La recherche est limitée au dossier de Verso. Ajouter un dossier remplace cette configuration. { $error }
 dict-folders-note = Verso parcourt ces dossiers et leurs sous-dossiers. Retirer un dossier de la liste ne supprime aucun fichier. Touchez un dossier pour afficher ses détails.
 dict-folder-removed = Dossier retiré : { $name }
@@ -582,19 +581,9 @@ ko-import-note-up-to-date = Rien à importer : toutes les données sont déjà d
 update-blocked = Démarrez Verso normalement pour installer les mises à jour.
 update-action = Mettre à jour
 update-later = Plus tard
-update-skip = Ignorer cette version
 update-no-notes = Aucune note pour cette version.
-update-meta-line = Téléchargement de { $size } · publié le { $date }
-update-meta-two-lines =
-    Téléchargement de { $size }
-    Publié le { $date }
-update-meta-file-line = Depuis un fichier sur { $device } · publié le { $date }
-update-meta-file-two-lines =
-    Depuis un fichier sur { $device }
-    Publié le { $date }
 update-file-parts = Installe aussi : { $names }
 update-file-blocked = Copiez d’abord { $files } dans le même dossier que l’archive ZIP, ou supprimez ce téléchargement dans Téléchargements.
-update-whats-new = Nouveautés
 downloads-title = Téléchargements
 update-installing-module = Installation de { $name }
 update-removing-module = Suppression de { $name }
@@ -1102,11 +1091,7 @@ dicts-delete-dictionary-title = Supprimer le dictionnaire
 dicts-delete-set-message = Supprimer « { $name } » ? L’ordre, l’état d’activation et les langues de ce groupe seront supprimés. Les livres qui l’utilisaient passeront au groupe de leur langue ou au groupe Par défaut.
 dicts-delete-set-title = Supprimer le groupe
 dicts-deleting = Suppression…
-dicts-detail-read-error = Erreur de lecture :
-dicts-detail-source = Source :
-dicts-detail-source-path = Chemin source :
 dicts-details = Détails
-dicts-details-title = Détails du dictionnaire
 dicts-edit-language-codes = Modifier les codes de langue
 dicts-editor-languages-placeholder = Codes de langue
 dicts-enter-set-name = Saisissez un nom de groupe
@@ -1116,9 +1101,7 @@ dicts-invalid-language-tag = Code de langue non valide
 dicts-languages = Langues
 dicts-missing = Manquant
 dicts-missing-details = Ce dictionnaire n’est plus sur le disque. Sa position et son état d’activation sont conservés dans chaque groupe jusqu’à ce que vous l’oubliiez.
-dicts-missing-title = Dictionnaire manquant
 dicts-new-set = Nouveau groupe
-dicts-no-read-error = Aucune erreur de lecture.
 dicts-not-installed = Non installé
 dicts-note-checking = Vérification des dictionnaires…
 dicts-note-empty-set = Aucun dictionnaire trouvé. Ajoutez un dossier ou copiez des fichiers StarDict dans le dossier de dictionnaires de Verso.
@@ -1137,22 +1120,15 @@ dicts-unreadable-tap = Lecture impossible · Touchez pour afficher les détails
 dicts-wordforms = Formes des mots
 dicts-wordforms-builtin-detail = Intégré à Verso.
 dicts-wordforms-details-title = Formes des mots ({ $language })
-dicts-wordforms-files = Fichiers du dossier hunspell : { $files }
-dicts-wordforms-footer = Si un dictionnaire ne contient pas le mot sélectionné ({ $language }), Verso recherche ses formes de base.
-dicts-wordforms-hunspell-detail = Source : dictionnaire Hunspell { $dictionary } ({ $encoding }).
 dicts-wordforms-need-attention =
     { $count ->
         [one] { $count } élément à vérifier
        *[other] { $count } éléments à vérifier
     }
 dicts-wordforms-none = Aucune installée
-dicts-wordforms-not-used = Non utilisé ({ $why }) : { $files }
 dicts-wordforms-offer-sub = Non installé · Téléchargement de { $size }
-dicts-wordforms-pack-detail = Source : { $source }
 dicts-wordforms-russian-available = Russe disponible
 dicts-wordforms-unsupported-sub = Encodage { $encoding } non pris en charge · Utilisez une copie en UTF-8
-dicts-wordforms-unused-first = seul le premier par ordre alphabétique est utilisé
-dicts-wordforms-unused-own = formes propres à la langue ({ $language })
 lookup-action-highlight = Surligner
 lookup-action-note = Note
 lookup-action-search = Chercher

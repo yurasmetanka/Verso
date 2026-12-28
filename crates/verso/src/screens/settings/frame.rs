@@ -1254,9 +1254,8 @@ impl Screen for SettingsFrame {
     }
 
     fn on_key(&mut self, key: KeyAction, cx: &mut EventCx) -> Action {
-        let taken = self.pages().find(|page| page.has_overlay()).map(|page| page.overlay_key(key, cx));
-        if taken.is_some() {
-            self.stale = true;
+        if self.pages().any(|page| page.has_overlay()) {
+            // A question has no pages.
         } else if self.panel.is_none()
             && let View::Page(page) = &mut self.view
             && page.fill().is_some()
@@ -1305,6 +1304,8 @@ impl Screen for SettingsFrame {
         self.follow(cx);
         let saved = self.key.is_some_and(|old| old != self.key(old.font));
         if self.sync_rows(cx.theme) || saved {
+            // The title may have changed with them.
+            self.stale = true;
             cx.redraw();
         }
         if let Some(panel) = &mut self.panel {
@@ -1467,6 +1468,10 @@ impl SettingsFrame {
         self.stale = true;
         let View::Page(page) = &mut self.view else { return None };
         (page.as_mut() as &mut dyn std::any::Any).downcast_mut()
+    }
+
+    pub(super) fn shown_title(&self) -> &str {
+        &self.header.title
     }
 
     /// The tab `i`, or Close after the last of them.

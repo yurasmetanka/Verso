@@ -5,21 +5,25 @@
 use crate::dictionary::sets::DEFAULT;
 use crate::dictionary::{WordFormsSource, WordFormsStatus};
 use crate::i18n::L10n;
-use crate::platform::KeyAction;
 use crate::screens::downloads::ModuleSheet;
 use crate::screens::format::{file_size, language_label, language_name};
-use crate::screens::settings::model::{Page, Row, RowEvent, RowId, Section, row_for, row_key};
-use crate::screens::settings::overlay::Overlay;
+use crate::screens::settings::model::{Next, Page, Row, RowEvent, RowId, Section, row_for, row_key};
 use crate::screens::settings::{Env, PageId};
 use crate::screens::update::UpdateScreen;
 use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
 
+use super::details::{About, DetailsPage};
 use super::shelf::{Shared, Shelf};
-use super::{problem_row, read_problems};
+use super::{PROBLEMS, problem_row, problems_page};
 
 const FORMS: &str = "forms";
+
+/// The row of a language.
+pub(super) fn row_of(language: &str) -> RowId {
+    row_for(FORMS, language)
+}
 
 /// The languages with word forms, and what waits for the reader, if anything.
 pub(super) fn summary(shelf: &Shelf, l10n: L10n) -> (String, Option<String>) {
@@ -46,14 +50,14 @@ pub(super) fn summary(shelf: &Shelf, l10n: L10n) -> (String, Option<String>) {
 pub(in crate::screens::settings) struct FormsPage {
     env: Env,
     shelf: Shared,
-    over: Overlay,
+    next: Option<Next>,
     /// Asks before installing the offered pack.
     install: Option<ModuleSheet>,
 }
 
 impl FormsPage {
     pub(in crate::screens::settings) fn new(env: Env, opened: bool) -> Self {
-        Self { shelf: Shelf::new(env.clone(), DEFAULT, opened), env, over: Overlay::default(), install: None }
+        Self { shelf: Shelf::new(env.clone(), DEFAULT, opened), env, next: None, install: None }
     }
 
     #[cfg(test)]
@@ -69,12 +73,6 @@ impl FormsPage {
     #[cfg(test)]
     pub(super) fn summary(&self, l10n: L10n) -> (String, Option<String>) {
         summary(&self.shelf.borrow(), l10n)
-    }
-
-    #[cfg(test)]
-    pub(super) fn details_for_test(&self) -> Vec<String> {
-        self.wait();
-        self.shelf.borrow().word_forms.iter().map(|forms| details(forms, L10n::default())).collect()
     }
 
     /// Whether a language's row is the pack that Downloads can install.
@@ -93,7 +91,7 @@ impl Page for FormsPage {
         let shelf = self.shelf.borrow();
         let mut rows: Vec<Row> = problem_row(&shelf, l10n).into_iter().collect();
         rows.extend(shelf.word_forms.iter().map(|forms| {
-            let row = Row::link(row_for(FORMS, &forms.language), language_label(&forms.language, l10n));
+            let row = Row::link(row_of(&forms.language), language_label(&forms.language, l10n));
             if let Some(module) = shelf.offer.as_ref().filter(|_| Self::is_offered(&shelf, forms)) {
                 let size = file_size(module.download, l10n);
                 return row.sub(l10n.fmt("dicts-wordforms-offer-sub", &[("size", size.into())]));
@@ -116,8 +114,8 @@ impl Page for FormsPage {
 
     fn on_row(&mut self, id: RowId, _event: RowEvent, cx: &mut EventCx) -> Action {
         let shelf = self.shelf.borrow();
-        if id == "problems" {
-            read_problems(&shelf, &mut self.over, cx);
+        if id == PROBLEMS {
+            self.next = Some(problems_page(&self.env, &self.shelf, PageId::WordForms));
         }
         let Some(language) = row_key(id, FORMS) else { return Action::None };
         let Some(forms) = shelf.word_forms.iter().find(|forms| forms.language == language) else {
@@ -127,18 +125,18 @@ impl Page for FormsPage {
             self.install = Some(ModuleSheet::new(module, false, None, cx.l10n));
             return Action::None;
         }
-        let name = language_name(language, cx.l10n).into_owned();
-        let title = cx.l10n.fmt("dicts-wordforms-details-title", &[("language", name.into())]);
-        self.over.read(&title, details(forms, cx.l10n), cx);
+        let about = About::WordForms(language.to_owned());
+        let page = DetailsPage::new(self.env.clone(), self.shelf.clone(), about);
+        self.next = Some(Next::Page(Box::new(page)));
         Action::None
     }
 
-    fn over(&self) -> Option<&Overlay> {
-        Some(&self.over)
+    fn next(&mut self) -> Option<Next> {
+        self.next.take()
     }
 
     fn has_overlay(&self) -> bool {
-        self.over.is_open() || self.install.is_some()
+        self.install.is_some()
     }
 
     fn asks(&self) -> bool {
@@ -146,17 +144,13 @@ impl Page for FormsPage {
     }
 
     fn draw_overlay(&mut self, cx: &mut DrawCx) {
-        match &mut self.install {
-            Some(sheet) => sheet.draw(cx),
-            None => self.over.draw(cx),
+        if let Some(sheet) = &mut self.install {
+            sheet.draw(cx);
         }
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
-        let Some(sheet) = &mut self.install else {
-            self.over.on_gesture(g, cx);
-            return Action::None;
-        };
+        let Some(sheet) = &mut self.install else { return Action::None };
         match sheet.on_gesture(g) {
             Some(true) => {
                 let job = sheet.job();
@@ -172,10 +166,6 @@ impl Page for FormsPage {
         }
     }
 
-    fn overlay_key(&mut self, key: KeyAction, cx: &mut EventCx) {
-        self.over.on_key(key, cx);
-    }
-
     fn on_background(&mut self, cx: &mut EventCx) {
         self.shelf.borrow_mut().on_background(cx);
     }
@@ -187,51 +177,4 @@ impl Page for FormsPage {
     fn busy(&self) -> bool {
         self.shelf.borrow().is_pending()
     }
-}
-
-/// A language's source or error, its Hunspell files and the Hunspell
-/// dictionaries it doesn't use.
-fn details(forms: &WordFormsStatus, l10n: L10n) -> String {
-    let name = language_name(&forms.language, l10n);
-    let name = name.as_ref();
-    let mut text = match &forms.source {
-        WordFormsSource::NotInstalled => {
-            return l10n.fmt("dicts-wordforms-not-installed-detail-place", &[("language", name.into())]);
-        }
-        WordFormsSource::BuiltIn => l10n.t("dicts-wordforms-builtin-detail").into_owned(),
-        WordFormsSource::Pack(source) => l10n.fmt("dicts-wordforms-pack-detail", &[("source", source.as_str().into())]),
-        WordFormsSource::Hunspell { name: dictionary, encoding, .. } => l10n.fmt(
-            "dicts-wordforms-hunspell-detail",
-            &[("dictionary", dictionary.as_str().into()), ("encoding", encoding.as_str().into())],
-        ),
-        WordFormsSource::Unsupported { name: dictionary, encoding } => l10n.fmt(
-            "dicts-wordforms-unsupported-look-again",
-            &[
-                ("dictionary", dictionary.as_str().into()),
-                ("encoding", encoding.as_str().into()),
-                ("language", name.into()),
-            ],
-        ),
-        WordFormsSource::Error(error) => {
-            format!("{}\n\n{error}", l10n.fmt("dicts-wordforms-error-look-again", &[("language", name.into())]))
-        }
-    };
-    if !forms.files.is_empty() {
-        let line = l10n.fmt("dicts-wordforms-files", &[("files", forms.files.join(", ").into())]);
-        text.push_str(&format!("\n\n{line}"));
-    }
-    if !forms.unused.is_empty() {
-        let why = match forms.source {
-            WordFormsSource::BuiltIn | WordFormsSource::Pack(_) => {
-                l10n.fmt("dicts-wordforms-unused-own", &[("language", name.into())])
-            }
-            _ => l10n.t("dicts-wordforms-unused-first").into_owned(),
-        };
-        let line =
-            l10n.fmt("dicts-wordforms-not-used", &[("why", why.into()), ("files", forms.unused.join(", ").into())]);
-        text.push_str(&format!("\n\n{line}"));
-    }
-    let footer = l10n.fmt("dicts-wordforms-footer", &[("language", name.into())]);
-    text.push_str(&format!("\n\n{footer}"));
-    text
 }

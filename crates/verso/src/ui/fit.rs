@@ -5,7 +5,7 @@
 //! that buttons keep apart (`Fills`), in a sweep of its own beside it.
 
 use crate::geom::Rect;
-use crate::gfx::{Canvas, IconRenderer, TextRenderer, TextStyle};
+use crate::gfx::{Canvas, IconRenderer, TextRenderer};
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 
@@ -39,11 +39,6 @@ impl Parts {
         self.title = Some((rect, needed));
         self
     }
-}
-
-/// The height `text` needs in `style`, wrapped at `width`.
-pub fn text_h(text: &mut TextRenderer, s: &str, style: TextStyle, width: i32) -> i32 {
-    text.measure(s, style, Some(width as f32)).1.ceil() as i32
 }
 
 /// What doesn't fit, one line per broken rule; empty when everything does.

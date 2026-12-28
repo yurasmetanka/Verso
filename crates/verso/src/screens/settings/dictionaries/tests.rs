@@ -16,7 +16,7 @@ use crate::store::Store;
 use crate::ui::gesture::Gesture;
 
 use super::shelf::{Item, wants_russian_forms};
-use super::{SetPage, forms, row_of};
+use super::{About, SetPage, forms, row_of};
 
 /// Writes a small dictionary of each name to `dir`.
 pub(in crate::screens::settings) fn install(dir: &std::path::Path, names: &[&str]) {
@@ -313,8 +313,65 @@ fn another_folders_dictionary_has_no_delete() {
     let row = b.frame.list().rows().find(|row| row.name == "e").unwrap().id.unwrap();
     b.press(row);
     assert_eq!(b.ids(), ["on", "details"]);
+}
+
+/// Details are a page over the list the dictionary was opened from, and say
+/// only what there is to say. Turning the display keeps the page and its way
+/// back.
+#[test]
+fn details_are_a_page_that_goes_back_to_the_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir, &["a", "b"]);
+    fs::remove_file(store.dictionary_dir().join("b.idx")).unwrap();
+    let mut b = open(&store, PageId::Lookup);
+    b.name("a");
     b.press("details");
-    assert!(b.frame.top_page().unwrap().has_overlay());
+    assert_eq!(b.frame.name(), "Dictionary details");
+    assert!(b.frame.panel().is_none(), "a page, not a panel");
+    let place = |name: &str| {
+        let folder = crate::screens::folders::display_folder(&store.dictionary_dir(), crate::i18n::L10n::default());
+        ("Where it is".to_owned(), format!("The file {name}.ifo, in the folder {folder}."), String::new())
+    };
+    assert_eq!(b.rows(), [place("a")]);
+    let back = |b: &mut Bench| b.tap(b.frame.back_button());
+    back(&mut b);
+    assert_eq!((b.frame.name(), order(&b)), ("Dictionaries", "a b".into()));
+
+    b.name("b");
+    b.press("details");
+    let rows = b.rows();
+    assert_eq!((rows[0].0.as_str(), &rows[1..]), ("Couldn’t be read", &[place("b")][..]));
+    let mut turned = open(
+        &store,
+        SettingsScreen::DictionaryDetails(About::Dictionary { set: DEFAULT.into(), dictionary: "b.ifo".into() }),
+    );
+    assert_eq!(turned.rows(), rows);
+    back(&mut turned);
+    assert_eq!(turned.frame.name(), "Dictionaries");
+}
+
+/// The list can come after the page: its title follows then, too.
+#[test]
+fn the_title_of_details_follows_what_the_worker_finds() {
+    use crate::screens::settings::testing::{Held, draw, env, settle};
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir, &["a"]);
+    let (ifo, idx) = (store.dictionary_dir().join("a.ifo"), store.dictionary_dir().join("a.idx"));
+    let index = fs::read(&idx).unwrap();
+    fs::remove_file(&idx).unwrap();
+    fs::write(&ifo, fs::read_to_string(&ifo).unwrap().replace("bookname=a", "bookname=Oxford")).unwrap();
+    let (t, screen) = (crate::ui::theme::Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+    let shelf = super::shelf::Shelf::new(env(&store), DEFAULT, true);
+    shelf.borrow_mut().wait();
+    let about = About::Dictionary { set: DEFAULT.into(), dictionary: "a.ifo".into() };
+    let mut page = Held::new(&t, screen, env(&store), super::DetailsPage::new(env(&store), shelf.clone(), about));
+    draw(&mut *page, &t, screen);
+    assert_eq!(page.shown_title(), "a", "it can't be read, so it has its file's name");
+    fs::write(&idx, index).unwrap();
+    shelf.borrow_mut().catalog(true);
+    settle(&mut *page, &t, screen);
+    draw(&mut *page, &t, screen);
+    assert_eq!(page.shown_title(), "Oxford");
 }
 
 #[test]
@@ -435,10 +492,10 @@ fn offered_russian_forms_open_the_install_sheet() {
     crate::screens::settings::testing::with_cx(&b.t, b.screen, &mut false, |cx| {
         use crate::screens::settings::model::Page;
         page.on_row(super::row_for("forms", "ru"), RowEvent::Tap, cx);
-        assert!(page.has_overlay() && !page.over().unwrap().is_open(), "the install sheet, not the details");
+        assert!(page.has_overlay() && page.next().is_none(), "the install sheet, not the details");
     });
     b.press(super::row_for("forms", "ru"));
-    assert!(b.frame.top_page().unwrap().over().unwrap().is_open(), "not offered here: details say where to find it");
+    assert_eq!(b.frame.name(), "Word forms of a language", "not offered here: its page says where to find it");
 }
 
 #[test]
@@ -470,18 +527,20 @@ fn hunspell_languages_have_rows_with_their_files_and_errors() {
         row("Russian", "Not installed"),
     ];
     assert_eq!(rows, expected);
-    let page = forms::FormsPage::new(crate::screens::settings::testing::env(&store), true);
-    let details = page.details_for_test();
-    for (i, has) in [
-        (0, "Not used (English uses its own word forms): en_US.aff"),
-        (1, "KOI8-R encoding"),
-        (1, "fr_FR.aff, fr_FR.dic"),
-        (2, "Hunspell dictionary de_DE (UTF-8)"),
-        (2, "Files in the hunspell folder: de/de_DE.aff, de/de_DE.dic"),
-        (2, "only the first by name is used): de_DE_frami.aff"),
-        (3, "doesn't start with a word count"),
+    for (language, name, words) in [
+        ("en", "Where they are from", "Built into Verso."),
+        ("en", "Not used", "en_US.aff. English has its own word forms."),
+        ("fr", "The Hunspell dictionary fr_FR uses the KOI8-R encoding", ""),
+        ("fr", "Files in the hunspell folder", "fr_FR.aff, fr_FR.dic"),
+        ("de", "Where they are from", "The Hunspell dictionary de_DE (UTF-8)."),
+        ("de", "Files in the hunspell folder", "de/de_DE.aff, de/de_DE.dic"),
+        ("de", "Not used", "de_DE_frami.aff. Only the first one by name is used."),
+        ("it", "Couldn’t be read", "doesn't start with a word count"),
+        ("it", "Italian words get no base forms until it can be read.", ""),
     ] {
-        assert!(details[i].contains(has), "{}", details[i]);
+        let rows = open(&store, SettingsScreen::DictionaryDetails(About::WordForms(language.into()))).rows();
+        let has = rows.iter().any(|row| row.0.starts_with(name) && row.1.contains(words));
+        assert!(has, "{name}: {words}\n{rows:?}");
     }
 
     // Look again opens a pack put there meanwhile.

@@ -507,7 +507,6 @@ dict-folders-limit = Massa fitxers · { $count }
 dict-folders-always-included = Sempre inclosa · { $status }
 dict-folders-limit-detail = Verso ha deixat d’escanejar la carpeta. Pot ser que hi faltin alguns diccionaris.
 dict-folders-verso-detail = Verso sempre cerca a la seva carpeta. Copia-hi els diccionaris StarDict, en qualsevol subcarpeta.
-dict-folders-list-heading = Diccionaris:
 dict-folders-config-error = No s’ha pogut llegir la configuració de les carpetes de diccionaris. Només se cerca a la carpeta de Verso. Si afegeixes una carpeta, substituiràs la configuració anterior. { $error }
 dict-folders-note = Verso cerca en aquestes carpetes i les seves subcarpetes. Treure una carpeta de la llista no suprimeix cap fitxer. Toca una carpeta per veure’n els detalls.
 dict-folder-removed = S’ha tret { $name }
@@ -585,19 +584,9 @@ ko-import-note-up-to-date = Res per importar: Verso ja ho té tot.
 update-blocked = Inicia Verso de la manera habitual per instal·lar actualitzacions.
 update-action = Actualitza
 update-later = Més tard
-update-skip = Omet aquesta versió
 update-no-notes = No hi ha notes per a aquesta versió.
-update-meta-line = Baixada de { $size } · publicada el { $date }
-update-meta-two-lines =
-    Baixada de { $size }
-    Publicada { $date }
-update-meta-file-line = Des d’un fitxer del { $device } · publicat el { $date }
-update-meta-file-two-lines =
-    Des d’un fitxer del { $device }
-    Publicat el { $date }
 update-file-parts = També s’instal·larà: { $names }
 update-file-blocked = Primer copia { $files } a la mateixa carpeta que el ZIP o elimina la baixada a Baixades.
-update-whats-new = Novetats
 downloads-title = Baixades
 update-installing-module = S’està instal·lant { $name }
 update-removing-module = S’està suprimint { $name }
@@ -1140,11 +1129,7 @@ dicts-delete-dictionary-title = Suprimeix el diccionari
 dicts-delete-set-message = Vols suprimir «{ $name }»? Se’n suprimiran l’ordre dels diccionaris, les opcions d’activació i les llengües. Els llibres que el feien servir passaran al conjunt de la seva llengua o al conjunt per defecte.
 dicts-delete-set-title = Suprimeix el conjunt
 dicts-deleting = S’està suprimint…
-dicts-detail-read-error = Error de lectura:
-dicts-detail-source = Font:
-dicts-detail-source-path = Camí de la font:
 dicts-details = Detalls
-dicts-details-title = Detalls del diccionari
 dicts-edit-language-codes = Edita els codis de llengua
 dicts-editor-languages-placeholder = Codis de llengua
 dicts-enter-set-name = Introdueix un nom per al conjunt
@@ -1154,9 +1139,7 @@ dicts-invalid-language-tag = L’etiqueta de llengua no és vàlida
 dicts-languages = Llengües
 dicts-missing = Falta
 dicts-missing-details = Aquest diccionari ja no és al disc. Se’n conserven l’ordre i les opcions d’activació a cada conjunt fins que l’oblidis.
-dicts-missing-title = Falta el diccionari
 dicts-new-set = Conjunt nou
-dicts-no-read-error = Cap error de lectura.
 dicts-not-installed = No instal·lat
 dicts-note-checking = S’estan comprovant els diccionaris…
 dicts-note-empty-set = No s’ha trobat cap diccionari. Afegeix una carpeta o copia els fitxers StarDict a la carpeta de diccionaris de Verso.
@@ -1175,22 +1158,15 @@ dicts-unreadable-tap = No s’ha pogut llegir · Toca per veure’n els detalls
 dicts-wordforms = Formes de paraules
 dicts-wordforms-builtin-detail = Integrat a Verso.
 dicts-wordforms-details-title = Formes de paraules: { $language }
-dicts-wordforms-files = Fitxers de la carpeta hunspell: { $files }
-dicts-wordforms-footer = Quan un diccionari no té cap entrada per a la paraula seleccionada en { $language }, Verso en cerca les formes bàsiques.
-dicts-wordforms-hunspell-detail = Font: diccionari Hunspell { $dictionary } ({ $encoding }).
 dicts-wordforms-need-attention =
     { $count ->
         [one] { $count } necessita atenció
        *[other] { $count } necessiten atenció
     }
 dicts-wordforms-none = No n’hi ha cap d’instal·lat
-dicts-wordforms-not-used = No s’utilitza ({ $why }): { $files }
 dicts-wordforms-offer-sub = No instal·lat · Baixada de { $size }
-dicts-wordforms-pack-detail = Font: { $source }
 dicts-wordforms-russian-available = Rus disponible
 dicts-wordforms-unsupported-sub = Codificació no compatible: { $encoding } · fes servir una còpia en UTF-8
-dicts-wordforms-unused-first = només es fa servir el primer per ordre de nom
-dicts-wordforms-unused-own = { $language } fa servir les seves pròpies formes de paraules
 lookup-action-highlight = Ressalta
 lookup-action-note = Nota
 lookup-action-search = Cerca
