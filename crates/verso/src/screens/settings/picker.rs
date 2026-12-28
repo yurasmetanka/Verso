@@ -68,6 +68,11 @@ impl PagedChecklist {
         self.pager.set(self.list.page, self.list.paging().pages());
     }
 
+    /// See `Pager::take_turned`.
+    pub(super) fn take_turned(&mut self) -> bool {
+        self.pager.take_turned()
+    }
+
     pub(super) fn draw(&mut self, cx: &mut DrawCx) {
         self.top.draw(cx);
         self.list.draw(cx);

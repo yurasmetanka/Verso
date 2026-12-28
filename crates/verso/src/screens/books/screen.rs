@@ -174,7 +174,8 @@ impl Screen for Books {
         self.reader.is_some()
     }
     fn take_page_change(&mut self) -> bool {
-        std::mem::take(&mut self.page_changed)
+        let changed = std::mem::take(&mut self.page_changed);
+        self.reader.as_mut().map_or(changed, Screen::take_page_change)
     }
     fn take_reader(&mut self) -> Option<KeptReader> {
         let (reader, path) = (self.reader.take()?, self.reader_path.take()?);
@@ -446,7 +447,7 @@ impl Screen for Books {
             self.working
                 || !self.pending_marks.is_empty()
                 || !self.pending_deletes.is_empty()
-                || self.stats_reset.borrow().is_some()
+                || self.stats_reset.borrow().running()
                 || self.updates.checking()
                 || self.search.as_ref().is_some_and(|s| s.debounce_at.is_some()),
             Screen::busy,

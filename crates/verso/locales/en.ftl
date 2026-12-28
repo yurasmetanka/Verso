@@ -2331,6 +2331,8 @@ stats-year-finished =
 stats-since = since { $month }
 # The years before the ones listed.
 stats-before-year = Before { $year }
+# Read while the clock was ahead, in more than one later year.
+stats-after-year = After { $year }
 stats-when-title = When you read
 stats-part-morning = Morning
 stats-part-afternoon = Afternoon

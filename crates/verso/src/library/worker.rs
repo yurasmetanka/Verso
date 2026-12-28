@@ -259,8 +259,11 @@ impl Worker {
     }
     /// The worker's current index when one has been published, without
     /// waiting for the first publish: the UI thread must never block here.
+    /// The next one wakes the UI.
     pub fn current_nowait(&self) -> Option<Arc<LibraryIndex>> {
-        self.state().current.clone()
+        let mut state = self.state();
+        state.current_read = true;
+        state.current.clone()
     }
     /// Pauses cover and fingerprint work until the returned guard is dropped.
     pub fn pause_covers(&self) -> CoverPause {

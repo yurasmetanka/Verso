@@ -250,6 +250,7 @@ impl Live {
             Phase::Waiting => ("transfer-waiting-title", device("transfer-saved-networks")),
             Phase::NoNetwork => ("transfer-no-network-title", device("transfer-no-network-note")),
             Phase::Stopped(Stop::Idle) => ("transfer-stopped-title", l10n.t("transfer-stopped-idle-note").into_owned()),
+            Phase::Stopped(Stop::Closed) => ("transfer-stopped-title", String::new()),
             Phase::Stopped(Stop::Slept) => ("transfer-stopped-title", device("transfer-stopped-slept-note")),
             Phase::Failed(Failure::Wifi) => ("transfer-failed-wifi-title", device("transfer-failed-wifi-note")),
             Phase::Failed(Failure::PortInUse) => ("transfer-failed-port-title", device("transfer-failed-port-note")),
@@ -544,6 +545,7 @@ impl Page for TransferPage {
         if let Some(live) = &mut self.live {
             live.stage = Stage::Serving;
             live.finished = false;
+            live.refresh();
         }
     }
 

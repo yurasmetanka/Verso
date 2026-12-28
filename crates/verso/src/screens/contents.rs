@@ -252,6 +252,10 @@ impl Contents {
     pub fn close_panel(&mut self) {
         self.panel = None;
     }
+    /// See `PageHeader::take_turned`.
+    pub fn take_turned(&mut self) -> bool {
+        self.shell.header.take_turned()
+    }
     /// When the clock in the status bar changes.
     pub fn deadline(&self) -> Instant {
         self.shell.deadline()

@@ -839,16 +839,18 @@ impl App {
     /// flash, and flashes the whole screen on every `screen_flash`th
     /// (`Settings::screen_flash`; 0 never). A frame that already flashes
     /// most of the screen (library covers, a wake) starts the count over.
-    /// The reader keeps its own count (`Screen::paces_flashes`).
+    /// The reader keeps its own count of the book's pages
+    /// (`Screen::paces_flashes`), so only its lists count here.
     fn pace_screen_flash(&mut self, forced: &mut Vec<Update>, bounds: Rect) {
         let page = self.stack.last_mut().is_some_and(|s| s.take_page_change());
-        let changed = std::mem::take(&mut self.screen_changed) || page;
+        let opened = std::mem::take(&mut self.screen_changed);
+        let changed = page || opened && !self.stack.last().is_some_and(|s| s.paces_flashes());
         let area = |r: Rect| i64::from(r.w) * i64::from(r.h);
         if forced.iter().any(|u| u.mode >= RefreshMode::Clean && 2 * area(u.rect) >= area(bounds)) {
             self.screen_changes = 0;
             return;
         }
-        if !changed || self.stack.last().is_some_and(|s| s.paces_flashes()) {
+        if !changed {
             return;
         }
         let every = self.services.as_ref().map_or(0, |s| s.store.settings().screen_flash);

@@ -559,6 +559,13 @@ fn more_results_leave_the_ones_on_the_page_where_they_are() {
         assert_eq!(shown(&r), first, "{count} results");
     }
     assert!(view(&r).shell().header.pages > pages);
+    assert!(!r.take_page_change(), "results that arrive turn nothing");
+    for key in [KeyAction::PageNext, KeyAction::PagePrev] {
+        test_cx(&theme, |cx| {
+            r.on_key(key, cx);
+        });
+        assert!(r.take_page_change() && !r.take_page_change(), "a page of results counts, once");
+    }
     test_cx(&theme, |cx| {
         r.open_hit(300, true, cx);
         r.open_search(None, cx);

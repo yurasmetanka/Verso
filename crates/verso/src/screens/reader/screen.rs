@@ -40,6 +40,17 @@ impl Screen for Reader {
         self.waiting_for_open()
     }
 
+    /// The lists in a book count with those outside it; its own pages have a
+    /// count of their own (`Screen::paces_flashes`).
+    fn take_page_change(&mut self) -> bool {
+        match &mut self.overlay {
+            Overlay::Contents(contents) => contents.take_turned(),
+            Overlay::Highlights(notes) => notes.take_turned(),
+            Overlay::Search(search) => search.take_turned(),
+            _ => false,
+        }
+    }
+
     /// The bars keep the reading of the reader's last own redraw (see
     /// `draw`); only the Reader Menu, its panels, Contents,
     /// Notes and Search show it live.
