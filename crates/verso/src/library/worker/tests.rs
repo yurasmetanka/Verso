@@ -344,8 +344,16 @@ fn unchanged_covers_skip_decoding_and_visible_failures_repair_once() -> Result<(
     assert_eq!(std::fs::read(root.join("state/books").join(format!("{}.json", book.id)))?, record);
     assert!(covers::load_small(&store, &key).is_ok_and(|s| s.width() == covers::SMALL_WIDTH));
     drop(worker);
-    // A complete summary saved without its Library scope is rebuilt once at
-    // start, so Home trusts its counts again.
+    // One that kept fewer books than Home has rows now is rebuilt once at start.
+    let fewer = crate::library::home::Summary { candidates: 5, ..store.home_summary().unwrap() };
+    std::fs::write(root.join("state/home.json"), serde_json::to_vec(&fewer)?)?;
+    let worker = Worker::new(store.clone(), vec![books.clone()], Waker::new(|| {}));
+    finished(&worker);
+    let (rebuilt, _) = worker.take_home().expect("a summary with fewer candidates is rebuilt");
+    assert!(rebuilt.is_whole());
+    drop(worker);
+    // So is a complete summary saved without its Library scope, so Home trusts
+    // its counts again.
     let legacy = crate::library::home::Summary { library_scope: None, ..store.home_summary().unwrap() };
     std::fs::write(root.join("state/home.json"), serde_json::to_vec(&legacy)?)?;
     let worker = Worker::new(store.clone(), vec![books.clone()], Waker::new(|| {}));

@@ -85,6 +85,7 @@ fn buttons_never_touch_on_any_wide_page() {
                 super::settings::wide_fills(&t, screen, hand),
             ];
             for all in &pages {
+                // Not each of them: the bar of Move has no fills.
                 assert!(all.iter().any(|fills| fills.buttons.len() > 1), "{} has no buttons", all[0].name);
                 let wrong = all.iter().flat_map(|fills| crowded(&t, screen, fills));
                 errors.extend(wrong.map(|e| format!("{hand:?}: {e}")));

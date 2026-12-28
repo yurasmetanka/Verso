@@ -68,7 +68,8 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     let mut books = Books::with_library(&t, portrait, worker.clone(), store.clone(), Some(LibraryWorker::stub()));
     assert!(books.is_home());
     let state = snapshot(&[&books]);
-    assert_eq!(state, RelayoutState::default());
+    let turned = RelayoutState { library_screen: Some(portrait), ..Default::default() };
+    assert_eq!(state, turned);
     books.on_quit()?;
     let books = rebuilt(&state, worker.clone());
     assert!(books.is_home() && books.reader.is_none());
@@ -85,7 +86,7 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
         assert_eq!(books.pager.page, 1);
     });
     let state = snapshot(&[&books]);
-    assert_eq!(state, RelayoutState { library_open: true, library_first: Some(12), ..Default::default() });
+    assert_eq!(state, RelayoutState { library_open: true, library_first: Some(12), ..turned.clone() });
     books.on_quit()?;
     let id = books.grid_book(books.grid.cells()[0].0).unwrap().id.clone();
     let books = rebuilt(&state, worker.clone());
@@ -109,6 +110,20 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     books.on_quit()?;
     let books = rebuilt(&state, worker.clone());
     assert_eq!(books.pager.page, 1);
+    assert!(books.grid.cells().iter().any(|(i, _)| *i == 16));
+    drop(books);
+    // So does the page of a place that isn't open: Home is.
+    let mut books = browsing_books(&t, portrait, worker.clone(), store.clone());
+    with_cx(&t, portrait, |cx| {
+        books.navigate(Some(nested.clone()), cx);
+        books.go_to_page(2, cx);
+        books.go_to(crate::screens::nav::Place::Home, cx);
+    });
+    let state = snapshot(&[&books]);
+    assert_eq!((books.navigation.page(), state.library_open), (2, false));
+    books.on_quit()?;
+    let mut books = rebuilt(&state, worker.clone());
+    with_cx(&t, landscape, |cx| books.navigate(Some(nested.clone()), cx));
     assert!(books.grid.cells().iter().any(|(i, _)| *i == 16));
     drop(books);
     store.update_settings(|s| s.library_view = LibraryView::Tiles)?;
@@ -140,6 +155,7 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
             next_book: expected_next,
             library_open: true,
             library_first: Some(12),
+            library_screen: Some(portrait),
             settings: Vec::new(),
             in_stats: None,
             setup: None,
@@ -199,7 +215,8 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     let stack = relayout_stack_from(books, &with_over, &t, store.clone(), worker.waker(), net.clone(), None);
     assert_eq!(stack.len(), 4);
     let after = snapshot(&stack.iter().map(|s| s.as_ref()).collect::<Vec<_>>());
-    assert_eq!(after, RelayoutState { book_generation: state.book_generation + 1, ..state });
+    let (book_generation, library_screen) = (state.book_generation + 1, Some(landscape));
+    assert_eq!(after, RelayoutState { book_generation, library_screen, ..state });
     drop(stack);
 
     // An interface font or language change rebuilds onto the same Settings

@@ -233,14 +233,16 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
             books.refresh(&t);
             let view = &books.home_view;
             let (lead, cover, notice) = (view.lead, view.lead_cover, view.news.unwrap());
-            assert!(view.lead_id.is_some(), "{w}x{h}");
+            assert!(view.lead_id.is_some() && !books.books.is_empty(), "{w}x{h}");
             assert!(lead.y >= books.status.rect().bottom() && lead.contains_rect(&cover), "{w}x{h}");
             let rows: Vec<_> = books.grid.cells().iter().map(|c| c.1).chain([notice]).collect();
             let first = rows[0];
-            assert!(
-                (first.x, first.w) == (lead.x, lead.w) && cover.bottom() < first.y,
-                "{w}x{h}: under the large book"
-            );
+            if landscape && !books.has_columns(&t) {
+                assert!(lead.right() < first.x, "{w}x{h}: rows beside the large book");
+                assert!((home_row_cover(first, &t).y - cover.y).abs() <= t.sizes.divider, "{w}x{h}: covers level");
+            } else {
+                assert!((first.x, first.w) == (lead.x, lead.w) && cover.bottom() < first.y, "{w}x{h}: rows under it");
+            }
             for (i, row) in rows.iter().enumerate() {
                 assert!(row.bottom() <= books.nav.rect().y && row.right() < w, "{w}x{h}: row {i}");
                 assert!(rows[..i].iter().chain([&lead]).all(|r| r.intersect(row).is_none()), "{w}x{h}: row {i}");

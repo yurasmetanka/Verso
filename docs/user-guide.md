@@ -128,9 +128,10 @@ opens on **Home**:
 - **Recent books:** up to four more books follow in a list, or three on a 6"
   screen. In landscape there is room for up to six: two under the current book
   and four beside it. If the current book has a synopsis, the synopsis takes the
-  place of two of those four. You can pin up to four books: hold a book and tap **Pin**. Pinned
-  books come first (most recently pinned first), and unpinned recent books
-  fill any rows left. While a pinned book is the current one, it shows only
+  place of two of those four. A Scribe has room for two more, and a 6" screen
+  shows up to three beside the current book. You can pin up to four books: hold
+  a book and tap **Pin**. Pinned books come first (most recently pinned first),
+  and unpinned recent books fill any rows left. While a pinned book is the current one, it shows only
   there. When there is room for only three books, a fourth pin waits until you
   unpin another. Books you gave up can't be pinned.
 - **Nothing in progress:** the first of your pinned or recent books is shown

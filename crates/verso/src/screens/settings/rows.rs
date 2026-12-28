@@ -392,7 +392,8 @@ impl RowList {
                     (page, column) = (page + 1, 0);
                 }
             }
-            let h = at_top(y);
+            // Upright, a heading that starts a later page keeps its space.
+            let h = if two { at_top(y) } else { h };
             let before = i.checked_sub(1).map(|before| self.form(Some(before)));
             // As the page asks, under a heading, between two buttons, and under
             // what a button is for.

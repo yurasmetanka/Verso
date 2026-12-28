@@ -129,6 +129,7 @@ pub(in crate::screens::reader) fn wide_fills(t: &Theme, screen: Rect, hand: Side
             view.gesture(&g, &state, pages(), t, false, Instant::now());
         }
         all.push(shown(&mut view));
+        assert!(view.panel().is_some());
         view.close_panel();
     }
     all

@@ -528,6 +528,12 @@ def home_row_center(size, dpi, index):
     """A row of Home: under the large book, then beside it on a wide screen."""
     top = mm(4.0, dpi) + mm(3.45, dpi) + mm(38.6, dpi) + mm(4.05, dpi)
     columns = list_columns(size, dpi)
+    if len(columns) == 1 and size[0] > size[1]:
+        # Beside it on a small one.
+        (x, w), row_h = columns[0], mm(17.95, dpi)
+        left = x + w * 55 // 100 + mm(4.1, dpi)
+        y = mm(4.0, dpi) + mm(3.45, dpi) - (row_h - mm(14.73, dpi)) // 2
+        return (left + x + w) / 2, y + index * row_h + row_h / 2
     if len(columns) > 1 and index >= 2:
         x, w = columns[1]
         return x + w / 2, mm(4.0, dpi) + mm(3.45, dpi) - mm(1.2, dpi) + (index - 2) * mm(17.95, dpi) + mm(17.95, dpi) / 2

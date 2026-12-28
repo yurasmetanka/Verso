@@ -339,6 +339,14 @@ fn a_home_without_books_says_why_and_offers_ways_to_get_some() -> anyhow::Result
     with_cx(&t, screen, |cx| books.on_return(cx));
     assert_eq!(ways(&books), [Way::Transfer, Way::Folders, Way::Catalogs]);
     assert!(matches!(tap_way(&mut books, 2), Action::Push(_)));
+    // A 6" screen on its side has room for them too, beside, under the news.
+    books.news.update = Some(("0.9.0".parse()?, false));
+    books.screen = Rect::new(0, 0, 800, 600);
+    books.refresh(&Theme::for_dpi(167));
+    assert!(books.home_view.news.is_some());
+    assert_eq!(ways(&books), [Way::Transfer, Way::Folders]);
+    (books.news.update, books.screen) = (None, screen);
+    books.refresh(&t);
     // A folder that isn't there can only be chosen again.
     books.missing_roots = vec!["/books".into()];
     with_cx(&t, screen, |cx| books.redraw_home_message(cx));

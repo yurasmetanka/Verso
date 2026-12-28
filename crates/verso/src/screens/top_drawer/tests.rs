@@ -191,6 +191,7 @@ pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store
                 let at = tile_at(&drawer, Tile::Orientation);
                 drawer.on_gesture(&Gesture::Down(at), t, Instant::now());
                 drawer.on_gesture(&Gesture::Tap(at), t, Instant::now());
+                assert!(drawer.rotation.is_some());
             }
             all.push(crate::ui::fit::drawn("Quick settings", t, screen, |cx| drawer.draw(cx)));
         }

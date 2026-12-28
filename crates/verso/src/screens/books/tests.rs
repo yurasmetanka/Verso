@@ -472,6 +472,7 @@ pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store
         with_cx(t, screen, |cx| {
             let side = crate::ui::widgets::side_panel::Side::of_hand(hand);
             let mut shows = |books: &mut Books, name: &str| {
+                assert_eq!(books.overlay.is_some(), ["browse", "letters", "held"].contains(&name), "{name}");
                 all.push(drawn(&format!("Library {view:?}, {name}"), t, screen, |cx| books.draw(cx)));
                 books.overlay = None;
             };

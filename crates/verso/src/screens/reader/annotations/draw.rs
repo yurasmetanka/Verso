@@ -57,7 +57,8 @@ impl View {
         let lift = starts.filter(|y| *y >= hidden).min().unwrap_or(entry.y).min(entry.y);
         let end = top + lift;
         for cut in rows().filter(|row| *row != entry && row.y < end && end < row.bottom()) {
-            cx.fill(Rect { h: end - cut.y, ..cut }, PAPER);
+            // Not the margins: the ring of the entry beside it reaches into them.
+            cx.fill(Rect { h: end - cut.y, ..cut }.inset_xy(cx.theme.sizes.margin_page, 0), PAPER);
         }
         cx.canvas.shift_up(lift, PAPER);
     }
