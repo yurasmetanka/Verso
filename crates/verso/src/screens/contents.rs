@@ -909,6 +909,7 @@ mod tests {
         };
         let page = shown(&mut contents);
         contents.open_entry_panel(3, t);
+        assert!(contents.panel.is_some());
         vec![page, shown(&mut contents)]
     }
 }

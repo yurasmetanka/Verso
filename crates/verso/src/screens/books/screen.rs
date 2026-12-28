@@ -214,8 +214,8 @@ impl Screen for Books {
         state.next_book = self.reader.as_ref().and_then(Reader::cached_next_book).cloned();
         state.library_open = self.is_in_library();
         state.library_screen = Some(self.screen);
-        state.library_first =
-            (self.is_in_library() && self.search.is_none()).then(|| self.grid.first_item(self.grid.page));
+        state.library_first = (self.is_in_library() && self.search.is_none())
+            .then(|| self.first_before_turn.unwrap_or_else(|| self.grid.first_item(self.grid.page)));
         state.book_generation = self.reader.as_ref().map_or(self.generation, Reader::generation);
     }
     fn shows_light(&self) -> bool {

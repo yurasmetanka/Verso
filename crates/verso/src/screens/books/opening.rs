@@ -137,6 +137,7 @@ impl Books {
             self.refresh(t);
             if let Some(first) = state.library_first {
                 self.show_item(first);
+                self.first_before_turn = Some(first);
             }
         }
         let Some(id) = &state.open_book else { return };

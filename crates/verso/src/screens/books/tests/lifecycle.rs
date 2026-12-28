@@ -108,9 +108,14 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     let state = snapshot(&[&books]);
     assert_eq!((books.pager.page, state.library_first), (2, Some(16)));
     books.on_quit()?;
-    let books = rebuilt(&state, worker.clone());
+    let mut books = rebuilt(&state, worker.clone());
     assert_eq!(books.pager.page, 1);
     assert!(books.grid.cells().iter().any(|(i, _)| *i == 16));
+    // Turned back it is on the page it was, unless the page was turned.
+    assert!(books.grid.first_item(1) < 16);
+    assert_eq!(snapshot(&[&books]).library_first, Some(16));
+    with_cx(&t, landscape, |cx| books.go_to_page(0, cx));
+    assert_eq!(snapshot(&[&books]).library_first, Some(0));
     drop(books);
     // So does the page of a place that isn't open: Home is.
     let mut books = browsing_books(&t, portrait, worker.clone(), store.clone());

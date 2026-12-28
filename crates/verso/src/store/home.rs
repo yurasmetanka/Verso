@@ -191,6 +191,7 @@ impl Store {
         summary.complete = true;
         summary.set_library_counts(counts);
         summary.library_scope = Some(scope.clone());
+        summary.candidates = original.candidates;
         if let Err(error) = self.persist_home(&summary, Some(&original)) {
             self.invalidate_home_locked();
             return Err(error);
@@ -359,6 +360,10 @@ impl Store {
         // The counts stay those of this scope; without it Home couldn't tell
         // they are stale after a folder or text-file change.
         summary.library_scope = scope;
+        // One that kept fewer books still has to be rebuilt.
+        if let Some(existing) = &existing {
+            summary.candidates = existing.candidates;
+        }
         let result = self.persist_home(&summary, existing.as_ref());
         if result.is_err() {
             let _ = std::fs::remove_file(self.root.join("home.json"));
@@ -695,6 +700,12 @@ mod tests {
         assert!(saved.contains("library_scope") && !saved.contains("store_books"), "{saved}");
         let old: Summary = serde_json::from_str(&saved)?;
         assert!(!old.library_counts_stale(&scope("/books", text_files, false)));
+        // Nor does it hide that an earlier version kept fewer books.
+        assert!(after.is_whole());
+        std::fs::write(root.join("home.json"), serde_json::to_vec(&Summary { candidates: 5, ..after.clone() })?)?;
+        store.save_book(&b0.id, &BookState { progress: 3000, last_opened: 13, ..Default::default() })?;
+        let saved = store.home_summary().unwrap();
+        assert!(saved.books[0].status.progress == 3000 && !saved.is_whole());
         // A complete summary from before scopes existed is recounted once.
         let legacy = Summary { library_scope: None, ..after };
         assert!(legacy.library_counts_stale(&scope("/books", text_files, false)));

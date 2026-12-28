@@ -319,6 +319,7 @@ impl Books {
         if self.is_home() {
             return;
         }
+        self.first_before_turn = None;
         self.navigation.set_page(self.pager.page);
         self.navigation_unsaved = true;
     }
@@ -501,6 +502,7 @@ impl Books {
         // Folders and groups keep their own order.
         let reordered = self.pager.page > 0 || !self.books.is_empty();
         self.pager.page = 0;
+        self.first_before_turn = None;
         if !self.navigation.folder_pages.is_empty() || !self.navigation.group_pages.is_empty() {
             self.navigation.folder_pages.clear();
             self.navigation.group_pages.clear();
