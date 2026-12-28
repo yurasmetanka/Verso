@@ -45,7 +45,7 @@ impl Page for HelpPage {
                 .keywords(l10n.keywords("help-kw-guide")),
             PageId::Gestures.link("gestures", store).sub(l10n.t("help-gestures-line")),
             Row::link("report", report)
-                .sub(l10n.t("help-report-line"))
+                .sub(l10n.t("help-report-saves"))
                 .search(l10n.t("help-report"))
                 .keywords(l10n.keywords("help-kw-report"))
                 .enabled(!creating),

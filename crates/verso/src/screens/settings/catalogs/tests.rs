@@ -215,7 +215,7 @@ fn the_connection_test_answers_on_its_row() {
         (|| Http::Ok(feed()), "Works", ""),
         (mislabelled, "Works", ""),
         (refused, "", "Wrong username or password"),
-        (html, "", "This address isn't an OPDS catalog"),
+        (html, "", "This address isn’t an OPDS catalog"),
     ];
     for (answer, value, sub) in answers {
         let dir = tempfile::tempdir().unwrap();
@@ -231,7 +231,7 @@ fn the_connection_test_answers_on_its_row() {
     let (mut b, _) = at_url(dir.path(), "http://127.0.0.1:1/opds".into(), true);
     b.press("test");
     b.settle();
-    assert_eq!(tested(&b).1, "Couldn't reach the server at this address.");
+    assert_eq!(tested(&b).1, "Couldn’t reach the server at this address.");
 
     let dir = tempfile::tempdir().unwrap();
     let server = Server::answering(|_| Http::Ok(feed()));

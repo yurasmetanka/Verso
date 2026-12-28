@@ -194,7 +194,7 @@ impl Page for WhenPage {
                 l10n.t("sync-send-label"),
                 vec![
                     Row::switch("send", l10n.t("sync-send-closing"), send)
-                        .search(l10n.t("sync-send-position"))
+                        .search(l10n.t("sync-send-label"))
                         .keywords(l10n.keywords("sync-kw-send")),
                 ],
             ),
