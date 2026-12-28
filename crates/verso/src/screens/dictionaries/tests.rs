@@ -80,6 +80,11 @@ fn part(s: &mut Dictionaries, index: usize, part: Part, t: &Theme) {
     };
     tap(s, Point::new(x, y), t);
 }
+/// The middle of one of the open question's answers.
+fn answer(s: &mut Dictionaries, index: usize, t: &Theme) -> Point {
+    let screen = s.screen;
+    s.confirm.as_mut().expect("asks first").stand(screen, t)[index]
+}
 /// Waits for the worker's reply to the latest quick edit.
 fn confirm(s: &mut Dictionaries, t: &Theme) {
     s.pending = true;
@@ -304,14 +309,14 @@ fn management_edits_sets_languages_order_and_flags_and_returns_from_folders() {
     wait(&mut s, &t);
     assert!(!s.warnings.is_empty());
     assert_eq!(s.current_set().unwrap().id, id);
-    // Delete asks first; Cancel keeps the set.
+    // Delete asks first; Keep keeps the set.
     let delete = s.toolbar[2].rect().center();
     tap(&mut s, delete, &t);
-    let cancel = s.confirm.as_ref().unwrap().cancel.rect().center();
-    tap(&mut s, cancel, &t);
+    let keep = answer(&mut s, 1, &t);
+    tap(&mut s, keep, &t);
     assert!(s.confirm.is_none() && !s.pending && s.sets.len() == 2);
     tap(&mut s, delete, &t);
-    let confirm = s.confirm.as_ref().unwrap().delete.rect().center();
+    let confirm = answer(&mut s, 0, &t);
     tap(&mut s, confirm, &t);
     wait(&mut s, &t);
     assert_eq!(s.sets.len(), 1);
@@ -335,16 +340,16 @@ fn deleting_a_native_dictionary_shows_deleting_then_returns_to_the_list_without_
     row(&mut s, 0, &t);
     assert!(matches!(&s.view, View::Dictionary(_, d) if d == "a.ifo"));
     assert_eq!(s.list.rows[3].label, "Delete…");
-    // Cancel keeps the dictionary and asks nothing of the worker.
+    // Keep leaves the dictionary and asks nothing of the worker.
     row(&mut s, 3, &t);
     assert!(s.confirm.is_some());
-    let cancel = s.confirm.as_ref().unwrap().cancel.rect().center();
-    tap(&mut s, cancel, &t);
+    let keep = answer(&mut s, 1, &t);
+    tap(&mut s, keep, &t);
     assert!(s.confirm.is_none() && !s.pending);
     assert!(store.dictionary_dir().join("a.ifo").is_file());
     // Confirming shows "Deleting…" until the worker's reply arrives.
     row(&mut s, 3, &t);
-    let confirm = s.confirm.as_ref().unwrap().delete.rect().center();
+    let confirm = answer(&mut s, 0, &t);
     tap(&mut s, confirm, &t);
     assert!(matches!(&s.view, View::Dictionary(_, d) if d == "a.ifo"), "stays on the page while deleting");
     assert_eq!(s.list.rows[3].label, "Deleting…");
@@ -400,7 +405,7 @@ fn a_newer_request_does_not_clear_a_running_delete() {
     assert_eq!(s.list.rows[3].label, "Delete…");
     assert!(s.list.rows[..3].iter().any(|r| r.enabled), "On/Off starts enabled");
     row(&mut s, 3, &t);
-    let confirm = s.confirm.as_ref().unwrap().delete.rect().center();
+    let confirm = answer(&mut s, 0, &t);
     tap(&mut s, confirm, &t);
     assert_eq!(s.list.rows[3].label, "Deleting…");
     // While the delete runs the page takes no other actions: not On/Off,
@@ -444,7 +449,7 @@ fn a_failed_delete_stays_on_the_page_and_clears_deleting() {
     wait(&mut s, &t);
     row(&mut s, 0, &t);
     row(&mut s, 3, &t);
-    let confirm = s.confirm.as_ref().unwrap().delete.rect().center();
+    let confirm = answer(&mut s, 0, &t);
     tap(&mut s, confirm, &t);
     wait(&mut s, &t);
     assert!(matches!(&s.view, View::Dictionary(_, d) if d == "a.ifo"), "a failure stays on the page");
@@ -628,8 +633,10 @@ fn offered_russian_forms_replace_the_missing_pack_row_and_open_the_install_sheet
     assert_eq!(s.list.rows[1].label, "Russian word forms");
     row(&mut s, 1, &t);
     assert!(s.install.is_some() && s.details.is_none(), "the row opens the install sheet, not details");
+    let screen = s.screen;
+    s.install.as_mut().unwrap().stand(screen, &t);
     assert!(matches!(tap(&mut s, Point::new(2, 2), &t), Action::None));
-    assert!(s.install.is_none(), "a tap outside closes the sheet and stays here");
+    assert!(s.install.is_none(), "a tap outside closes the question and stays here");
     drop(s);
     let _ = fs::remove_dir_all(root);
 }

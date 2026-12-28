@@ -11,11 +11,12 @@ use verso_update::check::Offer;
 use verso_update::launcher::{EXIT_GO_BACK, EXIT_INSTALL, Reason, Rollback};
 
 use crate::geom::Rect;
-use crate::gfx::HAlign;
+use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
 use crate::platform::Waker;
 use crate::screens::format;
 use crate::screens::paged_text::PagedText;
+use crate::screens::question::{Question, Stage, Title};
 use crate::screens::{Action, EventCx, Screen, release_notes};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK2, LINE, Theme};
@@ -547,64 +548,39 @@ impl UpdateScreen {
 }
 
 /// "Go back to Verso 0.2.1?" in Settings → General → Updates.
-pub struct GoBackSheet {
-    sheet: Sheet,
-    message: String,
-    text: Rect,
-    cancel: Button,
-    go_back: Button,
-    /// Chosen: "Going back…" is on screen, then Verso exits.
-    going: bool,
-}
+/// Working ("Going back…") once chosen, then Verso exits.
+pub(crate) struct GoBackSheet(Question<()>);
 
 impl GoBackSheet {
-    pub fn new(t: &Theme, screen: Rect, current: &Version, previous: &Version, l10n: L10n) -> Self {
+    pub fn new(current: &Version, previous: &Version, l10n: L10n) -> Self {
         let title = l10n.fmt("go-back-title", &[("version", previous.to_string().into())]);
-        let sheet = Sheet::open(title, t.mm(62.0).min(screen.h - t.top_bar), screen, t);
-        let c = sheet.content(t);
-        let buttons_y = c.bottom() - t.margin - t.button_h;
-        let w = (c.w - t.mm(3.0)) / 2;
-        let mut cancel = Button::new(l10n.t("common-cancel"), ButtonKind::Secondary);
-        cancel.place(Rect::new(c.x, buttons_y, w, t.button_h), t);
-        let mut go_back = Button::new(l10n.t("go-back-confirm"), ButtonKind::Primary);
-        go_back.place(Rect::new(c.right() - w, buttons_y, w, t.button_h), t);
         let message = l10n.fmt(
             "go-back-message",
             &[("previous", previous.to_string().into()), ("current", current.to_string().into())],
         );
-        Self { text: Rect { h: buttons_y - c.y - t.mm(3.0), ..c }, sheet, message, cancel, go_back, going: false }
+        let answers = vec![
+            (Icon::Refresh, l10n.t("go-back-confirm").into_owned()),
+            (Icon::ArrowLeft, l10n.fmt("go-back-stay", &[("version", current.to_string().into())])),
+        ];
+        Self(Question::new((), Title::plain(title), message, answers))
     }
 
-    pub fn draw(&self, cx: &mut DrawCx) {
-        self.sheet.draw(cx);
-        let going = cx.l10n.t("go-back-going");
-        let message: &str = if self.going { &going } else { &self.message };
-        let height = cx.text.measure(message, cx.theme.body, Some(self.text.w as f32)).1.ceil() as i32;
-        cx.paragraph(message, cx.theme.body, Rect { h: height.min(self.text.h), ..self.text }, HAlign::Left);
-        self.cancel.draw(cx);
-        self.go_back.draw(cx);
+    pub fn draw(&mut self, cx: &mut DrawCx) {
+        self.0.draw(cx);
     }
 
     /// Some(true) to go back (shows "Going back…"), Some(false) to close.
-    pub fn on_gesture(&mut self, g: &Gesture) -> Option<bool> {
-        if self.going {
-            return None;
+    pub fn on_gesture(&mut self, g: &Gesture, l10n: L10n) -> Option<bool> {
+        let going = self.0.on_gesture(g)?.accepts();
+        if going {
+            self.0.start_working(l10n.t("go-back-going"));
         }
-        if self.sheet.on_gesture(g) || self.cancel.on_gesture(g) {
-            return Some(false);
-        }
-        if self.go_back.on_gesture(g) {
-            self.going = true;
-            self.cancel.enabled = false;
-            self.go_back.enabled = false;
-            return Some(true);
-        }
-        None
+        Some(going)
     }
 
     /// Once "Going back…" is on screen: the exit that asks the launcher.
     pub fn exit(&self) -> Option<Action> {
-        self.going.then_some(Action::ExitWith(EXIT_GO_BACK))
+        (self.0.stage == Stage::Working).then_some(Action::ExitWith(EXIT_GO_BACK))
     }
 }
 
@@ -949,11 +925,8 @@ pub(super) fn fit_samples(
                 .body(w.from_rect, text_h(text, &from, t.small, w.from_rect.w)),
         );
     }
-    let back = GoBackSheet::new(t, screen, &"10.12.3".parse().unwrap(), &"10.11.0".parse().unwrap(), l10n);
-    samples.push(
-        Parts::new("GoBackSheet", back.sheet.rect(), [back.cancel.rect(), back.go_back.rect()])
-            .body(back.text, text_h(text, &back.message, t.body, back.text.w)),
-    );
+    let back = GoBackSheet::new(&"10.12.3".parse().unwrap(), &"10.11.0".parse().unwrap(), l10n);
+    samples.extend(back.0.fit_parts("GoBackSheet", t, screen, text, l10n));
     samples
 }
 

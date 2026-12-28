@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::document::thread::LocateRequest;
+use crate::screens::reader::way_tab::Way;
 
 fn koreader_progress(position: &str) -> crate::koreader::Progress {
     crate::koreader::Progress {
@@ -80,6 +81,18 @@ fn koreader_seen(r: &mut Reader) -> Option<crate::koreader::Seen> {
     r.store.book("book").koreader_seen
 }
 
+/// "Phone is ahead: Page 10, 45%", as the open panel says it.
+fn card_says(r: &Reader) -> String {
+    let [title, place, _] = r.offer.card().expect("the card is up").says(L10n::default());
+    format!("{title}: {place}")
+}
+
+/// What the tile to the phone's place says, with room for all of it.
+fn phone_label(r: &Reader) -> String {
+    let style = Theme::for_dpi(150).text.tile_wide.style;
+    r.pill_label(&mut crate::gfx::TextRenderer::new(), style, 2000)
+}
+
 #[test]
 fn koreader_card_offers_a_newer_position_and_stay_here_records_it() {
     let theme = Theme::for_dpi(150);
@@ -91,8 +104,9 @@ fn koreader_card_offers_a_newer_position_and_stay_here_records_it() {
     assert!(r.busy() && r.offer.card().is_none());
     test_cx(&theme, |cx| r.receive(Reply::Located { request, found: Some((9, 4500)) }, cx));
     let card = r.offer.card().expect("the card is up");
-    assert_eq!(card.title, "KOReader: p. 10 · 45%");
-    assert!(card.detail.ends_with("ahead of this page"), "{}", card.detail);
+    let [title, place, when] = card.says(L10n::default());
+    assert_eq!((title.as_str(), place.as_str()), ("KOReader is ahead", "Page 10, 45%"));
+    assert!(!when.is_empty());
     assert!(!r.busy());
     assert!(r.card_visible());
     // The card covers the page: nothing is timed under it.
@@ -117,6 +131,7 @@ fn koreader_card_go_there_jumps_with_the_way_back() {
     test_cx(&theme, |cx| r.koreader_checked(Ok(Some((crate::koreader::OnOpen::Offer, koreader_progress("/k")))), cx));
     let (request, _) = locate_sent(&commands).unwrap();
     test_cx(&theme, |cx| r.receive(Reply::Located { request, found: Some((9, 4500)) }, cx));
+    draw_reader(&mut r, &theme);
     let (_, go) = r.offer.card().unwrap().buttons();
     tap_at(&mut r, &theme, go.center());
     assert!(r.offer.card().is_none());
@@ -131,7 +146,7 @@ fn koreader_card_go_there_jumps_with_the_way_back() {
     test_cx(&theme, |cx| r.receive(Reply::Jumped { jump, page: test_page(1, 9) }, cx));
     assert_eq!(r.shown.as_ref().unwrap().number, 9);
     assert!(r.back_visible());
-    assert_eq!(r.back_label(), "Back to p. 1");
+    assert_eq!(r.back_label(), "Page 1");
     assert_eq!(koreader_seen(&mut r), Some(koreader_progress("/k").seen()));
     remove_store("koreader-go");
 }
@@ -361,7 +376,7 @@ fn a_server_offer_shows_the_card_while_on_the_opened_page() {
     let (request, position) = locate_sent(&commands).expect("the book thread is asked for the page");
     assert_eq!(position.0, "/s");
     test_cx(&theme, |cx| r.receive(Reply::Located { request, found: Some((9, 4500)) }, cx));
-    assert_eq!(r.offer.card().expect("the card is up").title, "Phone: p. 10 · 45%");
+    assert_eq!(card_says(&r), "Phone is ahead: Page 10, 45%");
     assert!(r.card_visible());
     draw_reader(&mut r, &theme);
     let (stay, _) = r.offer.card().unwrap().buttons();
@@ -385,7 +400,7 @@ fn a_server_offer_shows_the_card_while_on_the_opened_page() {
         assert_eq!(position.0, "/s", "{name}");
         test_cx(&theme, |cx| r.receive(Reply::Located { request, found: Some((9, 4500)) }, cx));
         assert!(r.pill_visible(), "{name}");
-        assert_eq!(r.pill_label(), "Phone: p. 10 · Go there", "{name}");
+        assert_eq!(phone_label(&r), "Phone: page 10", "{name}");
         assert_eq!(sync_seen(&mut r), None, "{name}");
         remove_store(name);
     }
@@ -412,8 +427,8 @@ fn the_pills_jump_and_its_dismissal_record_sync_seen() {
     let theme = Theme::for_dpi(150);
     // A tap jumps there, with the way back.
     let (mut r, commands, phone) = reader_with_pill("pill-go", &theme);
-    let at = r.sync.rect.center();
-    tap_at(&mut r, &theme, at);
+    let [go, _] = r.ways.tiles(Way::Phone);
+    tap_at(&mut r, &theme, go.center());
     let (position, jump) = commands
         .try_iter()
         .find_map(|c| match c {
@@ -424,7 +439,7 @@ fn the_pills_jump_and_its_dismissal_record_sync_seen() {
     assert_eq!(position.0, "/s");
     test_cx(&theme, |cx| r.receive(Reply::Jumped { jump, page: test_page(1, 9) }, cx));
     assert!(r.sync.pill.is_none() && r.back_visible());
-    assert_eq!(r.back_label(), "Back to p. 2");
+    assert_eq!(r.back_label(), "Page 2");
     assert_eq!(sync_seen(&mut r), Some(crate::sync::Seen::of(&phone)));
     remove_store("pill-go");
     // The next page turn dismisses it.
@@ -435,11 +450,11 @@ fn the_pills_jump_and_its_dismissal_record_sync_seen() {
     assert!(r.sync.pill.is_none() && r.sync.pulled.is_none());
     assert_eq!(sync_seen(&mut r), Some(crate::sync::Seen::of(&phone)));
     remove_store("pill-turn");
-    // So does its ×, without a jump or a turn.
+    // So does its cross, without a jump or a turn.
     let (mut r, commands, phone) = reader_with_pill("pill-close", &theme);
     commands.try_iter().for_each(drop);
-    let pill = r.sync.rect;
-    tap_at(&mut r, &theme, Point::new(pill.right() - theme.target / 2, pill.center().y));
+    let [_, close] = r.ways.tiles(Way::Phone);
+    tap_at(&mut r, &theme, close.center());
     assert!(!commands.try_iter().any(|c| matches!(c, Command::Position { .. })));
     assert_eq!((r.shown.as_ref().unwrap().number, r.target), (1, 1));
     assert!(r.sync.pill.is_none() && r.sync.pulled.is_none() && r.back.is_none());
@@ -461,7 +476,7 @@ fn with_both_sources_the_newer_one_is_offered() {
     test_cx(&theme, |cx| r.receive(Reply::Located { request: stale, found: Some((5, 2500)) }, cx));
     assert!(r.offer.card().is_none(), "KOReader's lookup is dropped");
     test_cx(&theme, |cx| r.receive(Reply::Located { request, found: Some((9, 4500)) }, cx));
-    assert_eq!(r.offer.card().unwrap().title, "Phone: p. 10 · 45%");
+    assert_eq!(card_says(&r), "Phone is ahead: Page 10, 45%");
     test_cx(&theme, |cx| r.offer_answer(offer::Answer::Stay, Some(cx)));
     assert_eq!((koreader_seen(&mut r), sync_seen(&mut r).is_some()), (None, true), "KOReader's isn't recorded");
     remove_store("both-server-newer");
@@ -473,7 +488,7 @@ fn with_both_sources_the_newer_one_is_offered() {
     let older = crate::sync::Remote { timestamp: KOREADER_AT - 60, ..remote(Some("/s"), 0.45) };
     test_cx(&theme, |cx| r.offer_server(older, 0, cx));
     assert!(locate_sent(&commands).is_none());
-    assert!(r.offer.card().unwrap().title.starts_with("KOReader:"));
+    assert!(card_says(&r).starts_with("KOReader is"));
     test_cx(&theme, |cx| r.offer_answer(offer::Answer::Stay, Some(cx)));
     assert_eq!((koreader_seen(&mut r).is_some(), sync_seen(&mut r)), (true, None), "the server's isn't recorded");
     remove_store("both-server-older");
@@ -487,7 +502,8 @@ fn a_percentage_only_remote_locates_by_progress() {
     test_cx(&theme, |cx| r.offer_server(phone.clone(), 0, cx));
     assert!(locate_sent(&commands).is_none(), "nothing to look up");
     let card = r.offer.card().expect("the card is up");
-    assert_eq!((card.title.as_str(), card.page), ("Phone: p. 13 · 62%", 12));
+    assert_eq!(card.page, 12);
+    assert_eq!(card_says(&r), "Phone is ahead: Page 13, 62%");
     // Go there turns to that page, with the way back.
     test_cx(&theme, |cx| r.offer_answer(offer::Answer::Go, Some(cx)));
     assert!(commands.try_iter().all(|c| !matches!(c, Command::Position { .. })));
@@ -525,8 +541,11 @@ fn the_amazon_card_goes_to_the_page_its_text_is_on() {
         }
         let card = r.offer.card().expect("the card is up");
         let page = if answer.is_some() { 9 } else { 6 };
-        assert!(card.title.starts_with(&format!("Amazon’s reader: p. {}", page + 1)), "{}", card.title);
-        let (_, go) = card.buttons();
+        assert_eq!(card.page, page);
+        let says = card_says(&r);
+        assert!(says.starts_with(&format!("Amazon’s reader is ahead: Page {},", page + 1)), "{says}");
+        draw_reader(&mut r, &theme);
+        let (_, go) = r.offer.card().unwrap().buttons();
         tap_at(&mut r, &theme, go.center());
         assert!(commands.try_iter().any(|c| matches!(c, Command::Page { number, .. } if number == page)));
         r.persistence.flush().unwrap();

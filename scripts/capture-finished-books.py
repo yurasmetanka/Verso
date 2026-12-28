@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Finished books, Phase 2: the end-of-book
-sheet after a tap past the last page, in portrait, landscape and on a 6"
-screen, with and without a next book in the folder; Undo, Next and Home,
-checking the saved states.
+"""Finished books: the panel after a tap past the last page, in portrait,
+landscape and on a 6" screen, with and without a next book in the folder; Not
+finished, the next book and Home, checking the saved states.
 
 Run cargo build first. Outputs go to gitignored screenshots/finished-books/,
 each scene with isolated state. The page buttons reach the end: over the
-sheet they do nothing, so extra presses are harmless.
+panel they do nothing, so extra presses are harmless.
 
     python3 scripts/capture-finished-books.py
 """
@@ -24,22 +23,6 @@ TO_THE_END = ['--key', 'next'] * 40
 def first_book(s):
     """The bottom bar's Library, then the first book."""
     return s.open_book()
-
-
-def sheet_buttons(s, next_book):
-    """Undo, Home and Next (or None) on the end-of-book sheet."""
-    margin, gap = s.mm(5), s.mm(3)
-    width = s.w - 2 * margin
-    y = s.h - s.mm(4) - s.mm(10) / 2
-    if next_book and s.w > s.h:
-        pair = width // 2 - gap // 2
-        right = width - width // 2 - gap // 2
-        nxt = s.tap(s.w - margin - right / 2, y)
-    else:
-        pair = width
-        nxt = s.tap(s.w / 2, y - s.mm(10) - gap) if next_book else None
-    half = (pair - gap) // 2
-    return s.tap(margin + half / 2, y), s.tap(margin + pair - half / 2, y), nxt
 
 
 def run(name, device, settings, script, books):
@@ -87,19 +70,18 @@ def main():
         run(f'sheet-last{tag}', device, settings, [*first_book(s), *TO_THE_END], single)
 
     s = sim.Screen(*sim.DEVICES['pw6'])
-    undo, home, nxt = sheet_buttons(s, True)
-    # Undo: unmarked, the sheet gone, the last page left.
+    undo, home, nxt = (s.end_panel(name) for name in ('undo', 'home', 'next'))
+    # Not finished: unmarked, the panel gone, the last page left.
     state = run('undo', 'pw6', {}, [*first_book(s), *TO_THE_END, *undo], series)
     saved = states(state)['Book 1.epub']
     assert not saved['finished'] and saved['status_at'] > 0, saved
-    # Next: Book 2 in natural order (not Book 10) opens, Book 1 stays finished.
+    # The next one: Book 2 in natural order (not Book 10) opens, Book 1 stays finished.
     state = run('next', 'pw6', {}, [*first_book(s), *TO_THE_END, *nxt], series)
     saved = states(state)
     assert saved['Book 1.epub']['finished'], saved
     assert saved['Book 2.epub'] and saved['Book 2.epub']['page'] == 0, saved
     assert saved['Book 10.epub'] is None, saved
     # Home, from the last book in its folder.
-    undo, home, _ = sheet_buttons(s, False)
     state = run('home', 'pw6', {}, [*first_book(s), *TO_THE_END, *home], single)
     saved = states(state)['Only.epub']
     assert saved['finished'], saved

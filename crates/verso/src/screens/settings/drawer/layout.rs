@@ -100,8 +100,7 @@ impl Layout {
 
         let panel = SidePanel::new(side, From::Top, panel_w, panel_h(h), area, t);
         let block = if wide {
-            let other = if side == Side::Left { Side::Right } else { Side::Left };
-            Block::Beside(SidePanel::new(other, From::Bottom, block_w, block_h(h), area, t))
+            Block::Beside(SidePanel::new(side.across(), From::Bottom, block_w, block_h(h), area, t))
         } else {
             Block::Across(area.split_bottom(block_h(h)).0)
         };

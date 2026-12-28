@@ -323,7 +323,7 @@ fn removing_a_bookmark_with_a_note_asks_first() {
     let mut page = Page::pw5(&state);
     page.open(1, &state);
     assert!(page.tile(Tap::Remove, &state).is_none());
-    assert_eq!(page.view.confirm.as_ref().map(|confirm| confirm.target), Some(1));
+    assert_eq!(page.view.confirm.as_ref().map(|confirm| confirm.request), Some(1));
     // Removing it closes its panel and leaves the rest of the list.
     state.remove_with(1, 1, &mut |_| {});
     page.view.confirm = None;

@@ -38,9 +38,9 @@ use crate::{
     screens::{
         EventCx,
         book_page::{PanelTouch, Place, Setup, Shell, ShellEvent},
-        books::ConfirmDelete,
         dictionary::style_icon,
         format::color_name,
+        question::Question,
     },
     store::Store,
     ui::{
@@ -258,8 +258,8 @@ pub(super) struct View {
     /// The row touched.
     held: Option<usize>,
     open: Option<panel::Open>,
-    /// "Remove bookmark and its note?", for the entry.
-    confirm: Option<ConfirmDelete<usize>>,
+    /// "Remove the bookmark?", for the entry, in the place of its panel.
+    confirm: Option<Question<usize>>,
     mode: Mode,
     /// The import's and the editor's title bar, with its way back.
     top: TopBar,

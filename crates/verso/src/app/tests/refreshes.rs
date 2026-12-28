@@ -245,7 +245,7 @@ fn toasts_invalidate_on_show_dismiss_and_expiry() {
     assert!(app.toast.is_none());
     assert!(!app.frame().is_empty());
     show(&mut app);
-    app.on_tick(app.toast.as_ref().unwrap().until);
+    app.on_tick(app.toast.as_ref().unwrap().until.unwrap());
     assert!(app.toast.is_none());
     assert!(!app.frame().is_empty());
 }

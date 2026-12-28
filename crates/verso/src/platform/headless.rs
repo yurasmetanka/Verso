@@ -113,6 +113,7 @@ impl Headless {
                     settles.push(events.len());
                     events.push_back(Some(Event::Sleep));
                 }
+                ScriptStep::Usb => events.push_back(Some(Event::Usb(true))),
                 ScriptStep::Swipe(a, b) => {
                     let mid = Point::new((a.x + b.x) / 2, (a.y + b.y) / 2);
                     touch(&mut events, TouchPhase::Down, a, t);

@@ -119,7 +119,7 @@ impl Books {
             Ok(None) => cx.toast(cx.l10n.t("library-synopsis-empty"), None),
             Err(e) => {
                 let err = format!("{e:#}");
-                cx.toast(cx.l10n.fmt("library-synopsis-error", &[("error", err.as_str().into())]), None);
+                cx.toast_error(cx.l10n.fmt("library-synopsis-error", &[("error", err.as_str().into())]));
             }
         }
     }
@@ -177,17 +177,7 @@ impl Books {
     /// From a book's Details: asks before resetting its reading stats.
     pub(super) fn ask_reset_stats(&mut self, id: String, cx: &mut EventCx) {
         let name = self.book(&id).map(|b| b.metadata.title.clone()).unwrap_or_default();
-        let message = cx.l10n.fmt("stats-reset-book-message", &[("title", crate::gfx::isolate_bidi(&name).into())]);
-        self.overlay = Some(Overlay::ResetStats(ConfirmDelete::with_action(
-            cx.theme,
-            self.screen,
-            id,
-            cx.l10n.t("stats-reset-book-title"),
-            message,
-            cx.l10n.t("stats-reset"),
-            Icon::Trash,
-            cx.l10n,
-        )));
+        self.overlay = Some(Overlay::ResetStats(crate::screens::stats::ask_reset(id, &name, cx.l10n)));
     }
     pub(super) fn reset_stats(&mut self, id: String) {
         if self.stats_reset.is_none() {
@@ -397,6 +387,7 @@ impl Books {
             }
         }
         let books = counted(count, CountNoun::Book, cx.l10n);
+        let failed = error.is_some();
         let msg = match error {
             // Several things have no name.
             None if name.is_empty() => {
@@ -416,7 +407,7 @@ impl Books {
                 )
             }
         };
-        cx.toast(msg, None);
+        if failed { cx.toast_error(msg) } else { cx.toast(msg, None) }
     }
     /// Folders that can be neither selected, moved nor deleted: the
     /// ancestors of a library root (moving one would move the root) and the
@@ -592,7 +583,7 @@ impl Books {
             (Ok(contents), _) => selection_delete_message(&contents, l10n),
             (Err(e), _) => {
                 self.overlay = None;
-                cx.toast(format!("{e:#}"), None);
+                cx.toast_error(format!("{e:#}"));
                 return;
             }
         };
@@ -658,20 +649,17 @@ impl Books {
                     cx.redraw();
                 }
                 self.library.rescan();
-                cx.toast(
-                    match removed {
-                        0 => format!("{e:#}"),
-                        n => {
-                            let err = format!("{e:#}");
-                            let books = counted(n, CountNoun::Book, cx.l10n);
-                            cx.l10n.fmt(
-                                "library-delete-folder-partial",
-                                &[("error", err.as_str().into()), ("books", books.as_str().into())],
-                            )
-                        }
-                    },
-                    None,
-                );
+                cx.toast_error(match removed {
+                    0 => format!("{e:#}"),
+                    n => {
+                        let err = format!("{e:#}");
+                        let books = counted(n, CountNoun::Book, cx.l10n);
+                        cx.l10n.fmt(
+                            "library-delete-folder-partial",
+                            &[("error", err.as_str().into()), ("books", books.as_str().into())],
+                        )
+                    }
+                });
             }
         }
     }
@@ -684,7 +672,7 @@ impl Books {
             Err(e) => {
                 log::warn!("deleting {}: {e:#}", book.path.display());
                 let err = format!("{e:#}");
-                cx.toast(cx.l10n.fmt("library-delete-book-error", &[("error", err.as_str().into())]), None);
+                cx.toast_error(cx.l10n.fmt("library-delete-book-error", &[("error", err.as_str().into())]));
                 return;
             }
         };
@@ -701,5 +689,5 @@ impl Books {
 }
 
 fn toast_save_status_error(cx: &mut EventCx, err: &str) {
-    cx.toast(cx.l10n.fmt("library-save-status-error", &[("error", err.into())]), None);
+    cx.toast_error(cx.l10n.fmt("library-save-status-error", &[("error", err.into())]));
 }

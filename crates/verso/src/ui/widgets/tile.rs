@@ -18,10 +18,15 @@ use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to;
 
+/// Between the icon and the label of a tile alone in its row.
+const WIDE_GAP_MM: f32 = 1.7;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
     Stacked(Icon),
     Wide(Icon),
+    /// Like `Wide`, a small icon after the label.
+    Leading(Icon),
     Choice,
     Bare(Icon),
     Swatch(Tint),
@@ -60,8 +65,8 @@ impl Tile {
         let (s, style) = (&t.sizes, &t.text);
         let (style, room) = match self.shape {
             Shape::Stacked(_) => (stacked_style(text, label, style.tile_label.style, self.rect.w, s.gap), self.rect.w),
-            Shape::Wide(_) => {
-                let room = self.rect.w - 2 * s.gap - s.icon - t.mm(1.7);
+            Shape::Wide(_) | Shape::Leading(_) => {
+                let room = self.wide_room(self.rect.w, t);
                 (choice_lines(text, label, style.tile_wide.style, room, t).0, room)
             }
             _ => {
@@ -71,6 +76,31 @@ impl Tile {
             }
         };
         (text.width(label, style).ceil() as i32, room)
+    }
+
+    /// Whether the label of a tile alone in its row has room at its full size
+    /// in a tile `w` wide.
+    pub fn has_room(&self, text: &mut TextRenderer, w: i32, t: &Theme) -> bool {
+        let label = self.labels.first().map_or("", String::as_str);
+        text.width(label, t.text.tile_wide.style) <= self.wide_room(w, t) as f32
+    }
+
+    /// The room for the label beside the icon in a tile `w` wide.
+    fn wide_room(&self, w: i32, t: &Theme) -> i32 {
+        (w - 2 * t.sizes.gap - self.side_icon(t) - t.mm(WIDE_GAP_MM)).max(0)
+    }
+
+    /// The width with which the label of a tile with its icon beside it just
+    /// has room.
+    pub fn wide_width(&self, text: &mut TextRenderer, t: &Theme) -> i32 {
+        let label = self.labels.first().map_or("", String::as_str);
+        let w = text.width(label, t.text.tile_wide.style).ceil() as i32;
+        w + 2 * t.sizes.gap + self.side_icon(t) + t.mm(WIDE_GAP_MM)
+    }
+
+    /// The size of the icon beside the label.
+    fn side_icon(&self, t: &Theme) -> i32 {
+        if matches!(self.shape, Shape::Leading(_)) { t.sizes.icon_small } else { t.sizes.icon }
     }
 
     /// How wide a choice that isn't in a panel is, with room beside its label.
@@ -102,6 +132,11 @@ impl Tile {
     /// A tile alone in its row.
     pub fn wide(icon: Icon, label: impl Into<String>) -> Self {
         Self::with_shape(Shape::Wide(icon), label)
+    }
+
+    /// A tile alone in its row that leads to what its label names.
+    pub fn leading(label: impl Into<String>, icon: Icon) -> Self {
+        Self::with_shape(Shape::Leading(icon), label)
     }
 
     /// A choice in a list of them: no icon.
@@ -209,6 +244,9 @@ impl Tile {
                 let at = self.draw_wide(cx, icon, ink);
                 self.draw_dot(cx, at, fill, ink);
             }
+            Shape::Leading(icon) => {
+                self.draw_wide(cx, icon, ink);
+            }
             Shape::Bare(icon) => cx.icon(icon, self.rect, t.sizes.icon, ink),
             Shape::Swatch(tint) => cx.swatch(self.rect.center_box(t.sizes.icon, t.sizes.icon), tint, ink),
             Shape::Choice => self.draw_choice(cx, ink),
@@ -240,15 +278,17 @@ impl Tile {
     /// where it doesn't fit. Where the icon went.
     fn draw_wide(&self, cx: &mut DrawCx, icon: Icon, ink: u8) -> Rect {
         let t = cx.theme;
-        let (size, gap, style) = (t.sizes.icon, t.mm(1.7), t.text.tile_wide);
-        let room = (self.rect.w - 2 * t.sizes.gap - size - gap).max(0);
+        let (size, gap, style) = (self.side_icon(t), t.mm(WIDE_GAP_MM), t.text.tile_wide);
+        let room = self.wide_room(self.rect.w, t);
         let label = first_fitting(cx.text, &self.labels, style.style, room);
         let style = LineStyle { style: choice_lines(cx.text, label, style.style, room, t).0, ..style };
         let w = (cx.text.width(label, style.style).ceil() as i32).min(room);
         let x = self.rect.x + (self.rect.w - size - gap - w) / 2;
-        let at = Rect::new(x, self.rect.y + (self.rect.h - size) / 2, size, size);
+        let after = matches!(self.shape, Shape::Leading(_));
+        let (icon_x, text_x) = if after { (x + w + gap, x) } else { (x, x + size + gap) };
+        let at = Rect::new(icon_x, self.rect.y + (self.rect.h - size) / 2, size, size);
         cx.icon(icon, at, size, ink);
-        cx.label(label, style, ink, Rect::new(x + size + gap, self.rect.y, w, self.rect.h), HAlign::Left);
+        cx.label(label, style, ink, Rect::new(text_x, self.rect.y, w, self.rect.h), HAlign::Left);
         at
     }
 }

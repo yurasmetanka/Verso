@@ -26,7 +26,7 @@ fn jumps_offer_one_tap_back_until_closed_or_the_next_page_turn() {
     let mut draw = |r: &mut Reader| {
         let mut hints = vec![];
         r.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &theme, &mut hints));
-        r.back_rect
+        r.ways.rect()
     };
     // The book thread locates the latest jump and sends its page.
     let arrive = |r: &mut Reader, page: usize| {
@@ -48,17 +48,17 @@ fn jumps_offer_one_tap_back_until_closed_or_the_next_page_turn() {
     };
     assert!(draw(&mut r).is_empty(), "nothing extra while reading");
 
-    // A Contents jump: the pill names the page and chapter left behind.
+    // A Contents jump: the way back names the page left behind.
     test_cx(&theme, |cx| r.jump_away(None, Position("page-9".into()), cx));
     assert!(!r.back_visible(), "not before the jump arrives");
     arrive(&mut r, 9);
-    assert_eq!(r.back_label(), "Back to p. 4 · One");
+    assert_eq!(r.back_label(), "Page 4");
     // In Book pages mode, the pill uses the book label, or falls back before the first marker.
     r.page_map = PageMap { entries: vec![crate::document::PageMapEntry { label: "12".into(), page: 3 }] };
     r.settings.page_numbers = Some(crate::page_layout::PageNumbers::Book);
-    assert_eq!(r.back_label(), "Back to p. 12 · One");
+    assert_eq!(r.back_label(), "Page 12");
     r.page_map.entries[0].page = 5;
-    assert_eq!(r.back_label(), "Back to where you were");
+    assert_eq!(r.back_label(), "Back");
     r.settings.page_numbers = Some(crate::page_layout::PageNumbers::Screen);
     r.page_map = PageMap::default();
     let pill = draw(&mut r);

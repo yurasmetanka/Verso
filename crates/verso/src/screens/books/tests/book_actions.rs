@@ -96,19 +96,19 @@ fn details_reset_asks_then_clears_the_books_stats_off_the_ui_thread() -> anyhow:
     let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
     books.navigation.folder = Some("/books/Fiction/Nested".into());
     books.refresh(&t);
-    fn reset_question(books: &Books) -> Option<&ConfirmDelete<String>> {
-        if let Some(Overlay::ResetStats(it)) = &books.overlay { Some(it) } else { None }
+    fn reset_question(books: &mut Books) -> Option<&mut Question<String>> {
+        if let Some(Overlay::ResetStats(it)) = &mut books.overlay { Some(it) } else { None }
     }
     with_cx(&t, screen, |cx| {
         books.book_menu_chosen("0".into(), BookAction::Details, cx);
         let reset = books.details().unwrap().reset.as_ref().unwrap().1.rect().center();
         tap(&mut books, reset, cx);
-        let cancel = reset_question(&books).expect("asks first").cancel.rect().center();
-        tap(&mut books, cancel, cx);
-        assert!(reset_question(&books).is_none() && books.stats_reset.is_none(), "Cancel keeps everything");
+        let keep = reset_question(&mut books).expect("asks first").stand(screen, &t)[1];
+        tap(&mut books, keep, cx);
+        assert!(reset_question(&mut books).is_none() && books.stats_reset.is_none(), "Keep keeps everything");
         books.book_menu_chosen("0".into(), BookAction::Details, cx);
         tap(&mut books, reset, cx);
-        let accept = reset_question(&books).unwrap().delete.rect().center();
+        let accept = reset_question(&mut books).unwrap().stand(screen, &t)[0];
         tap(&mut books, accept, cx);
         assert!(books.overlay.is_none() && books.stats_reset.is_some(), "resets on a thread of its own");
     });
@@ -755,13 +755,15 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         assert_eq!(question.title(L10n::default()), "Finish “Fiction”?");
         let text = "The 19 books not finished yet will be marked as finished. Your place in each stays.";
         assert_eq!(question.text(), text);
-        assert_eq!((question.rect().w, question.rect().bottom()), (500, books.nav.rect().y), "the design's panel");
-        let [accept, leave] = question.answers().each_ref().map(|tile| tile.rect().center());
+        let page = Rect { h: books.nav.rect().y, ..screen };
+        let Some(Overlay::Ask(question)) = &mut books.overlay else { unreachable!() };
+        let leave = question.stand(page, &t)[1];
+        assert_eq!((question.rect().w, question.rect().bottom()), (500, page.h), "the design's panel");
         tap(&mut books, leave, cx);
         assert!(books.overlay.is_none() && !books.has_pending_work(), "Leave as is changes nothing");
         books.open_folder_menu("/books/Fiction".into(), Point::new(200, 600), &t);
         books.tap_menu("Finished", cx);
-        tap(&mut books, accept, cx);
+        books.answer(true, cx);
         assert!(books.has_pending_work() && books.ask().unwrap().stage == Stage::Working);
         cx.toast.take();
         let reads = crate::store::book_edit_reads();

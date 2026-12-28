@@ -311,7 +311,7 @@ impl FolderPicker {
                     Action::Pop
                 }
                 Err(toast) => {
-                    cx.toast(toast, None);
+                    cx.toast_error(toast);
                     // Show why, e.g. the folder was added meanwhile.
                     self.recheck();
                     Action::None

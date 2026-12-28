@@ -379,41 +379,18 @@ ssh-no-keys = Няма SSH ключове: добавете един в { $path 
 
 exit-title = Изход от Verso?
 exit-button = Изход
-exit-message = Ще се върнете към началния екран на { $device }.
-exit-ssh-title = SSH все още работи
-exit-ssh-message = SSH ще продължи да работи, след като Verso се затвори. Спрете го, за да затворите отдалечените връзки, или излезте и го оставете да работи.
-exit-ssh-stopping = SSH се спира…
-exit-stop-and-exit = Спиране и изход
-exit-stop-ssh-failed = SSH не може да се спре. Опитайте отново или изберете Изход.
 exit-dictionary-busy = Настройките на речника още се запазват. Опитайте отново след малко.
-usb-title = USB е свързан
-usb-message =
-    { $device ->
-        [Kindle] Verso държи книгите ви достъпни по време на зареждане. Излезте, за да прехвърлите книги от компютъра.
-       *[other] Verso държи книгите ви достъпни по време на зареждане. Излезте към { $device }, за да се свържете с компютъра и да прехвърлите книги.
-    }
-usb-exit-button =
-    { $device ->
-        [Kindle] Изход за свързване с компютър
-       *[other] Изход към { $device }
-    }
 usb-keep-reading = Продължаване на четенето
 sleep-refused-downloading = Не може да заспи, докато се изтегля актуализация
 sleep-refused-kept-awake = Не може да заспи, докато „Без заспиване“ е включено
 sleep-refused-failed = { $device } не може да премине в режим на заспиване
 report-saved = Отчетът е запазен: { $name }
 report-failed = Отчетът за проблем не може да се създаде
-report-sheet-title = Отчетът за проблем е запазен
 report-sheet-saved =
     Запазен в:
     { $path }
 
     Копирайте го през Wi-Fi пренос → Файлове → Отчети (или през USB) и го приложете към доклад за грешка. Имената на книгите са премахнати.
-screenshot-countdown =
-    { $count ->
-        [one] Екранна снимка след { $count } секунда — докоснете за отказ
-       *[other] Екранна снимка след { $count } секунди — докоснете за отказ
-    }
 screenshot-still-saving = Предишната екранна снимка още се запазва
 screenshot-save-failed = Екранната снимка не може да се запази
 screenshot-saved = Екранната снимка е запазена: { $name }
@@ -1587,10 +1564,8 @@ transfer-stop-title = Спиране на Wi-Fi пренос?
 transfer-stop-message = Все още се получава файл. Спирането сега ще го отмени.
 transfer-keep-waiting = Продължаване на чакането
 transfer-stop-button = Спиране
-transfer-restart-title = Рестартирайте Verso, за да се приложат промените
 transfer-restart-button = Рестартиране
 transfer-exit-button = Изход
-transfer-restart-message = Променихте данните на Verso през Wi-Fi. Verso ги чете при стартиране и дотогава може да презапише промените ви. Рестартирайте сега, за да се приложат.
 transfer-exit-message = Променихте данните на Verso през Wi-Fi. Излезте от Verso и го отворете отново, за да се приложат промените; дотогава може да ги презапише. „Изход“ не запазва.
 transfer-later-toast = Verso може да презапише промените ви, докато не стартира отново.
 transfer-restarting = Рестартиране…
@@ -2085,32 +2060,13 @@ reader-save-wiki-lang-error = Езикът на Уикипедия за тази
 reader-save-translate-lang-error = Езикът за превод не може да се запази
 reader-save-translate-service-error = Услугата за превод не може да се запази
 reader-save-card-size-error = Размерът на картата не може да се запази
-reader-back-previous = Обратно към мястото, на което бяхте
-reader-back-page = Обратно към стр. { $page }
-end-read-in = Прочетена за { $time }
-end-read-in-days =
-    Прочетена за { $time } в продължение на { $days } { $days ->
-        [one] ден
-       *[other] дни
-    }
-end-undo = Отмяна
 end-home = Начало
-end-next-book = Следваща: { $title }
 end-finished = Прочетена
 offer-lost = Позицията ви в KOReader не може да се намери. Отворена в началото.
 offer-another-device = Друго устройство
-offer-card-title = { $device }: стр. { $page } · { $percent }%
-offer-ahead = След тази страница
-offer-behind = Преди тази страница
-offer-ahead-at = { $age } · след тази страница
-offer-behind-at = { $age } · преди тази страница
 offer-go-there = Отиване там
 offer-stay-here = Оставане тук
-sync-pill-go-there = { $device }: стр. { $page } · Отиване там
 image-fit = Побиране
-bookmark-remove-title = Да се премахне ли отметката и бележката към нея?
-bookmark-remove-several-message = Тази страница има няколко отметки и една от тях има бележка. Премахването им изтрива и бележката.
-bookmark-remove-one-message = Тази отметка има бележка. Премахването на отметката изтрива и бележката.
 bookmark-remove-action = Премахване
 search-placeholder = Дума или фраза
 search-results = Обзор

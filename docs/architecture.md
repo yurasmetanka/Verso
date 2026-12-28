@@ -101,6 +101,12 @@ z-order (bottom to top): active `Screen` → `TopDrawer` → queued startup
 `Notice` (`RollbackSheet`, `WhatsNewSheet`, `UntestedSheet`) → `UsbPrompt` → `ExitPrompt` →
 `Toast`. Screens return `screens::Action` (`Push`, `Pop`, `Exit`,
 `ExitWith(i32)`, `Orientation`, `OpenTopDrawer`) instead of mutating `App`.
+Under `UsbPrompt` or `ExitPrompt` only the page is drawn (`DrawCx::bare`):
+panels and other questions stay open but unseen, and get no touches.
+
+A message or panel never names a side. Each frame sets `DrawCx::hand` from the
+settings, and widgets note what they cover in `DrawCx::ground`; `Toast` and
+`screens/question.rs` place themselves from those two.
 
 ---
 

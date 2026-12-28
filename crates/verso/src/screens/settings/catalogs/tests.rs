@@ -514,9 +514,9 @@ fn remove_deletes_the_catalogue_after_asking() {
     tap(&mut screen, &t, SCREEN, remove_rect);
     assert!(screen.page.confirming_remove.is_some(), "asked first");
     draw(&mut screen, &t, SCREEN);
-    // Cancel: kept.
-    let cancel = screen.page.confirming_remove.as_ref().unwrap().cancel.rect();
-    tap(&mut screen, &t, SCREEN, cancel);
+    // Keep: kept.
+    let keep = screen.page.confirming_remove.as_ref().unwrap().answers()[1].rect();
+    tap(&mut screen, &t, SCREEN, keep);
     assert!(screen.page.confirming_remove.is_none());
     assert_eq!(find_catalog(&store, "home"), Some(catalog.clone()));
 
@@ -524,7 +524,7 @@ fn remove_deletes_the_catalogue_after_asking() {
     let remove_rect = screen.control("remove");
     tap(&mut screen, &t, SCREEN, remove_rect);
     draw(&mut screen, &t, SCREEN);
-    let delete = screen.page.confirming_remove.as_ref().unwrap().delete.rect();
+    let delete = screen.page.confirming_remove.as_ref().unwrap().answers()[0].rect();
     let (action, _) = tap(&mut screen, &t, SCREEN, delete);
     assert!(matches!(action, Action::Pop), "back to the list");
     assert_eq!(find_catalog(&store, "home"), None);

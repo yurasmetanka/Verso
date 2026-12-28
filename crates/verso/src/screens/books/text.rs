@@ -155,16 +155,24 @@ pub(super) fn listed(mut parts: Vec<String>, l10n: L10n) -> String {
 }
 /// What `said` makes of `name`, with as much of the name as fits `width`: the
 /// words around it stay whole.
-pub(super) fn cut_name(
+pub(in crate::screens) fn cut_name(
     text: &mut crate::gfx::TextRenderer,
     style: TextStyle,
     width: i32,
     name: &str,
     said: impl Fn(&str) -> String,
 ) -> String {
+    cut_where(name, said, |s| text.width(s, style) <= width as f32)
+}
+
+/// `cut_name` for any measure of what fits.
+pub(in crate::screens) fn cut_where(
+    name: &str,
+    said: impl Fn(&str) -> String,
+    mut fits: impl FnMut(&str) -> bool,
+) -> String {
     let said = |name: &str| said(&crate::gfx::isolate_bidi(name));
     let whole = said(name);
-    let mut fits = |s: &str| text.width(s, style) <= width as f32;
     let cuts: Vec<usize> = name.char_indices().map(|(i, _)| i).collect();
     if cuts.is_empty() || fits(&whole) {
         return whole;

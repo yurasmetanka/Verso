@@ -383,7 +383,7 @@ fn hits(count: usize) -> Vec<crate::document::SearchHit> {
     (0..count).map(hit).collect()
 }
 
-fn searching(name: &str, count: usize) -> (Reader, std::sync::mpsc::Receiver<Command>) {
+pub(super) fn searching(name: &str, count: usize) -> (Reader, std::sync::mpsc::Receiver<Command>) {
     use crate::document::SearchStatus;
     let (mut r, commands) = test_reader(name);
     (r.pages, r.layout) = (200, LayoutState::Idle { trying: false });

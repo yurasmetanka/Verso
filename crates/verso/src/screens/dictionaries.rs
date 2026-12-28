@@ -22,12 +22,13 @@ use crate::{
     platform::{TextInput, Waker},
     screens::{
         Action, EventCx, Screen,
-        books::{ConfirmDelete, Details},
+        books::Details,
         dictionary::{SizeRow, TextSize},
         dictionary_folders::DictionaryFolders,
         downloads::ModuleSheet,
         format,
         get_dictionaries::{GetDictionaries, credits},
+        question::{Question, Reply, Title},
         update::UpdateScreen,
     },
     store::Store,
@@ -54,7 +55,7 @@ enum View {
     /// The lookup card's placement and text size.
     Card,
 }
-/// What the dictionary screen's confirmation sheet acts on.
+/// What the dictionary screen's question is about.
 #[derive(Clone)]
 enum ConfirmTarget {
     Set(String),
@@ -149,7 +150,7 @@ pub struct Dictionaries {
     details: Option<Details>,
     editor: Option<Editor>,
     /// Asks before deleting a set or a dictionary.
-    confirm: Option<ConfirmDelete<ConfirmTarget>>,
+    confirm: Option<Question<ConfirmTarget>>,
 }
 
 #[cfg(test)]
