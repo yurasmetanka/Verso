@@ -3,9 +3,9 @@
 (`--screen settings/<page>`) as the design draws them, with a Kindle's rows
 (Amazon's books and reader); a panel of each tab with the left hand; the search,
 with what it finds; a page and panels in dark mode, on a colour screen, on the
-10" Scribe, whose panels keep their size, and sideways. Then the pages that are
-screens of their own, on pw6: the quick settings editor (9 tiles, and paged on a
-6" Basic in landscape), Translate with DeepL without and with a key and typing
+10" Scribe, whose panels keep their size, and sideways. Quick settings while a
+tile is dragged and after it, with 1 to 12 tiles, for both hands and sideways.
+Then the pages that are screens of their own, on pw6: Translate with DeepL without and with a key and typing
 one, a server with a plain HTTP address, Sync options, and About this Kindle
 with fixed readings.
 
@@ -39,9 +39,13 @@ DESIGN = {'page_flash': 6, 'screen_flash': 0, 'fast_page_turns': True, 'format_t
           'drawer_tiles': ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'settings'],
           'amazon_books': True, 'amazon_progress': True, 'koreader_progress': False, 'series_badges': True,
           'daily_reading_goal_mins': 30, **SYNC_HTTP}
-# A new install's tiles; files without the key keep the old eight.
-NEW_DRAWER = {'drawer_tiles': ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'tap_turns',
-                               'exit', 'settings']}
+# Quick settings by its number of tiles; the design has seven.
+SEVEN = ['wifi', 'dark_mode', 'tap_turns', 'refresh', 'transfer', 'exit', 'settings']
+EIGHT = ['wifi', 'dark_mode', 'tap_turns', 'sleep', 'refresh', 'transfer', 'exit', 'settings']
+TILES = {1: ['settings'], 7: SEVEN, 8: EIGHT, 9: ['bluetooth', *EIGHT],
+         12: ['bluetooth', 'orientation', 'calibre', 'report', *EIGHT]}
+# From Sleep to the gap between Tap turns and Refresh, on pw5: the design's drag.
+SLEEP_TO_TURNS = '468,1390,1050,337'
 DEEPL = {'translate_provider': 'deepl'}
 KEY = {**DEEPL, 'deepl_api_key': '12345678-1234-1234-1234-1234567890ab:fx'}
 # Translate's key field with DeepL and no key, on pw6 in portrait.
@@ -97,12 +101,24 @@ if __name__ == '__main__':
         shoot(framed, 'basic-167-dark-mode', 'dark-mode', device='basic-167')
         shoot(framed, 'basic-167-general', 'general', device='basic-167')
 
+        def tiles(n, **more):
+            return {'drawer_tiles': TILES[n], **more}
+
+        shoot(framed, '46-drag-a-tile', 'top-drawer', tiles(7), steps=['--hold-move', SLEEP_TO_TURNS])
+        shoot(framed, '47-let-go', 'top-drawer', tiles(7), steps=['--hold-drag', SLEEP_TO_TURNS])
+        for n in TILES:
+            shoot(framed, f'quick-settings-{n}', 'top-drawer', tiles(n))
+            shoot(framed, f'left-quick-settings-{n}', 'top-drawer', tiles(n, hand='left'))
+        for n in (1, 7, 12):
+            shoot(framed, f'landscape-quick-settings-{n}', 'top-drawer', tiles(n), orientation='landscape')
+            shoot(framed, f'basic-167-landscape-quick-settings-{n}', 'top-drawer', tiles(n), 'basic-167', 'landscape')
+        shoot(framed, 'basic-167-quick-settings-1', 'top-drawer', tiles(1), 'basic-167')
+        shoot(framed, 'landscape-left-quick-settings-9', 'top-drawer', tiles(9, hand='left'), orientation='landscape')
+
         for page in ('dictionaries', 'transfer', 'library-folders', 'catalogs', 'calibre', 'sleep-screen', 'updates', 'help'):
             shoot(capture, page, page)
         shoot(capture, 'about', 'about', env=ABOUT)
         shoot(capture, 'about-basic-167-landscape', 'about', 'basic-167', 'landscape', env=ABOUT)
-        shoot(capture, 'top-drawer', 'top-drawer', settings=NEW_DRAWER)
-        shoot(capture, 'top-drawer-basic-167-landscape', 'top-drawer', 'basic-167', 'landscape', NEW_DRAWER)
         shoot(capture, 'translate-deepl', 'translate', settings=DEEPL)
         shoot(capture, 'translate-key', 'translate', settings=KEY)
         shoot(capture, 'translate-typing', 'translate', settings=DEEPL, steps=[*sim.tap(KEY_FIELD), '--text', 'abc-123'])

@@ -14,7 +14,6 @@ decimal-separator = ,
 action-cancel = Cancel·la
 action-done = Fet
 action-ok = D’acord
-action-reset-default = Restableix els valors per defecte
 action-save = Desa
 common-cancel = Cancel·la
 common-cancelling = S’està cancel·lant…
@@ -448,19 +447,13 @@ developer-keep-awake-error = No s’ha pogut canviar l’opció «Mantén el dis
 
 ## Top Drawer & Rotation
 
-tile-dark-mode = Mode fosc
-tile-orientation = Orientació
 tile-refresh = Refresca
-tile-transfer = Transferència per Wi-Fi
 tile-transfer-short = Transferir
 tile-calibre = Calibre
 tile-settings = Paràmetres
 tile-sleep = Suspèn
 tile-exit = Surt
 tile-report = Informe
-tile-page-animation = Animació del pas de pàgina
-tile-swap-page-buttons = Intercanvia els botons de pàgina
-tile-sync = Sincronització del progrés
 tile-screenshot = Captura
 tile-about = Quant a
 drawer-checking = S’està comprovant…
@@ -944,37 +937,11 @@ keyboard-kw-layout = teclat, disposició, llengua
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
-drawer-tile-wifi-note = Activa o desactiva la Wi-Fi
-drawer-tile-bluetooth-note = Activa o desactiva el Bluetooth
-drawer-tile-ssh-note = Accés de desenvolupament per Wi-Fi
-drawer-tile-dark-note = Activa o desactiva el mode fosc
-drawer-tile-orientation-note = Gira la pantalla
-drawer-tile-refresh-note = Elimina les imatges residuals
-drawer-tile-transfer-note = Llibres i fitxers des d’un navegador
-drawer-tile-calibre-note = Llibres del calibre de l’ordinador
-drawer-tile-settings-note = Totes les opcions
-drawer-tile-sleep-note = Com el botó d’encesa
-drawer-tile-exit-note = Torna a la pantalla d’inici del { $device }
-drawer-tile-report-note = Desa un informe de problemes
-drawer-tile-page-animation-note = Activa o desactiva l’animació
-drawer-tile-swap-buttons-note = Cada botó passa pàgina en el sentit contrari
-drawer-tile-sync-note = Sincronitza ara la posició de lectura
-drawer-tile-screenshot-note =
-    { $count ->
-        [one] Toca per fer una captura d’aquí a { $count } segon
-       *[other] Toca per fer una captura d’aquí a { $count } segons
-    }
-drawer-tile-about-note = Dispositiu, memòria, emmagatzematge i CPU
 drawer-tiles-count =
     { $count ->
         [one] { $count } botó
        *[other] { $count } botons
     }
-drawer-shown-count = { $shown } de { $max }
-drawer-shown = Visibles
-drawer-more-tiles = Més botons
-drawer-always-last = Sempre al final
-drawer-full = Fins a 12 botons. Desactiva’n un abans.
 help-create-report = Crea un informe de problemes
 help-creating-report = S’està creant l’informe…
 help-open-guide = Guia d’usuari

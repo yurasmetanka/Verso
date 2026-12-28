@@ -10,7 +10,6 @@ decimal-separator = ,
 action-cancel = Отмена
 action-done = Готово
 action-ok = ОК
-action-reset-default = Сбросить по умолчанию
 action-save = Сохранить
 common-cancel = Отмена
 common-cancelling = Отмена…
@@ -438,18 +437,12 @@ developer-keep-awake-error = Не удалось переключить режи
 
 ## Top Drawer & Rotation
 
-tile-dark-mode = Тёмная
-tile-orientation = Поворот
 tile-refresh = Обновить
-tile-transfer = Передача по Wi-Fi
 tile-transfer-short = Передача
 tile-settings = Настройки
 tile-sleep = Сон
 tile-exit = Выйти
 tile-report = Отчёт
-tile-page-animation = Анимация перелистывания
-tile-swap-page-buttons = Поменять кнопки листания
-tile-sync = Синхронизация
 tile-screenshot = Снимок
 tile-about = О Verso
 drawer-checking = Проверка…
@@ -947,28 +940,6 @@ keyboard-kw-layout = клавиатура, раскладка, язык
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
-drawer-tile-wifi-note = Включить или выключить Wi-Fi
-drawer-tile-bluetooth-note = Включить или выключить Bluetooth
-drawer-tile-ssh-note = Доступ разработчика по Wi-Fi
-drawer-tile-dark-note = Включить или выключить тёмную тему
-drawer-tile-orientation-note = Повернуть экран
-drawer-tile-refresh-note = Очистить экран от шлейфов
-drawer-tile-transfer-note = Книги и файлы из браузера
-drawer-tile-settings-note = Все настройки
-drawer-tile-sleep-note = Как кнопка питания
-drawer-tile-exit-note = Вернуться на главный экран { $device }
-drawer-tile-report-note = Сохранить отчёт об ошибке
-drawer-tile-page-animation-note = Включить или выключить анимацию
-drawer-tile-swap-buttons-note = Поменять кнопки листания местами
-drawer-tile-sync-note = Синхронизировать позицию сейчас
-drawer-tile-screenshot-note =
-    { $count ->
-        [one] Нажмите, чтобы снять экран через { $count } с.
-        [few] Нажмите, чтобы снять экран через { $count } с.
-        [many] Нажмите, чтобы снять экран через { $count } с.
-       *[other] Нажмите, чтобы снять экран через { $count } с.
-    }
-drawer-tile-about-note = Устройство, память, диск и CPU
 drawer-tiles-count =
     { $count ->
         [one] { $count } плитка
@@ -976,11 +947,6 @@ drawer-tiles-count =
         [many] { $count } плиток
        *[other] { $count } плиток
     }
-drawer-shown-count = { $shown } из { $max }
-drawer-shown = Показаны
-drawer-more-tiles = Ещё плитки
-drawer-always-last = Всегда последняя
-drawer-full = Максимум 12 плиток. Сначала отключите одну.
 help-create-report = Создать отчёт об ошибке
 help-creating-report = Создание отчёта…
 help-open-guide = Руководство пользователя
@@ -2332,7 +2298,6 @@ about-with-share = { $value } · { $percent }%
 display-hinting = Свой хинтинг шрифта
 display-hinting-note = Буквы рисуются встроенным в шрифт хинтингом.
 display-kw-hinting = резкость, чёткость, пиксели, сетка, глифы
-drawer-tile-calibre-note = Книги из Calibre на компьютере
 library-covers-formats = форматы
 library-reset-stats = Сбросить статистику чтения
 library-reset-stats-title = Сбросить всю статистику чтения?

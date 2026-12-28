@@ -14,7 +14,6 @@ decimal-separator = .
 action-cancel = Cancel
 action-done = Done
 action-ok = OK
-action-reset-default = Reset to default
 action-save = Save
 common-cancel = Cancel
 common-cancelling = Cancelling…
@@ -455,19 +454,13 @@ developer-keep-awake-error = Couldn't change Keep awake
 
 ## Top Drawer & Rotation
 
-tile-dark-mode = Dark mode
-tile-orientation = Orientation
 tile-refresh = Refresh
-tile-transfer = Wi-Fi transfer
 tile-transfer-short = Transfer
 tile-calibre = Calibre
 tile-settings = Settings
 tile-sleep = Sleep
 tile-exit = Exit
 tile-report = Report
-tile-page-animation = Page turn animation
-tile-swap-page-buttons = Swap page buttons
-tile-sync = Progress sync
 tile-screenshot = Screenshot
 tile-about = About
 drawer-checking = Checking…
@@ -1083,40 +1076,15 @@ keyboard-languages-note = Several can be on. The globe key switches between them
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
-drawer-tile-wifi-note = Switch Wi-Fi on or off
-drawer-tile-bluetooth-note = Switch Bluetooth on or off
-drawer-tile-ssh-note = Developer access over Wi-Fi
-drawer-tile-dark-note = Switch dark mode on or off
-drawer-tile-orientation-note = Turn the screen
-drawer-tile-refresh-note = Clear ghosting
-drawer-tile-transfer-note = Books and files from a browser
-drawer-tile-calibre-note = Books from calibre on your computer
-drawer-tile-settings-note = All options
-drawer-tile-sleep-note = Like the power button
-drawer-tile-exit-note = Back to the { $device } home
-drawer-tile-report-note = Save a problem report
-drawer-tile-page-animation-note = Switch the animation on or off
-drawer-tile-swap-buttons-note = Each button turns the other way
-drawer-tile-tap-turns-note = Tap the sides of a page to turn it
-drawer-tile-swipe-flashes-note = Experimental. Full refreshes swipe in too
-drawer-tile-deep-blacks-note = Darker covers, manga and pictures
-drawer-tile-sync-note = Sync your reading position now
-drawer-tile-screenshot-note =
-    { $count ->
-        [one] Tap to capture after { $count } second
-       *[other] Tap to capture after { $count } seconds
-    }
-drawer-tile-about-note = Device, memory, storage and CPU
 drawer-tiles-count =
     { $count ->
         [one] { $count } tile
        *[other] { $count } tiles
     }
-drawer-shown-count = { $shown } of { $max }
-drawer-shown = Shown
-drawer-more-tiles = More tiles
-drawer-always-last = Always last
-drawer-full = Up to 12 tiles. Turn one off first.
+drawer-edit-hold = Hold a tile and drag it to its place.
+drawer-edit-how = The others move along. Drag it down to take it out. Or tap a tile, then tap the place.
+drawer-edit-full = 12 is the most. Take one out first.
+drawer-edit-out = Not in the panel
 help-create-report = Create problem report
 help-creating-report = Creating report…
 help-open-guide = User guide

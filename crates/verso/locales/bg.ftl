@@ -14,7 +14,6 @@ decimal-separator = ,
 action-cancel = Отказ
 action-done = Готово
 action-ok = ОК
-action-reset-default = Възстановяване по подразбиране
 action-save = Запазване
 common-cancel = Отказ
 common-cancelling = Отказване…
@@ -438,18 +437,12 @@ developer-keep-awake-error = „Без заспиване“ не може да 
 
 ## Top Drawer & Rotation
 
-tile-dark-mode = Тъмен
-tile-orientation = Ротация
 tile-refresh = Опресни
-tile-transfer = Wi-Fi пренос
 tile-transfer-short = Пренос
 tile-settings = Настройки
 tile-sleep = Заспиване
 tile-exit = Изход
 tile-report = Отчет
-tile-page-animation = Анимация при обръщане
-tile-swap-page-buttons = Размяна на бутоните
-tile-sync = Синхронизиране
 tile-screenshot = Снимка
 tile-about = За Verso
 drawer-checking = Проверка…
@@ -916,36 +909,11 @@ keyboard-kw-layout = клавиатура, подредба, език
 
 ## Settings: Drawer, Help, Library, Lookup & Text Files
 
-drawer-tile-wifi-note = Включване или изключване на Wi-Fi
-drawer-tile-bluetooth-note = Включване или изключване на Bluetooth
-drawer-tile-ssh-note = Достъп за разработчици през Wi-Fi
-drawer-tile-dark-note = Включване или изключване на тъмния режим
-drawer-tile-orientation-note = Завъртане на екрана
-drawer-tile-refresh-note = Премахване на остатъчните следи
-drawer-tile-transfer-note = Книги и файлове от браузър
-drawer-tile-settings-note = Всички опции
-drawer-tile-sleep-note = Като бутона за захранване
-drawer-tile-exit-note = Обратно към началния екран на { $device }
-drawer-tile-report-note = Запазване на отчет за проблем
-drawer-tile-page-animation-note = Включване или изключване на анимацията
-drawer-tile-swap-buttons-note = Всеки бутон обръща в другата посока
-drawer-tile-sync-note = Синхронизиране на позицията за четене сега
-drawer-tile-screenshot-note =
-    { $count ->
-        [one] Докоснете за снимка след { $count } секунда
-       *[other] Докоснете за снимка след { $count } секунди
-    }
-drawer-tile-about-note = Устройство, памет, хранилище и процесор
 drawer-tiles-count =
     { $count ->
         [one] { $count } плочка
        *[other] { $count } плочки
     }
-drawer-shown-count = { $shown } от { $max }
-drawer-shown = Показани
-drawer-more-tiles = Още плочки
-drawer-always-last = Винаги последна
-drawer-full = До 12 плочки. Първо изключете една.
 help-create-report = Създаване на отчет за проблем
 help-creating-report = Създава се отчет…
 help-open-guide = Ръководство за потребителя

@@ -114,7 +114,7 @@ Copy any test EPUBs into the gitignored `testbooks/` folder (or pass
   screen and window scale.
 - **Headless screenshots:** `--screenshot out.png` renders at device size
   without opening a window and accepts scripted `--screen`, `--tap`,
-  `--long-press`, `--hold-drag`, `--press`, `--swipe`, `--key`, `--text` and
+  `--long-press`, `--hold-drag`, `--hold-move`, `--press`, `--swipe`, `--key`, `--text` and
   `--edit` steps (see the top of `crates/verso/src/main.rs`).
 - **Useful env vars:** `VERSO_DATA` (state folder), `VERSO_FONT_DIRS`
   (`:`-separated), `VERSO_WORDFORMS`, `VERSO_SIM_BATTERY` (`82` or `82+`),

@@ -389,6 +389,28 @@ pub(super) trait Page {
 
     fn sections(&self) -> Vec<Section>;
 
+    /// It fills the frame between the bars itself, its title too, with the
+    /// hooks below in place of rows.
+    fn fills(&self) -> bool {
+        false
+    }
+
+    /// `area` is what it fills: the screen between the bars.
+    fn place_fill(&mut self, _screen: Rect, _area: Rect, _t: &Theme) {}
+
+    fn draw_fill(&mut self, _cx: &mut DrawCx) {}
+
+    /// A touch that isn't the bottom bar's. The page asks for its own redraws.
+    fn fill_gesture(&mut self, _g: &Gesture, _cx: &mut EventCx) -> Action {
+        Action::None
+    }
+
+    /// What doesn't fit, one line per broken rule.
+    #[cfg(test)]
+    fn fill_fit_errors(&self, _text: &mut TextRenderer, _t: &Theme) -> Vec<String> {
+        Vec::new()
+    }
+
     /// The name on top of its panel; None where the tiles say enough.
     fn panel_title(&self, l10n: L10n) -> Option<Cow<'static, str>> {
         Some(self.id().title(l10n))

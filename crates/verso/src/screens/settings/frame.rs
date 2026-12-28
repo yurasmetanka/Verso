@@ -2,7 +2,8 @@
 //! page's title with 🔍 beside it, the page's rows, and the panel a row
 //! opened. Advanced shows in it one step deeper, and Search in place of a
 //! page; there Back takes the place of Close, and the tab stays white. Close is
-//! at the edge where the hand is: last, or first for the left hand.
+//! at the edge where the hand is: last, or first for the left hand. A page can
+//! fill the space between the bars itself (`Page::fills`), as Quick settings does.
 //!
 //! The rows and the panel are built again when a page may have changed: after
 //! every call into it, a save, or a new font. A panel's page and the page under
@@ -141,6 +142,11 @@ impl SettingsFrame {
         }
     }
 
+    /// The page fills the frame itself.
+    fn fills(&self) -> bool {
+        matches!(&self.view, View::Page(page) if page.fills())
+    }
+
     /// One of the five pages shows, with nothing deeper.
     fn at_tab(&self) -> bool {
         self.page_id() == Some(self.tab)
@@ -197,6 +203,12 @@ impl SettingsFrame {
         let top = self.screen.y + t.sizes.content_y;
         let row = self.screen.inset_xy(t.sizes.margin_page, 0);
         self.list.place(Rect::new(row.x, top, row.w, bottom - top));
+        let between = self.panel_area();
+        if let View::Page(page) = &mut self.view
+            && page.fills()
+        {
+            page.place_fill(self.screen, between, t);
+        }
         self.stale = true;
     }
 
@@ -205,7 +217,7 @@ impl SettingsFrame {
     }
 
     /// Where a panel stands: between the bars.
-    fn panel_area(&self) -> Rect {
+    pub(super) fn panel_area(&self) -> Rect {
         let top = self.status.rect().bottom();
         Rect { y: top, h: self.nav.rect().y - top, ..self.screen }
     }
@@ -511,6 +523,11 @@ impl SettingsFrame {
                 return Action::None;
             }
         }
+        if let View::Page(page) = &mut self.view
+            && page.fills()
+        {
+            return page.fill_gesture(&g, cx);
+        }
         if let Some(HeaderEvent::Changed(page)) = self.header.on_gesture(&g, cx.theme) {
             self.turn(Some(page), cx);
             return Action::None;
@@ -609,11 +626,16 @@ impl Screen for SettingsFrame {
         self.status.time = nav::clock(&self.env.store);
         self.clock_due = Some(nav::next_minute(Instant::now()));
         self.status.draw(cx);
-        self.header.draw(cx);
+        if !self.fills() {
+            self.header.draw(cx);
+        }
         if self.at_tab() {
             draw_page_button(cx, self.find_rect(t), Icon::Search, self.find.is_down(), true);
         }
-        self.list.draw(cx);
+        match &mut self.view {
+            View::Page(page) if page.fills() => page.draw_fill(cx),
+            _ => self.list.draw(cx),
+        }
         if !self.typing() {
             self.nav.draw(cx);
         }
@@ -835,6 +857,9 @@ impl SettingsFrame {
         let (needs, room) = self.header.title_fit(t, text);
         if needs > room {
             errors.push(format!("the title {:?} needs {needs} of {room}", self.header.title));
+        }
+        if let View::Page(page) = &self.view {
+            errors.extend(page.fill_fit_errors(text, t));
         }
         if let Some(panel) = &self.panel {
             errors.extend(panel.fit_errors(text, t));

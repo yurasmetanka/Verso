@@ -931,19 +931,31 @@ you to it. From **Advanced**, tap **Back** and then **Close**. You can lift your
 finger anywhere, and nothing in Settings changes. The other tiles do nothing when
 held.
 
-Choose and order the tiles in **Settings → General → Quick settings**. Tap a
-tile's number to turn it off, ▲ or ▼ to move it, or a tile under **More tiles**
-to add it. **Settings** always stays last. **Reset to default** brings back the
-tiles a new install has. In the list some tiles have a longer name, such as
-**Orientation** for **Rotate**.
+Choose and order the tiles in **Settings → General → Quick settings**. The page
+shows the tiles where they are in the drawer. The tiles that aren't in it are at
+the bottom, under **Not in the panel**.
 
-An update doesn't change your tiles: a tile it brings waits under **More
-tiles**. The **Exit** tile is the one exception. If you didn't have it and had
-fewer than 12 tiles, it was added once, before **Settings**. If you turn it off,
-it stays off.
+To move a tile, hold it until it turns black, and then drag it. A black line
+shows where it will go. Lift your finger to put it there; the other tiles move
+along. To add a tile, drag it up from the bottom. To take one out, drag it down
+to the others. If you lift your finger anywhere else, nothing changes.
 
-**Screenshot** isn't in the drawer on a new install: add it from **More
-tiles**. Tapping it closes the Top Drawer and shows "Screenshot in 3 seconds —
+You can also move a tile without dragging. Tap it, and it turns black. Then tap
+the tile it should go before, or an empty place in the panel to put it last. To
+take it out, tap the tiles at the bottom. Tap the black tile again to leave it
+where it is.
+
+The drawer has room for 12 tiles. When it is full, the tiles at the bottom are
+gray until you take one out. **Settings** can move, but it can't be taken out.
+Every change is saved at once.
+
+An update doesn't change your tiles: a tile it brings waits under **Not in the
+panel**. The **Exit** tile is the one exception. If you didn't have it and had
+fewer than 12 tiles, it was added once, before **Settings**. If you take it out,
+it stays out.
+
+**Screenshot** isn't in the drawer on a new install: add it as described above.
+Tapping it closes the Top Drawer and shows "Screenshot in 3 seconds —
 tap to cancel". Tap that message to cancel. The three seconds give you time to
 open what you want in the picture, such as a dictionary card, a menu or the Top
 Drawer itself. The picture shows the screen as it is when the time is up,
@@ -2116,8 +2128,8 @@ panel changes the setting at once, and the panel stays open. Hold `−` or `+` t
 keep changing a number. To close a panel, tap outside it.
 
 **Close**, at the bottom right, leaves Settings. If **Your hand** is **Left**, it
-is at the bottom left. One level deeper, as in **Advanced**, it is **Back**
-instead. Settings opens on the page you used last, until you leave Verso.
+is at the bottom left. One level deeper, as in **Advanced** or **Quick
+settings**, it is **Back** instead. Settings opens on the page you used last, until you leave Verso.
 
 Help has [About this Kindle](#about-this-kindle) and **User guide**, which
 opens this guide, for the installed version, as a book. It has Contents, and

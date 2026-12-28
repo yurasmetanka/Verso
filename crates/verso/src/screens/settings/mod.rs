@@ -64,7 +64,7 @@ use model::{Page, Row, RowId, Section};
 use screen::SettingsPage;
 
 /// Every settings page and panel: the five tabs, Advanced, the panels, then
-/// the pages in the old look.
+/// the pages in the old look and Quick settings (`TopDrawer`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PageId {
     Reading,
@@ -180,7 +180,7 @@ impl PageId {
     fn shape(self) -> Shape {
         match self {
             Self::Reading | Self::Library | Self::Screen | Self::Sync | Self::General => Shape::Tab,
-            Self::Advanced => Shape::Deeper,
+            Self::Advanced | Self::TopDrawer => Shape::Deeper,
             Self::Pages
             | Self::Highlights
             | Self::TapZones
@@ -323,6 +323,7 @@ impl PageId {
             Self::Screen => l10n.t("settings-head-screen"),
             Self::Sync => l10n.t("settings-head-sync"),
             Self::General => l10n.t("settings-head-general"),
+            Self::TopDrawer => self.row_name(l10n),
             other => other.title(l10n),
         }
     }
@@ -598,7 +599,6 @@ impl PageId {
             Self::ServerSettings => page!(progress_sync::ServerSettingsPage::new(env.clone())),
             Self::SyncServer => page!(progress_sync::SyncServerPage::new(screen, env.clone())),
             Self::ProgressSyncOptions => page!(progress_sync::SyncOptionsPage::new(store)),
-            Self::TopDrawer => Box::new(drawer::DrawerScreen::new(t, screen, store)),
             Self::Updates => page!(updates::UpdatesPage::new(env.clone()).opened()),
             Self::Help => page!(help::HelpPage::new(env.clone())),
             Self::About => page!(about::AboutPage::new(env.clone()).opened()),
@@ -634,6 +634,7 @@ impl PageId {
             Self::InterfaceFont => Box::new(ui_font::InterfaceFontPage::new(env.clone())),
             Self::Shaping => Box::new(advanced::ShapingPage::new(store)),
             Self::Prelayout => Box::new(advanced::PrelayoutPage::new(store)),
+            Self::TopDrawer => Box::new(drawer::DrawerPage::new(&store)),
             _ => return None,
         })
     }

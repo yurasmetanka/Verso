@@ -743,7 +743,6 @@ pub(super) mod tests {
                 Box::new(update.expect("built above")),
                 Point::new(screen.w / 2, screen.bottom() - t.margin - t.button_h / 2),
             ),
-            ("Drawer", Box::new(super::super::drawer::DrawerScreen::new(&t, screen, store.clone())), back_p),
             (
                 "Folders",
                 Box::new(super::super::library::FoldersScreen::new(&t, screen, store.clone(), waker())),
