@@ -1067,6 +1067,8 @@ impl Screen for SettingsFrame {
         }
     }
 
+    // Not `on_leave`: quitting answers nothing, so an update that is ready is
+    // still told at the next start.
     fn on_quit(&mut self) -> anyhow::Result<()> {
         self.all_pages().try_for_each(|page| page.flush(None))
     }

@@ -338,7 +338,10 @@ impl Books {
             }
             let (kind, answers) = (panel.request, panel.count());
             if let Some(reply) = reply {
-                return self.answer_news(kind, reply, answers, cx);
+                let action = self.answer_news(kind, reply, answers, cx);
+                if !matches!(action, Action::None) {
+                    return action;
+                }
             }
         } else if let Some(Overlay::Name(naming)) = &mut self.overlay {
             let before = naming.visual_state();

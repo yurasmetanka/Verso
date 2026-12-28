@@ -854,6 +854,14 @@ stopped-move-one = “{ $name }” couldn’t be moved, so Verso stopped. It is 
 stopped-move-two = “{ $name }” couldn’t be moved, so Verso stopped. It and “{ $other }” are still where they were.
 # $count is 2 or more, here and below.
 stopped-move-more = “{ $name }” couldn’t be moved, so Verso stopped. It and { $count } more are still where they were.
+# The book did move, to $folder, but its place and highlights from KOReader didn’t all.
+stopped-move-without-data = “{ $name }” is in “{ $folder }” now, but not all of its KOReader data could follow, so Verso stopped.
+# After stopped-move-without-data: how many weren’t moved.
+stopped-move-rest =
+    { $count ->
+        [one] { $count } more is still where it was.
+       *[other] { $count } more are still where they were.
+    }
 stopped-delete-one = “{ $name }” couldn’t be deleted. It is still there.
 stopped-delete-two = “{ $name }” and “{ $other }” couldn’t be deleted. They are still there.
 stopped-delete-more = “{ $name }” and { $count } more couldn’t be deleted. They are still there.
@@ -864,6 +872,12 @@ stopped-skipped =
     { $count ->
         [one] { $count } was skipped.
        *[other] { $count } were skipped.
+    }
+# After stopped-delete-*: a folder that couldn’t be deleted lost some of its books.
+stopped-inside =
+    { $count ->
+        [one] { $count } book inside was deleted.
+       *[other] { $count } books inside were deleted.
     }
 stopped-sidecars =
     { $count ->

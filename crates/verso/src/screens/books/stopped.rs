@@ -21,8 +21,10 @@ pub(super) struct Stopped {
     pub total: usize,
     /// What wasn't done, by its title, the one that failed first.
     pub left: Vec<String>,
+    /// The folder the first of them went to all the same, without its data.
+    pub went: Option<String>,
     /// More about what was done.
-    pub also: Option<String>,
+    pub also: Vec<String>,
     pub why: String,
 }
 
@@ -67,6 +69,11 @@ impl Stopped {
             Work::Mark { .. } => ["stopped-mark-one", "stopped-mark-two", "stopped-mark-more"],
         };
         let name = ("name", short(first).into());
+        if let Some(folder) = &self.went {
+            let went = l10n.fmt("stopped-move-without-data", &[name, ("folder", short(folder).into())]);
+            let rest = (!rest.is_empty()).then(|| l10n.count("stopped-move-rest", rest.len()));
+            return [Some(went), rest].into_iter().flatten().collect::<Vec<_>>().join(" ");
+        }
         match rest {
             [] => l10n.fmt(one, &[name]),
             [other] => l10n.fmt(two, &[name, ("other", short(other).into())]),
@@ -76,7 +83,7 @@ impl Stopped {
 
     pub fn panel(&self, l10n: L10n) -> Question<()> {
         let ok = vec![(Icon::Check, l10n.t("common-ok").into_owned())];
-        let soft: Vec<&str> = self.also.as_deref().into_iter().chain([plain_reason(&self.why)]).collect();
+        let soft: Vec<&str> = self.also.iter().map(String::as_str).chain([plain_reason(&self.why)]).collect();
         Question::new((), Title::plain(self.title(l10n)), self.text(l10n), ok)
             .sized(&WIDTHS_MM[1..], 0.0)
             .with_soft(soft.join("\n"))
@@ -101,14 +108,24 @@ pub(super) fn fit_samples(
 ) -> Vec<crate::ui::fit::Parts> {
     let works = [Work::Move, Work::Delete, Work::Mark { finished: true }, Work::Mark { finished: false }];
     let titles = ["The Strange Case of Dr Jekyll and Mr Hyde", "Treasure Island", "Moby Dick"];
-    let mut parts = Vec::new();
+    let astray = Stopped {
+        work: Work::Move,
+        done: 188,
+        total: 288,
+        left: titles.map(str::to_owned).to_vec(),
+        went: Some("Victorian classics".into()),
+        also: Vec::new(),
+        why: "No space left on device (os error 28)".into(),
+    };
+    let mut parts = astray.panel(l10n).fit_parts("Stopped", t, screen, text, l10n);
     for (work, count) in works.into_iter().flat_map(|work| [1, 2, 3].map(|count| (work, count))) {
         let stopped = Stopped {
             work,
             done: 188,
             total: 288,
             left: titles[..count].iter().map(|&title| title.to_owned()).collect(),
-            also: Some(l10n.count("stopped-skipped", 12)),
+            went: None,
+            also: vec![l10n.count("stopped-skipped", 12)],
             why: "No space left on device (os error 28)".into(),
         };
         parts.extend(stopped.panel(l10n).fit_parts("Stopped", t, screen, text, l10n));
@@ -137,7 +154,8 @@ mod tests {
         let l10n = L10n::english();
         let said = |work, left: &[&str]| {
             let left = left.iter().map(|&title| title.to_owned()).collect();
-            let stopped = Stopped { work, done: 1, total: 6, left, also: None, why: "disk full".into() };
+            let stopped =
+                Stopped { work, done: 1, total: 6, left, went: None, also: Vec::new(), why: "disk full".into() };
             let panel = stopped.panel(l10n);
             assert_eq!(panel.count(), 1);
             (panel.title(l10n), panel.text().to_owned())
@@ -176,5 +194,20 @@ mod tests {
         ] {
             assert_eq!(said(work, left), (title.to_owned(), text.to_owned()));
         }
+        // A book that did move isn't said to be where it was.
+        let went = Stopped {
+            work: Work::Move,
+            done: 1,
+            total: 3,
+            left: vec!["Moby Dick".into(), "Treasure Island".into()],
+            went: Some("Sea".into()),
+            also: Vec::new(),
+            why: String::new(),
+        };
+        assert_eq!(
+            went.text(l10n),
+            "“Moby Dick” is in “Sea” now, but not all of its KOReader data could follow, so Verso stopped. \
+             1 more is still where it was."
+        );
     }
 }

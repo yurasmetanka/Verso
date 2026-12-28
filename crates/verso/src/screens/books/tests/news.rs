@@ -134,6 +134,18 @@ fn five_at_once_come_in_order_and_stay_gone() {
     assert!(books.news.first().is_none() && books.home_view.news.is_none());
     drop(books);
     assert!(start(&root).0.news.first().is_none());
+    // What came while its panel was open shows as soon as that closes.
+    everything(&root);
+    let (mut books, t, screen) = start(&root);
+    with_cx(&t, screen, |cx| {
+        open(&mut books, cx);
+        let update = books.news.update.take();
+        books.update_revision = u64::MAX;
+        answer(&mut books, screen, &t, 1, cx);
+        assert!(books.overlay.is_none() && update.is_some());
+        assert_eq!(books.news.update, update);
+    });
+    drop(books);
     std::fs::remove_dir_all(root).ok();
 }
 

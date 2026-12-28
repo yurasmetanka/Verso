@@ -53,7 +53,8 @@ pub(super) enum PasteEnd {
     Done,
     /// Stop here was tapped: the remaining items stay where they are.
     Cancelled,
-    Failed(String),
+    /// Why, and where the book is if it did move, without all of its data.
+    Failed(String, Option<PathBuf>),
 }
 impl Books {
     /// Saves the moves a paste waiting on an answer has done so far (they're
@@ -153,7 +154,8 @@ impl Books {
                 }
                 Err(e) => {
                     log::warn!("moving {}: {e:#}", item.path().display());
-                    self.finish_paste(PasteEnd::Failed(format!("{e:#}")), cx);
+                    let at = e.downcast_ref::<files::MovedAlone>().map(|moved| moved.at.clone());
+                    self.finish_paste(PasteEnd::Failed(format!("{e:#}"), at), cx);
                     return;
                 }
             }
@@ -184,7 +186,7 @@ impl Books {
             .extend(parents.into_iter().filter(|p| files::is_empty(p)).map(|p| PathChange::AddEmpty(p.to_owned())));
         // By their titles before the index changes.
         let left: Vec<String> = match end {
-            PasteEnd::Failed(_) => paste.items[paste.next..].iter().map(|item| self.title_at(item.path())).collect(),
+            PasteEnd::Failed(..) => paste.items[paste.next..].iter().map(|item| self.title_at(item.path())).collect(),
             PasteEnd::Done | PasteEnd::Cancelled => Vec::new(),
         };
         let mut changes = std::mem::take(&mut paste.sent);
@@ -199,16 +201,20 @@ impl Books {
         self.library.pause(false);
         cx.refresh(self.screen, RefreshMode::Clean);
         let total = paste.items.len();
-        if let PasteEnd::Failed(error) = end {
+        if let PasteEnd::Failed(error, at) = end {
             // Also reconcile the very rare case where a sidecar error and its
-            // rollback both failed. The error names the surviving book path.
+            // rollback both failed: `at` is where the book is then.
             self.library.rescan();
             let stopped = Stopped {
                 work: Work::Move,
                 done: paste.moved,
                 total,
                 left,
-                also: (paste.skipped > 0).then(|| cx.l10n.count("stopped-skipped", paste.skipped)),
+                went: at.and_then(|at| at.parent().map(collections::name)),
+                also: (paste.skipped > 0)
+                    .then(|| cx.l10n.count("stopped-skipped", paste.skipped))
+                    .into_iter()
+                    .collect(),
                 why: error,
             };
             self.overlay = Some(Overlay::Stopped(stopped.panel(cx.l10n)));

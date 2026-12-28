@@ -346,12 +346,15 @@ impl Books {
             // Rescan also settles empty subfolders left by partial remove_dir_all.
             self.library.rescan();
             let left = result.errors.iter().map(|(path, _)| self.title_at(path)).collect();
+            let also = [(result.partly, "stopped-inside"), (sidecars, "stopped-sidecars")];
+            let also = also.into_iter().filter(|&(n, _)| n > 0).map(|(n, key)| cx.l10n.count(key, n)).collect();
             let stopped = Stopped {
                 work: Work::Delete,
                 done: result.deleted,
                 total: item_count,
                 left,
-                also: (sidecars > 0).then(|| cx.l10n.count("stopped-sidecars", sidecars)),
+                went: None,
+                also,
                 why: result.errors.into_iter().next().map(|(_, why)| why).unwrap_or_default(),
             };
             self.overlay = Some(Overlay::Stopped(stopped.panel(cx.l10n)));

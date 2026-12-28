@@ -609,20 +609,36 @@ impl IconRow<'_> {
         }
         // More lines of either where the row is narrow, still centred.
         let shown = first_fitting(cx.text, self.titles, t.text.row_title.style, first.w);
-        let more = |cx: &mut DrawCx, text: &str, style: LineStyle| {
-            (cx.text.line_starts(text, style.style, first.w).len() as i32 - 1).max(0) * style.line
-        };
-        let (above, below) = (more(cx, shown, t.text.row_title), more(cx, self.line, t.text.detail));
-        first = Rect { y: first.y - (above + below) / 2, h: first.h + above, ..first };
-        second = Rect { y: first.bottom(), h: second.h + below, ..second };
+        let [(title_style, title_h), (line_style, line_h)] = row_texts(cx.text, [shown, self.line], first.w, cell.h, t);
         let (title, line) = if self.on { (INK, INK_SOFT) } else { (INK_OFF, INK_OFF) };
-        if above > 0 {
-            cx.lines(shown, t.text.row_title, title, first);
+        if title_h + line_h > t.text.row_title.line + t.text.detail.line {
+            first = Rect { y: (first.y + second.bottom() - title_h - line_h) / 2, h: title_h, ..first };
+            second = Rect { y: first.bottom(), h: line_h, ..second };
+            cx.lines(shown, title_style, title, first);
         } else {
-            cx.label(shown, t.text.row_title, title, first, HAlign::Left);
+            cx.label(shown, title_style, title, first, HAlign::Left);
         }
-        cx.lines(self.line, t.text.detail, line, second);
+        cx.lines(self.line, line_style, line, second);
     }
+}
+
+/// How the title and the line of a row are set, `w` wide, and how high each
+/// is: closer together where that keeps them in a row `h` high.
+pub(super) fn row_texts(
+    text: &mut crate::gfx::TextRenderer,
+    said: [&str; 2],
+    w: i32,
+    h: i32,
+    t: &Theme,
+) -> [(LineStyle, i32); 2] {
+    let styles = [t.text.row_title, t.text.detail];
+    let lines = [0, 1].map(|i| text.line_starts(said[i], styles[i].style, w).len().max(1) as i32);
+    let set = |styles: [LineStyle; 2]| [0, 1].map(|i| (styles[i], lines[i] * styles[i].line));
+    let normal = set(styles);
+    if normal[0].1 + normal[1].1 <= h {
+        return normal;
+    }
+    set(styles.map(|style| LineStyle { line: style.line * 9 / 10, ..style }))
 }
 
 /// Draws `end` at the right of `rect`; returns what is left of the line.

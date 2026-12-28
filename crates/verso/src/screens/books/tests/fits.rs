@@ -255,9 +255,8 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
                 let row = news.row(l10n).unwrap();
                 let title = first_fitting(&mut text, &row.titles, t.text.row_title.style, room);
                 // Either takes more lines where it must, never higher than the row.
-                let lines = [(title, t.text.row_title), (&row.line, t.text.detail)];
-                let tall = lines.map(|(said, line)| text.line_starts(said, line.style, room).len() as i32 * line.line);
-                assert!(tall.iter().sum::<i32>() <= first.h, "[{}] {w}x{h}: {title}, {}", l10n.code(), row.line);
+                let set = super::super::home::row_texts(&mut text, [title, &row.line], room, first.h, &t);
+                assert!(set[0].1 + set[1].1 <= first.h, "[{}] {w}x{h}: {title}, {}", l10n.code(), row.line);
             }
             books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
         }

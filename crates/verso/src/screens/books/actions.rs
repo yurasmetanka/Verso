@@ -411,7 +411,15 @@ impl Books {
                     left.iter().map(title).collect()
                 };
                 let why = format!("{e:#}");
-                let stopped = Stopped { work: Work::Mark { finished }, done: count, total, left, also: None, why };
+                let stopped = Stopped {
+                    work: Work::Mark { finished },
+                    done: count,
+                    total,
+                    left,
+                    went: None,
+                    also: Vec::new(),
+                    why,
+                };
                 if self.overlay.is_none() && self.reader.is_none() {
                     self.overlay = Some(Overlay::Stopped(stopped.panel(cx.l10n)));
                     cx.redraw();
