@@ -235,9 +235,10 @@ pub trait Screen {
     }
 
     /// True in the states where a swipe down, from anywhere, opens the Top
-    /// Drawer: no sheet, menu, keyboard or selection open, and nothing under
-    /// the finger that follows it. The app then cancels the touch this screen
-    /// saw start.
+    /// Drawer: no question, keyboard or selection open, no work that a page
+    /// shows, and nothing under the finger that follows it. The drawer takes
+    /// the place of a panel (`top_drawer_opened`). The app cancels the touch
+    /// this screen saw start.
     fn allows_top_drawer(&self) -> bool {
         false
     }
@@ -274,8 +275,8 @@ pub trait Screen {
         false
     }
 
-    /// The Top Drawer opened over this screen: close what it replaces (the
-    /// Reader Menu).
+    /// The Top Drawer opens over this screen: close what it replaces (a panel,
+    /// the Reader Menu), as a tap beside it would.
     fn top_drawer_opened(&mut self, _cx: &mut EventCx) {}
 
     /// The screen pushed over this one closed; this one is on top again.

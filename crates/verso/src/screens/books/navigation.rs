@@ -265,6 +265,16 @@ impl Books {
     pub(super) fn overlay_open(&self) -> bool {
         self.overlay.is_some()
     }
+    /// A panel is open that only offers things: closing it loses nothing.
+    pub(super) fn panel_open(&self) -> bool {
+        match &self.overlay {
+            Some(Overlay::Menu(..) | Overlay::Browse(_) | Overlay::Jump(_)) => true,
+            Some(
+                Overlay::Ask(_) | Overlay::SameName(_) | Overlay::Name(_) | Overlay::News(_) | Overlay::Stopped(_),
+            )
+            | None => false,
+        }
+    }
     /// Returns whether applying the updates rebuilt the current view.
     pub(super) fn apply_pending(&mut self, cx: &mut EventCx) -> bool {
         if self.touching || self.overlay_open() || self.reader.is_some() {

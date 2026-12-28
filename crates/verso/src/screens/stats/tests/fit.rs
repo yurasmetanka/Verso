@@ -8,6 +8,7 @@ use crate::stats::aggregate::DayPart;
 use crate::store::GoalKind;
 use crate::ui::fit::Parts;
 use crate::ui::theme::LineStyle;
+use crate::ui::widgets::tile::stacked_style;
 
 /// Lines of text and the room each has.
 struct Lines<'a> {
@@ -161,6 +162,13 @@ fn panels(lines: &mut Lines, t: &Theme, l10n: L10n) {
     }
     for key in ["library-action-open", "stats-reset"] {
         lines.add("Stats button", &l10n.t(key), t.text.tile_label, half);
+    }
+    // With Back to the day beside them, a long one is drawn smaller.
+    let third = (inside - 2 * t.sizes.gap) / 3;
+    for key in ["library-action-open", "stats-reset", "library-back"] {
+        let label = l10n.t(key);
+        let style = stacked_style(lines.text, &label, t.text.tile_label.style, third, t.sizes.gap);
+        lines.add("Stats button of three", &label, LineStyle { style, ..t.text.tile_label }, third);
     }
     let value = inside - 2 * page::px(t, 130);
     for (kind, goal) in [(GoalKind::Time, 7 * 60 + 45), (GoalKind::Pages, 1000)] {

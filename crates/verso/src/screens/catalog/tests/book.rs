@@ -83,7 +83,12 @@ fn other_files_opens_a_panel_where_a_tap_downloads() {
     test.tap(others);
     let panel = test.book().panel().expect("the panel");
     assert_eq!(panel.row_rects().len(), 3);
-    assert!(!test.page.allows_top_drawer());
+    // Quick settings take its place.
+    assert!(test.page.allows_top_drawer());
+    test.event(|page, cx| page.top_drawer_opened(cx));
+    test.draw();
+    assert!(test.page.book.is_some() && test.book().panel().is_none());
+    test.tap(others);
     // Back, the button and a tap beside it, on the battery too, close only
     // the panel.
     let beside = Rect::new(SCREEN.w / 4, SCREEN.h / 3, 2, 2);

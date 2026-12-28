@@ -39,8 +39,24 @@ fn top_drawer_opens_from_the_battery_only_in_a_pages_normal_state() -> anyhow::R
     with_cx(&t, screen, |cx| books.toggle_search(cx));
     assert!(books.allows_top_drawer());
     let id = books.shown_book(0).unwrap().id.clone();
-    books.open_menu(id.clone(), Point::new(600, 800), &t);
-    assert!(!books.allows_top_drawer(), "a menu is open");
+    // A panel makes room for the drawer, and still holds the screen's turn; a
+    // tap beside it on the battery only closes it.
+    let panels: [fn(&mut Books, &Theme, &mut EventCx); 3] = [
+        |books, t, _| books.open_menu(books.shown_book(0).unwrap().id.clone(), Point::new(600, 800), t),
+        |books, t, _| books.open_browse_panel(Side::Right, t),
+        |books, _, cx| books.open_jump(cx),
+    ];
+    for (i, open) in panels.into_iter().enumerate() {
+        with_cx(&t, screen, |cx| open(&mut books, &t, cx));
+        assert!(books.overlay_open() && books.allows_top_drawer() && !books.can_auto_turn(), "panel {i}");
+        assert!(!opens(&mut books) && !books.overlay_open(), "panel {i}");
+        with_cx(&t, screen, |cx| open(&mut books, &t, cx));
+        with_cx(&t, screen, |cx| books.top_drawer_opened(cx));
+        assert!(!books.overlay_open(), "panel {i}");
+    }
+    // A question stays, and quick settings stay closed.
+    books.ask_delete(vec![Target::Book(id.clone())], &t);
+    assert!(!books.allows_top_drawer(), "a question is open");
     books.overlay = None;
     with_cx(&t, screen, |cx| books.start_selection(Target::Book(id.clone()), cx));
     assert!(!books.allows_top_drawer(), "Selecting");
