@@ -40,9 +40,6 @@ impl Books {
         match &mut self.overlay {
             Some(Overlay::Menu(_, panel)) => panel.draw(cx),
             Some(Overlay::Browse(panel)) => panel.draw(cx),
-            Some(Overlay::Details(details)) => details.draw(cx),
-            Some(Overlay::Synopsis(synopsis)) => synopsis.draw(cx),
-            Some(Overlay::ResetStats(confirm)) => confirm.draw(cx),
             Some(Overlay::SameName(panel)) => panel.draw(cx),
             Some(Overlay::Name(naming)) => naming.draw(cx),
             Some(Overlay::News(panel)) => panel.draw(cx),
@@ -391,19 +388,13 @@ impl Screen for Books {
         }
     }
     /// Page buttons turn an open book's pages; in the library they page the
-    /// browsing grid or a details sheet as a swipe would.
+    /// browsing grid as a swipe would.
     fn on_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) -> Action {
         self.last_input = cx.now;
         if let Some(reader) = &mut self.reader {
             return reader.on_key(key, cx);
         }
         match &mut self.overlay {
-            Some(Overlay::Details(details)) => details.on_key(key, cx),
-            Some(Overlay::Synopsis(synopsis)) => {
-                if synopsis.on_key(key) {
-                    refresh_sheet_page(synopsis.sheet.rect(), cx);
-                }
-            }
             Some(_) => {}
             None => {
                 let page = if let Some(moving) = &mut self.moving {
@@ -433,7 +424,7 @@ impl Screen for Books {
             cx.redraw();
             return true;
         }
-        if matches!(self.overlay, Some(Overlay::ResetStats(_) | Overlay::Ask(_))) || self.moving.is_some() {
+        if matches!(self.overlay, Some(Overlay::Ask(_))) || self.moving.is_some() {
             return true;
         }
         if self.search.is_none() {
@@ -456,7 +447,7 @@ impl Screen for Books {
             self.working
                 || !self.pending_marks.is_empty()
                 || !self.pending_deletes.is_empty()
-                || self.stats_reset.is_some()
+                || self.stats_reset.borrow().is_some()
                 || self.updates.checking()
                 || self.search.as_ref().is_some_and(|s| s.debounce_at.is_some()),
             Screen::busy,
@@ -553,8 +544,8 @@ impl Screen for Books {
     fn open_user_guide(&mut self, cx: &mut EventCx) -> bool {
         self.leave_for_guide(cx)
     }
-    fn open_place(&mut self, place: crate::screens::nav::Place, cx: &mut EventCx) {
-        self.go_to(place, cx);
+    fn open_place(&mut self, place: crate::screens::nav::Place, cx: &mut EventCx) -> Action {
+        self.go_to(place, cx)
     }
     fn open_book(&mut self, book: &crate::library::Book, cx: &mut EventCx) -> bool {
         self.open_downloaded(book, cx)

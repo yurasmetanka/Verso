@@ -52,6 +52,7 @@ mod sync;
 #[cfg(test)]
 mod testing;
 mod text_files;
+mod text_sheet;
 mod transfer;
 mod translate;
 mod typing;
@@ -754,7 +755,7 @@ impl PageId {
             Self::SleepLine => Box::new(sleep::SleepLinePage::new(t, screen, store, opened)),
             Self::SleepPictures => Box::new(sleep::SleepPicturesPage::new(env.clone())),
             Self::SleepPicture => Box::new(sleep::SleepPicturePage::new(env.clone())),
-            Self::ServerSettings => Box::new(progress_sync::ServerSettingsPage::new(screen, env.clone())),
+            Self::ServerSettings => Box::new(progress_sync::ServerSettingsPage::new(env.clone())),
             Self::SyncServer => Box::new(progress_sync::ServerPage::new(store)),
             Self::SyncWhen => Box::new(progress_sync::WhenPage::new(store)),
             Self::SyncSend => Box::new(progress_sync::SendPage::new(store)),
@@ -1135,6 +1136,7 @@ pub(super) fn fit_samples(
     let mut samples = report::fit_samples(t, screen, text, l10n);
     samples.extend(transfer::fit_samples(t, screen, text, l10n));
     samples.extend(typing::fit_samples(t, screen, text, l10n));
+    samples.extend(text_sheet::fit_samples(t, screen));
     samples.extend(progress_sync::fit_samples(t, screen, text, l10n));
     samples.extend(crate::screens::downloads::fit_samples(t, screen, text, l10n));
     samples

@@ -2,6 +2,7 @@
 //! of a stack); a screen owns its widgets and any sheet or pop-up it opens.
 //! Toasts are app-wide.
 
+mod about_book;
 pub mod book_page;
 pub mod books;
 pub mod catalog;
@@ -31,7 +32,6 @@ pub mod searched;
 pub mod settings;
 pub mod sleep_line;
 pub mod stats;
-pub mod styled_sheet;
 pub mod text_choices;
 pub mod top_drawer;
 pub mod untested;
@@ -242,8 +242,10 @@ pub trait Screen {
     }
 
     /// Shows `place` (`Action::OpenPlace`): the app has popped back to this
-    /// screen.
-    fn open_place(&mut self, _place: nav::Place, _cx: &mut EventCx) {}
+    /// screen, and does what it returns.
+    fn open_place(&mut self, _place: nav::Place, _cx: &mut EventCx) -> Action {
+        Action::None
+    }
 
     /// Opens `book` (`Action::OpenBook`): the app has popped back to this
     /// screen, so Books opens the book the normal way. False where this

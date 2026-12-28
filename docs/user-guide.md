@@ -267,10 +267,10 @@ the button just says *Stats*. Your reading time is still recorded.
 A book's *Details* also show its stats, and the **Finished** panel at the end of
 a book shows how long you spent reading it, and over how many days.
 
-To start a book's stats over, for example before rereading it, tap **Reset** in
-its *Details*, or tap the book in Stats and then **Reset** in its panel. To
-start every book's over, use **Settings → Library → Home → Reset stats**.
-Both ask first. A reset deletes the reading time, pages and sessions,
+To start a book's stats over, for example before rereading it, tap **Reset
+stats** in its *Details*, or tap the book in Stats and then **Reset** in its
+panel. To start every book's over, use **Settings → Library → Home → Reset
+stats**. Both ask first. A reset deletes the reading time, pages and sessions,
 which also changes your totals, days in a row and calendar. The dates you
 finished books stay, and so does your daily goal. A reset can't be undone.
 Reading starts counting again the next time you read.
@@ -521,9 +521,11 @@ Hold a book, a folder or a group to open a panel with what you can do with it.
 Tap outside the panel to close it.
 
 - **Books:**
-  - **Details** shows the author, series, language, status, format and file of
-    the book, and your reading stats for it. **Synopsis** is there when the
-    book has one.
+  - **Details** opens a page with the cover, author, series, language, format,
+    status and file of the book, and your reading stats for it. **Synopsis**
+    opens a page with the book's synopsis, and is there when the book has one.
+    On either page, turn a long text with the arrows under it, and tap **Back**
+    to return to where you were.
   - **Finished** marks the book as finished, and **Gave up** as one you won't
     finish. **Gave up** is offered once you've started the book. The button is
     black while the mark is on. Tap it again to take the mark off.
@@ -2071,13 +2073,13 @@ Things to know:
 
 ### Syncing with Readest
 
-Choose *Readest* under **Server** and tap **Sign in with Readest**. Verso
-shows a QR code, a link and a code. Scan the QR code with a phone that is signed
-in to Readest, or open the link on any device and type the code. Once you
-approve it there, the Kindle is signed in. The code works for 10 minutes; after
-that, tap **Try again** for a new one. Closing the panel, leaving the page or
-putting the Kindle to sleep cancels the sign-in. Verso never sees your Readest
-password.
+Choose *Readest* under **Server** and tap **Sign in with Readest**. Verso shows
+a QR code, a link and a code. Scan the QR code with a phone that is signed in to
+Readest, or open the link on any device and type the code. Once you approve it
+there, the Kindle is signed in. The code works for 10 minutes; after that, tap
+**Try again** for a new one. Tapping **Cancel** or anywhere outside the panel,
+leaving the page or putting the Kindle to sleep cancels the sign-in. Verso never
+sees your Readest password.
 
 **Sign out** also removes the Kindle's access on Readest. If Readest can't be
 reached, Verso says so and offers **Sign out anyway**. That signs out only on

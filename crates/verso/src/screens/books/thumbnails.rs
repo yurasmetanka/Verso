@@ -525,6 +525,23 @@ pub(super) fn decode_cover(store: &Store, key: &str, w: i32, h: i32, fit: Fit) -
     fit_cover(store, key, w, h, fit).map(|(cover, exact)| (cover.dithered(deep_blacks), exact))
 }
 
+/// The cover of `book` for a page of its own, from what the cache folder has:
+/// `Thumbnails` would have the library worker prepare every book's cover in
+/// this size, or this one's in place of Home's. It isn't dithered yet, which
+/// `CoverImage::blit` does.
+pub(super) fn single_cover(store: &Store, book: &Book, slot: Rect) -> Option<CoverImage> {
+    let Cover::Ready(key) = &book.cover else { return None };
+    match fit_cover(store, key, slot.w, slot.h, super::home::lead_cover_fit(slot)) {
+        Ok((CachedCover::Full(image), _)) => Some(image),
+        Ok(_) => None,
+        // The page under this one shows the cover too and has it repaired.
+        Err(e) => {
+            log::debug!("no cover for the page of {}: {e:#}", crate::library::amazon::log_id(&book.id));
+            None
+        }
+    }
+}
+
 fn fit_cover(store: &Store, key: &str, w: i32, h: i32, fit: Fit) -> anyhow::Result<(CachedCover, bool)> {
     let (w, h) = (w.max(1) as u32, h.max(1) as u32);
     if let Fit::Behind { dx, dy } = fit {

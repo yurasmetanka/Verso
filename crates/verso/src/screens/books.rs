@@ -11,7 +11,8 @@
 //! `stopped` (what was left undone), `navigation`, `news` (what Verso tells by
 //! itself, on Home), `opening` (books and the reader's replies), `actions`
 //! (what held books offer, naming with `name_field`, deleting), `gesture`,
-//! `screen` (`impl Screen`, `draw`), `sheets`, `text` and `cover_draw`;
+//! `screen` (`impl Screen`, `draw`), `about` (the pages Details and Synopsis),
+//! `text` and `cover_draw`;
 //! `rg -n '^//!'` lists the rest.
 use crate::document::{
     FontFace, Layout, Typography,
@@ -39,7 +40,6 @@ use crate::page_layout::PageLayout;
 use crate::platform::{RefreshMode, TextInput};
 use crate::screens::question::{Question, Stage};
 use crate::screens::reader::{Leave, Reader};
-use crate::screens::styled_sheet::StyledSheet;
 use crate::screens::{Action, EventCx, RelayoutState, SEARCH_DEBOUNCE, Screen, SleepArt};
 use crate::store::{
     BookState, FolderPreview, LibraryView, SleepOrder, SleepShow, Store,
@@ -48,14 +48,13 @@ use crate::store::{
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_FILL, INK2, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
-use crate::ui::widgets::{
-    BottomBar, BusyDots, Button, ButtonKind, Grid, GridEvent, Keyboard, KeyboardState, Pager, Sheet, StatusBar,
-};
+use crate::ui::widgets::{BottomBar, BusyDots, Grid, GridEvent, Keyboard, KeyboardState, Pager, StatusBar};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+mod about;
 mod action_bar;
 mod actions;
 pub mod amazon;
@@ -84,7 +83,6 @@ mod same_name;
 mod screen;
 mod search_page;
 mod selection;
-mod sheets;
 mod stopped;
 mod synopsis;
 mod text;
@@ -113,9 +111,7 @@ use same_name::{SameName, SameNamePanel};
 use search_page::SearchSession;
 use selection::Selection;
 #[cfg(test)]
-pub(super) use sheets::fit_samples;
-use sheets::refresh_sheet_page;
-pub(crate) use sheets::{Details, synopsis_html};
+pub(super) use tests::fit_samples;
 use text::{
     CountNoun, counted, folder_delete_message, folder_name, folder_subtitle, missing_message, path_tail, smart_counts,
     status,
@@ -209,11 +205,6 @@ enum Overlay {
     Browse(BrowsePanel),
     /// Go to a letter or a page.
     Jump(JumpPanel),
-    Details(Details),
-    /// A book's synopsis, opened from its menu.
-    Synopsis(StyledSheet),
-    /// Whether to reset the reading statistics of a book (its id).
-    ResetStats(Question<String>),
     /// Something asked in a side panel.
     Ask(Question<ConfirmRequest>),
     /// A move found a name taken.
@@ -447,8 +438,7 @@ pub struct Books {
     mark_seq: u64,
     pending_marks: VecDeque<u64>,
     /// A book's reading stats reset running on its thread, and the book.
-    stats_reset: Option<std::sync::mpsc::Receiver<anyhow::Result<()>>>,
-    stats_reset_book: String,
+    stats_reset: about::Resetting,
     /// Sequence for recursive counts and deletes, and the requests awaiting replies.
     delete_seq: u64,
     pending_deletes: VecDeque<u64>,
@@ -609,8 +599,7 @@ impl Books {
             warm_seq: 0,
             mark_seq: 0,
             pending_marks: VecDeque::new(),
-            stats_reset: None,
-            stats_reset_book: String::new(),
+            stats_reset: about::Resetting::default(),
             delete_seq: 0,
             pending_deletes: VecDeque::new(),
             count_held_until: None,
