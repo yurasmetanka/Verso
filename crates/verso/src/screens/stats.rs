@@ -7,11 +7,13 @@
 //! it, or a screen opened over it (Settings, Wi-Fi transfer) closes
 //! (`stats::aggregate::History`), with how far each book is read, on a
 //! short-lived thread that wakes the UI when it is done (`on_background`
-//! takes it in): opening shows the tabs over an empty page until it arrives,
-//! and a reload keeps showing the old figures until the new ones replace
-//! them. Switching tabs, periods or pages, or picking a goal, reads no
-//! statistics from disk. Covers come later still, from a thread of their own
-//! (`covers`): a page shows at once and its covers fill in.
+//! takes it in). The page Stats was opened from stays on screen until it
+//! arrives, so that the screen changes once, but for no longer than
+//! `OPEN_WAIT`: then the tabs show over an empty page. A reload keeps showing
+//! the old figures until the new ones replace them. Switching tabs, periods or
+//! pages, or picking a goal, reads no statistics from disk. Covers come later
+//! still, from a thread of their own (`covers`): a page shows at once and its
+//! covers fill in.
 //!
 //! Each change redraws the whole scene and `FrameDiff` refreshes only what
 //! changed; nothing here forces a refresh. A goal picked is saved at once, or,
@@ -36,7 +38,7 @@ mod words;
 mod year;
 
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, StyledParagraph, TextRenderer};
@@ -83,6 +85,10 @@ pub struct Resume {
 /// What a read brings: the history, and how far its books are read.
 type Loaded = (History, Marks);
 
+/// How long opening keeps the page before it on screen, for the history to
+/// arrive: longer would feel like a tap that did nothing.
+const OPEN_WAIT: Duration = Duration::from_millis(80);
+
 type DayNow = Box<dyn Fn() -> Option<Day>>;
 
 /// The history being read on its own thread.
@@ -112,6 +118,8 @@ pub struct StatsScreen {
     shelf: Shelf,
     covers: Covers,
     loading: Option<Loading>,
+    /// Until when the page before this one stays on screen (`OPEN_WAIT`).
+    held_until: Option<Instant>,
     /// The day the history was loaded on; None while the clock isn't set.
     today: Option<Day>,
     /// The day it is now, by the clock; tests give their own.
@@ -253,7 +261,9 @@ pub(crate) fn save_goal(goal: &mut GoalControl, pick: GoalPick, store: &Store, c
 
 impl StatsScreen {
     pub fn new(t: &Theme, screen: Rect, store: Store, waker: Waker) -> Self {
-        Self::open(t, screen, store, waker, Box::new(Day::today), None)
+        let mut s = Self::open(t, screen, store, waker, Box::new(Day::today), None);
+        s.held_until = s.opening().then(|| Instant::now() + OPEN_WAIT);
+        s
     }
 
     /// As it was before the display turned.
@@ -307,6 +317,7 @@ impl StatsScreen {
             history,
             shelf,
             loading: None,
+            held_until: None,
             today,
             day_now: Box::new(move || today),
             status: StatusBar::default(),
@@ -456,6 +467,11 @@ impl StatsScreen {
     /// Still waiting for the first read: nothing to show yet.
     fn opening(&self) -> bool {
         self.loading.as_ref().is_some_and(|l| l.opening)
+    }
+
+    /// The page before this one is still on screen.
+    fn is_held(&self) -> bool {
+        self.held_until.is_some() && self.opening()
     }
 
     /// Asks for the files again. Not while the opening read is still out:
@@ -650,8 +666,17 @@ impl StatsScreen {
 }
 
 impl Screen for StatsScreen {
+    fn keeps_canvas(&self) -> bool {
+        self.is_held()
+    }
+
+    /// A message over the page kept is drawn on it.
+    fn fills_canvas(&self) -> bool {
+        self.is_held()
+    }
+
     fn allows_top_drawer(&self) -> bool {
-        self.confirm.is_none()
+        self.confirm.is_none() && !self.is_held()
     }
 
     fn top_drawer_opened(&mut self, cx: &mut EventCx) {
@@ -704,6 +729,9 @@ impl Screen for StatsScreen {
     }
 
     fn draw(&mut self, cx: &mut DrawCx) {
+        if self.is_held() {
+            return;
+        }
         self.sync_header();
         self.status.time = nav::clock(&self.store);
         self.clock_due = Some(nav::next_minute(Instant::now()));
@@ -726,6 +754,10 @@ impl Screen for StatsScreen {
     }
 
     fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
+        // It was meant for the page that still shows.
+        if self.is_held() {
+            return Action::None;
+        }
         let before = self.visual_state();
         let action = self.gesture(g, cx);
         if !matches!(action, Action::None) || self.visual_state() != before {
@@ -752,11 +784,16 @@ impl Screen for StatsScreen {
     }
 
     fn deadline(&self) -> Option<Instant> {
-        self.goal.deadline().into_iter().chain(self.clock_due).min()
+        let held = self.held_until.filter(|_| self.opening());
+        self.goal.deadline().into_iter().chain(self.clock_due).chain(held).min()
     }
 
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
         if self.goal.on_tick(cx.now) {
+            cx.redraw();
+        }
+        if self.held_until.is_some_and(|until| cx.now >= until) {
+            self.held_until = None;
             cx.redraw();
         }
         if self.clock_due.is_some_and(|at| cx.now >= at) {

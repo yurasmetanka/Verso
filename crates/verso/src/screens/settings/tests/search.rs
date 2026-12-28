@@ -162,8 +162,79 @@ fn a_page_from_outside_goes_back_there_until_the_reader_goes_elsewhere() {
     b.draw();
     b.tap(b.frame.list().rect_of(|row| row.name == "Updates").unwrap());
     assert_eq!(b.frame.name(), "Updates");
-    assert!(matches!(b.tap(b.frame.back_button()).0, Action::None));
-    assert_eq!(b.frame.name(), "General settings");
+    for name in ["Settings search", "General settings"] {
+        assert!(matches!(b.tap(b.frame.back_button()).0, Action::None));
+        assert_eq!(b.frame.name(), name);
+    }
+}
+
+/// Back from what was found returns to the results, on the part of the list they
+/// were on: from a tab too, and also after the screen turned.
+#[test]
+fn back_from_something_found_returns_to_the_results() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let turned = |b: &mut Bench| {
+        let state = b.state();
+        assert_eq!(state.len(), 1);
+        b.frame = SettingsFrame::at(&b.t, b.screen, env(&store), state[0].clone());
+        b.draw();
+        assert_eq!(b.state(), state);
+    };
+    for (query, name, page) in [("sync", "Sync", PageId::Sync), ("advanced", "Advanced", PageId::Advanced)] {
+        for turns in [false, true] {
+            let mut b = Bench::searching(&store, query);
+            let results = b.names();
+            b.tap(b.frame.list().rect_of(|row| row.name == name).unwrap());
+            assert_eq!((b.frame.name(), b.frame.tab()), (page.log_name(), page.tab()));
+            if turns {
+                turned(&mut b);
+            }
+            assert!(matches!(b.tap(b.frame.back_button()).0, Action::None));
+            assert_eq!((b.frame.name(), b.names()), ("Settings search", results));
+            b.tap(b.frame.back_button());
+            assert_eq!(b.frame.name(), PageId::Reading.log_name(), "the tab Search was opened on");
+        }
+    }
+    // The white tab is the way to it with nothing under it.
+    let mut b = Bench::searching(&store, "sync");
+    b.tap(b.frame.list().rect_of(|row| row.name == "Sync").unwrap());
+    b.tap(b.frame.nav_button(3));
+    assert!(matches!(b.tap(b.frame.back_button()).0, Action::Pop));
+
+    // Pages opened from the one found go back through it, and the list is where
+    // it was, though the keyboard went.
+    for turns in [false, true] {
+        let mut b = Bench::searching(&store, "");
+        b.type_words("s");
+        let is_deeper = |b: &Bench, row: &super::super::rows::RowItem| {
+            row.opens.is_some_and(|id| id.shape() == Shape::Deeper) && b.frame.list().rect_of(|r| r == row).is_some()
+        };
+        let found = loop {
+            b.turn_page();
+            assert!(b.frame.list().page > 0, "a page behind a row is further on");
+            if let Some(row) = b.frame.list().rows().find(|row| is_deeper(&b, row)) {
+                break row.clone();
+            }
+        };
+        let top = b.frame.list().top_row();
+        b.tap(b.frame.list().rect_of(|row| *row == found).unwrap());
+        assert_eq!(b.frame.name(), found.opens.unwrap().log_name());
+        if turns {
+            turned(&mut b);
+        }
+        b.tap(b.frame.back_button());
+        let list = b.frame.list();
+        assert!(list.page > 0 && list.rect_of(|row| top.unwrap().is(row)).is_some(), "{turns}");
+    }
+    let mut b = Bench::searching(&store, "dictionaries");
+    b.tap(b.frame.list().rect_of(|row| row.opens == Some(PageId::Lookup)).unwrap());
+    b.tap(b.frame.list().rect_of(|row| row.opens == Some(PageId::GetMore)).unwrap());
+    turned(&mut b);
+    for name in [PageId::Lookup.log_name(), "Settings search"] {
+        b.tap(b.frame.back_button());
+        assert_eq!(b.frame.name(), name);
+    }
 }
 
 /// What has the words in its name comes first, and a panel's choices found only
@@ -291,7 +362,7 @@ fn results_wait_for_a_pause_and_a_button_found_opens_its_page() {
     assert_eq!(b.frame.name(), PageId::Help.log_name());
     assert!(b.frame.can_auto_turn() && b.ids().contains(&"report"), "nothing opened over the page");
     b.tap(b.frame.back_button());
-    assert_eq!(b.frame.name(), PageId::Help.parent().unwrap().log_name());
+    assert_eq!(b.frame.name(), "Settings search");
 }
 
 /// Something nothing matches shows no rows, and a tap on nothing puts the

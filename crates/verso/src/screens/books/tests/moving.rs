@@ -105,8 +105,17 @@ fn the_page_lists_every_folder_and_grays_where_nothing_can_go() -> anyhow::Resul
         assert_eq!(wording(&b, &t), ("Choose a folder".into(), "3 books".into()));
         assert!(here(&b), "no folder is chosen yet");
         b.tap_move(MoveAction::Here, cx);
+        // They are in this one: it can only get a new folder.
         b.tap_folder(&source, cx);
-        assert!(here(&b) && !b.pasting() && b.moving.as_ref().unwrap().chosen.is_none());
+        assert_eq!(b.moving.as_ref().unwrap().chosen.as_ref(), Some(&source));
+        assert_eq!(wording(&b, &t), ("New folder in Source".into(), String::new()));
+        b.tap_move(MoveAction::Here, cx);
+        assert!(here(&b) && !b.pasting());
+        b.tap_move(MoveAction::NewFolder, cx);
+        b.on_text_input(&TextInput::Insert("Beside".into()), cx);
+        b.on_text_input(&TextInput::Submit, cx);
+        assert_eq!(b.moving.as_ref().unwrap().chosen, Some(source.join("Beside")));
+        assert!(!here(&b) && source.join("Beside").is_dir());
         b.tap_folder(&library.join("Other"), cx);
         assert_eq!(wording(&b, &t), ("Move 3 to Other".into(), "3 books".into()));
         assert!(!here(&b));
@@ -129,7 +138,7 @@ fn the_page_lists_every_folder_and_grays_where_nothing_can_go() -> anyhow::Resul
         // A held folder: neither it nor what is in it takes itself.
         b.start_move(vec![Target::Folder(tree.clone())], cx);
         let notes = rows(&b).into_iter().skip(4).map(|row| row.2).collect::<Vec<_>>();
-        assert_eq!(notes, [Note::Here, Note::Moving, Note::Moving]);
+        assert_eq!(notes, [Note::Here, count(0), Note::Moving, Note::Moving]);
         assert_eq!(wording(&b, &t), ("Move Tree".into(), "Choose a folder".into()));
         b.tap_folder(&tree.join("Child"), cx);
         assert!(here(&b));

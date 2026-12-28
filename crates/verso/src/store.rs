@@ -364,7 +364,7 @@ pub struct Store {
     /// The saved interface font's file couldn't be loaded, so the interface
     /// is in Inter; set by the app when it applies the setting.
     ui_font_failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    /// Settings' tab used last since Verso started; not saved.
+    /// Settings' tab last chosen in its bar since Verso started; not saved.
     settings_tab: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     /// How many dictionaries were found when Settings last asked, so its row
     /// says so at once the next time; `usize::MAX` until then. Not saved.

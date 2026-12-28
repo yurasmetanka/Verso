@@ -189,7 +189,8 @@ pub trait Screen {
     }
 
     /// True while drawing leaves the canvas as it is (the previous screen
-    /// stays up while a book opens), so the app skips drawing and diffing.
+    /// stays up while a book or Stats opens), so the app skips drawing and
+    /// diffing.
     fn keeps_canvas(&self) -> bool {
         false
     }

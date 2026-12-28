@@ -115,7 +115,7 @@ impl Books {
         if self.pasting() {
             return;
         }
-        let Some(moving) = &mut self.moving else { return };
+        let Some(moving) = self.moving.as_mut().filter(|moving| moving.can_move()) else { return };
         let Some(destination) = moving.chosen.clone() else { return };
         let items = moving.leaving().cloned().collect();
         // Prevent a scan between a rename and its index edit, including while

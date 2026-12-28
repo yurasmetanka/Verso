@@ -76,6 +76,12 @@ fn move_redraws_only_when_pressed_state_changes() {
     });
 
     let settings_close = Point::new(screen.w * 11 / 12, screen.bottom() - t.sizes.nav_bar_h / 2);
+    // Past the moment in which touches are still for the page before it.
+    let mut stats = StatsScreen::new(&t, screen, store.clone(), waker());
+    with_cx(&t, screen, &mut false, |cx| {
+        cx.now += std::time::Duration::from_secs(1);
+        stats.on_tick(cx);
+    });
     let rows: Vec<(&str, Box<dyn Screen>, Point)> = vec![
         ("Developer", Box::new(DeveloperScreen::new(&t, screen, L10n::default())), back_p),
         (
@@ -99,11 +105,7 @@ fn move_redraws_only_when_pressed_state_changes() {
             Point::new(screen.right() - t.mm(20.0), screen.bottom() - t.mm(7.0)),
         ),
         ("Gallery", Box::new(Gallery::new(&t, screen, Rc::new(crate::document::thread::Worker::stub()))), back_p),
-        (
-            "Stats",
-            Box::new(StatsScreen::new(&t, screen, store.clone(), waker())),
-            Point::new(screen.w / 8, screen.bottom() - t.sizes.nav_bar_h / 2),
-        ),
+        ("Stats", Box::new(stats), Point::new(screen.w / 8, screen.bottom() - t.sizes.nav_bar_h / 2)),
         ("Setup", Box::new(SetupScreen::new(&t, screen, store.clone(), waker(), false)), settings_close),
         (
             "Update",
