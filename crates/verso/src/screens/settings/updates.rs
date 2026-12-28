@@ -352,7 +352,9 @@ impl Page for UpdatesPage {
         self.next.take().map(|page| Next::Page(Box::new(page)))
     }
 
-    /// Nothing chosen counts as Later.
+    /// Nothing chosen counts as Later. After a screen turn on a page opened from
+    /// here, leaving that page doesn't: this one isn't made again under it, and
+    /// Home goes on telling.
     fn on_leave(&mut self) {
         if let Some(version) = self.unanswered.take()
             && self.updates.status().notice().is_some_and(|(offer, _)| offer.version == version)
@@ -614,6 +616,7 @@ mod tests {
         (status.state.available, status.state.checked) = (Some(ready.clone()), Some(update::unix_now()));
         let go_back = Some(("0.2.0".parse().unwrap(), "0.1.0".parse().unwrap()));
         page.page_mut().set_status(status.clone(), go_back.clone());
+        draw(&mut *page, &t, screen);
         // The page reads the store's status again, which isn't this one.
         let go_back_to_it = |page: &mut Held<UpdatesPage>, status: &update::Status| {
             let back = page.nav_button(PageId::TABS.len());
@@ -661,6 +664,44 @@ mod tests {
         assert!(page.page().go_back_sheet.is_some());
         page.exit_refused();
         assert!(page.page().go_back_sheet.is_none() && page.can_auto_turn());
+    }
+
+    /// Leaving the page with nothing chosen means Later, whichever way, and
+    /// quitting there doesn't.
+    #[test]
+    fn leaving_without_a_choice_means_later() {
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+        type Way = fn(&mut Held<UpdatesPage>, &Theme, Rect);
+        fn touch(page: &mut Held<UpdatesPage>, t: &Theme, screen: Rect, at: Rect) {
+            tap(&mut **page, t, screen, at);
+            draw(&mut **page, t, screen);
+        }
+        let ways: [(&str, bool, Way); 6] = [
+            ("back", true, |page, t, screen| touch(page, t, screen, page.nav_button(PageId::TABS.len()))),
+            ("another tab", true, |page, t, screen| touch(page, t, screen, page.nav_button(0))),
+            ("a tab, from a page opened here", true, |page, t, screen| {
+                touch(page, t, screen, page.page().placed[1].1);
+                assert_eq!(page.name(), "All changes");
+                touch(page, t, screen, page.nav_button(0));
+            }),
+            ("closed by the app", true, |page, _, _| page.on_leave()),
+            ("quit", false, |page, _, _| page.on_quit().unwrap()),
+            ("turned", false, |_, _, _| {}),
+        ];
+        for (name, later, way) in ways {
+            let dir = tempfile::tempdir().unwrap();
+            let store = Store::at(dir.path().join("data"));
+            let state = verso_update::check::State { available: Some(offer()), ..Default::default() };
+            let path = dir.path().join("data/device").join(verso_update::check::STATE_PATH);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, serde_json::to_string(&state).unwrap()).unwrap();
+            let mut page = Held::new(&t, screen, env(&store), UpdatesPage::new(env(&store)));
+            draw(&mut *page, &t, screen);
+            assert!(store.updates().status().notice().is_some(), "{name}");
+            way(&mut page, &t, screen);
+            drop(page);
+            assert_eq!(store.updates().status().notice().is_none(), later, "{name}");
+        }
     }
 
     /// What went wrong takes the line of an up to date Verso, or stands under

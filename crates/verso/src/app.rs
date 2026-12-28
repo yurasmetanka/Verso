@@ -317,8 +317,8 @@ impl App {
     /// The sensor says the device is held another way. Auto-rotate follows
     /// the turns its mode allows (portrait only keeps 180° turns). The turn
     /// waits while a finger is down, while a screen says no (see
-    /// [`Screen::can_auto_turn`]) and while the exit prompt or a notice is
-    /// up; the latest one wins, and turning back cancels it.
+    /// [`Screen::can_auto_turn`]) and while a prompt is up; the latest one
+    /// wins, and turning back cancels it.
     pub fn on_turned(&mut self, orientation: Orientation) {
         if self.auto_rotate.is_on() {
             self.held = Some(orientation);

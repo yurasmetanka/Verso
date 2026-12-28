@@ -256,7 +256,7 @@ pub trait Screen {
     fn on_leave(&mut self) {}
 
     /// Whether the app shows something over this screen: the Top Drawer, a
-    /// prompt or notice, or a screen pushed on top. Set before each
+    /// prompt, or a screen pushed on top. Set before each
     /// `after_present` and when a screen is pushed, so the reader's timer
     /// pauses under them and frames drawn under them never restart it.
     fn set_covered(&mut self, _covered: bool) {}

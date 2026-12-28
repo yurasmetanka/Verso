@@ -1812,9 +1812,9 @@ KOReader's files.
   many are finished or given up, and how many new highlights, notes and
   bookmarks there are. **Bring over** copies all of it to Verso, and **Not now**
   changes nothing. Once Verso has started copying, you can't stop it. It never
-  overwrites a newer position in Verso, and never re-marks a book you unmarked yourself. Highlights are placed in each
-  book the next time you open it, and any bookmark past the end of the book is
-  skipped.
+  overwrites a newer position in Verso, and never re-marks a book you unmarked
+  yourself. Highlights are placed in each book the next time you open it, and
+  any bookmark past the end of the book is skipped.
 - **One book:** open it and choose **Reader Menu → Notes**, tap the title
   and then **Import** to preview and import its highlights and bookmarks.
 
@@ -1838,7 +1838,7 @@ leave the book first.
 To bring over your place in every such book at once, choose **From Amazon's
 reader** in the first-time setup or in **Settings → Sync**. Verso looks for the
 places, shows how many it found, and changes nothing until you tap **Bring
-over**.
+over** (**Import** in the first-time setup).
 The library then shows each book's progress, and the book opens on that page
 without asking. A place you reached later in Verso stays. A book that Amazon's
 reader left on its last pages (99% or more) is marked finished, unless you

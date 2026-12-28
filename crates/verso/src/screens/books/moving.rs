@@ -155,6 +155,11 @@ impl Books {
                 Err(e) => {
                     log::warn!("moving {}: {e:#}", item.path().display());
                     let at = e.downcast_ref::<files::MovedAlone>().map(|moved| moved.at.clone());
+                    // The index follows the book, which keeps its place.
+                    if let Some(at) = &at {
+                        paste.changes.push(PathChange::Move(item.path().to_owned(), at.clone()));
+                        paste.moved += 1;
+                    }
                     self.finish_paste(PasteEnd::Failed(format!("{e:#}"), at), cx);
                     return;
                 }
@@ -202,8 +207,7 @@ impl Books {
         cx.refresh(self.screen, RefreshMode::Clean);
         let total = paste.items.len();
         if let PasteEnd::Failed(error, at) = end {
-            // Also reconcile the very rare case where a sidecar error and its
-            // rollback both failed: `at` is where the book is then.
+            // Whatever the failure left behind on the drive.
             self.library.rescan();
             let stopped = Stopped {
                 work: Work::Move,
