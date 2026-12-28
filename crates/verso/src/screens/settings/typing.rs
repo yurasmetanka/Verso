@@ -100,6 +100,10 @@ impl Typing {
     }
 
     pub(super) fn draw(&self, cx: &mut DrawCx) {
+        if cx.bare {
+            // A question over everything has its place, as the keyboard's.
+            return;
+        }
         self.keyboard.draw(cx);
         self.field.draw(cx, true, "");
     }
