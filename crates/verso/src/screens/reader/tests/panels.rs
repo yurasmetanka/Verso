@@ -2,6 +2,7 @@
 //! hold that shows the bare page, and the reading bar under Text.
 use super::*;
 use crate::geom::Point;
+use crate::screens::reader::panels::{layout, text, view};
 use crate::screens::text_sheet::Setting;
 
 /// The page with a gray square under each panel, so what is drawn over it shows.
@@ -46,7 +47,7 @@ fn holding_the_page_shows_it_bare_and_lifting_brings_the_panel_back() {
         match panel {
             "Text" => r.text(&theme, Instant::now()),
             "View" => r.page_view(&theme, Instant::now()),
-            _ => r.open_layout(&theme, L10n::default()),
+            _ => r.open_layout(true, &theme, L10n::default()),
         }
         let open = frame(&mut r, &theme);
         assert_ne!(open, bare, "{panel}");
@@ -174,7 +175,7 @@ fn a_page_landing_under_a_panel_is_where_settings_are_tried() {
         test_cx(&theme, |cx| {
             r.go_to(15, false, cx);
             if layout {
-                r.open_layout(&theme, L10n::default())
+                r.open_layout(true, &theme, L10n::default())
             } else {
                 r.text(&theme, Instant::now())
             }
@@ -184,4 +185,136 @@ fn a_page_landing_under_a_panel_is_where_settings_are_tried() {
     }
     drop(commands);
     remove_store("panel-late-page");
+}
+
+/// Taps Back of the panel that is open.
+fn tap_back(r: &mut Reader, theme: &Theme) {
+    let at = match &r.overlay {
+        Overlay::Text(panel) => panel.tile(text::Control::Back).rect(),
+        Overlay::Layout(panel) => panel.tile(layout::Control::Back).rect(),
+        Overlay::View(panel) => panel.tile(view::Control::Back).expect("always").rect(),
+        _ => panic!("a panel is open"),
+    };
+    tap_at(r, theme, at.center());
+}
+
+/// Back returns to the menu a panel came from, on its side; from the list of a
+/// bar's part to Layout; and to the page where the bottom bar was held.
+#[test]
+fn back_goes_where_the_panel_came_from() {
+    let theme = Theme::for_dpi(150);
+    let (mut r, commands) = test_reader("panel-back");
+    r.pages = 20;
+    r.layout = LayoutState::Idle { trying: false };
+    r.opening_notice_at = None;
+    r.settings = with_bars(false, true);
+    place(&mut r, 5);
+    let on_menu = |r: &Reader, side: Side| {
+        let Overlay::Menu(menu) = &r.overlay else { return false };
+        let tile = menu.tile(MenuEvent::Layout).unwrap().rect();
+        (tile.x < r.screen.center().x) == (side == Side::Left)
+    };
+    for side in [Side::Left, Side::Right] {
+        for (event, pdf) in [(MenuEvent::Text, false), (MenuEvent::Text, true), (MenuEvent::Layout, false)] {
+            let what = format!("{event:?}, PDF: {pdf}, {side:?}");
+            r.pdf = pdf.then(PdfView::default);
+            test_cx(&theme, |cx| r.menu(side, cx));
+            let Overlay::Menu(menu) = &r.overlay else { unreachable!() };
+            let at = menu.tile(event).unwrap().rect().center();
+            tap_at(&mut r, &theme, at);
+            if let Overlay::Layout(panel) = &r.overlay {
+                let part = panel.part(layout::Edge::Bottom, 1).center();
+                let panel_at = panel.rect();
+                tap_at(&mut r, &theme, part);
+                tap_back(&mut r, &theme);
+                assert!(matches!(&r.overlay, Overlay::Layout(p) if p.rect() == panel_at), "{what}: from the list");
+            }
+            tap_back(&mut r, &theme);
+            assert!(on_menu(&r, side), "{what}");
+        }
+    }
+    r.overlay = Overlay::None;
+    let footer = Point::new(300, r.screen.h - 1);
+    test_cx(&theme, |cx| {
+        r.on_gesture(Gesture::Down(footer), cx);
+        r.on_gesture(Gesture::LongPress(footer), cx);
+        r.on_gesture(Gesture::End(footer), cx);
+    });
+    tap_back(&mut r, &theme);
+    assert!(matches!(r.overlay, Overlay::None), "no menu before it");
+    assert!(!commands.try_iter().any(|c| matches!(c, Command::Layout { .. })), "nothing was changed");
+    remove_store("panel-back");
+}
+
+/// Changes, Back and closing the menu lay the book out once, in full, at the
+/// place being read, and that place is what is saved.
+#[test]
+fn back_after_changes_keeps_the_place_and_lays_out_the_book() {
+    let theme = Theme::for_dpi(150);
+    let (mut r, commands) = test_reader("back-place");
+    r.pages = 20;
+    r.layout = LayoutState::Idle { trying: false };
+    r.opening_notice_at = None;
+    place(&mut r, 5);
+    r.anchor = Position("page-5".into());
+    r.text(&theme, Instant::now());
+    for part in [text::Part::Size, text::Part::Lines] {
+        let Overlay::Text(panel) = &r.overlay else { unreachable!() };
+        let tab = panel.tile(text::Control::Open(part)).rect().center();
+        tap_at(&mut r, &theme, tab);
+        let Overlay::Text(panel) = &r.overlay else { unreachable!() };
+        let change = match part {
+            text::Part::Size => panel.steps(Setting::SIZE)[0],
+            _ => panel.tile(text::Control::Hyphens).rect(),
+        };
+        tap_at(&mut r, &theme, change.center());
+        at(Instant::now() + Duration::from_secs(1), &theme, |cx| {
+            r.on_tick(cx);
+        });
+        let preview = Page { number: 2, ..(*test_page(r.cache.generation, 3)).clone() };
+        test_cx(&theme, |cx| r.receive(Reply::Preview(Arc::new(preview)), cx));
+    }
+    assert!(r.bars.pages_stale);
+    while commands.try_recv().is_ok() {}
+    tap_back(&mut r, &theme);
+    let sent: Vec<_> = commands.try_iter().filter(|c| matches!(c, Command::Layout { .. })).collect();
+    assert!(
+        matches!(sent.as_slice(), [Command::Layout { preview: false, position, .. }] if position.0 == "page-5"),
+        "one full layout at the place being read"
+    );
+    assert!(matches!(r.overlay, Overlay::Menu(_)) && r.bars.pages_stale, "no page numbers yet");
+    let generation = r.cache.generation;
+    let opened = Reply::Opened {
+        columns: 1,
+        contents_pending: false,
+        generation,
+        metadata: Metadata::default(),
+        toc: Default::default(),
+        page_map: Default::default(),
+        pages: 41,
+        current: 10,
+        part: 0,
+        pdf: None,
+        lost: false,
+        flows: vec![],
+        starts: vec![],
+    };
+    test_cx(&theme, |cx| {
+        r.receive(opened, cx);
+        // The book's page 10 now has the place that was on page 5.
+        let page = Page { position: Position("page-5".into()), ..(*test_page(generation, 10)).clone() };
+        r.receive(Reply::Page(Arc::new(page)), cx);
+    });
+    assert!(matches!(r.overlay, Overlay::Menu(_)) && !r.bars.pages_stale, "they are back, on the menu");
+    let progress = &r.overlay.book_bars().unwrap().bar.progress;
+    assert_eq!((progress.value, progress.max), (10.0, 40.0));
+    tap_at(&mut r, &theme, Point::new(40, 200));
+    assert!(matches!(r.overlay, Overlay::None));
+    assert_eq!((r.target, r.anchor.0.as_str()), (10, "page-5"));
+    r.after_present();
+    r.on_quit().unwrap();
+    let saved = r.store.book(&r.id);
+    assert_eq!((saved.page, saved.position.0.as_str()), (10, "page-5"), "saved from the full layout");
+    assert!(!commands.try_iter().any(|c| matches!(c, Command::Layout { .. })), "closing the menu asks for no more");
+    remove_store("back-place");
 }

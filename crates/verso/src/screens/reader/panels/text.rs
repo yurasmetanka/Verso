@@ -1,11 +1,12 @@
-//! The Text panel, in the place of the Reader Menu: the font, four numbers
-//! and More. The font list and More take its place and come back to it.
+//! The Text panel, in the place of the Reader Menu: Font, Size and Lines, one
+//! at a time, over a row that picks the part and has Back. The row stays where
+//! it is; only the panel's height changes with the part.
 //!
 //! The numbers, the paragraph choices and the fonts listed are those of
 //! Settings (`screens/text_sheet`). "Ignore the book's" is worded the other
 //! way round from what is saved: a black Margins means `book_margins` is off.
 
-use super::{CAPTION_MM, CHOICE_MM, COLUMN_MM, Controls, PageTouch, PanelEvent, WIDE_MM};
+use super::{CHOICE_MM, Controls, PageTouch, PanelEvent, WIDE_MM, two_and_one};
 use crate::document::{Alignment, FontFace, PUBLISHER_FONT, Typography};
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextStyle, Weight};
@@ -16,18 +17,28 @@ use crate::screens::text_sheet::{
     FirstFont, Setting, choose_paragraphs, listed_fonts, paragraph_choice, paragraph_labels,
 };
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{INK_SOFT, LineStyle, Theme};
+use crate::ui::theme::{INK, INK_SOFT, LineStyle, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Tile;
+use crate::ui::widgets::button::shrink_to;
 use crate::ui::widgets::level_column::{LevelColumn, LevelEvent};
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
+use crate::ui::widgets::tile::CHOICE_LEAST_MM;
 use std::time::Instant;
 
 /// Fonts on one page of the list, where the screen is high enough.
-const FONT_ROWS: usize = 7;
-const FONTS_W_MM: f32 = 42.35;
+const FONT_ROWS: usize = 4;
+const FONT_COLUMNS: usize = 2;
+const FONT_MM: f32 = 9.65;
+/// The rows of fonts stand this much further apart than a gap.
+const FONT_APART_MM: f32 = 0.3;
 /// The size of a font's name, in its own font.
-const FONT_NAME_MM: f32 = 3.4;
+const FONT_NAME_MM: f32 = 3.22;
+/// A number's row in Size, and its `−` and `+`.
+const NUMBER_MM: f32 = 9.3;
+const NUMBER_END_MM: f32 = 12.7;
+/// The captions of Lines.
+const LINES_CAPTION_MM: f32 = 2.37;
 
 /// The fonts the open book can be read in.
 pub(in crate::screens::reader) struct BookFonts {
@@ -48,16 +59,31 @@ impl BookFonts {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::screens::reader) enum Part {
-    Main,
-    Fonts,
-    More,
+    Font,
+    Size,
+    Lines,
+}
+impl Part {
+    /// In the order of their buttons.
+    const ALL: [(Part, &'static str); 3] =
+        [(Part::Font, "text-sheet-font"), (Part::Size, "text-panel-size"), (Part::Lines, "text-panel-lines")];
+
+    /// The part at `index` of `ALL`; Size where there is none.
+    pub fn at(index: usize) -> Self {
+        Self::ALL.get(index).map_or(Part::Size, |(part, _)| *part)
+    }
+    pub fn index(self) -> usize {
+        self as usize
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::screens::reader) enum Control {
-    /// Shows a part: the font list, More, or back to the first.
+    /// Shows a part in the place of the one open.
     Open(Part),
-    /// A row of the font list.
+    /// To the menu.
+    Back,
+    /// A font of the list; past its end, More fonts….
     Font(usize),
     /// The next page of it, or the one before.
     Page(bool),
@@ -90,14 +116,22 @@ pub(in crate::screens::reader) struct TextPanel {
 }
 
 impl TextPanel {
-    pub fn new(t: &Theme, side: Side, bars: BookBars, book: BookFonts, typography: &Typography, l10n: L10n) -> Self {
+    pub fn new(
+        t: &Theme,
+        side: Side,
+        bars: BookBars,
+        book: BookFonts,
+        part: Part,
+        typography: &Typography,
+        l10n: L10n,
+    ) -> Self {
         let listed = book.listed(typography);
         let mut panel = Self {
             l10n,
             side,
             panel: SidePanel::new(side, From::Bottom, 0, 0, bars.page(t), t),
             bars,
-            part: Part::Main,
+            part,
             controls: Controls::new(),
             numbers: Vec::new(),
             book,
@@ -108,27 +142,51 @@ impl TextPanel {
             loading: None,
             touch: PageTouch::default(),
         };
-        panel.show(Part::Main, t, typography);
+        panel.show(part, t, typography);
         panel
     }
 
-    /// Puts `part` in the panel's place. The font list opens on the page with
-    /// the current font.
+    /// Shows `part`. The font list opens on the page with the current font.
     fn show(&mut self, part: Part, t: &Theme, typography: &Typography) {
         self.part = part;
         self.controls = Controls::new();
         self.numbers.clear();
         self.loading = None;
         match part {
-            Part::Main => self.place_main(t),
-            Part::Fonts => {
+            Part::Font => {
                 let current = self.listed.iter().position(|f| f.name == typography.font).unwrap_or(0);
-                self.page = current / self.font_rows(t).0;
+                self.page = current / (self.font_rows(t).0 * FONT_COLUMNS);
                 self.place_fonts(t);
             }
-            Part::More => self.place_more(t),
+            Part::Size => self.place_size(t),
+            Part::Lines => self.place_lines(t),
         }
         self.sync(typography);
+    }
+
+    /// The height of the row that picks the part, with the space over it.
+    fn below(t: &Theme) -> i32 {
+        t.mm(CHOICE_MM) + 3 * t.sizes.gap
+    }
+
+    /// Stands the panel around rows of `heights`, `apart` further from each
+    /// other than a gap, with the row of parts and Back under them. Where the
+    /// page is too low, the rows from `split` on go beside the first ones.
+    /// The row of parts keeps its size and its place at the screen's edge.
+    fn stand(&mut self, heights: &[i32], apart: i32, split: usize, t: &Theme) -> Vec<Rect> {
+        let (page, below, gap) = (self.bars.page(t), Self::below(t), t.sizes.gap);
+        let (side, w) = (self.side, t.mm(WIDE_MM));
+        let least = SidePanel::height(From::Bottom, heights, t) + apart;
+        let above = page.split_bottom(below).1;
+        let (upper, rows) = SidePanel::of_rows(side, From::Bottom, w, least, heights, split, above, t);
+        self.panel = SidePanel::new(side, From::Bottom, upper.rect().w, upper.rect().h + below, page, t);
+
+        let (content, row_w) = (self.panel.content(), (w - 2 * t.sizes.pad_panel).min(self.panel.content().w));
+        let x = if side == Side::Left { content.x } else { content.right() - row_w };
+        let row = Rect { x, w: row_w, ..content.split_bottom(t.mm(CHOICE_MM)).0 };
+        let parts = Part::ALL.map(|(part, name)| (Control::Open(part), Tile::choice(self.l10n.t(name))));
+        self.controls.row_with_back(row, gap, side, 4, parts, Control::Back);
+        rows
     }
 
     /// The fonts came in, or changed, while the panel is open.
@@ -136,10 +194,6 @@ impl TextPanel {
         self.book.fonts = fonts;
         self.listed = self.book.listed(typography);
         self.show(self.part, t, typography);
-    }
-
-    fn back(&self) -> (Control, Tile) {
-        (Control::Open(Part::Main), Tile::wide(Icon::ArrowLeft, self.l10n.t("text-panel-back")))
     }
 
     fn number(&mut self, setting: Setting, column: LevelColumn, rect: Rect) {
@@ -152,74 +206,64 @@ impl TextPanel {
         LevelColumn::number(self.l10n.t(name), setting.steps.min, setting.steps.max)
     }
 
-    fn place_main(&mut self, t: &Theme) {
-        let (wide_h, column_h) = (t.sizes.nav_h, t.mm(COLUMN_MM));
-        let page = self.bars.page(t);
-        let gap = t.sizes.gap;
-        let font = (Control::Open(Part::Fonts), Tile::choice(""));
-        let more = (Control::Open(Part::More), Tile::wide(Icon::Menu, self.l10n.t("text-panel-more")));
+    /// The number used most is the lowest, nearest to the thumb.
+    fn place_size(&mut self, t: &Theme) {
+        let rows = self.stand(&[t.mm(NUMBER_MM); 4], 0, 2, t);
         let names = [
             (Setting::WEIGHT, "text-panel-weight"),
             (Setting::CONTRAST, "page-view-contrast"),
-            (Setting::SIZE, "text-panel-size"),
             (Setting::LINE_SPACING, "text-panel-line-spacing"),
+            (Setting::SIZE, "text-panel-size"),
         ];
-        let heights = [wide_h, column_h, column_h, wide_h];
-        let cells: Vec<Rect>;
-        if SidePanel::height(From::Bottom, &heights, t) <= page.h {
-            let w = SidePanel::width(2, t);
-            let (panel, rows) = SidePanel::of_rows(self.side, From::Bottom, w, 0, &heights, 0, page, t);
-            self.panel = panel;
-            self.controls.row(rows[0], gap, [font]);
-            cells = rows[1..3].iter().flat_map(|row| row.columns(2, gap)).collect();
-            self.controls.row(rows[3], gap, [more]);
-        } else {
-            // A low screen has all four numbers side by side.
-            let (w, heights) = (SidePanel::width(4, t), [wide_h, column_h]);
-            let (panel, rows) = SidePanel::of_rows(self.side, From::Bottom, w, 0, &heights, 0, page, t);
-            self.panel = panel;
-            self.controls.row(rows[0], gap, [font, more]);
-            cells = rows[1].columns(4, gap);
+        for ((setting, name), row) in names.into_iter().zip(rows) {
+            self.number(setting, self.column(setting, name).lying_wide(t.mm(NUMBER_END_MM)), row);
         }
-        for ((setting, name), cell) in names.into_iter().zip(cells) {
-            self.number(setting, self.column(setting, name), cell);
-        }
+    }
+
+    /// The fonts and More fonts…, or none while they load.
+    fn choices(&self) -> usize {
+        self.listed.len() + usize::from(self.book.more && !self.listed.is_empty())
+    }
+
+    /// The list's rows of fonts, and of the page buttons where it has them,
+    /// and how much further apart they are than a gap in all.
+    fn font_heights(rows: usize, turns: bool, t: &Theme) -> (Vec<i32>, i32) {
+        let mut heights = vec![t.mm(FONT_MM); rows];
+        heights.extend(turns.then(|| t.mm(CHOICE_MM)));
+        let apart = t.mm(FONT_APART_MM * (heights.len() - 1) as f32);
+        (heights, apart)
     }
 
     /// Rows on one page of the font list, and whether it has pages to turn.
     fn font_rows(&self, t: &Theme) -> (usize, bool) {
-        let total = self.listed.len() + usize::from(self.book.more);
         let fits = |rows: usize, turns: bool| {
-            let choices = rows + usize::from(turns);
-            let mut heights = vec![t.mm(CHOICE_MM); choices];
-            heights.push(t.sizes.nav_h);
-            SidePanel::height(From::Bottom, &heights, t) <= self.bars.page(t).h
+            let (heights, apart) = Self::font_heights(rows, turns, t);
+            SidePanel::height(From::Bottom, &heights, t) + apart + Self::below(t) <= self.bars.page(t).h
         };
-        if total <= FONT_ROWS && fits(total.max(1), false) {
-            return (total.max(1), false);
+        let all = self.choices().div_ceil(FONT_COLUMNS).max(1);
+        if all <= FONT_ROWS && fits(all, false) {
+            return (all, false);
         }
         ((1..=FONT_ROWS).rev().find(|&rows| fits(rows, true)).unwrap_or(1), true)
     }
 
     fn place_fonts(&mut self, t: &Theme) {
         self.controls = Controls::new();
-        let (per, turns) = self.font_rows(t);
-        let total = self.listed.len() + usize::from(self.book.more);
+        let (per_page, turns) = self.font_rows(t);
+        let (total, per) = (self.choices(), per_page * FONT_COLUMNS);
         self.pages = total.div_ceil(per).max(1);
         self.page = self.page.min(self.pages - 1);
-        let mut heights = vec![t.mm(CHOICE_MM); per + usize::from(turns)];
-        heights.push(t.sizes.nav_h);
-        let w = t.mm(FONTS_W_MM);
-        let (panel, rows) = SidePanel::of_rows(self.side, From::Bottom, w, 0, &heights, 0, self.bars.page(t), t);
-        self.panel = panel;
+        let (heights, apart) = Self::font_heights(per_page, turns, t);
+        let rows = self.stand(&heights, apart, 0, t);
         let gap = t.sizes.gap;
-        for (i, row) in (self.page * per..total).zip(&rows[..per]) {
-            self.controls.row(*row, gap, [(Control::Font(i), Tile::choice(""))]);
+        let cells = rows[..per_page].iter().flat_map(|row| row.columns(FONT_COLUMNS, gap));
+        for (i, cell) in (self.page * per..total).zip(cells) {
+            let label = if i < self.listed.len() { "".into() } else { self.l10n.t("font-more") };
+            self.controls.row(cell, gap, [(Control::Font(i), Tile::choice(label))]);
         }
         self.loading = self.listed.is_empty().then_some(rows[0]);
         if turns {
-            let row = rows[per];
-            let (left, rest) = row.split_left(t.sizes.tile_w);
+            let (left, rest) = rows[per_page].split_left(t.sizes.tile_w);
             let (right, middle) = rest.split_right(t.sizes.tile_w);
             self.counter = middle;
             for (forward, icon, cell, on) in [
@@ -231,13 +275,12 @@ impl TextPanel {
                 self.controls.row(cell, gap, [(Control::Page(forward), tile)]);
             }
         }
-        self.controls.row(rows[rows.len() - 1], gap, [self.back()]);
     }
 
     /// Turns the font list's page; false at either end.
     fn turn(&mut self, forward: bool, t: &Theme, typography: &Typography) -> bool {
         let to = if forward { self.page + 1 } else { self.page.wrapping_sub(1) };
-        if self.part != Part::Fonts || to >= self.pages {
+        if self.part != Part::Font || to >= self.pages {
             return false;
         }
         self.page = to;
@@ -246,12 +289,10 @@ impl TextPanel {
         true
     }
 
-    fn place_more(&mut self, t: &Theme) {
-        let (choice, caption) = (t.mm(CHOICE_MM), t.mm(CAPTION_MM));
-        let heights = [caption, choice, choice, caption, choice, choice, caption, choice, t.sizes.nav_h];
-        let w = t.mm(WIDE_MM);
-        let (panel, rows) = SidePanel::of_rows(self.side, From::Bottom, w, 0, &heights, 3, self.bars.page(t), t);
-        self.panel = panel;
+    fn place_lines(&mut self, t: &Theme) {
+        let (choice, caption) = (t.mm(CHOICE_MM), t.mm(LINES_CAPTION_MM));
+        let heights = [caption, choice, choice, caption, choice, choice, caption, choice];
+        let rows = self.stand(&heights, 0, 3, t);
         let (l10n, gap) = (self.l10n, t.sizes.gap);
         let choice = |control: Control, label: &str| (control, Tile::choice(l10n.t(label)));
 
@@ -269,11 +310,9 @@ impl TextPanel {
             choice(Control::Alignment(Alignment::Justify), "text-sheet-align-justify"),
         ];
         self.controls.row(rows[4], gap, alignment);
-        // Two thirds and one.
-        let (words, hyphens) = rows[5].split_left((rows[5].w - gap) * 2 / 3);
+        let [words, hyphens] = two_and_one(rows[5], gap);
         let spacing = self.column(Setting::WORD_SPACING, "text-sheet-word-spacing").lying();
         self.number(Setting::WORD_SPACING, spacing, words);
-        let hyphens = Rect { x: hyphens.x + gap, w: hyphens.w - gap, ..hyphens };
         self.controls.row(hyphens, gap, [choice(Control::Hyphens, "text-panel-hyphens")]);
 
         self.controls.caption(rows[6], l10n.t("text-panel-ignore"), t);
@@ -283,7 +322,6 @@ impl TextPanel {
             choice(Control::IgnoreStyles, "text-panel-ignore-styles"),
         ];
         self.controls.row(rows[7], gap, ignore);
-        self.controls.row(rows[8], gap, [self.back()]);
     }
 
     /// Brings the controls in line with `typography`.
@@ -295,7 +333,8 @@ impl TextPanel {
         }
         for (control, tile) in &mut self.controls.tiles {
             tile.on = match *control {
-                Control::Open(_) | Control::Page(_) => false,
+                Control::Open(part) => part == self.part,
+                Control::Back | Control::Page(_) => false,
                 Control::Font(i) => self.listed.get(i).is_some_and(|f| f.name == typography.font),
                 Control::Paragraphs(i) => i == paragraph_choice(typography),
                 Control::Alignment(alignment) => alignment == typography.alignment,
@@ -350,7 +389,7 @@ impl TextPanel {
             return Some(PanelEvent::Bars(event));
         }
         if let Gesture::Swipe { dir, from, .. } = *g
-            && self.part == Part::Fonts
+            && self.part == Part::Font
             && self.panel.contains(from)
             && let Direction::Left | Direction::Right = dir
         {
@@ -366,9 +405,12 @@ impl TextPanel {
         }
         match self.controls.on_gesture(g) {
             Some(Control::Open(part)) => {
-                self.show(part, t, typography);
+                if part != self.part {
+                    self.show(part, t, typography);
+                }
                 return None;
             }
+            Some(Control::Back) => return Some(PanelEvent::Back),
             Some(Control::Page(forward)) => {
                 self.turn(forward, t, typography);
                 return None;
@@ -392,29 +434,23 @@ impl TextPanel {
         Some(PanelEvent::Changed)
     }
 
-    pub fn draw(&mut self, cx: &mut DrawCx, book: &MenuBook, typography: &Typography) {
+    pub fn draw(&mut self, cx: &mut DrawCx, book: &MenuBook) {
         self.bars.draw(cx, book);
         self.panel.draw(cx);
         self.controls.draw(cx);
         self.numbers.iter().for_each(|(_, column)| column.draw(cx));
         let t = cx.theme;
         for (control, tile) in &self.controls.tiles {
-            match *control {
-                Control::Open(Part::Fonts) => self.draw_current_font(cx, tile, typography),
-                Control::Font(i) => {
-                    let rect = tile.rect().inset_xy(t.mm(2.5), 0);
-                    match self.listed.get(i) {
-                        Some(font) => draw_font_name(cx, font, tile.ink(), rect, HAlign::Left),
-                        None => cx.label(&cx.l10n.t("font-more"), t.text.option, tile.ink(), rect, HAlign::Left),
-                    }
-                }
-                _ => {}
+            if let Control::Font(i) = *control
+                && let Some(font) = self.listed.get(i)
+            {
+                draw_font_name(cx, font, tile.ink(), tile.rect().inset_xy(t.sizes.gap, 0));
             }
         }
-        if self.part == Part::Fonts {
+        if self.part == Part::Font {
             if self.pages > 1 {
                 let place = [("current", (self.page + 1).into()), ("total", self.pages.into())];
-                cx.label(&cx.l10n.fmt("pager-counter", &place), t.text.detail, INK_SOFT, self.counter, HAlign::Center);
+                cx.label(&cx.l10n.fmt("pager-counter", &place), t.text.detail, INK, self.counter, HAlign::Center);
             }
             if let Some(rect) = self.loading {
                 cx.label(&cx.l10n.t("font-loading"), t.text.detail, INK_SOFT, rect, HAlign::Center);
@@ -422,21 +458,6 @@ impl TextPanel {
         }
     }
 
-    /// The font's name in itself, over "Font".
-    fn draw_current_font(&self, cx: &mut DrawCx, tile: &Tile, typography: &Typography) {
-        let t = cx.theme;
-        let (name_h, under) = (t.mm(4.25), t.text.auto_off);
-        let r = tile.rect().inset_xy(t.sizes.gap, 0);
-        let top = r.y + (r.h - name_h - under.line) / 2;
-        let face = self.book.fonts.iter().chain(&self.listed).find(|f| f.name == typography.font);
-        let none = FontFace { name: typography.font.clone(), file: None };
-        draw_font_name(cx, face.unwrap_or(&none), tile.ink(), Rect::new(r.x, top, r.w, name_h), HAlign::Center);
-        let soft = if tile.is_pressed() { tile.ink() } else { INK_SOFT };
-        let line = Rect::new(r.x, top + name_h, r.w, under.line);
-        cx.label(&cx.l10n.t("text-sheet-font"), under, soft, line, HAlign::Center);
-    }
-
-    #[cfg(test)]
     pub fn part(&self) -> Part {
         self.part
     }
@@ -461,17 +482,15 @@ impl TextPanel {
     }
 }
 
-/// A font's name in the font itself.
-fn draw_font_name(cx: &mut DrawCx, font: &FontFace, ink: u8, rect: Rect, align: HAlign) {
+/// A font's name in the font itself, smaller where it is long and then cut.
+fn draw_font_name(cx: &mut DrawCx, font: &FontFace, ink: u8, rect: Rect) {
     let t = cx.theme;
     let family = cx.text.book_family(&font.name, font.file.as_deref());
     let style = TextStyle::new(t.mm(FONT_NAME_MM) as f32, Weight::Regular, family);
-    let style = LineStyle { style, line: t.mm(4.25) };
-    if font.name == PUBLISHER_FONT {
-        cx.label(&cx.l10n.t("font-publisher"), style, ink, rect, align);
-    } else {
-        cx.label(&font.name, style, ink, rect, align);
-    }
+    let publisher = (font.name == PUBLISHER_FONT).then(|| cx.l10n.t("font-publisher"));
+    let name = publisher.as_deref().unwrap_or(&font.name);
+    let style = shrink_to(cx.text, name, style, rect.w, CHOICE_LEAST_MM / FONT_NAME_MM);
+    cx.label(name, LineStyle { style, line: t.mm(4.25) }, ink, rect, HAlign::Center);
 }
 
 #[cfg(test)]
@@ -486,9 +505,10 @@ pub(super) fn fit_samples(
     let typography = Typography::default();
     let bars = BookBars::new(t, screen, Side::Right, BarSetup::sample(), l10n, Instant::now());
     let book = BookFonts { fonts: Vec::new(), publisher: true, language: String::new(), more: true };
-    let mut panel = TextPanel::new(t, Side::Right, bars, book, &typography, l10n);
+    let mut panel = TextPanel::new(t, Side::Right, bars, book, Part::Size, &typography, l10n);
     let mut samples = Vec::new();
-    for (part, name) in [(Part::Main, "Text panel"), (Part::Fonts, "Text panel fonts"), (Part::More, "Text panel More")]
+    for (part, name) in
+        [(Part::Font, "Text panel, Font"), (Part::Size, "Text panel, Size"), (Part::Lines, "Text panel, Lines")]
     {
         panel.show(part, t, &typography);
         samples.extend(super::fit_parts(name, panel.rect(), &panel.controls, t, text));
@@ -513,7 +533,7 @@ mod tests {
         let bars = BookBars::new(&t, screen, side, BarSetup::sample(), l10n, Instant::now());
         let fonts = (0..fonts).map(|i| FontFace { name: format!("Font {i:02}"), file: None }).collect();
         let book = BookFonts { fonts, publisher: true, language: "en".into(), more: true };
-        let panel = TextPanel::new(&t, side, bars, book, typography, l10n);
+        let panel = TextPanel::new(&t, side, bars, book, Part::Size, typography, l10n);
         (t, panel)
     }
     fn tap(p: &mut TextPanel, t: &Theme, typography: &mut Typography, at: Point) -> Option<PanelEvent> {
@@ -526,10 +546,24 @@ mod tests {
         let typography = Typography::default();
         for side in [Side::Right, Side::Left] {
             let (t, mut p) = panel(PW5, side, 10, &typography);
-            for (part, w, h) in [(Part::Main, 376, 1036), (Part::Fonts, 500, 1116), (Part::More, 620, 900)] {
+            let x = if side == Side::Left { 0 } else { PW5.w - 620 };
+            for (part, h) in [(Part::Size, 666), (Part::Font, 814), (Part::Lines, 888)] {
                 p.show(part, &t, &typography);
-                let x = if side == Side::Left { 0 } else { PW5.w - w };
-                assert_eq!(p.rect(), Rect::new(x, 1372 - h, w, h), "{side:?} {part:?}");
+                assert_eq!(p.rect(), Rect::new(x, 1372 - h, 620, h), "{side:?} {part:?}");
+                // The same row under each, with the open part black and Back
+                // at the edge of the screen.
+                let mut row =
+                    [Control::Open(Part::Font), Control::Open(Part::Size), Control::Open(Part::Lines), Control::Back];
+                if side == Side::Left {
+                    row.rotate_right(1);
+                }
+                for (i, control) in row.into_iter().enumerate() {
+                    let tile = p.tile(control);
+                    assert_eq!(tile.rect(), Rect::new(x + 26 + i as i32 * 145, 1244, 133, 106), "{side:?} {part:?}");
+                    assert_eq!(tile.on, control == Control::Open(part), "{control:?}");
+                }
+                let lowest = p.targets().iter().filter(|r| r.y < 1244).map(Rect::bottom).max();
+                assert_eq!(lowest, Some(1208), "{part:?}: more room over that row");
             }
         }
     }
@@ -542,7 +576,7 @@ mod tests {
         for (w, h) in screens {
             let (t, mut p) = panel(Rect::new(0, 0, w, h), Side::Right, 12, &typography);
             let mut listed = 0;
-            for part in [Part::Main, Part::Fonts, Part::More] {
+            for part in [Part::Font, Part::Size, Part::Lines] {
                 p.show(part, &t, &typography);
                 loop {
                     let (targets, page) = (p.targets(), p.bars.page(&t));
@@ -560,9 +594,9 @@ mod tests {
             // Twelve, the publisher's and More fonts…
             assert_eq!(listed, 14, "{w}x{h}");
         }
-        // More leaves five lines of text above it.
+        // The highest leaves five lines of text above it.
         let (t, mut p) = panel(PW5, Side::Right, 0, &typography);
-        p.show(Part::More, &t, &typography);
+        p.show(Part::Lines, &t, &typography);
         typography.size_pt = Typography::default().size_pt;
         let line = typography.font_px(300.0) * typography.line_spacing / 100 * 6 / 5;
         assert!(p.rect().y - t.sizes.status_h >= 5 * line, "{} for lines of {line}", p.rect().y);
@@ -572,7 +606,7 @@ mod tests {
     fn the_font_list_opens_at_the_font_in_use_and_turns_its_pages() {
         let mut typography = Typography { font: "Font 09".into(), ..Typography::default() };
         let (t, mut p) = panel(PW5, Side::Right, 12, &typography);
-        p.show(Part::Fonts, &t, &typography);
+        p.show(Part::Font, &t, &typography);
         assert_eq!((p.page, p.pages), (1, 2));
         assert!(p.tile(Control::Page(true)).dimmed && !p.tile(Control::Page(false)).dimmed);
         // The publisher's own is first.
@@ -584,18 +618,19 @@ mod tests {
         assert_eq!(p.page, 0);
         let first = p.tile(Control::Font(0)).rect().center();
         assert!(matches!(tap(&mut p, &t, &mut typography, first), Some(PanelEvent::Changed)));
-        assert_eq!((typography.font.as_str(), p.part), (PUBLISHER_FONT, Part::Fonts));
+        assert_eq!((typography.font.as_str(), p.part), (PUBLISHER_FONT, Part::Font));
         assert!(p.on_key(KeyAction::PageNext, &t, &typography) && !p.on_key(KeyAction::PageNext, &t, &typography));
         let more = p.tile(Control::Font(13)).rect().center();
         assert!(matches!(tap(&mut p, &t, &mut typography, more), Some(PanelEvent::MoreFonts)));
         // One page of them has no page buttons, and none at all says so.
-        for (fonts, loading) in [(3, false), (0, true)] {
+        for (fonts, loading, h) in [(8, false, 693), (3, false, 434), (0, true, 304)] {
             let (t, mut p) = panel(PW5, Side::Right, fonts, &typography);
             p.book.publisher = false;
             p.book.more = false;
             typography.font = "Font 00".into();
             p.listed = p.book.listed(&typography);
-            p.show(Part::Fonts, &t, &typography);
+            p.show(Part::Font, &t, &typography);
+            assert_eq!(p.rect().h, h, "{fonts} fonts: lower without them");
             assert!(!p.controls.tiles.iter().any(|(c, _)| matches!(c, Control::Page(_))));
             assert_eq!(p.loading.is_some(), loading, "{fonts}");
         }
@@ -616,7 +651,7 @@ mod tests {
                 let mut typography =
                     Typography { book_margins: on, book_line_spacing: on, book_styles: on, ..Typography::default() };
                 let (t, mut p) = panel(PW5, Side::Right, 0, &typography);
-                p.show(Part::More, &t, &typography);
+                p.show(Part::Lines, &t, &typography);
                 assert_eq!(p.tile(control).on, !on, "{control:?}");
                 let at = p.tile(control).rect().center();
                 assert!(matches!(tap(&mut p, &t, &mut typography, at), Some(PanelEvent::Changed)));
@@ -631,7 +666,7 @@ mod tests {
     fn the_gap_between_paragraphs_steps_only_where_there_is_one() {
         let mut typography = Typography::default();
         let (t, mut p) = panel(PW5, Side::Right, 0, &typography);
-        p.show(Part::More, &t, &typography);
+        p.show(Part::Lines, &t, &typography);
         for (i, steps) in [(0, false), (1, false), (2, true), (3, true)] {
             let at = p.tile(Control::Paragraphs(i)).rect().center();
             tap(&mut p, &t, &mut typography, at);

@@ -1,6 +1,8 @@
-//! The panels beside the page that change how the book reads: `text` (with
-//! its font list and More), `layout` (with what a part of a bar shows) and
-//! `view` for PDFs and comics. They open on the menu's side.
+//! The panels beside the page that change how the book reads: `text` (Font,
+//! Size and Lines), `layout` (with what a part of a bar shows) and `view` for
+//! PDFs and comics. They open from the menu, on its side, and Back returns to
+//! it: the button of their lowest row at the edge of the screen, where the
+//! thumb is.
 //!
 //! A panel edits the settings it is given and says so (`PanelEvent::Changed`);
 //! the reader shows each change on the page at once, and the panel stays. A
@@ -13,15 +15,18 @@ pub(super) mod text;
 pub(super) mod view;
 
 use crate::geom::{Point, Rect};
-use crate::gfx::HAlign;
+use crate::gfx::{HAlign, Icon};
 use crate::screens::reader_menu::MenuEvent;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK_SOFT, Theme};
 use crate::ui::widget::{DrawCx, PressEvent};
 use crate::ui::widgets::Tile;
+use crate::ui::widgets::side_panel::Side;
 
 pub(super) enum PanelEvent {
     Close,
+    /// To the menu the panel was opened from.
+    Back,
     /// A hold on the page: show it bare until the finger lifts.
     Peek,
     /// The settings given to the panel were changed.
@@ -58,6 +63,12 @@ impl PageTouch {
     }
 }
 
+/// `row` as the first two of three columns, and the third.
+fn two_and_one(row: Rect, gap: i32) -> [Rect; 2] {
+    let [first, second, third] = [0, 1, 2].map(|i| row.column(3, gap, i));
+    [first.union(&second), third]
+}
+
 /// A panel's tiles, by what they do, and the captions over them.
 struct Controls<C> {
     tiles: Vec<(C, Tile)>,
@@ -75,6 +86,24 @@ impl<C: Copy> Controls<C> {
             tile.place(cell);
             self.tiles.push((control, tile));
         }
+    }
+
+    /// The lowest row, of `columns` columns: Back, only an arrow, takes the
+    /// one at the edge of the screen the panel is on, and `tiles` share the
+    /// others in their order.
+    fn row_with_back<const N: usize>(
+        &mut self,
+        row: Rect,
+        gap: i32,
+        side: Side,
+        columns: usize,
+        tiles: [(C, Tile); N],
+        back: C,
+    ) {
+        let column = |i: usize| row.column(columns, gap, i);
+        let (corner, first) = if side == Side::Left { (0, 1) } else { (columns - 1, 0) };
+        self.row(column(first).union(&column(first + columns - 2)), gap, tiles);
+        self.row(column(corner), gap, [(back, Tile::icon(Icon::ArrowLeft))]);
     }
 
     fn caption(&mut self, row: Rect, text: impl Into<String>, t: &Theme) {

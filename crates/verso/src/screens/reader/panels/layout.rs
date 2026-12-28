@@ -94,6 +94,8 @@ pub(in crate::screens::reader) enum Control {
     ResetMargins,
     /// What the part tapped shows.
     Item(Option<BarItem>),
+    /// From a part's list to the panel, and from the panel to the menu.
+    Back,
 }
 
 /// One of a bar's three parts.
@@ -105,6 +107,9 @@ pub(in crate::screens::reader) struct LayoutPanel {
     side: Side,
     /// A PDF or comic: margins, Extend text and two pages do nothing for it.
     fixed: bool,
+    /// Opened from the menu, where Back then goes. Held open from the bottom
+    /// bar there was none before it, and Back closes the panel.
+    from_menu: bool,
     panel: SidePanel,
     controls: Controls<Control>,
     margins: Vec<(Margin, LevelColumn)>,
@@ -116,12 +121,21 @@ pub(in crate::screens::reader) struct LayoutPanel {
 }
 
 impl LayoutPanel {
-    pub fn new(t: &Theme, screen: Rect, side: Side, fixed: bool, layout: &PageLayout, l10n: L10n) -> Self {
+    pub fn new(
+        t: &Theme,
+        screen: Rect,
+        side: Side,
+        fixed: bool,
+        from_menu: bool,
+        layout: &PageLayout,
+        l10n: L10n,
+    ) -> Self {
         let mut panel = Self {
             l10n,
             screen,
             side,
             fixed,
+            from_menu,
             panel: SidePanel::new(side, From::Edge, 0, 0, screen, t),
             controls: Controls::new(),
             margins: Vec::new(),
@@ -151,7 +165,7 @@ impl LayoutPanel {
         let (choice, caption) = (t.mm(CHOICE_MM), t.mm(CAPTION_MM));
         let bars = [choice, caption, choice];
         let heights = if self.fixed {
-            [&[choice][..], &bars].concat()
+            [&bars[..], &[choice]].concat()
         } else {
             [&[choice, choice][..], &bars, &[caption, t.mm(COLUMN_MM), choice]].concat()
         };
@@ -163,12 +177,14 @@ impl LayoutPanel {
         let tile = |control: Control, label: &str| (control, Tile::choice(l10n.t(label)));
 
         let marks = tile(Control::ChapterMarks, "layout-chapter-marks");
-        if self.fixed {
-            self.controls.row(row(), gap, [marks]);
+        // Beside Back at the end, where a book of text has Reset margins.
+        let marks_last = if self.fixed {
+            Some(marks)
         } else {
             self.controls.row(row(), gap, [tile(Control::TwoPages, "layout-two-pages")]);
             self.controls.row(row(), gap, [tile(Control::ExtendText, "layout-panel-extend-text"), marks]);
-        }
+            None
+        };
         let bars =
             [tile(Control::Bar(Edge::Top), "layout-bar-top"), tile(Control::Bar(Edge::Bottom), "layout-bar-bottom")];
         self.controls.row(row(), gap, bars);
@@ -179,16 +195,17 @@ impl LayoutPanel {
             tile(Control::Line(ProgressLine::Bottom), "layout-progress-bottom"),
         ];
         self.controls.row(row(), gap, line);
-        if self.fixed {
-            return;
-        }
-        self.controls.caption(row(), l10n.t("layout-panel-margins"), t);
-        for ((margin, name), cell) in Margin::ALL.into_iter().zip(row().columns(3, gap)) {
-            let mut column = LevelColumn::number(l10n.t(name), Margins::STEPS.min, Margins::STEPS.max);
-            column.place(cell);
-            self.margins.push((margin, column));
-        }
-        self.controls.row(row(), gap, [tile(Control::ResetMargins, "layout-panel-reset-margins")]);
+        let last = marks_last.unwrap_or_else(|| {
+            self.controls.caption(row(), l10n.t("layout-panel-margins"), t);
+            for ((margin, name), cell) in Margin::ALL.into_iter().zip(row().columns(3, gap)) {
+                let mut column = LevelColumn::number(l10n.t(name), Margins::STEPS.min, Margins::STEPS.max);
+                column.place(cell);
+                self.margins.push((margin, column));
+            }
+            tile(Control::ResetMargins, "layout-panel-reset-margins")
+        });
+        // Over two of the three columns, and Back under the third.
+        self.controls.row_with_back(row(), gap, self.side, 3, [last], Control::Back);
     }
 
     fn place_list(&mut self, t: &Theme) {
@@ -211,7 +228,8 @@ impl LayoutPanel {
         self.controls.row(rows[6], gap, pair(PageTotal, Some(BookPage)));
         self.controls.row(rows[7], gap, pair(Percent, Some(TimeLeftBook)));
         self.controls.caption(rows[8], l10n.t("layout-part-kindle"), t);
-        self.controls.row(rows[9], gap, [tile(Some(Clock24)), tile(Some(Clock12)), tile(Some(Battery))]);
+        let kindle = [Clock24, Clock12, Battery].map(|item| tile(Some(item)));
+        self.controls.row_with_back(rows[9], gap, self.side, 4, kindle, Control::Back);
     }
 
     /// The tiles of `edge`'s bar: a row near the edge of the screen.
@@ -257,6 +275,7 @@ impl LayoutPanel {
                 Control::Line(line) => (layout.progress == line, false),
                 Control::ResetMargins => (false, layout.margins == Margins::default()),
                 Control::Item(shown) => (item == Some(shown), false),
+                Control::Back => (false, false),
             };
         }
         let mut margins = layout.margins;
@@ -309,9 +328,7 @@ impl LayoutPanel {
         let part = self.parts.iter_mut().find_map(|(part, tile)| tapped(tile).then_some(*part));
         if let Some(part) = part {
             // The black one again: back to the panel.
-            self.picked = if self.picked == Some(part) { None } else { Some(part) };
-            self.place(t);
-            self.sync(t, layout);
+            self.pick((self.picked != Some(part)).then_some(part), t, layout);
             return None;
         }
         let before = layout.clone();
@@ -335,6 +352,13 @@ impl LayoutPanel {
                     edge.bar_mut(layout).slots[slot] = item;
                 }
             }
+            Some(Control::Back) if self.picked.is_some() => {
+                self.pick(None, t, layout);
+                return None;
+            }
+            Some(Control::Back) => {
+                return Some(if self.from_menu { PanelEvent::Back } else { PanelEvent::Close });
+            }
             None => {}
         }
         if *layout == before {
@@ -342,6 +366,13 @@ impl LayoutPanel {
         }
         self.sync(t, layout);
         Some(PanelEvent::Changed)
+    }
+
+    /// Opens the list of `part`, or the panel again.
+    fn pick(&mut self, part: Option<Part>, t: &Theme, layout: &PageLayout) {
+        self.picked = part;
+        self.place(t);
+        self.sync(t, layout);
     }
 
     /// The page's bars and line that `draw` puts up in its own way.
@@ -487,8 +518,8 @@ fn item_name(item: Option<BarItem>) -> &'static str {
         BarItem::TimeLeftChapter | BarItem::TimeLeftBook => "layout-part-time-left",
         BarItem::Percent => "bar-item-percent",
         BarItem::BookPage => "bar-item-book-page",
-        BarItem::Clock24 => "layout-part-clock-24",
-        BarItem::Clock12 => "layout-part-clock-12",
+        BarItem::Clock24 => "layout-part-24-hours",
+        BarItem::Clock12 => "layout-part-12-hours",
         BarItem::Battery => "bar-item-battery",
     }
 }
@@ -501,7 +532,7 @@ pub(super) fn fit_samples(
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::Parts;
-    let mut panel = LayoutPanel::new(t, screen, Side::Right, false, &PageLayout::default(), l10n);
+    let mut panel = LayoutPanel::new(t, screen, Side::Right, false, true, &PageLayout::default(), l10n);
     let mut samples = super::fit_parts("Layout panel", panel.rect(), &panel.controls, t, text);
     for (_, column) in &panel.margins {
         let (needed, room) = column.name_fit(t, text);
@@ -526,7 +557,7 @@ mod tests {
     const SCREEN: Rect = Rect::new(0, 0, 1236, 1648);
 
     fn panel(layout: &PageLayout, side: Side, fixed: bool) -> LayoutPanel {
-        LayoutPanel::new(&Theme::for_dpi(300), SCREEN, side, fixed, layout, L10n::default())
+        LayoutPanel::new(&Theme::for_dpi(300), SCREEN, side, fixed, true, layout, L10n::default())
     }
     fn tap(p: &mut LayoutPanel, layout: &mut PageLayout, at: Point) -> bool {
         let t = Theme::for_dpi(300);
@@ -540,14 +571,31 @@ mod tests {
         let mut p = panel(&layout, Side::Right, false);
         assert_eq!((p.rect().x, p.rect().w, p.rect().bottom()), (692, 544, 1492));
         assert_eq!(panel(&layout, Side::Left, false).rect(), Rect { x: 0, ..p.rect() });
+        // Reset margins under two columns, Back under the third.
+        let [reset, back] = [Control::ResetMargins, Control::Back].map(|c| p.tile(c).rect());
+        assert_eq!((reset, back), (Rect::new(718, 1360, 324, 106), Rect::new(1054, 1360, 156, 106)));
+        assert_eq!(p.rect().y, 406);
+        // On the left Back is first, at the edge of the screen.
+        let mut left = panel(&layout, Side::Left, false);
+        let [reset_left, back_left] = [Control::ResetMargins, Control::Back].map(|c| left.tile(c).rect());
+        assert_eq!((back_left, reset_left), (Rect::new(26, 1360, 156, 106), Rect::new(194, 1360, 324, 106)));
+        let at = left.part(Edge::Bottom, 1).center();
+        tap(&mut left, &mut layout, at);
+        let clock = Control::Item(Some(BarItem::Clock24));
+        assert_eq!([Control::Back, clock].map(|c| left.tile(c).rect().x), [26, 171]);
         // The default bottom bar's three parts.
         let part = p.part(Edge::Bottom, 1);
         assert_eq!((p.parts.len(), part.y, part.bottom()), (3, 1542, 1624));
         assert!(!tap(&mut p, &mut layout, part.center()), "opening the list changes nothing");
         assert_eq!((p.rect().x, p.rect().w, p.rect().bottom()), (616, 620, 1648 - 188));
-        // A PDF's is shorter, on the same line.
+        let row = [Some(BarItem::Clock24), Some(BarItem::Clock12), Some(BarItem::Battery)].map(Control::Item);
+        for (i, control) in row.into_iter().chain([Control::Back]).enumerate() {
+            assert_eq!(p.tile(control).rect(), Rect::new(642 + i as i32 * 145, 1328, 133, 106));
+        }
+        // A PDF's is shorter, on the same line, with Back in the same place.
         let fixed = panel(&layout, Side::Right, true);
-        assert_eq!((fixed.rect().bottom(), fixed.controls.tiles.len()), (1492, 6));
+        assert_eq!(fixed.tile(Control::Back).rect(), back);
+        assert_eq!((fixed.rect().bottom(), fixed.controls.tiles.len()), (1492, 7));
     }
 
     #[test]
