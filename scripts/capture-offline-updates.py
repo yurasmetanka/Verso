@@ -7,7 +7,7 @@ part ("Also installs: Serif fonts"), and the blocked sheet when the part file
 is missing. Kobo (clara-bw): the notice, and the same install and clean-up.
 
 Run cargo build first (it builds verso-release too); needs minisign. Each
-device gets a signed 0.6.1 release zip and its serif fonts part file on its
+device gets a signed next-version release zip and its serif fonts part file on its
 "drive", and an older install recorded in installed.json. Tapping Update
 must stage the release and exit with 85 for the launcher; the script checks
 what was staged and recorded, then plays the launcher (puts the staged
@@ -29,7 +29,8 @@ import sim
 OUT = sim.out_dir('offline-updates', clean=True)
 RELEASE = sim.ROOT / 'target/debug/verso-release'
 APP_VERSION = re.search(r'^version = "(.+)"', (sim.ROOT / 'Cargo.toml').read_text(), re.M).group(1)
-NEW = '0.6.1'
+# One patch after the app's own version, so that it is always an update.
+NEW = '{}.{}.{}'.format(*(lambda a, b, c: (a, b, c + 1))(*map(int, APP_VERSION.split('.'))))
 COMPONENTS = [
     {'id': 'app', 'install': 'verso', 'required': True, 'description': 'Verso'},
     {'id': 'fonts-serif', 'install': 'verso/fonts/serif', 'required': False,
@@ -129,8 +130,8 @@ def env(root, key):
 
 
 def home_notice(s):
-    """Home's update notice, in the last row: books fill the ones above it."""
-    rows = min(4, int((s.h - s.mm(sim.NAV_BAR_MM) - s.mm(50.1)) / s.mm(17.95)))
+    """Home's update notice, in the row after the two books under the large one."""
+    rows = min(3, int((s.h - s.mm(sim.NAV_BAR_MM) - s.mm(50.1)) / s.mm(17.95)))
     return sim.tap(sim.home_row_center(s.size, s.dpi, rows - 1))
 
 
