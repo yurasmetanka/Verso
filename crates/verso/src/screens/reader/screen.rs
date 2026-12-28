@@ -41,11 +41,16 @@ impl Screen for Reader {
     }
 
     /// The bars keep the reading of the reader's last own redraw (see
-    /// `draw`); only the Reader Menu, its panels, Contents
-    /// and Notes show it live.
+    /// `draw`); only the Reader Menu, its panels, Contents,
+    /// Notes and Search show it live.
     fn shows_live_battery(&self) -> bool {
         match &self.overlay {
-            Overlay::Menu(_) | Overlay::Text(_) | Overlay::View(_) | Overlay::Layout(_) | Overlay::Contents(_) => true,
+            Overlay::Menu(_)
+            | Overlay::Text(_)
+            | Overlay::View(_)
+            | Overlay::Layout(_)
+            | Overlay::Contents(_)
+            | Overlay::Search(_) => true,
             Overlay::Highlights(view) => view.on_list(),
             _ => false,
         }
@@ -67,6 +72,7 @@ impl Screen for Reader {
             Overlay::View(panel) => !knob_held(&panel.bars),
             Overlay::Layout(_) | Overlay::Contents(_) => true,
             Overlay::Highlights(view) => view.on_list(),
+            Overlay::Search(view) => !view.typing(),
             // A slide down from the top of the edge ends as the swipe that
             // opens the drawer.
             _ => self.plain_reading() && !self.edge_light.sliding(),
@@ -85,6 +91,7 @@ impl Screen for Reader {
             Overlay::Text(_) | Overlay::View(_) | Overlay::Layout(_) => self.close_panel(),
             Overlay::Contents(contents) => contents.close_panel(),
             Overlay::Highlights(view) => view.close_panel(),
+            Overlay::Search(view) => view.close_panel(),
             _ => {}
         }
     }
@@ -139,8 +146,13 @@ impl Screen for Reader {
             card.draw(cx);
         }
         let (geometry, rtl) = (self.page_geometry(t.dpi), self.is_rtl());
-        let way_back =
-            if matches!(self.overlay, Overlay::Contents(_) | Overlay::Highlights(_)) { self.way_back() } else { None };
+        let way_back = match &self.overlay {
+            Overlay::Contents(_) | Overlay::Highlights(_) => self.way_back(),
+            // From the results the way back is to where the search began.
+            Overlay::Search(_) if self.search.origin.is_some() => self.search_began(),
+            Overlay::Search(_) => self.way_back(),
+            _ => None,
+        };
         match &mut self.overlay {
             Overlay::None => self.edge_light.draw(cx),
             Overlay::Menu(_) | Overlay::Text(_) | Overlay::View(_) => self.draw_in_bars(cx),
@@ -176,7 +188,8 @@ impl Screen for Reader {
             Overlay::SelectionActions(actions) => actions.draw(cx),
             Overlay::Search(view) => {
                 let numbering = page_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
-                view.draw(cx, &self.search, &self.toc, self.cache.generation, numbering);
+                let numbers = (!self.search.stale(self.cache.generation)).then_some(numbering);
+                view.draw(cx, &mut self.search, &self.toc, way_back.as_deref(), numbers);
             }
             Overlay::Highlights(view) => {
                 let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
@@ -294,6 +307,7 @@ impl Screen for Reader {
             Overlay::Menu(menu) => Some(menu.deadline()),
             Overlay::Contents(contents) => Some(contents.deadline()),
             Overlay::Highlights(view) => view.deadline(),
+            Overlay::Search(view) => Some(view.deadline()),
             Overlay::Text(panel) => Some(panel.deadline()),
             Overlay::View(panel) => Some(panel.deadline()),
             Overlay::Layout(panel) => panel.deadline(),
@@ -345,6 +359,7 @@ impl Screen for Reader {
         let clock = match &mut self.overlay {
             Overlay::Contents(contents) => contents.on_tick(cx.now),
             Overlay::Highlights(view) => view.on_tick(cx.now),
+            Overlay::Search(view) => view.on_tick(cx.now),
             _ => false,
         };
         if clock {
@@ -433,6 +448,7 @@ impl Screen for Reader {
             self.sync_lookup_size(&saved, cx);
             cx.redraw();
         }
+        self.follow_hand(cx);
         // A pull *Sync now* asked for while Settings was on top.
         self.receive_sync(cx);
     }
@@ -449,6 +465,7 @@ impl Screen for Reader {
             }
             self.sync_lookup_size(&saved, cx);
         }
+        self.follow_hand(cx);
         if let Overlay::Lookup(lookup) = &mut self.overlay {
             lookup.receive(cx);
         }
@@ -501,7 +518,7 @@ impl Screen for Reader {
                 consumed
             }
             Overlay::Search(view) => {
-                let (consumed, event) = view.on_text_input(input);
+                let (consumed, event) = view.on_text_input(input, cx.theme);
                 if consumed {
                     cx.redraw();
                 }

@@ -135,6 +135,9 @@ impl Reader {
             && let Some(bar) = &mut self.search_bar
         {
             let (owned, event) = bar.on_gesture(&g);
+            if !owned && matches!(g, Gesture::LongPress(_) | Gesture::Swipe { .. }) {
+                cx.redraw(); // the bar may have let it go
+            }
             if owned {
                 cx.redraw(); // pressed feedback
                 if let Some(event) = event {
@@ -425,12 +428,16 @@ impl Reader {
             }
             Overlay::Search(view) => {
                 let before = view.visual_state();
-                let event = view.on_gesture(&g, &mut self.search, cx.theme);
+                let event = view.on_gesture(&g, &mut self.search, cx.theme, cx.now);
                 if event.is_some() || view.visual_state() != before {
                     cx.redraw();
                 }
                 if let Some(event) = event {
+                    let drawer = matches!(event, SearchEvent::QuickSettings);
                     self.on_search(event, cx);
+                    if drawer {
+                        return Action::OpenTopDrawer;
+                    }
                 }
             }
             Overlay::Menu(menu) => {
@@ -699,7 +706,7 @@ impl Reader {
                         if self.pending_turn {
                             self.commit_turn(cx);
                         }
-                        // A folded search bar takes the whole bottom edge, so
+                        // A small search bar takes the whole bottom edge, so
                         // missing its tap areas doesn't open the menu.
                         if from.y >= self.screen.bottom() - self.screen.h / 10
                             && let Some(bar) = &mut self.search_bar

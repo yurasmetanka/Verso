@@ -85,14 +85,14 @@ impl Reader {
             self.open_contents(theme, now);
         }
     }
-    /// The buttons of the bar on Contents and Notes.
+    /// The buttons of the bar on Contents, Notes and Search.
     pub(super) fn bar_places(&self) -> Vec<Place> {
         let kind = self.kind();
         // Until the table is there, a book of text or a PDF may have one.
         let coming = kind != BookKind::Comic && (self.contents_pending || self.pages == 0);
-        book_page::places(kind, !self.toc.is_empty() || coming)
+        book_page::places(kind, !self.toc.is_empty() || coming, self.hand())
     }
-    /// The bars and panel side of Contents and Notes.
+    /// The bars and panel side of Contents, Notes and Search.
     pub(super) fn page_setup(&self, now: Instant) -> book_page::Setup {
         book_page::Setup {
             places: self.bar_places(),
@@ -112,11 +112,12 @@ impl Reader {
         let label = numbering.position_label(self.target, self.shown_offset(), self.pages)?;
         Some(book_page::page_number(&label))
     }
-    /// A button of the book's bottom bar, on Contents or Notes.
+    /// A button of the book's bottom bar, on Contents, Notes or Search.
     pub(super) fn go_to_place(&mut self, place: Place, cx: &mut EventCx) {
         match std::mem::replace(&mut self.overlay, Overlay::None) {
             // The open page's own button: only a subset has a full list to go to.
             open @ Overlay::Contents(_) if place == Place::Contents => return self.overlay = open,
+            open @ Overlay::Search(_) if place == Place::Search => return self.overlay = open,
             Overlay::Highlights(view) if place == Place::Notes && !view.is_subset() => {
                 return self.overlay = Overlay::Highlights(view);
             }
@@ -134,6 +135,25 @@ impl Reader {
     /// The side of the hand holding the device, where the menu opens.
     pub(super) fn hand(&self) -> Side {
         Side::of_hand(self.settings.tap_zones)
+    }
+    /// The bars are placed for the hand holding the device. Places the ones
+    /// that are up again when Settings, opened over this book, changed it.
+    pub(super) fn follow_hand(&mut self, cx: &mut EventCx) {
+        let hand = self.hand();
+        if self.search_bar.as_ref().is_some_and(|bar| bar.hand() != hand) {
+            self.rebuild_search_bar(cx.theme);
+            cx.redraw();
+        }
+        let places = self.bar_places();
+        let moved = match &mut self.overlay {
+            Overlay::Contents(contents) => contents.follow_hand(hand, places, cx.theme),
+            Overlay::Highlights(view) => view.follow_hand(hand, places, cx.theme),
+            Overlay::Search(view) => view.follow_hand(hand, places, cx.theme),
+            _ => false,
+        };
+        if moved {
+            cx.redraw();
+        }
     }
     /// The side a panel was last on.
     pub(super) fn last_side(&self) -> Side {

@@ -2496,29 +2496,10 @@ bookmark-remove-title = Vols treure el punt de llibre i la seva nota?
 bookmark-remove-several-message = Aquesta pàgina té diversos punts de llibre i un té una nota. Si els treus, també se suprimirà la nota.
 bookmark-remove-one-message = Aquest punt de llibre té una nota. Si el treus, també se suprimirà la nota.
 bookmark-remove-action = Treu
-search-title = Cerca al llibre
 search-placeholder = Paraula o expressió
-search-submit = Cerca
-search-return = Torna
-search-return-page = Torna a la pàgina { $page }
-search-result-page = { $chapter } · pàgina { $page }
 search-results = Llista
-search-show-bar = Mostra la barra
 search-counter = { $current } de { $total }
-search-prompt = Escriu una paraula o una expressió
-search-error = No s’ha pogut cercar en aquest llibre: { $error }
 search-searching = S’està cercant… { $percent } %
-search-searching-matches =
-    { $count ->
-        [one] { $count } coincidència
-       *[other] { $count } coincidències
-    } fins ara · { $percent } %
-search-no-matches = Cap coincidència per a «{ $query }»
-search-matches =
-    { $count ->
-        [one] { $count } coincidència
-       *[other] { $count } coincidències
-    }
 search-first-matches =
     { $count ->
         [one] Primera coincidència ({ $count })

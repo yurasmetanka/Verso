@@ -1366,8 +1366,10 @@ int verso_cre_search_step(VersoCreDoc *doc, int max_ms) {
                 hit.start = a.toString();
                 hit.end = b.toString();
                 hit.match = removeSoftHyphens(r->getRangeText(' '));
-                hit.before = removeSoftHyphens(block_text_before(a, SNIPPET_BEFORE));
-                hit.after = removeSoftHyphens(block_text_after(b, SNIPPET_AFTER));
+                // With their soft hyphens: how long they are says whether they
+                // were cut. Whoever shows them leaves those out.
+                hit.before = block_text_before(a, SNIPPET_BEFORE);
+                hit.after = block_text_after(b, SNIPPET_AFTER);
                 hit.page = v->getBookmarkPage(a);
                 hit.offset = offset_at(doc, a);
                 doc->search_hits.push_back(hit);

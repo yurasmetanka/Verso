@@ -2340,29 +2340,10 @@ bookmark-remove-several-message = Esta página tem vários marcadores e um deles
 bookmark-remove-one-message = Este marcador tem uma nota. Se remover o marcador, a nota também será apagada.
 bookmark-remove-action = Remover
 
-search-title = Pesquisar no livro
 search-placeholder = Palavra ou expressão
-search-submit = Pesquisar
-search-return = Voltar
-search-return-page = Voltar à página { $page }
-search-result-page = { $chapter } · página { $page }
 search-results = Lista
-search-show-bar = Mostrar barra
 search-counter = { $current } de { $total }
-search-prompt = Escreva uma palavra ou expressão
-search-error = Não foi possível pesquisar neste livro: { $error }
 search-searching = A pesquisar… { $percent }%
-search-searching-matches =
-    { $count ->
-        [one] { $count } resultado
-       *[other] { $count } resultados
-    } até agora · { $percent }%
-search-no-matches = Não há resultados para «{ $query }»
-search-matches =
-    { $count ->
-        [one] { $count } resultado
-       *[other] { $count } resultados
-    }
 search-first-matches =
     { $count ->
         [one] Primeiro { $count } resultado

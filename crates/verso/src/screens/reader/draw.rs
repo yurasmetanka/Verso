@@ -81,15 +81,16 @@ impl Reader {
         if matching_page {
             self.selection.draw(cx, self.handle_cover(t));
         }
-        // Folded, the search bar shows in the bottom bar's band (the page
-        // bars' geometry), or on the bottom edge; with no page there is
-        // nothing to fold onto.
+        // Small, the search bar stands under the text, in the place of the
+        // page's bottom bar, or is a line on the bottom edge; with no page
+        // there is nothing to stand under.
+        let search_began = self.search_bar.as_ref().and_then(|_| self.search_began());
         if !self.selection.extending
             && self.search_bar.as_ref().is_some_and(|bar| !bar.folded() || self.shown.is_some())
             && let Some(bar) = &mut self.search_bar
         {
-            bar.place_folded(geometry.bottom_bar);
-            bar.draw(cx, &self.search);
+            bar.place_folded(&geometry, t);
+            bar.draw(cx, &self.search, search_began.as_deref());
         }
     }
 }

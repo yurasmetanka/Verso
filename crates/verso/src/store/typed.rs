@@ -1,6 +1,7 @@
-//! What was typed, kept in `typed.json`: the keyboard's last language and the
-//! last searches in the library. Both are small conveniences, so a missing or
-//! damaged file reads as nothing and a failed write is only logged.
+//! What was typed, kept in `typed.json`: the keyboard's last language, and the
+//! last searches in the library and in each book. All are small conveniences,
+//! so a missing or damaged file reads as nothing and a failed write is only
+//! logged.
 //!
 //! The record is read once, at first use, and changed in memory. A synced
 //! write takes up to a second on the Kindle, so a short-lived `verso-typed`
@@ -16,6 +17,16 @@ use std::thread::JoinHandle;
 
 /// The searches kept in each list.
 pub const MAX_SEARCHES: usize = 5;
+/// The books whose searches are kept: the ones searched last.
+const MAX_BOOKS: usize = 200;
+
+/// Where something was searched for: each place has its own list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SearchedIn<'a> {
+    Library,
+    /// In the book with this id.
+    Book(&'a str),
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 struct Record {
@@ -23,18 +34,65 @@ struct Record {
     keyboard: Option<KeyboardLayout>,
     /// Searches in the library, newest first.
     library: Vec<String>,
+    /// Searches in books, the book searched last first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    books: Vec<BookSearches>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct BookSearches {
+    book: String,
+    searches: Vec<String>,
 }
 
 impl Record {
     /// Field by field, so one bad value loses only itself.
     fn read(path: &Path) -> Self {
         let Some(value) = atomic::read::<serde_json::Value>(path) else { return Self::default() };
-        let texts = value["library"].as_array().map(Vec::as_slice).unwrap_or_default();
-        let mut library = Vec::new();
-        for text in texts.iter().rev().filter_map(|text| text.as_str()) {
-            remember(&mut library, text);
+        let list = |value: &serde_json::Value| value.as_array().cloned().unwrap_or_default();
+        let searches = |value: &serde_json::Value| {
+            let mut searches = Vec::new();
+            for text in list(value).iter().rev().filter_map(|text| text.as_str()) {
+                remember(&mut searches, text);
+            }
+            searches
+        };
+        let mut record = Self {
+            keyboard: KeyboardLayout::deserialize(&value["keyboard"]).ok(),
+            library: searches(&value["library"]),
+            books: Vec::new(),
+        };
+        for entry in list(&value["books"]) {
+            let Some(book) = entry["book"].as_str() else { continue };
+            let searches = searches(&entry["searches"]);
+            if !searches.is_empty() && record.searches(SearchedIn::Book(book)).is_empty() {
+                record.books.push(BookSearches { book: book.into(), searches });
+            }
         }
-        Self { keyboard: KeyboardLayout::deserialize(&value["keyboard"]).ok(), library }
+        record.books.truncate(MAX_BOOKS);
+        record
+    }
+
+    fn searches(&self, place: SearchedIn) -> &[String] {
+        match place {
+            SearchedIn::Library => &self.library,
+            SearchedIn::Book(id) => self.books.iter().find(|b| b.book == id).map_or(&[], |b| &b.searches),
+        }
+    }
+
+    /// Puts `searches` in place of the ones there. A book's go first among
+    /// the books.
+    fn set_searches(&mut self, place: SearchedIn, searches: Vec<String>) {
+        match place {
+            SearchedIn::Library => self.library = searches,
+            SearchedIn::Book(id) => {
+                self.books.retain(|b| b.book != id);
+                if !searches.is_empty() {
+                    self.books.insert(0, BookSearches { book: id.into(), searches });
+                    self.books.truncate(MAX_BOOKS);
+                }
+            }
+        }
     }
 }
 
@@ -83,21 +141,29 @@ impl Typed {
         self.change(|r| r.keyboard = Some(layout));
     }
 
-    /// The last searches in the library, newest first.
-    pub fn searches(&self) -> Vec<String> {
-        self.look(|r| r.library.clone())
+    /// The last searches in `place`, newest first.
+    pub fn searches(&self, place: SearchedIn) -> Vec<String> {
+        self.look(|r| r.searches(place).to_vec())
     }
 
-    pub fn add_search(&self, words: &str) {
-        self.change(|r| remember(&mut r.library, words));
+    pub fn add_search(&self, place: SearchedIn, words: &str) {
+        self.change_searches(place, |searches| remember(searches, words));
     }
 
-    pub fn remove_search(&self, words: &str) {
-        self.change(|r| r.library.retain(|kept| kept != words));
+    pub fn remove_search(&self, place: SearchedIn, words: &str) {
+        self.change_searches(place, |searches| searches.retain(|kept| kept != words));
     }
 
-    pub fn clear_searches(&self) {
-        self.change(|r| r.library.clear());
+    pub fn clear_searches(&self, place: SearchedIn) {
+        self.change_searches(place, Vec::clear);
+    }
+
+    fn change_searches(&self, place: SearchedIn, change: impl FnOnce(&mut Vec<String>)) {
+        self.change(|r| {
+            let mut searches = r.searches(place).to_vec();
+            change(&mut searches);
+            r.set_searches(place, searches);
+        });
     }
 
     /// Waits until everything changed so far is written.
@@ -134,6 +200,13 @@ impl Typed {
             // The next change tries again.
             Err(e) => log::warn!("saving what was typed: {e}"),
         }
+        // Tests delete their folder when they end, and a write still running
+        // would fail that.
+        #[cfg(test)]
+        {
+            drop(state);
+            self.flush();
+        }
     }
 
     /// Writes until nothing is left to.
@@ -157,27 +230,59 @@ impl Typed {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use SearchedIn::{Book, Library};
 
     #[test]
     fn the_last_five_searches_are_kept_once_each_over_a_restart() {
         let dir = tempfile::tempdir().unwrap();
         let typed = Typed::new(dir.path());
-        assert!(typed.searches().is_empty() && typed.keyboard().is_none(), "no file yet");
+        assert!(typed.searches(Library).is_empty() && typed.keyboard().is_none(), "no file yet");
         for words in ["dune", "Лем", "poe", "  ", "Dune ", "le  guin", "verne", "wells"] {
-            typed.add_search(words);
+            typed.add_search(Library, words);
         }
         let kept = ["wells", "verne", "le guin", "Dune", "poe"];
-        assert_eq!(typed.searches(), kept);
+        assert_eq!(typed.searches(Library), kept);
         typed.set_keyboard(KeyboardLayout::Uk);
         typed.flush();
 
         let typed = Typed::new(dir.path());
-        assert_eq!((typed.searches(), typed.keyboard()), (kept.map(String::from).to_vec(), Some(KeyboardLayout::Uk)));
-        typed.remove_search("verne");
-        assert_eq!(typed.searches(), ["wells", "le guin", "Dune", "poe"]);
-        typed.clear_searches();
+        assert_eq!(
+            (typed.searches(Library), typed.keyboard()),
+            (kept.map(String::from).to_vec(), Some(KeyboardLayout::Uk))
+        );
+        typed.remove_search(Library, "verne");
+        assert_eq!(typed.searches(Library), ["wells", "le guin", "Dune", "poe"]);
+        typed.clear_searches(Library);
         typed.flush();
-        assert!(Typed::new(dir.path()).searches().is_empty());
+        assert!(Typed::new(dir.path()).searches(Library).is_empty());
+    }
+
+    #[test]
+    fn each_book_keeps_its_own_searches() {
+        let dir = tempfile::tempdir().unwrap();
+        let typed = Typed::new(dir.path());
+        typed.add_search(Library, "holmes");
+        for words in ["one", "two", "three", "four", "five", "six"] {
+            typed.add_search(Book("a"), words);
+        }
+        typed.add_search(Book("b"), "Hosmer");
+        typed.flush();
+
+        let typed = Typed::new(dir.path());
+        assert_eq!(typed.searches(Library), ["holmes"]);
+        assert_eq!(typed.searches(Book("a")), ["six", "five", "four", "three", "two"]);
+        assert_eq!(typed.searches(Book("b")), ["Hosmer"]);
+        assert!(typed.searches(Book("c")).is_empty());
+        typed.remove_search(Book("a"), "six");
+        typed.clear_searches(Book("b"));
+        assert_eq!(typed.searches(Book("a")).len(), 4);
+        assert!(typed.searches(Book("b")).is_empty() && typed.searches(Library) == ["holmes"]);
+        // The book searched longest ago goes when there are too many.
+        for i in 0..MAX_BOOKS {
+            typed.add_search(Book(&format!("book {i}")), "x");
+        }
+        assert!(typed.searches(Book("a")).is_empty() && !typed.searches(Book("book 0")).is_empty());
+        typed.flush();
     }
 
     #[test]
@@ -188,13 +293,18 @@ mod tests {
             ("[]", vec![], None),
             (r#"{"keyboard": "xx", "library": ["a", 3, "b", "A"]}"#, vec!["a", "b"], None),
             (r#"{"keyboard": "ru", "library": 5}"#, vec![], Some(KeyboardLayout::Ru)),
+            (r#"{"library": ["a"], "books": 1}"#, vec!["a"], None),
         ] {
             std::fs::write(dir.path().join("typed.json"), file).unwrap();
             let typed = Typed::new(dir.path());
             assert_eq!(
-                (typed.searches(), typed.keyboard()),
+                (typed.searches(Library), typed.keyboard()),
                 (searches.iter().map(|s| s.to_string()).collect(), keyboard)
             );
         }
+        let books = r#"{"books": [3, {"book": "a"}, {"book": "b", "searches": ["x", 1]}, {"searches": ["y"]}]}"#;
+        std::fs::write(dir.path().join("typed.json"), books).unwrap();
+        let typed = Typed::new(dir.path());
+        assert_eq!((typed.searches(Book("a")), typed.searches(Book("b"))), (vec![], vec!["x".to_string()]));
     }
 }

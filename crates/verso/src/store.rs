@@ -49,7 +49,7 @@ pub(crate) use settings::{DEFAULT_PAGE_FLASH, LEGACY_DRAWER_TILES};
 use settings::{normalize_settings, read_settings};
 use std::path::{Path, PathBuf};
 pub use synopsis::Synopsis;
-pub use typed::Typed;
+pub use typed::{SearchedIn, Typed};
 
 /// One catalogue's shared login, by catalogue id, with the address and
 /// credentials it was built from (an edit rebuilds it): the scheme and

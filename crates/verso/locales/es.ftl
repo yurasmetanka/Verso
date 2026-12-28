@@ -2499,29 +2499,10 @@ bookmark-remove-title = ¿Quitar marcador y su nota?
 bookmark-remove-several-message = Esta página tiene varios marcadores y uno tiene nota. Quitarlos también borra la nota.
 bookmark-remove-one-message = Este marcador tiene una nota. Quitarlo también borra la nota.
 bookmark-remove-action = Quitar
-search-title = Buscar en el libro
 search-placeholder = Palabra o frase
-search-submit = Buscar
-search-return = Volver
-search-return-page = Volver a página { $page }
-search-result-page = { $chapter } · página { $page }
 search-results = Lista
-search-show-bar = Mostrar barra
 search-counter = { $current } de { $total }
-search-prompt = Escribe una palabra o frase
-search-error = No se pudo buscar en el libro: { $error }
 search-searching = Buscando… { $percent }%
-search-searching-matches =
-    { $count ->
-        [one] { $count } coincidencia
-       *[other] { $count } coincidencias
-    } hasta ahora · { $percent }%
-search-no-matches = Sin coincidencias para «{ $query }»
-search-matches =
-    { $count ->
-        [one] { $count } coincidencia
-       *[other] { $count } coincidencias
-    }
 search-first-matches =
     { $count ->
         [one] Primera { $count } coincidencia

@@ -28,6 +28,7 @@ pub mod prompts;
 pub mod reader;
 pub mod reader_menu;
 pub mod release_notes;
+pub mod searched;
 pub mod settings;
 pub mod setup;
 pub mod stats;

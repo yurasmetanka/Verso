@@ -2376,29 +2376,10 @@ bookmark-remove-title = Retirer le marque-page et sa note ?
 bookmark-remove-several-message = Cette page contient plusieurs marque-pages, dont un avec une note. Retirer les marque-pages supprimera aussi la note.
 bookmark-remove-one-message = Ce marque-page contient une note. Retirer le marque-page supprimera aussi la note.
 bookmark-remove-action = Retirer
-search-title = Rechercher dans le livre
 search-placeholder = Mot ou expression
-search-submit = Chercher
-search-return = Retour
-search-return-page = Revenir à la page { $page }
-search-result-page = { $chapter } · page { $page }
 search-results = Liste
-search-show-bar = Afficher la barre
 search-counter = { $current } sur { $total }
-search-prompt = Saisissez un mot ou une expression
-search-error = Impossible d’effectuer une recherche dans ce livre : { $error }
 search-searching = Recherche… { $percent } %
-search-searching-matches =
-    { $count ->
-        [one] { $count } résultat
-       *[other] { $count } résultats
-    } pour l’instant · { $percent } %
-search-no-matches = Aucun résultat pour « { $query } »
-search-matches =
-    { $count ->
-        [one] { $count } résultat
-       *[other] { $count } résultats
-    }
 search-first-matches =
     { $count ->
         [one] Premier résultat ({ $count })

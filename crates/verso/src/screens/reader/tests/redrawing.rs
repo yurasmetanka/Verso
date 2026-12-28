@@ -32,11 +32,11 @@ fn bars_take_the_clock_and_battery_only_on_reader_redraws() {
     // Closing an overlay, a new page and wake take fresh values.
     test_cx(&theme, |cx| r.open_search(None, cx));
     draw(&mut r, 78);
-    assert!(!r.shows_live_battery(), "so a battery change doesn't redraw under search");
+    assert!(r.shows_live_battery(), "the status bar over Search");
     r.overlay = Overlay::None;
     draw(&mut r, 77);
     assert_eq!(r.bars.battery.map(|b| b.percent), Some(77));
-    assert!(!r.shows_live_battery(), "nor while reading bare");
+    assert!(!r.shows_live_battery(), "a battery change doesn't redraw the bare page");
     r.cache.insert(test_page(1, 4), (3, 0));
     test_cx(&theme, |cx| r.go(4, cx));
     draw(&mut r, 76);
@@ -84,12 +84,12 @@ fn full_screen_lists_skip_the_page_but_keep_save_errors_and_reset_pill_targets()
         assert_eq!(hints, error_hints);
         assert!(r.bars.ticks.is_none(), "the hidden page bars should not be drawn");
         r.save_error = None;
-        // Search has its back arrow at the top, Contents and Notes the bar's
-        // first button.
+        // The bar's first button goes back to the page.
         let back = match &r.overlay {
             Overlay::Contents(c) => c.shell().button(Place::Page).unwrap().center(),
             Overlay::Highlights(view) => view.shell().button(Place::Page).unwrap().center(),
-            _ => crate::geom::Point::new(theme.margin + theme.target / 2, theme.top_bar / 2),
+            Overlay::Search(view) => view.shell().button(Place::Page).unwrap().center(),
+            _ => unreachable!(),
         };
         tap_at(r, &theme, back);
         assert!(matches!(r.overlay, Overlay::None));

@@ -129,6 +129,10 @@ impl View {
     pub fn set_places(&mut self, places: Vec<Place>, t: &Theme) {
         self.shell.set_places(places, t);
     }
+    /// See `Shell::follow_hand`.
+    pub fn follow_hand(&mut self, hand: crate::ui::widgets::side_panel::Side, places: Vec<Place>, t: &Theme) -> bool {
+        self.shell.follow_hand(hand, places, t)
+    }
     /// What to come back to from Contents. None for a tapped subset.
     pub fn kept(self) -> Option<Kept> {
         let full = self.subset.is_none() && self.over_page.is_none();

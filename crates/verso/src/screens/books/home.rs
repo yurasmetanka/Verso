@@ -573,7 +573,7 @@ fn row_lines(cell: Rect, bar: bool, t: &Theme) -> [Rect; 3] {
     [Rect::new(x, y, w, first), Rect::new(x, y + first, w, second), Rect::new(x, y + first + second + gap, w, bar_h)]
 }
 
-pub(super) fn draw_divider(cx: &mut DrawCx, cell: Rect) {
+pub(in crate::screens) fn draw_divider(cx: &mut DrawCx, cell: Rect) {
     cx.fill(Rect { h: cx.theme.sizes.divider, ..cell }, LINE);
 }
 
@@ -648,7 +648,7 @@ pub(super) fn draw_name(cx: &mut DrawCx, (head, tail): &(String, String), style:
 
 /// `text` wrapped into the whole lines `rect` has room for, `style.line`
 /// apart; the last ends in "…" when there is more.
-pub(super) fn draw_lines(cx: &mut DrawCx, text: &str, style: LineStyle, gray: u8, rect: Rect) {
+pub(in crate::screens) fn draw_lines(cx: &mut DrawCx, text: &str, style: LineStyle, gray: u8, rect: Rect) {
     let fit = (rect.h / style.line.max(1)) as usize;
     let starts = cx.text.line_starts(text, style.style, rect.w);
     for (i, &start) in starts.iter().enumerate().take(fit) {

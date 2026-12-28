@@ -2,6 +2,7 @@
 //! takes while the keyboard is open, and the searches kept.
 
 use super::*;
+use crate::store::SearchedIn;
 
 #[test]
 fn search_preserves_scope_query_result_page_and_underlying_navigation() -> anyhow::Result<()> {
@@ -440,9 +441,9 @@ fn searches_are_kept_for_the_search_key_or_an_opened_book_and_run_again_from_the
         books.edit_search(&TextInput::Insert("Title 1".into()), cx);
         books.apply_search(cx);
         books.edit_search(&TextInput::Dismiss, cx);
-        assert!(store.typed().searches().is_empty(), "only typed");
+        assert!(store.typed().searches(SearchedIn::Library).is_empty(), "only typed");
         books.search_for("Title 2", cx);
-        assert_eq!(store.typed().searches(), ["Title 2"], "the Search key");
+        assert_eq!(store.typed().searches(SearchedIn::Library), ["Title 2"], "the Search key");
         books.show_keyboard(true, &t);
         books.edit_search(&TextInput::Clear, cx);
         books.edit_search(&TextInput::Insert("title 3".into()), cx);
@@ -450,7 +451,7 @@ fn searches_are_kept_for_the_search_key_or_an_opened_book_and_run_again_from_the
         let book = books.grid.cells()[0].1.center();
         tap(&mut books, book, cx);
         assert!(books.reader.is_some(), "a book opens beside the keyboard");
-        assert_eq!(store.typed().searches(), ["title 3", "Title 2"], "a book from it");
+        assert_eq!(store.typed().searches(SearchedIn::Library), ["title 3", "Title 2"], "a book from it");
         books.returned(cx);
         assert_eq!((books.books.len(), books.typing()), (1, false), "coming back keeps the search");
 
@@ -460,7 +461,11 @@ fn searches_are_kept_for_the_search_key_or_an_opened_book_and_run_again_from_the
         tap(&mut books, second, cx);
         assert_eq!(books.search.as_ref().unwrap().field.value(), "Title 2");
         assert!(!books.typing() && books.books.len() == 3, "Title 2, 20 and 21");
-        assert_eq!(store.typed().searches(), ["Title 2", "title 3"], "the last one searched for is first");
+        assert_eq!(
+            store.typed().searches(SearchedIn::Library),
+            ["Title 2", "title 3"],
+            "the last one searched for is first"
+        );
 
         // Held: one goes, or all.
         books.edit_search(&TextInput::Clear, cx);
@@ -474,10 +479,10 @@ fn searches_are_kept_for_the_search_key_or_an_opened_book_and_run_again_from_the
         assert_eq!(books.menu_labels(), ["Remove", "Remove all"]);
         assert_eq!(books.search.as_ref().unwrap().rows().pressed(), None, "not left pressed under the panel");
         books.tap_menu("Remove", cx);
-        assert_eq!(store.typed().searches(), ["title 3"]);
+        assert_eq!(store.typed().searches(SearchedIn::Library), ["title 3"]);
         hold(&mut books, cx);
         books.tap_menu("Remove all", cx);
-        assert!(store.typed().searches().is_empty());
+        assert!(store.typed().searches(SearchedIn::Library).is_empty());
         assert!(books.search.as_ref().unwrap().rows().cells().is_empty());
     });
     drop(books);

@@ -185,6 +185,9 @@ impl Reader {
                     view.refresh(&self.annotations, numbering);
                     self.close_astray_panel();
                     cx.redraw();
+                } else if let Overlay::Search(view) = &mut self.overlay {
+                    view.set_places(places, cx.theme);
+                    cx.redraw();
                 } else if self.overlay.book_bars().is_some() {
                     cx.redraw();
                 }
@@ -206,8 +209,10 @@ impl Reader {
                     self.reopen_contents(cx.theme, cx.now);
                 }
                 let places = self.bar_places();
-                if let Overlay::Highlights(view) = &mut self.overlay {
-                    view.set_places(places, cx.theme);
+                match &mut self.overlay {
+                    Overlay::Highlights(view) => view.set_places(places, cx.theme),
+                    Overlay::Search(view) => view.set_places(places, cx.theme),
+                    _ => {}
                 }
                 cx.redraw();
             }

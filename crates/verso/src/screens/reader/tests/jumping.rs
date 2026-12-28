@@ -103,7 +103,7 @@ fn jumps_offer_one_tap_back_until_closed_or_the_next_page_turn() {
     // Search hits keep their own Return on the search bar.
     test_cx(&theme, |cx| r.jump_away(None, Position("page-9".into()), cx));
     arrive(&mut r, 9);
-    r.search_bar = Some(SearchBar::new(&theme, r.screen, L10n::default()));
+    r.search_bar = Some(SearchBar::new(&theme, r.screen, Side::Right, L10n::default()));
     assert!(draw(&mut r).is_empty());
 }
 

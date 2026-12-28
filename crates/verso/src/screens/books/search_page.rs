@@ -7,24 +7,13 @@
 //! back keeps them; every other way out drops the session (`leave_search`).
 //! While the keyboard is open the bottom bar isn't there, the page above works
 //! as usual, and a tap on nothing in it puts the keyboard away.
-use super::home::{draw_divider, draw_lines};
 use super::panels::{HeldText, Section};
 use super::*;
-use crate::ui::theme::{INK_FILL, INK_SOFT, PAPER};
-use crate::ui::widgets::search_field::quiet_words;
+use crate::screens::searched::{SearchedBefore, draw_nothing};
+use crate::store::SearchedIn;
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::Tile;
 use crate::ui::widgets::{KeyboardState, SearchField, SearchFieldEvent};
-
-/// An earlier search's row.
-const BEFORE_ROW_MM: f32 = 9.5;
-/// Above the heading of the earlier searches, and above their rows.
-const BEFORE_TOP_MM: f32 = 0.5;
-const BEFORE_GAP_MM: f32 = 1.0;
-/// Above "Nothing found".
-const NOTHING_TOP_MM: f32 = 2.7;
-/// Around a pressed row's words.
-const PRESS_PAD_MM: f32 = 1.2;
 
 pub(super) struct SearchSession {
     pub field: SearchField,
@@ -38,9 +27,8 @@ pub(super) struct SearchSession {
     pub page: usize,
     pub cache: SearchCache,
     pub keyboard: Keyboard,
-    /// The earlier searches, newest first, and their rows while they show.
-    before: Vec<String>,
-    rows: Grid,
+    /// The earlier searches, while they show.
+    before: SearchedBefore,
 }
 
 impl SearchSession {
@@ -50,11 +38,11 @@ impl SearchSession {
     }
     /// What a touch can change, for `NormalVisual`.
     pub fn visual_state(&self) -> (KeyboardState, bool, Option<usize>) {
-        (self.keyboard.visual_state(), self.field.is_pressed(), self.rows.pressed())
+        (self.keyboard.visual_state(), self.field.is_pressed(), self.before.pressed())
     }
     #[cfg(test)]
     pub fn rows(&self) -> &Grid {
-        &self.rows
+        self.before.rows()
     }
     /// Nothing is asked for: the page is for the earlier searches.
     fn asks_nothing(&self) -> bool {
@@ -101,8 +89,7 @@ impl Books {
             page: 0,
             cache,
             keyboard: self.search_keyboard(),
-            before: Vec::new(),
-            rows: Grid::new(0, 1, 1),
+            before: SearchedBefore::default(),
         });
         self.pager.page = 0;
         self.refresh(cx.theme);
@@ -150,7 +137,7 @@ impl Books {
         self.place_nav(crate::screens::nav::Place::Search, true, t);
         self.frame.strip = self.nav.strip().unwrap_or_default();
         let mut area = library_area(self.screen, t);
-        let searches = self.store.typed().searches();
+        let searches = self.store.typed().searches(SearchedIn::Library);
         let Some(search) = &mut self.search else { return };
         search.keyboard.set_head(t.sizes.strip_h);
         search.keyboard.place(self.screen, t);
@@ -160,10 +147,8 @@ impl Books {
         } else {
             search.field.place(self.frame.strip);
         }
-        search.before = if search.asks_nothing() { searches } else { Vec::new() };
-        let heading = t.mm(BEFORE_TOP_MM) + t.text.detail.line + t.mm(BEFORE_GAP_MM);
-        let rows_area = Rect { y: area.y + heading, h: area.h - heading, ..area };
-        search.rows = rows::list_grid(self.screen, rows_area, search.before.len(), t.mm(BEFORE_ROW_MM), t);
+        let before = if search.asks_nothing() { searches } else { Vec::new() };
+        search.before.place(before, self.screen, area, t);
         self.grid = rows::list_grid(self.screen, area, self.books.len(), t.sizes.list_row_h, t);
         self.pager.set(self.pager.page, self.grid.paging().pages());
         self.grid.page = self.pager.page;
@@ -226,7 +211,7 @@ impl Books {
     /// book they found was opened.
     pub(super) fn keep_search(&self) {
         if let Some(search) = &self.search {
-            self.store.typed().add_search(search.field.value());
+            self.store.typed().add_search(SearchedIn::Library, search.field.value());
         }
     }
     /// An earlier search was tapped: its books, and no keyboard over them.
@@ -273,19 +258,10 @@ impl Books {
                 None => {}
             }
         }
-        let (i, held) = match search.rows.on_gesture(g) {
-            Some(GridEvent::Tapped(i)) => (i, false),
-            Some(GridEvent::LongPressed(i)) => (i, true),
-            // The earlier searches have no parts.
-            Some(GridEvent::HeadingHeld(_)) | None => return false,
-        };
-        let Some(words) = search.before.get(i).cloned() else { return false };
+        let Some((words, held)) = search.before.on_gesture(g) else { return false };
         if held {
             let tile = |key: &str| super::actions::held(Icon::Trash, &self.l10n.t(key));
             let tiles = vec![tile("library-search-remove"), tile("library-search-remove-all")];
-            // The panel gets the rest of the touch, so the row would stay
-            // pressed under it.
-            search.rows.on_gesture(&Gesture::Cancel(g.pos()));
             self.open_held(MenuTarget::Search(words.clone()), HeldText::Title(words), tiles, g.pos(), cx.theme);
         } else {
             self.search_again(&words, cx);
@@ -296,9 +272,9 @@ impl Books {
     pub(super) fn held_search_chosen(&mut self, words: &str, tile: usize, t: &Theme) {
         let typed = self.store.typed();
         if tile == 0 {
-            typed.remove_search(words)
+            typed.remove_search(SearchedIn::Library, words)
         } else {
-            typed.clear_searches()
+            typed.clear_searches(SearchedIn::Library)
         }
         self.place_search(t);
     }
@@ -349,38 +325,12 @@ impl Books {
         self.frame.head.note = String::new();
         self.frame.head.draw(cx);
         let Some(search) = &self.search else { return };
-        let t = cx.theme;
-        let page = library_area(self.screen, t);
-        if !search.asks_nothing() {
-            if self.books.is_empty() {
-                let title = Rect { y: page.y + t.mm(NOTHING_TOP_MM), h: t.text.row_title.line, ..page };
-                cx.label(&cx.l10n.t("library-search-nothing"), t.text.row_title, INK, title, HAlign::Left);
-                let rest = Rect { y: title.bottom() + t.mm(0.35), h: 3 * t.text.detail.line, ..page };
-                draw_lines(cx, &cx.l10n.t("library-search-nothing-line"), t.text.detail, INK_SOFT, rest);
-            }
-            return;
+        if search.asks_nothing() {
+            search.before.draw(cx);
+        } else if self.books.is_empty() {
+            let (title, line) = (cx.l10n.t("library-search-nothing"), cx.l10n.t("library-search-nothing-line"));
+            draw_nothing(cx, library_area(self.screen, cx.theme), &title, &line);
         }
-        if search.before.is_empty() {
-            return;
-        }
-        let heading = Rect { y: page.y + t.mm(BEFORE_TOP_MM), h: t.text.detail.line, ..page };
-        cx.label(&cx.l10n.t("library-search-before"), t.text.detail, INK_SOFT, heading, HAlign::Left);
-        let words = quiet_words(t);
-        let top = search.rows.rect().y;
-        search.rows.draw(cx, |cx, i, row, pressed| {
-            if row.y > top {
-                draw_divider(cx, row);
-            }
-            let ink = if pressed {
-                let fill = row.inset(-t.mm(PRESS_PAD_MM)).inset_xy(0, 2 * t.mm(PRESS_PAD_MM));
-                cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
-                cx.hint(fill, RefreshMode::Fast);
-                PAPER
-            } else {
-                INK
-            };
-            cx.label(&search.before[i], words, ink, row, HAlign::Left);
-        });
     }
     /// The field and what it stands in, over the page.
     pub(super) fn draw_search_field(&mut self, cx: &mut DrawCx) {

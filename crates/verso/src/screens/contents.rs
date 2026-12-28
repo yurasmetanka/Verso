@@ -240,6 +240,10 @@ impl Contents {
     pub fn side(&self) -> crate::ui::widgets::side_panel::Side {
         self.shell.side()
     }
+    /// See `Shell::follow_hand`.
+    pub fn follow_hand(&mut self, hand: crate::ui::widgets::side_panel::Side, places: Vec<Place>, t: &Theme) -> bool {
+        self.shell.follow_hand(hand, places, t)
+    }
     pub fn close_panel(&mut self) {
         self.panel = None;
     }
@@ -634,7 +638,7 @@ pub fn fit_samples(
         mode: crate::page_layout::PageNumbers::Screen,
         hidden: crate::reader::hidden::Hidden::none(),
     };
-    let places = places(BookKind::Text, true);
+    let places = places(BookKind::Text, true, Side::Right);
     let setup = Setup { places, twelve_hours: false, hand: Side::Right, side: Side::Right, now };
     let book = Book {
         toc: toc.into(),
@@ -687,7 +691,7 @@ mod tests {
     fn open(toc: &[TocEntry], current: usize, hide_notes: Option<bool>) -> Contents {
         let now = Instant::now();
         let setup = Setup {
-            places: places(BookKind::Text, true),
+            places: places(BookKind::Text, true, Side::Right),
             twelve_hours: false,
             hand: Side::Right,
             side: Side::Right,

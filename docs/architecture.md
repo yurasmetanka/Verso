@@ -288,7 +288,7 @@ support are checked once per run).
   home.json, opened.json       Derived Home summary (v8, ≤64 KiB) and folder-preview ranks (≤256 KiB)
   home-synopsis.json           The synopsis excerpt of Home's large book (book id, file stamp, plain text, ≤8 KiB), written by its read thread; a mismatch means read again
   library-navigation.json      Saved Library view (Browse by), folder or group, and pages
-  typed.json                   The keyboard's last language and the last five searches in the library (`store/typed.rs`)
+  typed.json                   The keyboard's last language, and the last five searches in the library and in each book (`store/typed.rs`)
   reading-speed.json           Global seed reading speed (chars/sec)
   books/<id>.json              Authoritative BookState (XPointer or `pdf:<page>[.<part>]`, page, progress, finished, status_at, rereading, did_not_finish, language, reading_speed, reading_info, pdf_view, koreader_seen, amazon_seen, sync_seen, wikipedia_language, stats)
                                hide_notes inherits Settings when unset. hidden_sections stores {position, level}. progress counts main text only. raw_progress records whole-book progress for reopening when it differs.

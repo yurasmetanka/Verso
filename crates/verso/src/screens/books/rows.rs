@@ -116,7 +116,7 @@ pub(super) fn library_grid(screen: Rect, area: Rect, items: Items, view: Library
 }
 
 /// Rows of `row_h`, as many as fit `area`, from its top.
-pub(super) fn list_grid(screen: Rect, area: Rect, count: usize, row_h: i32, t: &Theme) -> Grid {
+pub(in crate::screens) fn list_grid(screen: Rect, area: Rect, count: usize, row_h: i32, t: &Theme) -> Grid {
     // One column of 120+ mm rows would waste a landscape screen.
     let cols = if screen.w > screen.h { 2 } else { 1 };
     let rows = (area.h / row_h).max(1);

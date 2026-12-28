@@ -91,12 +91,14 @@ use cover_draw::{
 pub(in crate::screens) use cover_draw::{cover_outline, draw_title_card};
 use frame::Frame;
 use home::{CrashSheet, HomeView, Way, WayRow};
+pub(in crate::screens) use home::{draw_divider, draw_lines};
 use jump::{JumpEvent, JumpPanel};
 use moving::{Carry, ClashSheet, PasteEnd};
 pub use navigation::relayout_stack;
 pub use opening::KeptReader;
 use panels::{BrowseChoice, BrowsePanel, HeldPanel, HeldTile, PanelEvent};
 use question::Question;
+pub(in crate::screens) use rows::list_grid;
 use rows::{Items, library_area, library_grid};
 use search_page::SearchSession;
 use selection::Selection;
