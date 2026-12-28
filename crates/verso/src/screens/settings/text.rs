@@ -8,7 +8,6 @@ use crate::geom::Rect;
 use crate::gfx::{Family, HAlign, TextRenderer, TextStyle, Weight};
 use crate::i18n::L10n;
 use crate::platform::KeyAction;
-use crate::screens::downloads::DownloadsScreen;
 use crate::screens::text_sheet::{FirstFont, FontEvent, FontList, MoreFonts, TextEvent, TextSheet};
 use crate::screens::{Action, EventCx, RelayoutState, Screen};
 use crate::store::Settings;
@@ -191,12 +190,7 @@ impl Screen for TextScreen {
                     self.save_typography(cx);
                 }
                 Some(FontEvent::More) => {
-                    return Action::Push(Box::new(DownloadsScreen::new(
-                        cx.theme,
-                        self.screen,
-                        self.env.store.clone(),
-                        self.env.waker.clone(),
-                    )));
+                    return Action::OpenSettings(Some(PageId::Downloads.into()));
                 }
                 None => {}
             }

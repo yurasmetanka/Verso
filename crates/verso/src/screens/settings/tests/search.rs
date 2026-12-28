@@ -43,7 +43,7 @@ fn every_page_and_row_is_found_by_its_name() {
         }
     }
     let rows = [
-        Kind::Choice { options: vec![], selected: None, proportional: false },
+        Kind::Choice { options: vec![], selected: None },
         Kind::Switch { on: false },
         Kind::Stepper { value: String::new(), less: false, more: false, types: false },
         Kind::Button { kind: crate::ui::widgets::ButtonKind::Primary },
@@ -85,7 +85,9 @@ fn old_names_and_other_words_find_the_new_places() {
         ("library folders", LibraryFolders),
         ("night", DarkMode),
         ("orientation", Rotation),
-        ("screensaver", SleepScreen),
+        ("screensaver", SleepShow),
+        ("sleep screen", SleepCover),
+        ("sleep screen", SleepPictures),
         ("txt", TextFiles),
         ("landscape", PageLayout),
         ("bars", PageLayout),
@@ -155,8 +157,8 @@ fn english_words_find_entries_in_another_language() {
     assert_ne!(dark.name, "Dark mode");
 }
 
-/// The Pictures page's Picture row stands for the picker, never as a row: found
-/// even while the row is disabled (Shuffle, or Book cover).
+/// The grid of sleep pictures is found as a page, even while its tile is gray
+/// (Book cover).
 #[test]
 fn the_sleep_picture_picker_is_a_page_entry_not_a_row() {
     let dir = tempfile::tempdir().unwrap();
@@ -165,7 +167,6 @@ fn the_sleep_picture_picker_is_a_page_entry_not_a_row() {
         store.update_settings(|s| s.sleep_order = order).unwrap();
         let index = entries(&store);
         assert!(found(&index, "Sleep picture").contains(&(PageId::SleepPicture, None)));
-        assert!(!found(&index, "Picture").contains(&(PageId::SleepOptions, Some("picture"))));
         assert!(found(&index, "photo").contains(&(PageId::SleepPicture, None)), "by its keywords");
     }
 }
@@ -229,7 +230,7 @@ fn an_old_page_opens_at_its_row_and_back_keeps_the_query() {
     assert!(!b.frame.can_auto_turn(), "the keyboard is up");
     let mut redraw = false;
     with_cx(&b.t, SCREEN, &mut redraw, |cx| {
-        assert!(b.frame.on_text_input(&TextInput::Insert("sleep screen".into()), cx));
+        assert!(b.frame.on_text_input(&TextInput::Insert("require code".into()), cx));
     });
     b.draw();
     assert!(b.frame.busy() && b.names().is_empty(), "the results wait for a pause");
@@ -240,15 +241,15 @@ fn an_old_page_opens_at_its_row_and_back_keeps_the_query() {
     });
     b.draw();
     assert!(!b.frame.busy() && b.frame.can_auto_turn());
-    assert_eq!(b.names()[..2], ["Sleep screen", "Sleep screen shows"]);
-    let row = b.frame.list().rect_of(|row| row.name == "Sleep screen shows").unwrap();
+    assert_eq!(b.names()[..1], ["Require code"]);
+    let row = b.frame.list().rect_of(|row| row.name == "Require code").unwrap();
     let mut pages = match b.tap(row).0 {
         Action::PushAll(pages) => pages,
         Action::Push(page) => vec![page],
         _ => panic!("a result opens its page"),
     };
     let page = pages.last_mut().unwrap().as_mut();
-    assert_eq!(page.name(), "Sleep screen");
+    assert_eq!(page.name(), "Wi-Fi transfer settings");
     let t = &b.t;
     // Below the top bar's line.
     let margin = Rect::new(t.margin - t.mm(2.5), t.top_bar + t.mm(1.0), 1, SCREEN.h - t.top_bar - t.mm(1.0));
@@ -264,8 +265,8 @@ fn an_old_page_opens_at_its_row_and_back_keeps_the_query() {
     store.update_settings(|s| s.keyboard_layouts = vec![KeyboardLayout::En, KeyboardLayout::Ru]).unwrap();
     with_cx(&b.t, SCREEN, &mut redraw, |cx| b.frame.on_return(cx));
     b.draw();
-    assert_eq!(b.names()[..2], ["Sleep screen", "Sleep screen shows"]);
-    let query = "sleep screen".to_owned();
+    assert_eq!(b.names()[..1], ["Require code"]);
+    let query = "require code".to_owned();
     assert_eq!(b.state(), [SettingsScreen::Search { query, tab: PageId::Screen, panel: None }]);
 }
 

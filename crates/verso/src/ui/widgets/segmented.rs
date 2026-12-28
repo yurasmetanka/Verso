@@ -37,8 +37,6 @@ pub struct Segmented {
     pub dot: Option<usize>,
     /// Segments drawn gray that ignore taps.
     pub disabled: Vec<usize>,
-    /// Segments share the pill proportionally to label length rather than equally.
-    proportional: bool,
     rect: Rect,
     /// The segment the current touch started on.
     down_on: Option<usize>,
@@ -46,29 +44,11 @@ pub struct Segmented {
 
 impl Segmented {
     pub fn new(items: Vec<Segment>, selected: usize) -> Self {
-        Self {
-            items,
-            selected,
-            dot: None,
-            disabled: Vec::new(),
-            proportional: false,
-            rect: Rect::default(),
-            down_on: None,
-        }
+        Self { items, selected, dot: None, disabled: Vec::new(), rect: Rect::default(), down_on: None }
     }
 
     pub fn texts(labels: &[&str], selected: usize) -> Self {
         Self::new(labels.iter().map(|s| Segment::Text((*s).to_owned())).collect(), selected)
-    }
-
-    /// Gives longer labels wider segments instead of equal columns.
-    pub fn proportional(mut self) -> Self {
-        self.proportional = true;
-        self
-    }
-
-    pub fn is_proportional(&self) -> bool {
-        self.proportional
     }
 
     pub fn place(&mut self, rect: Rect) {
@@ -82,21 +62,7 @@ impl Segmented {
     /// Each segment's rect, in order.
     pub fn segments(&self) -> impl Iterator<Item = Rect> + Clone + '_ {
         let n = self.items.len();
-        let weight = |item: &Segment| match item {
-            Segment::Text(s) if self.proportional => s.chars().count() as i32 + 4,
-            _ => 6,
-        };
-        let total: i32 = if self.proportional { self.items.iter().map(weight).sum() } else { 0 };
-        let mut acc = 0;
-        self.items.iter().enumerate().map(move |(i, item)| {
-            if !self.proportional {
-                return self.rect.column(n, 0, i);
-            }
-            let x0 = self.rect.x + self.rect.w * acc / total;
-            acc += weight(item);
-            let x1 = self.rect.x + self.rect.w * acc / total;
-            Rect::new(x0, self.rect.y, x1 - x0, self.rect.h)
-        })
+        (0..n).map(move |i| self.rect.column(n, 0, i))
     }
 
     fn segment_at(&self, p: crate::geom::Point) -> Option<usize> {
@@ -346,29 +312,6 @@ mod tests {
         assert_eq!(at(segs[1].x, rect.center().y), PAPER);
         assert_eq!(at(segs[2].x, rect.center().y), LINE);
         assert_eq!(at(segs[2].x, rect.y + rect.h / 4 - 2), PAPER);
-    }
-
-    #[test]
-    fn proportional_segments_fit_auto_rotate_on_oasis1() {
-        let t = Theme::for_dpi(300);
-        let mut text = crate::gfx::TextRenderer::new();
-        let labels = crate::store::AutoRotate::ALL
-            .map(|m| crate::screens::format::auto_rotate_label(m, crate::i18n::L10n::default()));
-        for (x, w) in [(59, 606), (300, 647)] {
-            let mut s = Segmented::texts(&labels.each_ref().map(|l| l.as_ref()), 0).proportional();
-            let rect = Rect::new(x, 100, w, t.target);
-            s.place(rect);
-            let segs: Vec<_> = s.segments().collect();
-            assert_eq!(segs.len(), labels.len());
-            assert_eq!(segs[0].x, rect.x);
-            assert_eq!(segs.last().unwrap().right(), rect.right());
-            for pair in segs.windows(2) {
-                assert_eq!(pair[0].right(), pair[1].x);
-            }
-            for (label, seg) in labels.iter().zip(&segs) {
-                assert!(Segmented::label_fits(&t, &mut text, label, *seg), "{label:?} in {}x{}", seg.w, seg.h);
-            }
-        }
     }
 
     #[test]

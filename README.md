@@ -87,7 +87,7 @@ supported-devices list is at [verso-reader.app/install#devices](https://verso-re
 **Reported working** models passed beta testers' everyday checks but aren't
 fully verified yet. On any model not marked Tested, Verso shows a one-time
 notice at launch. If you try it on another Kindle, **Settings → General → Help →
-Create problem report** (or **KUAL → Verso → Create problem report**) writes a
+Report a problem** (or **KUAL → Verso → Create problem report**) writes a
 redacted hardware and log report to `verso/reports/` that helps mark your
 model tested.
 
@@ -115,8 +115,8 @@ model tested.
   **KUAL → Verso → Start Verso** (included in the same zip).
 
 Once installed, Verso checks for signed updates over HTTPS (every 6 hours when Wi-Fi is
-connected, or manually from **Settings → General → Updates → Check for
-updates**). Updates verify minisign signatures and SHA-256 hashes, switch files
+connected, or manually from **Settings → General → Updates → Check
+now**). Updates verify minisign signatures and SHA-256 hashes, switch files
 atomically through the launcher and roll back automatically if a new version
 fails to start. You can also revert manually from **Settings → General →
 Updates → Go back**. Optional font packs and Russian word forms install from

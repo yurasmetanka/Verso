@@ -1,7 +1,8 @@
 //! Settings: five pages under tabs in the bottom bar (`frame`), each a list of
 //! rows (`rows`). A row switches something, opens a panel with its choices
-//! (`panel`), or opens a page of its own: Advanced, and those still in the old
-//! look (`screen`), which are screens on the app stack. All of them are data
+//! (`panel`), or opens a page one step deeper: in the same frame, or in the old
+//! look (`screen`) those that still have it, which are screens on the app
+//! stack. All of them are data
 //! (`model`): sections of rows built from the stored settings, so a panel is
 //! the same rows in another shape. 🔍 opens `search` in the same frame; it
 //! indexes the pages by building them, so every row is found with no list of
@@ -19,6 +20,7 @@ mod calibre;
 mod catalogs;
 mod dark_mode;
 mod display;
+mod downloads;
 mod drawer;
 mod frame;
 mod general;
@@ -45,6 +47,7 @@ mod text;
 mod text_files;
 mod transfer;
 mod translate;
+mod typing;
 mod ui_font;
 mod updates;
 mod wifi;
@@ -63,8 +66,8 @@ pub(super) use layout::{draw_zones, switch_row};
 use model::{Page, Row, RowId, Section};
 use screen::SettingsPage;
 
-/// Every settings page and panel: the five tabs, Advanced, the panels, then
-/// the pages in the old look.
+/// Every settings page and panel: the five tabs, the pages behind their rows,
+/// the panels, then the pages in the old look.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PageId {
     Reading,
@@ -73,6 +76,12 @@ pub enum PageId {
     Sync,
     General,
     Advanced,
+    SleepPicture,
+    ServerSettings,
+    Updates,
+    Downloads,
+    Help,
+    About,
     Pages,
     Highlights,
     TapZones,
@@ -89,6 +98,13 @@ pub enum PageId {
     InterfaceFont,
     Shaping,
     Prelayout,
+    SleepShow,
+    SleepCover,
+    SleepPictures,
+    SyncServer,
+    SyncWhen,
+    SyncSend,
+    SyncMatch,
     Text,
     PageLayout,
     Lookup,
@@ -99,16 +115,7 @@ pub enum PageId {
     CalibreFolder,
     Catalogs,
     CatalogFolder,
-    SleepScreen,
-    SleepOptions,
-    SleepPicture,
-    ServerSettings,
-    SyncServer,
-    ProgressSyncOptions,
     TopDrawer,
-    Updates,
-    Help,
-    About,
 }
 
 /// How a page shows.
@@ -132,13 +139,19 @@ impl PageId {
     /// catalogue's id, which `PageId` cannot carry (`SettingsScreen::Catalog` /
     /// `CatalogPreset`), so generic walks (search, the turn sweep) never
     /// meet them; the Catalogs list stays searchable instead.
-    pub const ALL: [PageId; 42] = [
+    pub const ALL: [PageId; 46] = [
         Self::Reading,
         Self::Library,
         Self::Screen,
         Self::Sync,
         Self::General,
         Self::Advanced,
+        Self::SleepPicture,
+        Self::ServerSettings,
+        Self::Updates,
+        Self::Downloads,
+        Self::Help,
+        Self::About,
         Self::Pages,
         Self::Highlights,
         Self::TapZones,
@@ -155,6 +168,13 @@ impl PageId {
         Self::InterfaceFont,
         Self::Shaping,
         Self::Prelayout,
+        Self::SleepShow,
+        Self::SleepCover,
+        Self::SleepPictures,
+        Self::SyncServer,
+        Self::SyncWhen,
+        Self::SyncSend,
+        Self::SyncMatch,
         Self::Text,
         Self::PageLayout,
         Self::Lookup,
@@ -165,22 +185,19 @@ impl PageId {
         Self::CalibreFolder,
         Self::Catalogs,
         Self::CatalogFolder,
-        Self::SleepScreen,
-        Self::SleepOptions,
-        Self::SleepPicture,
-        Self::ServerSettings,
-        Self::SyncServer,
-        Self::ProgressSyncOptions,
         Self::TopDrawer,
-        Self::Updates,
-        Self::Help,
-        Self::About,
     ];
 
     fn shape(self) -> Shape {
         match self {
             Self::Reading | Self::Library | Self::Screen | Self::Sync | Self::General => Shape::Tab,
-            Self::Advanced => Shape::Deeper,
+            Self::Advanced
+            | Self::SleepPicture
+            | Self::ServerSettings
+            | Self::Updates
+            | Self::Downloads
+            | Self::Help
+            | Self::About => Shape::Deeper,
             Self::Pages
             | Self::Highlights
             | Self::TapZones
@@ -196,7 +213,14 @@ impl PageId {
             | Self::KeyboardLayouts
             | Self::InterfaceFont
             | Self::Shaping
-            | Self::Prelayout => Shape::Panel,
+            | Self::Prelayout
+            | Self::SleepShow
+            | Self::SleepCover
+            | Self::SleepPictures
+            | Self::SyncServer
+            | Self::SyncWhen
+            | Self::SyncSend
+            | Self::SyncMatch => Shape::Panel,
             _ => Shape::Page,
         }
     }
@@ -251,14 +275,18 @@ impl PageId {
             Self::CalibreFolder => "Send books to",
             Self::Catalogs => "Catalogs",
             Self::CatalogFolder => "Save books to",
-            Self::SleepScreen => "Sleep screen",
-            Self::SleepOptions => "Pictures",
+            Self::SleepShow => "Sleep screen shows",
+            Self::SleepCover => "Sleep cover",
+            Self::SleepPictures => "Sleep pictures",
             Self::SleepPicture => "Sleep picture",
-            Self::ServerSettings => "Server settings",
+            Self::ServerSettings => "Sync server",
             Self::SyncServer => "Server",
-            Self::ProgressSyncOptions => "Sync options",
+            Self::SyncWhen => "When to sync",
+            Self::SyncSend => "What to send",
+            Self::SyncMatch => "Find books by",
             Self::TopDrawer => "Top Drawer",
-            Self::Updates => "Updates & downloads",
+            Self::Updates => "Updates",
+            Self::Downloads => "Downloads",
             Self::Help => "Help",
         }
     }
@@ -302,14 +330,18 @@ impl PageId {
             Self::CalibreFolder => "settings-page-calibre-folder",
             Self::Catalogs => "settings-page-catalogs",
             Self::CatalogFolder => "settings-page-catalog-folder",
-            Self::SleepScreen => "settings-page-sleep-screen",
-            Self::SleepOptions => "settings-page-sleep-options",
+            Self::SleepShow => "sleep-show",
+            Self::SleepCover => "sleep-cover",
+            Self::SleepPictures => "sleep-show-pictures",
             Self::SleepPicture => "settings-page-sleep-picture",
-            Self::ServerSettings => "settings-page-server-settings",
+            Self::ServerSettings => "sync-server-title",
             Self::SyncServer => "settings-page-sync-server",
-            Self::ProgressSyncOptions => "settings-page-sync-options",
+            Self::SyncWhen => "sync-when",
+            Self::SyncSend => "sync-what-to-send",
+            Self::SyncMatch => "sync-find-books-by",
             Self::TopDrawer => "settings-page-top-drawer",
-            Self::Updates => "settings-page-updates",
+            Self::Updates => "settings-short-updates",
+            Self::Downloads => "downloads-title",
             Self::Help => "settings-page-help",
         };
         l10n.t(key)
@@ -340,6 +372,20 @@ impl PageId {
         }
     }
 
+    /// Its name among search results, where the one on its row says too little
+    /// without the page around it.
+    fn found_name(self, l10n: L10n) -> Cow<'static, str> {
+        match self {
+            Self::SleepShow => l10n.t("sleep-show-search"),
+            Self::SleepCover => l10n.t("sleep-cover-search"),
+            Self::SleepPictures => l10n.t("sleep-pictures-search"),
+            Self::SyncWhen => l10n.t("sync-when-search"),
+            Self::SyncSend => l10n.t("sync-what-to-send-search"),
+            Self::SyncMatch => l10n.t("sync-find-books-by-search"),
+            other => other.row_name(l10n),
+        }
+    }
+
     /// The tab's picture in the bottom bar.
     fn tab_icon(self) -> Icon {
         match self {
@@ -356,9 +402,6 @@ impl PageId {
     fn short_title(self, l10n: L10n) -> Cow<'static, str> {
         match self {
             Self::Lookup => l10n.t("settings-short-lookup"),
-            Self::Updates => l10n.t("settings-short-updates"),
-            Self::About => l10n.t("settings-short-about"),
-            Self::ProgressSyncOptions => l10n.t("settings-short-sync-options"),
             other => other.title(l10n),
         }
     }
@@ -380,11 +423,15 @@ impl PageId {
             | Self::Catalogs => Some(Self::Library),
             Self::CalibreFolder => Some(Self::Calibre),
             Self::CatalogFolder => Some(Self::Catalogs),
-            Self::DarkMode | Self::Refresh | Self::Rotation | Self::SleepScreen => Some(Self::Screen),
-            Self::SleepOptions => Some(Self::SleepScreen),
-            Self::SleepPicture => Some(Self::SleepOptions),
+            Self::DarkMode
+            | Self::Refresh
+            | Self::Rotation
+            | Self::SleepShow
+            | Self::SleepCover
+            | Self::SleepPictures
+            | Self::SleepPicture => Some(Self::Screen),
             Self::ServerSettings => Some(Self::Sync),
-            Self::SyncServer | Self::ProgressSyncOptions => Some(Self::ServerSettings),
+            Self::SyncServer | Self::SyncWhen | Self::SyncSend | Self::SyncMatch => Some(Self::ServerSettings),
             Self::Hand
             | Self::TopDrawer
             | Self::Wifi
@@ -395,6 +442,7 @@ impl PageId {
             | Self::Updates
             | Self::Help => Some(Self::General),
             Self::Shaping | Self::Prelayout => Some(Self::Advanced),
+            Self::Downloads => Some(Self::Updates),
             Self::About => Some(Self::Help),
         }
     }
@@ -439,14 +487,18 @@ impl PageId {
             Self::CalibreFolder => "settings-kw-calibre-folder",
             Self::Catalogs => "settings-kw-catalogs",
             Self::CatalogFolder => "settings-kw-catalog-folder",
-            Self::SleepScreen => "settings-kw-sleep-screen",
-            Self::SleepOptions => "settings-kw-sleep-options",
+            Self::SleepShow => "sleep-kw-show",
+            Self::SleepCover => "sleep-kw-cover",
+            Self::SleepPictures => "sleep-kw-pictures",
             Self::SleepPicture => "settings-kw-sleep-picture",
             Self::ServerSettings => "settings-kw-server-settings",
             Self::SyncServer => "settings-kw-sync-server",
-            Self::ProgressSyncOptions => "settings-kw-sync-options",
+            Self::SyncWhen => "sync-kw-when",
+            Self::SyncSend => "sync-kw-what",
+            Self::SyncMatch => "sync-kw-match",
             Self::TopDrawer => "settings-kw-top-drawer",
             Self::Updates => "settings-kw-updates",
+            Self::Downloads => "settings-kw-downloads",
             Self::Help => "settings-kw-help",
             Self::About => "settings-kw-about",
         };
@@ -488,14 +540,18 @@ impl PageId {
             Self::CalibreFolder => "calibre-folder",
             Self::Catalogs => "catalogs",
             Self::CatalogFolder => "catalog-folder",
-            Self::SleepScreen => "sleep-screen",
-            Self::SleepOptions => "sleep-options",
+            Self::SleepShow => "sleep-show",
+            Self::SleepCover => "sleep-cover",
+            Self::SleepPictures => "sleep-pictures",
             Self::SleepPicture => "sleep-picture",
             Self::ServerSettings => "server-settings",
             Self::SyncServer => "sync-server",
-            Self::ProgressSyncOptions => "sync-options",
+            Self::SyncWhen => "sync-when",
+            Self::SyncSend => "sync-send",
+            Self::SyncMatch => "sync-match",
             Self::TopDrawer => "top-drawer",
             Self::Updates => "updates",
+            Self::Downloads => "downloads",
             Self::Help => "help",
             Self::About => "about",
         }
@@ -515,7 +571,9 @@ impl PageId {
             | Self::General
             | Self::Advanced
             | Self::Highlights
-            | Self::Help => String::new(),
+            | Self::SleepPicture
+            | Self::Help
+            | Self::About => String::new(),
             Self::Pages => reading::pages_summary(&s, l10n),
             Self::TapZones => l10n.t(if s.tap_turns { "switch-on" } else { "switch-off" }).into_owned(),
             Self::Covers => library::covers_summary(&s, l10n),
@@ -541,15 +599,16 @@ impl PageId {
             Self::CalibreFolder => catalogs::calibre_folder_summary(store),
             Self::Catalogs => catalogs::catalogs_summary(store),
             Self::CatalogFolder => catalogs::catalog_folder_summary(store),
-            Self::SleepScreen => sleep::sleep_summary(&s, l10n),
-            Self::SleepOptions => sleep::options_summary(&s, l10n),
-            Self::SleepPicture => sleep::sleep_picture_value(&s, l10n).into_owned(),
-            Self::ServerSettings => sync::server_value(&s, l10n),
-            Self::SyncServer => progress_sync::server_summary(&s, l10n),
-            Self::ProgressSyncOptions => progress_sync::options_summary(&s, l10n),
+            Self::SleepShow => sleep::show_summary(&s, l10n),
+            Self::SleepCover => sleep::cover_summary(&s, l10n),
+            Self::SleepPictures => sleep::pictures_summary(&s, l10n),
+            Self::ServerSettings | Self::SyncServer => progress_sync::server_value(&s, l10n),
+            Self::SyncWhen => progress_sync::when_summary(&s, l10n),
+            Self::SyncSend => progress_sync::send_summary(&s, l10n),
+            Self::SyncMatch => progress_sync::match_summary(&s, l10n),
             Self::TopDrawer => drawer::summary(store),
             Self::Updates => updates::summary(store),
-            Self::About => l10n.t("settings-summary-about").into_owned(),
+            Self::Downloads => downloads::summary(store),
         }
     }
 
@@ -571,6 +630,9 @@ impl PageId {
     /// The page with a bar beside row `mark` until the next touch, for a
     /// search result. In the frame nothing is marked.
     fn open_marked(self, t: &Theme, screen: Rect, env: &Env, mark: Option<RowId>) -> Box<dyn Screen> {
+        if let Some(frame) = frame::SettingsFrame::new(t, screen, env.clone(), &SettingsScreen::Page(self)) {
+            return Box::new(frame);
+        }
         // A macro, not a closure: each page is its own type.
         macro_rules! page {
             ($page:expr) => {{
@@ -592,17 +654,8 @@ impl PageId {
                 Box::new(catalogs::CatalogFolderScreen::new(self, t, screen, store, env.library.clone()))
             }
             Self::Catalogs => page!(catalogs::CatalogsPage::new(env.clone())),
-            Self::SleepScreen => page!(sleep::SleepPage::new(env.clone())),
-            Self::SleepOptions => page!(sleep::SleepOptionsPage::new(env.clone())),
-            Self::SleepPicture => Box::new(sleep::SleepPictureScreen::new(t, screen, env.clone())),
-            Self::ServerSettings => page!(progress_sync::ServerSettingsPage::new(env.clone())),
-            Self::SyncServer => page!(progress_sync::SyncServerPage::new(screen, env.clone())),
-            Self::ProgressSyncOptions => page!(progress_sync::SyncOptionsPage::new(store)),
             Self::TopDrawer => Box::new(drawer::DrawerScreen::new(t, screen, store)),
-            Self::Updates => page!(updates::UpdatesPage::new(env.clone()).opened()),
-            Self::Help => page!(help::HelpPage::new(env.clone())),
-            Self::About => page!(about::AboutPage::new(env.clone()).opened()),
-            _ => Box::new(frame::SettingsFrame::new(t, screen, env.clone(), self)),
+            _ => unreachable!("{self:?} is a page of the frame"),
         }
     }
 
@@ -634,6 +687,21 @@ impl PageId {
             Self::InterfaceFont => Box::new(ui_font::InterfaceFontPage::new(env.clone())),
             Self::Shaping => Box::new(advanced::ShapingPage::new(store)),
             Self::Prelayout => Box::new(advanced::PrelayoutPage::new(store)),
+            Self::SleepShow => Box::new(sleep::SleepShowPage::new(store)),
+            Self::SleepCover => Box::new(sleep::SleepCoverPage::new(store)),
+            Self::SleepPictures => Box::new(sleep::SleepPicturesPage::new(env.clone())),
+            Self::SleepPicture => Box::new(sleep::SleepPicturePage::new(env.clone())),
+            Self::ServerSettings => Box::new(progress_sync::ServerSettingsPage::new(screen, env.clone())),
+            Self::SyncServer => Box::new(progress_sync::ServerPage::new(store)),
+            Self::SyncWhen => Box::new(progress_sync::WhenPage::new(store)),
+            Self::SyncSend => Box::new(progress_sync::SendPage::new(store)),
+            Self::SyncMatch => Box::new(progress_sync::MatchPage::new(store)),
+            Self::Updates if opened => Box::new(updates::UpdatesPage::new(env.clone()).opened()),
+            Self::Updates => Box::new(updates::UpdatesPage::new(env.clone())),
+            Self::Downloads => Box::new(downloads::DownloadsPage::new(env.clone(), opened)),
+            Self::Help => Box::new(help::HelpPage::new(env.clone())),
+            Self::About if opened => Box::new(about::AboutPage::new(env.clone()).opened()),
+            Self::About => Box::new(about::AboutPage::new(env.clone())),
             _ => return None,
         })
     }
@@ -652,14 +720,6 @@ impl PageId {
             Self::Transfer => transfer::TransferPage::new(env.clone()).sections(),
             Self::Calibre => calibre::CalibrePage::new(screen, env.clone()).sections(),
             Self::Catalogs => catalogs::CatalogsPage::new(env.clone()).sections(),
-            Self::SleepScreen => sleep::SleepPage::new(env.clone()).sections(),
-            Self::SleepOptions => sleep::SleepOptionsPage::new(env.clone()).sections(),
-            Self::ServerSettings => progress_sync::ServerSettingsPage::new(env.clone()).sections(),
-            Self::SyncServer => progress_sync::SyncServerPage::new(screen, env.clone()).sections(),
-            Self::ProgressSyncOptions => progress_sync::SyncOptionsPage::new(store).sections(),
-            Self::Updates => updates::UpdatesPage::new(env.clone()).sections(),
-            Self::Help => help::HelpPage::new(env.clone()).sections(),
-            Self::About => about::AboutPage::new(env.clone()).sections(),
             _ => Vec::new(),
         }
     }
@@ -701,9 +761,49 @@ pub enum SettingsScreen {
     Search { query: String, tab: PageId, panel: Option<PageId> },
 }
 
+impl From<PageId> for SettingsScreen {
+    fn from(id: PageId) -> Self {
+        Self::Page(id)
+    }
+}
+
+impl SettingsScreen {
+    /// It as a page of the frame, on its own or in a panel; None for a screen
+    /// of its own.
+    fn frame_page(&self, t: &Theme, screen: Rect, env: &Env, opened: bool) -> Option<Box<dyn Page>> {
+        match self {
+            Self::Page(id) => id.frame_page(t, screen, env, opened),
+            _ => None,
+        }
+    }
+
+    /// Its kind, for the log: never a name.
+    pub fn log_name(&self) -> String {
+        match self {
+            Self::Page(id) => format!("{id:?}"),
+            Self::Catalog(_) => "Catalog".into(),
+            Self::CatalogPreset(_) => "CatalogPreset".into(),
+            Self::Search { .. } => "Search".into(),
+        }
+    }
+
+    /// Whether it is a panel over another page.
+    fn is_panel(&self) -> bool {
+        matches!(self, Self::Page(id) if id.shape() == Shape::Panel)
+    }
+}
+
 /// Settings on the tab used last since Verso started.
 pub fn open_last(t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
     PageId::TABS[env.store.settings_tab().min(PageId::TABS.len() - 1)].open(t, screen, env)
+}
+
+/// `at`, for a screen outside Settings: Back returns there.
+pub fn open_alone(at: &SettingsScreen, t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
+    match frame::SettingsFrame::new(t, screen, env.clone(), at) {
+        Some(frame) => Box::new(frame.alone()),
+        None => rebuild(std::slice::from_ref(at), t, screen, env).remove(0),
+    }
 }
 
 /// The settings screens as they were before the screen turned.
@@ -851,6 +951,21 @@ impl<T> PendingSave<T> {
     }
 }
 
+/// How long ago `at` was (Unix seconds, as is `now`): "just now", "5 minutes
+/// ago", "2 hours ago", then by the day.
+fn ago(at: u64, now: u64, l10n: L10n) -> String {
+    use crate::clock::LocalDateTime;
+    match now.saturating_sub(at) {
+        0..60 => l10n.t("sync-ago-just-now").into_owned(),
+        s @ 60..3600 => l10n.count("sync-ago-minutes", (s / 60) as usize),
+        s @ 3600..86_400 => l10n.count("sync-ago-hours", (s / 3600) as usize),
+        _ => LocalDateTime::at(at).zip(LocalDateTime::at(now)).map_or_else(
+            || l10n.t("sync-ago-earlier").into_owned(),
+            |(at, now)| crate::screens::format::ago(at, now, l10n),
+        ),
+    }
+}
+
 /// When a label saying how long ago `at` was (Unix seconds, as is `now`)
 /// can next change: at the next whole minute since `at`. A page showing
 /// one ticks then, as its rows are built again only after a call into it.
@@ -861,12 +976,6 @@ fn relabel_due(at: u64, now: u64) -> std::time::Instant {
 /// `parts` that are there, as the value of a row: "Recent books, stats".
 fn listed(parts: impl IntoIterator<Item = Option<String>>) -> String {
     capitalised(&parts.into_iter().flatten().collect::<Vec<_>>().join(", "))
-}
-
-/// `parts` that are there, as one line: "Standard tap zones · bookmark
-/// corner", starting with a capital.
-fn join(parts: &[Option<String>]) -> String {
-    capitalised(&parts.iter().flatten().map(String::as_str).collect::<Vec<_>>().join(" · "))
 }
 
 fn capitalised(line: &str) -> String {
@@ -889,6 +998,7 @@ pub(super) fn fit_samples(
     samples.extend(translate::fit_samples(t, screen, text, l10n));
     samples.extend(text_files::fit_samples(t, screen, text, l10n));
     samples.extend(progress_sync::fit_samples(t, screen, text, l10n));
+    samples.extend(crate::screens::downloads::fit_samples(t, screen, text, l10n));
     samples
 }
 
@@ -898,7 +1008,7 @@ mod tests;
 /// Where the Dark mode panel shows its switch, for tests outside Settings.
 #[cfg(test)]
 pub(crate) fn dark_mode_switch(t: &Theme, screen: Rect, store: &Store) -> Rect {
-    let mut settings = frame::SettingsFrame::new(t, screen, screen::tests::env(store), PageId::DarkMode);
+    let mut settings = frame::SettingsFrame::at(t, screen, screen::tests::env(store), PageId::DarkMode);
     screen::tests::draw(&mut settings, t, screen);
     settings.control("dark_mode")
 }

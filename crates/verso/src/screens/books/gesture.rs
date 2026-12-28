@@ -53,7 +53,7 @@ impl Books {
 
     fn open_library_folders(&mut self) -> Action {
         self.flush_navigation();
-        Action::OpenSettings(Some(crate::screens::settings::PageId::Library))
+        Action::OpenSettings(Some(crate::screens::settings::PageId::Library.into()))
     }
 
     /// The rows that get books, on Home and in an empty Library.

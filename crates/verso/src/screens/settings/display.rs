@@ -1,4 +1,5 @@
-//! The Screen tab, and its Rotation panel: the four sides (on Kindles with a
+//! The Screen tab, whose second part is what shows while the Kindle sleeps
+//! (`sleep`), and its Rotation panel: the four sides (on Kindles with a
 //! motion sensor also which of them it turns to by itself).
 use std::borrow::Cow;
 
@@ -37,8 +38,8 @@ impl Page for ScreenPage {
                     .keywords(l10n.keywords("interface-kw-deep-blacks")),
             );
         }
-        rows.extend([PageId::Rotation.link("rotation", store), PageId::SleepScreen.link("sleep", store)]);
-        vec![Section::new(rows)]
+        rows.extend([PageId::Rotation.link("rotation", store)]);
+        vec![Section::new(rows), super::sleep::section(store)]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {

@@ -1,39 +1,51 @@
-//! General → Updates: while an update is available, a card
-//! offering it; the installed version (tap it five times for developer
-//! mode); Check for updates with when it last checked; What's new; the
-//! automatic check; Go back to the previous version; and Downloads.
+//! General → Updates. On top, the update that is ready: its version, size and
+//! date, what is new in it, and its buttons; without one, the version that runs
+//! and whether it is up to date, or what went wrong. Then the automatic check,
+//! *Check now*, going back to the previous version, and Downloads. The version
+//! tapped five times turns developer mode on or off.
 use std::cell::Cell;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::clock::LocalDateTime;
 use crate::geom::Rect;
-use crate::gfx::{HAlign, TextRenderer};
+use crate::gfx::{TextRenderer, Weight, WrappedLine};
 use crate::i18n::L10n;
-use crate::platform::{RefreshMode, awake};
-use crate::screens::downloads::DownloadsScreen;
+use crate::platform::awake;
 use crate::screens::format;
-use crate::screens::update::{GoBackSheet, OfferEvent, OfferSheet, UpdateScreen, WhatsNewSheet};
-use crate::screens::{Action, EventCx};
+use crate::screens::update::{GoBackSheet, OfferEvent, OfferSheet, UpdateScreen, WhatsNewSheet, release_date};
+use crate::screens::{Action, EventCx, release_notes};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{FILL, INK, INK2, Theme};
+use crate::ui::theme::{INK, INK_SOFT, LineStyle, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
-use crate::ui::widgets::{Button, ButtonKind};
 use crate::update::{self, OfferSource, Updates, whats_new};
 use verso_update::Version;
-use verso_update::check::{CHECK_EVERY, Offer};
 use verso_update::files::Reason;
 
-use super::layout::CONTROL_MM;
-use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::{Env, PageId, relabel_due, save};
+use super::model::{End, Page, Row, RowEvent, RowId, Section};
+use super::rows::draw_gray_button;
+use super::{Env, PageId, ago, relabel_due, save};
 
-/// Refused files told about: the page has room for this many lines in its tightest layout.
+/// Refused files told about: more would fill the page.
 const MAX_REFUSED: usize = 3;
+/// Lines of what is new; *All changes* has the rest.
+const MAX_NEWS: usize = 6;
 
-/// The version line's height.
-const VERSION_MM: f32 = 6.0;
+/// Above and below the head, above the line under its title, and around the
+/// news.
+const HEAD_TOP_MM: f32 = 1.0;
+const HEAD_BELOW_MM: f32 = 3.7;
+const LINE_TOP_MM: f32 = 0.5;
+const NEWS_TOP_MM: f32 = 2.0;
+const NEWS_BELOW_MM: f32 = 2.7;
+const NEWS_LINE_MM: f32 = 4.23;
+/// A gray button of the head: its height, the space beside its words and
+/// between two of them, and the least width of the first.
+const BUTTON_MM: f32 = 8.97;
+const BUTTON_PAD_MM: f32 = 3.7;
+const BUTTON_GAP_MM: f32 = 1.7;
+const UPDATE_LEAST_MM: f32 = 27.9;
 
 /// The row's value: "0.6.9 is ready", or the version that runs.
 pub(super) fn summary(store: &Store) -> String {
@@ -53,10 +65,12 @@ pub(super) struct UpdatesPage {
     go_back: Option<(Version, Version)>,
     /// This build has this version's notes.
     has_notes: bool,
-    /// The card's Update button, and a press on the rest of the card.
-    update: Button,
-    card_press: Press,
-    /// Taps on the version line: five in a row turn developer mode on or
+    /// The head's buttons, in the order of `HeadButton::ALL`.
+    buttons: [Press; 3],
+    /// Where the head's buttons, and how tall its version, were drawn last.
+    placed: Vec<(HeadButton, Rect)>,
+    version_h: i32,
+    /// Taps on the version: five in a row turn developer mode on or
     /// off (more access in Wi-Fi transfer's Files).
     version_press: Press,
     version_taps: (u8, Instant),
@@ -71,15 +85,15 @@ pub(super) struct UpdatesPage {
 impl UpdatesPage {
     pub(super) fn new(env: Env) -> Self {
         let updates = env.store.updates();
-        let l10n = env.store.l10n();
         Self {
             status: updates.status(),
             go_back: updates.previous(),
             updates,
             env,
             has_notes: whats_new::notes_for(&update::app_version()).is_some(),
-            update: Button::new(l10n.t("updates-button"), ButtonKind::Primary),
-            card_press: Press::default(),
+            buttons: Default::default(),
+            placed: Vec::new(),
+            version_h: 0,
             version_press: Press::default(),
             version_taps: (0, Instant::now()),
             offer: None,
@@ -95,53 +109,133 @@ impl UpdatesPage {
         self
     }
 
-    /// "Checked today at 14:02" becomes "yesterday" at midnight: the next
-    /// whole minute of the clock, while the page shows when it checked.
+    /// "Checked 2 hours ago" moves on with the clock.
     fn schedule_relabel(&self) {
         let state = &self.status.state;
-        self.relabel_at.set(state.checked.or(state.attempted).map(|_| relabel_due(0, update::unix_now())));
+        let last = state.checked.or(state.attempted);
+        self.relabel_at.set(last.map(|at| relabel_due(at, update::unix_now())));
     }
 
     fn refresh(&mut self) {
         self.status = self.updates.status();
     }
 
-    /// The card's parts at `rect`: the card, its title and sub line, and
-    /// the Update button on the right.
-    fn card(&self, t: &Theme, text: &mut TextRenderer, rect: Rect, offer: &Offer, from_file: bool, l10n: L10n) -> Card {
-        let (pad_x, pad_y, gap_x) = (t.mm(3.0), t.mm(2.2), t.mm(3.0));
-        let button_h = t.mm(CONTROL_MM);
-        let widest = text.width(&l10n.t("updates-button"), t.button).ceil() as i32 + t.mm(8.0);
-        let button_w = widest.min((rect.w - 2 * pad_x) / 2);
-        let text_w = (rect.w - 2 * pad_x - button_w - gap_x).max(0);
-        let title = l10n.fmt("updates-summary-available", &[("version", offer.version.to_string().into())]);
-        let size = format::file_size(offer.download, l10n);
-        let sub = if from_file {
-            let blocked = self.status.file.as_deref().is_some_and(|f| f.blocked());
-            let key = if blocked { "updates-card-from-file-blocked" } else { "updates-card-from-file" };
-            l10n.fmt(key, &[("device", crate::platform::device_name().into())])
-        } else if self.status.state.is_skipped(&offer.version) {
-            l10n.fmt("updates-card-download-skipped", &[("size", size.into())])
-        } else if let Some(at) = self.status.state.checked {
-            let when = format::since_unix(at, LocalDateTime::at(update::unix_now()), l10n)
-                .unwrap_or_else(|| l10n.t("sync-ago-earlier").into_owned());
-            l10n.fmt("updates-card-download-checked", &[("size", size.into()), ("when", when.into())])
-        } else {
-            l10n.fmt("updates-card-download", &[("size", size.into())])
+    /// The last check's trouble, in words; None when it went well.
+    fn trouble(&self, l10n: L10n) -> Option<String> {
+        let failed = self.status.problem.is_some() || self.status.state.error.is_some();
+        if self.status.checking || !failed {
+            return None;
+        }
+        // An update found before says so itself: only the trouble is wanted.
+        let mut status = self.status.clone();
+        (status.file, status.state.available) = (None, None);
+        let now = LocalDateTime::at(update::unix_now());
+        let when = |at| format::since_unix(at, now, l10n).unwrap_or_default();
+        Some(format::update_status_note(&status, when, l10n))
+    }
+
+    /// The line under the head's title.
+    fn line(&self, l10n: L10n) -> String {
+        let Some((offer, source)) = self.status.update() else {
+            return match self.trouble(l10n) {
+                Some(trouble) => trouble,
+                None if self.status.state.checked.is_some() => l10n.t("updates-up-to-date").into_owned(),
+                None if self.status.checking => l10n.t("update-status-checking").into_owned(),
+                None => l10n.t("update-status-never-checked").into_owned(),
+            };
         };
-        let title_h = text.measure(&title, t.button, Some(text_w as f32)).1.ceil() as i32;
-        let sub_h = text.measure(&sub, t.small.gray(INK2), Some(text_w as f32)).1.ceil() as i32;
-        let text_gap = t.mm(0.6);
-        let text_h = title_h + text_gap + sub_h;
-        let card = Rect { h: text_h.max(button_h) + 2 * pad_y, ..rect };
-        let (x, y) = (card.x + pad_x, card.y + (card.h - text_h) / 2);
-        Card {
-            card,
-            title_rect: Rect::new(x, y, text_w, title_h),
-            sub_rect: Rect::new(x, y + title_h + text_gap, text_w, sub_h),
-            button: Rect::new(card.right() - pad_x - button_w, card.y + (card.h - button_h) / 2, button_w, button_h),
-            title,
-            sub,
+        let first = if source == OfferSource::File {
+            let blocked = self.status.file.as_deref().is_some_and(|f| f.blocked());
+            let id = if blocked { "updates-file-waiting" } else { "updates-file-ready" };
+            l10n.fmt(id, &[("device", crate::platform::device_name().into())])
+        } else {
+            let date = release_day(&offer.released, l10n);
+            let size = format::file_size(offer.download, l10n);
+            l10n.fmt("updates-size-and-date", &[("size", size.into()), ("date", date.into())])
+        };
+        let skipped = self.status.state.is_skipped(&offer.version).then(|| l10n.t("updates-you-skipped").into_owned());
+        let have = l10n.fmt("updates-you-have", &[("version", self.status.current.to_string().into())]);
+        [Some(first), skipped, Some(have)].into_iter().flatten().collect::<Vec<_>>().join(" ")
+    }
+
+    /// What the top of the page shows, `w` wide, from its top left.
+    fn head(&self, w: i32, text: &mut TextRenderer, t: &Theme) -> Head {
+        let l10n = self.env.store.l10n();
+        let offer = self.status.update().map(|(offer, _)| offer);
+        let title = match offer {
+            Some(offer) => l10n.fmt("updates-ready", &[("version", offer.version.to_string().into())]),
+            // The installed release, which a data-only release moves past the
+            // app's own version.
+            None => format!("Verso {}", self.status.current),
+        };
+        let mut lines = Vec::new();
+        let mut y = t.mm(HEAD_TOP_MM);
+        let mut add = |words: Vec<WrappedLine>, style: LineStyle, gray: u8, x: i32, y: &mut i32| {
+            for line in words {
+                lines.push(HeadLine { rect: Rect::new(x, *y, w - x, style.line), line, style, gray });
+                *y += style.line;
+            }
+        };
+        add(text.wrap(&title, t.text.bar_title.style, w, 2).lines, t.text.bar_title, INK, 0, &mut y);
+        y += t.mm(LINE_TOP_MM);
+        let author = t.text.author;
+        add(text.wrap(&self.line(l10n), author.style, w, usize::MAX).lines, author, INK_SOFT, 0, &mut y);
+        let version_h = y;
+        let news = offer.map(|offer| release_notes::points(&offer.notes)).unwrap_or_default();
+        if !news.is_empty() {
+            y += t.mm(NEWS_TOP_MM);
+            let style = LineStyle { style: t.text.bar_title.style.weight(Weight::Regular), line: t.mm(NEWS_LINE_MM) };
+            let indent = text.width(BULLET, style.style).ceil() as i32;
+            let mut left = MAX_NEWS;
+            for point in &news {
+                let words = text.wrap(point, style.style, w - indent, left).lines;
+                if left == 0 || words.is_empty() {
+                    break;
+                }
+                left -= words.len();
+                let mut bullet_y = y;
+                let rtl = words[0].rtl;
+                add(vec![WrappedLine { text: BULLET.into(), rtl }], style, INK, 0, &mut bullet_y);
+                add(words, style, INK, if rtl { 0 } else { indent }, &mut y);
+            }
+        }
+        let mut buttons = Vec::new();
+        if offer.is_some() {
+            y += t.mm(if news.is_empty() { NEWS_TOP_MM } else { NEWS_BELOW_MM });
+            let (mut x, h, gap) = (0, t.mm(BUTTON_MM), t.mm(BUTTON_GAP_MM));
+            for button in HeadButton::ALL {
+                let label = l10n.t(button.label()).into_owned();
+                let words = text.width(&label, t.text.tile_wide.style).ceil() as i32 + 2 * t.mm(BUTTON_PAD_MM);
+                let least = if button == HeadButton::Update { t.mm(UPDATE_LEAST_MM) } else { 0 };
+                let button_w = words.max(least).min(w);
+                if x > 0 && x + button_w > w {
+                    (x, y) = (0, y + h + gap);
+                }
+                buttons.push((label, Rect::new(x, y, button_w, h)));
+                x += button_w + gap;
+            }
+            y += h;
+        }
+        Head { lines, buttons, version_h, h: y + t.mm(HEAD_BELOW_MM) }
+    }
+
+    /// It can't be skipped twice.
+    fn takes(&self, button: HeadButton) -> bool {
+        let skipped = self.status.update().is_some_and(|(offer, _)| self.status.state.is_skipped(&offer.version));
+        button != HeadButton::Skip || !skipped
+    }
+
+    fn on_button(&mut self, button: HeadButton, cx: &mut EventCx) {
+        let Some(offer) = self.status.update().map(|(offer, _)| offer.clone()) else { return };
+        match button {
+            HeadButton::Update => self.open_offer(cx),
+            HeadButton::Changes => {
+                self.whats_new_sheet = Some(WhatsNewSheet::for_offer(cx.theme, cx.screen, &offer, cx.l10n));
+            }
+            HeadButton::Skip => {
+                self.updates.skip(&offer.version);
+                self.refresh();
+            }
         }
     }
 
@@ -187,13 +281,56 @@ impl UpdatesPage {
     }
 }
 
-struct Card {
-    card: Rect,
-    title_rect: Rect,
-    sub_rect: Rect,
-    button: Rect,
-    title: String,
-    sub: String,
+const BULLET: &str = "•  ";
+
+/// `2026-12-20` → `20 December`, with the year when it isn't this one;
+/// anything else as it is.
+fn release_day(date: &str, l10n: L10n) -> String {
+    let parts: Vec<Option<i32>> = date.splitn(3, '-').map(|p| p.parse().ok()).collect();
+    let this_year = LocalDateTime::at(update::unix_now()).map(|now| now.year);
+    match parts[..] {
+        [Some(year), Some(month @ 1..=12), Some(day @ 1..=31)] if Some(year) == this_year => {
+            let month = format::date_month(month as u8, l10n);
+            l10n.fmt("clock-date-short", &[("day", day.into()), ("month", (&*month).into())])
+        }
+        _ => release_date(date, l10n),
+    }
+}
+
+/// The gray buttons under what is new.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HeadButton {
+    Update,
+    Changes,
+    Skip,
+}
+
+impl HeadButton {
+    const ALL: [Self; 3] = [Self::Update, Self::Changes, Self::Skip];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Update => "updates-button",
+            Self::Changes => "updates-all-changes",
+            Self::Skip => "updates-skip",
+        }
+    }
+}
+
+struct HeadLine {
+    line: WrappedLine,
+    style: LineStyle,
+    gray: u8,
+    rect: Rect,
+}
+
+struct Head {
+    lines: Vec<HeadLine>,
+    /// Those of `HeadButton::ALL`, while there is an update.
+    buttons: Vec<(String, Rect)>,
+    /// The title and the line under it: they take the taps on the version.
+    version_h: i32,
+    h: i32,
 }
 
 impl Page for UpdatesPage {
@@ -204,33 +341,10 @@ impl Page for UpdatesPage {
     fn sections(&self) -> Vec<Section> {
         self.schedule_relabel();
         let l10n = self.env.store.l10n();
-        let mut sections = Vec::new();
         let available = self.status.update().is_some();
-        if available {
-            sections.push(Section::new(vec![
-                Row::custom("update_card", l10n.t("updates-button")).search(l10n.t("updates-install-search")),
-            ]));
-        }
-        let mut rows =
-            vec![Row::custom("version", l10n.t("updates-version")).keywords(l10n.keywords("updates-kw-version"))];
-        if !available {
-            let now = LocalDateTime::at(update::unix_now());
-            let when = |at| format::since_unix(at, now, l10n).unwrap_or_default();
-            let note = format::update_status_note(&self.status, when, l10n);
-            rows.push(
-                Row::button("check", l10n.t("updates-check"), ButtonKind::Secondary)
-                    .keywords(l10n.keywords("updates-kw-check"))
-                    .note(note)
-                    .enabled(!self.status.checking),
-            );
-        }
-        if self.has_notes {
-            rows.push(
-                Row::button("whats_new", l10n.t("updates-whats-new"), ButtonKind::Secondary)
-                    .keywords(l10n.keywords("updates-kw-whats-new")),
-            );
-        }
-        sections.push(Section::new(rows));
+        let head = Row::custom("head", l10n.t("updates-version")).keywords(l10n.keywords("updates-kw-version"));
+        let head = if available { head.search(l10n.t("updates-install-search")) } else { head };
+        let mut sections = vec![Section::new(vec![head])];
         // One line for each update file that can't be used, and why.
         let refused: Vec<String> = self
             .status
@@ -253,26 +367,39 @@ impl Page for UpdatesPage {
         if !refused.is_empty() {
             sections.push(Section::new(vec![Row::text("refused_files", refused.join("\n"))]));
         }
-        let hours = CHECK_EVERY / 3600;
         let on = self.env.store.settings().check_updates;
-        let auto = if !on {
-            l10n.t("updates-auto-off").into_owned()
-        } else if self.status.dev {
-            l10n.t("updates-auto-dev").into_owned()
-        } else {
-            l10n.fmt("updates-auto-every", &[("hours", hours.into())])
+        let auto = match (on, self.status.dev) {
+            (false, _) => "updates-auto-off",
+            (true, true) => "updates-auto-dev",
+            (true, false) => "updates-auto-when",
         };
-        sections.push(Section::new(vec![
-            Row::switch("auto_check", l10n.t("updates-auto-check"), on)
-                .search(l10n.t("updates-auto-check-search"))
-                .note(auto),
-        ]));
+        let mut check = Row::link("check", l10n.t("updates-check-now"))
+            .search(l10n.t("updates-check"))
+            .keywords(l10n.keywords("updates-kw-check"))
+            .end(End::Nothing)
+            .enabled(!self.status.checking);
+        if self.status.checking {
+            check = check.value(l10n.t("update-status-checking"));
+        } else if let Some(at) = self.status.state.checked {
+            check = check.value(l10n.fmt("updates-checked", &[("when", ago(at, update::unix_now(), l10n).into())]));
+        }
+        // The head says it where there is no update.
+        if let Some(trouble) = self.trouble(l10n).filter(|_| available) {
+            check = check.note(trouble);
+        }
+        let news = (!available && self.has_notes).then(|| {
+            Row::link("whats_new", l10n.t("updates-whats-new")).keywords(l10n.keywords("updates-kw-whats-new"))
+        });
+        let auto = Row::switch("auto_check", l10n.t("updates-auto-check"), on)
+            .search(l10n.t("updates-auto-check-search"))
+            .note(l10n.t(auto));
+        sections.push(Section::new(news.into_iter().chain([auto, check]).collect()));
         let mut links = Vec::new();
         if let Some((_, previous)) = &self.go_back {
             let lbl = l10n.fmt("updates-go-back", &[("version", previous.to_string().into())]);
             links.push(Row::link("go_back", lbl).keywords(l10n.keywords("updates-kw-go-back")));
         }
-        links.push(Row::link("downloads", l10n.t("updates-downloads")));
+        links.push(PageId::Downloads.link("downloads", &self.env.store));
         sections.push(Section::new(links));
         sections
     }
@@ -295,70 +422,48 @@ impl Page for UpdatesPage {
                     self.go_back_sheet = Some(GoBackSheet::new(cx.theme, cx.screen, current, previous, cx.l10n));
                 }
             }
-            ("downloads", RowEvent::Tap) => {
-                let (store, waker) = (self.env.store.clone(), self.env.waker.clone());
-                return Action::Push(Box::new(DownloadsScreen::new(cx.theme, cx.screen, store, waker)));
-            }
             _ => {}
         }
         Action::None
     }
 
-    fn custom_height(&self, id: RowId, w: i32, t: &Theme, text: &mut TextRenderer) -> i32 {
-        match (id, self.status.update()) {
-            ("update_card", Some((offer, source))) => {
-                let from_file = source == OfferSource::File;
-                self.card(t, text, Rect::new(0, 0, w, 0), offer, from_file, self.env.store.l10n()).card.h
-            }
-            _ => t.mm(VERSION_MM),
-        }
+    fn custom_height(&self, _id: RowId, w: i32, t: &Theme, text: &mut TextRenderer) -> i32 {
+        self.head(w, text, t).h
     }
 
-    fn draw_custom(&mut self, id: RowId, rect: Rect, cx: &mut DrawCx) {
-        let t = cx.theme;
-        match (id, self.status.update().map(|(offer, source)| (offer.clone(), source == OfferSource::File))) {
-            ("update_card", Some((offer, from_file))) => {
-                let card = self.card(t, cx.text, rect, &offer, from_file, cx.l10n);
-                if self.card_press.is_down() {
-                    cx.canvas.fill_rounded_rect(card.card, t.radius, FILL);
-                    cx.hint(card.card, RefreshMode::Fast);
-                }
-                cx.canvas.stroke_rounded_rect(card.card, t.radius, t.border as f32, INK);
-                cx.paragraph(&card.title, t.button.gray(INK), card.title_rect, HAlign::Left);
-                cx.paragraph(&card.sub, t.small.gray(INK2), card.sub_rect, HAlign::Left);
-                self.update.place(card.button, t);
-                self.update.draw(cx);
-            }
-            _ => {
-                // The installed release, which a data-only release moves past the app's own version.
-                let ver = self.status.current.to_string();
-                let label = if self.status.update().is_some() {
-                    cx.l10n.fmt("updates-installed-version", &[("version", ver.into())])
-                } else {
-                    format!("Verso {ver}")
-                };
-                cx.line(&label, t.body, rect, HAlign::Left);
-            }
+    fn draw_custom(&mut self, _id: RowId, rect: Rect, cx: &mut DrawCx) {
+        let head = self.head(rect.w, cx.text, cx.theme);
+        for HeadLine { line, style, gray, rect: at } in &head.lines {
+            cx.label(&line.text, *style, *gray, at.moved(rect.x, rect.y), line.align());
+        }
+        self.version_h = head.version_h;
+        self.placed.clear();
+        for ((label, at), (button, press)) in head.buttons.iter().zip(HeadButton::ALL.iter().zip(&self.buttons)) {
+            let at = at.moved(rect.x, rect.y);
+            draw_gray_button(cx, label, at, press.is_down(), self.takes(*button));
+            self.placed.push((*button, at));
         }
     }
 
     fn custom_pressed(&self) -> u32 {
-        u32::from(self.card_press.is_down()) | u32::from(self.update.is_pressed()) << 1
+        self.buttons.iter().enumerate().map(|(i, press)| u32::from(press.is_down()) << i).sum()
     }
 
-    /// The download checks again anyway, so the card offers the update
-    /// rather than checking.
-    fn custom_gesture(&mut self, id: RowId, rect: Rect, g: &Gesture, cx: &mut EventCx) -> Action {
-        if id == "version" {
-            if self.version_press.on_gesture(g, rect) == Some(PressEvent::Tap) {
-                self.tap_version(cx);
-            }
-            return Action::None;
+    fn custom_gesture(&mut self, _id: RowId, rect: Rect, g: &Gesture, cx: &mut EventCx) -> Action {
+        let version = Rect { h: self.version_h, ..rect };
+        if self.version_press.on_gesture(g, version) == Some(PressEvent::Tap) {
+            self.tap_version(cx);
         }
-        let body = Rect { w: (self.update.rect().x - rect.x).max(0), ..rect };
-        let tapped = self.update.on_gesture(g);
-        if tapped || self.card_press.on_gesture(g, body) == Some(PressEvent::Tap) {
-            self.open_offer(cx);
+        let mut tapped = None;
+        for (i, &(button, at)) in self.placed.iter().enumerate() {
+            let hit = self.buttons[i].on_gesture(g, at);
+            if matches!(hit, Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+                tapped = Some(button);
+            }
+        }
+        if let Some(button) = tapped.filter(|&button| self.takes(button)) {
+            self.on_button(button, cx);
+            cx.redraw();
         }
         Action::None
     }
@@ -471,37 +576,65 @@ mod tests {
     use super::super::tests::offer;
     use super::*;
     use crate::screens::Screen;
+    use verso_update::check::Offer;
 
-    /// The card heads the page while an update is available and offers it;
-    /// without one, Check for updates checks, and What's new and Go back
-    /// open their sheets, which hold a turn of the screen.
+    fn head_text(page: &UpdatesPage, t: &Theme) -> Vec<String> {
+        let head = page.head(t.mm(96.5), &mut TextRenderer::new(), t);
+        head.lines.iter().map(|line| line.line.text.clone()).collect()
+    }
+
+    /// An update heads the page: what is new, *Update* asks, *All changes* has
+    /// all of it, and *Skip this one* only once. Without one the page says it
+    /// is up to date, and What's new and Go back open their sheets, which hold
+    /// a turn of the screen.
     #[test]
-    fn update_card_and_buttons() {
+    fn the_head_offers_the_update() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
-        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
         let mut page = SettingsPage::new(&t, screen, store.clone(), UpdatesPage::new(env(&store)));
         let mut status = store.updates().status();
-        status.state.available = Some(offer());
+        let year = LocalDateTime::at(update::unix_now()).unwrap().year;
+        let ready = Offer {
+            released: format!("{year}-12-20"),
+            notes: format!("## New\n- One\n- Two\n- {}\n- Last", "long ".repeat(200)),
+            ..offer()
+        };
+        (status.state.available, status.state.checked) = (Some(ready.clone()), Some(update::unix_now()));
         let go_back = Some(("0.2.0".parse().unwrap(), "0.1.0".parse().unwrap()));
         page.page.set_status(status.clone(), go_back);
         draw(&mut page, &t, screen);
-        let card = page.control("update_card");
-        assert_eq!(card.y, t.top_bar + t.margin, "the card heads the page");
-        assert!(!page.row_ids().contains(&"check"), "the card offers the update instead");
-        tap(&mut page, &t, screen, Rect { w: t.mm(10.0), ..card });
+        let head = head_text(&page.page, &t);
+        assert_eq!(head[0], format!("Verso {} is ready", ready.version));
+        let size = format::file_size(ready.download, L10n::english());
+        assert_eq!(head[1], format!("{size}, from 20 December. You have {}.", status.current));
+        assert_eq!(head[2..6], [BULLET.trim(), "One", BULLET.trim(), "Two"].map(|s| if s == "•" { BULLET } else { s }));
+        assert_eq!(head.len() - 2 - 3, MAX_NEWS, "six lines and their bullets");
+        assert!(head.last().unwrap().ends_with('…'));
+        assert!(!page.row_ids().contains(&"whats_new"));
+
+        let button = |page: &SettingsPage<UpdatesPage>, i: usize| page.page.placed[i].1;
+        let update = button(&page, 0);
+        tap(&mut page, &t, screen, update);
         assert!(page.page.offer.is_some() && !page.can_auto_turn());
         page.page.offer = None;
-        let update = page.page.update.rect();
-        tap(&mut page, &t, screen, update);
-        assert!(page.page.offer.is_some());
-        page.page.offer = None;
+        let changes = button(&page, 1);
+        tap(&mut page, &t, screen, changes);
+        assert!(page.page.whats_new_sheet.is_some());
+        page.page.whats_new_sheet = None;
+        let skip = button(&page, 2);
+        tap(&mut page, &t, screen, skip);
+        assert!(store.updates().status().state.is_skipped(&ready.version));
+        status.state.skip(&ready.version);
+        page.page.set_status(status.clone(), page.page.go_back.clone());
+        assert!(head_text(&page.page, &t)[1].contains("You skipped it."));
+        assert!(!page.page.takes(HeadButton::Skip) && page.page.takes(HeadButton::Update));
 
         status.state.available = None;
         page.page.status = status;
         draw(&mut page, &t, screen);
-        let check = page.control("check");
-        assert!(check.y > page.control("version").bottom());
+        assert_eq!(head_text(&page.page, &t)[1..], ["Up to date"]);
+        assert!(page.page.placed.is_empty());
         let whats_new = page.control("whats_new");
         tap(&mut page, &t, screen, whats_new);
         assert!(page.page.whats_new_sheet.is_some() && !page.can_auto_turn());
@@ -513,67 +646,104 @@ mod tests {
         assert!(page.page.go_back_sheet.is_none() && page.can_auto_turn());
     }
 
-    /// An update from a file says so on the card, and each refused file gets
-    /// one line naming it and why (at most `MAX_REFUSED`).
+    /// What went wrong takes the line of an up to date Verso, or stands under
+    /// *Check now* when an update is ready all the same.
     #[test]
-    fn files_show_on_the_card_and_refused_ones_in_lines() {
+    fn a_failed_check_says_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::at(dir.path().join("data"));
+        let t = Theme::for_dpi(300);
+        let mut page = UpdatesPage::new(env(&store));
+        let mut status = store.updates().status();
+        assert_eq!(head_text(&page, &t)[1], "Not checked yet.");
+        let why = "Wi-Fi is off. Turn it on to check.";
+        status.problem = Some(update::CheckError::WifiOff);
+        page.set_status(status.clone(), None);
+        assert_eq!(head_text(&page, &t)[1], why);
+        let under = |page: &UpdatesPage| {
+            let sections = page.sections();
+            sections.iter().flat_map(|s| &s.rows).find(|r| r.id == "check").unwrap().note.clone()
+        };
+        assert_eq!(under(&page), None);
+        status.state.available = Some(offer());
+        page.set_status(status, None);
+        assert_eq!(under(&page).as_deref(), Some(why));
+    }
+
+    /// An update from a file says so, and each refused file gets one line
+    /// naming it and why (at most `MAX_REFUSED`). *Update* carries the file
+    /// that showed, whatever a later scan finds.
+    #[test]
+    fn files_show_on_top_and_refused_ones_in_lines() {
         use crate::screens::update::sample_file;
         use verso_update::files::Reason::*;
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
-        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
         let mut page = UpdatesPage::new(env(&store));
         let mut status = store.updates().status();
-        let refused = [
-            ("a.zip", OlderVersion),
-            ("b.zip", NotReleaseZip),
-            ("c.zip", NeedsNewer),
-            ("d.zip", NotSigned),
-            ("e.zip", Damaged),
-        ];
+        let refused = [("a.zip", OlderVersion), ("b.zip", NotReleaseZip), ("c.zip", NeedsNewer), ("d.zip", NotSigned)];
         status.file = Some(sample_file(&[], &[], &refused));
-        let ready = status.clone();
-        page.set_status(status, None);
-        let (offer, source) = page.status.update().map(|(o, s)| (o.clone(), s)).unwrap();
-        assert_eq!(source, OfferSource::File);
-        let card = page.card(&t, &mut TextRenderer::new(), screen, &offer, true, L10n::english());
-        assert_eq!(card.sub, format!("Ready to install from a file on your {}", crate::platform::device_name()));
-        // A part file still to copy: the update isn't ready.
-        let mut waiting = page.status.clone();
-        waiting.file = Some(sample_file(&[], &[("fonts", "fonts.tar.gz")], &[]));
-        page.set_status(waiting, None);
-        let card = page.card(&t, &mut TextRenderer::new(), screen, &offer, true, L10n::english());
-        assert_eq!(card.sub, format!("On your {}, waiting for more files", crate::platform::device_name()));
-        page.set_status(ready, None);
-        let sections = page.sections();
-        let note = sections.iter().flat_map(|s| &s.rows).find(|r| r.id == "refused_files").unwrap().note.as_deref();
+        page.set_status(status.clone(), None);
+        let device = crate::platform::device_name();
+        assert!(
+            head_text(&page, &t)[1].starts_with(&format!("Ready to install from a file on your {device}. You have"))
+        );
+        let notes = |page: &UpdatesPage| {
+            let sections = page.sections();
+            sections.iter().flat_map(|s| &s.rows).find(|r| r.id == "refused_files").unwrap().note.clone().unwrap()
+        };
         assert_eq!(
-            note,
-            Some(
-                "a.zip is for an older Verso.\nb.zip isn’t a Verso release zip from 0.6.0 or later.\nc.zip needs a newer Verso."
-            )
+            notes(&page),
+            "a.zip is for an older Verso.\nb.zip isn’t a Verso release zip from 0.6.0 or later.\nc.zip needs a newer Verso."
         );
         let more = [("d.zip", NotSigned), ("e.zip", Damaged)];
         page.status.file = Some(sample_file(&[], &[], &more));
-        let sections = page.sections();
-        let note = sections.iter().flat_map(|s| &s.rows).find(|r| r.id == "refused_files").unwrap().note.as_deref();
-        assert_eq!(note, Some("d.zip isn’t signed by Verso, so it was ignored.\ne.zip is damaged."));
+        assert_eq!(notes(&page), "d.zip isn’t signed by Verso, so it was ignored.\ne.zip is damaged.");
+        // A part file still to copy: the update isn't ready.
+        status.file = Some(sample_file(&[], &[("fonts", "fonts.tar.gz")], &[]));
+        page.set_status(status.clone(), None);
+        assert!(head_text(&page, &t)[1].starts_with(&format!("On your {device}, waiting for more files.")));
 
-        // Tapping the card opens the sheet for the file.
-        let mut page = SettingsPage::new(&t, screen, store.clone(), UpdatesPage::new(env(&store)));
-        let mut status = store.updates().status();
+        let mut page = SettingsPage::new(&t, screen, store.clone(), page);
         let shown = sample_file(&[], &[], &[]);
         status.file = Some(shown.clone());
-        page.page.set_status(status, None);
+        page.page.set_status(status.clone(), None);
         draw(&mut page, &t, screen);
-        let card = page.control("update_card");
-        tap(&mut page, &t, screen, Rect { w: t.mm(10.0), ..card });
-        // The file goes meanwhile: the sheet still carries the offer it showed.
-        let mut status = store.updates().status();
+        let update = page.page.placed[0].1;
+        tap(&mut page, &t, screen, update);
         status.file = None;
         page.page.set_status(status, None);
         let job = page.page.offer.as_ref().map(|o| o.job());
         assert!(matches!(job, Some(update::Job::UpdateFromFiles(a)) if Arc::ptr_eq(&a, &shown)));
+    }
+
+    /// The head's words and buttons fit on every screen in every language.
+    #[test]
+    fn the_head_fits() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut text = TextRenderer::new();
+        for (w, h, dpi) in crate::ui::fit::SCREENS {
+            let t = Theme::for_dpi(dpi);
+            for &l10n in crate::i18n::locales() {
+                let store = Store::at(dir.path().join("data")).with_l10n(l10n);
+                let mut page = UpdatesPage::new(env(&store));
+                let mut status = store.updates().status();
+                status.state.available = Some(offer());
+                page.set_status(status, None);
+                let width = w.min(h) - 2 * t.sizes.margin_page;
+                let head = page.head(width, &mut text, &t);
+                for (label, rect) in &head.buttons {
+                    let needs = text.width(label, t.text.tile_wide.style).ceil() as i32;
+                    assert!(
+                        needs + t.mm(2.0) <= rect.w && rect.right() <= width,
+                        "[{}] {label} at {w}x{h}",
+                        l10n.code()
+                    );
+                }
+                assert!(head.lines.iter().all(|line| !line.line.text.ends_with('…')), "[{}] {w}x{h}", l10n.code());
+            }
+        }
     }
 
     /// Five taps on the version turn developer mode off, and the Developer
@@ -597,7 +767,7 @@ mod tests {
         assert!(awake::kept_awake().unwrap());
         let mut updates = SettingsPage::new(&t, screen, store.clone(), UpdatesPage::new(env(&store)));
         draw(&mut updates, &t, screen);
-        let version = updates.control("version");
+        let version = Rect { h: t.mm(4.0), ..updates.control("head") };
         for _ in 0..5 {
             tap(&mut updates, &t, screen, version);
         }

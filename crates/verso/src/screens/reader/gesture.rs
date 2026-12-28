@@ -488,10 +488,7 @@ impl Reader {
                 match event {
                     Some(PanelEvent::Changed) => self.text_changed(&typography),
                     Some(PanelEvent::MoreFonts) => {
-                        let (store, waker) = (self.store.clone(), self.worker.waker());
-                        let downloads =
-                            crate::screens::downloads::DownloadsScreen::new(cx.theme, self.screen, store, waker);
-                        return Action::Push(Box::new(downloads));
+                        return Action::OpenSettings(Some(crate::screens::settings::PageId::Downloads.into()));
                     }
                     // The panel closes first: what was asked for waits for
                     // the full layout, as a page turn does.

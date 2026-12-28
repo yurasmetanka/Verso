@@ -762,17 +762,13 @@ settings-title = Настройки
 settings-search-placeholder = Поиск в настройках
 settings-no-match = Ничего не найдено
 settings-save-failed = Не удалось сохранить: { $what }
-settings-summary-about = Модель, память, хранилище и процессор
 settings-page-about = Об этом { $device }
 settings-page-reading = Чтение
 settings-page-library = Библиотека
 settings-page-lookup = Словари и перевод
-settings-page-updates = Обновления и загрузки
 settings-page-help = Помощь
 settings-page-advanced = Дополнительно
 settings-page-dark-mode = Тёмная тема
-settings-page-sleep-screen = Экран сна
-settings-page-sleep-options = Картинки
 settings-page-sleep-picture = Картинка сна
 settings-page-language = Язык интерфейса
 settings-page-translate = Перевод
@@ -785,11 +781,8 @@ settings-page-page-layout = Макет страницы
 settings-page-text-files = Текстовые файлы
 settings-page-interface-font = Шрифт интерфейса
 settings-page-sync-server = Сервер
-settings-page-sync-options = Параметры синхронизации
 settings-short-lookup = Словари
 settings-short-updates = Обновления
-settings-short-about = Об устройстве
-settings-short-sync-options = Параметры синхр.
 settings-kw-display = экран, дисплей, ориентация
 settings-kw-library = книги, папки, расположение
 settings-kw-lookup = словари, перевод, поиск
@@ -797,8 +790,6 @@ settings-kw-wifi = wi-fi, вай-фай, сеть, передача, беспр�
 settings-kw-updates = обновления, версия
 settings-kw-help = помощь, отчёт, поддержка
 settings-kw-dark-mode = тёмная, ночь, инверсия
-settings-kw-sleep-screen = заставка, сон, обложка
-settings-kw-sleep-options = заставка, обои, порядок, масштаб, фон, картинки, случайно, выбранная
 settings-kw-sleep-picture = заставка, обои, картинка, фото, изображение, выбранная, одна
 settings-kw-language = язык, русский, английский, интерфейс
 settings-kw-translate = перевод, переводчик, deepl, google
@@ -815,7 +806,6 @@ settings-kw-text-files = текст, txt
 settings-kw-interface-font = шрифт, интерфейс, меню, язык, оформление
 settings-kw-sync-server = сервер, синхронизация, логин, пароль, адрес, название, метаданные
 settings-kw-server-settings = синхронизация, сервер, позиция, прогресс
-settings-kw-sync-options = синхронизация, интервал, wi-fi, батарея, пробуждение, сопоставление
 settings-kw-refresh = шлейфы, вспышка, обновление, e-ink, полное обновление, полное обновление страниц книг, полное обновление меню и библиотеки
 settings-kw-about = устройство, память, версия, модель, процессор
 settings-what-auto-rotate = автоповорот
@@ -846,7 +836,6 @@ settings-what-page-numbers = нумерация страниц
 settings-what-page-refresh = обновление экрана
 settings-what-screen-refresh = обновление меню
 settings-what-progress-bars = шкалы прогресса
-settings-what-progress-sync = синхронизация прогресса
 settings-what-provider = сервис перевода
 settings-what-reading-mark = метка чтения
 settings-what-rtl-turns = инверсия листания RTL
@@ -870,36 +859,11 @@ settings-what-update-checks = проверка обновлений
 
 ## Settings: About
 
-about-note-off = Показания снимаются при открытии страницы.
-about-note-3s = Обновляется каждые 3 сек. Показания включают затраты на их снятие.
-about-interval-3s = 3 с
 about-model = Модель
 about-firmware = Прошивка
-about-uptime = Время работы
-about-ram-pair = { $avail } / { $total } МБ
-about-ram-pair-est = { $avail } / { $total } МБ (прибл.)
-about-ram-free-total = ОЗУ своб. / всего
-about-verso-ram = ОЗУ Verso
-about-storage-free-total = Память своб. / всего
-about-system-cpu = CPU системы
-about-verso-cpu = CPU Verso
 about-load = Нагрузка
 about-mib = { $value } МБ
-about-uptime-under-min = <1м
-about-uptime-min = { $minutes }м
-about-uptime-hours-min = { $hours }ч { $minutes }м
-about-uptime-days-hours = { $days }д { $hours }ч
-about-storage-gb = { $free } / { $total } ГБ
-about-storage-mb = { $free } / { $total } МБ
-about-device = Устройство
-about-resources = Ресурсы
-about-auto-refresh = Автообновление
-about-refresh = Обновить
-about-refresh-search = Обновить сведения о системе
-about-kw-device = модель, прошивка, версия, время работы
-about-kw-resources = память, нагрузка, озу, процессор
 about-kw-interval = интервал, обновление
-about-kw-refresh = обновить, перечитать
 
 ## Settings: Advanced
 
@@ -981,14 +945,10 @@ drawer-shown = Показаны
 drawer-more-tiles = Ещё плитки
 drawer-always-last = Всегда последняя
 drawer-full = Максимум 12 плиток. Сначала отключите одну.
-help-create-report = Создать отчёт об ошибке
 help-creating-report = Создание отчёта…
 help-open-guide = Руководство пользователя
-help-open-guide-note = Руководство Verso для этой версии: установка, чтение, библиотека, словари и настройки. На английском языке.
 help-kw-guide = руководство, справка, инструкция
 help-run-setup = Повторить настройку
-help-run-setup-note = Мастер первой настройки: папки библиотеки, листание, оформление и KOReader.
-help-create-report-note = Текстовый файл с версией, настройками и последним логом. Названия книг не включаются.
 help-kw-setup = настройка, приветствие
 help-kw-report = ошибка, лог, отчёт
 user-guide-title = Руководство пользователя Verso
@@ -1075,52 +1035,19 @@ text-sample-2 = Она дважды сложила письмо, вложила 
 
 sleep-show-book-cover = Обложка книги
 sleep-show-pictures = Картинки
-sleep-show-cover-while-reading = Обложка при чтении
-sleep-order-shuffle = Случайно
 sleep-order-in-order = По порядку
-sleep-order-selected = Выбранная
 sleep-fit-fill = Заполнить
-sleep-fit-fit = Вместить
-sleep-bg-transparent = Прозрачный
 sleep-bg-white = Белый
 sleep-bg-black = Чёрный
-sleep-cover-note = Обложка текущей или последней книги. Для своих картинок выберите «Картинки».
-sleep-summary-cover-fill = обложка на весь экран
-sleep-summary-cover-on-white = на белом фоне
-sleep-folder-note = Поместите картинки PNG или JPEG в папку verso/sleep по USB или через передачу по Wi-Fi (Файлы → Заставки).
 sleep-subfolders-note = Картинки из подпапок verso/sleep не используются.
 sleep-show = Показывать
 sleep-show-search = Экран сна показывает
-sleep-cover-fill = Растянуть обложку на экран
 sleep-cover-fill-search = Обложка заполняет экран сна
-sleep-cover-background = Фон обложки
 sleep-cover-background-search = Фон обложки сна
-sleep-order = Порядок
 sleep-order-search = Порядок картинок сна
 sleep-picture = Картинка
-sleep-none = Нет
-sleep-picture-empty = Готовых картинок пока нет. { $folder }
-sleep-fit = Масштаб
 sleep-fit-search = Масштаб картинки сна
-sleep-background = Фон
 sleep-background-search = Фон картинки сна
-sleep-background-note = Виден сквозь прозрачные области и поля при режиме «Вместить». «Прозрачный» оставляет последний экран.
-sleep-pictures-note =
-    { $ready ->
-        [0] Нет готовых картинок: показывается обложка книги
-        [one] { $ready } картинка готова
-        [few] { $ready } картинки готовы
-        [many] { $ready } картинок готово
-       *[other] { $ready } картинок готово
-    }. { $folder }
-sleep-pictures-note-skipped =
-    { $ready ->
-        [0] Нет готовых картинок: показывается обложка книги
-        [one] { $ready } картинка готова
-        [few] { $ready } картинки готовы
-        [many] { $ready } картинок готово
-       *[other] { $ready } картинок готово
-    }, пропущено: { $skipped }. { $folder }
 sleep-kw-show = заставка, обложка, картинки
 sleep-kw-cover-fill = обложка, масштаб
 sleep-kw-cover-background = заставка, белый, чёрный, полосы
@@ -1150,11 +1077,7 @@ translate-key-removed = API-ключ DeepL удалён
 translate-kw-provider = перевод, переводчик, deepl, google
 translate-kw-key = ключ, токен
 translate-kw-transfer = вставить, ключ
-updates-summary-available = Доступна Verso { $version }
 updates-button = Обновить
-updates-card-download = Размер: { $size }
-updates-card-download-skipped = Размер: { $size } · Пропущено
-updates-card-download-checked = Размер: { $size } · Проверено { $when }
 updates-dev-on = Режим разработчика включён
 updates-dev-off = Режим разработчика выключен
 updates-dev-off-restart = Режим разработчика выключен. Перезагрузите { $device }, чтобы экран снова засыпал.
@@ -1164,12 +1087,9 @@ updates-check = Проверить обновления
 updates-whats-new = Что нового
 updates-auto-off = Выкл. Проверка только вручную.
 updates-auto-dev = Выкл для сборок разработки.
-updates-auto-every = Каждые { $hours } ч при запуске или пробуждении с Wi-Fi.
 updates-auto-check = Проверять автоматически
 updates-auto-check-search = Автоматическая проверка обновлений
 updates-go-back = Вернуться к { $version }
-updates-downloads = Загрузки
-updates-installed-version = Установлена: Verso { $version }
 updates-kw-version = версия, сборка
 updates-kw-check = обновления, проверить
 updates-kw-whats-new = изменения
@@ -1200,7 +1120,6 @@ ssh-note-no-wifi-connection = Вкл, но Wi-Fi не подключён. Про
 ssh-note-no-network = Вкл, но нет сети. Включите Wi-Fi для подключения.
 sync-dir-auto = Авто
 sync-dir-manual = Вручную
-sync-preset-other = Другой
 sync-ago-just-now = только что
 sync-ago-minutes =
     { $count ->
@@ -1224,81 +1143,40 @@ sync-note-error = { $error }. Попытка: { $when }.
 sync-note-idle = Отправляет новые позиции и проверяет открытую книгу.
 sync-now = Синхронизировать
 sync-off-note = Продолжайте чтение с того же места на телефоне, в веб-читалке или на другой электронной книге через сервер синхронизации BookOrbit или KOReader.
-sync-check-server = Проверять сервер
 sync-send-position = Отправлять позицию
-sync-options-row = Параметры
 sync-kw-sync = синхронизация, позиция, сервер
-sync-kw-check = проверка, синхронизация
 sync-kw-send = отправка, синхронизация
 sync-kw-actions = синхронизировать, проверить, отправить
-sync-http-warning = Сервер не зашифрован: ваш логин и позиции могут быть перехвачены в сети.
 sync-koreader-note = Публичный сервер KOReader. Сначала создайте аккаунт в KOReader.
 sync-crosspoint-library-note = Сначала создайте аккаунт в приложении CrossPoint Sync или на его сайте. По умолчанию приложение скрывает книги без названия или имени файла.
-sync-server-login-missing = { $server } · логин не задан
 sync-username = Логин
 sync-password = Пароль
-sync-test-connection = Проверить соединение
-sync-server-address-heading = Адрес сервера
 sync-enter-password = Введите пароль
 sync-server-search = Сервер синхронизации
 sync-not-set = Не задан
 sync-address = Адрес
 sync-address-search = Адрес сервера синхронизации
 sync-login = Логин и пароль
-sync-testing = Проверка соединения…
-sync-test-ok = Подключено: адрес и логин работают.
 sync-test-unreachable = Не удалось связаться с сервером.
 sync-test-error = { $error }.
-sync-test-idle = Проверяет адрес и логин без синхронизации.
-sync-connected-toast = Подключено
 sync-server-kw-preset = сервер, bookorbit, koreader
 sync-server-kw-address = адрес, сервер
 sync-server-kw-login = логин, пароль, аккаунт
 sync-server-kw-test = проверка, подключение
 sync-send-details = Отправлять сведения о книге
-sync-send-details-note = Вместе с позицией отправляет название, автора, язык и имя файла книги, чтобы сервер мог её назвать.
 sync-server-kw-details = метаданные, название, автор, имя файла
-sync-opt-minutes =
-    { $count ->
-        [one] { $count } мин
-        [few] { $count } мин
-        [many] { $count } мин
-       *[other] { $count } мин
-    }
 sync-opt-never = Нет
 sync-opt-always = Всегда
-sync-opt-open-only = только при открытии
-sync-opt-wake-only = только при пробуждении
-sync-opt-checks-off = проверки выкл
-sync-opt-no-reading-send = без отправки при чтении
-sync-opt-every-min =
-    { $count ->
-        [one] каждые { $count } мин
-        [few] каждые { $count } мин
-        [many] каждые { $count } мин
-       *[other] каждые { $count } мин
-    }
-sync-opt-wifi-never = Wi-Fi никогда
-sync-opt-wifi-always = Wi-Fi всегда
-sync-opt-default = По умолчанию
 sync-opt-check-open = Проверять при открытии книги
 sync-opt-check-wake = Проверять, когда { $device } просыпается
-sync-opt-check-manual-note = Используется, пока «Проверять сервер» в режиме «Авто».
-sync-opt-both-checks-off-note = Если оба выключены, проверка работает вручную (только по «Синхронизировать»).
 sync-opt-send-reading = Отправлять при чтении
-sync-opt-send-every-note = Отправляет при перелистывании по истечении интервала. Закрытие и сон отправляют всегда.
-sync-opt-send-manual-note = Используется, пока «Отправлять позицию» в режиме «Авто».
 sync-opt-turn-wifi = Включать Wi-Fi для синхронизации
-sync-opt-wifi-auto-note = При открытии, пробуждении или закрытии книги при данном заряде или на зарядке. «Синхронизировать» включает Wi-Fi всегда.
 sync-opt-kw-check-open = открытие, синхронизация
 sync-opt-kw-check-wake = пробуждение, синхронизация
 sync-opt-kw-send-every = интервал, отправка
 sync-opt-kw-wifi = батарея, wi-fi
 sync-opt-match = Сопоставлять книги по
-sync-opt-match-contents = Содержимому файла
-sync-opt-match-filename = Имени файла
 sync-opt-match-note = Как на других ваших устройствах.
-sync-opt-by-filename = по имени файла
 sync-opt-kw-match = сопоставление, документ, имя файла, calibre
 
 ## Dictionaries & Lookup (#19)
@@ -1621,11 +1499,7 @@ transfer-setting-sync-saved = Данные синхронизации сохра
 transfer-setting-translate = Перевод: { $provider }
 downloads-install = Установить
 downloads-remove = Удалить
-downloads-row-installed = Установлено · { $size }
-downloads-row-available = Размер: { $size }
-downloads-row-update-first = Размер: { $size } · Сначала обновите Verso
 downloads-checking = Проверка загрузок…
-downloads-note = Установка или удаление шрифтов и словоформ перезапустит Verso. Ваши книги, настройки и позиции чтения сохранятся.
 downloads-empty-title = Загрузок пока нет
 downloads-empty-note = Дополнительные шрифты и словоформы появятся здесь, когда их предложит новый выпуск.
 downloads-update-first = Сначала обновите Verso
@@ -2328,7 +2202,6 @@ settings-what-format-tags = метки форматов
 settings-what-font-hinting = хинтинг шрифта
 about-ip-address = IP-адрес
 about-not-connected = Нет подключения
-about-with-share = { $value } · { $percent }%
 display-hinting = Свой хинтинг шрифта
 display-hinting-note = Буквы рисуются встроенным в шрифт хинтингом.
 display-kw-hinting = резкость, чёткость, пиксели, сетка, глифы
@@ -2423,20 +2296,16 @@ catalog-web-not-found = Этот каталог больше не сохранё
 catalog-web-save-failed = Не удалось сохранить каталог.
 covers-format-tags = Метки форматов книг
 covers-kw-formats = pdf, epub, cbz, fb2, тип файла, расширение, метки
-updates-card-from-file = Готово к установке из файла на устройстве { $device }
-updates-card-from-file-blocked = На устройстве { $device }, ожидаются дополнительные файлы
 updates-refused-older = Архив { $name } предназначен для более старой версии Verso.
 updates-refused-not-release = Файл { $name } не является ZIP-архивом выпуска Verso версии 0.6.0 или новее.
 updates-refused-needs-newer = Для { $name } нужна более новая версия Verso.
 updates-refused-not-signed = Файл { $name } не подписан Verso и был пропущен.
 updates-refused-damaged = Файл { $name } повреждён.
-sync-http-warning-highlights = Подключение к серверу не зашифровано: данные для входа, позиции чтения и выделения могут быть перехвачены в сети.
 sync-test-bookorbit-login = Неверное имя пользователя или пароль. Используйте данные из раздела «Настройки → KOReader» в BookOrbit, а не данные для входа в сам BookOrbit.
 sync-readest-note = Синхронизируются только позиции чтения в EPUB. Readest применяет их при следующем открытии книги.
 sync-readest-sign-in = Войти через Readest
 sync-readest-sign-in-again = Войти снова
 sync-readest-account = Выполнен вход как { $username }
-sync-readest-test-idle = Проверяет вход без синхронизации.
 sync-readest-getting-code = Получение кода…
 sync-readest-open = Отсканируйте QR-код или откройте { $link } и введите этот код:
 sync-readest-waiting = Ожидание подтверждения…
@@ -2453,7 +2322,6 @@ sync-readest-err-unreadable = Не удалось прочитать ответ 
 sync-readest-err-storage = Не удалось сохранить данные входа в Readest
 sync-readest-err-key-id = Недопустимый идентификатор сохранённого ключа Readest
 sync-send-highlights = Отправлять выделения
-sync-send-highlights-note = Отправляет выделения и заметки к ним на сервер. Обратной синхронизации нет, а сервер может передать эти данные подключённым сервисам.
 sync-send-highlights-readest-note = Заметки, цвета и правки не переносятся.
 sync-send-highlights-unsupported = Сервер не принимает выделения.
 sync-server-kw-highlights = синхронизация, выделения, заметки, цитаты
@@ -2530,7 +2398,6 @@ calibre-err-format = Verso не поддерживает этот формат �
 calibre-err-write = Не удалось записать книгу: { $error }
 calibre-err-save-book = Не удалось сохранить книгу: { $error }
 calibre-err-delete = Не удалось удалить { $name }: { $error }
-downloads-row-from-file = Из файла на устройстве { $device } · { $size }
 module-install-from-file-message = { $about }Установка из файла { $size } на { $device } без загрузки. { $unpacked } после установки. Verso перезапустится для установки.
 stats-reset = Сбросить
 stats-reset-book = Сбросить

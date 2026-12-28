@@ -52,6 +52,24 @@ impl SearchField {
         Self { name: name.into(), ..Self::new("") }
     }
 
+    /// What is typed shows as dots.
+    pub fn masked(mut self) -> Self {
+        self.text.masked = true;
+        self
+    }
+
+    /// It takes at most `limit` characters.
+    pub fn limited(mut self, limit: usize) -> Self {
+        self.text.limit = Some(limit);
+        self
+    }
+
+    /// In gray while it is empty.
+    pub fn hint(mut self, words: impl Into<String>) -> Self {
+        self.placeholder = words.into();
+        self
+    }
+
     pub fn new(placeholder: impl Into<String>) -> Self {
         Self {
             text: TextField::default(),

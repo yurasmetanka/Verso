@@ -7,7 +7,7 @@ part ("Also installs: Serif fonts"), and the blocked sheet when the part file
 is missing. Kobo (clara-bw): the notice, and the same install and clean-up.
 
 Run cargo build first (it builds verso-release too); needs minisign. Each
-device gets a signed 0.6.1 release zip and its serif fonts part file on its
+device gets a signed newer release zip and its serif fonts part file on its
 "drive", and an older install recorded in installed.json. Tapping Update
 must stage the release and exit with 85 for the launcher; the script checks
 what was staged and recorded, then plays the launcher (puts the staged
@@ -29,7 +29,8 @@ import sim
 OUT = sim.out_dir('offline-updates', clean=True)
 RELEASE = sim.ROOT / 'target/debug/verso-release'
 APP_VERSION = re.search(r'^version = "(.+)"', (sim.ROOT / 'Cargo.toml').read_text(), re.M).group(1)
-NEW = '0.6.1'
+# Newer than any version of the app.
+NEW = '99.0.0'
 COMPONENTS = [
     {'id': 'app', 'install': 'verso', 'required': True, 'description': 'Verso'},
     {'id': 'fonts-serif', 'install': 'verso/fonts/serif', 'required': False,
@@ -221,9 +222,9 @@ def launcher_then_settings(name, kobo, play, shots):
 
 
 def install_button(row):
-    """The Install button of Downloads' list row `row` (portrait; row 0 is Get dictionaries)."""
-    s = sim.Screen(*sim.DEVICES[KINDLE])
-    return s.tap(s.w - s.mm(5) - s.mm(26) / 2, s.mm(13) + s.mm(5) + row * s.mm(15) + s.mm(15) / 2)
+    """The Install button of Downloads' list row `row` (portrait)."""
+    w, h, dpi = sim.DEVICES[KINDLE]
+    return sim.tap(sim.settings_row((w, h), dpi, ('note',) * row, noted=True))
 
 
 def downloads_row():
@@ -252,7 +253,7 @@ def downloads_from_file(play):
     stat = (drive / sans).stat()
     before = read(root / 'verso/update/state.json')
     others = {p.name: p.read_bytes() for p in drive.iterdir() if p.is_file() and p.name != sans}
-    row = install_button(2)
+    row = install_button(1)
     sim.run(OUT / 'kindle-downloads-from-file.png', downloads_row(), data, books, device=dev,
             screen='settings/updates', env=e, quiet=False)
     sim.run(OUT / 'kindle-downloads-from-file-sheet.png', [*downloads_row(), *row, '--settle'], data, books, device=dev,

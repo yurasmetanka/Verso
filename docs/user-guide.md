@@ -921,7 +921,7 @@ it. These tiles have settings to open:
 | Rotate | **Screen → Rotation** |
 | Refresh, Swipe flash | **Screen → Clear the page** |
 | Deep black | **Screen** |
-| Sleep | **Screen → Sleep screen** |
+| Sleep | **Screen → Show**, under *When it sleeps* |
 | Tap turns | **Reading → By tap** |
 | Animation, Swap keys | **Reading** |
 | Sync | **Sync** |
@@ -1753,128 +1753,130 @@ time you open the book.
 Progress sync keeps your place in a book the same on every device that reads
 against the same server: Verso on this Kindle, KOReader on another reader,
 BookOrbit's web reader in a browser, or the Readest apps. Reading positions are
-synced. With *CrossPoint*, *Readest* or *Other*, Verso can also send your
-highlights (see **Send highlights** below). Books, bookmarks and reading statistics never leave the
+synced. With *CrossPoint*, *Readest* or *Another*, Verso can also send your
+highlights (see **What to send** below). Books, bookmarks and reading statistics never leave the
 Kindle.
 
 On a Kindle, **Settings → Sync** also has **Amazon’s reader**, which needs no
 server (see *With Amazon's own reader* above).
 
-Open **Settings → Sync → A server** and turn on **Server sync**. The page shows
-the two directions of sync, each
-**Automatic** (the default) or **Manual**:
+Open **Settings → Sync → A server** and tap **Server** to choose yours. The page
+has everything about it: the address and login, a test, and how it syncs.
+**Off**, in the same panel, turns sync off. The rest of the page is then gray,
+and keeps your choices for when you turn sync on again.
 
-- **Check the server** looks for a place in the book that another device read
-  further to.
-- **Send my position** sends your place in the book to the server.
+**Sync now**, at the bottom of the page, sends your place in the open book, sends
+any other positions that haven't been sent yet, and checks the open book. The
+words beside it say when that last worked, or what went wrong. If the server's
+record for one book can't be read, that book is skipped and tried again next
+time, and the others are still sent. The same happens when the server answers
+409 for a book, as Komga does when its library holds two copies of it, and when
+the server accepts a book's first position but then has no record of it. This
+usually means the address or name isn't the account you look at elsewhere. If
+the server keeps none of the books Verso sends, automatic sync waits longer
+between tries, and the words read *"The server didn't keep the position"*.
 
-Below them are the **Server** page, the **Sync options** page and **Sync now**.
-**Sync now** sends your place in the open book, sends any other positions that
-haven't been sent yet, and checks the open book. If the server's record for one
-book can't be read, that book is skipped and tried again next time, and the
-others are still sent. The same happens when the server answers 409 for a book,
-as Komga does when its library holds two copies of it, and when the server accepts a book's first
-position but then has no record of it. This usually means the address or
-username isn't the account you look at elsewhere, and the line under **Sync
-now** says so. If the server keeps none of the books Verso sends, automatic
-sync waits longer between tries, and the last result reads *"The server
-didn't keep the position"*. The line under it shows the last result. Turning sync Off keeps your
-choices for when you turn it on again.
-
-On the **Server** page:
+The first rows of the page set up the server:
 
 - **Server:** *BookOrbit* (add `/api/v1/koreader` to its address for you),
   *KOReader* (the public server KOReader's own plugin uses), *CrossPoint*
   (CrossPoint Sync's hosted server, sync.crosspointreader.com), *Readest*
-  (your account on readest.com), or *Other* for any server that speaks the same
+  (your account on readest.com), or *Another* for any server that speaks the same
   protocol. With *KOReader* or *CrossPoint*, you don't type an address. With
   *Readest*, you sign in with a code instead (see *Syncing with Readest*
   below).
-- **Address, username and password:** create the account on the server itself
+- **Address**, and **Name and password:** create the account on the server itself
   (in BookOrbit's settings, in KOReader for the public server, or in the
-  CrossPoint Sync app or website); Verso never creates one. The password is saved only as a hash, never itself. **Test
-  connection** checks the address and login without syncing. If the server
-  says the login is wrong, automatic sync waits until you change it.
-  BookOrbit's sync login is separate from the one you sign in to its website
-  with. Create it in BookOrbit under **Settings → KOReader**, and enter that
-  username and password in Verso.
-  Choose *BookOrbit* for a BookOrbit server, not *Other* with its address.
-  With *Other*, **Test connection** says *"The address answered, but not as a
-  sync server"*, because Verso reaches BookOrbit's website instead of its sync
-  service.
-  For Komga, choose *Other* and enter your Komga address with `/koreader` at
-  the end. The username is an API key from your Komga account, and the password
-  can be anything. In Komga, the library needs its option to compute hashes for
-  KOReader turned on (see *Syncing with Komga* below).
-  Enter the address the server finally answers at. If the server sends Verso
-  on to another address, for example from `http://` to `https://` or to the
-  same address with a slash at the end, **Test connection** and **Sync now**
-  show *"The server answered 301"* (or another number starting with 3). In
-  that case, enter the address it sends you to.
-- **Send book details** is available only for *CrossPoint*, *Readest* and
-  *Other*. It defaults to on for *CrossPoint* and *Readest*, and off for
-  *Other*.
-  If you set up CrossPoint Sync's hosted server under *Other* before the
-  *CrossPoint* option existed, Verso moves it to *CrossPoint* once, so book
+  CrossPoint Sync app or website); Verso never creates one. Tap a row and type
+  above the keys. The name comes first, and the password after it. To change only
+  the name, leave the password empty and tap **Save**. The password is saved only
+  as a hash, never itself.
+- **Test the connection** checks the address and login without syncing, and says
+  *Works* or what is wrong. A login the server refuses is also marked under
+  **Name and password**, and automatic sync then waits until you change it.
+
+BookOrbit's sync login is separate from the one you sign in to its website
+with. Create it in BookOrbit under **Settings → KOReader**, and enter that
+username and password in Verso.
+
+Choose *BookOrbit* for a BookOrbit server, not *Another* with its address.
+With *Another*, **Test the connection** says *"The address answered, but not as a
+sync server"*, because Verso reaches BookOrbit's website instead of its sync
+service.
+
+For Komga, choose *Another* and enter your Komga address with `/koreader` at
+the end. The username is an API key from your Komga account, and the password
+can be anything. In Komga, the library needs its option to compute hashes for
+KOReader turned on (see *Syncing with Komga* below).
+
+Enter the address the server finally answers at. If the server sends Verso
+on to another address, for example from `http://` to `https://` or to the
+same address with a slash at the end, **Test the connection** and **Sync now**
+show *"The server answered 301"* (or another number starting with 3). In
+that case, enter the address it sends you to.
+
+Under **Syncing**, **What to send** has two choices:
+
+- **Title and author** is available only for *CrossPoint*, *Readest* and
+  *Another*. It defaults to on for *CrossPoint* and *Readest*, and off for
+  *Another*.
+  If you set up CrossPoint Sync's hosted server under *Other*, as *Another* was
+  called before the *CrossPoint* option existed, Verso moves it to *CrossPoint* once, so book
   details are sent until you turn them off.
   Verso remembers your choice separately for each option.
-  All addresses you enter under *Other* share one choice.
+  All addresses you enter under *Another* share one choice.
   When this is on, Verso sends the book's title, author, language and file name
   with each position.
   When it is off or unavailable, Verso sends only the code that matches the
   book, your place in it, how far through it you are, and the device's name
   and random code.
-- **Send highlights** is available only for *CrossPoint*, *Readest* and
-  *Other*, and is off until you turn it on. Verso remembers the choice separately for each option,
-  like **Send book details**. When it is on, Verso sends each highlight's text,
+- **Highlights and notes** is available only for *CrossPoint*, *Readest* and
+  *Another*, and is off until you turn it on. Verso remembers the choice separately for each option,
+  like **Title and author**. When it is on, Verso sends each highlight's text,
   its note and the chapter it is in to the server, so the server can show them
   with the book. Highlights are sent one way only: nothing comes back, so
   highlights from the server never appear in Verso. Bookmarks aren't sent. If
-  the server doesn't take highlights, a note under the switch says so. See
+  the server doesn't take highlights, the panel says so. See
   *Sending highlights* below for when they go out and what to expect. Readest
   keeps less of a highlight: see *Syncing with Readest*.
 
 CrossPoint Sync hides books without a title or file name by default. To see
 them without sharing book details, turn on **Show books without metadata**
 under **Settings → Preferences** in the CrossPoint Sync app on each device.
-To add details to an earlier entry, turn on **Send book details** in Verso,
+To add details to an earlier entry, turn on **Title and author** in Verso,
 open the book and choose **Sync now**.
 
 You can also paste the address, username and password from a phone or computer
 in the **Sync** section of the Wi-Fi transfer web app's **Settings** tab,
 which never shows them again.
 
-With **Check the server** on Automatic, Verso checks when you open a book and
-when the Kindle wakes with a book open. With **Send my position** on Automatic,
-it sends your position when you close the book, when the Kindle sleeps, and
-while you read. While you read and when the Kindle goes to sleep, Verso
-can only send if Wi-Fi is already connected. Otherwise, it saves your place
-and tries again when Wi-Fi connects or the Kindle wakes. If you're switching
-devices, use **Sync now** before putting the Kindle to sleep.
+**When** sets what happens without you asking:
 
-A direction on **Manual** does nothing by itself. **Sync now** in Settings
-or the Top Drawer does both a send and a check.
-
-The **Sync options** page sets when the Automatic directions run:
-
-- **Check when a book opens** and **Check when the Kindle wakes** are both on by
-  default. With both off, only **Sync now** checks.
-- **Send while reading** sets how often your position is sent while you read:
-  *Off*, *1 min*, *5 min* (the default) or *15 min*. The send happens on the
-  first page turn after that time. Verso also saves your place for sending
-  when you close the book or put the Kindle to sleep.
-- **Turn Wi-Fi on to sync** works with Automatic Wi-Fi (**Settings → General →
-  Wi-Fi**). Opening, waking and closing a book turn Wi-Fi on for the sync
-  when the battery is at the level you pick or charging: *Never*, *10%+*,
-  *20%+* (the default), *30%+* or *Always*. Wi-Fi goes off again about 90
+- **Get the newer place** looks for a place in the book that another device read
+  further to: **Opening a book**, and **Waking up** with a book open. Both are on
+  by default. With both off, only **Sync now** checks.
+- **Send my place** sends your place **When I close a book or it sleeps** (on by
+  default), and while you read.
+- **And while reading, after minutes** sets how often it is sent while you read:
+  *Off*, *1*, *5* (the default) or *15* minutes. The send happens on the first
+  page turn after that time. It is gray while **Send my place** is off.
+- **Turn Wi-Fi on for it, from this battery level** works with Automatic Wi-Fi
+  (**Settings → General → Wi-Fi**). Opening, waking and closing a book turn Wi-Fi
+  on for the sync when the battery is at the level you pick or charging: *Never*,
+  *10%*, *20%* (the default), *30%* or *Always*. Wi-Fi goes off again about 90
   seconds later. **Sync now** always turns Wi-Fi on. Without Automatic Wi-Fi,
-  this option is greyed out and sync uses Wi-Fi only when it's already on.
-- **Match books by** sets how the server tells which book is which: *File
-  contents* (the default) or *File name*. Pick the same as your other devices.
-  In KOReader this is the **Document matching method**, and its *Binary*
-  setting is *File contents*. With *File name*, renaming a book's file makes
-  it a different book on the server: its position goes out under the new
-  name.
+  this choice is gray and sync uses Wi-Fi only when it's already on.
+
+While you read and when the Kindle goes to sleep, Verso can only send if Wi-Fi is
+already connected. Otherwise, it saves your place and tries again when Wi-Fi
+connects or the Kindle wakes. If you're switching devices, use **Sync now** before
+putting the Kindle to sleep. It is also a tile in the Top Drawer.
+
+**Find books by** sets how the server tells which book is which: *Their contents*
+(the default) or *Their file name*. Pick the same as on your other devices. In
+KOReader this is the **Document matching method**, and its *Binary* setting is
+*Their contents*. With *Their file name*, renaming a book's file makes it a
+different book on the server: its position goes out under the new name.
 
 When another device has a newer position, Verso shows a card like
 *"Phone: p. 214 · 62% · 2 hours ago"*, with **Stay here**
@@ -1886,7 +1888,7 @@ that moves you, and it leaves a way back.
 A newer position can be earlier in the book. If another device has a new
 position you haven't seen, Verso keeps it on the server. **Sync now** tells
 you when this happens in the open book. Verso remembers the position so it
-can offer it the next time you open the book, even with checking on Manual
+can offer it the next time you open the book, even with both checks off
 or without a network.
 
 The first **Sync now** for an account also sends the position of every book
@@ -1909,7 +1911,7 @@ Things to know:
 
 ### Syncing with Readest
 
-Choose *Readest* on the **Server** page and tap **Sign in with Readest**. Verso
+Choose *Readest* under **Server** and tap **Sign in with Readest**. Verso
 shows a QR code, a link and a code. Scan the QR code with a phone that is signed
 in to Readest, or open the link on any device and type the code. Once you
 approve it there, the Kindle is signed in. The code works for 10 minutes; after
@@ -1931,13 +1933,13 @@ Things to know:
   book there, and only forward. If you went back in Verso, Readest stays where
   it was.
 - The book has to be in your Readest library. If your copy there is a different
-  file, Readest finds it by the title and author, so keep **Send book details**
+  file, Readest finds it by the title and author, so keep **Title and author**
   on.
 - Readest saves the start of its own page, which often holds more text than the
   Kindle's. Verso therefore doesn't offer a place in Readest that is only up to
   three pages behind yours. A place just behind the one Verso sent last counts
   as yours too, so it doesn't stop Verso from sending your position.
-- With **Send highlights** on, your highlights appear in Readest in yellow.
+- With **Highlights and notes** on, your highlights appear in Readest in yellow.
   Verso doesn't send their notes and colours, because Readest doesn't keep them.
   Removing a highlight in Verso removes it in Readest too, but a change to one
   that was already sent doesn't reach it.
@@ -1946,7 +1948,7 @@ Things to know:
 
 ### Sending highlights
 
-With **Send highlights** on, a new, edited or removed highlight goes out at the
+With **Highlights and notes** on, a new, edited or removed highlight goes out at the
 same moments as a position: when you close the book, when the Kindle sleeps,
 when it wakes, and while you read. Verso sends a book's highlights only after
 that book's position is on the server, because the server needs to know the
@@ -1962,7 +1964,7 @@ Kindle wakes. Until then it isn't on the server.
 
 Things to know:
 
-- Changing **Match books by**, or changing a book's file when matching by file
+- Changing **Find books by**, or changing a book's file when matching by file
   contents, makes a new book on the server. The old one keeps its highlights.
 - A highlight you remove while signed in to another account isn't removed from
   this one.
@@ -1970,10 +1972,10 @@ Things to know:
   that time.
 - CrossPoint Sync passes new highlights on to the services connected there, such as Readwise.
 
-With *File contents*, the server compares the first few kilobytes of the
+With *Their contents*, the server compares the first few kilobytes of the
 file, so only byte-identical copies of the same book sync with each other. Use
-*File name* when your devices have different copies of a book, such as the ones
-Calibre converts for each device. With *File name*, copies sync when their file
+*Their file name* when your devices have different copies of a book, such as the ones
+Calibre converts for each device. With *Their file name*, copies sync when their file
 names are the same, extension included. After you change this setting, the
 next **Sync now** sends all your books again under their new names. On a plain
 kosync server that's all it takes. BookOrbit syncs
@@ -1981,8 +1983,8 @@ only books uploaded to its own library, so upload the book there too. Verso
 skips a book BookOrbit doesn't have and goes on with the others. Only EPUB,
 PDF, CBZ and CBT books sync.
 
-An `http://` address (one without encryption) works, with a warning under the
-field: your login and reading positions can be read on the network. Only
+An `http://` address (one without encryption) works, with a warning in **What to
+send**: your login and reading positions can be read on the network. Only
 progress sync accepts such an address; everything else in Verso that talks to
 a server stays encrypted.
 
@@ -1994,7 +1996,8 @@ Verso checks for updates at `updates.verso-reader.app`, a mirror of the
 GitHub Releases, over HTTPS. It checks when it starts and when the Kindle
 wakes, at most every 6 hours, and only over Wi-Fi that is already on. You can
 turn this off with **Settings → General → Updates → Check automatically**,
-and check at any time with **Check for updates**.
+and check at any time with **Check now**. The page says what is wrong when
+a check fails.
 
 With Automatic Wi-Fi, Verso also checks whenever Wi-Fi comes on for something
 else. And if a day has passed since the last check when Verso starts or the
@@ -2017,13 +2020,16 @@ day, and not below 20% battery unless the Kindle is charging.
   plain text on the screen says *Verso couldn't finish switching versions* for
   8 seconds, and a problem report is saved. Free some space or restart the
   Kindle and try again, or install Verso again from its zip or KPM package.
+- **When an update is ready**, the top of **Settings → General → Updates** says
+  what is new. **Update** installs it, **All changes** shows its release notes,
+  and **Skip this one** stops the notice about this version.
 - **Release notes:** an update offer shows the release notes, split into pages
   when they're long (swipe, or use ‹ and ›). The first time Verso opens after
   an update, **What’s new** shows the notes for up to five versions since the
   one you had. **Settings → General → Updates → What’s new** shows the
   current version's notes again.
-- **Go back:** **Settings → General → Updates → Go back** undoes the last
-  update. After you install or remove a download, Go back is hidden until the
+- **Go back:** **Settings → General → Updates → Go back to** the version before
+  undoes the last update. After you install or remove a download, Go back is hidden until the
   next update.
 - **Highlight styles after going back:** if you go back to a version from
   before highlight styles and colours, its books show underlines,
@@ -2040,7 +2046,7 @@ If your Kindle never goes online, you can update it from a file. This works from
 3. If you installed any downloads from the list below, such as fonts or Russian word forms, copy their files from the same release beside the zip. They are named like `fonts-serif-<version>.tar.gz` (`kobo-fonts-serif-<version>.tar.gz` on a Kobo). A download you installed keeps the old version of its files until you do this, so the update waits for the file of any installed download that the new release changes. A file for a download you haven't installed is installed along with the update.
 4. Eject the Kindle and start Verso.
 
-Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. **Skip this version** works as it does for an online update. **Later** hides the offer until you start Verso again or copy a different file.
+Home and **Settings → General → Updates** now offer the update as coming from a file, with its release notes. **Update** restarts Verso into the new version. It uses the same checks, 2-minute trial, automatic rollback and **Go back** as an online update, and it never turns Wi-Fi on. **Skip this one** works as it does for an online update. **Later** hides the offer until you start Verso again or copy a different file.
 
 Once the new version has started, Verso deletes the files the next time it starts, you open **Settings → General → Updates** or you install another update from a file. If the update is rolled back, it keeps them. Only the files the update used are deleted: other copies, such as an older zip or a second copy in another folder, stay until you delete them.
 
@@ -2057,8 +2063,9 @@ A damaged download file stops the update before anything changes. A message name
 
 ### Downloads
 
-**Settings → General → Updates → Downloads** links to **Get dictionaries**,
-and lists optional extras that updates then keep up to date:
+**Settings → General → Updates → Downloads** lists optional extras that updates
+then keep up to date. Dictionaries have their own list, under **Settings →
+Reading → Dictionaries → Get dictionaries**. The extras are:
 
 - Russian word forms
 - serif fonts: Charis, Source Serif 4, EB Garamond and Libron
@@ -2205,27 +2212,23 @@ what it is using now, so a problem report can carry real numbers. On a Kobo or a
 Tolino, the page is called **About this Kobo** or **About this Tolino**. It
 shows no firmware version there yet.
 
-- **Device:** the model, the firmware version, the Verso version with its
-  build, and the uptime since the Kindle last restarted (on older Kindles
-  that is time awake, as their clock stops while asleep). **IP address** is
-  the Kindle's address on your Wi-Fi network, or **Not connected** when Wi-Fi
-  is off or hasn't joined a network.
-- **Resources:** **RAM free / total** is the memory still available to
-  apps, then all the memory the Kindle has. **Verso RAM used** is how much
-  of it Verso itself holds. **Storage free / total** is the space left for
-  your books and files, then the size of that storage. The RAM and storage
-  rows also show the percentage that is free. **Verso RAM used** shows
-  Verso's percentage of all the memory. A percentage is left out when the
-  row has no room for it. The processor rows show how busy it is and how
-  much of it Verso is using, and **Load** shows the load average. Where
-  the kernel is too old to report available memory (the Paperwhite 2,
-  Basic 1 and Voyage), Verso works out the free figure itself and marks it
-  *(est.)*. Auto-refresh re-reads the memory, processor and load figures;
-  storage is read when the page opens and when you tap **Refresh**.
-- **Auto-refresh:** *Off* or *3s*. It starts Off every time the page opens,
-  and again if you turn the screen. Verso does not remember it, because
-  re-reading costs battery and a little screen wear, and the readings then
-  include the cost of taking them. **Refresh** re-reads once.
+- **At the top** are the model, the firmware version, the Verso version with its
+  build, and how long the Kindle has been running since it last restarted (on
+  older Kindles that is time awake, as their clock stops while asleep).
+  **IP address** is the Kindle's address on your Wi-Fi network, or
+  **Not connected** when Wi-Fi is off or hasn't joined a network.
+- **Memory and storage:** **Free memory** is what is still available to apps, of
+  all the Kindle has. **Used by Verso** is how much of it Verso itself holds.
+  **Free storage** is the space left for your books and files. The processor
+  lines show how busy it is and how much of it Verso is using, and **Load** shows
+  the load average. Where the kernel is too old to report available memory (the
+  Paperwhite 2, Basic 1 and Voyage), Verso works out the free figure itself and
+  marks it *(est.)*.
+- **Measuring again:** the button at the top right reads everything once more.
+  **Keep measuring** reads memory, processor and load every 3 seconds. It is off
+  every time the page opens, and again if you turn the screen, because measuring
+  costs battery and a little screen wear, and the readings then include the cost
+  of taking them.
 
 The page shows no serial number, network details or account information, so
 it is safe to photograph for a [problem report](#problem-reports).
@@ -2238,62 +2241,50 @@ over the screen you are on, such as an open book.
 When the Kindle sleeps, it shows the cover of the book you're reading (or read
 last), or the book's title. To use your own pictures, put PNG or JPEG files in
 `/mnt/us/verso/sleep/`, without subfolders, over USB or through Wi-Fi
-transfer's **Files → Sleep pictures**. Pictures inside a subfolder aren't used,
-and the Sleep screen page says so when the folder has one. Then open
-**Settings → Screen → Sleep screen**:
+transfer's **Files → Sleep pictures**. Then open **Settings → Screen**. The rows
+under **When it sleeps** each open a panel:
 
-- **Show:** *Book cover* (default), *Pictures*, or *Cover while reading*, which
-  shows the cover if the Kindle goes to sleep in a book, and a picture
-  otherwise.
-- **Fill the screen with the cover:** off by default, so the whole cover shows
-  with bars on two sides. Turn it on to enlarge the cover until it fills the
-  screen. Covers seldom have the screen's shape, so a little of the cover's top
-  and bottom, or of its sides, is cut off.
-- **Cover background:** the colour of the bars around a cover that doesn't
-  fill the screen, and of any transparent part of a cover: *White* or *Black*
-  (default). It applies whenever a cover shows, so it stays enabled with
-  **Show** set to *Pictures*. Right after a change, the next sleep may still
-  show the other colour while the new one is prepared.
-- **Pictures:** opens a page with the picture settings, **Order**, **Picture**,
-  **Fit** and **Background**. The **Pictures** row shows the current choices in
-  one line.
+- **Show:** *Book cover* (default), *Pictures*, or *Cover in a book, else
+  pictures*, which shows the cover if the Kindle goes to sleep in a book, and a
+  picture otherwise.
+- **Cover:** *Whole* (default) shows the whole cover, with bars on two sides, and
+  *Fill* enlarges it until it fills the screen. Covers seldom have the screen's
+  shape, so *Fill* cuts off a little of the cover's top and bottom, or of its
+  sides. *Black sides* (default) and *White sides* set the colour of the bars,
+  and of any transparent part of a cover. Right after a change, the next sleep
+  may still show the other colour while the new one is prepared.
+- **Pictures:** how your own pictures show.
 
-On the **Pictures** page:
+The **Cover** row is gray while no cover can show. The **Pictures** row is gray
+with **Show** on *Book cover*, but it still opens, because it says where to put
+pictures.
 
-- **Order:** *Shuffle* (default), which shows every picture once before any
-  repeats, *In order*, by file name, or *Selected*, which always shows the one
-  picture named by the **Picture** row.
-- **Picture:** the file name of the picture *Selected* shows, or *None* until
-  one is picked. It is enabled only when **Show** is not *Book cover* and
-  **Order** is *Selected*. Tapping it opens a grid of the pictures that are
-  ready, each shown small with its file name under it, and a check mark on the
-  chosen one. The bars and transparent parts show in the **Background** you
-  chose, as they will at sleep. Tap the pager at the bottom to turn pages.
-  Tapping a picture saves it and returns to the **Pictures** page. Tapping the
-  checked picture returns without changing anything. A picture added a moment
-  ago can show as an empty frame until its small version is ready. Its name
-  is still there, and you can pick it.
-- **Fit:** *Fill* (default), which crops a picture to fill the screen, or
-  *Fit*, which shows the whole picture.
-- **Background:** what shows through the transparent parts of a PNG, and in the
-  bars around a fitted picture: *Transparent* (default, leaving the screen you
-  were on visible behind it in light or dark mode), *White* or *Black*.
+In the **Pictures** panel:
 
-**Fit** and **Background** apply to the selected picture exactly as to the
-others. Choosing *Selected* does not open the picture grid by itself. The
-**Picture** row is the way in.
+- **Show them:** *Shuffled* (default), which shows every picture once before any
+  repeats, or *In order*, by file name.
+- **Always the same one** opens a grid of the pictures that are ready, each shown
+  small with its file name under it, and a check mark on the chosen one. Tap a
+  picture to choose it. The bars and transparent parts show as they will at
+  sleep. A picture added a moment ago can show as an empty frame until its small
+  version is ready. You can still pick it.
+- **Size:** *Fill* (default), which crops a picture to fill the screen, or
+  *Whole*, which shows the whole picture.
+- **Behind the picture:** what shows through the transparent parts of a PNG, and
+  in the bars around a whole picture: *White*, *Black* or *Page* (default), which
+  leaves the page you were on visible behind it, in light or dark mode.
 
-If the chosen file is deleted, renamed or damaged, the book cover shows
-instead, and the **Picture** row keeps naming the missing file, so you can see
-what to fix. Nothing silently falls back to another picture. A file deleted
-after the last library pass still shows from the prepared cache until the next
-pass runs, the same lag every order has. Switching back to *Shuffle* or
-*In order* resumes where those orders left off.
+If the file of the one picture is deleted, renamed or damaged, the book cover
+shows instead. The **Pictures** row keeps naming the missing file, so you can see
+what to fix. Verso never shows another picture in its place. A file you just
+deleted can still show until Verso next looks through the folder. Going back to
+*Shuffled* or *In order* goes on where those left off.
 
-The page shows how many pictures are ready and how many were skipped. A
-picture is skipped when it is damaged, in another format, more than 8,192
-pixels on a side, or larger than 25 megapixels (16 megapixels on Kindles with
-512 MB of memory).
+The panel says how many pictures there are, and how many were skipped. A picture
+is skipped when it is damaged, in another format, more than 8,192 pixels on a
+side, or larger than 25 megapixels (16 megapixels on Kindles with 512 MB of
+memory). Pictures inside a subfolder aren't used, and the panel says so when the
+folder has one.
 
 If your Kindle has a passcode, waking it shows the Kindle's own passcode
 screen over its own lock screen, the same as without Verso. After you enter
@@ -2302,8 +2293,8 @@ a second.
 
 ### Problem reports
 
-To save a problem report, use **Settings → General → Help → Create problem
-report**, or **KUAL → Verso → Create problem report** if Verso can't start. It
+To save a problem report, use **Settings → General → Help → Report a
+problem**, or **KUAL → Verso → Create problem report** if Verso can't start. It
 writes `report-<date>-<time>.txt` to `/mnt/us/verso/reports/`. When Verso exits
 unexpectedly, it saves a `crash-*.txt` there too, keeping the newest five.
 

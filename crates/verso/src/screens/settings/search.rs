@@ -29,8 +29,8 @@ use crate::store::Store;
 use crate::ui::theme::Theme;
 use crate::ui::widgets::{Keyboard, SearchField};
 
-use super::model::{Kind, Page, Row, RowId};
-use super::rows::{Item, RowItem};
+use super::model::{End, Kind, Page, Row, RowId};
+use super::rows::{Form, Item, RowItem};
 use super::{Env, PageId, Shape};
 
 /// One thing search finds: a page, or a row on one.
@@ -54,9 +54,10 @@ pub(super) struct Entry {
 impl Entry {
     fn page(id: PageId, store: &Store) -> Self {
         let l10n = store.l10n();
-        let name = id.row_name(l10n).into_owned();
-        // A page or panel with a longer title is found by that too.
-        let words = words(&name).into_iter().chain(words(&id.title(l10n))).collect();
+        let name = id.found_name(l10n).into_owned();
+        // A page or panel is found by its row and its title too.
+        let names = [id.row_name(l10n), id.title(l10n)];
+        let words = words(&name).into_iter().chain(names.iter().flat_map(|name| words(name))).collect();
         Self {
             page: id,
             row: None,
@@ -311,12 +312,15 @@ impl Search {
                 None => RowItem {
                     page,
                     id: row,
+                    form: Form::Row,
                     name: entry.name.clone(),
                     sub,
                     value: entry.value.clone(),
                     switch: None,
                     enabled: true,
+                    gray: false,
                     dot: false,
+                    end: End::Arrow,
                     opens: (row.is_none() || page.shape() == Shape::Panel).then_some(page),
                 },
             }));

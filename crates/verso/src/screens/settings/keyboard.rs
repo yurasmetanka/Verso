@@ -43,8 +43,8 @@ impl Page for KeyboardLayoutsPage {
         PageId::KeyboardLayouts
     }
 
-    fn wide_panel(&self) -> bool {
-        true
+    fn panel_mm(&self) -> f32 {
+        super::panel::WIDE_MM
     }
 
     fn sections(&self) -> Vec<Section> {

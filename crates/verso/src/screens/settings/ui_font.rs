@@ -5,7 +5,6 @@
 //! packs there are to download.
 use crate::document::FontFace;
 use crate::gfx::Icon;
-use crate::screens::downloads::DownloadsScreen;
 use crate::screens::text_sheet::{FirstFont, INTER, MoreFonts, listed_fonts};
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, UiFont};
@@ -123,12 +122,7 @@ impl Page for InterfaceFontPage {
                 self.page = if self.page >= self.last_page() { 0 } else { self.page + 1 };
                 Action::None
             }
-            ("download", RowEvent::Tap) => Action::Push(Box::new(DownloadsScreen::new(
-                cx.theme,
-                cx.screen,
-                self.env.store.clone(),
-                self.env.waker.clone(),
-            ))),
+            ("download", RowEvent::Tap) => Action::OpenSettings(Some(PageId::Downloads.into())),
             _ => Action::None,
         }
     }
