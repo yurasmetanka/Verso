@@ -136,6 +136,25 @@ impl Reader {
     pub(super) fn hand(&self) -> Side {
         Side::of_hand(self.settings.tap_zones)
     }
+    /// The bars are placed for the hand holding the device. Places the ones
+    /// that are up again when Settings, opened over this book, changed it.
+    pub(super) fn follow_hand(&mut self, cx: &mut EventCx) {
+        let hand = self.hand();
+        if self.search_bar.as_ref().is_some_and(|bar| bar.hand() != hand) {
+            self.rebuild_search_bar(cx.theme);
+            cx.redraw();
+        }
+        let places = self.bar_places();
+        let moved = match &mut self.overlay {
+            Overlay::Contents(contents) => contents.follow_hand(hand, places, cx.theme),
+            Overlay::Highlights(view) => view.follow_hand(hand, places, cx.theme),
+            Overlay::Search(view) => view.follow_hand(hand, places, cx.theme),
+            _ => false,
+        };
+        if moved {
+            cx.redraw();
+        }
+    }
     /// The side a panel was last on.
     pub(super) fn last_side(&self) -> Side {
         self.menu_side.unwrap_or_else(|| self.hand())

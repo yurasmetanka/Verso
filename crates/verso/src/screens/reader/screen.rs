@@ -448,6 +448,7 @@ impl Screen for Reader {
             self.sync_lookup_size(&saved, cx);
             cx.redraw();
         }
+        self.follow_hand(cx);
         // A pull *Sync now* asked for while Settings was on top.
         self.receive_sync(cx);
     }
@@ -464,6 +465,7 @@ impl Screen for Reader {
             }
             self.sync_lookup_size(&saved, cx);
         }
+        self.follow_hand(cx);
         if let Overlay::Lookup(lookup) = &mut self.overlay {
             lookup.receive(cx);
         }

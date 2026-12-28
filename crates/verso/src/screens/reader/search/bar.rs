@@ -21,6 +21,7 @@ use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::first_fitting;
 use crate::ui::widgets::{NavButton, Tile};
 
+#[derive(Debug, PartialEq, Eq)]
 pub(in crate::screens::reader) enum BarEvent {
     Previous,
     Next,
@@ -61,6 +62,7 @@ enum Part {
 pub(in crate::screens::reader) struct SearchBar {
     screen: Rect,
     /// The large bar.
+    hand: Side,
     rect: Rect,
     folded: bool,
     /// Just opened from the list: it may still go small (`settle`).
@@ -123,6 +125,7 @@ impl SearchBar {
         let line_touch = Rect::new(line.center().x - t.target, rect.y + top - t.target, 2 * t.target, t.target);
         Self {
             screen,
+            hand,
             rect,
             folded: false,
             opened: false,
@@ -136,6 +139,11 @@ impl SearchBar {
             parts: Vec::new(),
             owns: false,
         }
+    }
+
+    /// Which hand it is placed for.
+    pub fn hand(&self) -> Side {
+        self.hand
     }
 
     /// Whether it is small.
@@ -201,10 +209,9 @@ impl SearchBar {
         if !self.owns {
             return (false, None);
         }
-        if self.folded && matches!(g, Gesture::LongPress(_)) {
-            // A hold is the page's: the small bar's areas are over its last
-            // line of text and its own bottom bar.
+        if self.lets_go(g) {
             self.parts.iter_mut().for_each(|(.., press)| *press = Press::default());
+            self.line_press = Press::default();
             self.owns = false;
             return (false, None);
         }
@@ -212,6 +219,18 @@ impl SearchBar {
             self.owns = false;
         }
         (true, if self.folded { self.touch_small(g) } else { self.touch_large(g) })
+    }
+
+    /// Whether this touch is the page's after all: a hold or a swipe to the
+    /// side, where the bar's touch areas are over the page. The bar has no use
+    /// for either.
+    fn lets_go(&self, g: &Gesture) -> bool {
+        let from = match *g {
+            Gesture::LongPress(p) => p,
+            Gesture::Swipe { dir: Direction::Left | Direction::Right, from, .. } => from,
+            _ => return false,
+        };
+        self.folded || !self.rect.contains(from)
     }
 
     fn touch_small(&mut self, g: &Gesture) -> Option<BarEvent> {

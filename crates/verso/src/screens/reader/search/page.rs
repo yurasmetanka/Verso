@@ -17,7 +17,7 @@ use crate::store::{SearchedIn, Store};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::{DrawCx, Press, PressEvent};
-use crate::ui::widgets::side_panel::SidePanel;
+use crate::ui::widgets::side_panel::{Side, SidePanel};
 use crate::ui::widgets::{ActionPanel, Keyboard, KeyboardState, PanelRow, SearchField, SearchFieldEvent, Tile};
 use std::sync::Arc;
 use std::time::Instant;
@@ -102,6 +102,10 @@ impl SearchView {
     pub fn set_places(&mut self, places: Vec<Place>, t: &Theme) {
         self.shell.set_places(places, t);
         self.place(t);
+    }
+    /// See `Shell::follow_hand`.
+    pub fn follow_hand(&mut self, hand: Side, places: Vec<Place>, t: &Theme) -> bool {
+        self.shell.follow_hand(hand, places, t)
     }
     pub fn close_panel(&mut self) {
         self.held = None;

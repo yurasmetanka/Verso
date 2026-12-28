@@ -16,6 +16,7 @@ use crate::screens::book_page::mirrored;
 use crate::screens::reader::grouped::{Pages, number_column};
 use crate::ui::theme::{INK, INK_FILL, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::DrawCx;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 const LINES: usize = 3;
@@ -39,6 +40,21 @@ struct Of {
     width: i32,
 }
 
+/// The lines a result takes, and what they are the lines of. A search that
+/// runs again, after a new layout of the book, finds the same text.
+struct Counted {
+    text: u64,
+    lines: i32,
+}
+
+impl Counted {
+    fn text_of(hit: &SearchHit) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        (&hit.before, &hit.matched, &hit.after).hash(&mut hasher);
+        hasher.finish()
+    }
+}
+
 struct Row {
     /// The contents entry it is under; None before the first.
     chapter: Option<usize>,
@@ -49,6 +65,8 @@ struct Row {
 pub(super) struct Results {
     of: Option<Of>,
     rows: Vec<Row>,
+    /// By result, for the same width. Outlives the rows.
+    counted: Vec<Counted>,
     pages: Option<Pages>,
     area: Rect,
     /// The book is right-to-left.
@@ -69,6 +87,9 @@ impl Results {
         let room = self.room(area, text, t);
         let same = |of: &Of| of.request == session.next_id && Arc::ptr_eq(&of.toc, toc) && of.width == room.width;
         if !self.of.as_ref().is_some_and(same) || session.hits.len() < self.rows.len() {
+            if self.of.as_ref().is_some_and(|of| of.width != room.width) {
+                self.counted.clear();
+            }
             self.of = Some(Of { request: session.next_id, toc: Arc::clone(toc), width: room.width });
             (self.rows, self.pages) = (Vec::new(), None);
         }
@@ -76,7 +97,7 @@ impl Results {
             (self.pages, self.area) = (None, area);
         }
         for hit in &session.hits[self.rows.len()..] {
-            let lines = lay_out(hit, &room, text, t).len().max(1) as i32;
+            let lines = self.count(self.rows.len(), hit, &room, text, t);
             self.rows.push(Row { chapter: reader::chapter(toc, hit.page), lines });
         }
         let pages = self.pages.get_or_insert_with(|| Pages::new(area, t));
@@ -84,6 +105,18 @@ impl Results {
             let starts = i == 0 || self.rows[i - 1].chapter != self.rows[i].chapter;
             pages.push(starts, self.rows[i].lines * passage(t).line + 2 * t.mm(PAD_MM));
         }
+    }
+
+    /// The lines of result `i`: laying one out is the slow part.
+    fn count(&mut self, i: usize, hit: &SearchHit, room: &Room, text: &mut TextRenderer, t: &Theme) -> i32 {
+        let of = Counted::text_of(hit);
+        if let Some(known) = self.counted.get(i).filter(|known| known.text == of) {
+            return known.lines;
+        }
+        let lines = lay_out(hit, room, text, t).len().max(1) as i32;
+        self.counted.truncate(i);
+        self.counted.push(Counted { text: of, lines });
+        lines
     }
 
     fn room(&self, area: Rect, text: &mut TextRenderer, t: &Theme) -> Room {
@@ -203,5 +236,36 @@ fn draw_lines(cx: &mut DrawCx, lines: &[Vec<Piece>], area: Rect, ink: u8, invert
             };
             cx.label(&piece.text, style, ink, at, HAlign::Left);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::hit;
+    use super::*;
+
+    /// Laying out hundreds of results takes seconds on a Kindle, so a search
+    /// that runs again doesn't do it for the ones with the same text.
+    #[test]
+    fn a_search_that_runs_again_counts_only_the_lines_of_new_text() {
+        let (t, mut text) = (Theme::for_dpi(150), TextRenderer::new());
+        let toc: Arc<[TocEntry]> = Arc::from([]);
+        let mut session = Session { hits: vec![hit("a ", "Ada", " b"), hit("c ", "Ada", " d")], ..Session::default() };
+        let mut results = Results::default();
+        let mut sync = |results: &mut Results, session: &Session, w| {
+            results.sync(session, &toc, Rect::new(0, 0, w, 700), &mut text, &t);
+            results.rows.iter().map(|row| row.lines).collect::<Vec<_>>()
+        };
+        assert_eq!(sync(&mut results, &session, 600), [1, 1]);
+        results.counted.iter_mut().for_each(|known| known.lines = 3);
+        session.next_id += 1;
+        let all = std::mem::take(&mut session.hits);
+        assert!(sync(&mut results, &session, 600).is_empty());
+        session.hits = all;
+        assert_eq!(sync(&mut results, &session, 600), [3, 3]);
+        session.next_id += 1;
+        session.hits[1].after = " e".into();
+        assert_eq!(sync(&mut results, &session, 600), [3, 1]);
+        assert_eq!(sync(&mut results, &session, 500), [1, 1], "of another width");
     }
 }

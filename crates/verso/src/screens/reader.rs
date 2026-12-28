@@ -838,12 +838,7 @@ impl Reader {
         self.overlay = Overlay::None;
         let l10n = self.store.l10n();
         self.annotations.l10n = l10n;
-        let hand = self.hand();
-        if let Some(bar) = &mut self.search_bar {
-            let folded = bar.folded();
-            *bar = SearchBar::new(t, self.screen, hand, l10n);
-            bar.set_folded(folded);
-        }
+        self.rebuild_search_bar(t);
         if let Some(bar) = &mut self.extension {
             *bar = annotations::ExtendBar::new(t, self.screen, l10n, self.adjusting.is_some());
         }

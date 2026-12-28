@@ -342,6 +342,16 @@ impl Reader {
             self.search.refresh(self.cache.generation, &self.worker);
         }
     }
+    /// Places the bar on the page again, as large or small as it is: for
+    /// another font, or the other hand.
+    pub(super) fn rebuild_search_bar(&mut self, t: &Theme) {
+        let hand = self.hand();
+        if let Some(bar) = &mut self.search_bar {
+            let folded = bar.folded();
+            *bar = SearchBar::new(t, self.screen, hand, self.store.l10n());
+            bar.set_folded(folded);
+        }
+    }
     /// A new query: the old one's hit mark goes, but the bar and the way
     /// back to where searching began stay until a hit of the new one opens.
     fn start_query(&mut self, query: &str) {

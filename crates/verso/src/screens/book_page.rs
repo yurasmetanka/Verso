@@ -217,6 +217,16 @@ impl Shell {
         }
     }
 
+    /// Places the bar's buttons for `hand`. Returns whether it was another.
+    pub fn follow_hand(&mut self, hand: Side, places: Vec<Place>, t: &Theme) -> bool {
+        let moved = hand != self.setup.hand;
+        if moved {
+            self.setup.hand = hand;
+            self.set_places(places, t);
+        }
+        moved
+    }
+
     /// The side panels open on now.
     pub fn side(&self) -> Side {
         self.setup.side

@@ -423,11 +423,19 @@ fn the_way_back_names_the_page_where_the_search_began() {
     assert!(r.search.origin.is_none() && r.search_bar.is_none());
     // It is at the edge where the hand is, wherever a panel last opened.
     assert!(button.right() > 580, "{button:?}");
-    r.settings.tap_zones = crate::store::TapZones::Mirrored;
     r.menu_side = Some(Side::Right);
-    test_cx(&theme, |cx| r.open_search(None, cx));
+    test_cx(&theme, |cx| {
+        r.open_hit(1, true, cx);
+        r.search_bar.as_mut().unwrap().set_folded(true);
+        r.open_search(None, cx);
+    });
+    // The other hand, chosen in Settings over this page.
+    r.store.update_settings(|s| s.tap_zones = crate::store::TapZones::Mirrored).unwrap();
+    test_cx(&theme, |cx| r.on_background(cx));
     let left = view(&r).shell().button(Place::Page).expect("the way back");
     assert!(left.x < 20, "{left:?}");
+    let bar = r.search_bar.as_ref().unwrap();
+    assert!(bar.hand() == Side::Left && bar.folded());
     // Page numbers of an earlier layout say nothing.
     test_cx(&theme, |cx| r.open_hit(1, true, cx));
     r.cache.generation += 1;
@@ -442,7 +450,7 @@ fn the_way_back_names_the_page_where_the_search_began() {
 fn swipes_on_the_bar_change_its_size_and_never_open_quick_settings() {
     use crate::geom::Point;
     let theme = Theme::for_dpi(150);
-    let (mut r, _commands) = searching("search-swipes", 3);
+    let (mut r, commands) = searching("search-swipes", 3);
     test_cx(&theme, |cx| r.open_hit(1, true, cx));
     let folded = |r: &Reader| r.search_bar.as_ref().unwrap().folded();
     let swipe = |r: &mut Reader, dir, from: Point, y| {
@@ -506,6 +514,29 @@ fn swipes_on_the_bar_change_its_size_and_never_open_quick_settings() {
         assert!(!bar.on_gesture(&Gesture::LongPress(p)).0 && !bar.on_gesture(&Gesture::End(p)).0);
         assert!(bar.folded());
     }
+    // Large, it does so where the line's touch area is over the text. Both
+    // sizes leave the page its swipes too.
+    bar.set_folded(false);
+    let (over, on) = (bar.line_touch(), bar.rect());
+    let above = Point::new(over.center().x, over.y + 2);
+    assert!(!on.contains(above));
+    for (p, folded, owned) in [(above, false, false), (on.center(), false, true), (Point::new(300, 795), true, false)] {
+        bar.set_folded(folded);
+        for g in [Gesture::LongPress(p), Gesture::Swipe { dir: Direction::Left, from: p, to: Point::new(20, p.y) }] {
+            assert!(bar.on_gesture(&Gesture::Down(p)).0);
+            assert_eq!(bar.on_gesture(&g), (owned, None), "{g:?}, small: {folded}");
+            bar.on_gesture(&Gesture::End(p));
+        }
+        assert_eq!(bar.folded(), folded);
+    }
+    // The page takes what the bar let go.
+    r.search_bar.as_mut().unwrap().set_folded(false);
+    commands.try_iter().for_each(drop);
+    test_cx(&theme, |cx| {
+        r.on_gesture(Gesture::Down(above), cx);
+        r.on_gesture(Gesture::LongPress(above), cx);
+    });
+    assert!(commands.try_iter().any(|c| matches!(c, Command::Select { .. })), "a hold selects the word there");
     remove_store("search-swipes");
 }
 

@@ -240,6 +240,10 @@ impl Contents {
     pub fn side(&self) -> crate::ui::widgets::side_panel::Side {
         self.shell.side()
     }
+    /// See `Shell::follow_hand`.
+    pub fn follow_hand(&mut self, hand: crate::ui::widgets::side_panel::Side, places: Vec<Place>, t: &Theme) -> bool {
+        self.shell.follow_hand(hand, places, t)
+    }
     pub fn close_panel(&mut self) {
         self.panel = None;
     }
