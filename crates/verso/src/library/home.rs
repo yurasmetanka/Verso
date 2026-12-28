@@ -8,10 +8,11 @@ use std::path::PathBuf;
 
 /// Maximum number of books a reader can pin to Home's Recent books row.
 pub const MAX_PINNED: usize = 4;
-/// Five recent candidates allow four recents even when the featured book is one
-/// of them. One additional eligible resume candidate handles older unfinished books.
-pub const RECENT_CANDIDATES: usize = 5;
-/// Never-opened books kept while Home has no recents: two rows of four.
+/// Nine recent candidates allow the eight rows of a large, wide Home even when
+/// the featured book is one of them. One additional eligible resume candidate
+/// handles older unfinished books.
+pub const RECENT_CANDIDATES: usize = 9;
+/// Never-opened books kept while Home has no recents.
 pub const SHELF: usize = 8;
 /// One resume book plus either the recents or the shelf.
 pub const MAX_BOOKS: usize = if RECENT_CANDIDATES > SHELF { RECENT_CANDIDATES + 1 } else { SHELF + 1 };
@@ -245,6 +246,10 @@ pub struct Summary {
     /// `None` on summaries written before this field existed.
     #[serde(default)]
     pub library_scope: Option<LibraryScope>,
+    /// `RECENT_CANDIDATES` when this was built: with fewer (0 before this field
+    /// existed) the last rows of a wide Home would stay empty.
+    #[serde(default)]
+    pub candidates: usize,
 }
 impl Default for Summary {
     fn default() -> Self {
@@ -256,6 +261,7 @@ impl Default for Summary {
             library_folders: 0,
             library_books: 0,
             library_scope: None,
+            candidates: RECENT_CANDIDATES,
         }
     }
 }
@@ -284,6 +290,10 @@ impl Summary {
             Some(saved) => saved != scope,
             None => self.complete,
         }
+    }
+    /// Built with all it can tell today: otherwise it is rebuilt once at start.
+    pub fn is_whole(&self) -> bool {
+        self.complete && self.library_scope.is_some() && self.candidates >= RECENT_CANDIDATES
     }
     pub fn valid(&self) -> bool {
         self.version == Self::VERSION
@@ -442,7 +452,7 @@ mod tests {
         assert_eq!(ids(&Summary::select(books)), ["6", "7"]);
         // Full: the resume book and a whole shelf.
         let full = Summary::select(unopened.iter().cloned().chain([opened(20, 5)]));
-        assert!(full.valid() && full.books.len() == MAX_BOOKS && full.recents(4).is_empty());
+        assert!(full.valid() && full.books.len() == SHELF + 1 && full.recents(4).is_empty());
         unopened.iter_mut().for_each(|e| e.book.available = false);
         assert!(Summary::select(unopened).books.is_empty());
     }

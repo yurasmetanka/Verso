@@ -171,6 +171,10 @@ pub struct Canvas {
     deep_blacks: bool,
     /// Gray canvases only: shape-sized RGBA bands for tiny-skia.
     shape_rgba: Vec<u8>,
+    /// The rounded fills in view and their radii, for tests to find the
+    /// buttons of a page as it was drawn (`ui::fit::drawn`).
+    #[cfg(test)]
+    pub rounded: Vec<(Rect, f32)>,
 }
 
 impl Canvas {
@@ -188,7 +192,16 @@ impl Canvas {
             ColorMode::Gray8 => Pixels::Gray(vec![255; len]),
             ColorMode::Color32 => Pixels::Rgba(vec![255; len.checked_mul(4).expect("canvas size overflow")]),
         };
-        Self { width, height, pixels, dark: false, deep_blacks: false, shape_rgba: Vec::new() }
+        Self {
+            width,
+            height,
+            pixels,
+            dark: false,
+            deep_blacks: false,
+            shape_rgba: Vec::new(),
+            #[cfg(test)]
+            rounded: Vec::new(),
+        }
     }
 
     pub fn is_dark(&self) -> bool {
@@ -405,6 +418,8 @@ impl Canvas {
     /// Fills `rect` with `color`; a gray canvas gets its brightness.
     pub fn fill_rect_color(&mut self, rect: Rect, color: Color) {
         let Some(r) = rect.intersect(&self.bounds()) else { return };
+        #[cfg(test)]
+        self.rounded.retain(|(under, _)| !r.contains_rect(under));
         let (gray, rgba) = (color.to_luma(), color.rgba());
         self.rows_mut(r, |_, row| row.fill(gray), |_, row| row.fill(rgba));
     }
@@ -528,6 +543,8 @@ impl Canvas {
             return;
         }
         let Some(path) = rounded_rect_path(rect, radius) else { return };
+        #[cfg(test)]
+        self.rounded.push((rect, radius));
         // Integer-coordinate rounded fills have exact pixel-aligned straight
         // sides between the corners. Fill everything but the corner boxes
         // directly with `fill_rect` and only rasterize those through tiny-skia

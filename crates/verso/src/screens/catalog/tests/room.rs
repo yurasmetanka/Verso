@@ -4,7 +4,7 @@
 use super::*;
 
 /// Every page there is, with its name, on a catalog that has all of them.
-fn pages(hand: Hand, mut look: impl FnMut(&str, &mut Test)) {
+fn pages(screen: Rect, hand: Hand, mut look: impl FnMut(&str, &mut Test)) {
     let words = "She was happily disposed to think well of everyone. ".repeat(120);
     let files = file("application/pdf", "/a.pdf") + &file("application/epub+zip", "/a.epub");
     let long = "A title that is far too long for the room it has on any page. ".repeat(4);
@@ -16,7 +16,7 @@ fn pages(hand: Hand, mut look: impl FnMut(&str, &mut Test)) {
         "/b0.epub" => Http::Ok(EPUB.to_vec()),
         _ => Http::Status(500),
     });
-    let mut test = Test::with(&server, Setup { hand, ..Setup::default() });
+    let mut test = Test::with(&server, Setup { screen, hand, ..Setup::default() });
     look("a list", &mut test);
     test.row(1);
     look("a page that didn't answer", &mut test);
@@ -59,12 +59,13 @@ fn buttons(test: &Test) -> Vec<Rect> {
 
 #[test]
 fn buttons_never_touch() {
-    for hand in [Hand::Right, Hand::Left] {
-        pages(hand, |name, test| {
+    let wide = Rect::new(0, 0, SCREEN.h, SCREEN.w);
+    for (screen, hand) in [SCREEN, wide].into_iter().flat_map(|s| [(s, Hand::Right), (s, Hand::Left)]) {
+        pages(screen, hand, |name, test| {
             let (all, gap) = (buttons(test), test.t.sizes.gap);
             assert!(gap >= test.t.mm(1.0));
             for (i, a) in all.iter().enumerate() {
-                assert!(!a.is_empty() && SCREEN.contains_rect(a), "{name}, {hand:?}: {a:?}");
+                assert!(!a.is_empty() && screen.contains_rect(a), "{name}, {hand:?}: {a:?}");
                 for b in &all[i + 1..] {
                     // Clear of it on one of the four sides.
                     let clear = (b.x - a.right()).max(a.x - b.right()).max(b.y - a.bottom()).max(a.y - b.bottom());
@@ -74,7 +75,7 @@ fn buttons_never_touch() {
                 }
             }
             // Back is at the hand's edge, where Library has it.
-            let (back, middle) = (test.page.frame.back_rect(), SCREEN.w / 2);
+            let (back, middle) = (test.page.frame.back_rect(), screen.w / 2);
             assert_eq!(back.center().x > middle, hand == Hand::Right, "{name}, {hand:?}: {back:?}");
         });
     }

@@ -682,3 +682,24 @@ fn back_on_pickers_shows_pressed_and_pops_on_lift() {
         assert!(matches!(lift_action, Action::Pop), "{label}: Tap on Back should pop");
     }
 }
+
+/// Every page and panel, with all the rows a device can have, and Search.
+pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: Hand) -> Vec<crate::ui::fit::Fills> {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir).with_page_buttons(true).with_frame_tap(true).with_page_animation(true);
+    let store = store.with_accelerometer(true).with_color(ColorMode::Color32);
+    store.update_settings(|s| (s.developer, _) = (true, s.set_hand(hand))).unwrap();
+    super::dictionaries::tests::install(&store.dictionary_dir(), &["Oxford", "Webster", "Collins"]);
+    let mut all = Vec::new();
+    let mut add = |name: &str, mut frame: SettingsFrame| {
+        let mut fills = crate::ui::fit::drawn(name, t, screen, |cx| frame.draw(cx));
+        fills.buttons.sort_by_key(|r| (r.y, r.x));
+        all.push(fills);
+        all.push(frame.tappable_fills(name, &mut TextRenderer::new(), t));
+    };
+    for id in PageId::ALL.into_iter().filter(|id| id.in_frame()) {
+        add(&format!("Settings {id:?}"), SettingsFrame::at(t, screen, env(&store), id));
+    }
+    add("Settings search", SettingsFrame::searching(t, screen, env(&store), PageId::Reading, "page", None));
+    all
+}

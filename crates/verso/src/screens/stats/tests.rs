@@ -621,3 +621,23 @@ fn before_anything_is_read_there_are_no_tabs_to_tap() {
     let home = x.s.nav.rect().columns(4, 0)[0].center();
     assert!(matches!(x.tap(home), Action::OpenPlace(Place::Home)));
 }
+
+/// Every tab after some reading, and the panel of a book.
+pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store::Hand) -> Vec<crate::ui::fit::Fills> {
+    let ids: Vec<String> = (0..12).map(|i| format!("b{i:02}")).collect();
+    let mut sessions: Vec<_> = ids.iter().map(|id| (id.as_str(), "2026-12-01", 20)).collect();
+    sessions.push(("b00", "2025-06-15", 45));
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::at(dir.path().to_path_buf());
+    store.update_settings(|settings| settings.set_hand(hand)).unwrap();
+    write_files(&store, &sessions, &[("b03", "Emma", &["2026-11-30"])]);
+    let mut s = StatsScreen::load_l10n(t, screen, store, no_wake(), Some(day("2026-12-01")), L10n::default());
+    let mut all = Vec::new();
+    for tab in Tab::ALL {
+        s.tabs.open = tab;
+        all.push(crate::ui::fit::drawn(&format!("Stats {tab:?}"), t, screen, |cx| s.draw(cx)));
+    }
+    s.panel = Some(Panel::new(Kind::Book("b03".into()), Side::of_hand(hand)));
+    all.push(crate::ui::fit::drawn("Stats panel", t, screen, |cx| s.draw(cx)));
+    all
+}

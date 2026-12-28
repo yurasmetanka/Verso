@@ -68,6 +68,14 @@ pub fn is_wide(body: Rect) -> bool {
     body.w > body.h * 3 / 2
 }
 
+/// Such a screen's columns: the chart at the left, the words and the numbers
+/// beside it.
+pub fn beside_chart(t: &Theme, body: Rect) -> (Rect, Rect) {
+    let gap = t.mm(4.0);
+    let (left, right) = body.split_left((body.w - gap) * 58 / 100);
+    (left, Rect::new(right.x + gap, right.y, right.w - gap, right.h))
+}
+
 /// The height of `draw_total` with its two lines beside the number.
 pub fn total_h(t: &Theme) -> i32 {
     px(t, 140)

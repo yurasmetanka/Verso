@@ -159,11 +159,10 @@ class Places:
         return [*sim.tap(point), '--settle']
 
     def row(self, i):
-        w, h = self.size
-        if w < h:
-            return self.tap(sim.list_row_center(self.size, self.dpi, i))
-        # Two rows beside each other on a turned screen.
-        return self.tap((w * (1 + 2 * (i % 2)) / 4, sim.list_row_center(self.size, self.dpi, i // 2)[1]))
+        """A row of a list, whose columns end above the strip of buttons."""
+        top, row_h = sim.mm(13.9, self.dpi), sim.mm(12.7, self.dpi)
+        rows = int((sim.library_strip(self.size, self.dpi)[1] - top) // row_h)
+        return self.tap(sim.list_cell_center(self.size, self.dpi, i, top, row_h, rows))
 
     def strip(self, mm):
         """A button above the bottom bar, `mm` from the edge where Back is."""
@@ -234,9 +233,13 @@ def main():
     scene('long', lambda p: [*mystery(p), *p.row(7)], **once)
     scene('dark', lambda p: [*mystery(p), *p.row(2), *p.others()], settings={'dark_mode': True}, **once)
     scene('basic', lambda p: [*mystery(p), *p.row(2), *p.others()], device='basic-167', **once)
+    turned = {'settings': {'orientation': 'landscape'}}
     for device in ('pw5', 'basic-167'):
-        scene(f'turned-{device}', lambda p: [*mystery(p), *p.row(2)], device=device,
-              settings={'orientation': 'landscape'}, **once)
+        scene(f'turned-{device}', lambda p: [*mystery(p), *p.row(2)], device=device, **turned, **once)
+    scene('turned-list', lambda p: [], three, **turned, **once)
+    scene('turned-books', loading, **turned, **once)
+    scene('turned-search', lambda p: [*p.wide(), '--text', 'moonst'], **turned, **once)
+    scene('turned-files', lambda p: [*mystery(p), *p.row(2), *p.others()], **turned)
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(shoot, jobs))
     print(OUT)

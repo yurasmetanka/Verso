@@ -58,6 +58,20 @@ impl Navigation {
         }
         self.folder.as_ref().map_or(self.home_page, |p| self.folder_pages.get(p).copied().unwrap_or(0))
     }
+    /// Puts each saved page through `convert`, which also takes whether the
+    /// place is a list of groups. Returns whether any changed.
+    pub fn convert_pages(&mut self, convert: impl Fn(bool, usize) -> usize) -> bool {
+        let before = (self.home_page, self.folder_pages.clone(), self.group_pages.clone());
+        self.home_page = convert(false, self.home_page);
+        self.folder_pages.values_mut().for_each(|page| *page = convert(false, *page));
+        for (place, page) in &mut self.group_pages {
+            let of_groups = !place.contains('\u{1f}') && place != Browse::Books.place_key();
+            *page = convert(of_groups, *page);
+        }
+        self.folder_pages.retain(|_, page| *page > 0);
+        self.group_pages.retain(|_, page| *page > 0);
+        before != (self.home_page, self.folder_pages.clone(), self.group_pages.clone())
+    }
     /// Page 0 is the default and isn't kept, or every place ever opened
     /// would stay in `library-navigation.json`.
     pub fn set_page(&mut self, page: usize) {
@@ -591,6 +605,23 @@ mod folder_action_tests {
         assert_eq!(nav.page(), 3);
         nav.browse = Browse::Folders;
         assert_eq!(nav.page(), 2, "folder pages stay apart");
+    }
+    #[test]
+    fn a_turned_screen_converts_the_page_of_every_place() {
+        let mut nav = Navigation {
+            home_page: 1,
+            folder_pages: BTreeMap::from([("/books/a".into(), 5), ("/books/b".into(), 1)]),
+            ..Default::default()
+        };
+        // A list of groups has other pages than the books in one.
+        for (browse, group) in [(Browse::Books, None), (Browse::Authors, None), (Browse::Authors, Some("ada"))] {
+            (nav.browse, nav.group) = (browse, group.map(str::to_owned));
+            nav.set_page(4);
+        }
+        assert!(nav.convert_pages(|of_groups, page| if of_groups { page + 10 } else { page * 8 / 10 }));
+        assert_eq!((nav.home_page, nav.folder_pages.clone()), (0, BTreeMap::from([("/books/a".into(), 4)])));
+        assert_eq!(nav.group_pages.values().copied().collect::<Vec<_>>(), [3, 14, 3]);
+        assert!(!nav.convert_pages(|_, page| page), "nothing to save");
     }
     #[test]
     fn empty_ancestors_and_component_rewrites_keep_identities_and_pages() {

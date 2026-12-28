@@ -3,7 +3,7 @@
 use super::*;
 use crate::document::GeneratedPages;
 
-mod notes_page;
+pub(super) mod notes_page;
 
 #[test]
 fn obsolete_resolutions_and_cancelled_imports_never_change_saved_entries() {

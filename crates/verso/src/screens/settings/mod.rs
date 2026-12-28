@@ -1158,6 +1158,8 @@ pub(super) fn fills(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::wide_fills;
 
 /// Where the Dark mode panel shows its switch, for tests outside Settings.
 #[cfg(test)]

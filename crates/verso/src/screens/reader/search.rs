@@ -378,6 +378,9 @@ impl Reader {
 }
 
 #[cfg(test)]
+pub(super) use tests::wide_fills;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::document::TextRange;
@@ -528,5 +531,33 @@ mod tests {
         session.start("   ", 5, &worker);
         assert!(matches!(commands.try_recv(), Ok(Command::CancelSearch)));
         assert_eq!(session.found(l10n), "");
+    }
+
+    /// The results of a search, what was searched before, and the keyboard.
+    pub(in crate::screens::reader) fn wide_fills(t: &Theme, screen: Rect, hand: Side) -> Vec<crate::ui::fit::Fills> {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::at(dir.path().join("data"));
+        for query in ["Ada", "Hosmer", "Selden"] {
+            store.typed().add_search(SearchedIn::Book("book"), query);
+        }
+        let found = Session {
+            query: "Ada".into(),
+            hits: vec![hit("a ", "Ada", " b"); 60],
+            status: Some(SearchStatus::Finished),
+            ..Session::default()
+        };
+        let mut all = Vec::new();
+        for (mut session, typing) in [(found, false), (Session::default(), false), (Session::default(), true)] {
+            let places = crate::screens::book_page::places(crate::screens::reader_menu::BookKind::Text, true, hand);
+            let setup =
+                crate::screens::book_page::Setup { places, twelve_hours: false, hand, side: hand, now: Instant::now() };
+            let open = page::Open { screen, setup, store: &store, book: "book", rtl: false, l10n: L10n::default() };
+            let mut view = SearchView::new(t, open, &mut session, typing);
+            let toc: Arc<[TocEntry]> = Arc::from([]);
+            all.push(crate::ui::fit::drawn("Search in the book", t, screen, |cx| {
+                view.draw(cx, &mut session, &toc, Some("7"), None)
+            }));
+        }
+        all
     }
 }

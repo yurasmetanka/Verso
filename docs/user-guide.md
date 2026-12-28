@@ -126,9 +126,12 @@ opens on **Home**:
   is left. A comic, or another book without chapters, shows its page instead.
   Tap it to go on reading.
 - **Recent books:** up to four more books follow in a list, or three on a 6"
-  screen. You can pin up to four books: hold a book and tap **Pin**. Pinned
-  books come first (most recently pinned first), and unpinned recent books
-  fill any rows left. While a pinned book is the current one, it shows only
+  screen. In landscape there is room for up to six: two under the current book
+  and four beside it. If the current book has a synopsis, the synopsis takes the
+  place of two of those four. A Scribe has room for two more, and a 6" screen
+  shows up to three beside the current book. You can pin up to four books: hold
+  a book and tap **Pin**. Pinned books come first (most recently pinned first),
+  and unpinned recent books fill any rows left. While a pinned book is the current one, it shows only
   there. When there is room for only three books, a fourth pin waits until you
   unpin another. Books you gave up can't be pinned.
 - **Nothing in progress:** the first of your pinned or recent books is shown
@@ -180,6 +183,11 @@ ways:
 - **No books:** if Verso finds no books at all, Library offers the same ways to
   add some as Home.
 
+In landscape, Library shows six covers in a row. Lists have two columns:
+Library's list, Search, the settings, and a book's contents, notes and search
+results. Read the first column down, then the second. On a 6" screen lists keep
+one column.
+
 To leave Verso, tap the **Exit** tile in the [Top Drawer](#top-drawer). If it
 isn't there, add it in **Settings → General → Quick settings**.
 
@@ -215,6 +223,9 @@ Stats opens on this week. A row of tabs above the bottom bar has five pages:
 - **Books:** every book you've read or finished, with the most time first. It
   includes books you've deleted, which say *Removed*. Tap the title at the top
   to see only the **Finished** books.
+
+In landscape, the bars, the calendar or the squares are on the left, and the
+numbers are beside them on the right. Books shows its list in two columns.
 
 On Week, Month and Year, tap the arrows at the top right to go to an earlier or
 later one. You can also swipe sideways, or use the page buttons. On Books the
@@ -1092,7 +1103,7 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   - Tap the battery in the top corner for the **Top Drawer**.
 - **Contents:** the table of contents fills the screen. It opens at the chapter
   you're reading. That chapter is bold, has a black mark at the edge of the
-  screen, and shows how many pages of it are left. If the chapter is inside a
+  screen or of its column, and shows how many pages of it are left. If the chapter is inside a
   closed part, the part has the mark. Tap a title to go there. Page numbers
   follow **Settings → Reading → Page numbers**.
   - **Parts:** a part has an arrow at its left. Tap the arrow to open or close
@@ -2273,6 +2284,10 @@ Tap anywhere on a row to change it. A row with a switch turns on or off at once.
 A row with `›` opens a panel with its choices, or a page of its own. A tap in a
 panel changes the setting at once, and the panel stays open. Hold `−` or `+` to
 keep changing a number. To close a panel, tap outside it.
+
+In landscape a settings page has two columns, so more of it shows at once. A
+name too long for its column is cut. A page with one short list, or with a list
+you put in order yourself, has one column in the middle.
 
 **Close**, at the bottom right, leaves Settings. If **Your hand** is **Left**, it
 is at the bottom left. One level deeper, as in **Advanced** or **Quick

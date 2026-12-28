@@ -190,7 +190,7 @@ impl ReaderMenu {
         let events = self.kind.tiles();
         let wide = self.screen.w > self.screen.h;
         let grid = Grid::of(events.len(), self.light.is_shown(), wide, page.h, t);
-        let width = SidePanel::width(grid.columns as i32, t);
+        let width = SidePanel::width_with_light(wide, grid.columns as i32, t);
         self.panel = SidePanel::new(self.side, From::Bottom, width, grid.height(t), page, t);
         let mut rows = self.panel.rows(&grid.heights(t), t);
         if self.light.is_shown() {
@@ -389,3 +389,5 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::wide_fills;

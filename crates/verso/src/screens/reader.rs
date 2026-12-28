@@ -912,7 +912,7 @@ pub(super) fn fit_samples(
 #[cfg(test)]
 mod fits;
 #[cfg(test)]
-pub(super) use fits::fills;
+pub(super) use fits::{fills, wide_fills};
 
 #[cfg(test)]
 mod tests;

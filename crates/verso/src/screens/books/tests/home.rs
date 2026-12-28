@@ -128,6 +128,34 @@ fn home_puts_the_large_book_the_rows_and_the_news_where_the_design_has_them() ->
 }
 
 #[test]
+fn a_wide_home_has_two_rows_under_the_large_book_and_four_beside_it() -> anyhow::Result<()> {
+    let (store, root) = collection_fixture("home-landscape-spec")?;
+    open_books(&store, &store.library(), 8, 1)?;
+    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1648, 1236));
+    let mut books =
+        Books::with_library(&t, screen, Rc::new(Worker::stub()), store.clone(), Some(LibraryWorker::stub()));
+    let rows = |books: &Books| books.grid.cells().iter().map(|(_, r)| (r.x, r.y, r.w)).collect::<Vec<_>>();
+    assert_eq!(books.home_view.lead, Rect::new(48, 88, 752, 456));
+    let under = [592, 804].map(|y| (48, y, 752));
+    let beside = [74, 286, 498, 710].map(|y| (848, y, 752));
+    assert_eq!(rows(&books), [&under[..], &beside].concat());
+
+    // A synopsis takes the place of the first two beside it.
+    let lead = books.home_lead().unwrap().book.clone();
+    books.home_synopsis = Some(crate::store::Synopsis { id: lead.id, stamp: lead.stamp, text: "Words.".into() });
+    books.refresh(&t);
+    assert_eq!(books.home_view.synopsis, Some(Rect::new(848, 88, 752, 380)));
+    assert_eq!(rows(&books), [&under[..], &beside[2..]].concat());
+    // And the news of the last row.
+    books.news.update = Some(("0.9.0".parse()?, false));
+    books.refresh(&t);
+    assert_eq!((books.books.len(), books.home_view.news), (3, Some(Rect::new(848, 710, 752, 212))));
+    drop(books);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
 fn the_synopsis_gets_the_whole_lines_left_between_author_and_chapter() {
     let t = Theme::for_dpi(300);
     let area = Rect::new(400, 88, 788, 456);
@@ -311,6 +339,14 @@ fn a_home_without_books_says_why_and_offers_ways_to_get_some() -> anyhow::Result
     with_cx(&t, screen, |cx| books.on_return(cx));
     assert_eq!(ways(&books), [Way::Transfer, Way::Folders, Way::Catalogs]);
     assert!(matches!(tap_way(&mut books, 2), Action::Push(_)));
+    // A 6" screen on its side has room for them too, beside, under the news.
+    books.news.update = Some(("0.9.0".parse()?, false));
+    books.screen = Rect::new(0, 0, 800, 600);
+    books.refresh(&Theme::for_dpi(167));
+    assert!(books.home_view.news.is_some());
+    assert_eq!(ways(&books), [Way::Transfer, Way::Folders]);
+    (books.news.update, books.screen) = (None, screen);
+    books.refresh(&t);
     // A folder that isn't there can only be chosen again.
     books.missing_roots = vec!["/books".into()];
     with_cx(&t, screen, |cx| books.redraw_home_message(cx));

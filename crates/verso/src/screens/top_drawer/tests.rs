@@ -164,3 +164,37 @@ impl NetOps for FakeNet {
         Ok(())
     }
 }
+
+/// Quick settings with few tiles and with as many as there can be, and the
+/// panel that turns the screen.
+pub(in crate::screens) fn wide_fills(t: &Theme, screen: Rect, hand: crate::store::Hand) -> Vec<crate::ui::fit::Fills> {
+    let most = vec![
+        Tile::Wifi,
+        Tile::Bluetooth,
+        Tile::Ssh,
+        Tile::DarkMode,
+        Tile::Orientation,
+        Tile::Refresh,
+        Tile::Transfer,
+        Tile::TapTurns,
+        Tile::DeepBlacks,
+        Tile::Sync,
+        Tile::Exit,
+        Tile::Settings,
+    ];
+    let mut all = Vec::new();
+    for tiles in [LEGACY_DRAWER_TILES.to_vec(), most] {
+        for (light, turning) in [(None, false), (Some(LIGHT), false), (Some(LIGHT), true)] {
+            let mut drawer = drawer_on(t, screen, Side::of_hand(hand), tiles.clone(), net(Some(true), true));
+            drawer.set_light(light, t);
+            if turning {
+                let at = tile_at(&drawer, Tile::Orientation);
+                drawer.on_gesture(&Gesture::Down(at), t, Instant::now());
+                drawer.on_gesture(&Gesture::Tap(at), t, Instant::now());
+                assert!(drawer.rotation.is_some());
+            }
+            all.push(crate::ui::fit::drawn("Quick settings", t, screen, |cx| drawer.draw(cx)));
+        }
+    }
+    all
+}

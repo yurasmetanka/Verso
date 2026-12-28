@@ -6,19 +6,22 @@
 use super::all_time::draw_bar;
 use super::covers::Covers;
 use super::month::ring;
-use super::page::{Hit, View, draw_nothing, px};
+use super::page::{Hit, View, draw_nothing, is_wide, px};
 use super::shelf::{Named, Shelf, draw_cover};
 use super::words::{duration, short_date, title};
 use crate::geom::Rect;
 use crate::gfx::HAlign;
 use crate::i18n::L10n;
 use crate::stats::aggregate::BookLine;
+use crate::ui::layout::list_columns;
 use crate::ui::theme::{INK, INK_SOFT, LINE, Theme};
 use crate::ui::widget::DrawCx;
 
-/// The page's books and where each one is.
+/// The page's books and where each one is: down one column, then the next.
 pub struct Layout {
     pub rows: Vec<Rect>,
+    /// The rows of a column.
+    per_column: usize,
 }
 
 impl Layout {
@@ -26,7 +29,10 @@ impl Layout {
         let top = body.y + px(t, 16).min(body.h / 40);
         let h = row_h(t);
         let n = ((body.bottom() - top) / h).max(1);
-        Self { rows: (0..n).map(|i| Rect::new(body.x, top + i * h, body.w, h)).collect() }
+        let columns = if is_wide(body) { list_columns(body, body.w, t) } else { 1 };
+        let columns = body.columns(columns, t.sizes.margin_page);
+        let rows = columns.iter().flat_map(|c| (0..n).map(move |i| Rect { y: top + i * h, h, ..*c })).collect();
+        Self { rows, per_column: n as usize }
     }
 
     /// Books on a page.
@@ -93,7 +99,7 @@ pub fn draw(cx: &mut DrawCx, v: &View, covers: &mut Covers, page: usize) {
     }
     let most = v.history.books(v.filter).iter().map(|b| b.totals.secs).max().unwrap_or(0).max(1);
     for (i, (book, &rect)) in books.iter().zip(&l.rows).enumerate() {
-        if i > 0 {
+        if i % l.per_column > 0 {
             cx.fill(Rect { h: t.sizes.divider, ..rect }, LINE);
         }
         let row = Row::new(rect, t);

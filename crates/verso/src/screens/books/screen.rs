@@ -213,6 +213,12 @@ impl Screen for Books {
         state.open_book = self.open_book_id().map(str::to_owned);
         state.next_book = self.reader.as_ref().and_then(Reader::cached_next_book).cloned();
         state.library_open = self.is_in_library();
+        state.library_screen = Some(self.screen);
+        let page = self.grid.page;
+        // A scan can have put another place on.
+        let before = self.first_before_turn.filter(|&i| self.grid.page_of(i) == page);
+        state.library_first = (self.is_in_library() && self.search.is_none())
+            .then(|| before.unwrap_or_else(|| self.grid.first_item(page)));
         state.book_generation = self.reader.as_ref().map_or(self.generation, Reader::generation);
     }
     fn shows_light(&self) -> bool {
@@ -368,7 +374,11 @@ impl Screen for Books {
         }
     }
     fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
-        self.handle_gesture(g, cx)
+        let action = self.handle_gesture(g, cx);
+        if matches!(action, Action::None) && g.ends_touch() {
+            self.place_synopsis(cx);
+        }
+        action
     }
     fn begin_batch(&mut self) {
         if let Some(reader) = &mut self.reader {

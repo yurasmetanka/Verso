@@ -68,7 +68,8 @@ pub(super) struct Results {
     /// By result, for the same width. Outlives the rows.
     counted: Vec<Counted>,
     pages: Option<Pages>,
-    area: Rect,
+    /// The list's (`Shell::columns`).
+    columns: Vec<Rect>,
     /// The book is right-to-left.
     rtl: bool,
 }
@@ -81,10 +82,16 @@ impl Results {
     }
 
     /// Lays out the results that are new, or all of them when they are of
-    /// another search or go in another `area` (the list's, the full width of
-    /// the screen).
-    pub fn sync(&mut self, session: &Session, toc: &Arc<[TocEntry]>, area: Rect, text: &mut TextRenderer, t: &Theme) {
-        let room = self.room(area, text, t);
+    /// another search or go in other `columns`.
+    pub fn sync(
+        &mut self,
+        session: &Session,
+        toc: &Arc<[TocEntry]>,
+        columns: Vec<Rect>,
+        text: &mut TextRenderer,
+        t: &Theme,
+    ) {
+        let room = self.room(columns[0].w, text, t);
         let same = |of: &Of| of.request == session.next_id && Arc::ptr_eq(&of.toc, toc) && of.width == room.width;
         if !self.of.as_ref().is_some_and(same) || session.hits.len() < self.rows.len() {
             if self.of.as_ref().is_some_and(|of| of.width != room.width) {
@@ -93,14 +100,14 @@ impl Results {
             self.of = Some(Of { request: session.next_id, toc: Arc::clone(toc), width: room.width });
             (self.rows, self.pages) = (Vec::new(), None);
         }
-        if self.area != area {
-            (self.pages, self.area) = (None, area);
+        if self.columns != columns {
+            (self.pages, self.columns) = (None, columns);
         }
         for hit in &session.hits[self.rows.len()..] {
             let lines = self.count(self.rows.len(), hit, &room, text, t);
             self.rows.push(Row { chapter: reader::chapter(toc, hit.page), lines });
         }
-        let pages = self.pages.get_or_insert_with(|| Pages::new(area, t));
+        let pages = self.pages.get_or_insert_with(|| Pages::new(self.columns.clone(), t));
         for i in pages.rows()..self.rows.len() {
             let starts = i == 0 || self.rows[i - 1].chapter != self.rows[i].chapter;
             pages.push(starts, self.rows[i].lines * passage(t).line + 2 * t.mm(PAD_MM));
@@ -119,14 +126,18 @@ impl Results {
         lines
     }
 
-    fn room(&self, area: Rect, text: &mut TextRenderer, t: &Theme) -> Room {
+    /// The room for a result's text in a column `w` wide.
+    fn room(&self, w: i32, text: &mut TextRenderer, t: &Theme) -> Room {
         let (number, gap) = number_column(t);
         let style = passage(t).style;
         let space = (text.width("x x", style) - text.width("xx", style)).round().max(1.0) as i32;
-        let width = area.w - 2 * t.sizes.margin_page - number - gap;
+        let width = w - 2 * t.sizes.margin_page - number - gap;
         Room { width, lines: LINES, space, pad: t.mm(MATCH_PAD_MM), rtl: self.rtl }
     }
 
+    pub fn rtl(&self) -> bool {
+        self.rtl
+    }
     pub fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
@@ -160,14 +171,14 @@ impl Results {
     ) {
         let (Some(pages), Some(of)) = (&self.pages, &self.of) else { return };
         let t = cx.theme;
-        let room = self.room(self.area, cx.text, t);
+        let room = self.room(self.columns[0].w, cx.text, t);
         for spot in pages.spots(page) {
             let Some(hit) = session.hits.get(spot.row) else { return };
             let rect = pages.rect(spot);
-            if let Some(head) = spot.head {
+            if spot.head.is_some() {
                 let chapter = self.rows[spot.row].chapter.map(|i| reader::chapter_name(&of.toc, i).full());
                 let chapter = chapter.unwrap_or_else(|| cx.l10n.t("reader-book-fallback"));
-                pages.draw_head(cx, head, &chapter, self.rtl);
+                pages.draw_head(cx, spot, &chapter, self.rtl);
             }
             let pressed = pressed == Some(spot.row);
             if pressed {
@@ -178,7 +189,7 @@ impl Results {
             let lines = lay_out(hit, &room, cx.text, t);
             // Text that starts at the right has its number at the left.
             let rtl = self.rtl || lines.iter().flatten().all(|p| crate::gfx::starts_rtl(&p.text));
-            let place = |r: Rect| mirrored(r, self.area.right(), rtl);
+            let place = |r: Rect| mirrored(r, rect, rtl);
             let inner = rect.inset_xy(t.sizes.margin_page, t.mm(PAD_MM));
             let (number, gap) = number_column(t);
             let (ink, soft) = if pressed { (PAPER, PAPER) } else { (INK, INK_SOFT) };
@@ -253,7 +264,7 @@ mod tests {
         let mut session = Session { hits: vec![hit("a ", "Ada", " b"), hit("c ", "Ada", " d")], ..Session::default() };
         let mut results = Results::default();
         let mut sync = |results: &mut Results, session: &Session, w| {
-            results.sync(session, &toc, Rect::new(0, 0, w, 700), &mut text, &t);
+            results.sync(session, &toc, vec![Rect::new(0, 0, w, 700)], &mut text, &t);
             results.rows.iter().map(|row| row.lines).collect::<Vec<_>>()
         };
         assert_eq!(sync(&mut results, &session, 600), [1, 1]);

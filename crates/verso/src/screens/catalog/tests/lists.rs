@@ -280,8 +280,8 @@ fn the_list_of_catalogs_shows_hosts_and_never_a_login() {
     assert_eq!(shown, [("Kavita", "192.168.1.20:5000"), ("gutenberg.org", "")]);
     let (add, back, row) = (page.add().rect(), page.frame().back_rect(), page.cell(1));
     let mut tap = |rect: Rect| {
-        event(&mut page, &t, |page, cx| page.on_gesture(Gesture::Down(rect.center()), cx));
-        event(&mut page, &t, |page, cx| page.on_gesture(Gesture::Tap(rect.center()), cx)).0
+        event(&mut page, &t, SCREEN, |page, cx| page.on_gesture(Gesture::Down(rect.center()), cx));
+        event(&mut page, &t, SCREEN, |page, cx| page.on_gesture(Gesture::Tap(rect.center()), cx)).0
     };
     let catalogs = crate::screens::settings::PageId::Catalogs.into();
     assert!(matches!(tap(add), Action::OpenSettings(Some(page)) if page == catalogs));

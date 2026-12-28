@@ -73,24 +73,34 @@ fn week_month(first: Day) -> Period {
 }
 
 fn pages(lines: &mut Lines, s: &StatsScreen, t: &Theme, l10n: L10n) {
-    let body = s.body.w;
-    let day = body / 7;
+    let wide = page::is_wide(s.body);
+    let (chart, beside) = if wide { page::beside_chart(t, s.body) } else { (s.body, s.body) };
+    let day = chart.w / 7;
     lines.add("Stats today", &l10n.t("stats-today"), bold(t.text.author), day);
     for i in 0..7 {
         lines.add("Stats weekday", &words::short_weekday(i, l10n), t.text.author, day);
     }
-    for key in ["stats-week-nothing", "stats-week-nothing-past"] {
-        lines.add("Stats empty week", &l10n.t(key), t.text.sentence, body);
+    let (row, read) = (words::days_in_a_row(365, l10n), words::pages(99_999, l10n));
+    if wide {
+        // Beside the chart what is long takes more lines.
+        let month = [("days", words::days(31, l10n).into()), ("streak", 365.into())];
+        for line in [row, read, l10n.fmt("stats-month-line", &month)] {
+            lines.add("Stats line beside", &line, t.text.author, beside.w);
+        }
+    } else {
+        for key in ["stats-week-nothing", "stats-week-nothing-past"] {
+            lines.add("Stats empty week", &l10n.t(key), t.text.sentence, beside.w);
+        }
+        let small = [("streak", row.into()), ("pages", read.into())];
+        lines.add("Stats week line", &l10n.fmt("stats-week-line", &small), t.text.author, beside.w);
     }
-    let small = [("streak", words::days_in_a_row(365, l10n).into()), ("pages", words::pages(99_999, l10n).into())];
-    lines.add("Stats week line", &l10n.fmt("stats-week-line", &small), t.text.author, body);
 
     let finished = l10n.count("stats-year-finished", 188);
     let less_more = l10n.t("stats-legend-less").into_owned() + &l10n.t("stats-legend-more");
     let legend =
         lines.text.width(&less_more, t.text.status.style).ceil() as i32 + 4 * page::px(t, 40) + page::px(t, 24);
-    if !page::is_wide(s.body) {
-        lines.add("Stats books finished", &finished, t.text.row_title, body - legend);
+    if !wide {
+        lines.add("Stats books finished", &finished, t.text.row_title, beside.w - legend);
     }
     for month in 1..=12 {
         let name = crate::screens::format::short_month(month, l10n);

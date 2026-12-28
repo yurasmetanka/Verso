@@ -13,6 +13,7 @@ use crate::platform::KeyAction;
 use crate::screens::nav;
 use crate::screens::reader_menu::BookKind;
 use crate::ui::gesture::{Direction, Gesture};
+use crate::ui::layout::row_columns;
 use crate::ui::theme::{INK, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::page_header::HeaderEvent;
@@ -196,6 +197,11 @@ impl Shell {
     pub fn list(&self, t: &Theme) -> Rect {
         let top = self.screen.y + t.sizes.content_y;
         Rect::new(self.screen.x, top, self.screen.w, self.foot().y - top)
+    }
+
+    /// The columns of the page's rows (`row_columns`).
+    pub fn columns(&self, rtl: bool, t: &Theme) -> Vec<Rect> {
+        row_columns(self.screen, self.list(t), rtl, t)
     }
 
     /// For a panel over the page being read: the bars don't show, and a touch
@@ -384,9 +390,9 @@ pub fn draw_ring(cx: &mut DrawCx, rect: Rect) {
     cx.canvas.stroke_rounded_rect(rect, radius, width, INK);
 }
 
-/// `rect` on the other side of a screen `width` wide, for a right-to-left row.
-pub fn mirrored(rect: Rect, width: i32, rtl: bool) -> Rect {
-    if rtl { Rect { x: width - rect.right(), ..rect } } else { rect }
+/// `rect` on the other side of `row`, for a right-to-left one.
+pub fn mirrored(rect: Rect, row: Rect, rtl: bool) -> Rect {
+    if rtl { Rect { x: row.x + row.right() - rect.right(), ..rect } } else { rect }
 }
 
 #[cfg(test)]

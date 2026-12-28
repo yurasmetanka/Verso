@@ -52,11 +52,13 @@ impl View {
         let page = self.shell.header.page;
         let rows = || (0..self.rows.len()).filter_map(|row| laid.row_rect(page, row));
         let hidden = (entry.bottom() - top).max(0);
-        let starts = std::iter::once(0).chain(rows().map(|row| row.y));
+        let column = rows().filter(|row| row.x == entry.x);
+        let starts = std::iter::once(0).chain(column.map(|row| row.y));
         let lift = starts.filter(|y| *y >= hidden).min().unwrap_or(entry.y).min(entry.y);
         let end = top + lift;
-        if let Some(cut) = rows().find(|row| *row != entry && row.y < end && end < row.bottom()) {
-            cx.fill(Rect { x: self.screen.x, y: cut.y, w: self.screen.w, h: end - cut.y }, PAPER);
+        for cut in rows().filter(|row| *row != entry && row.y < end && end < row.bottom()) {
+            // Not the margins: the ring of the entry beside it reaches into them.
+            cx.fill(Rect { h: end - cut.y, ..cut }.inset_xy(cx.theme.sizes.margin_page, 0), PAPER);
         }
         cx.canvas.shift_up(lift, PAPER);
     }

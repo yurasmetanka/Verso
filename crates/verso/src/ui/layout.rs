@@ -3,7 +3,38 @@
 
 use std::ops::Range;
 
-use crate::geom::Rect;
+use crate::geom::{Point, Rect};
+use crate::ui::theme::Theme;
+
+/// The narrowest column of a list beside another.
+const LIST_COLUMN_MM: f32 = 60.0;
+
+/// How many columns a list `w` wide has: one, or two on a screen on its side
+/// with room for them. A page's margin is between them.
+pub fn list_columns(screen: Rect, w: i32, t: &Theme) -> usize {
+    let room = 2 * t.mm(LIST_COLUMN_MM) + t.sizes.margin_page;
+    if screen.w > screen.h && w >= room { 2 } else { 1 }
+}
+
+/// The columns of a list of rows in `area`, as wide as `screen`, in reading
+/// order: the first on the right for `rtl`. Each has the page's margin at both
+/// sides of its rows, so two columns share the room between them.
+pub fn row_columns(screen: Rect, area: Rect, rtl: bool, t: &Theme) -> Vec<Rect> {
+    let margin = t.sizes.margin_page;
+    let inner = area.inset_xy(margin, 0);
+    let mut columns = inner.columns(list_columns(screen, inner.w, t), margin);
+    if rtl {
+        columns.reverse();
+    }
+    columns.into_iter().map(|column| column.inset_xy(-margin, 0)).collect()
+}
+
+/// Which of the `row_columns` has `p`: the room between two goes half to each.
+pub fn column_at(columns: &[Rect], p: Point) -> Option<usize> {
+    let distance = |c: &Rect| (2 * p.x - c.x - c.right()).abs();
+    let on = columns.iter().enumerate().filter(|(_, c)| c.contains(p));
+    on.min_by_key(|(_, c)| distance(c)).map(|(i, _)| i)
+}
 
 impl Rect {
     /// Splits off a strip of height `h` from the top: (strip, rest).
@@ -147,6 +178,34 @@ impl Paging {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_list_columns_only_where_each_is_wide_enough() {
+        // The screen, its dpi, and how many columns between its margins.
+        for (w, h, dpi, columns) in [
+            (1236, 1648, 300, 1),
+            (1648, 1236, 300, 2),
+            (800, 600, 167, 1),
+            (1448, 1072, 300, 1),
+            (2480, 1860, 300, 2),
+            (1860, 2480, 300, 1),
+        ] {
+            let t = Theme::for_dpi(dpi);
+            assert_eq!(list_columns(Rect::new(0, 0, w, h), w - 2 * t.sizes.margin_page, &t), columns, "{w}x{h}");
+        }
+    }
+
+    #[test]
+    fn two_columns_share_the_room_between_them() {
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1648, 1236));
+        let area = Rect::new(0, 164, 1648, 900);
+        let columns = row_columns(screen, area, false, &t);
+        assert_eq!(columns, [Rect::new(0, 164, 848, 900), Rect::new(800, 164, 848, 900)]);
+        let at = |x| column_at(&columns, Point::new(x, 300));
+        assert_eq!([at(0), at(823), at(825), at(1647)], [Some(0), Some(0), Some(1), Some(1)]);
+        assert_eq!(column_at(&columns, Point::new(300, 100)), None);
+        assert_eq!(row_columns(screen, area, true, &t)[0], columns[1], "from right to left");
+    }
 
     #[test]
     fn splits() {

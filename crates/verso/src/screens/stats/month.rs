@@ -3,7 +3,7 @@
 //! white on black once the goal was met.
 
 use super::covers::Covers;
-use super::page::{Hit, View, px, spaces};
+use super::page::{Hit, View, beside_chart, is_wide, px, spaces};
 use super::shelf::{Named, draw_cover};
 use super::words::{days, duration, short_weekday};
 use crate::clock::civil_from_days;
@@ -17,7 +17,10 @@ use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 
 pub struct Layout {
-    pub line: Rect,
+    /// The time read, and the days: at the end of its line, or under it beside
+    /// the calendar.
+    time: Rect,
+    days: Rect,
     weekdays: Rect,
     /// The first cell of the first row.
     first: Rect,
@@ -27,13 +30,34 @@ pub struct Layout {
 
 impl Layout {
     pub fn new(t: &Theme, body: Rect, rows: usize) -> Self {
-        let labels = t.text.row_title.line + t.text.status.line;
+        let (row, small) = (t.text.row_title.line, t.text.author.line);
+        if is_wide(body) {
+            let (left, right) = beside_chart(t, body);
+            let weekdays = Rect::new(left.x, left.y + px(t, 16), left.w, t.text.status.line);
+            let time = Rect { y: weekdays.y, h: row, ..right };
+            let days = Rect { y: time.bottom(), h: small, ..right };
+            let below = px(t, 20);
+            return Self::cells(t, left, (time, days), weekdays, (px(t, 14), below), rows);
+        }
+        let labels = row + t.text.status.line;
         // Five weeks at their full height come before the spaces.
         let left = body.h - labels - 5 * px(t, 212);
         let [above, before_days, before_cells, below] = spaces(t, [16, 28, 14, 20], left);
-        let line = Rect::new(body.x, body.y + above, body.w, t.text.row_title.line);
+        let line = Rect::new(body.x, body.y + above, body.w, row);
         let weekdays = Rect::new(body.x, line.bottom() + before_days, body.w, t.text.status.line);
-        let top = weekdays.bottom() + before_cells;
+        Self::cells(t, body, (line, line), weekdays, (before_cells, below), rows)
+    }
+
+    /// The calendar under `weekdays`, down to the end of `body`.
+    fn cells(
+        t: &Theme,
+        body: Rect,
+        (time, days): (Rect, Rect),
+        weekdays: Rect,
+        (above, below): (i32, i32),
+        rows: usize,
+    ) -> Self {
+        let top = weekdays.bottom() + above;
         let rows = rows.max(1) as i32;
         // Six weeks and a low screen get lower cells; the space between two
         // of them stays.
@@ -46,7 +70,7 @@ impl Layout {
         // Never touching the next one, on a narrow screen.
         let w = w.min((body.w - 2 * inset - 6 * t.sizes.gap) / 7);
         let step_x = (body.w - 2 * inset - w) / 6;
-        Self { line, weekdays, first: Rect::new(body.x + inset, top, w, h), step_x, step_y }
+        Self { time, days, weekdays, first: Rect::new(body.x + inset, top, w, h), step_x, step_y }
     }
 
     fn cell(&self, i: usize) -> Rect {
@@ -86,9 +110,12 @@ pub fn draw(cx: &mut DrawCx, v: &View, covers: &mut Covers, month: Period) {
     let time = duration(v.history.summary(month).totals.secs, l10n);
     let read = days_line(v, month, l10n);
     let read_w = cx.text.width(&read, t.text.author.style).ceil() as i32;
-    let (left, _) = l.line.split_left((l.line.w - read_w - t.mm(2.7)).max(0));
-    cx.label(&time, t.text.row_title, INK, left, HAlign::Left);
-    cx.label(&read, t.text.author, INK_SOFT, l.line, HAlign::Right);
+    let (room, align) = match l.time == l.days {
+        true => ((l.time.w - read_w - t.mm(2.7)).max(0), HAlign::Right),
+        false => (l.time.w, HAlign::Left),
+    };
+    cx.label(&time, t.text.row_title, INK, Rect { w: room, ..l.time }, HAlign::Left);
+    cx.label(&read, t.text.author, INK_SOFT, l.days, align);
     for i in 0..7 {
         cx.label(&short_weekday(i, l10n), t.text.status, INK_SOFT, l.weekday(i), HAlign::Center);
     }

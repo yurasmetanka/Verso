@@ -104,6 +104,22 @@ impl Books {
     pub fn is_in_library(&self) -> bool {
         !self.home_active
     }
+    /// Turns the saved page of every place in Library, laid out on the screen
+    /// `before`, to the one that has its first item now. Pages with series'
+    /// headings hold fewer; the place that is open is exact
+    /// (`RelayoutState::library_first`).
+    fn convert_pages(&mut self, before: Rect, t: &Theme) {
+        let per_page = |screen: Rect, view: LibraryView| {
+            library_grid(screen, library_area(screen, t), Items::Count(0), view, t).paging().per_page.max(1)
+        };
+        let ratio = |view| (per_page(before, view), per_page(self.screen, view));
+        let (books, groups) = (ratio(self.view), ratio(LibraryView::List));
+        let changed = self.navigation.convert_pages(|of_groups, page| {
+            let (was, is) = if of_groups { groups } else { books };
+            page * was / is
+        });
+        self.navigation_unsaved |= changed;
+    }
     /// A fresh `Books` after the display turned: back to the Library folder
     /// and page `Navigation` saved, or Home, and the open book reopened at
     /// the position its reader saved on the way out.
@@ -111,11 +127,18 @@ impl Books {
     /// size) is adopted as it is when it shows that book: no reopen.
     pub fn reopen_after_relayout(&mut self, state: &RelayoutState, t: &Theme, kept: Option<KeptReader>) {
         self.generation = self.generation.max(state.book_generation);
+        if let Some(before) = state.library_screen {
+            self.convert_pages(before, t);
+        }
         if state.library_open {
             self.home_active = false;
             self.prepare_browsing();
             self.pager.page = self.navigation.page();
             self.refresh(t);
+            if let Some(first) = state.library_first {
+                self.show_item(first);
+                self.first_before_turn = Some(first);
+            }
         }
         let Some(id) = &state.open_book else { return };
         if let Some(KeptReader { mut reader, path }) = kept.filter(|k| k.reader.book_id() == id) {
@@ -253,7 +276,10 @@ impl Books {
             // there on return (nothing is read on the UI thread).
             self.start_synopsis_read(&book);
         }
+        // Library's page stays as it is under the book, turned or not.
+        let first = self.first_before_turn;
         self.save_navigation();
+        self.first_before_turn = first;
         self.warm_seq = self.warm_seq.wrapping_add(1);
         self.warm_touched.insert(id.clone());
         if !guide {

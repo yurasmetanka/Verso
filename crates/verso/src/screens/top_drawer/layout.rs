@@ -3,9 +3,6 @@
 
 use super::*;
 
-/// The panel's width on a wide screen: three columns of tiles a little wider
-/// than upright, and light and warmth beside each other under them.
-const WIDE_MM: f32 = 50.8;
 /// Tiles in two columns; more take three.
 const TWO_COLUMNS_MAX: usize = 8;
 
@@ -17,7 +14,7 @@ pub fn columns(wide: bool, tiles: usize) -> usize {
 
 /// The panel's width with those columns.
 pub fn width(wide: bool, columns: usize, t: &Theme) -> i32 {
-    if wide { t.mm(WIDE_MM) } else { SidePanel::width(columns as i32, t) }
+    SidePanel::width_with_light(wide, columns as i32, t)
 }
 
 impl TopDrawer {

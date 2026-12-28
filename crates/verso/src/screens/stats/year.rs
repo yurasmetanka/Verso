@@ -2,7 +2,7 @@
 //! books finished.
 
 use super::covers::Covers;
-use super::page::{Hit, View, draw_total, is_wide, px, spaces, stacked_total_h, total_h};
+use super::page::{Hit, View, beside_chart, draw_total, is_wide, px, spaces, stacked_total_h, total_h};
 use super::shelf::{Named, draw_cover};
 use super::words::{days, pages};
 use crate::clock::{civil_from_days, days_from_civil};
@@ -36,9 +36,7 @@ impl Layout {
         if is_wide(body) {
             // Turned: the days at the left, the hours and the books beside
             // them, which leaves the squares their size.
-            let gap = t.mm(4.0);
-            let (left, right) = body.split_left((body.w - gap) * 58 / 100);
-            let right = Rect::new(right.x + gap, right.y, right.w - gap, right.h);
+            let (left, right) = beside_chart(t, body);
             let months_h = (left.h - px(t, 8) - px(t, 60)).min(px(t, 46) * 12);
             let months = Rect::new(left.x, left.y + px(t, 8), left.w, months_h / 12 * 12);
             let legend = Rect::new(left.x, months.bottom() + px(t, 10), left.w, px(t, 40));

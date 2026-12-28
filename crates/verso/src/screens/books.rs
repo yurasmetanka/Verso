@@ -338,6 +338,9 @@ pub struct Books {
     navigation: Navigation,
     /// Navigation changed since it was last sent to the writer; see `persist_navigation`.
     navigation_unsaved: bool,
+    /// The first item on Library's page before the screen turned, until it
+    /// shows another: turned back it is on the page it was.
+    first_before_turn: Option<usize>,
     /// A page of the List view or a folder shown without a flash since the
     /// app last asked (`Screen::take_page_change`).
     page_changed: bool,
@@ -550,6 +553,7 @@ impl Books {
             parts: Vec::new(),
             navigation,
             navigation_unsaved: false,
+            first_before_turn: None,
             page_changed: false,
             choices_unsaved: false,
             pictures_drawn: false,
@@ -680,3 +684,5 @@ impl Books {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::wide_fills;

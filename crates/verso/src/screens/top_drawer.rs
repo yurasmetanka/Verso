@@ -338,3 +338,5 @@ pub struct TopDrawer {
 
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+pub(super) use tests::wide_fills;

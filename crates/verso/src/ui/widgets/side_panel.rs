@@ -105,12 +105,22 @@ pub struct SidePanel {
     content: Rect,
 }
 
+/// The least width of a panel with light and warmth on a wide screen.
+const WIDE_MM: f32 = 50.8;
+
 impl SidePanel {
     /// The width of a panel with `columns` columns of tiles: 376 px with
     /// two, 544 with three, at 300 dpi.
     pub fn width(columns: i32, t: &Theme) -> i32 {
         let s = &t.sizes;
         2 * s.pad_panel + columns * s.tile_w + (columns - 1) * s.gap
+    }
+
+    /// The width of a panel with light and warmth under its tiles. On a `wide`
+    /// screen three columns are a little wider than upright.
+    pub fn width_with_light(wide: bool, columns: i32, t: &Theme) -> i32 {
+        let w = Self::width(columns, t);
+        if wide { w.max(t.mm(WIDE_MM)) } else { w }
     }
 
     /// A panel of `w` × `h` between the bars: `page` is the screen without
@@ -257,6 +267,9 @@ impl SidePanel {
 
     pub fn draw(&self, cx: &mut DrawCx) {
         cx.ground.panel = Some((self.side, self.covers()));
+        // Of a button half under the panel only the panel takes the touch.
+        #[cfg(test)]
+        cx.canvas.rounded.retain(|(under, _)| self.covers().intersect(under).is_none());
         let (r, j) = (self.rect, self.join);
         let (top, bottom) = r.split_top(r.h / 2);
         for (half, (corner, joined)) in [top, bottom].into_iter().zip(self.ends()) {

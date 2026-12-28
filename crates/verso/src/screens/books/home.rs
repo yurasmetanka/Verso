@@ -1,12 +1,13 @@
 //! Home, a list to read from: the current book large, up to four more under
-//! it, and the bottom bar. Without a book to show, the same places say why
-//! and offer the ways to get some (`Way`).
+//! it, and the bottom bar. A wide screen has a second column with four more,
+//! or, where two don't fit, all of them beside the large book (`HomePlaces`).
+//! Without a book to show, the same places say why and offer the ways to get
+//! some (`Way`).
 //!
 //! `refresh_home` decides what goes where, `draw_home` draws it. The books
 //! come from `Books::home`, the summary; what the lines say about them is in
 //! `Reading`, worded from the details saved with each position. The rows are
-//! the shared `Grid` in one column, so covers, touches and menus work as in
-//! Library.
+//! cells of the shared `Grid`, so covers, touches and menus work as in Library.
 use std::borrow::Cow;
 
 use super::cover_draw::draw_cover_fit;
@@ -16,16 +17,23 @@ use crate::i18n::L10n;
 use crate::library::home::{Entry, Status};
 use crate::screens::format;
 use crate::screens::nav::{self, Place};
+use crate::ui::layout::list_columns;
 use crate::ui::theme::{BAR, INK_OFF, INK_SOFT, LineStyle};
 use crate::ui::widgets::{BarLook, Mark, draw_chapter_bar, draw_progress, first_fitting};
 
-/// Most books under the large one.
+/// Most rows in a column.
 const ROWS: usize = 4;
+/// The rows a synopsis takes the place of in the second column.
+const SYNOPSIS_ROWS: usize = 2;
+/// How much higher than the large cover the second column starts.
+const COLUMN_UP_MM: f32 = 1.2;
 /// The large cover's height; every cover is 2:3.
 const LEAD_COVER_MM: f32 = 38.6;
 /// A row's cover, and the square behind a way's icon as wide as it.
 const ROW_COVER_MM: f32 = 14.73;
-/// The large book's share of a landscape screen.
+/// Under a synopsis, at least.
+const SYNOPSIS_BELOW_MM: f32 = 1.7;
+/// The large book's share of a wide screen without room for two columns.
 const LEAD_SHARE: i32 = 55;
 /// Between two texts at the ends of a line.
 const ENDS_GAP_MM: f32 = 2.7;
@@ -54,6 +62,8 @@ pub(super) struct HomeView {
     pub lead: Rect,
     pub lead_cover: Rect,
     pub lead_press: Press,
+    /// Where its synopsis is, when that isn't beside its cover.
+    pub synopsis: Option<Rect>,
     /// What Home says in place of a book, as it is laid out.
     pub message: Option<HomeMessage>,
     pub ways: Vec<WayRow>,
@@ -65,6 +75,49 @@ impl HomeView {
     /// What is pressed, for `NormalVisual`.
     pub fn visual_state(&self) -> (bool, bool, Option<usize>) {
         (self.lead_press.is_down(), self.news_press.is_down(), self.ways.iter().position(|w| w.press.is_down()))
+    }
+}
+
+/// Where Home's parts go.
+struct HomePlaces {
+    lead: Rect,
+    synopsis: Option<Rect>,
+    /// Under the large book, then from the top of the second column; beside it
+    /// where there is only one.
+    rows: Vec<Rect>,
+}
+impl HomePlaces {
+    /// In `page`, whose large cover is `cover_h` high. `synopsis`: the large
+    /// book has one, which a second column starts with.
+    fn new(screen: Rect, page: Rect, cover_h: i32, synopsis: bool, t: &Theme) -> Self {
+        let s = &t.sizes;
+        let columns = page.columns(list_columns(screen, page.w, t), s.margin_page);
+        let beside = columns.len() == 1 && screen.w > screen.h;
+        // One row at least, so there is a place for what to do next.
+        let rows = |column: Rect, y: i32| {
+            let fit = ((page.bottom() - y) / s.row_h).clamp(1, ROWS as i32);
+            (0..fit).map(move |i| Rect { y: y + i * s.row_h, h: s.row_h, ..column })
+        };
+        if beside {
+            // Under the large book there is one row at most.
+            let lead = Rect { w: page.w * LEAD_SHARE / 100, h: cover_h, ..page };
+            let x = lead.right() + s.margin_page;
+            // The first one's cover starts level with the large one.
+            let y = page.y - (s.row_h - t.mm(ROW_COVER_MM)) / 2;
+            return Self { lead, synopsis: None, rows: rows(Rect { x, w: page.right() - x, ..page }, y).collect() };
+        }
+        let lead = Rect { h: cover_h, ..columns[0] };
+        let mut places: Vec<Rect> = rows(columns[0], lead.bottom() + s.margin_page).collect();
+        let mut text = None;
+        if let Some(&second) = columns.get(1) {
+            let taken = if synopsis { SYNOPSIS_ROWS } else { 0 };
+            let top = page.y - t.mm(COLUMN_UP_MM);
+            places.extend(rows(second, top).skip(taken));
+            let line = LeadText::synopsis_style(t).line;
+            let lines = (top + SYNOPSIS_ROWS as i32 * s.row_h - t.mm(SYNOPSIS_BELOW_MM) - page.y) / line;
+            text = synopsis.then_some(Rect { h: lines * line, ..second });
+        }
+        Self { lead, synopsis: text, rows: places }
     }
 }
 
@@ -135,33 +188,24 @@ impl Books {
         let page =
             Rect::new(self.screen.x + s.margin_page, top, self.screen.w - 2 * s.margin_page, self.nav.rect().y - top);
         let cover_h = t.mm(LEAD_COVER_MM).min(page.h);
-        let landscape = self.screen.w > self.screen.h;
-        let rows = if landscape {
-            // The rows go beside the large book. The first one's cover starts
-            // level with the large one.
-            let left = page.w * LEAD_SHARE / 100;
-            let y = page.y - (s.row_h - t.mm(ROW_COVER_MM)) / 2;
-            Rect::new(page.x + left + s.margin_page, y, page.w - left - s.margin_page, page.bottom() - y)
-        } else {
-            let y = page.y + cover_h + s.margin_page;
-            Rect::new(page.x, y, page.w, page.bottom() - y)
-        };
-        let fit = ((rows.h / s.row_h).max(1) as usize).min(ROWS);
+        let HomePlaces { lead, synopsis, rows } =
+            HomePlaces::new(self.screen, page, cover_h, self.lead_synopsis().is_some(), t);
+        let fit = rows.len();
         let told = self.news.first().is_some();
         // The news takes the last row's place, or the one after the last.
         let room = if told { fit - 1 } else { fit };
 
-        let lead = self.home_lead().map(|e| e.book.id.clone());
+        let lead_id = self.home_lead().map(|e| e.book.id.clone());
         let mut others: Vec<Book> = Vec::new();
-        for entry in self.home_others(ROWS + 1) {
-            if others.len() < room && Some(&entry.book.id) != lead.as_ref() {
+        for entry in self.home_others(fit + 1) {
+            if others.len() < room && Some(&entry.book.id) != lead_id.as_ref() {
                 others.push(entry.book.clone());
             }
         }
-        self.home_view.lead_id = lead;
+        self.home_view.lead_id = lead_id;
         self.books = ShownBooks::Home(others);
         self.grid = Grid::new(self.books.len(), 1, self.books.len());
-        self.grid.place(Rect { h: self.books.len() as i32 * s.row_h, ..rows }, 0, 0);
+        self.grid.place_cells(rows[..self.books.len()].to_vec());
 
         self.home_view.message = self.home_message();
         let ways: &[Way] = match self.home_view.message {
@@ -171,18 +215,18 @@ impl Books {
             Some(HomeMessage::FolderMissing) => &[Way::Folders],
             _ => &[],
         };
-        let row = |i: usize| Rect { y: rows.y + i as i32 * s.row_h, h: s.row_h, ..rows };
         self.home_view.ways = ways
             .iter()
             .take(room)
             .enumerate()
             // Without books the news is over the ways to get some.
-            .map(|(i, &way)| WayRow { way, rect: row(i + usize::from(told)), press: Press::default() })
+            .map(|(i, &way)| WayRow { way, rect: rows[i + usize::from(told)], press: Press::default() })
             .collect();
-        self.home_view.news = told.then(|| row(self.books.len()));
-        let beside = landscape && (self.books.len() + self.home_view.ways.len() > 0 || told);
-        let lead_w = if beside { page.w * LEAD_SHARE / 100 } else { page.w };
-        self.home_view.lead = Rect::new(page.x, page.y, lead_w, cover_h);
+        self.home_view.news = told.then(|| rows[self.books.len()]);
+        // Alone, with all rows beside it, it has the width.
+        let alone = self.books.is_empty() && self.home_view.ways.is_empty() && !told && rows[0].y < lead.bottom();
+        self.home_view.lead = if alone { Rect { w: page.w, ..lead } } else { lead };
+        self.home_view.synopsis = synopsis;
         self.home_view.lead_cover = Rect::new(page.x, page.y, cover_h * 2 / 3, cover_h);
         self.prioritize();
     }
@@ -245,8 +289,23 @@ impl Books {
         self.home_synopsis = Some(crate::store::Synopsis { id, stamp, text });
         if self.is_home() && self.reader.is_none() && self.lead_synopsis().is_some() {
             cx.redraw();
+            self.place_synopsis(cx);
         }
         self.ensure_synopsis_read();
+    }
+    /// Gives a synopsis that came later its place in the second column, where
+    /// it takes that of some rows: not while a touch or a panel is on one.
+    pub(super) fn place_synopsis(&mut self, cx: &mut EventCx) {
+        let waits = self.touching || self.overlay_open() || self.reader.is_some() || !self.is_home();
+        if waits || self.home_view.synopsis.is_some() || !self.has_columns(cx.theme) || self.lead_synopsis().is_none() {
+            return;
+        }
+        self.refresh(cx.theme);
+        cx.redraw();
+    }
+    /// Home has a second column.
+    pub(super) fn has_columns(&self, t: &Theme) -> bool {
+        list_columns(self.screen, self.screen.w - 2 * t.sizes.margin_page, t) > 1
     }
 
     /// Home, up to the bottom bar.
@@ -315,7 +374,8 @@ impl Books {
             cx.label(&author, t.text.author, INK_SOFT, at.author, HAlign::Left);
         }
         if let Some(synopsis) = self.lead_synopsis() {
-            cx.lines(synopsis, LeadText::synopsis_style(t), INK_SOFT, at.synopsis);
+            let place = self.home_view.synopsis.unwrap_or(at.synopsis);
+            cx.lines(synopsis, LeadText::synopsis_style(t), INK_SOFT, place);
         }
         let Some(reading) = reading else {
             cx.label(&cx.l10n.t("home-start-reading"), t.text.row_title, INK, at.place, HAlign::Left);
@@ -527,7 +587,7 @@ impl LeadText {
         let place = Rect { y: under - text.row_title.line, h: text.row_title.line, ..area };
         let synopsis_y = title.bottom() + author_h + t.mm(1.35);
         let line = Self::synopsis_style(t).line;
-        let lines = (place.y - t.mm(1.7) - synopsis_y).max(0) / line;
+        let lines = (place.y - t.mm(SYNOPSIS_BELOW_MM) - synopsis_y).max(0) / line;
         let lines = if lines < 2 { 0 } else { lines };
         let synopsis = Rect { y: synopsis_y, h: lines * line, ..area };
         Self { title, author, synopsis, synopsis_y, place, bar, left }

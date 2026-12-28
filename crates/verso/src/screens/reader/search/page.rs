@@ -334,7 +334,7 @@ impl SearchView {
         let t = cx.theme;
         let asks_nothing = self.asks_nothing();
         let mut results = std::mem::take(&mut session.results);
-        results.sync(session, toc, self.shell.list(t), cx.text, t);
+        results.sync(session, toc, self.shell.columns(results.rtl(), t), cx.text, t);
         let header = &mut self.shell.header;
         (header.pages, header.page) = match asks_nothing || session.catching_up() {
             true => (1, 0),

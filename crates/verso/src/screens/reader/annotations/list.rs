@@ -105,24 +105,30 @@ impl Sizes {
 pub(super) struct Layout {
     pages: Pages,
     lines: Vec<Rc<Lines>>,
-    screen_w: i32,
     rtl: bool,
 }
 
 impl Layout {
-    /// `area` is the list's, the full width of the screen.
-    pub fn new(rows: &[Row], area: Rect, rtl: bool, cache: &mut LineCache, text: &mut TextRenderer, t: &Theme) -> Self {
+    /// `columns` are the list's (`Shell::columns`).
+    pub fn new(
+        rows: &[Row],
+        columns: Vec<Rect>,
+        rtl: bool,
+        cache: &mut LineCache,
+        text: &mut TextRenderer,
+        t: &Theme,
+    ) -> Self {
         let s = Sizes::of(t);
-        let width = area.w - 2 * t.sizes.margin_page - s.number - s.number_gap;
+        let width = columns[0].w - 2 * t.sizes.margin_page - s.number - s.number_gap;
         let lines: Vec<_> = rows.iter().map(|row| cache.lines(row, width, text, t)).collect();
-        let mut pages = Pages::new(area, t);
+        let mut pages = Pages::new(columns, t);
         for (i, (row, lines)) in rows.iter().zip(&lines).enumerate() {
             let quote = lines.quote.lines.len().max(1) as i32 * t.text.quote.line;
             let note = |n: &Wrapped| s.note_gap + n.lines.len() as i32 * t.text.author.line;
             let starts = i == 0 || rows[i - 1].chapter != row.chapter;
             pages.push(starts, 2 * s.pad + quote + lines.note.as_ref().map_or(0, note));
         }
-        Self { pages, lines, screen_w: area.right(), rtl }
+        Self { pages, lines, rtl }
     }
 
     pub fn pages(&self) -> usize {
@@ -153,9 +159,7 @@ impl Layout {
         for spot in self.pages.spots(page) {
             let row = &rows[spot.row];
             let rect = self.pages.rect(spot);
-            if let Some(head) = spot.head {
-                self.pages.draw_head(cx, head, &row.chapter, self.rtl);
-            }
+            self.pages.draw_head(cx, spot, &row.chapter, self.rtl);
             self.draw_row(cx, row, &self.lines[spot.row], rect);
             if picked == Some(spot.row) {
                 draw_ring(cx, rect.inset_xy(t.mm(1.85), t.mm(0.5)));
@@ -167,7 +171,7 @@ impl Layout {
         let t = cx.theme;
         let s = Sizes::of(t);
         let rtl = self.rtl || starts_rtl(&row.quote);
-        let place = |r: Rect| mirrored(r, self.screen_w, rtl);
+        let place = |r: Rect| mirrored(r, rect, rtl);
         let inner = rect.inset_xy(t.sizes.margin_page, s.pad);
         let style = t.text.quote;
         let (number, rest) = inner.split_right(s.number);
