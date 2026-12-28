@@ -217,7 +217,7 @@ against the previous frame in **16×16 tiles**:
   (`≥ 8 mm` on either side) requests `Command::Image`, which decodes once onto
   white paper within a 4M-pixel cap (LunaSVG at up to `2×` screen size for
   SVGs) so `ImageViewer` can crop-then-scale on the UI thread (`Clean` on
-  open/zoom/rotate/trim/close, `Ui` on pan-on-lift and bar toggle).
+  open/zoom/turn/trim/close, `Ui` on pan-on-lift and bar toggle).
 - **`Fast` is binarized:** in changed tiles that resolve to `Fast`, the pixels
   that differ from `prev` are set to black or white (luma < 128 is black)
   before presenting and committing (`FrameDiff::binarize_fast`). On i.MX, `DU`

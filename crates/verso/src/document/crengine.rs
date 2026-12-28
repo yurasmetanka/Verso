@@ -952,7 +952,9 @@ impl Document for CreDocument {
             offset,
             has_images: raw.has_images > 0,
             panels: false,
+            on_panel: false,
             grid: false,
+            zoomed: false,
             links,
             images,
         })

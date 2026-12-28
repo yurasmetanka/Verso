@@ -436,6 +436,9 @@ fn a_long_press_zooms_into_the_pressed_panel_and_back_out() {
     assert!(!toasted(&mut r, request, Some(pdf::Zoom::Quarter(3))), "no toast");
     assert_eq!(r.pdf.as_ref().map(|v| (v.view, v.panels)), Some((pdf::View::Grid, false)), "Grid");
     assert_eq!(r.anchor, pdf::position(2, 3), "at the pressed quarter");
+    r.persistence.flush().unwrap();
+    let saved = r.store.book("book").pdf.unwrap();
+    assert_eq!(saved.zoomed_from, Some(pdf::View::Page), "the way back is kept with the book");
     // Already in Grid, a page without panels toasts and stays.
     r.layout = LayoutState::Idle { trying: false };
     let request = PanelRequest { id: 103, ..request };
@@ -448,7 +451,7 @@ fn a_long_press_zooms_into_the_pressed_panel_and_back_out() {
     });
     assert_eq!(r.pdf.as_ref().map(|v| v.view), Some(pdf::View::Page), "back to Page");
     assert_eq!(r.anchor, pdf::position(2, 0), "back at the first part");
-    assert!(r.grid_return.is_none());
+    assert_eq!(r.pdf.as_ref().and_then(|v| v.zoomed_from), None);
     r.layout = LayoutState::Idle { trying: false };
     // A panel query whose generation moved on (a relayout started) gets no
     // reply: the relayout drops it, so `busy()` doesn't wait on it forever.
@@ -574,4 +577,82 @@ fn a_comics_direction_switch_wins_over_comic_info_both_ways_and_reanchors() {
     r.settings.rtl_page_turns = false;
     assert!(!r.is_rtl());
     remove_store("pdf-direction");
+}
+
+/// A comic zoomed into a panel, or a page without panels into a quarter: the
+/// tab leads back, on the side of the hand, as holding the page does, and the
+/// page number says which part this is.
+#[test]
+fn whole_page_leads_out_of_a_panel_and_a_quarter() {
+    use crate::screens::reader::way_tab::Way;
+    use crate::ui::widgets::side_panel::Side;
+    let theme = Theme::for_dpi(150);
+    let name = "pdf-whole-page";
+    let (mut r, commands) = test_reader(name);
+    r.book_path = Some("comic.cbz".into());
+    (r.pages, r.target) = (5, 2);
+    let panel = PdfView { view: pdf::View::Width, panels: true, ..PdfView::default() };
+    let quarter = PdfView { view: pdf::View::Grid, zoomed_from: Some(pdf::View::Page), ..PdfView::default() };
+    let draw = |r: &mut Reader, hand| {
+        use crate::gfx::{Canvas, IconRenderer, TextRenderer};
+        let (mut canvas, mut text, mut icons) = (Canvas::new(600, 800), TextRenderer::new(), IconRenderer::default());
+        let mut hints = vec![];
+        let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &theme, &mut hints);
+        cx.hand = hand;
+        r.draw(&mut cx);
+        r.whole_covers(&mut cx)
+    };
+    let show = |r: &mut Reader, view: &PdfView| {
+        let mut page = (*test_page(1, 2)).clone();
+        (page.part, page.parts, page.position) = (1, 4, pdf::position(2, 1));
+        (page.panels, page.on_panel, page.grid, page.zoomed) = (view.panels, view.panels, !view.panels, true);
+        page.part_at = Some((crate::geom::Point::new(0, 0), Rect::new(0, 0, 600, 700), 1.0));
+        (r.pdf, r.shown) = (Some(view.clone()), Some(Arc::new(page)));
+        r.cache.generation = 1;
+        r.layout = LayoutState::Idle { trying: false };
+        r.anchor = pdf::position(2, 1);
+    };
+    for (view, back) in [(&panel, pdf::View::Width), (&quarter, pdf::View::Page)] {
+        for hand in [Side::Right, Side::Left] {
+            for by_tab in [true, false] {
+                show(&mut r, view);
+                let covers = draw(&mut r, hand).expect("zoomed");
+                let [tile, cross] = r.ways.tiles(Way::Whole);
+                assert!(!tile.is_empty() && cross.is_empty(), "no cross");
+                assert!(covers.contains_rect(&r.ways.rect()), "{covers:?}");
+                assert_eq!(tile.center().x > 300, hand == Side::Right, "{tile:?}");
+                assert!(tile.h >= theme.target && tile.bottom() <= 800);
+                let _ = commands.try_iter().count();
+                let p = if by_tab { tile.center() } else { crate::geom::Point::new(300, 400) };
+                let held = [Gesture::Down(p), Gesture::LongPress(p), Gesture::End(p)];
+                let touch = if by_tab { vec![Gesture::Down(p), Gesture::Tap(p)] } else { held.to_vec() };
+                test_cx(&theme, |cx| {
+                    for g in touch {
+                        let _ = r.on_gesture(g, cx);
+                    }
+                });
+                let now = r.pdf.clone().unwrap();
+                assert_eq!((now.view, now.panels, now.zoomed_from), (back, false, None), "by tab: {by_tab}");
+                assert_eq!((r.anchor.clone(), r.target), (pdf::position(2, 0), 2), "the page's first part, no turn");
+                assert!(!commands.try_iter().any(|c| matches!(c, Command::Panel(_))));
+            }
+        }
+    }
+    // With the way back there too, both have a row, a gap apart.
+    show(&mut r, &panel);
+    r.back = Some(Origin { position: Default::default(), page: 4, generation: 1, offset: None });
+    draw(&mut r, Side::Right);
+    let ([back, cross], [whole, _]) = (r.ways.tiles(Way::Back), r.ways.tiles(Way::Whole));
+    assert!(whole.y - back.bottom() >= theme.sizes.gap && cross.x - back.right() >= theme.sizes.gap);
+    assert_eq!((whole.x, whole.right()), (back.x, cross.right()));
+    // Under a menu it is away, and on a page that isn't zoomed.
+    r.back = None;
+    test_cx(&theme, |cx| r.menu(Side::Right, cx));
+    draw(&mut r, Side::Right);
+    assert!(r.ways.tiles(Way::Whole)[0].is_empty());
+    r.overlay = Overlay::None;
+    r.shown = Some(test_page(1, 2));
+    assert!(draw(&mut r, Side::Right).is_none() && r.ways.rect().is_empty());
+    drop(r);
+    remove_store(name);
 }

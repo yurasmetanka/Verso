@@ -1765,7 +1765,15 @@ mod tests {
             r#gen::i32_range(-2..=2),
         ))
         .map(|(view, crop, contrast)| {
-            Shape::PdfView(PdfView { view, panels: false, crop, direction: None, contrast, boxes: None })
+            Shape::PdfView(PdfView {
+                view,
+                panels: false,
+                zoomed_from: None,
+                crop,
+                direction: None,
+                contrast,
+                boxes: None,
+            })
         });
         let hide = r#gen::constant_from([true, false]).map(Shape::HideNotes);
         let sections_cmd =

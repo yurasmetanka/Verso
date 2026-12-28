@@ -83,16 +83,15 @@ class Screen:
     def swipe(self, x1, y1, x2, y2):
         return ['--swipe', f'{round(x1)},{round(y1)},{round(x2)},{round(y2)}']
 
-    def image_viewer_bar(self):
-        """The image viewer's bar buttons ('out', 'in', 'rotate', 'trim',
-        'close'), as taps. Trim is shown only for pictures with blank
-        margins; without it, Rotate takes its place."""
-        y = self.h - self.mm(14) / 2
-        size, gap, margin = self.mm(10), self.mm(2), self.mm(5)
-        close = self.w - margin - size / 2
-        trim = close - gap - size
-        return {'out': self.tap(margin + size / 2, y), 'in': self.tap(margin + size + self.mm(14) + size / 2, y),
-                'rotate': self.tap(trim - gap - size, y), 'trim': self.tap(trim, y), 'close': self.tap(close, y)}
+    def image_viewer_bar(self, side='right', trim=True):
+        """The buttons under a picture shown full screen, as taps by name.
+        `trim`: it has blank margins, and so a Trim button."""
+        names = ['smaller', 'fit', 'bigger', 'turn', *(['trim'] if trim else [])]
+        names = ['close', *names] if side == 'left' else [*names, 'close']
+        gap, pad = self.mm(1.0), self.mm(2.2)
+        w = (self.w - 2 * pad - gap * (len(names) - 1)) / len(names)
+        y = self.h - self.mm(13.9) / 2
+        return {name: self.tap(pad + i * (w + gap) + w / 2, y) for i, name in enumerate(names)}
 
     def open_book(self):
         """The bottom bar's Library, then the first book in the grid."""

@@ -1,9 +1,11 @@
 //! The tab at the screen's bottom edge, under the thumb, with the ways to
-//! another page: where the phone is (`sync_pill`), and under it the way back
-//! after a jump. Each has its own cross, at the screen's edge. It follows the
-//! hand with every draw. The reader's side: `draw_ways`, `ways_gesture`.
+//! another page: where the phone is (`sync_pill`), under it the way back
+//! after a jump, and lowest the way out of a comic's panel. The first two have
+//! a cross of their own, at the screen's edge. It follows the hand with every
+//! draw. The reader's side: `draw_ways`, `ways_gesture`, `whole_covers`.
 use super::*;
 use crate::gfx::TextStyle;
+use crate::i18n::L10n;
 use crate::screens::books::cut_name;
 use crate::ui::widget::PressEvent;
 use crate::ui::widgets::side_panel::{From, SidePanel};
@@ -22,6 +24,9 @@ const MOST_W_MM: f32 = 79.6;
 pub(super) enum Way {
     Phone,
     Back,
+    /// From a panel or a quarter of a comic's page to the page. It has no
+    /// cross: it stays as long as the comic is zoomed.
+    Whole,
 }
 
 /// What a tap on the tab asks for.
@@ -36,7 +41,21 @@ pub(super) enum WayEvent {
 struct Row {
     way: Way,
     go: Tile,
-    close: Tile,
+    close: Option<Tile>,
+}
+
+/// The width a way's tile needs.
+fn tile_width(tile: &Tile, text: &mut crate::gfx::TextRenderer, t: &Theme) -> i32 {
+    tile.wide_width(text, t) + 2 * (t.mm(TILE_SIDE_MM) - t.sizes.gap)
+}
+
+/// Beside the tiles, from the panel's inner side and to the screen's edge.
+fn around(t: &Theme) -> i32 {
+    t.sizes.pad_panel + t.mm(TILE_EDGE_MM)
+}
+
+fn whole_tile(l10n: L10n) -> Tile {
+    Tile::small(Icon::Expand, l10n.t("reader-whole-page"))
 }
 
 #[derive(Default)]
@@ -53,32 +72,43 @@ impl WayTab {
     fn draw(&mut self, cx: &mut DrawCx, ways: Vec<(Way, Tile)>) {
         let t = cx.theme;
         let (s, edge, screen) = (&t.sizes, t.mm(TILE_EDGE_MM), cx.bounds());
-        let around = s.pad_panel + s.gap + t.target + edge;
-        let most = screen.w.min(t.mm(MOST_W_MM)) - around;
-        let needed = ways.iter().map(|(_, tile)| tile.wide_width(cx.text, t) + 2 * (t.mm(TILE_SIDE_MM) - s.gap)).max();
-        let go_w = needed.unwrap_or(0).min(most);
-        let h = if ways.len() > 1 { t.mm(TWO_ROWS_MM) } else { edge_h(t) };
-        let panel = SidePanel::new(cx.hand, From::Bottom, around + go_w, h, screen, t);
+        // A cross and the space before it.
+        let cross = |way: Way| if way == Way::Whole { 0 } else { s.gap + t.target };
+        let most = screen.w.min(t.mm(MOST_W_MM)) - around(t);
+        let needed = ways.iter().map(|(way, tile)| tile_width(tile, cx.text, t) + cross(*way)).max();
+        let row_w = needed.unwrap_or(0).min(most);
+        let count = ways.len() as i32;
+        let h = match count {
+            1 => edge_h(t),
+            _ => t.mm(TWO_ROWS_MM) + (count - 2) * (t.target + s.gap),
+        };
+        let panel = SidePanel::new(cx.hand, From::Bottom, around(t) + row_w, h, screen, t);
         self.rect = panel.rect();
         panel.draw(cx);
-        let count = ways.len() as i32;
         let top = self.rect.y + (self.rect.h - count * t.target - (count - 1) * s.gap) / 2;
         let old = std::mem::take(&mut self.rows);
         for (i, (way, mut go)) in (0..).zip(ways) {
             let y = top + i * (t.target + s.gap);
-            let mut close = Tile::icon(Icon::Close);
+            let mut close = (way != Way::Whole).then(|| Tile::icon(Icon::Close));
+            let go_w = row_w - cross(way);
             let (go_x, close_x) = match cx.hand {
                 Side::Right => (self.rect.x + s.pad_panel, self.rect.right() - edge - t.target),
                 Side::Left => (self.rect.right() - s.pad_panel - go_w, self.rect.x + edge),
             };
             go.place(Rect::new(go_x, y, go_w, t.target));
-            close.place(Rect::new(close_x, y, t.target, t.target));
+            if let Some(close) = &mut close {
+                close.place(Rect::new(close_x, y, t.target, t.target));
+            }
             if let Some(old) = old.iter().find(|row| row.way == way) {
                 go.keep_press(&old.go);
-                close.keep_press(&old.close);
+                if let (Some(close), Some(old)) = (&mut close, &old.close) {
+                    close.keep_press(old);
+                }
             }
             go.draw(cx);
-            close.draw(cx);
+            if let Some(close) = &close {
+                close.draw(cx);
+            }
             self.rows.push(Row { way, go, close });
         }
     }
@@ -89,7 +119,8 @@ impl WayTab {
     }
 
     fn pressed(&self) -> Vec<[bool; 2]> {
-        self.rows.iter().map(|row| [row.go.is_pressed(), row.close.is_pressed()]).collect()
+        let close = |row: &Row| row.close.as_ref().is_some_and(Tile::is_pressed);
+        self.rows.iter().map(|row| [row.go.is_pressed(), close(row)]).collect()
     }
 
     /// Whether the touch is the tab's: then nothing under it may see it.
@@ -107,7 +138,7 @@ impl WayTab {
             if tapped(&mut row.go) {
                 event = Some(WayEvent::Go(row.way));
             }
-            if tapped(&mut row.close) {
+            if row.close.as_mut().is_some_and(tapped) {
                 event = Some(WayEvent::Close(row.way));
             }
         }
@@ -119,11 +150,11 @@ impl WayTab {
         self.rect
     }
 
-    /// The tile that goes `way` and its cross; empty when it isn't up.
+    /// The tile that goes `way` and its cross; empty when there is none.
     #[cfg(test)]
     pub fn tiles(&self, way: Way) -> [Rect; 2] {
         let row = self.rows.iter().find(|row| row.way == way);
-        row.map_or([Rect::default(); 2], |row| [row.go.rect(), row.close.rect()])
+        row.map_or([Rect::default(); 2], |row| [row.go.rect(), row.close.as_ref().map_or(Rect::default(), Tile::rect)])
     }
 }
 
@@ -145,11 +176,23 @@ impl Reader {
         if self.back_visible() {
             ways.push((Way::Back, Tile::wide(Icon::ArrowLeft, self.back_label())));
         }
+        if self.whole_visible() {
+            ways.push((Way::Whole, whole_tile(cx.l10n)));
+        }
         if ways.is_empty() {
             self.ways.hide();
         } else {
             self.ways.draw(cx, ways);
         }
+    }
+
+    /// What the tab with only the way out of a panel covers, whether or not
+    /// it is up at the moment; None on a page that isn't zoomed.
+    pub(super) fn whole_covers(&self, cx: &mut DrawCx) -> Option<Rect> {
+        let t = cx.theme;
+        self.shown.as_ref().filter(|page| page.zoomed)?;
+        let w = around(t) + tile_width(&whole_tile(cx.l10n), cx.text, t);
+        Some(SidePanel::new(cx.hand, From::Bottom, w, edge_h(t), cx.bounds(), t).covers())
     }
 
     /// "Phone: page 214", the name cut where the two are wider than `room`.
@@ -166,7 +209,7 @@ impl Reader {
     /// pages or select text.
     pub(super) fn ways_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> bool {
         // What it was last drawn with may have gone since.
-        if matches!(g, Gesture::Down(_)) && !self.pill_visible() && !self.back_visible() {
+        if matches!(g, Gesture::Down(_)) && !self.pill_visible() && !self.back_visible() && !self.whole_visible() {
             self.ways.hide();
         }
         let before = self.ways.pressed();
@@ -183,6 +226,15 @@ impl Reader {
                 }
                 self.go_back(cx);
             }
+            Some(WayEvent::Go(Way::Whole)) => {
+                if self.pending_turn {
+                    self.commit_turn(cx);
+                }
+                self.show_whole_page();
+                cx.redraw();
+            }
+            // It has no cross.
+            Some(WayEvent::Close(Way::Whole)) => {}
             // Stay here, as the next page turn would.
             Some(WayEvent::Close(Way::Back)) => {
                 self.back = None;
