@@ -158,11 +158,10 @@ impl RelayoutState {
             .settings
             .iter()
             .map(|s| match s {
-                settings::SettingsScreen::List => "List".to_owned(),
                 settings::SettingsScreen::Page(page) => format!("{page:?}"),
                 settings::SettingsScreen::Catalog(_) => "Catalog".to_owned(),
                 settings::SettingsScreen::CatalogPreset(_) => "CatalogPreset".to_owned(),
-                settings::SettingsScreen::Search(_) => "Search".to_owned(),
+                settings::SettingsScreen::Search { .. } => "Search".to_owned(),
             })
             .collect();
         format!(
@@ -461,14 +460,21 @@ mod relayout_state_tests {
         let state = RelayoutState {
             open_book: Some("abc".into()),
             next_book: Some(next),
-            settings: vec![settings::SettingsScreen::List, settings::SettingsScreen::Search("private words".into())],
+            settings: vec![
+                settings::SettingsScreen::Page(settings::PageId::Library),
+                settings::SettingsScreen::Search {
+                    query: "private words".into(),
+                    tab: settings::PageId::Library,
+                    panel: None,
+                },
+            ],
             book_generation: 2,
             ..Default::default()
         };
         let line = state.summary();
         assert_eq!(
             line,
-            "book abc, next 7, library false, settings [List, Search], stats false, setup false, generation 2"
+            "book abc, next 7, library false, settings [Library, Search], stats false, setup false, generation 2"
         );
         for leak in ["Title 7", "Some Author", "Some Series", "private words", "/books/"] {
             assert!(!line.contains(leak), "{leak} in {line}");

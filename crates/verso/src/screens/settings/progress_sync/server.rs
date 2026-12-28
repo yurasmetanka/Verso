@@ -1,4 +1,4 @@
-//! Settings → Reading → Progress sync → Server: the preset, the address,
+//! Sync → A server → Server: the preset, the address,
 //! the username and the password (each typed in a panel above the
 //! keyboard), the plain-HTTP warning, *Test connection*, and whether pushes
 //! carry the book's details for CrossPoint, Readest and Other, and whether
@@ -29,7 +29,7 @@ use super::super::input_panel::{InputPanel, PanelEvent};
 use super::super::model::{Page, Row, RowEvent, RowId, Section};
 use super::super::{Env, PageId, save};
 use super::sign_in_panel::{PanelEvent as SignInEvent, SignInPanel};
-use super::{Asking, PRESETS, index, preset_name, preset_names};
+use super::{Asking, PRESETS, index, preset_names, server_name};
 
 /// Under an `http://` address.
 pub(in crate::screens::settings) fn http_warning(l10n: L10n, highlights: bool) -> std::borrow::Cow<'static, str> {
@@ -41,8 +41,8 @@ pub(in crate::screens::settings) fn http_warning(l10n: L10n, highlights: bool) -
 pub(in crate::screens::settings) fn server_summary(s: &Settings, l10n: L10n) -> String {
     let sync = &s.progress_sync;
     match sync.has_login() {
-        true => preset_name(sync, l10n).into_owned(),
-        false => l10n.fmt("sync-server-login-missing", &[("server", preset_name(sync, l10n).as_ref().into())]),
+        true => server_name(sync, l10n).into_owned(),
+        false => l10n.fmt("sync-server-login-missing", &[("server", server_name(sync, l10n).as_ref().into())]),
     }
 }
 

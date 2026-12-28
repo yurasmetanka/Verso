@@ -104,7 +104,7 @@ fn report_script(storage_root: &Path) -> Option<(PathBuf, Option<PathBuf>)> {
 }
 
 /// A problem report being built on its own `verso-report` thread (from
-/// Settings → Help or the Top Drawer), so the UI thread never waits on it.
+/// Settings → General → Help or the Top Drawer), so the UI thread never waits on it.
 pub struct Building(Receiver<Result<String>>);
 
 /// True while a report waits for the main loop to log what the platform has
@@ -242,6 +242,7 @@ mod tests {
             data.join("settings.json"),
             r#"{
                 "tap_zones": "halves",
+                "hand": "left",
                 "tap_turns": false,
                 "library_folders": ["/mnt/us/documents", "/mnt/us/Secret Shelf"],
                 "catalog_folder": "/mnt/us/Secret Shelf/Downloads",
@@ -549,6 +550,7 @@ mod tests {
         assert!(text.contains("Installed version: 0.1.0"));
         assert!(text.contains("Last session version: 0.1.0 (abc1234)"));
         assert!(text.contains("tap_zones: \"halves\""));
+        assert!(text.contains("hand: \"left\""));
         assert!(text.contains("tap_turns: false"));
         assert!(text.contains("page_flash: 6"));
         assert!(text.contains("sleep_show: \"pictures\""));

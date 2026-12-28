@@ -1,4 +1,4 @@
-//! Settings → Updates & downloads: while an update is available, a card
+//! General → Updates: while an update is available, a card
 //! offering it; the installed version (tap it five times for developer
 //! mode); Check for updates with when it last checked; What's new; the
 //! automatic check; Go back to the previous version; and Downloads.
@@ -15,7 +15,7 @@ use crate::screens::downloads::DownloadsScreen;
 use crate::screens::format;
 use crate::screens::update::{GoBackSheet, OfferEvent, OfferSheet, UpdateScreen, WhatsNewSheet};
 use crate::screens::{Action, EventCx};
-use crate::store::{Settings, Store};
+use crate::store::Store;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{FILL, INK, INK2, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
@@ -27,7 +27,7 @@ use verso_update::files::Reason;
 
 use super::layout::CONTROL_MM;
 use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::{Env, PageId, join, relabel_due, save};
+use super::{Env, PageId, relabel_due, save};
 
 /// Refused files told about: the page has room for this many lines in its tightest layout.
 const MAX_REFUSED: usize = 3;
@@ -35,14 +35,13 @@ const MAX_REFUSED: usize = 3;
 /// The version line's height.
 const VERSION_MM: f32 = 6.0;
 
-pub(super) fn summary(s: &Settings, store: &Store) -> String {
-    let l10n = store.l10n();
+/// The row's value: "0.6.9 is ready", or the version that runs.
+pub(super) fn summary(store: &Store) -> String {
     let status = store.updates().status();
-    if let Some((offer, _)) = status.update() {
-        return l10n.fmt("updates-summary-available", &[("version", offer.version.to_string().into())]);
+    match status.update() {
+        Some((offer, _)) => store.l10n().fmt("updates-value-ready", &[("version", offer.version.to_string().into())]),
+        None => status.current.to_string(),
     }
-    let check = l10n.t(if s.check_updates { "updates-summary-auto" } else { "updates-summary-manual" });
-    join(&[Some(format!("Verso {}", status.current)), Some(check.into_owned())])
 }
 
 pub(super) struct UpdatesPage {
@@ -586,7 +585,7 @@ mod tests {
         let store = Store::at(dir.path().join("data"));
         store.update_settings(|s| s.developer = true).unwrap();
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1264, 1680));
-        let mut advanced = SettingsPage::new(&t, screen, store.clone(), AdvancedPage::new(store.clone()));
+        let mut advanced = SettingsPage::new(&t, screen, store.clone(), AdvancedPage::new(env(&store), false));
         draw(&mut advanced, &t, screen);
         let link = advanced.control("developer");
         let (Action::Push(mut developer), _) = tap(&mut advanced, &t, screen, link) else { panic!("no Developer") };

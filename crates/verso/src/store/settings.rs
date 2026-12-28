@@ -41,22 +41,27 @@ pub struct Settings {
     /// periodically (chapter starts and pictures still do).
     pub page_flash: u32,
     /// Screen changes outside the reader (a screen opened or closed, a page
-    /// of a list) between full flashes; 0 never flashes. Settings → Display
-    /// → Full refresh, with `page_flash`.
+    /// of a list) between full flashes; 0 never flashes. Settings → Screen
+    /// → Clear the page, with `page_flash`.
     pub screen_flash: u32,
     pub tap_zones: TapZones,
+    /// The hand that holds the device: the side panels open on, and which way
+    /// round the tap zones are (`Settings::set_hand`). Missing in a saved file
+    /// reads as `None`, which `normalize` takes from `tap_zones`; read through
+    /// `Settings::hand()`. Settings → General → Your hand.
+    #[serde(default)]
+    pub hand: Option<Hand>,
     /// Taps outside the menu box turn pages, by `tap_zones`. Off, only swipes,
-    /// buttons and remotes do. Settings → Reading → Tap zones and the Top
+    /// buttons and remotes do. Settings → Reading → By tap and the Top
     /// Drawer's Tap turns tile.
     pub tap_turns: bool,
     /// A tap in the top-right corner of a page toggles its bookmark.
-    /// Settings → Reading.
+    /// Settings → Reading → Highlights and marks, like the one below.
     pub bookmark_corner: bool,
     /// A double tap on a word places the reading mark.
-    /// Settings → Reading → Tap zones.
     pub reading_mark: bool,
     /// Flip page-turn taps, swipes and wipe animation for RTL books.
-    /// Settings → Reading → Tap zones.
+    /// Settings → Reading.
     pub rtl_page_turns: bool,
     /// The device's page-turn buttons the other way round; remotes have their
     /// own mapping. Settings → Reading, on devices with buttons.
@@ -69,59 +74,59 @@ pub struct Settings {
     /// don't change it.
     pub orientation: Orientation,
     /// Follow the motion sensor (`Platform::set_auto_rotate`), on all four
-    /// sides or keeping portrait or landscape. Settings → Display and the
+    /// sides or keeping portrait or landscape. Settings → Screen → Rotation and the
     /// drawer's rotation panel, on devices with the sensor; ignored
     /// elsewhere. Switching it off saves the current orientation. Older
     /// files hold `true` or `false`.
     #[serde(deserialize_with = "read_auto_rotate")]
     pub auto_rotate: AutoRotate,
     /// Page turns swipe across the screen (`EventCx::swipe`). Settings →
-    /// Display, on Kindles whose display can (`Store::has_page_animation`);
+    /// Reading, on Kindles whose display can (`Store::has_page_animation`);
     /// ignored elsewhere.
     pub page_animation: bool,
     /// With `page_animation`, light turns that flash swipe too, if the panel
-    /// can: untested on most, a plain flash where it can't. Settings → Display
-    /// → Full refresh.
+    /// can: untested on most, a plain flash where it can't. Settings → Screen
+    /// → Clear the page.
     pub swipe_flashes: bool,
     /// Text pages turn in black and white (`RefreshMode::Fast`), with a clean
     /// refresh once the reader rests on one (`Refresh::fast_turn`). Settings
-    /// → Display → Full refresh.
+    /// → Reading.
     pub fast_page_turns: bool,
     /// Developer options in Settings (tap the version five times).
     pub developer: bool,
     /// The name the device is found by on Wi-Fi while SSH runs, without
     /// `.local`. Changes only when another device already has it.
     pub hostname: String,
-    /// Settings → Advanced. Applies from the next book open.
+    /// Settings → General → Advanced. Applies from the next book open.
     pub text_shaping: TextShaping,
-    /// Settings → Display. Redraws the open book; no new layout.
+    /// Settings → General → Advanced. Redraws the open book; no new layout.
     pub font_hinting: FontHinting,
     /// Covers, comic pages and other pictures get deeper dark tones
-    /// (`gfx::dither`). Settings → Display → Interface on monochrome
+    /// (`gfx::dither`). Settings → Screen on monochrome
     /// screens; ignored on colour ones.
     pub deep_blacks: bool,
-    /// Settings → Advanced. Applies from the next book open.
+    /// Settings → General → Advanced. Applies from the next book open.
     pub hanging_punctuation: bool,
     /// Check for updates when Verso starts or the Kindle wakes (at most every
-    /// `CHECK_EVERY`, never turning Wi-Fi on). Settings → Updates & downloads.
+    /// `CHECK_EVERY`, never turning Wi-Fi on). Settings → General → Updates.
     pub check_updates: bool,
     /// How folder tiles in Collections look. Older files read as Covers.
     pub folder_preview: FolderPreview,
     /// The order of books in the library and search.
     pub library_sort: crate::library::sort::Sort,
-    /// Series numbers on library covers. Settings → Library.
+    /// Series numbers on library covers. Settings → Library → Covers.
     pub series_badges: bool,
     /// A format tag (PDF, CBZ…) on books in Library and Search; EPUB has
     /// none. Settings → Library → Covers.
     pub format_tags: bool,
     /// Stretch book covers to fill their 2:3 frame without margins.
-    /// Settings → Library.
+    /// Settings → Library → Covers.
     pub stretch_covers: bool,
     /// Library and Search items as cover tiles or rows of text, chosen in
     /// the sort menu.
     pub library_view: LibraryView,
     /// How the progress bars under library books look. Settings → Library →
-    /// Progress bars, like the one below.
+    /// Covers, like the one below.
     pub library_progress_style: ProgressStyle,
     /// Each bar as long as its book (`Metadata::length`), not the full width.
     pub library_progress_by_length: bool,
@@ -143,16 +148,16 @@ pub struct Settings {
     /// Untested Kindle models whose notice was dismissed
     /// (`DeviceModel::key`), so it shows once per model.
     pub untested_seen: Vec<String>,
-    /// When a book opens, offer KOReader's newer position. Settings → Reading.
+    /// When a book opens, offer KOReader's newer position. Settings → Sync.
     pub koreader_progress: bool,
     /// When a book opens, offer the newer place from Amazon's own reader.
-    /// Kindle only. Settings → Reading.
+    /// Kindle only. Settings → Sync.
     pub amazon_progress: bool,
     /// Leave marked non-linear notes out of progress for books without their
-    /// own choice. Settings → Reading.
+    /// own choice. Settings → Reading → Page numbers.
     pub hide_notes: bool,
     /// Page turns from the main text jump over hidden sections (left out of
-    /// progress). Settings → Reading.
+    /// progress). Settings → Reading → Page numbers.
     pub skip_hidden: bool,
     /// The lookup card's size in portrait as ⤢ last left it: it opens
     /// expanded until collapsed.
@@ -183,7 +188,7 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deepl_api_key: Option<String>,
     /// Reading-position sync with a server; Off until set up. Settings →
-    /// Reading → Progress sync. Read field by field (`sync::Config`).
+    /// Sync → A server. Read field by field (`sync::Config`).
     pub progress_sync: crate::sync::Config,
     /// Calibre's wireless device connection: its address, password and
     /// where books go (`calibre::Config`). Problem reports redact it.
@@ -194,7 +199,7 @@ pub struct Settings {
     /// Light text on black across the whole app. Toggled from the Top Drawer.
     pub dark_mode: bool,
     /// Page turns between full flashes in dark mode; `None` uses
-    /// `page_flash`. Settings → Display → Interface → Dark mode, like the rest below.
+    /// `page_flash`. Settings → Screen → Dark mode, like the rest below.
     pub dark_page_flash: Option<u32>,
     /// Chapter starts flash in dark mode too.
     pub dark_chapter_flash: bool,
@@ -208,10 +213,10 @@ pub struct Settings {
     pub wifi_auto: bool,
     /// Whether Wi-Fi transfer asks for the 4-digit code: anyone on the
     /// same Wi-Fi can open the web app without it. On by default, in
-    /// existing files too. Settings → Wi-Fi & transfer.
+    /// existing files too. Settings → Library → Wi-Fi transfer.
     #[serde(default = "default_true")]
     pub transfer_code: bool,
-    /// What the sleep screen shows. Settings → Display → Sleep screen, like
+    /// What the sleep screen shows. Settings → Screen → Sleep screen, like
     /// the two below. The removed `sleep_screen` key is ignored.
     pub sleep_show: SleepShow,
     /// Which sleep picture comes next.
@@ -252,28 +257,28 @@ pub struct Settings {
     pub daily_reading_goal_pages: u32,
     pub prelayout: PrelayoutMode,
     /// Ask before exiting (about a running SSH server when there is one);
-    /// off, exits never ask and SSH keeps running. Settings → Advanced.
+    /// off, exits never ask and SSH keeps running. Settings → General.
     pub confirm_exit: bool,
     /// The launcher stops Amazon's Kindle Store service (`stored`) while
     /// Verso runs; on by default. Read by `verso.sh` from this file when Verso
     /// has started, so it applies from the next launch; keep the key's name
     /// (the launcher treats anything but an explicit `false` as on). Settings →
-    /// Advanced, on Kindles.
+    /// General → Advanced, on Kindles.
     pub stop_kindle_store: bool,
     /// The on-screen keyboard's layouts, which Globe cycles; English alone
-    /// for everyone until chosen. Settings → Display → Interface → Keyboard layouts.
+    /// for everyone until chosen. Settings → General → Keyboard languages.
     /// Read forgivingly (`read_keyboard_layouts`).
     #[serde(deserialize_with = "read_keyboard_layouts")]
     pub keyboard_layouts: Vec<KeyboardLayout>,
     /// What Highlight saves with: picking in a highlight's details or in the
     /// style picker (a long-press on Highlight) changes it, and so does
-    /// Settings → Reading → Highlights.
+    /// Settings → Reading → Highlights and marks.
     pub highlight: crate::annotations::Mark,
     /// The font that replaces Inter in the interface; `None` is Inter.
-    /// Settings → Display → Interface → Interface font.
+    /// Settings → General → Interface font.
     pub ui_font: Option<UiFont>,
     /// Interface language code (`"en"`, `"ru"`, ...), matching a `.ftl` file in `locales/`.
-    /// Settings → Display → Interface → Language.
+    /// Settings → General → Language.
     #[serde(default = "default_language")]
     pub language: String,
 }
@@ -317,6 +322,7 @@ impl Default for Settings {
             page_flash: DEFAULT_PAGE_FLASH,
             screen_flash: 0,
             tap_zones: TapZones::Standard,
+            hand: Some(Hand::Right),
             tap_turns: true,
             bookmark_corner: true,
             reading_mark: true,
@@ -408,6 +414,23 @@ impl Settings {
             self.keyboard_layouts = fix_keyboard_layouts(self.keyboard_layouts.iter().copied().chain([layout]));
         }
     }
+    /// The hand that holds the device.
+    pub fn hand(&self) -> Hand {
+        self.hand.unwrap_or(Hand::of_zones(self.tap_zones).unwrap_or(Hand::Right))
+    }
+    /// The panels and the tap zones at the side follow the hand; halves are
+    /// the same for both.
+    pub fn set_hand(&mut self, hand: Hand) {
+        self.hand = Some(hand);
+        if self.tap_zones != TapZones::Halves {
+            self.tap_zones = hand.side_zones();
+        }
+    }
+    /// Picks tap zones, and the hand they are for.
+    pub fn set_tap_zones(&mut self, zones: TapZones) {
+        self.hand = Some(Hand::of_zones(zones).unwrap_or(self.hand()));
+        self.tap_zones = zones;
+    }
     /// Which page numbering the reader uses outside the page bars.
     pub fn page_numbers(&self) -> PageNumbers {
         self.page_numbers.unwrap_or(PageNumbers::Screen)
@@ -444,6 +467,8 @@ impl Settings {
     pub fn normalize(&mut self) {
         self.page_layout.migrate(self.legacy_footer.take(), self.typography.legacy_margins.take());
         self.page_layout.normalize();
+        // Also turns the tap areas of a damaged file to its hand.
+        self.set_hand(self.hand());
         if self.page_numbers.is_none() {
             let shows = |item| self.page_layout.shows(item);
             self.page_numbers = Some(if shows(BarItem::BookPage) && !shows(BarItem::PageTotal) {
@@ -611,6 +636,33 @@ fn read_keyboard_layouts<'de, D: serde::Deserializer<'de>>(d: D) -> std::result:
     let codes = value.as_array().map(Vec::as_slice).unwrap_or_default();
     Ok(fix_keyboard_layouts(codes.iter().filter_map(|code| KeyboardLayout::deserialize(code).ok())))
 }
+/// The hand that holds the device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Hand {
+    Left,
+    Right,
+}
+
+impl Hand {
+    /// The hand `zones` are for; none for halves.
+    pub fn of_zones(zones: TapZones) -> Option<Self> {
+        match zones {
+            TapZones::Standard => Some(Hand::Right),
+            TapZones::Mirrored => Some(Hand::Left),
+            TapZones::Halves => None,
+        }
+    }
+
+    /// The zones that go back from the side away from this hand.
+    pub fn side_zones(self) -> TapZones {
+        match self {
+            Hand::Right => TapZones::Standard,
+            Hand::Left => TapZones::Mirrored,
+        }
+    }
+}
+
 /// Which turns auto-rotate follows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1053,6 +1105,7 @@ mod tests {
             "sleep_order",
             "sleep_fit",
             "tap_zones",
+            "hand",
             "tap_turns",
             "orientation",
             "auto_rotate",
@@ -1100,6 +1153,7 @@ mod tests {
                 "library_folders",
                 "page_flash",
                 "tap_zones",
+                "hand",
                 "tap_turns",
                 "bookmark_corner",
                 "reading_mark",
@@ -1545,6 +1599,44 @@ mod tests {
             let mut other = Settings::default();
             other.replace_old_atkinson(&dirs);
             assert_eq!((other.typography.font.as_str(), other.ui_font), ("Literata", None));
+        }
+        Ok(())
+    }
+    /// A file from before "Your hand": the hand its tap zones are for, and the
+    /// zones it had. From then on the hand turns the zones at the side round,
+    /// and halves stay halves.
+    #[test]
+    fn the_hand_comes_from_the_tap_zones_and_turns_them_round() -> Result<()> {
+        use TapZones::*;
+        for (saved, hand, zones, other) in [
+            ("standard", Hand::Right, Standard, Mirrored),
+            ("mirrored", Hand::Left, Mirrored, Standard),
+            ("halves", Hand::Right, Halves, Halves),
+        ] {
+            let mut s: Settings = serde_json::from_str(&format!(r#"{{"tap_zones":"{saved}"}}"#))?;
+            assert_eq!(s.hand, None, "{saved}");
+            s.normalize();
+            assert_eq!((s.hand, s.tap_zones), (Some(hand), zones), "{saved}");
+            let turned = if hand == Hand::Left { Hand::Right } else { Hand::Left };
+            s.set_hand(turned);
+            assert_eq!((s.hand(), s.tap_zones), (turned, other), "{saved}");
+            // Read back, halves keep the hand that was picked.
+            let mut read: Settings = serde_json::from_str(&serde_json::to_string(&s)?)?;
+            read.normalize();
+            assert_eq!((read.hand(), read.tap_zones), (turned, other), "{saved}");
+        }
+        // A file whose tap zones can't be read keeps them on the side of the hand.
+        let mut s: Settings = serde_json::from_str(r#"{"tap_zones":"standard","hand":"left"}"#)?;
+        s.normalize();
+        assert_eq!((s.hand(), s.tap_zones), (Hand::Left, Mirrored));
+        // Both layouts for both hands.
+        for hand in [Hand::Left, Hand::Right] {
+            let mut s = Settings::default();
+            s.set_hand(hand);
+            for zones in [Halves, hand.side_zones()] {
+                s.set_tap_zones(zones);
+                assert_eq!((s.hand(), s.tap_zones), (hand, zones));
+            }
         }
         Ok(())
     }

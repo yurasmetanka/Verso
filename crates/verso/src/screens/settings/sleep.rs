@@ -1,4 +1,4 @@
-//! Settings → Display → Sleep screen: what the sleep screen shows, in what
+//! Settings → Screen → Sleep screen: what the sleep screen shows, in what
 //! order, how covers and pictures fit and what shows through pictures,
 //! with the pictures ready and skipped.
 use std::borrow::Cow;

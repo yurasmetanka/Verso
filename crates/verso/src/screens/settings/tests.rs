@@ -1,23 +1,468 @@
-//! What holds across Settings: every page fits every screen, the list fits
-//! its columns, every page opens from its row and Back returns, pages turn
-//! with the screen, and the list's summaries follow the settings.
+//! What holds across Settings: the tabs, Close and Back, every row's way in,
+//! links from elsewhere, the rebuild after a turn, and the fit of every page
+//! and panel on every screen in every language. What a panel saves is in
+//! `tests/panels.rs`, search in `tests/search.rs`, both hands in
+//! `tests/hands.rs`.
+mod hands;
+mod panels;
+mod search;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::model::RowId;
-use super::screen::tests::{back, draw, env, tap};
+use super::frame::SettingsFrame;
+use super::model::{Kind, RowEvent, RowId};
+use super::screen::tests::{back, draw, env, tap, with_cx};
 use super::*;
-use crate::screens::Action;
-use crate::store::{ProgressStyle, SleepShow, TranslateProvider};
+use crate::gfx::{ColorMode, TextRenderer};
+use crate::screens::top_drawer::DrawerWorker;
+use crate::screens::top_drawer::tests::FakeNet;
+use crate::screens::{Action, RelayoutState};
+use crate::store::{Hand, SleepShow, TranslateProvider};
 use crate::ui::fit::SCREENS;
+use crate::ui::gesture::Gesture;
+use crate::ui::widgets::Step;
 
 fn store(dir: &tempfile::TempDir) -> Store {
     Store::at(dir.path().join("data"))
 }
 
-/// What doesn't fit of `page` on `screen`.
+/// Settings open on one screen, for tests to touch.
+pub(super) struct Bench {
+    pub(super) t: Theme,
+    pub(super) screen: Rect,
+    pub(super) frame: SettingsFrame,
+}
+
+impl Bench {
+    /// Page or panel `id` on the Paperwhite 5.
+    pub(super) fn new(store: &Store, id: PageId) -> Self {
+        Self::with_env(env(store), id)
+    }
+
+    pub(super) fn with_env(env: Env, id: PageId) -> Self {
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+        let frame = SettingsFrame::new(&t, screen, env, id);
+        let mut this = Self { t, screen, frame };
+        this.draw();
+        this
+    }
+
+    fn searching(store: &Store, query: &str) -> Self {
+        let mut this = Self::new(store, PageId::Reading);
+        this.frame = SettingsFrame::searching(&this.t, this.screen, env(store), PageId::Reading, query, None);
+        this.draw();
+        this
+    }
+
+    pub(super) fn draw(&mut self) {
+        draw(&mut self.frame, &self.t, self.screen);
+    }
+
+    /// A tap in the middle of `rect`: what it asked for, and its toast.
+    pub(super) fn tap(&mut self, rect: Rect) -> (Action, Option<String>) {
+        let done = tap(&mut self.frame, &self.t, self.screen, rect);
+        self.draw();
+        done
+    }
+
+    /// A tap on the row or tile `id`.
+    pub(super) fn press(&mut self, id: &str) -> Action {
+        let rect = self.frame.control(id);
+        self.tap(rect).0
+    }
+
+    /// A tap on option `i` of the panel's choice `row`.
+    pub(super) fn choose(&mut self, row: RowId, i: usize) -> Action {
+        let tile = self.frame.panel().and_then(|panel| panel.tile(row, i)).expect(row).rect();
+        self.tap(tile).0
+    }
+
+    /// Whether option `i` of the panel's choice `row` is black.
+    pub(super) fn chosen(&self, row: RowId) -> Option<usize> {
+        let page = self.frame.top_page().expect("a page");
+        let sections = page.sections();
+        let found = sections.iter().flat_map(|s| &s.rows).find(|r| r.id == row).expect(row);
+        let Kind::Choice { selected, .. } = found.kind else { panic!("{row} is a choice") };
+        selected
+    }
+
+    pub(super) fn gesture(&mut self, g: Gesture) {
+        with_cx(&self.t, self.screen, &mut false, |cx| {
+            self.frame.on_gesture(g, cx);
+        });
+        self.draw();
+    }
+
+    /// The rows shown, or the open panel's.
+    pub(super) fn ids(&self) -> Vec<RowId> {
+        let sections = self.frame.top_page().expect("a page").sections();
+        sections.iter().flat_map(|s| s.rows.iter().map(|r| r.id)).collect()
+    }
+
+    /// The value on the row `id`.
+    pub(super) fn value(&self, id: RowId) -> Option<String> {
+        self.frame.list().rows().find(|row| row.id == Some(id)).and_then(|row| row.value.clone())
+    }
+
+    /// The names of the rows, as search lists them.
+    fn names(&self) -> Vec<String> {
+        self.frame.list().rows().map(|row| row.name.clone()).collect()
+    }
+
+    fn state(&self) -> Vec<SettingsScreen> {
+        let mut state = RelayoutState::default();
+        self.frame.relayout_state(&mut state);
+        state.settings
+    }
+}
+
+/// Close, or Back, for `nav_button`.
+const LAST: usize = PageId::TABS.len();
+
+#[test]
+fn tabs_open_their_pages_and_close_closes_or_goes_back() {
+    for hand in [Hand::Right, Hand::Left] {
+        tabs_and_close(hand);
+    }
+}
+
+fn tabs_and_close(hand: Hand) {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    store.update_settings(|s| s.set_hand(hand)).unwrap();
+    let mut b = Bench::new(&store, PageId::Reading);
+    for (i, tab) in PageId::TABS.into_iter().enumerate() {
+        let button = b.frame.nav_button(i);
+        b.frame.take_page_change();
+        assert!(matches!(b.tap(button).0, Action::None));
+        assert_eq!((b.frame.name(), b.frame.tab()), (tab.log_name(), tab));
+        // Counts for "Clear the page in lists and menus", as a screen would.
+        assert_eq!(b.frame.take_page_change(), i > 0);
+        assert_eq!(b.state(), [SettingsScreen::Page(tab)]);
+    }
+    // One step deeper the tab stays white, and Back or the tab returns.
+    for button in [LAST, 4] {
+        b.press("advanced");
+        assert_eq!((b.frame.name(), b.frame.tab()), ("Advanced", PageId::General));
+        let button = b.frame.nav_button(button);
+        assert!(matches!(b.tap(button).0, Action::None));
+        assert_eq!(b.frame.name(), "General settings");
+    }
+    // Search, too, is one step deeper.
+    let find = b.frame.find_button(&b.t);
+    b.tap(find);
+    assert_eq!((b.frame.name(), b.frame.tab()), ("Settings search", PageId::General));
+    with_cx(&b.t, b.screen, &mut false, |cx| {
+        b.frame.on_text_input(&crate::platform::TextInput::Dismiss, cx);
+    });
+    b.draw();
+    let last = b.frame.nav_button(LAST);
+    b.tap(last);
+    assert_eq!(b.frame.name(), "General settings");
+    assert!(matches!(b.tap(last).0, Action::Pop), "Close leaves Settings");
+    // It opens again on the tab used last.
+    assert_eq!(open_last(&b.t, b.screen, &env(&store)).name(), "General settings");
+}
+
+/// A tap outside a panel only closes it: the row under it does nothing.
+#[test]
+fn a_tap_outside_a_panel_only_closes_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let mut b = Bench::new(&store, PageId::Reading);
+    let fast = b.frame.control("fast_turns");
+    let fast = Rect { w: fast.w / 4, ..fast };
+    b.press("by_tap");
+    assert_eq!(b.frame.name(), "Turn pages by tap");
+    assert!(b.frame.panel().unwrap().rect().intersect(&fast).is_none(), "the row shows beside the panel");
+    let before = store.settings_saves();
+    b.tap(fast);
+    assert!(b.frame.panel().is_none());
+    assert_eq!(store.settings_saves(), before);
+    let nav = b.frame.nav_button(1);
+    b.press("by_tap");
+    b.tap(nav);
+    assert!(b.frame.panel().is_none());
+    assert_eq!(b.frame.tab(), PageId::Reading, "the bar too");
+}
+
+/// Every page and panel opens from the row that links to it, and one in the old
+/// look goes back by its arrow.
+#[test]
+fn every_page_opens_from_its_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    store
+        .update_settings(|s| {
+            s.progress_sync.on = true;
+            (s.sleep_show, s.sleep_order) = (SleepShow::Pictures, crate::store::SleepOrder::Selected);
+        })
+        .unwrap();
+    let env = env(&store);
+    for id in PageId::ALL {
+        assert_eq!(id.parent().is_none(), PageId::TABS.contains(&id), "{id:?}");
+        let Some(parent) = id.parent() else { continue };
+        if parent.in_frame() {
+            let mut b = Bench::new(&store, parent);
+            let row =
+                b.frame.list().rect_of(|row| row.opens == Some(id)).unwrap_or_else(|| panic!("no row for {id:?}"));
+            let action = b.tap(row).0;
+            if id.in_frame() {
+                assert!(matches!(action, Action::None), "{id:?}");
+                assert_eq!(b.frame.name(), id.log_name());
+                assert_eq!(b.frame.panel().is_some(), id.shape() == Shape::Panel, "{id:?}");
+                continue;
+            }
+            let Action::Push(page) = action else { panic!("{id:?} is pushed") };
+            assert_eq!(page.name(), id.log_name());
+        }
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+        let mut page = id.open(&t, screen, &env);
+        assert_eq!(page.name(), id.log_name());
+        draw(page.as_mut(), &t, screen);
+        assert!(matches!(tap(page.as_mut(), &t, screen, back(&t)).0, Action::Pop), "{id:?}'s Back");
+    }
+    // The links between pages in the old look.
+    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+    fn opens<P: Page>(page: P, row: RowId, id: PageId, store: &Store, (t, screen): (&Theme, Rect)) {
+        let mut page = SettingsPage::new(t, screen, store.clone(), page);
+        draw(&mut page, t, screen);
+        let rect = page.control(row);
+        let (Action::Push(opened), _) = tap(&mut page, t, screen, rect) else { panic!("{row} opens {id:?}") };
+        assert_eq!(opened.name(), id.log_name());
+    }
+    let on = (&t, screen);
+    opens(sleep::SleepPage::new(env.clone()), "pictures", PageId::SleepOptions, &store, on);
+    opens(sleep::SleepOptionsPage::new(env.clone()), "picture", PageId::SleepPicture, &store, on);
+    opens(lookup::LookupPage::new(env.clone()), "translate", PageId::Translate, &store, on);
+    opens(help::HelpPage::new(env.clone()), "about", PageId::About, &store, on);
+    opens(progress_sync::ServerSettingsPage::new(env.clone()), "server", PageId::SyncServer, &store, on);
+    opens(progress_sync::ServerSettingsPage::new(env.clone()), "options", PageId::ProgressSyncOptions, &store, on);
+    let mut help = SettingsPage::new(&t, screen, store.clone(), help::HelpPage::new(env.clone()));
+    draw(&mut help, &t, screen);
+    let guide = help.control("guide");
+    let (action, _) = tap(&mut help, &t, screen, guide);
+    assert!(matches!(action, Action::OpenUserGuide), "Help's guide row asks the app to open the guide");
+}
+
+/// A link from elsewhere (a quick settings tile's long press, a notice) opens the
+/// right tab, with the right panel on it.
+#[test]
+fn links_from_elsewhere_open_the_tab_and_the_panel() {
+    use crate::screens::top_drawer::Tile;
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let env = env(&store);
+    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+    for (tile, tab, panel) in [
+        (Tile::Wifi, PageId::General, Some(PageId::Wifi)),
+        (Tile::DarkMode, PageId::Screen, Some(PageId::DarkMode)),
+        (Tile::Orientation, PageId::Screen, Some(PageId::Rotation)),
+        (Tile::Refresh, PageId::Screen, Some(PageId::Refresh)),
+        (Tile::SwipeFlashes, PageId::Screen, Some(PageId::Refresh)),
+        (Tile::TapTurns, PageId::Reading, Some(PageId::TapZones)),
+        (Tile::DeepBlacks, PageId::Screen, None),
+        (Tile::PageAnimation, PageId::Reading, None),
+        (Tile::SwapPageButtons, PageId::Reading, None),
+        (Tile::Sync, PageId::Sync, None),
+        (Tile::Ssh, PageId::General, None),
+    ] {
+        let id = tile.settings_page().unwrap();
+        let frame = SettingsFrame::new(&t, screen, env.clone(), id);
+        assert_eq!((frame.tab(), frame.panel().map(|p| p.page.id())), (tab, panel), "{tile:?}");
+        if tile == Tile::Ssh {
+            assert_eq!(frame.name(), "Advanced");
+        }
+    }
+    for tile in [Tile::Transfer, Tile::Calibre, Tile::Sleep] {
+        let id = tile.settings_page().unwrap();
+        assert_eq!(id.open(&t, screen, &env).name(), id.log_name(), "{tile:?}: a page of its own");
+    }
+}
+
+/// Every settings screen notes itself for the rebuild after the screen turns
+/// (search with its query, a panel over its page), and with nothing open or
+/// pending lets it happen. (A dialog or pending work holds it: the Wi-Fi,
+/// Updates and Translate pages' tests.)
+#[test]
+fn settings_screens_turn_with_the_screen() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let (t, screen) = (Theme::for_dpi(167), Rect::new(0, 0, 600, 800));
+    let env = env(&store);
+    let search = |panel| SettingsScreen::Search { query: "sleep".into(), tab: PageId::Library, panel };
+    let mut stack = vec![
+        search(None),
+        search(Some(PageId::Refresh)),
+        SettingsScreen::Catalog("cat-1".into()),
+        SettingsScreen::CatalogPreset("cat-1".into()),
+    ];
+    stack.extend(PageId::ALL.map(SettingsScreen::Page));
+    let screens = rebuild(&stack, &t, screen, &env);
+    let mut state = RelayoutState::default();
+    for s in &screens {
+        assert!(s.can_auto_turn(), "{}", s.name());
+        s.relayout_state(&mut state);
+    }
+    assert_eq!(state.settings, stack);
+    // The simulator's names: pages in the frame are one screen, others stand on
+    // the tab they are from.
+    let pages = |ids: &[PageId]| Some(ids.iter().copied().map(SettingsScreen::Page).collect::<Vec<_>>());
+    use PageId::*;
+    assert_eq!(simulator_stack("settings"), pages(&[Reading]));
+    assert_eq!(simulator_stack("settings/dark-mode"), pages(&[DarkMode]));
+    assert_eq!(simulator_stack("settings/text-shaping"), pages(&[Shaping]));
+    assert_eq!(simulator_stack("settings/text"), pages(&[Reading, Text]));
+    assert_eq!(simulator_stack("settings/sleep-picture"), pages(&[Screen, SleepScreen, SleepOptions, SleepPicture]));
+    let search = SettingsScreen::Search { query: String::new(), tab: Reading, panel: None };
+    assert_eq!(simulator_stack("settings/search"), Some(vec![search]));
+    assert_eq!(simulator_stack("settings/nowhere"), None);
+}
+
+/// The settings that rows of the five pages and their panels change. A setting
+/// that a row no longer reaches is missing from what they changed.
+#[test]
+fn every_setting_can_still_be_changed() {
+    let dir = tempfile::tempdir().unwrap();
+    let fonts = vec![crate::document::FontFace { name: "Bookerly".into(), file: Some("/fonts/Bookerly.ttf".into()) }];
+    let store = store(&dir)
+        .with_page_buttons(true)
+        .with_frame_tap(true)
+        .with_accelerometer(true)
+        .with_page_animation(true)
+        .with_eclipse_waveforms(true)
+        .with_fonts(Arc::new(std::sync::Mutex::new(Some(fonts))));
+    let colour = store.clone().with_color(ColorMode::Color32);
+    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+    let saved = |store: &Store| serde_json::to_value(store.settings()).unwrap();
+    let mut changed = std::collections::BTreeSet::new();
+    let mut walk = |store: &Store, goal_kind| {
+        let env = env(store);
+        for id in PageId::ALL {
+            let Some(mut page) = id.frame_page(&t, screen, &env, false) else { continue };
+            if id == PageId::Home {
+                with_cx(&t, screen, &mut false, |cx| {
+                    page.on_row("daily_goal", RowEvent::Tap, cx);
+                });
+            }
+            let rows: Vec<_> = page.sections().into_iter().flat_map(|s| s.rows).collect();
+            for row in rows {
+                let events = match row.kind {
+                    // The device's own, not saved here.
+                    Kind::Switch { .. } if matches!(row.id, "wifi" | "ssh") => continue,
+                    Kind::Switch { on } => vec![RowEvent::Switch(!on), RowEvent::Switch(on)],
+                    // Each kind of goal has its own amount.
+                    Kind::Choice { .. } if row.id == "goal_kind" => vec![RowEvent::Choose(goal_kind)],
+                    Kind::Choice { options, .. } => (0..options.len()).map(RowEvent::Choose).collect(),
+                    Kind::Stepper { .. } => vec![RowEvent::Step(Step::More), RowEvent::Release],
+                    _ => continue,
+                };
+                let mut any = false;
+                for event in events {
+                    let before = saved(store);
+                    with_cx(&t, screen, &mut false, |cx| {
+                        page.on_row(row.id, event, cx);
+                    });
+                    let after = saved(store);
+                    for (key, value) in after.as_object().unwrap() {
+                        if before.get(key) != Some(value) {
+                            changed.insert(key.clone());
+                            any = true;
+                        }
+                    }
+                }
+                assert!(any, "{id:?}'s row {} changes nothing", row.id);
+            }
+        }
+        store.update_settings(|s| s.language = "en".into()).unwrap();
+    };
+    {
+        let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
+        walk(&store, 1);
+    }
+    walk(&colour, 0);
+    let kepub = dir.path().join("kepub");
+    std::fs::create_dir_all(&kepub).unwrap();
+    let _kobo = crate::platform::storage::override_store_books(&kepub);
+    walk(&store, 1);
+    let expected = "amazon_books amazon_progress auto_rotate bookmark_corner confirm_exit daily_goal_kind \
+         daily_reading_goal_mins daily_reading_goal_pages dark_chapter_flash dark_full_updates dark_mode \
+         dark_page_flash dark_pictures deep_blacks double_tap_turn fast_page_turns folder_preview font_hinting \
+         format_tags hand hanging_punctuation hide_notes highlight home_reading_stats home_recent_books \
+         keyboard_layouts koreader_progress language library_progress_by_length library_progress_style orientation \
+         page_animation page_chars page_flash page_numbers prelayout reading_mark rtl_page_turns screen_flash \
+         series_badges show_store_books skip_hidden stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
+         tap_turns tap_zones text_files text_files_min_kb text_shaping ui_font wifi_auto";
+    let changed: Vec<_> = changed.iter().map(String::as_str).collect();
+    let missing: Vec<_> = expected.split_whitespace().filter(|key| !changed.contains(key)).collect();
+    assert_eq!(missing, Vec::<&str>::new(), "changed: {changed:?}");
+}
+
+/// What doesn't fit of old-look `page` on `screen`.
 fn fit<P: Page>(t: &Theme, screen: Rect, store: &Store, page: P) -> Vec<String> {
     SettingsPage::new(t, screen, store.clone(), page).fit_errors(t, screen)
+}
+
+/// The five pages, Advanced and every panel, in every language, with Inter and
+/// with a wider interface font, on every kind of screen both ways round; with
+/// the most rows a device can have, a Kindle's, SSH running, and the daily goal
+/// at its longest and unfolded.
+#[test]
+fn every_page_and_panel_fits_every_screen() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir).with_page_buttons(true).with_frame_tap(true).with_page_animation(true);
+    let store = store.with_accelerometer(true).with_color(ColorMode::Color32);
+    store.update_settings(|s| (s.developer, s.daily_reading_goal_mins) = (true, 5 * 60 + 55)).unwrap();
+    let net = Arc::new(FakeNet::new(true, true));
+    let waker = Waker::new(|| {});
+    let env = Env { net: Arc::new(DrawerWorker::new(net.clone(), net.keeper(), waker.clone())), waker, ..env(&store) };
+    let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
+    let wide = PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/font-packs/sans/AtkinsonHyperlegibleNext-Regular.ttf"
+    ));
+    let sizes = [(1236, 1648), (1648, 1236), (1860, 2480), (2480, 1860)].map(|(w, h)| (w, h, 300));
+    let mut errors = Vec::new();
+    for font in [None, Some(("Atkinson", wide.as_path()))] {
+        let mut text = TextRenderer::new();
+        if font.is_some() {
+            assert!(text.set_ui_font(font));
+        }
+        for &l10n in crate::i18n::locales() {
+            store.update_settings(|s| s.language = l10n.code().into()).unwrap();
+            for (w, h, dpi) in SCREENS.into_iter().chain(sizes) {
+                let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
+                for id in PageId::ALL.into_iter().filter(|id| id.in_frame()) {
+                    let mut frame = SettingsFrame::new(&t, screen, env.clone(), id);
+                    errors.extend(frame.fit_errors(&mut text, &t));
+                    if id == PageId::Home {
+                        let goal = frame.control("daily_goal");
+                        tap(&mut frame, &t, screen, goal);
+                        errors.extend(frame.fit_errors(&mut text, &t));
+                    }
+                }
+            }
+        }
+    }
+    assert!(errors.is_empty(), "{} errors:\n{}", errors.len(), errors.join("\n"));
+}
+
+/// A panel is as wide in millimetres on every screen, beside the hand.
+#[test]
+fn panels_keep_their_size_in_millimetres() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let mut text = TextRenderer::new();
+    for (w, h) in [(1236, 1648), (1860, 2480), (2480, 1860)] {
+        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, w, h));
+        for (id, width) in [(PageId::Hand, 500), (PageId::Refresh, 660)] {
+            let mut frame = SettingsFrame::new(&t, screen, env(&store), id);
+            assert_eq!(frame.fit_errors(&mut text, &t), Vec::<String>::new());
+            let rect = frame.panel().unwrap().rect();
+            assert!((rect.w - width).abs() <= 2, "{id:?} is {} wide on {w}x{h}", rect.w);
+        }
+    }
 }
 
 pub(super) fn offer() -> verso_update::check::Offer {
@@ -31,25 +476,15 @@ pub(super) fn offer() -> verso_update::check::Offer {
     }
 }
 
-/// Every page in its fullest state: page buttons (on the 300 dpi screens,
-/// as only the Voyage and Oasis have them), a motion sensor (there too, as
-/// only the Oasis and Scribe 2 have one), two
-/// folders with long names, SSH running and reachable, an update and a
-/// version to go back to (and Go back without the update), developer
-/// mode, many sleep pictures, Translate with DeepL with and without a key.
+/// Every page still in the old look in its fullest state: an update and a
+/// version to go back to (and Go back without the update), developer mode, many
+/// sleep pictures, Translate with DeepL with and without a key.
 #[test]
-fn every_page_fits_every_screen() {
+fn every_old_page_fits_every_screen() {
     use crate::library::sleep::{Pictures, Ready};
     let dir = tempfile::tempdir().unwrap();
-    let store = store(&dir).with_page_buttons(true).with_accelerometer(true).with_page_animation(true);
-    let folders = ["/mnt/us/documents/Books from the library sale", "/mnt/us/documents/Calibre exports/Fiction"];
-    store
-        .update_settings(|s| {
-            s.library_folders = Some(folders.map(PathBuf::from).to_vec());
-            s.developer = true;
-            s.sleep_show = SleepShow::Pictures;
-        })
-        .unwrap();
+    let store = store(&dir);
+    store.update_settings(|s| (s.developer, s.sleep_show) = (true, SleepShow::Pictures)).unwrap();
     let key = Some("12345678-1234-1234-1234-1234567890ab:fx".to_owned());
     let mut errors = Vec::new();
     for &l10n in crate::i18n::locales() {
@@ -57,33 +492,8 @@ fn every_page_fits_every_screen() {
         for (w, h, dpi) in SCREENS {
             let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
             let env = env(&store);
-            let buttons = store.clone().with_page_buttons(dpi >= 300);
-            errors.extend(fit(&t, screen, &buttons, reading::ReadingPage::new(super::screen::tests::env(&buttons))));
-            errors.extend(fit(&t, screen, &store, reading::PagesPage::new(store.clone())));
-            errors.extend(fit(&t, screen, &store, reading::TapZonesPage::new(screen, store.clone())));
-            errors.extend(fit(&t, screen, &store, interface::KeyboardLayoutsPage::new(store.clone())));
-            let colour = store.clone().with_color(crate::gfx::ColorMode::Color32);
-            errors.extend(fit(&t, screen, &colour, reading::HighlightsPage::new(colour.clone())));
-            let sensor = store.clone().with_accelerometer(dpi >= 300);
-            errors.extend(fit(&t, screen, &sensor, display::DisplayPage::new(super::screen::tests::env(&sensor))));
-            errors.extend(fit(&t, screen, &store, interface::InterfacePage::new(env.clone())));
-            errors.extend(fit(&t, screen, &store, library::LibraryPage::new(env.clone())));
-            {
-                // On a Kindle, the rows for Amazon's books come on top.
-                let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
-                // Library has a row too many for a 6" 167 dpi Kindle upright.
-                if (w, h) != (600, 800) {
-                    errors.extend(fit(&t, screen, &store, library::LibraryPage::new(env.clone())));
-                }
-                errors.extend(fit(&t, screen, &store, progress_sync::ProgressSyncPage::new(env.clone())));
-                errors.extend(fit(&t, screen, &store, import::ImportPage::new(env.clone())));
-            }
-            errors.extend(fit(&t, screen, &store, library::HomePage::new(env.clone())));
-            errors.extend(fit(&t, screen, &store, library::CoversPage::new(store.clone())));
-            errors.extend(fit(&t, screen, &store, library::ProgressBarsPage::new(store.clone())));
-            errors.extend(fit(&t, screen, &store, text_files::TextFilesPage::new(&t, screen, store.clone())));
             errors.extend(fit(&t, screen, &store, lookup::LookupPage::new(env.clone())));
-            errors.extend(fit(&t, screen, &store, wifi::WifiPage::new(env.clone()).with_reachable_ssh()));
+            errors.extend(fit(&t, screen, &store, transfer::TransferPage::new(env.clone())));
             let mut status = store.updates().status();
             let go_back = Some(("0.2.0".parse().unwrap(), "0.1.0".parse().unwrap()));
             for available in [Some(offer()), None] {
@@ -105,7 +515,6 @@ fn every_page_fits_every_screen() {
             errors.extend(fit(&t, screen, &store, help::HelpPage::new(env.clone())));
             // Its fullest state: the longest readings any supported Kindle gives.
             errors.extend(fit(&t, screen, &store, about::AboutPage::new(env.clone()).with_longest_readings()));
-            errors.extend(fit(&t, screen, &store, advanced::AdvancedPage::new(store.clone())));
             // Progress sync, its Server page and Sync options with every row: an
             // http address shows its warning; both checks off shows its note;
             // status notes are checked with both the 401 stop and a long network error.
@@ -171,7 +580,6 @@ fn every_page_fits_every_screen() {
             let mut server = progress_sync::SyncServerPage::new(screen, super::screen::tests::env(&readest));
             server.set_tested(Err(long_net));
             errors.extend(fit(&t, screen, &readest, server));
-            errors.extend(fit(&t, screen, &store, dark_mode::DarkModePage::new(store.clone())));
             // Selected, with a long RTL name in the Picture row: the longest
             // untrusted string on the page.
             store
@@ -196,279 +604,54 @@ fn every_page_fits_every_screen() {
             }
         }
     }
-    // DisplayPage with auto-rotate also fits 6" and 7" Oasis screens (300 dpi;
-    // Oasis models have no MediaTek page turn animation).
-    let oasis_sensor = store.clone().with_accelerometer(true).with_page_animation(false);
-    for (w, h, dpi) in [(1072, 1448, 300), (1448, 1072, 300), (1264, 1680, 300), (1680, 1264, 300)] {
-        let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
-        errors.extend(fit(
-            &t,
-            screen,
-            &oasis_sensor,
-            display::DisplayPage::new(super::screen::tests::env(&oasis_sensor)),
-        ));
-    }
     assert!(errors.is_empty(), "{}", errors.join("\n"));
-}
-
-/// Eight rows in one column held upright everywhere, two on a 6" screen
-/// held sideways; every row inside the margins and as high as a list row.
-#[test]
-fn the_list_fits_one_column_upright() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = store(&dir);
-    for (w, h, dpi) in SCREENS {
-        let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
-        let mut list = list::SettingsList::new(&t, screen, env(&store));
-        draw(&mut list, &t, screen);
-        let columns = list.columns();
-        if h > w {
-            assert_eq!(columns, 1, "{w}x{h}");
-        }
-        if (w, h) == (800, 600) {
-            assert_eq!(columns, 2, "{w}x{h}");
-        }
-        for i in 0..PageId::CATEGORIES.len() {
-            let row = list.row_rect(i);
-            assert!(row.y > t.top_bar && row.bottom() <= h - t.margin, "{w}x{h}: row {i} {row:?}");
-            assert!(row.h >= t.row, "{w}x{h}: row {i} {row:?}");
-        }
-    }
-}
-
-/// `parent`'s link `row` opens page `id`, whose back arrow pops it.
-fn opens<P: Page>(parent: &mut SettingsPage<P>, row: RowId, id: PageId, t: &Theme, screen: Rect) {
-    draw(parent, t, screen);
-    let rect = parent.control(row);
-    let (Action::Push(mut page), _) = tap(parent, t, screen, rect) else { panic!("{row} opens {id:?}") };
-    assert_eq!(page.name(), id.log_name());
-    draw(page.as_mut(), t, screen);
-    assert!(matches!(tap(page.as_mut(), t, screen, back(t)).0, Action::Pop), "{id:?}'s Back");
-}
-
-#[test]
-fn every_page_opens_from_its_row_and_back_returns() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = store(&dir);
-    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-    let env = env(&store);
-    let mut list = list::SettingsList::new(&t, screen, env.clone());
-    draw(&mut list, &t, screen);
-    for (i, id) in PageId::CATEGORIES.into_iter().enumerate() {
-        let row = list.row_rect(i);
-        let (Action::Push(mut page), _) = tap(&mut list, &t, screen, row) else { panic!("row {i} opens {id:?}") };
-        assert_eq!(page.name(), id.log_name());
-        draw(page.as_mut(), &t, screen);
-        assert!(matches!(tap(page.as_mut(), &t, screen, back(&t)).0, Action::Pop), "{id:?}'s Back");
-    }
-    assert!(matches!(tap(&mut list, &t, screen, back(&t)).0, Action::Pop));
-    // The deeper pages, from their parents.
-    let mut reading = SettingsPage::new(&t, screen, store.clone(), reading::ReadingPage::new(env.clone()));
-    opens(&mut reading, "text", PageId::Text, &t, screen);
-    opens(&mut reading, "page_layout", PageId::PageLayout, &t, screen);
-    opens(&mut reading, "pages", PageId::Pages, &t, screen);
-    opens(&mut reading, "tap_zones", PageId::TapZones, &t, screen);
-    opens(&mut reading, "highlights", PageId::Highlights, &t, screen);
-    let mut display = SettingsPage::new(&t, screen, store.clone(), display::DisplayPage::new(env.clone()));
-    opens(&mut display, "interface", PageId::Interface, &t, screen);
-    opens(&mut display, "sleep", PageId::SleepScreen, &t, screen);
-    // The Sleep page's Pictures row opens its subpage; the Pictures page's
-    // Picture row pushes the picker (Pictures + Selected enable it).
-    let mut sleep = SettingsPage::new(&t, screen, store.clone(), sleep::SleepPage::new(env.clone()));
-    opens(&mut sleep, "pictures", PageId::SleepOptions, &t, screen);
-    store
-        .update_settings(|s| (s.sleep_show, s.sleep_order) = (SleepShow::Pictures, crate::store::SleepOrder::Selected))
-        .unwrap();
-    let mut options = SettingsPage::new(&t, screen, store.clone(), sleep::SleepOptionsPage::new(env.clone()));
-    opens(&mut options, "picture", PageId::SleepPicture, &t, screen);
-    let mut interface = SettingsPage::new(&t, screen, store.clone(), interface::InterfacePage::new(env.clone()));
-    opens(&mut interface, "ui_font", PageId::InterfaceFont, &t, screen);
-    opens(&mut interface, "dark_mode", PageId::DarkMode, &t, screen);
-    opens(&mut interface, "top_drawer", PageId::TopDrawer, &t, screen);
-    opens(&mut interface, "keyboard", PageId::KeyboardLayouts, &t, screen);
-    let mut lookup = SettingsPage::new(&t, screen, store.clone(), lookup::LookupPage::new(env.clone()));
-    opens(&mut lookup, "translate", PageId::Translate, &t, screen);
-    let mut help = SettingsPage::new(&t, screen, store.clone(), help::HelpPage::new(env.clone()));
-    opens(&mut help, "about", PageId::About, &t, screen);
-    draw(&mut help, &t, screen);
-    let guide = help.control("guide");
-    let (action, _) = tap(&mut help, &t, screen, guide);
-    assert!(matches!(action, Action::OpenUserGuide), "Help's guide row asks the app to open the guide");
-    let mut library = SettingsPage::new(&t, screen, store.clone(), library::LibraryPage::new(env.clone()));
-    opens(&mut library, "folders", PageId::LibraryFolders, &t, screen);
-    opens(&mut library, "home", PageId::Home, &t, screen);
-    opens(&mut library, "covers", PageId::Covers, &t, screen);
-    opens(&mut library, "progress_bars", PageId::ProgressBars, &t, screen);
-    opens(&mut library, "text_files", PageId::TextFiles, &t, screen);
-    opens(&mut library, "import", PageId::Import, &t, screen);
-    store.update_settings(|s| s.progress_sync.on = true).unwrap();
-    let mut sync = SettingsPage::new(&t, screen, store.clone(), progress_sync::ProgressSyncPage::new(env.clone()));
-    opens(&mut sync, "server_settings", PageId::ServerSettings, &t, screen);
-    let mut sync = SettingsPage::new(&t, screen, store.clone(), progress_sync::ServerSettingsPage::new(env.clone()));
-    opens(&mut sync, "server", PageId::SyncServer, &t, screen);
-    opens(&mut sync, "options", PageId::ProgressSyncOptions, &t, screen);
-    for id in PageId::ALL {
-        assert_eq!(id.parent().is_none(), PageId::CATEGORIES.contains(&id), "{id:?}");
-        // The log names are the English titles, written out.
-        assert_eq!(id.title(crate::i18n::L10n::english()), id.log_name(), "{id:?}");
-    }
-}
-
-/// Every settings screen notes itself for the rebuild after the screen
-/// turns (search with its query), and with nothing open or pending lets it
-/// happen. (A dialog or
-/// pending work holds it: the Wi-Fi, Updates and Translate pages' tests.)
-#[test]
-fn settings_screens_turn_with_the_screen() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = store(&dir);
-    let (t, screen) = (Theme::for_dpi(167), Rect::new(0, 0, 600, 800));
-    let env = env(&store);
-    let mut stack = vec![
-        SettingsScreen::List,
-        SettingsScreen::Search("sleep".into()),
-        SettingsScreen::Catalog("cat-1".into()),
-        SettingsScreen::CatalogPreset("cat-1".into()),
-    ];
-    stack.extend(PageId::ALL.map(SettingsScreen::Page));
-    let screens = rebuild(&stack, &t, screen, &env);
-    let mut state = crate::screens::RelayoutState::default();
-    for s in &screens {
-        assert!(s.can_auto_turn(), "{}", s.name());
-        s.relayout_state(&mut state);
-    }
-    assert_eq!(state.settings, stack);
-    assert_eq!(
-        simulator_stack("settings/dark-mode"),
-        Some(stack_of(&[PageId::Display, PageId::Interface, PageId::DarkMode]))
-    );
-    assert_eq!(simulator_stack("settings/text"), Some(stack_of(&[PageId::Reading, PageId::Text])));
-    assert_eq!(simulator_stack("settings/page-layout"), Some(stack_of(&[PageId::Reading, PageId::PageLayout])));
-    assert_eq!(simulator_stack("settings/tap-zones"), Some(stack_of(&[PageId::Reading, PageId::TapZones])));
-    assert_eq!(
-        simulator_stack("settings/sleep-options"),
-        Some(stack_of(&[PageId::Display, PageId::SleepScreen, PageId::SleepOptions]))
-    );
-    assert_eq!(
-        simulator_stack("settings/sleep-picture"),
-        Some(stack_of(&[PageId::Display, PageId::SleepScreen, PageId::SleepOptions, PageId::SleepPicture]))
-    );
-    assert_eq!(simulator_stack("settings"), Some(vec![SettingsScreen::List]));
-    assert_eq!(simulator_stack("settings/search"), Some(vec![SettingsScreen::List, SettingsScreen::Search("".into())]));
-    assert_eq!(simulator_stack("settings/nowhere"), None);
-}
-
-fn stack_of(pages: &[PageId]) -> Vec<SettingsScreen> {
-    [SettingsScreen::List].into_iter().chain(pages.iter().map(|&id| SettingsScreen::Page(id))).collect()
 }
 
 #[test]
 fn summaries_follow_the_settings() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
-    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-    let mut list = list::SettingsList::new(&t, screen, env(&store));
-    draw(&mut list, &t, screen);
-    assert_eq!(list.summary(0), "Literata 10 pt · Standard tap zones · KOReader check");
-    let mut zones = SettingsPage::new(&t, screen, store.clone(), reading::TapZonesPage::new(screen, store.clone()));
-    draw(&mut zones, &t, screen);
-    let halves = zones.control("zones").columns(3, 0)[2];
-    tap(&mut zones, &t, screen, halves);
-    let corner = zones.control("corner");
-    tap(&mut zones, &t, screen, corner);
-    let mut needs_redraw = false;
-    super::screen::tests::with_cx(&t, screen, &mut needs_redraw, |cx| list.on_background(cx));
-    assert!(needs_redraw, "the list sees the change");
-    draw(&mut list, &t, screen);
-    assert_eq!(list.summary(0), "Literata 10 pt · Halves tap zones · corner tap to bookmark off · KOReader check");
-    // Redrawing with unchanged inputs reuses the cached summaries.
-    draw(&mut list, &t, screen);
-    assert_eq!(list.summary(0), "Literata 10 pt · Halves tap zones · corner tap to bookmark off · KOReader check");
-    assert_eq!(PageId::TapZones.summary(&store), "Halves · corner tap to bookmark off");
-    let mark = zones.control("reading_mark");
-    tap(&mut zones, &t, screen, mark);
-    assert!(!store.settings().reading_mark);
-    assert_eq!(PageId::TapZones.summary(&store), "Halves · corner tap to bookmark off · reading mark off");
-    let rtl_switch = zones.control("rtl_page_turns");
-    tap(&mut zones, &t, screen, rtl_switch);
-    assert!(!store.settings().rtl_page_turns);
-    assert_eq!(
-        PageId::TapZones.summary(&store),
-        "Halves · corner tap to bookmark off · reading mark off · RTL page turns off"
-    );
-    store
-        .update_settings(|s| {
-            (s.tap_turns, s.bookmark_corner, s.reading_mark, s.rtl_page_turns) = (false, true, true, true)
-        })
-        .unwrap();
-    assert_eq!(PageId::TapZones.summary(&store), "Halves · tap turns off");
-    assert_eq!(PageId::Text.summary(&store), "Literata · 10 pt");
-    // The highlight's colour only where colours show.
-    let colour = store.clone().with_color(crate::gfx::ColorMode::Color32);
-    assert_eq!(PageId::Highlights.summary(&colour), "Highlight · Yellow");
-    store.update_settings(|s| s.highlight.style = crate::annotations::Style::Underline).unwrap();
-    assert_eq!(PageId::Highlights.summary(&store), "Underline");
-    store
-        .update_settings(|s| {
-            s.typography.font = "Bookerly".into();
-            s.typography.size_pt = 12.0;
-        })
-        .unwrap();
-    assert_eq!(PageId::Text.summary(&store), "Bookerly · 12 pt");
-    // A draw after a setting changes invalidates the cached summaries.
-    draw(&mut list, &t, screen);
-    assert!(list.summary(0).starts_with("Bookerly 12 pt"), "{}", list.summary(0));
-    assert_eq!(PageId::PageLayout.summary(&store), "Bottom bar");
-    store.update_settings(|s| s.page_layout.top.on = true).unwrap();
-    assert_eq!(PageId::PageLayout.summary(&store), "Top & bottom bars");
-    store.update_settings(|s| s.page_layout.bottom.on = false).unwrap();
-    assert_eq!(PageId::PageLayout.summary(&store), "Top bar");
-    store.update_settings(|s| s.page_layout.top.on = false).unwrap();
-    assert_eq!(PageId::PageLayout.summary(&store), "Progress line only");
-    store.update_settings(|s| s.page_layout.progress = crate::page_layout::ProgressLine::Off).unwrap();
-    assert_eq!(PageId::PageLayout.summary(&store), "No bars");
-    // Each category's summary starts with a capital, and a deeper page's
-    // shows on its parent's link.
-    store.update_settings(|s| (s.page_flash, s.dark_mode) = (0, true)).unwrap();
-    assert_eq!(PageId::Display.summary(&store), "Portrait · no full refresh · dark mode");
-    assert_eq!(PageId::SleepOptions.summary(&store), "Shuffle · Fill · Transparent");
-    assert_eq!(PageId::DarkMode.summary(&store), "Balanced");
-    assert_eq!(PageId::Advanced.summary(&store), "Light text shaping · hanging punctuation");
-    store.update_settings(|s| s.stop_kindle_store = false).unwrap();
-    assert_eq!(
-        PageId::Advanced.summary(&store),
-        "Light text shaping · hanging punctuation · Kindle Store kept running"
-    );
-    assert_eq!(PageId::Covers.summary(&store), "Stacked covers · series numbers · formats");
-    store.update_settings(|s| s.stretch_covers = true).unwrap();
-    assert_eq!(PageId::Covers.summary(&store), "Stacked covers · stretched · series numbers · formats");
-    assert_eq!(PageId::ProgressBars.summary(&store), "Solid");
-    store
-        .update_settings(|s| (s.library_progress_style, s.library_progress_by_length) = (ProgressStyle::Dotted, true))
-        .unwrap();
-    assert_eq!(PageId::ProgressBars.summary(&store), "Dotted · by length");
-    assert_eq!(PageId::Home.summary(&store), "Recent books · reading stats");
-    store.update_settings(|s| s.home_reading_stats = false).unwrap();
-    assert_eq!(PageId::Home.summary(&store), "Recent books");
-    store.update_settings(|s| (s.home_recent_books, s.home_reading_stats) = (false, true)).unwrap();
-    assert_eq!(PageId::Home.summary(&store), "Reading stats");
-    store.update_settings(|s| s.home_reading_stats = false).unwrap();
-    assert_eq!(PageId::Home.summary(&store), "Current book only");
+    let is = |id: PageId, value: &str| assert_eq!(id.summary(&store), value, "{id:?}");
+    let set = |change: fn(&mut Settings)| {
+        store.update_settings(change).unwrap();
+    };
+    is(PageId::Text, "Literata, 10 pt");
+    set(|s| (s.typography.font, s.typography.size_pt) = ("Bookerly".into(), 12.0));
+    is(PageId::Text, "Bookerly, 12 pt");
+    is(PageId::TapZones, "On");
+    set(|s| s.tap_turns = false);
+    is(PageId::TapZones, "Off");
+    is(PageId::DarkMode, "Off");
+    is(PageId::Hand, "Right");
+    set(|s| s.set_hand(crate::store::Hand::Left));
+    is(PageId::Hand, "Left");
+    is(PageId::Refresh, "Never");
+    set(|s| s.page_flash = 1);
+    is(PageId::Refresh, "Every page");
+    set(|s| s.page_flash = 7);
+    is(PageId::Refresh, "Every 7 pages");
+    is(PageId::TextFiles, "Over 50 KB");
+    is(PageId::Home, "Recent books, stats");
+    set(|s| s.home_reading_stats = false);
+    is(PageId::Home, "Recent books");
+    set(|s| s.home_recent_books = false);
+    is(PageId::Home, "Current book only");
+    is(PageId::Prelayout, "Automatic");
+    is(PageId::ServerSettings, "Off");
+    set(|s| s.progress_sync.on = true);
+    is(PageId::ServerSettings, "BookOrbit");
+    is(PageId::SleepOptions, "Shuffle · Fill · Transparent");
 }
 
 #[test]
 fn back_on_pickers_shows_pressed_and_pops_on_lift() {
-    use crate::ui::gesture::Gesture;
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
     let env = env(&store);
-    let back_rect = super::screen::tests::back(&t);
-    let back_pt = back_rect.center();
+    let back_pt = back(&t).center();
 
     let mut pickers: Vec<(&str, Box<dyn Screen>)> = vec![
-        ("Language", Box::new(display::LanguageScreen::new(&t, screen, env.clone()))),
-        ("InterfaceFont", Box::new(interface::InterfaceFontScreen::new(&t, screen, env.clone()))),
         ("SleepPicture", Box::new(sleep::SleepPictureScreen::new(&t, screen, env.clone()))),
         ("CatalogPreset", Box::new(catalogs::CatalogPresetScreen::new(&t, screen, env.clone(), String::new()))),
         (
@@ -481,7 +664,7 @@ fn back_on_pickers_shows_pressed_and_pops_on_lift() {
         let before = draw(picker.as_mut(), &t, screen);
         let mut redraw = false;
         let mut action = Action::None;
-        super::screen::tests::with_cx(&t, screen, &mut redraw, |cx| {
+        with_cx(&t, screen, &mut redraw, |cx| {
             action = picker.on_gesture(Gesture::Down(back_pt), cx);
         });
         assert!(matches!(action, Action::None), "{label}: Down should not pop");
@@ -490,7 +673,7 @@ fn back_on_pickers_shows_pressed_and_pops_on_lift() {
         assert_ne!(before.raw(), pressed.raw(), "{label}: Back should draw pressed");
 
         let mut lift_action = Action::None;
-        super::screen::tests::with_cx(&t, screen, &mut redraw, |cx| {
+        with_cx(&t, screen, &mut redraw, |cx| {
             lift_action = picker.on_gesture(Gesture::Tap(back_pt), cx);
         });
         assert!(matches!(lift_action, Action::Pop), "{label}: Tap on Back should pop");

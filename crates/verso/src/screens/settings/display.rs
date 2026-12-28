@@ -1,141 +1,144 @@
-//! Settings → Display: orientation (the rotation picker, and Auto-rotate's
-//! four modes on Kindles with a motion sensor), the link to Full refresh, Page turn animation
-//! (on Kindles whose display can), Font's own hinting, and the Interface
-//! (font, Dark mode, Top Drawer) and Sleep screen pages.
-use crate::document::FontHinting;
-use crate::geom::{Point, Rect};
-use crate::gfx::{HAlign, TextRenderer};
-use crate::i18n::{self, L10n};
+//! The Screen tab, and its Rotation panel: the four sides (on Kindles with a
+//! motion sensor also which of them it turns to by itself).
+use std::borrow::Cow;
+
+use crate::gfx::{ColorMode, Icon};
+use crate::i18n::L10n;
 use crate::platform::Orientation;
 use crate::screens::format;
-use crate::screens::{Action, EventCx, RelayoutState, Screen};
-use crate::store::{AutoRotate, Settings, Store};
-use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK2, Theme};
-use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{RotationPicker, Row as ListRow, rotation_picker};
+use crate::screens::{Action, EventCx};
+use crate::store::{AutoRotate, Store};
 
-use super::layout::{LABEL_MM, NOTE_GAP_MM};
-use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::picker::{ChecklistEvent, PagedChecklist};
-use super::{Env, PageId, SettingsScreen, join, save};
+use super::model::{Face, Page, Row, RowEvent, RowId, Section};
+use super::{PageId, save};
 
-pub(super) fn summary(s: &Settings, store: &Store) -> String {
-    let l10n = store.l10n();
-    let orientation = if s.auto_rotate.is_on() && store.has_accelerometer() {
-        let key = match s.auto_rotate {
-            AutoRotate::Portrait => "display-auto-rotate-portrait",
-            AutoRotate::Landscape => "display-auto-rotate-landscape",
-            _ => "rotation-auto-rotate",
-        };
-        l10n.t(key)
-    } else {
-        let key = match store.orientation() {
-            Orientation::Portrait => "orientation-portrait",
-            Orientation::Landscape => "orientation-landscape",
-            Orientation::PortraitFlipped => "orientation-portrait-flipped",
-            Orientation::LandscapeFlipped => "orientation-landscape-flipped",
-        };
-        l10n.t(key)
-    };
-    join(&[
-        Some(orientation.into_owned()),
-        Some(super::refresh::pages_summary(s, l10n)),
-        s.dark_mode.then(|| l10n.t("display-summary-dark").into_owned()),
-    ])
+pub(super) struct ScreenPage {
+    store: Store,
 }
 
-pub(super) struct DisplayPage {
-    env: Env,
-    /// Orientation: the edge tapped becomes the top.
-    rotation: RotationPicker,
-}
-
-impl DisplayPage {
-    pub(super) fn new(env: Env) -> Self {
-        let rotation = RotationPicker::new(env.store.orientation());
-        Self { env, rotation }
-    }
-
-    /// The orientation row: its label and note on the left, the picker on
-    /// the right, beside them rather than below (6" screens have no height
-    /// to spare). The note's area.
-    fn orientation_layout(t: &Theme, text: &mut TextRenderer, rect: Rect, l10n: L10n) -> (Rect, Rect) {
-        let (w, h) = RotationPicker::size(t);
-        let text_w = rect.w - w - t.mm(3.0);
-        let hint_h =
-            text.measure(&rotation_picker::hint(l10n), t.small.gray(INK2), Some(text_w as f32)).1.ceil() as i32;
-        let note = Rect::new(rect.x, rect.y + t.mm(LABEL_MM + NOTE_GAP_MM), text_w, hint_h);
-        let picker = Rect::new(rect.right() - w, rect.y, w, h);
-        (picker, note)
+impl ScreenPage {
+    pub(super) fn new(store: Store) -> Self {
+        Self { store }
     }
 }
 
-impl Page for DisplayPage {
+impl Page for ScreenPage {
     fn id(&self) -> PageId {
-        PageId::Display
+        PageId::Screen
     }
 
     fn sections(&self) -> Vec<Section> {
-        let store = &self.env.store;
-        let s = store.settings();
+        let store = &self.store;
         let l10n = store.l10n();
-        let mut orientation = vec![
-            Row::custom("orientation", l10n.t("display-orientation")).keywords(l10n.keywords("display-kw-orientation")),
-        ];
-        if store.has_accelerometer() {
-            let selected = AutoRotate::ALL.iter().position(|&m| m == s.auto_rotate);
-            orientation.push(
-                Row::choice(
-                    "auto_rotate",
-                    rotation_picker::auto(l10n),
-                    AutoRotate::ALL.map(|m| format::auto_rotate_label(m, l10n)),
-                    selected,
-                )
-                .proportional()
-                .note(l10n.t("display-auto-rotate-note"))
-                .keywords(l10n.keywords("display-kw-auto-rotate")),
+        let mut rows = vec![PageId::DarkMode.link("dark_mode", store), PageId::Refresh.link("refresh", store)];
+        if store.color_mode() == ColorMode::Gray8 {
+            rows.push(
+                Row::switch("deep_blacks", l10n.t("interface-deep-blacks"), store.settings().deep_blacks)
+                    .keywords(l10n.keywords("interface-kw-deep-blacks")),
             );
         }
-        let mut refresh = vec![
-            Row::link("refresh", PageId::Refresh.title(l10n))
-                .value(PageId::Refresh.summary(store))
-                .opens(PageId::Refresh),
-        ];
-        if store.has_page_animation() {
-            refresh.push(
-                Row::switch("page_animation", l10n.t("display-page-animation"), s.page_animation)
-                    .note(l10n.t("display-page-animation-note"))
-                    .keywords(l10n.keywords("display-kw-animation")),
-            );
-        }
-        refresh.push(
-            Row::switch("hinting", l10n.t("display-hinting"), s.font_hinting == FontHinting::FontsOwn)
-                .note(l10n.t("display-hinting-note"))
-                .keywords(l10n.keywords("display-kw-hinting")),
-        );
-        vec![
-            Section::new(orientation),
-            Section::new(refresh),
-            Section::new(vec![
-                super::interface::link(store, "interface", PageId::Interface),
-                Row::link("sleep", PageId::SleepScreen.title(l10n))
-                    .value(PageId::SleepScreen.summary(store))
-                    .opens(PageId::SleepScreen),
-            ]),
-        ]
+        rows.extend([PageId::Rotation.link("rotation", store), PageId::SleepScreen.link("sleep", store)]);
+        vec![Section::new(rows)]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
-        let store = &self.env.store;
+        if let ("deep_blacks", RowEvent::Switch(on)) = (id, event) {
+            save(&self.store, cx, "settings-what-deep-blacks", |s| s.deep_blacks = on);
+        }
+        Action::None
+    }
+}
+
+/// The sides, in the panel's order.
+const SIDES: [(Orientation, &str, Icon); 4] = [
+    (Orientation::Portrait, "orientation-portrait", Icon::Portrait),
+    (Orientation::PortraitFlipped, "rotation-upside-down", Icon::PortraitFlipped),
+    (Orientation::Landscape, "rotation-left-up", Icon::LandscapeFlipped),
+    (Orientation::LandscapeFlipped, "rotation-right-up", Icon::Landscape),
+];
+
+/// The side that is up, or that the Kindle turns by itself.
+pub(super) fn rotation_summary(store: &Store) -> String {
+    let l10n = store.l10n();
+    if store.has_accelerometer() && store.settings().auto_rotate.is_on() {
+        return l10n.t("rotation-auto-rotate").into_owned();
+    }
+    let shown = store.orientation();
+    SIDES.iter().find(|side| side.0 == shown).map(|side| l10n.t(side.1).into_owned()).unwrap_or_default()
+}
+
+pub(super) struct RotationPage {
+    store: Store,
+}
+
+impl RotationPage {
+    pub(super) fn new(store: Store) -> Self {
+        Self { store }
+    }
+
+    fn turns_itself(&self) -> bool {
+        self.store.has_accelerometer() && self.store.settings().auto_rotate.is_on()
+    }
+}
+
+fn auto_rotate_names(l10n: L10n) -> [Cow<'static, str>; 4] {
+    AutoRotate::ALL.map(|mode| format::auto_rotate_label(mode, l10n))
+}
+
+impl Page for RotationPage {
+    fn id(&self) -> PageId {
+        PageId::Rotation
+    }
+
+    fn sections(&self) -> Vec<Section> {
+        let l10n = self.store.l10n();
+        let shown = self.store.orientation();
+        // While it turns by itself, no side is chosen.
+        let selected = SIDES.iter().position(|side| side.0 == shown && !self.turns_itself());
+        let device = crate::platform::device_name();
+        let mut sections = vec![Section::new(vec![
+            Row::choice("orientation", "", SIDES.map(|side| l10n.t(side.1)), selected)
+                .faces(SIDES.map(|side| Face::Icon(side.2)))
+                .columns(2)
+                .note(l10n.fmt("rotation-left-up-note", &[("device", device.into())]))
+                .search(l10n.t("display-orientation"))
+                .keywords(l10n.keywords("display-kw-orientation")),
+        ])];
+        if self.store.has_accelerometer() {
+            let mode = self.store.settings().auto_rotate;
+            sections.push(Section::labelled(
+                l10n.t("rotation-auto-rotate"),
+                vec![
+                    Row::choice(
+                        "auto_rotate",
+                        "",
+                        auto_rotate_names(l10n),
+                        AutoRotate::ALL.iter().position(|&m| m == mode),
+                    )
+                    .columns(2)
+                    .note(l10n.t("display-auto-rotate-note"))
+                    .search(l10n.t("rotation-auto-rotate"))
+                    .keywords(l10n.keywords("display-kw-auto-rotate")),
+                ],
+            ));
+        }
+        sections
+    }
+
+    fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
+        let store = &self.store;
         match (id, event) {
-            ("hinting", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-font-hinting", |s| {
-                    s.font_hinting = if on { FontHinting::FontsOwn } else { FontHinting::Automatic }
+            // A side locks the screen that way.
+            ("orientation", RowEvent::Choose(i)) => {
+                let orientation = SIDES[i].0;
+                if orientation == store.orientation() && !self.turns_itself() {
+                    return Action::None;
+                }
+                let saved = save(store, cx, "settings-what-orientation", |s| {
+                    s.orientation = orientation;
+                    s.auto_rotate = AutoRotate::Off;
                 });
-            }
-            ("page_animation", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-page-animation", |s| s.page_animation = on);
+                if saved { Action::Orientation(orientation) } else { Action::None }
             }
             ("auto_rotate", RowEvent::Choose(i)) => {
                 // Off locks the screen where it is now.
@@ -146,177 +149,9 @@ impl Page for DisplayPage {
                         s.orientation = shown;
                     }
                 });
-                return if saved { Action::AutoRotate(mode) } else { Action::None };
+                if saved { Action::AutoRotate(mode) } else { Action::None }
             }
-            ("interface", RowEvent::Tap) => {
-                return Action::Push(PageId::Interface.open(cx.theme, cx.screen, &self.env));
-            }
-            ("refresh", RowEvent::Tap) => {
-                return Action::Push(PageId::Refresh.open(cx.theme, cx.screen, &self.env));
-            }
-            ("sleep", RowEvent::Tap) => return Action::Push(PageId::SleepScreen.open(cx.theme, cx.screen, &self.env)),
-            _ => {}
+            _ => Action::None,
         }
-        Action::None
-    }
-
-    fn custom_height(&self, _id: RowId, w: i32, t: &Theme, text: &mut TextRenderer) -> i32 {
-        let (picker, note) = Self::orientation_layout(t, text, Rect::new(0, 0, w, 0), self.env.store.l10n());
-        picker.bottom().max(note.bottom())
-    }
-
-    fn draw_custom(&mut self, _id: RowId, rect: Rect, cx: &mut DrawCx) {
-        let t = cx.theme;
-        let (picker, note) = Self::orientation_layout(t, cx.text, rect, cx.l10n);
-        cx.section_label(&cx.l10n.t("display-orientation"), Rect::new(rect.x, rect.y, note.w, t.mm(LABEL_MM)));
-        cx.paragraph(&rotation_picker::hint(cx.l10n), t.small.gray(INK2), note, HAlign::Left);
-        self.rotation.orientation = self.env.store.orientation();
-        self.rotation.place(Point::new(picker.x, picker.y), t);
-        self.rotation.draw(cx);
-    }
-
-    fn custom_pressed(&self) -> u32 {
-        self.rotation.pressed().map_or(0, |edge| edge as u32 + 1)
-    }
-
-    /// An arrow locks the screen that way, ▲ too while auto-rotate is on.
-    fn custom_gesture(&mut self, _id: RowId, _rect: Rect, g: &Gesture, cx: &mut EventCx) -> Action {
-        let store = &self.env.store;
-        let auto = store.has_accelerometer() && store.settings().auto_rotate.is_on();
-        if let Some(orientation) = self.rotation.on_gesture(g)
-            && (orientation != self.rotation.orientation || auto)
-            && save(store, cx, "settings-what-orientation", |s| {
-                s.orientation = orientation;
-                s.auto_rotate = AutoRotate::Off;
-            })
-        {
-            return Action::Orientation(orientation);
-        }
-        Action::None
-    }
-}
-
-pub(super) struct LanguageScreen {
-    env: Env,
-    picker: PagedChecklist,
-}
-
-impl LanguageScreen {
-    pub(super) fn new(t: &Theme, screen: Rect, env: Env) -> Self {
-        let title = PageId::Language.title(env.store.l10n());
-        let mut this = Self { env, picker: PagedChecklist::new(title, t, screen) };
-        this.reload(t);
-        this
-    }
-
-    fn reload(&mut self, t: &Theme) {
-        let current = self.env.store.l10n().code();
-        let rows = i18n::locales()
-            .iter()
-            .map(|&loc| {
-                let row = ListRow::new(loc.name());
-                if loc.code() == current { row.check() } else { row }
-            })
-            .collect();
-        self.picker.set_rows(rows, t);
-    }
-}
-
-impl Screen for LanguageScreen {
-    fn name(&self) -> &'static str {
-        PageId::Language.log_name()
-    }
-
-    fn relayout_state(&self, state: &mut RelayoutState) {
-        state.settings.push(SettingsScreen::Page(PageId::Language));
-    }
-
-    fn can_auto_turn(&self) -> bool {
-        true
-    }
-
-    fn draw(&mut self, cx: &mut DrawCx) {
-        self.picker.draw(cx);
-    }
-
-    /// Page buttons page the list, as the pager's arrows do.
-    fn on_key(&mut self, key: crate::platform::KeyAction, cx: &mut EventCx) -> Action {
-        self.picker.on_key(key, cx);
-        Action::None
-    }
-
-    fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
-        match self.picker.on_gesture(&g, cx) {
-            ChecklistEvent::Back => Action::Pop,
-            ChecklistEvent::Tapped(i) => {
-                if let Some(&loc) = i18n::locales().get(i)
-                    && loc != cx.l10n
-                {
-                    if save(&self.env.store, cx, "settings-what-language", |s| s.set_language(loc.code())) {
-                        self.reload(cx.theme);
-                        return Action::Language;
-                    }
-                    self.reload(cx.theme);
-                }
-                Action::None
-            }
-            ChecklistEvent::None => Action::None,
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::super::screen::SettingsPage;
-    use super::super::screen::tests::{draw, env, tap};
-    use super::*;
-    use crate::platform::Edge;
-
-    #[test]
-    fn rotation_picker_saves_and_turns_the_screen() {
-        use crate::platform::Orientation::*;
-        let dir = tempfile::tempdir().unwrap();
-        let store = Store::at(dir.path().join("data"));
-        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), DisplayPage::new(env(&store)));
-        draw(&mut page, &t, screen);
-        let turned = |page: &mut SettingsPage<DisplayPage>, edge| {
-            let arrow = page.page.rotation.arrow_rect(edge);
-            match tap(page, &t, screen, arrow).0 {
-                Action::Orientation(o) => Some(o),
-                _ => None,
-            }
-        };
-        // ▲ is the way it is already: nothing to save.
-        assert_eq!(turned(&mut page, Edge::Top), None);
-        assert_eq!(turned(&mut page, Edge::Left), Some(Landscape));
-        assert_eq!(store.settings().orientation, Landscape);
-        assert!(!page.row_ids().contains(&"auto_rotate"), "no sensor, no auto-rotate");
-        assert!(!page.row_ids().contains(&"page_animation"), "no animating display, no switch");
-        // With the sensor: auto-rotate turned the screen without saving, and
-        // switching it off saves where it is.
-        let store = store.with_accelerometer(true).with_page_animation(true);
-        store.update_settings(|s| (s.orientation, s.auto_rotate) = (Portrait, AutoRotate::All)).unwrap();
-        store.set_orientation_shown(PortraitFlipped);
-        assert!(summary(&store.settings(), &store).starts_with("Auto-rotate · "));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), DisplayPage::new(env(&store)));
-        draw(&mut page, &t, screen);
-        assert_eq!(page.page.rotation.orientation, PortraitFlipped, "▲ is the way it's shown");
-        let off = page.control("auto_rotate").columns(AutoRotate::ALL.len(), 0)[0];
-        assert!(matches!(tap(&mut page, &t, screen, off).0, Action::AutoRotate(AutoRotate::Off)));
-        let settings = store.settings();
-        assert_eq!((settings.auto_rotate, settings.orientation), (AutoRotate::Off, PortraitFlipped));
-        for (mode, want) in
-            [(AutoRotate::Portrait, "Auto-rotate in portrait"), (AutoRotate::Landscape, "Auto-rotate in landscape")]
-        {
-            store.update_settings(|s| s.auto_rotate = mode).unwrap();
-            assert!(summary(&store.settings(), &store).starts_with(&format!("{want} · ")));
-        }
-        store.update_settings(|s| s.auto_rotate = AutoRotate::Portrait).unwrap();
-        assert_eq!(turned(&mut page, Edge::Top), Some(PortraitFlipped));
-        assert_eq!(store.settings().auto_rotate, AutoRotate::Off);
-        let switch = page.control("page_animation");
-        tap(&mut page, &t, screen, switch);
-        assert!(store.settings().page_animation);
     }
 }

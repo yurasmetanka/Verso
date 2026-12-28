@@ -10,7 +10,7 @@ screenshots/folder-previews.
 import shutil
 
 import sim
-from sim import grid_cell_center, library_button_center, settings_row_center
+from sim import grid_cell_center, library_button_center
 
 OUT = sim.out_dir('folder-previews')
 SIZE = (1272, 1696)
@@ -63,13 +63,14 @@ if __name__ == '__main__':
         capture(f'{orientation}-stack-pressed', 'stack', orientation, ['--press', f'{tile[0]},{tile[1]}'])
         capture(f'{orientation}-stack-selected', 'stack', orientation,
                 ['--long-press', f'{tile[0]},{tile[1]}', '--tap', f'{sel[0]},{sel[1]}'])
-    # Settings → Library, where the choice lives.
-    def library_page(size, dpi):
-        return [*sim.open_settings(size, dpi), *sim.tap(settings_row_center(size, dpi, 2))]
+    # Settings → Library → Covers, where the choice lives.
+    def covers_panel(size, dpi):
+        return [*sim.open_settings(size, dpi), *sim.tap(sim.settings_tab(size, dpi, 'library')),
+                *sim.tap(sim.settings_row(size, dpi, ('row',)))]
 
-    capture('portrait-settings', 'stack', 'portrait', library_page(SIZE, DPI), open_library=False)
-    capture('landscape-settings', 'stack', 'landscape', library_page((SIZE[1], SIZE[0]), DPI), open_library=False)
-    capture('small-settings', 'latest', 'portrait', library_page((600, 800), 167),
+    capture('portrait-settings', 'stack', 'portrait', covers_panel(SIZE, DPI), open_library=False)
+    capture('landscape-settings', 'stack', 'landscape', covers_panel((SIZE[1], SIZE[0]), DPI), open_library=False)
+    capture('small-settings', 'latest', 'portrait', covers_panel((600, 800), 167),
             size=(600, 800), dpi=167, open_library=False)
     capture('small-stack', 'stack', 'portrait', size=(600, 800), dpi=167)
     print('captured', sorted(p.name for p in OUT.glob('*.png')))

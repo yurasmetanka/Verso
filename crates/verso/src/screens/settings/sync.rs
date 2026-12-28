@@ -1,28 +1,31 @@
-//! Settings → Library → Import: progress and highlights from KOReader and, on
-//! a Kindle, the places from Amazon's own reader, for the whole library. Each
+//! The Sync tab: what keeps a book's place the same (on a Kindle, Amazon's own
+//! reader; KOReader; a server, with a page of its own), and what is brought over
+//! once for the whole library, from KOReader and Amazon's reader. An import
 //! opens its sheet (`koreader_import`) over the page.
+use crate::i18n::L10n;
 use crate::koreader::bulk::Origin;
 use crate::screens::koreader_import::{ImportSheet, Outcome};
 use crate::screens::{Action, EventCx};
-use crate::store::Store;
+use crate::store::Settings;
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::{Env, PageId, join};
+use super::progress_sync::server_name;
+use super::{Env, PageId, save};
 
-/// Where Verso can import from: "KOReader · Amazon’s reader".
-pub(super) fn summary(store: &Store) -> String {
-    let amazon = crate::library::amazon::is_store().then(|| store.l10n().t("offer-amazon-reader").into_owned());
-    join(&[Some("KOReader".to_owned()), amazon])
+/// The server's name, or Off.
+pub(super) fn server_value(s: &Settings, l10n: L10n) -> String {
+    let sync = &s.progress_sync;
+    if sync.on { server_name(sync, l10n).into_owned() } else { l10n.t("switch-off").into_owned() }
 }
 
-pub(super) struct ImportPage {
+pub(super) struct SyncPage {
     env: Env,
     import: Option<ImportSheet>,
 }
 
-impl ImportPage {
+impl SyncPage {
     pub(super) fn new(env: Env) -> Self {
         Self { env, import: None }
     }
@@ -41,25 +44,59 @@ impl ImportPage {
     }
 }
 
-impl Page for ImportPage {
+impl Page for SyncPage {
     fn id(&self) -> PageId {
-        PageId::Import
+        PageId::Sync
     }
 
     fn sections(&self) -> Vec<Section> {
-        let l10n = self.env.store.l10n();
-        let koreader =
-            Row::link("koreader", l10n.t("library-koreader-import")).keywords(l10n.keywords("library-kw-koreader"));
-        let amazon = crate::library::amazon::is_store().then(|| {
-            Row::link("amazon", l10n.t("library-amazon-import")).keywords(l10n.keywords("library-kw-amazon-import"))
+        let store = &self.env.store;
+        let s = store.settings();
+        let l10n = store.l10n();
+        let amazon = crate::library::amazon::is_store();
+        let keep_amazon = amazon.then(|| {
+            Row::switch("amazon", l10n.t("sync-amazon-row"), s.amazon_progress)
+                .note(l10n.fmt("sync-amazon-line", &[("device", crate::platform::device_name().into())]))
+                .search(l10n.t("sync-amazon"))
+                .keywords(l10n.keywords("sync-kw-amazon"))
         });
-        vec![Section::new(std::iter::once(koreader).chain(amazon).collect())]
+        let keep = [
+            Row::switch("koreader", "KOReader", s.koreader_progress)
+                .note(l10n.t("sync-koreader-line"))
+                .search(l10n.t("reading-koreader"))
+                .keywords(l10n.keywords("reading-kw-koreader")),
+            PageId::ServerSettings.link("server_settings", store).sub(l10n.t("sync-server-line")),
+        ];
+        let bring_koreader = Row::link("import_koreader", l10n.t("sync-from-koreader"))
+            .sub(l10n.t("sync-from-koreader-line"))
+            .search(l10n.t("library-koreader-import"))
+            .keywords(l10n.keywords("library-kw-koreader"));
+        let bring_amazon = amazon.then(|| {
+            Row::link("import_amazon", l10n.t("sync-from-amazon"))
+                .sub(l10n.t("sync-from-amazon-line"))
+                .search(l10n.t("library-amazon-import"))
+                .keywords(l10n.keywords("library-kw-amazon-import"))
+        });
+        vec![
+            Section::labelled(l10n.t("sync-keep-heading"), keep_amazon.into_iter().chain(keep).collect()),
+            Section::labelled(
+                l10n.t("sync-bring-heading"),
+                std::iter::once(bring_koreader).chain(bring_amazon).collect(),
+            ),
+        ]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
+        let store = &self.env.store;
         match (id, event) {
-            ("koreader", RowEvent::Tap) => self.open_import(Origin::Koreader, cx),
-            ("amazon", RowEvent::Tap) => self.open_import(Origin::Amazon, cx),
+            ("amazon", RowEvent::Switch(on)) => {
+                save(store, cx, "settings-what-amazon", |s| s.amazon_progress = on);
+            }
+            ("koreader", RowEvent::Switch(on)) => {
+                save(store, cx, "settings-what-koreader", |s| s.koreader_progress = on);
+            }
+            ("import_koreader", RowEvent::Tap) => self.open_import(Origin::Koreader, cx),
+            ("import_amazon", RowEvent::Tap) => self.open_import(Origin::Amazon, cx),
             _ => {}
         }
         Action::None
@@ -106,24 +143,29 @@ mod tests {
     use super::*;
     use crate::geom::Rect;
     use crate::screens::Screen;
+    use crate::store::Store;
     use crate::ui::theme::Theme;
 
-    /// The import from Amazon's reader is there on a Kindle, and opens.
+    /// On a Kindle, sync with Amazon's reader and the import from it are there
+    /// too; each switch saves on its own, and the import opens.
     #[test]
-    fn amazon_import_shows_on_a_kindle() {
+    fn amazons_reader_shows_on_a_kindle() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), ImportPage::new(env(&store)));
-        draw(&mut page, &t, screen);
-        assert_eq!(page.row_ids(), ["koreader"]);
-        assert_eq!(PageId::Import.summary(&store), "KOReader");
+        let page = SettingsPage::new(&t, screen, store.clone(), SyncPage::new(env(&store)));
+        assert_eq!(page.row_ids(), ["koreader", "server_settings", "import_koreader"]);
         let _kindle = crate::platform::storage::override_store_books(crate::library::amazon::FOLDER);
-        let mut page = SettingsPage::new(&t, screen, store.clone(), ImportPage::new(env(&store)));
+        let mut page = SettingsPage::new(&t, screen, store.clone(), SyncPage::new(env(&store)));
         draw(&mut page, &t, screen);
-        assert_eq!(page.row_ids(), ["koreader", "amazon"]);
-        assert_eq!(PageId::Import.summary(&store), "KOReader · Amazon’s reader");
-        let row = page.control("amazon");
+        assert_eq!(page.row_ids(), ["amazon", "koreader", "server_settings", "import_koreader", "import_amazon"]);
+        let amazon = page.control("amazon");
+        tap(&mut page, &t, screen, amazon);
+        assert!(!store.settings().amazon_progress && store.settings().koreader_progress);
+        let koreader = page.control("koreader");
+        tap(&mut page, &t, screen, koreader);
+        assert!(!store.settings().koreader_progress);
+        let row = page.control("import_amazon");
         tap(&mut page, &t, screen, row);
         assert!(page.page.import.is_some());
     }
@@ -149,9 +191,9 @@ mod tests {
         store.save_library(&crate::library::LibraryIndex { books, ..Default::default() })?;
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
         let env = Env { open_book: Some("1".into()), ..env(&store) };
-        let mut page = SettingsPage::new(&t, screen, store.clone(), ImportPage::new(env));
+        let mut page = SettingsPage::new(&t, screen, store.clone(), SyncPage::new(env));
         draw(&mut page, &t, screen);
-        let row = page.control("koreader");
+        let row = page.control("import_koreader");
         // Cancel: nothing written.
         tap(&mut page, &t, screen, row);
         assert!(page.page.import.is_some() && !page.can_auto_turn());

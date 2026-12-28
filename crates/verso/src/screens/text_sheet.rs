@@ -6,8 +6,7 @@
 //! `TextSheet` is a headerless 2-tab (`Text | Format`) bottom sheet sized to
 //! the active tab and orientation, using Outlined (Round) pills. `FontList`
 //! adds `← Font` (back to `TextSheet`) and highlights the active font with an
-//! outlined pill; as a page (Settings → Display → Interface → Interface font)
-//! it fills the screen under the page's top bar.
+//! outlined pill.
 //!
 //! The menus list every font Verso and the user installed, but only the
 //! Kindle's own fonts named in `KINDLE_FONTS` and the Scripts download's
@@ -105,15 +104,6 @@ pub enum FirstFont {
 /// The name `FontEvent::Chosen` gives `FirstFont::Inter`'s row.
 pub const INTER: &str = "Inter";
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Mode {
-    /// In Settings → Text: a tap above the sheet goes back.
-    Sheet,
-    /// The screen below `top`, under the page's own top bar: no sheet and
-    /// no header.
-    Page { top: i32 },
-}
-
 /// Which books list a Kindle or Scripts download font.
 #[derive(Clone, Copy)]
 enum Listed {
@@ -127,7 +117,6 @@ enum Listed {
 
 pub struct FontList {
     sheet: Sheet,
-    mode: Mode,
     first: FirstFont,
     loading: bool,
     back_rect: Rect,

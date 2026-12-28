@@ -106,18 +106,18 @@ impl Tile {
     /// The settings page a long press opens, if it has one of its own.
     pub fn settings_page(self) -> Option<PageId> {
         match self {
-            // Wi-Fi & transfer holds the SSH and transfer rows.
-            Tile::Wifi | Tile::Ssh | Tile::Transfer => Some(PageId::Wifi),
+            Tile::Wifi => Some(PageId::Wifi),
+            Tile::Ssh => Some(PageId::Advanced),
+            Tile::Transfer => Some(PageId::Transfer),
             Tile::Calibre => Some(PageId::Calibre),
             Tile::DarkMode => Some(PageId::DarkMode),
-            // Auto-rotate and Page turn animation rows.
-            Tile::Orientation | Tile::PageAnimation => Some(PageId::Display),
+            Tile::Orientation => Some(PageId::Rotation),
             Tile::Refresh | Tile::SwipeFlashes => Some(PageId::Refresh),
-            Tile::DeepBlacks => Some(PageId::Interface),
+            Tile::DeepBlacks => Some(PageId::Screen),
             Tile::Sleep => Some(PageId::SleepScreen),
-            Tile::SwapPageButtons => Some(PageId::Reading),
+            Tile::PageAnimation | Tile::SwapPageButtons => Some(PageId::Reading),
             Tile::TapTurns => Some(PageId::TapZones),
-            Tile::Sync => Some(PageId::ProgressSync),
+            Tile::Sync => Some(PageId::Sync),
             // Bluetooth pairs in Amazon's Settings, which Verso doesn't open.
             Tile::Bluetooth | Tile::Screenshot | Tile::Report | Tile::About | Tile::Exit | Tile::Settings => None,
         }

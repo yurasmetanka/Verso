@@ -107,7 +107,7 @@ def scenes(s):
         'passage': ('one', {'footer': False}, [*book, *drag(s.mm(6))]),
         'passage-long': ('one', {'footer': False}, [*book, *drag(s.mm(45))]),
         'settings': ('all', {}, [], 'settings'),
-        'settings-display': ('all', {}, sim.tap(sim.settings_row_center(s.size, s.dpi, 1)), 'settings'),
+        'settings-screen': ('all', {}, [], 'settings/screen'),
     }
 
 

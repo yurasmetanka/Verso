@@ -486,7 +486,7 @@ impl TransferScreen {
                 // No code required: same block, so nothing jumps.
                 cx.section_label(&l10n.t("transfer-no-code-label"), Rect::new(c.x, c.y + t.mm(2.0), c.w, t.mm(8.0)));
                 cx.paragraph(
-                    &l10n.t("transfer-no-code-note"),
+                    &l10n.t("transfer-no-code-note-place"),
                     t.body.gray(INK2),
                     Rect::new(c.x, c.y + t.mm(10.0), c.w, t.mm(24.0)),
                     HAlign::Left,

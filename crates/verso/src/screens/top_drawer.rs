@@ -5,7 +5,7 @@
 //! its prompts and toasts. A swipe down opens it, from anywhere on a page
 //! that allows it (`Screen::allows_top_drawer`), on the side of the hand
 //! (`Side::for_swipe`). It has the status bar, a grid of up to 12 tiles the
-//! reader chooses in Settings → Display → Interface → Top Drawer
+//! reader chooses in Settings → General → Quick settings
 //! (`Settings::drawer_tiles`, read each time the drawer opens), and light and
 //! warmth under them (`LightColumns`, as in the Reader Menu; none without a
 //! light). Up to 8 tiles are in two columns and more in three; a wide screen
@@ -65,7 +65,7 @@ use crate::ui::widgets::{RotationPicker, StatusBar, Tile as TileButton, rotation
 
 /// While the server runs and Wi-Fi is on but the SSH address or name isn't
 /// there yet (Wi-Fi still connecting), the status is read again this often,
-/// for this long. Shared by the Top Drawer and Settings → Wi-Fi & transfer.
+/// for this long. Shared by the Top Drawer and Settings → General.
 pub const SSH_RECHECK: Duration = Duration::from_secs(2);
 pub const SSH_RECHECK_FOR: Duration = Duration::from_secs(90);
 /// How long the Screenshot tile's tap waits before capturing.
@@ -275,7 +275,7 @@ struct WorkerThread {
 /// time, so quick taps or closing the drawer or Wi-Fi page mid-switch can't
 /// race. Wi-Fi switches go to the keeper, after stopping SSH on this thread
 /// where that comes first. Owned by the app (shared by the Top Drawer and
-/// Settings → Wi-Fi & transfer), so a switch carries on and its result is kept
+/// Settings → General), so a switch carries on and its result is kept
 /// after either screen closes. The thread starts with the first job.
 pub struct DrawerWorker {
     ops: Arc<dyn NetOps>,

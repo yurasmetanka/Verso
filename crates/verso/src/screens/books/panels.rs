@@ -8,7 +8,6 @@
 //! closes a panel and does nothing else.
 use super::home::draw_lines;
 use super::*;
-use crate::store::TapZones;
 use crate::ui::theme::{INK_SOFT, LineStyle, PAPER};
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::Tile;
@@ -479,17 +478,12 @@ pub(super) fn tapped<'a, T>(tiles: impl Iterator<Item = (T, &'a mut Tile)>, g: &
 impl Books {
     /// The side of the hand holding the device, as the book menu has it.
     pub(super) fn hand(&self) -> Side {
-        if self.store.settings().tap_zones == TapZones::Mirrored { Side::Left } else { Side::Right }
+        Side::of_hand(self.store.settings().hand())
     }
     /// Where a swipe from `from` opens the browse panel: the hand's side, or
     /// the other one from its outer third.
     pub(super) fn swipe_side(&self, from: Point) -> Side {
-        let third = self.screen.w / 3;
-        match self.hand() {
-            Side::Left if from.x >= self.screen.right() - third => Side::Right,
-            Side::Right if from.x < self.screen.x + third => Side::Left,
-            hand => hand,
-        }
+        self.hand().for_swipe(from, self.screen)
     }
     /// The screen between its bars, where panels open.
     pub(super) fn page_area(&self) -> Rect {

@@ -78,6 +78,12 @@ impl Stepper {
         self.sides()
     }
 
+    /// Takes over the touch under way on `other`, the same stepper in a panel
+    /// laid out again.
+    pub fn keep_press(&mut self, other: &Stepper) {
+        (self.pressed, self.repeat_at) = (other.pressed, other.repeat_at);
+    }
+
     fn sides(&self) -> (Rect, Rect, Rect) {
         let (less, rest) = self.rect.split_left(self.side_w);
         let (more, middle) = rest.split_right(self.side_w);

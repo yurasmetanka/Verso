@@ -1,4 +1,4 @@
-//! Settings → Reading → Progress sync (`hub.rs`) → Server settings: checking
+//! Sync → A server: whether books sync with it, checking
 //! the server and sending the position, each Automatic or Manual, links to the
 //! server and options pages, and *Sync now* with the last result. Syncs run on
 //! `verso-sync`; the page sends
@@ -15,7 +15,6 @@ use crate::geom::Rect;
 use crate::i18n::L10n;
 use crate::screens::format;
 use crate::screens::{Action, EventCx};
-use crate::store::Settings;
 use crate::sync::service::{Ask, Asker, Status};
 use crate::sync::{Config, Direction, Preset};
 use crate::ui::gesture::Gesture;
@@ -26,11 +25,9 @@ use crate::ui::widgets::{Button, ButtonKind};
 use super::model::{Page, Row, RowEvent, RowId, Section};
 use super::{Env, PageId, relabel_due, save};
 
-mod hub;
 mod options;
 mod server;
 mod sign_in_panel;
-pub(super) use hub::{ProgressSyncPage, summary};
 pub(super) use options::{SyncOptionsPage, options_summary};
 pub(super) use server::{SyncServerPage, server_summary};
 
@@ -50,21 +47,8 @@ fn index<T: PartialEq>(all: &[T], value: &T) -> usize {
 
 /// The server's name: "BookOrbit", "KOReader", "CrossPoint", "Readest" or
 /// "Other".
-fn preset_name(sync: &Config, l10n: L10n) -> Cow<'static, str> {
+pub(super) fn server_name(sync: &Config, l10n: L10n) -> Cow<'static, str> {
     preset_names(l10n)[index(&PRESETS, &sync.preset)].clone()
-}
-
-/// The Server settings row's value: the server, followed by the directions
-/// unless both are Automatic.
-pub(super) fn server_settings_summary(s: &Settings, l10n: L10n) -> String {
-    let sync = &s.progress_sync;
-    let server = preset_name(sync, l10n);
-    match (sync.checks_automatically(), sync.sends_automatically()) {
-        (true, true) => server.into_owned(),
-        (true, false) => l10n.fmt("sync-summary-check-only", &[("server", server.as_ref().into())]),
-        (false, true) => l10n.fmt("sync-summary-send-only", &[("server", server.as_ref().into())]),
-        (false, false) => l10n.fmt("sync-summary-manual", &[("server", server.as_ref().into())]),
-    }
 }
 
 /// How long ago `at` was, in Unix seconds: "just now", "5 min ago", "2 hours
@@ -193,10 +177,15 @@ impl Page for ServerSettingsPage {
         let direction = |id: RowId, label: Cow<'static, str>, value: Direction| {
             Row::choice(id, label, direction_names(l10n), Some(index(&DIRECTIONS, &value)))
         };
-        let check_row =
-            direction("check", l10n.t("sync-check-server"), sync.check).keywords(l10n.keywords("sync-kw-check"));
-        let send_row =
-            direction("send", l10n.t("sync-send-position"), sync.send).keywords(l10n.keywords("sync-kw-send"));
+        let on = Row::switch("sync", l10n.t("sync-server-label"), sync.on)
+            .keywords(l10n.keywords("sync-kw-sync"))
+            .note(l10n.t("sync-off-note"));
+        let check_row = direction("check", l10n.t("sync-check-server"), sync.check)
+            .keywords(l10n.keywords("sync-kw-check"))
+            .enabled(sync.on);
+        let send_row = direction("send", l10n.t("sync-send-position"), sync.send)
+            .keywords(l10n.keywords("sync-kw-send"))
+            .enabled(sync.on);
         let server = Row::link("server", PageId::SyncServer.title(l10n))
             .value(server_summary(&s, l10n))
             .opens(PageId::SyncServer);
@@ -208,13 +197,16 @@ impl Page for ServerSettingsPage {
         self.shown_at.set(shown.and_then(|s| s.last_for(sync)).map(|(at, _)| *at));
         self.schedule_relabel();
         let note = match status {
-            // Search finds this page while sync is off.
-            _ if !sync.on => l10n.t("sync-note-off").into_owned(),
+            _ if !sync.on => l10n.t("sync-note-idle").into_owned(),
             None => l10n.t("toast-syncing").into_owned(),
             Some(status) => status_note(status.as_ref(), sync, unix_now(), l10n),
         };
         let actions = Row::custom("actions", l10n.t("sync-now")).keywords(l10n.keywords("sync-kw-actions")).note(note);
-        vec![Section::new(vec![check_row, send_row]), Section::new(vec![server, options, actions])]
+        vec![
+            Section::new(vec![on]),
+            Section::new(vec![check_row, send_row]),
+            Section::new(vec![server, options, actions]),
+        ]
     }
 
     fn custom_height(&self, _id: RowId, _w: i32, t: &Theme, _text: &mut crate::gfx::TextRenderer) -> i32 {
@@ -243,6 +235,10 @@ impl Page for ServerSettingsPage {
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         let store = &self.env.store;
         match (id, event) {
+            // Off keeps the server's settings for turning it on again.
+            ("sync", RowEvent::Switch(on)) => {
+                save(store, cx, "settings-what-progress-sync", |s| s.progress_sync.on = on);
+            }
             ("check", RowEvent::Choose(i)) => {
                 save(store, cx, "settings-what-progress-sync", |s| s.progress_sync.check = DIRECTIONS[i]);
             }

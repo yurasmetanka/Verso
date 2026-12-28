@@ -99,6 +99,11 @@ impl PageHeader {
         self.title_hit = self.rect.split_left(self.rect.w / 2).0;
     }
 
+    /// Leaves `w` at the right for a button of the page's own.
+    pub fn leave_right(&mut self, w: i32) {
+        self.rect.w -= w;
+    }
+
     pub fn rect(&self) -> Rect {
         self.rect
     }
@@ -205,6 +210,13 @@ impl PageHeader {
         self.draw_title(cx, right);
     }
 
+    /// What the title needs, and the room it has beside the page buttons.
+    #[cfg(test)]
+    pub fn title_fit(&self, t: &Theme, text: &mut TextRenderer) -> (i32, i32) {
+        let right = self.buttons(t).map_or(self.rect.right(), |b| b.prev.x - t.mm(2.7));
+        (text.width(&self.title, t.text.page_title.style).ceil() as i32, right - self.rect.x)
+    }
+
     fn draw_title(&mut self, cx: &mut DrawCx, right: i32) {
         let t = cx.theme;
         let (style, pad) = (t.text.page_title, t.mm(2.05));
@@ -230,21 +242,8 @@ impl PageHeader {
         let t = cx.theme;
         let radius = t.sizes.radius_tile as f32;
         let (back, on) = self.ends();
-        let ends = [(b.prev, Icon::ChevronLeft, self.prev, back), (b.next, Icon::ChevronRight, self.next, on)];
-        for (area, icon, press, on) in ends {
-            // The fill is lower than the area a finger can hit.
-            let fill = area.inset_xy(0, t.mm(1.0));
-            cx.canvas.fill_rounded_rect(fill, radius, if press.is_down() { INK_FILL } else { BAR });
-            let ink = match (press.is_down(), on) {
-                (true, _) => PAPER,
-                (false, true) => INK,
-                (false, false) => INK_OFF,
-            };
-            if press.is_down() {
-                cx.hint(fill, RefreshMode::Fast);
-            }
-            cx.icon(icon, fill, t.sizes.icon_small, ink);
-        }
+        draw_page_button(cx, b.prev, Icon::ChevronLeft, self.prev.is_down(), back);
+        draw_page_button(cx, b.next, Icon::ChevronRight, self.next.is_down(), on);
         if let Some(dates) = &self.dates {
             let style = dates_style(cx.text, &dates.label, t);
             cx.label(&dates.label, style, INK, b.count, HAlign::Center);
@@ -266,6 +265,24 @@ impl PageHeader {
         };
         cx.label(label, style, ink, b.count, HAlign::Center);
     }
+}
+
+/// A gray button in the header's row, `area` being what a finger can hit; gray
+/// too in its picture when it has nowhere to go.
+pub fn draw_page_button(cx: &mut DrawCx, area: Rect, icon: Icon, down: bool, on: bool) {
+    let t = cx.theme;
+    // The fill is lower than the area a finger can hit.
+    let fill = area.inset_xy(0, t.mm(1.0));
+    cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, if down { INK_FILL } else { BAR });
+    let ink = match (down, on) {
+        (true, _) => PAPER,
+        (false, true) => INK,
+        (false, false) => INK_OFF,
+    };
+    if down {
+        cx.hint(fill, RefreshMode::Fast);
+    }
+    cx.icon(icon, fill, t.sizes.icon_small, ink);
 }
 
 /// Dates across two months, "28 Dec – 3 Jan", are a little too long for the

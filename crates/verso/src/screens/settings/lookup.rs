@@ -1,11 +1,17 @@
-//! Settings → Dictionaries & translation: links to the Dictionaries screen
+//! Reading → Dictionaries: links to the Dictionaries screen
 //! (sets, order and folders), Get dictionaries and the Translate page.
 use crate::screens::dictionaries::Dictionaries;
 use crate::screens::get_dictionaries::GetDictionaries;
 use crate::screens::{Action, EventCx};
+use crate::store::Store;
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
 use super::{Env, PageId};
+
+/// How many dictionaries there are; nothing until they were counted.
+pub(super) fn summary(store: &Store) -> String {
+    store.dictionaries_found().map(|count| count.to_string()).unwrap_or_default()
+}
 
 pub(super) struct LookupPage {
     env: Env,

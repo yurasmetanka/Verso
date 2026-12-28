@@ -1,4 +1,4 @@
-//! Settings → Reading → Page layout: full-screen `LayoutView` (bars, slots,
+//! Settings → Reading → Layout: full-screen `LayoutView` (bars, slots,
 //! progress line, chapter marks, margins and Reset) over sample page data.
 //! Changes save immediately on tap (or on lift after a held margin stepper)
 //! and apply to all books.

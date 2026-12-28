@@ -326,7 +326,7 @@ pub(super) fn word_forms_details(forms: &WordFormsStatus, l10n: L10n) -> String 
     let name = name.as_ref();
     let mut text = match &forms.source {
         WordFormsSource::NotInstalled => {
-            return l10n.fmt("dicts-wordforms-not-installed-detail", &[("language", name.into())]);
+            return l10n.fmt("dicts-wordforms-not-installed-detail-place", &[("language", name.into())]);
         }
         WordFormsSource::BuiltIn => l10n.t("dicts-wordforms-builtin-detail").into_owned(),
         WordFormsSource::Pack(source) => l10n.fmt("dicts-wordforms-pack-detail", &[("source", source.as_str().into())]),

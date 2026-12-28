@@ -1,19 +1,18 @@
-//! Settings: a list of eight categories (`list`), each a page of its own,
-//! with deeper pages under some (Text, Page layout, Page numbers, Tap zones, Highlights,
-//! Progress sync, Full refresh, Interface, Dark mode, Sleep screen, Top Drawer, Interface font, Keyboard layouts,
-//! Translate, Library folders, Home, Progress bars, Text files, About this Kindle, titled for the device). A page is data (`model`): sections of rows built from
-//! the stored settings, laid out (`layout`) and shown by
-//! `SettingsPage` (`screen`). Every page is an ordinary screen on the app
-//! stack, so Back and links from elsewhere work like the rest of the app,
-//! and each page keeps only the state it shows. 🔍 on the list opens
-//! `search`, which indexes the pages by building them, so every row is
-//! found with no list of settings to keep in step.
+//! Settings: five pages under tabs in the bottom bar (`frame`), each a list of
+//! rows (`rows`). A row switches something, opens a panel with its choices
+//! (`panel`), or opens a page of its own: Advanced, and those still in the old
+//! look (`screen`), which are screens on the app stack. All of them are data
+//! (`model`): sections of rows built from the stored settings, so a panel is
+//! the same rows in another shape. 🔍 opens `search` in the same frame; it
+//! indexes the pages by building them, so every row is found with no list of
+//! settings to keep in step.
 //!
-//! After the screen turns, the settings screens come back as they were:
-//! each notes itself in `RelayoutState::settings` and `rebuild` makes them
-//! again. Settings opens on the list and never remembers a page, except
-//! that the Top Drawer opens one page directly: About from its tile, and a
-//! tile's own page from a long press on it.
+//! After the screen turns, or the language or font changed, Settings comes
+//! back as it was, the open panel too: each screen notes itself in
+//! `RelayoutState::settings` and `rebuild` makes them again. Settings opens on
+//! the tab used last since Verso started (`Store::settings_tab`). Links from
+//! elsewhere (a long press on a quick settings tile, a notice) open the page or
+//! panel they are about: `PageId::open` finds its tab.
 mod about;
 mod advanced;
 mod calibre;
@@ -21,27 +20,32 @@ mod catalogs;
 mod dark_mode;
 mod display;
 mod drawer;
+mod frame;
+mod general;
 mod help;
-mod import;
 mod input_panel;
-mod interface;
+mod keyboard;
 mod layout;
 mod library;
-mod list;
 mod lookup;
 mod model;
 mod page_layout;
+mod panel;
 mod picker;
 mod progress_sync;
 mod reading;
 mod refresh;
 mod report;
+mod rows;
 mod screen;
 mod search;
 mod sleep;
+mod sync;
 mod text;
 mod text_files;
+mod transfer;
 mod translate;
+mod ui_font;
 mod updates;
 mod wifi;
 
@@ -56,113 +60,156 @@ use crate::store::{Settings, Store};
 use crate::ui::theme::Theme;
 
 pub(super) use layout::{draw_zones, switch_row};
-use model::{Page, RowId, Section};
+use model::{Page, Row, RowId, Section};
 use screen::SettingsPage;
 
-/// Every settings page: the eight categories on the list, then the pages
-/// under them.
+/// Every settings page and panel: the five tabs, Advanced, the panels, then
+/// the pages in the old look.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PageId {
     Reading,
-    Display,
     Library,
-    Lookup,
-    Wifi,
-    Updates,
-    Help,
+    Screen,
+    Sync,
+    General,
     Advanced,
+    Pages,
+    Highlights,
+    TapZones,
+    Covers,
+    Home,
+    TextFiles,
     DarkMode,
+    Refresh,
+    Rotation,
+    Hand,
+    Wifi,
+    Language,
+    KeyboardLayouts,
+    InterfaceFont,
+    Shaping,
+    Prelayout,
+    Text,
+    PageLayout,
+    Lookup,
+    Translate,
+    LibraryFolders,
+    Transfer,
+    Calibre,
+    CalibreFolder,
+    Catalogs,
+    CatalogFolder,
     SleepScreen,
     SleepOptions,
     SleepPicture,
-    Language,
-    Translate,
-    LibraryFolders,
-    Home,
-    Covers,
-    ProgressBars,
-    TopDrawer,
-    KeyboardLayouts,
-    Text,
-    PageLayout,
-    Pages,
-    TapZones,
-    Highlights,
-    TextFiles,
-    Interface,
-    InterfaceFont,
-    ProgressSync,
     ServerSettings,
     SyncServer,
     ProgressSyncOptions,
+    TopDrawer,
+    Updates,
+    Help,
     About,
-    Refresh,
-    Catalogs,
-    CatalogFolder,
-    Calibre,
-    CalibreFolder,
-    Import,
+}
+
+/// How a page shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
+    /// One of the five, under its tab.
+    Tab,
+    /// In the same frame, one step deeper: the last button is Back.
+    Deeper,
+    /// A panel over the page its row is on.
+    Panel,
+    /// A screen of its own, in the old look.
+    Page,
 }
 
 impl PageId {
-    /// The list's rows, in order.
-    pub const CATEGORIES: [PageId; 8] = [
-        Self::Reading,
-        Self::Display,
-        Self::Library,
-        Self::Lookup,
-        Self::Wifi,
-        Self::Updates,
-        Self::Help,
-        Self::Advanced,
-    ];
+    /// The tabs, in order.
+    pub const TABS: [PageId; 5] = [Self::Reading, Self::Library, Self::Screen, Self::Sync, Self::General];
 
-    /// The categories, then the deeper pages. One catalogue's editor and
-    /// its preset picker stay out: they need the catalogue's id, which
-    /// `PageId` cannot carry (`SettingsScreen::Catalog` /
+    /// One catalogue's editor and its preset picker stay out: they need the
+    /// catalogue's id, which `PageId` cannot carry (`SettingsScreen::Catalog` /
     /// `CatalogPreset`), so generic walks (search, the turn sweep) never
     /// meet them; the Catalogs list stays searchable instead.
-    pub const ALL: [PageId; 39] = [
+    pub const ALL: [PageId; 42] = [
         Self::Reading,
-        Self::Display,
         Self::Library,
-        Self::Lookup,
-        Self::Wifi,
-        Self::Updates,
-        Self::Help,
+        Self::Screen,
+        Self::Sync,
+        Self::General,
         Self::Advanced,
+        Self::Pages,
+        Self::Highlights,
+        Self::TapZones,
+        Self::Covers,
+        Self::Home,
+        Self::TextFiles,
         Self::DarkMode,
+        Self::Refresh,
+        Self::Rotation,
+        Self::Hand,
+        Self::Wifi,
+        Self::Language,
+        Self::KeyboardLayouts,
+        Self::InterfaceFont,
+        Self::Shaping,
+        Self::Prelayout,
+        Self::Text,
+        Self::PageLayout,
+        Self::Lookup,
+        Self::Translate,
+        Self::LibraryFolders,
+        Self::Transfer,
+        Self::Calibre,
+        Self::CalibreFolder,
+        Self::Catalogs,
+        Self::CatalogFolder,
         Self::SleepScreen,
         Self::SleepOptions,
         Self::SleepPicture,
-        Self::Language,
-        Self::Translate,
-        Self::LibraryFolders,
-        Self::Home,
-        Self::Covers,
-        Self::ProgressBars,
-        Self::TopDrawer,
-        Self::KeyboardLayouts,
-        Self::Text,
-        Self::PageLayout,
-        Self::Pages,
-        Self::TapZones,
-        Self::Highlights,
-        Self::TextFiles,
-        Self::Interface,
-        Self::InterfaceFont,
-        Self::ProgressSync,
         Self::ServerSettings,
         Self::SyncServer,
         Self::ProgressSyncOptions,
+        Self::TopDrawer,
+        Self::Updates,
+        Self::Help,
         Self::About,
-        Self::Refresh,
-        Self::Catalogs,
-        Self::CatalogFolder,
-        Self::Calibre,
-        Self::CalibreFolder,
-        Self::Import,
     ];
+
+    fn shape(self) -> Shape {
+        match self {
+            Self::Reading | Self::Library | Self::Screen | Self::Sync | Self::General => Shape::Tab,
+            Self::Advanced => Shape::Deeper,
+            Self::Pages
+            | Self::Highlights
+            | Self::TapZones
+            | Self::Covers
+            | Self::Home
+            | Self::TextFiles
+            | Self::DarkMode
+            | Self::Refresh
+            | Self::Rotation
+            | Self::Hand
+            | Self::Wifi
+            | Self::Language
+            | Self::KeyboardLayouts
+            | Self::InterfaceFont
+            | Self::Shaping
+            | Self::Prelayout => Shape::Panel,
+            _ => Shape::Page,
+        }
+    }
+
+    /// Whether it shows in the frame, not as a screen of its own.
+    fn in_frame(self) -> bool {
+        self.shape() != Shape::Page
+    }
+
+    /// The tab it is under.
+    pub fn tab(self) -> PageId {
+        self.path()[0]
+    }
 
     /// Fixed English page name for logs, screen stacks, and diagnostics.
     pub fn log_name(self) -> &'static str {
@@ -172,44 +219,47 @@ impl PageId {
                 "Tolino" => "About this Tolino",
                 _ => "About this Kindle",
             },
-            Self::Reading => "Reading",
-            Self::Display => "Display",
-            Self::Library => "Library",
-            Self::Lookup => "Dictionaries & translation",
-            Self::Wifi => "Wi-Fi & transfer",
-            Self::Updates => "Updates & downloads",
-            Self::Help => "Help",
+            Self::Reading => "Reading settings",
+            Self::Library => "Library settings",
+            Self::Screen => "Screen settings",
+            Self::Sync => "Sync settings",
+            Self::General => "General settings",
             Self::Advanced => "Advanced",
+            Self::Pages => "Page numbers",
+            Self::Highlights => "Highlights and marks",
+            Self::TapZones => "Turn pages by tap",
+            Self::Covers => "Covers",
+            Self::Home => "Home settings",
+            Self::TextFiles => "Text files",
             Self::DarkMode => "Dark mode",
+            Self::Refresh => "Clear the page",
+            Self::Rotation => "Rotation",
+            Self::Hand => "Your hand",
+            Self::Wifi => "Wi-Fi",
+            Self::Language => "Language",
+            Self::KeyboardLayouts => "Keyboard languages",
+            Self::InterfaceFont => "Interface font",
+            Self::Shaping => "Text shaping",
+            Self::Prelayout => "Prepare books ahead",
+            Self::Text => "Text",
+            Self::PageLayout => "Page layout",
+            Self::Lookup => "Dictionaries & translation",
+            Self::Translate => "Translate",
+            Self::LibraryFolders => "Library folders",
+            Self::Transfer => "Wi-Fi transfer settings",
+            Self::Calibre => "Calibre",
+            Self::CalibreFolder => "Send books to",
+            Self::Catalogs => "Catalogs",
+            Self::CatalogFolder => "Save books to",
             Self::SleepScreen => "Sleep screen",
             Self::SleepOptions => "Pictures",
             Self::SleepPicture => "Sleep picture",
-            Self::Language => "Language",
-            Self::Translate => "Translate",
-            Self::LibraryFolders => "Library folders",
-            Self::Home => "Home",
-            Self::Covers => "Covers",
-            Self::ProgressBars => "Progress bars",
-            Self::TopDrawer => "Top Drawer",
-            Self::KeyboardLayouts => "Keyboard layouts",
-            Self::Text => "Text",
-            Self::PageLayout => "Page layout",
-            Self::Pages => "Pages",
-            Self::TapZones => "Tap zones",
-            Self::Highlights => "Highlights",
-            Self::TextFiles => "Text files",
-            Self::Interface => "Interface",
-            Self::InterfaceFont => "Interface font",
-            Self::ProgressSync => "Progress sync",
             Self::ServerSettings => "Server settings",
             Self::SyncServer => "Server",
             Self::ProgressSyncOptions => "Sync options",
-            Self::Refresh => "Full refresh",
-            Self::Catalogs => "Catalogs",
-            Self::CatalogFolder => "Save books to",
-            Self::Calibre => "Calibre",
-            Self::CalibreFolder => "Send books to",
-            Self::Import => "Import",
+            Self::TopDrawer => "Top Drawer",
+            Self::Updates => "Updates & downloads",
+            Self::Help => "Help",
         }
     }
 
@@ -221,45 +271,84 @@ impl PageId {
                 );
             }
             Self::Reading => "settings-page-reading",
-            Self::Display => "settings-page-display",
             Self::Library => "settings-page-library",
-            Self::Lookup => "settings-page-lookup",
-            Self::Wifi => "settings-page-wifi",
-            Self::Updates => "settings-page-updates",
-            Self::Help => "settings-page-help",
+            Self::Screen => "settings-page-screen",
+            Self::Sync => "settings-page-sync",
+            Self::General => "settings-page-general",
             Self::Advanced => "settings-page-advanced",
+            Self::Pages => "pages-numbers",
+            Self::Highlights => "settings-page-highlights-marks",
+            Self::TapZones => "settings-page-by-tap",
+            Self::Covers => "settings-page-covers",
+            Self::Home => "settings-page-home",
+            Self::TextFiles => "settings-page-text-files",
             Self::DarkMode => "settings-page-dark-mode",
+            Self::Refresh => "settings-page-clear",
+            Self::Rotation => "drawer-rotation",
+            Self::Hand => "settings-page-hand",
+            Self::Wifi => "settings-page-wi-fi",
+            Self::Language => "settings-page-language",
+            Self::KeyboardLayouts => "settings-page-keyboard-languages",
+            Self::InterfaceFont => "settings-page-interface-font",
+            Self::Shaping => "advanced-shaping",
+            Self::Prelayout => "settings-page-prepare",
+            Self::Text => "settings-page-text",
+            Self::PageLayout => "settings-page-page-layout",
+            Self::Lookup => "settings-page-lookup",
+            Self::Translate => "settings-page-translate",
+            Self::LibraryFolders => "settings-page-library-folders",
+            Self::Transfer => "wifi-transfer",
+            Self::Calibre => "settings-page-calibre",
+            Self::CalibreFolder => "settings-page-calibre-folder",
+            Self::Catalogs => "settings-page-catalogs",
+            Self::CatalogFolder => "settings-page-catalog-folder",
             Self::SleepScreen => "settings-page-sleep-screen",
             Self::SleepOptions => "settings-page-sleep-options",
             Self::SleepPicture => "settings-page-sleep-picture",
-            Self::Language => "settings-page-language",
-            Self::Translate => "settings-page-translate",
-            Self::LibraryFolders => "settings-page-library-folders",
-            Self::Home => "settings-page-home",
-            Self::Covers => "settings-page-covers",
-            Self::ProgressBars => "settings-page-progress-bars",
-            Self::TopDrawer => "settings-page-top-drawer",
-            Self::KeyboardLayouts => "settings-page-keyboard-layouts",
-            Self::Text => "settings-page-text",
-            Self::PageLayout => "settings-page-page-layout",
-            Self::Pages => "settings-page-pages",
-            Self::TapZones => "settings-page-tap-zones",
-            Self::Highlights => "settings-page-highlights",
-            Self::TextFiles => "settings-page-text-files",
-            Self::Interface => "settings-page-interface",
-            Self::InterfaceFont => "settings-page-interface-font",
-            Self::ProgressSync => "settings-page-progress-sync",
             Self::ServerSettings => "settings-page-server-settings",
             Self::SyncServer => "settings-page-sync-server",
             Self::ProgressSyncOptions => "settings-page-sync-options",
-            Self::Refresh => "settings-page-refresh",
-            Self::Catalogs => "settings-page-catalogs",
-            Self::CatalogFolder => "settings-page-catalog-folder",
-            Self::Calibre => "settings-page-calibre",
-            Self::CalibreFolder => "settings-page-calibre-folder",
-            Self::Import => "settings-page-import",
+            Self::TopDrawer => "settings-page-top-drawer",
+            Self::Updates => "settings-page-updates",
+            Self::Help => "settings-page-help",
         };
         l10n.t(key)
+    }
+
+    /// The title of a page in the frame: "Reading settings".
+    fn heading(self, l10n: L10n) -> Cow<'static, str> {
+        match self {
+            Self::Reading => l10n.t("settings-head-reading"),
+            Self::Library => l10n.t("settings-head-library"),
+            Self::Screen => l10n.t("settings-head-screen"),
+            Self::Sync => l10n.t("settings-head-sync"),
+            Self::General => l10n.t("settings-head-general"),
+            other => other.title(l10n),
+        }
+    }
+
+    /// Its name on the row that opens it, and in search.
+    pub(super) fn row_name(self, l10n: L10n) -> Cow<'static, str> {
+        match self {
+            Self::TapZones => l10n.t("settings-row-by-tap"),
+            Self::PageLayout => l10n.t("reader-menu-layout"),
+            Self::LibraryFolders => l10n.t("dicts-folders"),
+            Self::Calibre => l10n.t("settings-row-calibre"),
+            Self::ServerSettings => l10n.t("settings-row-server"),
+            Self::TopDrawer => l10n.t("settings-row-quick-settings"),
+            other => other.short_title(l10n),
+        }
+    }
+
+    /// The tab's picture in the bottom bar.
+    fn tab_icon(self) -> Icon {
+        match self {
+            Self::Reading => Icon::BookOpen,
+            Self::Library => Icon::Library,
+            Self::Screen => Icon::Portrait,
+            Self::Sync => Icon::Refresh,
+            _ => Icon::Settings,
+        }
     }
 
     /// The title in the top bar of a narrow screen, where the long ones
@@ -269,80 +358,44 @@ impl PageId {
             Self::Lookup => l10n.t("settings-short-lookup"),
             Self::Updates => l10n.t("settings-short-updates"),
             Self::About => l10n.t("settings-short-about"),
-            Self::KeyboardLayouts => l10n.t("settings-short-keyboard-layouts"),
             Self::ProgressSyncOptions => l10n.t("settings-short-sync-options"),
             other => other.title(l10n),
         }
     }
 
-    /// Its picture on the list (and in search results).
-    pub fn icon(self) -> Icon {
-        match self {
-            Self::Reading | Self::Pages | Self::TapZones => Icon::BookOpen,
-            Self::Text | Self::InterfaceFont => Icon::TextSize,
-            Self::PageLayout => Icon::Layout,
-            Self::Display | Self::Refresh => Icon::Sun,
-            Self::Library
-            | Self::LibraryFolders
-            | Self::Covers
-            | Self::ProgressBars
-            | Self::TextFiles
-            | Self::CatalogFolder
-            | Self::CalibreFolder
-            | Self::Import => Icon::Folder,
-            Self::Calibre => Icon::Library,
-            Self::Catalogs => Icon::Globe,
-            Self::Home => Icon::Home,
-            Self::Lookup => Icon::TextSize,
-            Self::Wifi => Icon::Wifi,
-            Self::Updates => Icon::Refresh,
-            Self::ProgressSync | Self::ServerSettings | Self::SyncServer | Self::ProgressSyncOptions => Icon::Sync,
-            Self::Help => Icon::Info,
-            Self::Advanced => Icon::Settings,
-            Self::DarkMode => Icon::Moon,
-            Self::SleepScreen | Self::SleepOptions | Self::SleepPicture => Icon::Portrait,
-            Self::Translate | Self::Language => Icon::Globe,
-            Self::TopDrawer | Self::Interface | Self::KeyboardLayouts => Icon::Menu,
-            Self::Highlights => Icon::Highlighter,
-            Self::About => Icon::Info,
-        }
-    }
-
-    /// The page with the link to this one; None for the list's categories.
+    /// The page with the link to this one; None for the tabs.
     pub fn parent(self) -> Option<PageId> {
         match self {
-            Self::SleepPicture => Some(Self::SleepOptions),
-            Self::SleepOptions => Some(Self::SleepScreen),
-            Self::SleepScreen | Self::Interface | Self::Refresh => Some(Self::Display),
-            Self::DarkMode | Self::TopDrawer | Self::InterfaceFont | Self::KeyboardLayouts | Self::Language => {
-                Some(Self::Interface)
-            }
-            Self::Translate => Some(Self::Lookup),
-            Self::About => Some(Self::Help),
-            Self::LibraryFolders | Self::Home | Self::Covers | Self::ProgressBars | Self::TextFiles => {
-                Some(Self::Library)
-            }
-            Self::Catalogs | Self::CatalogFolder => Some(Self::Library),
-            Self::Calibre => Some(Self::Library),
-            Self::Import => Some(Self::Library),
-            Self::CalibreFolder => Some(Self::Calibre),
-            Self::ServerSettings => Some(Self::ProgressSync),
-            Self::SyncServer | Self::ProgressSyncOptions => Some(Self::ServerSettings),
-            Self::Text | Self::PageLayout | Self::Pages | Self::TapZones | Self::Highlights | Self::ProgressSync => {
+            Self::Reading | Self::Library | Self::Screen | Self::Sync | Self::General => None,
+            Self::Text | Self::PageLayout | Self::Pages | Self::Highlights | Self::Lookup | Self::TapZones => {
                 Some(Self::Reading)
             }
-            _ => None,
-        }
-    }
-
-    /// What the page holds, for the second line of the row or search result
-    /// that opens it, where the value alone would hide it. The link rows on
-    /// pages set their own subs; search asks here.
-    fn page_sub(self, l10n: L10n) -> Option<String> {
-        match self {
-            Self::Interface => Some(interface::interface_sub(l10n)),
-            Self::Lookup => Some(l10n.t("lookup-page-sub").into_owned()),
-            _ => None,
+            Self::Translate => Some(Self::Lookup),
+            Self::LibraryFolders
+            | Self::Covers
+            | Self::Home
+            | Self::TextFiles
+            | Self::Transfer
+            | Self::Calibre
+            | Self::Catalogs => Some(Self::Library),
+            Self::CalibreFolder => Some(Self::Calibre),
+            Self::CatalogFolder => Some(Self::Catalogs),
+            Self::DarkMode | Self::Refresh | Self::Rotation | Self::SleepScreen => Some(Self::Screen),
+            Self::SleepOptions => Some(Self::SleepScreen),
+            Self::SleepPicture => Some(Self::SleepOptions),
+            Self::ServerSettings => Some(Self::Sync),
+            Self::SyncServer | Self::ProgressSyncOptions => Some(Self::ServerSettings),
+            Self::Hand
+            | Self::TopDrawer
+            | Self::Wifi
+            | Self::Language
+            | Self::KeyboardLayouts
+            | Self::InterfaceFont
+            | Self::Advanced
+            | Self::Updates
+            | Self::Help => Some(Self::General),
+            Self::Shaping | Self::Prelayout => Some(Self::Advanced),
+            Self::About => Some(Self::Help),
         }
     }
 
@@ -358,43 +411,44 @@ impl PageId {
     /// Words search finds the page by that its title doesn't use.
     fn keywords(self, l10n: L10n) -> Vec<String> {
         let key = match self {
-            Self::Display => "settings-kw-display",
+            Self::Reading | Self::Sync | Self::General | Self::Advanced => return Vec::new(),
+            Self::Screen => "settings-kw-display",
             Self::Library | Self::LibraryFolders => "settings-kw-library",
-            Self::Lookup => "settings-kw-lookup",
-            Self::Wifi => "settings-kw-wifi",
-            Self::Updates => "settings-kw-updates",
-            Self::Help => "settings-kw-help",
+            Self::Pages => "settings-kw-pages",
+            Self::Highlights => "settings-kw-highlights",
+            Self::TapZones => "settings-kw-tap-zones",
+            Self::Covers => "settings-kw-covers",
+            Self::Home => "settings-kw-home",
+            Self::TextFiles => "settings-kw-text-files",
             Self::DarkMode => "settings-kw-dark-mode",
+            Self::Refresh => "settings-kw-refresh",
+            Self::Rotation => "settings-kw-rotation",
+            Self::Hand => "settings-kw-hand",
+            Self::Wifi => "settings-kw-wifi",
+            Self::Language => "settings-kw-language",
+            Self::KeyboardLayouts => "settings-kw-keyboard-layouts",
+            Self::InterfaceFont => "settings-kw-interface-font",
+            Self::Shaping => "advanced-kw-shaping",
+            Self::Prelayout => "advanced-kw-prelayout",
+            Self::Text => "settings-kw-text",
+            Self::PageLayout => "settings-kw-page-layout",
+            Self::Lookup => "settings-kw-lookup",
+            Self::Translate => "settings-kw-translate",
+            Self::Transfer => "wifi-kw-transfer",
+            Self::Calibre => "settings-kw-calibre",
+            Self::CalibreFolder => "settings-kw-calibre-folder",
+            Self::Catalogs => "settings-kw-catalogs",
+            Self::CatalogFolder => "settings-kw-catalog-folder",
             Self::SleepScreen => "settings-kw-sleep-screen",
             Self::SleepOptions => "settings-kw-sleep-options",
             Self::SleepPicture => "settings-kw-sleep-picture",
-            Self::Language => "settings-kw-language",
-            Self::Translate => "settings-kw-translate",
-            Self::TopDrawer => "settings-kw-top-drawer",
-            Self::Home => "settings-kw-home",
-            Self::Covers => "settings-kw-covers",
-            Self::ProgressBars => "settings-kw-progress-bars",
-            Self::KeyboardLayouts => "settings-kw-keyboard-layouts",
-            Self::Text => "settings-kw-text",
-            Self::PageLayout => "settings-kw-page-layout",
-            Self::Pages => "settings-kw-pages",
-            Self::TapZones => "settings-kw-tap-zones",
-            Self::Highlights => "settings-kw-highlights",
-            Self::TextFiles => "settings-kw-text-files",
-            Self::Interface => "settings-kw-interface",
-            Self::InterfaceFont => "settings-kw-interface-font",
-            Self::ProgressSync => "settings-kw-progress-sync",
             Self::ServerSettings => "settings-kw-server-settings",
             Self::SyncServer => "settings-kw-sync-server",
             Self::ProgressSyncOptions => "settings-kw-sync-options",
+            Self::TopDrawer => "settings-kw-top-drawer",
+            Self::Updates => "settings-kw-updates",
+            Self::Help => "settings-kw-help",
             Self::About => "settings-kw-about",
-            Self::Refresh => "settings-kw-refresh",
-            Self::Catalogs => "settings-kw-catalogs",
-            Self::CatalogFolder => "settings-kw-catalog-folder",
-            Self::Calibre => "settings-kw-calibre",
-            Self::CalibreFolder => "settings-kw-calibre-folder",
-            Self::Import => "settings-kw-import",
-            Self::Reading | Self::Advanced => return Vec::new(),
         };
         l10n.keywords(key)
     }
@@ -403,44 +457,47 @@ impl PageId {
     fn slug(self) -> &'static str {
         match self {
             Self::Reading => "reading",
-            Self::Display => "display",
             Self::Library => "library",
-            Self::Lookup => "dictionaries",
-            Self::Wifi => "wifi",
-            Self::Updates => "updates",
-            Self::Help => "help",
+            Self::Screen => "screen",
+            Self::Sync => "sync",
+            Self::General => "general",
             Self::Advanced => "advanced",
+            Self::Pages => "page-numbers",
+            Self::Highlights => "highlights",
+            Self::TapZones => "by-tap",
+            Self::Covers => "covers",
+            Self::Home => "home",
+            Self::TextFiles => "text-files",
             Self::DarkMode => "dark-mode",
+            Self::Refresh => "clear-the-page",
+            Self::Rotation => "rotation",
+            Self::Hand => "hand",
+            Self::Wifi => "wifi",
+            Self::Language => "language",
+            Self::KeyboardLayouts => "keyboard-languages",
+            Self::InterfaceFont => "interface-font",
+            Self::Shaping => "text-shaping",
+            Self::Prelayout => "prepare-books",
+            Self::Text => "text",
+            Self::PageLayout => "page-layout",
+            Self::Lookup => "dictionaries",
+            Self::Translate => "translate",
+            Self::LibraryFolders => "library-folders",
+            Self::Transfer => "transfer",
+            Self::Calibre => "calibre",
+            Self::CalibreFolder => "calibre-folder",
+            Self::Catalogs => "catalogs",
+            Self::CatalogFolder => "catalog-folder",
             Self::SleepScreen => "sleep-screen",
             Self::SleepOptions => "sleep-options",
             Self::SleepPicture => "sleep-picture",
-            Self::Language => "language",
-            Self::Translate => "translate",
-            Self::LibraryFolders => "library-folders",
-            Self::Home => "home",
-            Self::Covers => "covers",
-            Self::ProgressBars => "progress-bars",
-            Self::TopDrawer => "top-drawer",
-            Self::KeyboardLayouts => "keyboard-layouts",
-            Self::Text => "text",
-            Self::PageLayout => "page-layout",
-            Self::Pages => "pages",
-            Self::TapZones => "tap-zones",
-            Self::Highlights => "highlights",
-            Self::TextFiles => "text-files",
-            Self::Interface => "interface",
-            Self::InterfaceFont => "interface-font",
-            Self::ProgressSync => "progress-sync",
             Self::ServerSettings => "server-settings",
             Self::SyncServer => "sync-server",
             Self::ProgressSyncOptions => "sync-options",
+            Self::TopDrawer => "top-drawer",
+            Self::Updates => "updates",
+            Self::Help => "help",
             Self::About => "about",
-            Self::Refresh => "refresh",
-            Self::Catalogs => "catalogs",
-            Self::CatalogFolder => "catalog-folder",
-            Self::Calibre => "calibre",
-            Self::CalibreFolder => "calibre-folder",
-            Self::Import => "import",
         }
     }
 
@@ -450,58 +507,69 @@ impl PageId {
         let s = store.settings();
         let l10n = store.l10n();
         match self {
-            Self::Reading => reading::summary(&s, l10n),
-            Self::Display => display::summary(&s, store),
-            Self::Library => library::summary(&s, store),
-            Self::Lookup => {
-                l10n.fmt("settings-summary-lookup", &[("translate", translate::translate_summary(&s, l10n).into())])
-            }
+            // What they hold is on their rows, or says enough by itself.
+            Self::Reading
+            | Self::Library
+            | Self::Screen
+            | Self::Sync
+            | Self::General
+            | Self::Advanced
+            | Self::Highlights
+            | Self::Help => String::new(),
+            Self::Pages => reading::pages_summary(&s, l10n),
+            Self::TapZones => l10n.t(if s.tap_turns { "switch-on" } else { "switch-off" }).into_owned(),
+            Self::Covers => library::covers_summary(&s, l10n),
+            Self::Home => library::home_summary(&s, l10n),
+            Self::TextFiles => text_files::summary(&s, l10n),
+            Self::DarkMode => l10n.t(if s.dark_mode { "switch-on" } else { "switch-off" }).into_owned(),
+            Self::Refresh => refresh::summary(&s, l10n),
+            Self::Rotation => display::rotation_summary(store),
+            Self::Hand => general::hand_label(s.hand(), l10n).into_owned(),
             Self::Wifi => wifi::summary(&s, store),
-            Self::Updates => updates::summary(&s, store),
-            Self::Help => l10n.t("settings-summary-help").into_owned(),
-            Self::About => l10n.t("settings-summary-about").into_owned(),
-            Self::Advanced => advanced::summary(&s, l10n),
-            Self::DarkMode if !s.dark_mode => l10n.t("switch-off").into_owned(),
-            Self::DarkMode => dark_mode::dark_summary(&s, store.has_eclipse_waveforms(), l10n).into_owned(),
+            Self::Language => general::language_name(l10n).to_owned(),
+            Self::KeyboardLayouts => keyboard::summary(&s),
+            Self::InterfaceFont => ui_font::summary(&s),
+            Self::Shaping => advanced::shaping_label(s.text_shaping, l10n).into_owned(),
+            Self::Prelayout => advanced::prelayout_label(s.prelayout, l10n).into_owned(),
+            Self::Text => text::summary(&s, l10n),
+            Self::PageLayout => page_layout::summary(&s, l10n),
+            Self::Lookup => lookup::summary(store),
+            Self::Translate => translate::translate_summary(&s, l10n),
+            Self::LibraryFolders => store.library_folders().len().to_string(),
+            Self::Transfer => l10n.t("settings-value-transfer").into_owned(),
+            Self::Calibre => l10n.t("settings-value-calibre").into_owned(),
+            Self::CalibreFolder => catalogs::calibre_folder_summary(store),
+            Self::Catalogs => catalogs::catalogs_summary(store),
+            Self::CatalogFolder => catalogs::catalog_folder_summary(store),
             Self::SleepScreen => sleep::sleep_summary(&s, l10n),
             Self::SleepOptions => sleep::options_summary(&s, l10n),
             Self::SleepPicture => sleep::sleep_picture_value(&s, l10n).into_owned(),
-            Self::Language => l10n.name().to_owned(),
-            Self::Translate => translate::translate_summary(&s, l10n),
-            Self::LibraryFolders => library::folders_summary(store.library_folders().len(), l10n),
-            Self::Home => library::home_summary(&s, l10n),
-            Self::Covers => library::covers_summary(&s, l10n),
-            Self::ProgressBars => library::progress_summary(&s, l10n),
-            Self::TopDrawer => drawer::summary(store),
-            Self::KeyboardLayouts => interface::keyboard_summary(&s),
-            Self::Text => text::summary(&s, l10n),
-            Self::PageLayout => page_layout::summary(&s, l10n),
-            Self::Pages => reading::pages_summary(&s, l10n),
-            Self::TapZones => reading::tap_zones_summary(&s, l10n),
-            Self::Highlights => reading::highlights_summary(&s, reading::colour_screen(store), l10n),
-            Self::TextFiles => text_files::summary(&s, l10n),
-            Self::Interface => interface::summary(&s, l10n),
-            Self::InterfaceFont => interface::font_summary(&s),
-            Self::ProgressSync => progress_sync::summary(&s, l10n),
-            Self::ServerSettings => progress_sync::server_settings_summary(&s, l10n),
+            Self::ServerSettings => sync::server_value(&s, l10n),
             Self::SyncServer => progress_sync::server_summary(&s, l10n),
             Self::ProgressSyncOptions => progress_sync::options_summary(&s, l10n),
-            Self::Refresh => refresh::summary(&s, l10n),
-            Self::Catalogs => catalogs::catalogs_summary(store),
-            Self::CatalogFolder => catalogs::catalog_folder_summary(store),
-            Self::Calibre => calibre::summary(&s, l10n),
-            Self::Import => import::summary(store),
-            Self::CalibreFolder => catalogs::calibre_folder_summary(store),
+            Self::TopDrawer => drawer::summary(store),
+            Self::Updates => updates::summary(store),
+            Self::About => l10n.t("settings-summary-about").into_owned(),
         }
     }
 
-    /// The page as a screen to push.
+    /// A row that opens it, with its name and value.
+    fn link(self, id: RowId, store: &Store) -> Row {
+        let row = Row::link(id, self.row_name(store.l10n())).opens(self);
+        match self.summary(store) {
+            value if value.is_empty() => row,
+            value => row.value(value),
+        }
+    }
+
+    /// The page as a screen to push: in the frame, under its tab, or by
+    /// itself.
     pub fn open(self, t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
         self.open_marked(t, screen, env, None)
     }
 
     /// The page with a bar beside row `mark` until the next touch, for a
-    /// search result.
+    /// search result. In the frame nothing is marked.
     fn open_marked(self, t: &Theme, screen: Rect, env: &Env, mark: Option<RowId>) -> Box<dyn Screen> {
         // A macro, not a closure: each page is its own type.
         macro_rules! page {
@@ -513,94 +581,86 @@ impl PageId {
         }
         let store = env.store.clone();
         match self {
-            Self::About => page!(about::AboutPage::new(env.clone()).opened()),
-            Self::Reading => page!(reading::ReadingPage::new(env.clone())),
-            Self::Display => page!(display::DisplayPage::new(env.clone())),
-            Self::Library => page!(library::LibraryPage::new(env.clone())),
-            Self::Lookup => page!(lookup::LookupPage::new(env.clone())),
-            Self::Wifi => page!(wifi::WifiPage::new(env.clone()).opened()),
-            Self::Updates => page!(updates::UpdatesPage::new(env.clone()).opened()),
-            Self::Help => page!(help::HelpPage::new(env.clone())),
-            Self::Advanced => page!(advanced::AdvancedPage::new(store)),
-            Self::DarkMode => page!(dark_mode::DarkModePage::new(store)),
-            Self::SleepScreen => page!(sleep::SleepPage::new(env.clone())),
-            Self::SleepOptions => page!(sleep::SleepOptionsPage::new(env.clone())),
-            Self::SleepPicture => Box::new(sleep::SleepPictureScreen::new(t, screen, env.clone())),
-            Self::Language => Box::new(display::LanguageScreen::new(t, screen, env.clone())),
-            Self::Translate => page!(translate::TranslatePage::new(t, screen, store, env.waker.clone())),
-            Self::LibraryFolders => Box::new(library::FoldersScreen::new(t, screen, store, env.waker.clone())),
-            Self::Home => page!(library::HomePage::new(env.clone())),
-            Self::Covers => page!(library::CoversPage::new(store)),
-            Self::ProgressBars => page!(library::ProgressBarsPage::new(store)),
-            Self::TopDrawer => Box::new(drawer::DrawerScreen::new(t, screen, store)),
-            Self::KeyboardLayouts => page!(interface::KeyboardLayoutsPage::new(store)),
             Self::Text => Box::new(text::TextScreen::new(t, screen, env.clone())),
             Self::PageLayout => Box::new(page_layout::PageLayoutScreen::new(t, screen, store)),
-            Self::Pages => page!(reading::PagesPage::new(store)),
-            Self::TapZones => page!(reading::TapZonesPage::new(screen, store)),
-            Self::Highlights => page!(reading::HighlightsPage::new(store)),
-            Self::TextFiles => page!(text_files::TextFilesPage::new(t, screen, store)),
-            Self::Interface => page!(interface::InterfacePage::new(env.clone())),
-            Self::InterfaceFont => Box::new(interface::InterfaceFontScreen::new(t, screen, env.clone())),
-            Self::ProgressSync => page!(progress_sync::ProgressSyncPage::new(env.clone())),
-            Self::ServerSettings => page!(progress_sync::ServerSettingsPage::new(env.clone())),
-            Self::SyncServer => page!(progress_sync::SyncServerPage::new(screen, env.clone())),
-            Self::ProgressSyncOptions => page!(progress_sync::SyncOptionsPage::new(store)),
-            Self::Refresh => page!(refresh::RefreshPage::new(store)),
-            Self::Catalogs => page!(catalogs::CatalogsPage::new(env.clone())),
+            Self::Lookup => page!(lookup::LookupPage::new(env.clone())),
+            Self::Translate => page!(translate::TranslatePage::new(t, screen, store, env.waker.clone())),
+            Self::LibraryFolders => Box::new(library::FoldersScreen::new(t, screen, store, env.waker.clone())),
+            Self::Transfer => page!(transfer::TransferPage::new(env.clone())),
+            Self::Calibre => page!(calibre::CalibrePage::new(screen, env.clone())),
             Self::CatalogFolder | Self::CalibreFolder => {
                 Box::new(catalogs::CatalogFolderScreen::new(self, t, screen, store, env.library.clone()))
             }
-            Self::Calibre => page!(calibre::CalibrePage::new(screen, env.clone())),
-            Self::Import => page!(import::ImportPage::new(env.clone())),
+            Self::Catalogs => page!(catalogs::CatalogsPage::new(env.clone())),
+            Self::SleepScreen => page!(sleep::SleepPage::new(env.clone())),
+            Self::SleepOptions => page!(sleep::SleepOptionsPage::new(env.clone())),
+            Self::SleepPicture => Box::new(sleep::SleepPictureScreen::new(t, screen, env.clone())),
+            Self::ServerSettings => page!(progress_sync::ServerSettingsPage::new(env.clone())),
+            Self::SyncServer => page!(progress_sync::SyncServerPage::new(screen, env.clone())),
+            Self::ProgressSyncOptions => page!(progress_sync::SyncOptionsPage::new(store)),
+            Self::TopDrawer => Box::new(drawer::DrawerScreen::new(t, screen, store)),
+            Self::Updates => page!(updates::UpdatesPage::new(env.clone()).opened()),
+            Self::Help => page!(help::HelpPage::new(env.clone())),
+            Self::About => page!(about::AboutPage::new(env.clone()).opened()),
+            _ => Box::new(frame::SettingsFrame::new(t, screen, env.clone(), self)),
         }
+    }
+
+    /// A page of the frame; None for one that is a screen of its own.
+    /// `opened`: it shows, and may start reading what it needs (Wi-Fi's
+    /// state); search only builds its rows.
+    fn frame_page(self, t: &Theme, screen: Rect, env: &Env, opened: bool) -> Option<Box<dyn Page>> {
+        let store = env.store.clone();
+        Some(match self {
+            Self::Reading => Box::new(reading::ReadingPage::new(env.clone(), opened)),
+            Self::Library => Box::new(library::LibraryPage::new(env.clone())),
+            Self::Screen => Box::new(display::ScreenPage::new(store)),
+            Self::Sync => Box::new(sync::SyncPage::new(env.clone())),
+            Self::General => Box::new(general::GeneralPage::new(store)),
+            Self::Advanced => Box::new(advanced::AdvancedPage::new(env.clone(), opened)),
+            Self::Pages => Box::new(reading::PagesPage::new(store)),
+            Self::Highlights => Box::new(reading::HighlightsPage::new(store)),
+            Self::TapZones => Box::new(reading::TapZonesPage::new(store)),
+            Self::Covers => Box::new(library::CoversPage::new(store)),
+            Self::Home => Box::new(library::HomePage::new(env.clone())),
+            Self::TextFiles => Box::new(text_files::TextFilesPage::new(t, screen, store)),
+            Self::DarkMode => Box::new(dark_mode::DarkModePage::new(store)),
+            Self::Refresh => Box::new(refresh::RefreshPage::new(store)),
+            Self::Rotation => Box::new(display::RotationPage::new(store)),
+            Self::Hand => Box::new(general::HandPage::new(store)),
+            Self::Wifi => Box::new(wifi::WifiPage::new(env.clone(), opened)),
+            Self::Language => Box::new(general::LanguagePage::new(store)),
+            Self::KeyboardLayouts => Box::new(keyboard::KeyboardLayoutsPage::new(store)),
+            Self::InterfaceFont => Box::new(ui_font::InterfaceFontPage::new(env.clone())),
+            Self::Shaping => Box::new(advanced::ShapingPage::new(store)),
+            Self::Prelayout => Box::new(advanced::PrelayoutPage::new(store)),
+            _ => return None,
+        })
     }
 
     /// The page's rows as it would show them now, for search. Builds the
     /// page without opening it; the Library folders and Top Drawer pages
     /// are lists, not settings, and have none.
     fn sections(self, t: &Theme, screen: Rect, env: &Env) -> Vec<Section> {
+        if let Some(page) = self.frame_page(t, screen, env, false) {
+            return page.sections();
+        }
         let store = env.store.clone();
         match self {
-            Self::About => about::AboutPage::new(env.clone()).sections(),
-            Self::Reading => reading::ReadingPage::new(env.clone()).sections(),
-            Self::Display => display::DisplayPage::new(env.clone()).sections(),
-            Self::Library => library::LibraryPage::new(env.clone()).sections(),
             Self::Lookup => lookup::LookupPage::new(env.clone()).sections(),
-            Self::Wifi => wifi::WifiPage::new(env.clone()).indexed().sections(),
-            Self::Updates => updates::UpdatesPage::new(env.clone()).sections(),
-            Self::Help => help::HelpPage::new(env.clone()).sections(),
-            Self::Advanced => advanced::AdvancedPage::new(store).sections(),
-            Self::DarkMode => dark_mode::DarkModePage::new(store).sections(),
+            Self::Translate => translate::TranslatePage::new(t, screen, store, env.waker.clone()).sections(),
+            Self::Transfer => transfer::TransferPage::new(env.clone()).sections(),
+            Self::Calibre => calibre::CalibrePage::new(screen, env.clone()).sections(),
+            Self::Catalogs => catalogs::CatalogsPage::new(env.clone()).sections(),
             Self::SleepScreen => sleep::SleepPage::new(env.clone()).sections(),
             Self::SleepOptions => sleep::SleepOptionsPage::new(env.clone()).sections(),
-            Self::Translate => translate::TranslatePage::new(t, screen, store, env.waker.clone()).sections(),
-            Self::Home => library::HomePage::new(env.clone()).sections(),
-            Self::Covers => library::CoversPage::new(store).sections(),
-            Self::ProgressBars => library::ProgressBarsPage::new(store).sections(),
-            Self::KeyboardLayouts => interface::KeyboardLayoutsPage::new(store).sections(),
-            Self::Pages => reading::PagesPage::new(store).sections(),
-            Self::TapZones => reading::TapZonesPage::new(screen, store).sections(),
-            Self::Highlights => reading::HighlightsPage::new(store).sections(),
-            Self::TextFiles => text_files::TextFilesPage::new(t, screen, store).sections(),
-            Self::Interface => interface::InterfacePage::new(env.clone()).sections(),
-            Self::ProgressSync => progress_sync::ProgressSyncPage::new(env.clone()).sections(),
             Self::ServerSettings => progress_sync::ServerSettingsPage::new(env.clone()).sections(),
             Self::SyncServer => progress_sync::SyncServerPage::new(screen, env.clone()).sections(),
             Self::ProgressSyncOptions => progress_sync::SyncOptionsPage::new(store).sections(),
-            Self::Refresh => refresh::RefreshPage::new(store).sections(),
-            Self::Catalogs => catalogs::CatalogsPage::new(env.clone()).sections(),
-            Self::Calibre => calibre::CalibrePage::new(screen, env.clone()).sections(),
-            Self::Import => import::ImportPage::new(env.clone()).sections(),
-            Self::LibraryFolders
-            | Self::CatalogFolder
-            | Self::CalibreFolder
-            | Self::TopDrawer
-            | Self::Text
-            | Self::PageLayout
-            | Self::InterfaceFont
-            | Self::SleepPicture
-            | Self::Language => Vec::new(),
+            Self::Updates => updates::UpdatesPage::new(env.clone()).sections(),
+            Self::Help => help::HelpPage::new(env.clone()).sections(),
+            Self::About => about::AboutPage::new(env.clone()).sections(),
+            _ => Vec::new(),
         }
     }
 }
@@ -629,20 +689,21 @@ pub struct Env {
 /// One settings screen on the app stack, as `RelayoutState` remembers it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SettingsScreen {
-    List,
+    /// A page; one in the frame comes with its tab, and a panel with its page.
     Page(PageId),
     /// One catalogue's editor, by the catalogue's id: the editor is a
     /// screen of its own (a `PageId` cannot carry the id).
     Catalog(String),
     /// The preset picker for one catalogue, by its id.
     CatalogPreset(String),
-    /// Search, with what was typed.
-    Search(String),
+    /// Search, with what was typed, the tab it was opened on, and the panel
+    /// open over its results.
+    Search { query: String, tab: PageId, panel: Option<PageId> },
 }
 
-/// The list of categories, where Settings opens.
-pub fn open_list(t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
-    Box::new(list::SettingsList::new(t, screen, env.clone()))
+/// Settings on the tab used last since Verso started.
+pub fn open_last(t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
+    PageId::TABS[env.store.settings_tab().min(PageId::TABS.len() - 1)].open(t, screen, env)
 }
 
 /// The settings screens as they were before the screen turned.
@@ -650,37 +711,38 @@ pub fn rebuild(stack: &[SettingsScreen], t: &Theme, screen: Rect, env: &Env) -> 
     stack
         .iter()
         .map(|shown| match shown {
-            SettingsScreen::List => open_list(t, screen, env),
             SettingsScreen::Page(id) => id.open(t, screen, env),
             SettingsScreen::Catalog(id) => Box::new(catalogs::CatalogPage::screen(t, screen, env.clone(), id.clone())),
             SettingsScreen::CatalogPreset(id) => {
                 Box::new(catalogs::CatalogPresetScreen::new(t, screen, env.clone(), id.clone()))
             }
-            SettingsScreen::Search(query) => Box::new(search::SettingsSearch::new(t, screen, env.clone(), query)),
+            SettingsScreen::Search { query, tab, panel } => {
+                Box::new(frame::SettingsFrame::searching(t, screen, env.clone(), *tab, query, *panel))
+            }
         })
         .collect()
 }
 
-/// The simulator's `--screen settings` (the list), `settings/<page>` (the
-/// page over the list and its parent pages), `settings/search` (search
-/// over the list, with the keyboard up), or the id-keyed catalogue
-/// editor (`settings/catalogue`, its first catalogue) and preset picker
-/// (`settings/catalog-preset`) over the list; None for another name.
+/// The simulator's `--screen settings` (the Reading tab), `settings/<page>`
+/// (the page over its tab and the pages between), `settings/search` (search
+/// with the keyboard up), or the id-keyed catalogue editor
+/// (`settings/catalogue`, its first catalogue) and preset picker
+/// (`settings/catalog-preset`); None for another name.
 pub fn simulator_stack(name: &str) -> Option<Vec<SettingsScreen>> {
-    let mut stack = vec![SettingsScreen::List];
-    match name.strip_prefix("settings") {
-        Some("") => {}
-        Some("/search") => stack.push(SettingsScreen::Search(String::new())),
-        Some("/catalogue") => stack.push(SettingsScreen::Catalog(String::new())),
-        Some("/catalog-preset") => stack.push(SettingsScreen::CatalogPreset(String::new())),
-        Some(slug) => {
+    let under = |tab: PageId, last| vec![SettingsScreen::Page(tab), last];
+    Some(match name.strip_prefix("settings")? {
+        "" => vec![SettingsScreen::Page(PageId::Reading)],
+        "/search" => vec![SettingsScreen::Search { query: String::new(), tab: PageId::Reading, panel: None }],
+        "/catalogue" => under(PageId::Library, SettingsScreen::Catalog(String::new())),
+        "/catalog-preset" => under(PageId::Library, SettingsScreen::CatalogPreset(String::new())),
+        slug => {
             let slug = slug.strip_prefix('/')?;
-            let id = PageId::ALL.into_iter().find(|id| id.slug() == slug)?;
-            stack.extend(id.path().into_iter().map(SettingsScreen::Page));
+            let path = PageId::ALL.into_iter().find(|id| id.slug() == slug)?.path();
+            // The frame shows the deepest of its own pages; the rest stand on it.
+            let frame = path.iter().rposition(|id| id.in_frame()).unwrap_or(0);
+            path[frame..].iter().copied().map(SettingsScreen::Page).collect()
         }
-        None => return None,
-    }
-    Some(stack)
+    })
 }
 
 /// The names `simulator_stack` knows, for its error.
@@ -796,10 +858,18 @@ fn relabel_due(at: u64, now: u64) -> std::time::Instant {
     std::time::Instant::now() + std::time::Duration::from_secs(60 - now.saturating_sub(at) % 60)
 }
 
+/// `parts` that are there, as the value of a row: "Recent books, stats".
+fn listed(parts: impl IntoIterator<Item = Option<String>>) -> String {
+    capitalised(&parts.into_iter().flatten().collect::<Vec<_>>().join(", "))
+}
+
 /// `parts` that are there, as one line: "Standard tap zones · bookmark
 /// corner", starting with a capital.
 fn join(parts: &[Option<String>]) -> String {
-    let line = parts.iter().flatten().map(String::as_str).collect::<Vec<_>>().join(" · ");
+    capitalised(&parts.iter().flatten().map(String::as_str).collect::<Vec<_>>().join(" · "))
+}
+
+fn capitalised(line: &str) -> String {
     let mut chars = line.chars();
     chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
@@ -825,10 +895,10 @@ pub(super) fn fit_samples(
 #[cfg(test)]
 mod tests;
 
-/// Where the Dark mode page shows its switch, for tests outside Settings.
+/// Where the Dark mode panel shows its switch, for tests outside Settings.
 #[cfg(test)]
-pub(crate) fn dark_mode_switch(t: &Theme, screen: Rect, store: Store) -> Rect {
-    let mut page = SettingsPage::new(t, screen, store.clone(), dark_mode::DarkModePage::new(store));
-    screen::tests::draw(&mut page, t, screen);
-    page.control("dark_mode")
+pub(crate) fn dark_mode_switch(t: &Theme, screen: Rect, store: &Store) -> Rect {
+    let mut settings = frame::SettingsFrame::new(t, screen, screen::tests::env(store), PageId::DarkMode);
+    screen::tests::draw(&mut settings, t, screen);
+    settings.control("dark_mode")
 }

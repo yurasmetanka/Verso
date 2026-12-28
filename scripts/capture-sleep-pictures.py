@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sleep pictures captures (pw6, portrait): the Sleep screen page (Settings →
-Display → Sleep screen) with one picture ready, and the sleep screen showing
+Screen → Sleep screen) with one picture ready, and the sleep screen showing
 that picture, filled and fitted (Home shows through Fit's bars), a
 transparent picture over Home and on white (its own folder, state/clear),
 an open book's cover, fitted and filling the screen, the Sleep screen page
@@ -24,7 +24,8 @@ import sim
 OUT = sim.out_dir('sleep-pictures', clean=True)
 DEVICE = 'pw6'
 # Where Display's Sleep screen row is in portrait.
-SLEEP_ROW = (636, 1170)
+# The rows above Sleep screen on Settings → Screen.
+ABOVE_SLEEP = ('row',) * 4
 # Where the Sleep page's Pictures link row is in portrait: below the top
 # bar, Show's note, the cover switch and the cover-background choice.
 PICTURES_ROW = (636, 845)
@@ -83,10 +84,11 @@ if __name__ == '__main__':
     shutil.copyfile(sim.FIXTURES / 'markdown-cover.png', folder / 'cover.png')
     pictures = {'sleep_show': 'pictures'}
     # From Home, whose library worker prepares the pictures.
-    display = [*sim.open_settings(s.size, dpi), *sim.tap(sim.settings_row_center(s.size, dpi, 1))]
+    display = [*sim.open_settings(s.size, dpi), *sim.tap(sim.settings_tab(s.size, dpi, 'screen'))]
+    sleep_row = sim.tap(sim.settings_row(s.size, dpi, ABOVE_SLEEP))
     capture('display', display, pictures)
     # Settled, so the note counts the picture.
-    capture('page', [*display, *s.tap(*SLEEP_ROW), '--settle'], pictures)
+    capture('page', [*display, *sleep_row, '--settle'], pictures)
     capture('sleep-fill', ['--sleep'], pictures)
     capture('sleep-fit', ['--sleep'], {**pictures, 'sleep_fit': 'fit'})
     # Its own state folder, so its sleep folder holds only the transparent picture.
@@ -117,7 +119,7 @@ if __name__ == '__main__':
     png_gray(picker_folder / 'sleep' / 'cross.png', 300, 400,
              lambda x, y: 60 if 130 < x < 170 or 180 < y < 220 else 240)
     selected = {**pictures, 'sleep_order': 'selected', 'sleep_picture': 'cover.png'}
-    sleep = [*display, *s.tap(*SLEEP_ROW), '--settle']
+    sleep = [*display, *sleep_row, '--settle']
     subpage = [*sleep, *s.tap(*PICTURES_ROW), '--settle']
     capture('page-selected', sleep, selected, picker_folder)
     capture('options-selected', subpage, selected, picker_folder)

@@ -3,7 +3,7 @@
 that offers KOReader's newer position when a book opens, in portrait,
 landscape and on a 6" screen; Go there with the way back, Stay here, a page
 turn, the setting off, a position that isn't in the book, and the Settings
-row. Then the bulk import: Settings → Library's KOReader row, the preview
+row. Then the bulk import: Settings → Sync's From KOReader row, the preview
 sheet with highlights, Import, and the saved states and highlights. Then
 progress sync's offers from a local kosync server (`sync` runs only
 these): the card naming the device, and the pill for a late answer.
@@ -145,11 +145,11 @@ def main():
     run('lost', 'pw6', {}, book(portrait), state=state, book_state=imported)
 
     # The Settings row, in both orientations and on 6".
-    run('settings', 'pw6', {}, [], screen='settings/reading')
-    run('settings-off', 'pw6', {'koreader_progress': False}, [], screen='settings/reading')
-    run('settings-landscape', 'pw6', {'orientation': 'landscape'}, [], screen='settings/reading')
-    run('settings-basic-167', 'basic-167', {}, [], screen='settings/reading')
-    run('settings-landscape-basic-167', 'basic-167', {'orientation': 'landscape'}, [], screen='settings/reading')
+    run('settings', 'pw6', {}, [], screen='settings/sync')
+    run('settings-off', 'pw6', {'koreader_progress': False}, [], screen='settings/sync')
+    run('settings-landscape', 'pw6', {'orientation': 'landscape'}, [], screen='settings/sync')
+    run('settings-basic-167', 'basic-167', {}, [], screen='settings/sync')
+    run('settings-landscape-basic-167', 'basic-167', {'orientation': 'landscape'}, [], screen='settings/sync')
 
     sidecar(KOREADER)
     assert source.read_bytes() == before, 'KOReader files stay untouched'
@@ -159,12 +159,8 @@ def main():
 
 
 def import_row(s):
-    """The KOReader import row on Settings → Library, with one library folder."""
-    return s.tap(*IMPORT_ROW[(s.w, s.h)])
-
-
-# Where Library's KOReader import row is, by screen size.
-IMPORT_ROW = {(1272, 1696): (636, 1120), (1696, 1272): (1272, 743), (600, 800): (300, 622), (800, 600): (600, 411)}
+    """The row From KOReader on Settings → Sync, without Amazon's reader."""
+    return sim.tap(sim.settings_row(s.size, s.dpi, ('heading', 'note', 'note', 'heading'), noted=True))
 
 
 def sheet_buttons(s):
@@ -177,7 +173,7 @@ def sheet_buttons(s):
 
 def bulk_import():
     """Phase 3: four books with KOReader data (one finished, one unreadable)
-    and one without, imported from Settings → Library."""
+    and one without, imported from Settings → Sync."""
     library = OUT / 'library'
     shutil.rmtree(library, ignore_errors=True)
     library.mkdir(parents=True)
@@ -228,20 +224,20 @@ def bulk_import():
         w, h, dpi = sim.DEVICES[device]
         s = sim.Screen(h, w, dpi) if settings else sim.Screen(w, h, dpi)
         state = scanned(f'import-scan{suffix}', device, settings)
-        run(f'settings-library{suffix}', device, settings, [], state=state, screen='settings/library',
+        run(f'settings-sync{suffix}', device, settings, [], state=state, screen='settings/sync',
             books=library, env_extra=env)
         run(f'import-preview{suffix}', device, settings, [*import_row(s)], state=state,
-            screen='settings/library', books=library, env_extra=env)
+            screen='settings/sync', books=library, env_extra=env)
         assert not list((state / 'books').glob('*.json')), 'the preview writes nothing'
 
     # Import, then the toast over Settings.
     s = sim.Screen(*sim.DEVICES['pw6'])
     cancel, import_ = sheet_buttons(s)
     state = scanned('import-done', 'pw6', {})
-    run('import-cancelled', 'pw6', {}, [*import_row(s), *cancel], state=state, screen='settings/library',
+    run('import-cancelled', 'pw6', {}, [*import_row(s), *cancel], state=state, screen='settings/sync',
         books=library, env_extra=env)
     assert not list((state / 'books').glob('*.json')), 'Cancel writes nothing'
-    run('import-done', 'pw6', {}, [*import_row(s), *import_], state=state, screen='settings/library',
+    run('import-done', 'pw6', {}, [*import_row(s), *import_], state=state, screen='settings/sync',
         books=library, env_extra=env)
     ids = {b['path'].rsplit('/', 1)[1]: b['id'] for b in json.loads((state / 'library.json').read_text())['books']}
     saved_state = lambda name: json.loads((state / 'books' / f'{ids[name]}.json').read_text())
@@ -267,7 +263,7 @@ def bulk_import():
     bookmark = next(r for r in records if r.get('kind') == 'bookmark')
     assert bookmark['quotation'] and bookmark['fingerprint'], bookmark
     assert len(records) == 3 and len(manifest['sources']) == 3, manifest
-    run('import-again', 'pw6', {}, [*import_row(s)], state=state, screen='settings/library',
+    run('import-again', 'pw6', {}, [*import_row(s)], state=state, screen='settings/sync',
         books=library, env_extra=env)
     assert all(p.read_bytes() == b for p, b in checksums.items()), 'KOReader files stay untouched'
 

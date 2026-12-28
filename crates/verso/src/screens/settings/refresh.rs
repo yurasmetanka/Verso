@@ -1,8 +1,7 @@
-//! Settings → Display → Full refresh: how often the whole screen flashes to
-//! clear ghosting, counted in book pages (`page_flash`, the reader's own
-//! cadence) and in screen changes outside the reader (`screen_flash`, the
-//! app's: a screen opened or closed, a page of a list). Also Fast page turns,
-//! which decides when the book pages' flashes come.
+//! Clear the page: how often the whole screen flashes to clear ghosting,
+//! counted in book pages (`page_flash`, the reader's own cadence) and in screen
+//! changes outside the reader (`screen_flash`, the app's: a screen opened or
+//! closed, a page of a list).
 use std::borrow::Cow;
 
 use crate::i18n::L10n;
@@ -10,46 +9,27 @@ use crate::screens::{Action, EventCx};
 use crate::store::{Settings, Store};
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::{PageId, join, save};
+use super::{PageId, save};
 
 /// Full-flash intervals offered for both counts (0 = never).
 const FLASH_CHOICES: [u32; 5] = [1, 3, 6, 12, 0];
 
-/// The offered choice closest to `every`, for hand-edited settings.
-pub(super) fn flash_choice(every: u32) -> usize {
-    if every == 0 {
-        return FLASH_CHOICES.len() - 1;
-    }
-    (0..FLASH_CHOICES.len() - 1).min_by_key(|&i| FLASH_CHOICES[i].abs_diff(every)).unwrap_or(2)
-}
-
-/// "full refresh every 6 pages", for Display's summary and this page's row.
-pub(super) fn pages_summary(s: &Settings, l10n: L10n) -> String {
-    match FLASH_CHOICES[flash_choice(s.page_flash)] {
-        0 => l10n.t("display-summary-no-refresh").into_owned(),
-        1 => l10n.t("display-summary-refresh-every-page").into_owned(),
-        n => l10n.count("display-summary-refresh-every-pages", n as usize),
-    }
-}
-
-/// The page's row value: the book pages, then the screens when they flash.
-pub(super) fn summary(s: &Settings, l10n: L10n) -> String {
-    let screens = match FLASH_CHOICES[flash_choice(s.screen_flash)] {
-        0 => None,
-        n => Some(l10n.count("refresh-summary-screens", n as usize)),
+/// `choices` as their tiles say them.
+pub(super) fn flash_names(choices: &[u32], l10n: L10n) -> Vec<Cow<'static, str>> {
+    let name = |&every: &u32| match every {
+        0 => l10n.t("dark-refresh-never"),
+        n => n.to_string().into(),
     };
-    join(&[Some(pages_summary(s, l10n)), screens])
+    choices.iter().map(name).collect()
 }
 
-/// The options of a choice row, the first named for what is counted.
-fn options(first: Cow<'static, str>, l10n: L10n) -> [Cow<'static, str>; 5] {
-    [
-        first,
-        l10n.t("refresh-every-3"),
-        l10n.t("dark-refresh-every-6"),
-        l10n.t("dark-refresh-every-12"),
-        l10n.t("dark-refresh-never"),
-    ]
+/// The row's value: "Every 6 pages", whatever number is saved.
+pub(super) fn summary(s: &Settings, l10n: L10n) -> String {
+    match s.page_flash {
+        0 => l10n.t("dark-refresh-never").into_owned(),
+        1 => l10n.t("display-refresh-every-page").into_owned(),
+        n => l10n.count("refresh-every-pages", n as usize),
+    }
 }
 
 pub(super) struct RefreshPage {
@@ -67,55 +47,43 @@ impl Page for RefreshPage {
         PageId::Refresh
     }
 
+    fn wide_panel(&self) -> bool {
+        true
+    }
+
     fn sections(&self) -> Vec<Section> {
         let s = self.store.settings();
         let l10n = self.store.l10n();
-        let mut pages = vec![
-            Row::choice(
-                "pages",
-                l10n.t("refresh-pages"),
-                options(l10n.t("display-refresh-every-page"), l10n),
-                Some(flash_choice(s.page_flash)),
-            )
-            .proportional()
-            .search(l10n.t("refresh-pages-search"))
-            .note(l10n.t("display-full-refresh-note"))
-            .keywords(l10n.keywords("display-kw-flash")),
-            Row::switch("fast_turns", l10n.t("refresh-fast-turns"), s.fast_page_turns)
-                .note(l10n.t("refresh-fast-turns-note"))
-                .keywords(l10n.keywords("refresh-kw-fast-turns")),
+        // A number from a settings file edited by hand has no tile.
+        let choice = |id, every: u32| {
+            Row::choice(id, "", flash_names(&FLASH_CHOICES, l10n), FLASH_CHOICES.iter().position(|&n| n == every))
+                .keywords(l10n.keywords("display-kw-flash"))
+        };
+        let mut sections = vec![
+            Section::new(vec![Row::text("note", l10n.t("refresh-clear-note"))]),
+            Section::labelled(
+                l10n.t("refresh-books-label"),
+                vec![choice("pages", s.page_flash).search(l10n.t("refresh-books-search"))],
+            ),
+            Section::labelled(
+                l10n.t("refresh-lists-label"),
+                vec![choice("screens", s.screen_flash).search(l10n.t("refresh-lists-search"))],
+            ),
         ];
         if self.store.has_page_animation() {
-            pages.push(
-                Row::switch("swipe_flashes", l10n.t("refresh-swipe-flashes"), s.swipe_flashes)
-                    .note(l10n.t("refresh-swipe-flashes-note"))
+            sections.push(Section::new(vec![
+                Row::switch("swipe_flashes", l10n.t("refresh-swipe-tile"), s.swipe_flashes)
+                    .search(l10n.t("refresh-swipe-search"))
                     .keywords(l10n.keywords("refresh-kw-swipe-flashes")),
-            );
+            ]));
         }
-        vec![
-            Section::new(pages),
-            Section::new(vec![
-                Row::choice(
-                    "screens",
-                    l10n.t("refresh-screens"),
-                    options(l10n.t("refresh-every-screen"), l10n),
-                    Some(flash_choice(s.screen_flash)),
-                )
-                .proportional()
-                .search(l10n.t("refresh-screens-search"))
-                .note(l10n.t("refresh-screens-note"))
-                .keywords(l10n.keywords("display-kw-flash")),
-            ]),
-        ]
+        sections
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         match (id, event) {
             ("pages", RowEvent::Choose(i)) => {
                 save(&self.store, cx, "settings-what-page-refresh", |s| s.page_flash = FLASH_CHOICES[i]);
-            }
-            ("fast_turns", RowEvent::Switch(on)) => {
-                save(&self.store, cx, "settings-what-fast-turns", |s| s.fast_page_turns = on);
             }
             ("swipe_flashes", RowEvent::Switch(on)) => {
                 save(&self.store, cx, "settings-what-swipe-flashes", |s| s.swipe_flashes = on);
@@ -126,46 +94,5 @@ impl Page for RefreshPage {
             _ => {}
         }
         Action::None
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::super::screen::SettingsPage;
-    use super::super::screen::tests::{draw, tap};
-    use super::*;
-    use crate::geom::Rect;
-    use crate::ui::theme::Theme;
-
-    #[test]
-    fn rows_save_and_the_value_names_both_counts() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = Store::at(dir.path().join("data"));
-        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let mut page = SettingsPage::new(&t, screen, store.clone(), RefreshPage::new(store.clone()));
-        draw(&mut page, &t, screen);
-        assert_eq!(PageId::Refresh.summary(&store), "No full refresh");
-        let every_3 = page.control("pages").columns(FLASH_CHOICES.len(), 0)[1];
-        tap(&mut page, &t, screen, every_3);
-        let every = page.control("screens").columns(FLASH_CHOICES.len(), 0)[0];
-        tap(&mut page, &t, screen, every);
-        let s = store.settings();
-        assert_eq!((s.page_flash, s.screen_flash), (3, 1));
-        assert_eq!(PageId::Refresh.summary(&store), "Full refresh every 3 pages · menus every screen");
-        assert!(!store.settings().fast_page_turns, "off by default");
-        let switch = page.control("fast_turns");
-        tap(&mut page, &t, screen, switch);
-        assert!(store.settings().fast_page_turns);
-        assert!(!page.row_ids().contains(&"swipe_flashes"), "no animating display, no switch");
-        let store = store.with_page_animation(true);
-        let mut page = SettingsPage::new(&t, screen, store.clone(), RefreshPage::new(store.clone()));
-        draw(&mut page, &t, screen);
-        assert!(!store.settings().swipe_flashes, "off by default");
-        let switch = page.control("swipe_flashes");
-        tap(&mut page, &t, screen, switch);
-        assert!(store.settings().swipe_flashes);
-        // A hand-edited value shows as the nearest offered.
-        store.update_settings(|s| s.screen_flash = 5).unwrap();
-        assert_eq!(PageId::Refresh.summary(&store), "Full refresh every 3 pages · menus every 6 screens");
     }
 }

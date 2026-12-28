@@ -279,11 +279,11 @@ pub struct Books {
     folder_preview: FolderPreview,
     /// The order of books in the library and search.
     sort: Sort,
-    /// Series numbers on covers (Settings → Library).
+    /// Series numbers on covers (Settings → Library → Covers).
     series_badges: bool,
     /// Format tags on non-EPUB books (Settings → Library → Covers).
     format_tags: bool,
-    /// How progress bars look (Settings → Library → Progress bars).
+    /// How progress bars look (Settings → Library → Covers).
     progress: progress::Look,
     /// Show other books under the current one on Home (Settings → Library → Home).
     home_recent_books: bool,

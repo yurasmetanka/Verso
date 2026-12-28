@@ -38,6 +38,9 @@ pub struct Tile {
     /// Drawn gray: it has nowhere to go, or not yet. It still takes touches,
     /// for tiles that say why.
     pub dimmed: bool,
+    /// What it is for is off: gray, but still marked when chosen, for when it
+    /// is on again.
+    pub idle: bool,
     /// A dot at its icon: something waits behind it.
     pub dot: bool,
     /// What it is filled with when off: white, on a panel.
@@ -57,7 +60,10 @@ impl Tile {
         let (s, style) = (&t.sizes, &t.text);
         let (style, room) = match self.shape {
             Shape::Stacked(_) => (stacked_style(text, label, style.tile_label.style, self.rect.w, s.gap), self.rect.w),
-            Shape::Wide(_) => (style.tile_wide.style, self.rect.w - 2 * s.gap - s.icon - t.mm(1.7)),
+            Shape::Wide(_) => {
+                let room = self.rect.w - 2 * s.gap - s.icon - t.mm(1.7);
+                (choice_lines(text, label, style.tile_wide.style, room, t).0, room)
+            }
             _ => {
                 let (fitted, lines) = choice_lines(text, label, style.option.style, self.rect.w, t);
                 let longest = lines.into_iter().map(|line| text.width(line, fitted).ceil() as i32).max();
@@ -80,6 +86,7 @@ impl Tile {
             on: false,
             waiting: false,
             dimmed: false,
+            idle: false,
             dot: false,
             ground: PAPER,
             rect: Rect::default(),
@@ -155,6 +162,12 @@ impl Tile {
         self.press.on_gesture(g, self.reach.unwrap_or(self.rect))
     }
 
+    /// Takes over the touch under way on `other`, the same tile in a panel
+    /// laid out again.
+    pub fn keep_press(&mut self, other: &Tile) {
+        self.press = other.press;
+    }
+
     fn is_dark(&self) -> bool {
         !self.waiting && self.on != self.is_pressed()
     }
@@ -164,7 +177,7 @@ impl Tile {
     pub fn ink(&self) -> u8 {
         match () {
             _ if self.is_dark() => PAPER,
-            _ if self.dimmed => INK_OFF,
+            _ if self.dimmed || self.idle => INK_OFF,
             _ => INK,
         }
     }
@@ -173,7 +186,12 @@ impl Tile {
         let t = cx.theme;
         let radius = t.sizes.radius_tile as f32;
         let pressed = self.is_pressed();
-        let (fill, ink) = (if self.is_dark() { INK_FILL } else { self.ground }, self.ink());
+        let fill = match self.is_dark() {
+            true if self.idle && !pressed => INK_OFF,
+            true => INK_FILL,
+            false => self.ground,
+        };
+        let ink = self.ink();
         cx.canvas.fill_rounded_rect(self.rect, radius, fill);
         if self.waiting {
             cx.canvas.stroke_dashed_rounded_rect(self.rect, radius, t.border as f32, t.mm(1.2) as f32, INK_SOFT);
@@ -218,13 +236,14 @@ impl Tile {
         }
     }
 
-    /// The icon and its label side by side, centred together. Where the icon
-    /// went.
+    /// The icon and its label side by side, centred together, the label smaller
+    /// where it doesn't fit. Where the icon went.
     fn draw_wide(&self, cx: &mut DrawCx, icon: Icon, ink: u8) -> Rect {
         let t = cx.theme;
         let (size, gap, style) = (t.sizes.icon, t.mm(1.7), t.text.tile_wide);
         let room = (self.rect.w - 2 * t.sizes.gap - size - gap).max(0);
         let label = first_fitting(cx.text, &self.labels, style.style, room);
+        let style = LineStyle { style: choice_lines(cx.text, label, style.style, room, t).0, ..style };
         let w = (cx.text.width(label, style.style).ceil() as i32).min(room);
         let x = self.rect.x + (self.rect.w - size - gap - w) / 2;
         let at = Rect::new(x, self.rect.y + (self.rect.h - size) / 2, size, size);
@@ -239,7 +258,7 @@ pub const CHOICE_LEAST_MM: f32 = 2.03;
 
 /// A choice's label in `width`: on one line, smaller where it must be, or on
 /// two at the smallest size.
-pub(super) fn choice_lines<'a>(
+pub(crate) fn choice_lines<'a>(
     text: &mut TextRenderer,
     label: &'a str,
     style: TextStyle,

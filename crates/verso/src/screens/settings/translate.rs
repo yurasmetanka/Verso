@@ -1,4 +1,4 @@
-//! Settings → Dictionaries & translation → Translate: the translation provider and the DeepL
+//! Settings → Reading → Dictionaries → Translate: the translation provider and the DeepL
 //! API key, typed on the device (in a panel above the keyboard), pasted in
 //! Wi-Fi transfer, or removed.
 use crate::geom::Rect;

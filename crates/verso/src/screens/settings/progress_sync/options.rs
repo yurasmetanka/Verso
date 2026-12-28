@@ -1,4 +1,4 @@
-//! Settings → Reading → Progress sync → Sync options: when Automatic
+//! Sync → A server → Sync options: when Automatic
 //! checking runs (at book open, on wake), how often Automatic sending pushes
 //! while reading, when opening, waking and closing may turn Wi-Fi on
 //! under Automatic Wi-Fi, and how books are matched across devices.
@@ -114,7 +114,7 @@ impl Page for SyncOptionsPage {
         )
         .proportional()
         .enabled(wifi_auto)
-        .note(l10n.t(if wifi_auto { "sync-opt-wifi-auto-note" } else { "sync-opt-wifi-manual-note" }))
+        .note(l10n.t(if wifi_auto { "sync-opt-wifi-auto-note" } else { "sync-opt-wifi-manual-note-place" }))
         .keywords(l10n.keywords("sync-opt-kw-wifi"));
 
         let matching_row = Row::choice(

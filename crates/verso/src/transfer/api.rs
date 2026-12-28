@@ -467,8 +467,8 @@ mod tests {
     #[test]
     fn readest_sync_hint_points_to_the_device() {
         assert!(PAGE_SOURCE.contains("syncData.preset === \"readest\""));
-        assert!(PAGE_SOURCE.contains("web-sync-readest-hint"));
-        assert!(PAGE_SOURCE.contains("web-sync-readest-signed-in-hint"));
+        assert!(PAGE_SOURCE.contains("web-sync-readest-hint-place"));
+        assert!(PAGE_SOURCE.contains("web-sync-readest-signed-in-hint-place"));
         assert!(PAGE_SOURCE.contains("readest_signed_in"));
     }
 
