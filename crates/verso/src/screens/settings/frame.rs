@@ -1190,6 +1190,8 @@ impl Screen for SettingsFrame {
         self.follow(cx);
         let saved = self.key.is_some_and(|old| old != self.key(old.font));
         if self.sync_rows(cx.theme) || saved {
+            // The title may have changed with them.
+            self.stale = true;
             cx.redraw();
         }
         if let Some(panel) = &mut self.panel {
@@ -1352,6 +1354,10 @@ impl SettingsFrame {
         self.stale = true;
         let View::Page(page) = &mut self.view else { return None };
         (page.as_mut() as &mut dyn std::any::Any).downcast_mut()
+    }
+
+    pub(super) fn shown_title(&self) -> &str {
+        &self.header.title
     }
 
     /// The tab `i`, or Close after the last of them.

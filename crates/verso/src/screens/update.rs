@@ -50,6 +50,11 @@ pub struct OfferQuestion {
 impl OfferQuestion {
     /// `file`: the file offer this update comes from, if it does.
     pub fn new(offer: Offer, file: Option<Arc<FileOffer>>, l10n: L10n) -> Self {
+        Self::asking(offer, file, update::can_install(), l10n)
+    }
+
+    /// `can_install`: whether what started Verso installs updates.
+    fn asking(offer: Offer, file: Option<Arc<FileOffer>>, can_install: bool, l10n: L10n) -> Self {
         let mut lines = Vec::new();
         let mut blocked = false;
         if let Some(found) = file.as_ref().map(|f| &f.found) {
@@ -76,7 +81,7 @@ impl OfferQuestion {
             let size = format::file_size(offer.download, l10n);
             lines.push(l10n.fmt("update-question-size", &[("size", size.into())]));
         }
-        if !update::can_install() {
+        if !can_install {
             lines.push(l10n.t("update-blocked").into_owned());
             blocked = true;
         }
@@ -602,22 +607,19 @@ mod tests {
     #[test]
     fn a_file_offer_lists_its_parts_and_waits_for_the_missing_ones() {
         let l10n = L10n::default();
-        // Without a launcher that installs (as in tests), "Start Verso normally…" is the last line.
-        assert!(!update::can_install());
-        let text = |file| {
-            let offer = OfferQuestion::new(sample_offer("Notes."), file, l10n);
-            offer.question.text().strip_suffix("\nStart Verso normally to install updates.").unwrap().to_owned()
+        let ask = |file, can_install| {
+            let asked = OfferQuestion::asking(sample_offer("Notes."), file, can_install, l10n).question;
+            (asked.text().to_owned(), !asked.answers()[0].dimmed)
         };
-        assert_eq!(text(None), "It downloads 12.3 MB.");
+        assert_eq!(ask(None, true), ("It downloads 12.3 MB.".into(), true));
+        let by_hand = "It downloads 12.3 MB.\nStart Verso normally to install updates.";
+        assert_eq!(ask(None, false), (by_hand.into(), false));
         let device = crate::platform::device_name();
-        assert_eq!(
-            text(Some(sample_file(&[("fonts-serif", "Serif fonts")], &[], &[]))),
-            format!("Ready to install from a file on your {device}.\nAlso installs: Serif fonts")
-        );
-        assert_eq!(
-            text(Some(sample_file(&[], &[("fonts-sans", "fonts-sans-10.12.3.tar.gz")], &[]))),
-            "Copy fonts-sans-10.12.3.tar.gz beside the zip first, or remove that download in Downloads."
-        );
+        let from_file = format!("Ready to install from a file on your {device}.\nAlso installs: Serif fonts");
+        assert_eq!(ask(Some(sample_file(&[("fonts-serif", "Serif fonts")], &[], &[])), true), (from_file, true));
+        let missing = "Copy fonts-sans-10.12.3.tar.gz beside the zip first, or remove that download in Downloads.";
+        let file = sample_file(&[], &[("fonts-sans", "fonts-sans-10.12.3.tar.gz")], &[]);
+        assert_eq!(ask(Some(file), true), (missing.into(), false));
     }
 
     /// It starts the job for the offer it showed, with no lookup on tap.

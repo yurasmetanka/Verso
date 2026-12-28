@@ -349,6 +349,30 @@ fn details_are_a_page_that_goes_back_to_the_list() {
     assert_eq!(turned.frame.name(), "Dictionaries");
 }
 
+/// The list can come after the page: its title follows then, too.
+#[test]
+fn the_title_of_details_follows_what_the_worker_finds() {
+    use crate::screens::settings::testing::{Held, draw, env, settle};
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir, &["a"]);
+    let (ifo, idx) = (store.dictionary_dir().join("a.ifo"), store.dictionary_dir().join("a.idx"));
+    let index = fs::read(&idx).unwrap();
+    fs::remove_file(&idx).unwrap();
+    fs::write(&ifo, fs::read_to_string(&ifo).unwrap().replace("bookname=a", "bookname=Oxford")).unwrap();
+    let (t, screen) = (crate::ui::theme::Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
+    let shelf = super::shelf::Shelf::new(env(&store), DEFAULT, true);
+    shelf.borrow_mut().wait();
+    let about = About::Dictionary { set: DEFAULT.into(), dictionary: "a.ifo".into() };
+    let mut page = Held::new(&t, screen, env(&store), super::DetailsPage::new(env(&store), shelf.clone(), about));
+    draw(&mut *page, &t, screen);
+    assert_eq!(page.shown_title(), "a", "it can't be read, so it has its file's name");
+    fs::write(&idx, index).unwrap();
+    shelf.borrow_mut().catalog(true);
+    settle(&mut *page, &t, screen);
+    draw(&mut *page, &t, screen);
+    assert_eq!(page.shown_title(), "Oxford");
+}
+
 #[test]
 fn what_disappears_says_missing_can_be_forgotten_and_closes_its_page() {
     let dir = tempfile::tempdir().unwrap();

@@ -630,7 +630,6 @@ mod tests {
         tap(&mut *page, &t, screen, update);
         assert!(page.page().offer.is_some() && !page.can_auto_turn());
         draw(&mut *page, &t, screen);
-        // A tap beside the question means Later, which hides the row on Home.
         tap(&mut *page, &t, screen, Rect::new(0, 0, 20, 20));
         assert!(page.page().offer.is_none() && !page.page().updating);
         page.page_mut().set_status(status.clone(), go_back.clone());
@@ -673,13 +672,19 @@ mod tests {
             tap(&mut **page, t, screen, at);
             draw(&mut **page, t, screen);
         }
-        let ways: [(&str, bool, Way); 6] = [
+        let ways: [(&str, bool, Way); 7] = [
             ("back", true, |page, t, screen| touch(page, t, screen, page.nav_button(PageId::TABS.len()))),
             ("another tab", true, |page, t, screen| touch(page, t, screen, page.nav_button(0))),
             ("a tab, from a page opened here", true, |page, t, screen| {
                 touch(page, t, screen, page.page().placed[1].1);
                 assert_eq!(page.name(), "All changes");
                 touch(page, t, screen, page.nav_button(0));
+            }),
+            ("beside the question", true, |page, t, screen| {
+                touch(page, t, screen, page.page().placed[0].1);
+                assert!(page.page().offer.is_some());
+                touch(page, t, screen, Rect::new(0, 0, 20, 20));
+                assert!(page.page().offer.is_none());
             }),
             ("closed by the app", true, |page, _, _| page.on_leave()),
             ("quit", false, |page, _, _| page.on_quit().unwrap()),
