@@ -859,8 +859,8 @@ impl Screen for SettingsFrame {
     fn relayout_state(&self, state: &mut RelayoutState) {
         let panel = self.panel.as_ref().map(|panel| panel.page.id());
         state.settings.push(match &self.view {
-            View::Page(page) if self.alone && self.under.is_empty() && self.panel.is_none() => {
-                SettingsScreen::Alone(page.id())
+            View::Page(page) if self.alone && self.under.is_empty() => {
+                SettingsScreen::Alone(panel.unwrap_or_else(|| page.id()))
             }
             View::Page(page) => self.panel.as_ref().map_or(page, |panel| &panel.page).relayout_screen(),
             View::Search(search) => {

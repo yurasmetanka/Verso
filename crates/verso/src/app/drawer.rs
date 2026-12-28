@@ -1152,7 +1152,7 @@ pub(super) mod tests {
         assert_eq!((app.stack.len(), under.get()), (2, Some(true)), "over the covered screen");
         let dark = crate::screens::settings::PageId::DarkMode;
         assert_eq!(app.stack.last().unwrap().name(), dark.log_name());
-        assert_eq!(app.relayout_state().settings, [crate::screens::settings::SettingsScreen::Page(dark)]);
+        assert_eq!(app.relayout_state().settings, [crate::screens::settings::SettingsScreen::Alone(dark)]);
         // The rest of that touch slides onto the panel's switch and lifts
         // there: the panel saw no Down, so the setting stays.
         app.frame();

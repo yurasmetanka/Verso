@@ -751,7 +751,7 @@ pub struct Env {
 pub enum SettingsScreen {
     /// A page; one in the frame comes with its tab, and a panel with its page.
     Page(PageId),
-    /// A page of the frame opened from outside Settings, where Back returns.
+    /// One opened from outside Settings, where Back returns.
     Alone(PageId),
     /// One catalogue's editor, by the catalogue's id: the editor is a
     /// screen of its own (a `PageId` cannot carry the id).

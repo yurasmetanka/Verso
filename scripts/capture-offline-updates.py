@@ -234,7 +234,7 @@ def downloads_row():
     there: opened cold, Downloads runs its online check before the scan has
     found the kept release, and shows a Wi-Fi line no reader would see."""
     s = sim.Screen(*sim.DEVICES[KINDLE])
-    return ['--settle', *s.tap(s.w / 2, 978), '--settle']
+    return ['--settle', *s.tap(s.w / 2, 884), '--settle']
 
 
 def downloads_from_file(play):

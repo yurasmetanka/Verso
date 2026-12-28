@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use verso_update::check::Module;
 
+#[cfg(test)]
 use crate::geom::Rect;
 use crate::gfx::Icon;
 use crate::i18n::L10n;

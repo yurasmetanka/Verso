@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Simulator screenshots of Settings → General → Updates with a newer release out
 and with none (0.6.7 to go back to), and of its Downloads: the list with one module installed and the
-others available, the install sheet for a font pack, and "Update Verso first"
+others available, the question before a font pack is installed, and "Update Verso first"
 while a newer release is out. Then the hints that lead
 to a download, with the packs on offer: the font list's "More fonts…" row
 (open the book, Text → Font, back around to the last page), Settings →
@@ -117,6 +117,8 @@ def scene(name, version, steps=(), *, screen='settings/downloads', modules=('wor
     plan = device / 'verso/update/previous/plan.txt'
     plan.parent.mkdir(parents=True)
     plan.write_text(f'verso-plan\t1\nversion\t{APP_VERSION}\nfrom\t0.6.7\n')
+    # Its "Updated to" note was read, or it would take the scene's first tap.
+    (device / 'verso/update/seen-version').write_text(APP_VERSION)
     env = {'VERSO_UPDATE_URL': serve(out), 'VERSO_UPDATE_KEY': str(key), 'VERSO_LAUNCHER_PROTOCOL': '1',
            'VERSO_STORAGE_ROOT': str(device)}
     if 'wordforms-ru' not in modules:
@@ -142,12 +144,12 @@ def font_list_last_page(s):
 
 
 def main():
-    # Check now, on the page as it is before the first check.
-    check = ['--settle', *sim.tap((618, 632)), '--settle']
+    # The check at start fills the page.
+    check = ['--settle']
     scene('updates-ready', '99.0.0', check, screen='settings/updates', modules=('wordforms-ru', 'fonts-serif'))
     scene('updates-none', APP_VERSION, check, screen='settings/updates')
     scene('portrait-list', APP_VERSION)
-    scene('portrait-install-sheet', APP_VERSION, install_button(1))
+    scene('portrait-install-sheet', APP_VERSION, ['--settle', *install_button(1), '--settle'])
     scene('portrait-update-first', '99.0.0')
     s = sim.Screen(*sim.DEVICES[DEVICE])
     book = sim.books(OUT / 'book', 'selection.epub')

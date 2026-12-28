@@ -362,7 +362,8 @@ impl ServerSettingsPage {
         let running = self.syncing.id.is_some();
         let status = self.env.store.sync_started().filter(|_| !running).map(|service| service.status());
         let shown = status.as_ref().filter(|s| sync.on && !waits_for_login(s, sync));
-        let answered = self.synced.as_ref().filter(|(login, _)| sync.on && *login == sync.login()).map(|(_, last)| last);
+        let answered =
+            self.synced.as_ref().filter(|(login, _)| sync.on && *login == sync.login()).map(|(_, last)| last);
         let last = [shown.and_then(|s| s.last_for(sync)), answered].into_iter().flatten().max_by_key(|(at, _)| *at);
         self.shown_at.set(last.filter(|_| shown.is_some()).map(|(at, _)| *at));
         self.schedule_relabel();
