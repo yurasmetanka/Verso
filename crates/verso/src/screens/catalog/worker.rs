@@ -4,14 +4,13 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::{COVER_H, COVER_W};
 use crate::gfx::ColorMode;
 use crate::i18n::L10n;
 use crate::library::covers::{self, CoverImage};
 use crate::lock::MutexExt;
 use crate::net::FetchError;
 use crate::opds::atom::FEED_LIMIT;
-use crate::opds::client::{Auth, CatalogueClient, ClientError, log_host};
+use crate::opds::client::{Auth, CatalogueClient, ClientError, is_home_address, log_host, shown_host};
 use crate::opds::feed::Feed;
 use crate::opds::opensearch::{DESCRIPTION_LIMIT, Template};
 use crate::platform::Waker;
@@ -65,6 +64,42 @@ impl FetchFail {
         }
     }
 
+    /// What happened and what to check, for the page of the catalog called
+    /// `name`; `url` is what was asked for, of which only the host shows.
+    pub(super) fn explain(&self, name: &str, url: &str, l10n: L10n) -> (String, String) {
+        use FetchError as F;
+        let dev = || [("device", crate::platform::device_name().into())];
+        let plain = |title: &str, line: &str| (l10n.t(title).into_owned(), l10n.fmt(line, &dev()));
+        let service = |title: &str, line: String| (l10n.fmt(title, &[("service", name.into())]), line);
+        let host = shown_host(url).unwrap_or_else(|| name.to_owned());
+        let at_host =
+            |title: &str, line: &str| (l10n.t(title).into_owned(), l10n.fmt(line, &[("host", host.as_str().into())]));
+        let answered = |code: u16| l10n.fmt("online-err-status", &[("code", code.into())]);
+        match self {
+            FetchFail::WifiOff => plain("online-err-title-wifi-off", "online-err-wifi-off"),
+            FetchFail::Connecting => plain("online-err-title-connecting", "online-err-connecting"),
+            FetchFail::NoConnection => plain("online-err-title-no-connection", "online-err-no-connection"),
+            FetchFail::Fetch(F::Tls(_)) => plain("online-err-title-tls", "online-err-tls"),
+            FetchFail::Fetch(F::Timeout | F::Unreachable(_)) => {
+                let line = if is_home_address(url) { "catalog-no-answer-home" } else { "catalog-no-answer-web" };
+                at_host("catalog-no-answer", line)
+            }
+            FetchFail::Fetch(F::Status(429)) | FetchFail::Status(429) => {
+                service("online-err-title-busy", l10n.t("online-err-busy").into_owned())
+            }
+            FetchFail::Fetch(F::Status(code)) | FetchFail::Status(code) => {
+                service("online-err-title-problem", answered(*code))
+            }
+            FetchFail::Fetch(F::TooLarge(_)) => {
+                service("online-err-title-problem", l10n.t("online-err-too-large").into_owned())
+            }
+            FetchFail::Fetch(_) => service("online-err-title-problem", l10n.t("online-err-unreadable").into_owned()),
+            FetchFail::Login => at_host("catalog-test-login", "catalog-check-login"),
+            FetchFail::Forbidden => (l10n.t("catalog-test-forbidden").into_owned(), host),
+            FetchFail::NotFound | FetchFail::NotCatalog => (l10n.t("catalog-test-not-a-catalog").into_owned(), host),
+        }
+    }
+
     /// For the log: the kind only, never a URL (a search URL holds what the
     /// reader typed; a Kavita address holds its API key).
     pub(super) fn kind(&self) -> String {
@@ -103,7 +138,8 @@ impl From<ClientError> for FetchFail {
 pub(super) enum Ask {
     Feed(String),
     Description(String),
-    Cover(String),
+    /// The picture at this address, as wide and high as it is drawn.
+    Cover(String, (u32, u32)),
 }
 
 /// What a fetch thread answers. A cover that fails to fetch, or decodes
@@ -315,10 +351,11 @@ impl Service {
                 let template = crate::opds::opensearch::parse(&answer.body, &answer.final_url).ok().flatten();
                 Ok(Got::Description(template))
             }
-            Ask::Cover(url) => {
+            Ask::Cover(url, size) => {
                 // A failed or undecodable cover is no cover, never an
                 // error the sheet must explain: the placeholder stands.
-                let cover = client.get(url, COVER_LIMIT).ok().and_then(|answer| scale_cover(&answer.body, self.color));
+                let cover =
+                    client.get(url, COVER_LIMIT).ok().and_then(|answer| scale_cover(&answer.body, *size, self.color));
                 Ok(Got::Cover(cover))
             }
         }
@@ -330,7 +367,7 @@ impl Service {
 /// decoder's dimensions before any pixel is decoded, so a small file
 /// claiming a huge image is refused cheaply. SVG covers go through the
 /// library's renderer (`covers::from_bytes`), which bounds them itself.
-fn scale_cover(bytes: &[u8], color: ColorMode) -> Option<CoverImage> {
+fn scale_cover(bytes: &[u8], (w, h): (u32, u32), color: ColorMode) -> Option<CoverImage> {
     use image::{ImageDecoder, ImageReader};
     use std::io::Cursor;
     let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
@@ -350,7 +387,7 @@ fn scale_cover(bytes: &[u8], color: ColorMode) -> Option<CoverImage> {
             return None;
         }
     }
-    covers::from_bytes(bytes, COVER_W, COVER_H, color).ok()
+    covers::from_bytes(bytes, w, h, color).ok()
 }
 
 /// One worker's requests (feeds, or descriptions). Only the newest one's

@@ -38,6 +38,7 @@ pub(super) fn plain(text: String, base: TextStyle, inert: bool) -> StyledBlock {
         inert,
         keep: false,
         bullet: false,
+        line: None,
     })
 }
 
@@ -59,6 +60,7 @@ fn styled(block: &Block, t: &Theme) -> StyledBlock {
         inert: false,
         keep: false,
         bullet: false,
+        line: None,
     })
 }
 

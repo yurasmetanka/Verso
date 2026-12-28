@@ -149,6 +149,7 @@ impl BrowsePanel {
         self.tiles.iter().position(|(_, tile)| tile.is_pressed())
     }
 
+    #[cfg(test)]
     pub(super) fn tile(&self, choice: BrowseChoice) -> Option<&Tile> {
         self.tiles.iter().find(|(c, _)| *c == choice).map(|(_, tile)| tile)
     }

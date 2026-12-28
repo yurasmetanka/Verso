@@ -1791,19 +1791,19 @@ impl App {
         self.needs_redraw = true;
     }
 
-    /// A catalogue sheet's *Open* (`Action::OpenBook`): pop back to the
+    /// A catalogue book's *Open* (`Action::OpenBook`): pop back to the
     /// Books screen at the stack's bottom and open the book there, the
     /// normal way. Books hasn't applied the worker's snapshot with the
     /// download yet, so the carried `Book` is what opens. When the book
     /// can't open (it's gone, or its saved state couldn't be read), the
-    /// catalogue comes back on top with the gone message, and its sheet
+    /// catalogue comes back on top with the gone message, and the page
     /// offers *Download* again.
     fn open_downloaded(&mut self, book: crate::library::Book) {
         if self.stack.len() < 2 {
             return;
         }
         // The catalogue stays under Books while it tries, so a failure
-        // leaves the stack as it was (its sheet still open).
+        // leaves the stack as it was (the book still open).
         let dark = self.dark_mode();
         let opened = self.with_event_cx(dark, |cx, stack| stack[0].open_book(&book, cx));
         if opened {
@@ -1819,7 +1819,7 @@ impl App {
         } else {
             // Books couldn't open it (its toast already explains why,
             // where it has one): back on the catalogue, say it's gone so
-            // the sheet's *Download* again is the way on.
+            // the page's *Download* again is the way on.
             if self.toast.is_none() {
                 let message = self.l10n.t("catalog-book-gone").into_owned();
                 self.toast = Some(crate::ui::widgets::Toast::error(message, Instant::now()));

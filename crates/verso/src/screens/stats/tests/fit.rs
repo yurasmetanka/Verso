@@ -58,7 +58,12 @@ fn header(lines: &mut Lines, s: &StatsScreen, t: &Theme, l10n: L10n) {
         let week = Period { span: Span::Week, first: Day(first.0 - 2), last: Day(first.0 + 4) };
         lines.add("Stats month", &words::month_name(week_month(first), l10n), t.text.page_title, room);
         let label = words::week_dates(week, l10n);
-        let style = crate::ui::widgets::page_header::dates_style(lines.text, &label, t);
+        let style = crate::ui::widgets::page_header::dates_style(
+            lines.text,
+            &label,
+            crate::ui::widgets::page_header::dates_w(t),
+            t,
+        );
         lines.add("Stats week dates", &label, style, dates);
     }
 }

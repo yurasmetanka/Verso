@@ -203,6 +203,7 @@ fn kept(text: String, base: TextStyle) -> StyledBlock {
         inert: true,
         keep: true,
         bullet: false,
+        line: None,
     })
 }
 

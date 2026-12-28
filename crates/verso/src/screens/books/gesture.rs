@@ -2,9 +2,9 @@
 //! to the open book or an overlay; `normal_gesture` handles Home, Library
 //! and Search with its keyboard, and the page "Move to" over them.
 use super::*;
+use crate::screens::catalog::{Catalog, Catalogs};
 use crate::ui::gesture::Direction;
 use crate::ui::widgets::page_header::HeaderEvent;
-use crate::ui::widgets::tile::Tile;
 
 impl Books {
     /// What `normal_gesture` can change on Home, Library or Search without
@@ -25,52 +25,20 @@ impl Books {
         }
     }
 
-    /// Catalogs tapped, at `from`: one catalogue opens directly, several open
-    /// the chooser naming each (its address where it has no name).
-    fn open_catalogs(&mut self, from: Rect, cx: &mut EventCx) -> Action {
+    /// Catalogs tapped: one catalog opens at once, several open the page that
+    /// lists them.
+    fn open_catalogs(&mut self, cx: &mut EventCx) -> Action {
         self.sync_catalogs_action(cx);
         if !self.has_catalogs {
             return Action::None;
         }
-        let catalogs = self.store.catalogs();
-        match catalogs.len() {
-            0 => Action::None,
-            1 => {
-                let only = catalogs.into_iter().next().unwrap();
-                self.open_catalog(cx, only)
-            }
-            _ => {
-                let t = cx.theme;
-                let items = catalogs
-                    .iter()
-                    .map(|c| {
-                        let label = if c.name.trim().is_empty() { c.url.clone() } else { c.name.clone() };
-                        (None, label)
-                    })
-                    .collect();
-                let area = Rect { y: self.screen.y + t.top_bar, h: self.screen.h - t.top_bar, ..self.screen };
-                let anchor = Point::new(from.center().x, from.bottom());
-                // 50 catalogues at touch-target rows: the chooser pages
-                // rather than shrinking its rows below target.
-                let per_page = ((area.h - 2 * t.margin - 2 * t.mm(1.0) - t.target) / t.row).max(1) as usize;
-                let menu = PopupMenu::open(items, anchor, area, t).paged(per_page, t, t.row);
-                self.overlay = Some(Overlay::Catalogs(catalogs, menu));
-                Action::None
-            }
-        }
-    }
-
-    /// Pushes one catalogue's page, flushing pending navigation first as
-    /// the other screens pushed from here do.
-    fn open_catalog(&mut self, cx: &mut EventCx, catalog: crate::store::Catalog) -> Action {
         self.flush_navigation();
-        Action::Push(Box::new(crate::screens::catalog::Catalog::new(
-            cx.theme,
-            self.screen,
-            self.store.clone(),
-            self.worker.waker(),
-            catalog,
-        )))
+        let (t, screen, store, waker) = (cx.theme, self.screen, self.store.clone(), self.worker.waker());
+        let mut catalogs = store.catalogs();
+        Action::Push(match (catalogs.pop(), catalogs.is_empty()) {
+            (Some(only), true) => Box::new(Catalog::new(t, screen, store, waker, only)),
+            _ => Box::new(Catalogs::new(t, screen, store, waker)),
+        })
     }
 
     fn open_transfer(&mut self, cx: &mut EventCx) -> Action {
@@ -94,13 +62,13 @@ impl Books {
         for row in &mut self.home_view.ways {
             let on = row.way != Way::Folders || !Store::library_folders_overridden();
             if on && matches!(row.press.on_gesture(g, row.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
-                tapped = Some((row.way, row.rect));
+                tapped = Some(row.way);
             }
         }
         Some(match tapped? {
-            (Way::Transfer, _) => self.open_transfer(cx),
-            (Way::Folders, _) => self.open_library_folders(),
-            (Way::Catalogs, rect) => self.open_catalogs(rect, cx),
+            Way::Transfer => self.open_transfer(cx),
+            Way::Folders => self.open_library_folders(),
+            Way::Catalogs => self.open_catalogs(cx),
         })
     }
 
@@ -246,9 +214,8 @@ impl Books {
                 return Action::None;
             }
             BrowseChoice::Catalogs => {
-                let from = panel.tile(choice).map_or(panel.rect(), Tile::rect);
                 self.overlay = None;
-                return self.open_catalogs(from, cx);
+                return self.open_catalogs(cx);
             }
         }
         self.open_browse_panel(side, cx.theme);
@@ -473,29 +440,6 @@ impl Books {
                 }
                 None if panel.pressed() != before => cx.redraw(),
                 None => {}
-            }
-        } else if let Some(Overlay::Catalogs(_displayed, menu)) = &mut self.overlay {
-            let before = menu.is_pressed();
-            let event = menu.on_gesture(&g, cx.theme);
-            if matches!(event, Some(MenuEvent::Paged)) {
-                // The chooser turned a page: it stays open.
-                cx.redraw();
-            } else if let Some(event) = event {
-                let Some(Overlay::Catalogs(saved, _)) = self.overlay.take() else { unreachable!() };
-                let chosen = match event {
-                    MenuEvent::Chosen(i) => saved.get(i).cloned(),
-                    _ => None,
-                };
-                let action = match chosen {
-                    Some(catalog) => self.open_catalog(cx, catalog),
-                    None => Action::None,
-                };
-                cx.redraw();
-                if !matches!(action, Action::None) {
-                    return action;
-                }
-            } else if menu.is_pressed() != before {
-                cx.redraw();
             }
         } else if let Some(Overlay::Menu(target, panel)) = &mut self.overlay {
             let before = panel.pressed();

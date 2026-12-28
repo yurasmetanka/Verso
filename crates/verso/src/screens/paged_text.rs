@@ -20,6 +20,8 @@ pub struct PagedText {
     /// Where the text is drawn: `area` for one page, else `paged`.
     body: Rect,
     pub pager: Pager,
+    /// Its owner draws the page buttons, in `pager`'s place.
+    quiet: bool,
     /// Names the text in log lines, e.g. "note".
     what: &'static str,
 }
@@ -35,8 +37,21 @@ impl PagedText {
             paged: Rect::default(),
             body: Rect::default(),
             pager: Pager::new(1),
+            quiet: false,
             what,
         }
+    }
+
+    /// A text whose page buttons its owner draws: `pager` keeps only the
+    /// place, the page and the count of them.
+    pub fn without_pager(mut self) -> Self {
+        self.quiet = true;
+        self
+    }
+
+    /// Whether there is nothing to read in it.
+    pub fn is_empty(&self) -> bool {
+        !self.blocks.iter().any(|block| matches!(block, StyledBlock::Paragraph(text) if !text.text.trim().is_empty()))
     }
 
     /// `area` holds the text and, if it needs more than one page, the pager
@@ -147,7 +162,9 @@ impl PagedText {
             let message = cx.l10n.fmt("paged-text-error", &[("error", error.as_str().into())]);
             cx.text.draw(cx.canvas, &message, t.body, self.body, HAlign::Left);
         }
-        self.pager.draw(cx);
+        if !self.quiet {
+            self.pager.draw(cx);
+        }
     }
 }
 

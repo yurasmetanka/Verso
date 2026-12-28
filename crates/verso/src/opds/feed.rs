@@ -12,7 +12,7 @@ use std::path::Path;
 pub enum Access {
     /// Open access: the book can be downloaded.
     Free,
-    /// A sample: downloadable, and labelled as a sample in the sheet.
+    /// A sample: downloadable, and labelled as a sample on the page.
     Sample,
     /// Buy, borrow, subscribe, or a link Verso cannot fulfil (an Adobe
     /// `.acsm` file): shown as "Not available in Verso".
@@ -37,7 +37,7 @@ pub struct Acquisition {
 }
 
 impl Acquisition {
-    /// Whether the book sheet offers this file for download: a format
+    /// Whether the book page offers this file for download: a format
     /// Verso reads, freely or as a sample.
     pub fn downloadable(&self) -> bool {
         self.format.is_some() && self.access != Access::Other
@@ -66,6 +66,8 @@ pub struct Entry {
     /// OPDS 2 parser) gives it directly.
     pub series: Option<String>,
     pub language: Option<String>,
+    /// What it is about ("Science fiction"), at most [`SUBJECT_LIMIT`].
+    pub subjects: Vec<String>,
     /// Absolute cover and thumbnail URLs (thumbnail preferred when
     /// fetching a cover).
     pub cover: Option<String>,
@@ -209,6 +211,8 @@ fn is_hashed_key(key: &str) -> bool {
 pub const ENTRY_LIMIT: usize = 500;
 /// The most bytes of a title, an author name or a series name.
 pub const FIELD_LIMIT: usize = 512;
+/// The most subjects of one book.
+pub const SUBJECT_LIMIT: usize = 8;
 /// The most bytes of a summary, as HTML.
 pub const SUMMARY_LIMIT: usize = 64 * 1024;
 
@@ -236,6 +240,14 @@ pub(crate) fn cap_field(text: &str, limit: usize) -> String {
         }
     }
     out
+}
+
+/// Adds a book's subject, once, while there is room for one.
+pub(crate) fn push_subject(subjects: &mut Vec<String>, name: &str) {
+    let name = cap_field(name, FIELD_LIMIT);
+    if !name.is_empty() && subjects.len() < SUBJECT_LIMIT && !subjects.contains(&name) {
+        subjects.push(name);
+    }
 }
 
 /// The book format a MIME type denotes, ignoring parameters and case.
@@ -411,6 +423,7 @@ mod tests {
             summary: None,
             series: None,
             language: None,
+            subjects: Vec::new(),
             cover: None,
             thumbnail: None,
             kind: EntryKind::Publication {
@@ -462,6 +475,7 @@ mod tests {
             summary: None,
             series: None,
             language: None,
+            subjects: Vec::new(),
             cover: None,
             thumbnail: None,
             kind: EntryKind::Navigation { href: "http://h/section".into() },

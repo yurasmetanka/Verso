@@ -719,11 +719,11 @@ impl Origin {
             let after = &stripped[end + 1..];
             let port = if let Some(p) = after.strip_prefix(':') { p.parse().ok()? } else { default_port };
             (host, port)
-        } else if let Some((host, port)) = authority.rsplit_once(':')
-            && port.bytes().all(|b| b.is_ascii_digit())
-            && !port.is_empty()
-        {
-            (host.to_ascii_lowercase(), port.parse().ok()?)
+        } else if let Some((host, port)) = authority.rsplit_once(':') {
+            // Not a port: a login with a slash in its password was cut here,
+            // and must not pass for a host.
+            let port = if port.is_empty() { default_port } else { port.parse().ok()? };
+            (host.to_ascii_lowercase(), port)
         } else {
             (authority.to_ascii_lowercase(), default_port)
         };
@@ -1035,9 +1035,44 @@ fn within(answer: Answer, limit: u64) -> Result<Answer, ClientError> {
     if answer.body.len() as u64 > limit { Err(FetchError::TooLarge(limit).into()) } else { Ok(answer) }
 }
 
+/// The host of a catalogue's address as a page shows it: "gutenberg.org",
+/// "192.168.1.20:8083". Never its path or its login, which can hold a password
+/// or an API key. None for an address without one.
+pub fn shown_host(url: &str) -> Option<String> {
+    if may_cut_a_login(url) {
+        return None;
+    }
+    let rendered = Origin::parse(url.trim())?.render();
+    let host = rendered.split_once("://").map_or(rendered.as_str(), |(_, host)| host);
+    Some(host.strip_prefix("www.").unwrap_or(host).to_owned())
+}
+
+/// A password with a slash in it ends the host early: what stands before the
+/// slash may be a login, and the host comes after an @ further on.
+fn may_cut_a_login(url: &str) -> bool {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    rest.split_once(['/', '?', '#']).is_some_and(|(before, after)| !before.contains('@') && after.contains('@'))
+}
+
+/// Whether `url` is on the reader's own network: a private address, or a name
+/// that only means something there ("nas", "calibre.local").
+pub fn is_home_address(url: &str) -> bool {
+    use std::net::IpAddr;
+    let Some(origin) = Origin::parse(url.trim()) else { return false };
+    match origin.host.parse() {
+        Ok(IpAddr::V4(ip)) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
+        Ok(IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local(),
+        Err(_) => {
+            let ends = [".local", ".lan", ".home", ".internal", ".home.arpa"];
+            !origin.host.contains('.') || ends.iter().any(|end| origin.host.ends_with(end))
+        }
+    }
+}
+
 /// The host a log line may name for `url` (never its path or query).
 pub fn log_host(url: &str) -> String {
-    Origin::parse(url).map_or_else(|| "unknown host".into(), |o| o.host_only().to_owned())
+    let origin = Origin::parse(url).filter(|_| !may_cut_a_login(url));
+    origin.map_or_else(|| "unknown host".into(), |o| o.host_only().to_owned())
 }
 
 #[cfg(test)]
