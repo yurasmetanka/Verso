@@ -279,7 +279,7 @@ pub struct Settings {
     #[serde(deserialize_with = "read_keyboard_layouts")]
     pub keyboard_layouts: Vec<KeyboardLayout>,
     /// What Highlight saves with: picking in a highlight's details or in the
-    /// style picker (a long-press on Highlight) changes it, and so does
+    /// panel for selected text changes it, and so does
     /// Settings → Reading → Highlights and marks.
     pub highlight: crate::annotations::Mark,
     /// The font that replaces Inter in the interface; `None` is Inter.

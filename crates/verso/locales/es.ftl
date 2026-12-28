@@ -17,7 +17,6 @@ action-ok = Aceptar
 action-reset-default = Restablecer valores
 action-save = Guardar
 common-cancel = Cancelar
-common-cancelling = Cancelando…
 common-close = Cerrar
 common-details = Detalles
 common-ok = Aceptar
@@ -461,9 +460,6 @@ contents-loading = Cargando índice…
 contents-empty = Este libro no tiene índice
 contents-count-in = Contar en progreso
 contents-leave-out = Excluir del progreso
-footnote-title = Nota
-footnote-title-numbered = Nota { $label }
-footnote-go-to = Ir a la nota
 footnote-empty = Esta nota no tiene texto.
 page-view-crop = Recortar márgenes
 page-view-contrast = Contraste
@@ -532,7 +528,6 @@ dict-folders-list-heading = Diccionarios:
 dict-folders-config-error = Error al leer ajustes de carpetas; solo se usa la de Verso. Añadir una los reemplazará. { $error }
 dict-folders-note = Verso busca en estas carpetas y subcarpetas. Quitar una no borra archivos. Toca una para ver detalles.
 dict-folder-removed = Eliminada { $name }
-ko-import-title = Importar de KOReader
 ko-import-action = Importar
 ko-import-read-failed = No se pudieron leer datos de KOReader.
 ko-import-failed = Error al importar desde KOReader.
@@ -666,23 +661,15 @@ update-meta-file-two-lines =
 update-file-parts = También instala: { $names }
 update-file-blocked = Copia primero { $files } junto al zip, o borra la descarga en Descargas.
 update-whats-new = Novedades
-update-title = Actualizar
 downloads-title = Descargas
 update-installing-module = Instalando { $name }
 update-removing-module = Eliminando { $name }
-update-waiting-check = Esperando a que termine la comprobación…
 update-refused-title = No se pudo reiniciar
 update-refused-body = Verso no pudo guardar tu lectura y siguió abierto. La actualización está descargada y se instalará al reintentar.
 update-preparing = Preparando…
-update-downloading-progress = Descargando… { $done } de { $total }
-update-checking-files = Comprobando archivos descargados…
-update-updating = Actualizando…
-update-restarting = Reiniciando…
 update-restarts-soon = Verso se reiniciará en un momento.
 update-to-version = Actualizar a { $version }
 update-note-unchanged = Sin cambios: Verso { $version } sigue instalado.
-update-note-kept = Tus libros, ajustes y posiciones de lectura se mantienen intactos.
-update-note-restarts = Verso se reinicia solo al acabar la descarga. Tus libros, ajustes y lecturas se mantienen intactos.
 go-back-title = ¿Volver a Verso { $version }?
 go-back-confirm = Volver
 go-back-message = Verso se reiniciará con la versión { $previous } y no volverá a ofrecer la { $current }. Tus libros, ajustes y lecturas se mantienen.
@@ -702,11 +689,7 @@ rollback-module-failed = Verso no inició tras cambiar las descargas y se deshiz
 rollback-title-previous = Vuelta a la versión anterior
 rollback-title-version = Vuelta a Verso { $version }
 rollback-summary-requested = Verso volvió a { $version }, como pediste.
-rollback-summary-failed = { $from } no arrancó, así que Verso volvió a { $to }.
 rollback-wont-offer-again = No volverá a ofrecer { $version }.
-whats-new-from = Desde Verso { $version }
-whats-new-updated-title = Actualizado a Verso { $version }
-whats-new-title = Novedades en Verso { $version }
 
 ## Settings: Top-Level, Pages & Shared
 
@@ -1312,13 +1295,7 @@ dicts-wordforms-unused-own = { $language } usa sus propias formas
 lookup-action-highlight = Resaltar
 lookup-action-note = Nota
 lookup-action-search = Buscar
-lookup-bar-dict = Dicc.
-lookup-bar-extend = Ampliar
-lookup-bar-highlight = Resaltar
-lookup-bar-note = Nota
 lookup-bar-search = Buscar
-lookup-bar-translate = Traducir
-lookup-bar-wiki = Wiki
 lookup-base-forms-of =
     { $count ->
         [one] Forma base de «{ $query }»
@@ -2062,8 +2039,6 @@ notes-import-summary =
 notes-import-unresolved-highlights = Los resaltados sin resolver se importan sin página.
 notes-import-unresolved-bookmarks = Los marcadores sin resolver se omiten.
 notes-import-one-way = Solo importa; no toca KOReader.
-extend-previous = Anterior
-extend-next = Siguiente
 extend-done = Hecho
 extend-save = Guardar
 extend-cancel = Cancelar
@@ -2094,19 +2069,12 @@ book-status-rereading = releyendo { $percent }%
 home-card-library = Biblioteca
 home-card-stats-short = Estadísticas
 home-choose-folders = Elegir carpetas
-home-crash-details = Detalles
-home-crash-notice = Verso se cerró de forma inesperada. Se guardó un informe.
-home-crash-saved-to = Se guardó un informe de problemas en:
-home-crash-title = Verso se cerró de forma inesperada
 home-folder-missing = Verso no halla tu carpeta de biblioteca. Pudo renombrarse, moverse o borrarse.
 home-open-library-prompt = Abre un libro de la Biblioteca para empezar a leer
 home-send-books = Enviar libros por Wi-Fi
 home-start-reading = Empezar a leer
 home-stats-goal-min-short = { $done }/{ $goal }
 home-title = Inicio
-home-update-action = Actualizar
-home-update-available = Verso { $version } disponible
-home-update-from-file = Verso { $version } desde archivo
 library-action-delete = Eliminar
 library-action-details = Detalles
 library-action-move = Mover
@@ -2130,10 +2098,7 @@ library-deleted-book-keep-sidecar = Eliminado «{ $name }», pero no se pudieron
 library-deleted-items = Eliminado: { $items }
 library-deleted-items-sidecars = Eliminado: { $items } (conservados datos KOReader de { $books })
 library-deleted-name = Eliminado «{ $name }»
-library-deleted-partial-header = Eliminados: { $deleted } de { $total }:
-library-deleted-sidecars-stayed = Eliminados, pero quedaron sus datos KOReader:
 library-deleting = Eliminando…
-library-deletion-incomplete-title = Eliminación incompleta
 library-empty-folder = Esta carpeta está vacía
 library-empty-genres = Sin géneros. Vienen de las etiquetas del libro: temas EPUB, calibre o Markdown.
 library-empty-group = Este grupo está vacío
@@ -2144,7 +2109,6 @@ library-folder-renamed = Carpeta renombrada
 library-loading-states = Cargando estados de lectura…
 library-marked-finished = Marcado terminado
 library-marked-group-finished = Marcados como terminados en «{ $name }»: { $books }
-library-marked-group-partial = Error al guardar estado: { $error }. Marcados: { $books }.
 library-marked-group-unfinished = Marcados como sin terminar en «{ $name }»: { $books }
 library-marked-unfinished = Marcado sin terminar
 library-marking-progress = Marcando «{ $name }»…
@@ -2158,13 +2122,6 @@ library-move-cancelled =
         [0] Movidos: { $moved } de { $total } · resto sin mover
        *[other] Movidos: { $moved } de { $total } · omitidos: { $skipped } · resto sin mover
     }
-library-move-failed-header =
-    { $skipped ->
-        [0] Movidos antes de detenerse: { $moved } de { $total }.
-       *[other] Movidos antes de detenerse: { $moved } de { $total } (omitidos: { $skipped }).
-    }
-library-move-incomplete-title = Movimiento incompleto
-library-move-partial-toast = Movidos antes de detenerse: { $moved } de { $total }
 library-moved-items =
     { $skipped ->
         [0] Movido: { $items }

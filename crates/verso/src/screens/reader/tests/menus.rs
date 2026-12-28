@@ -416,7 +416,7 @@ fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
     test_cx(&theme, |cx| r.open_search(None, cx));
     assert!(!r.allows_top_drawer(), "search is open");
     r.overlay = Overlay::None;
-    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, L10n::default(), false));
+    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, Side::Right, L10n::default(), false));
     assert!(!r.allows_top_drawer(), "extending a highlight");
     r.extension = None;
     r.selection.extending = true;

@@ -867,21 +867,21 @@ fn whats_new_shows_once_after_an_update() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     };
-    let shown = |b: &Bench| b.updates.whats_new().map(|n| (n.from.map(|v| v.to_string()), n.notes.len()));
+    let shown = |b: &Bench| b.updates.whats_new().map(|n| n.notes.len());
     // A fresh install: nothing shown, this version remembered.
     b.install("0.1.0-beta.10", false, &[]);
     assert_eq!(shown(&b), None);
     assert_eq!(std::fs::read_to_string(&seen).unwrap(), "0.1.0-beta.10\n");
     // Updated from the ninth beta: the tenth beta's notes, until OK.
     write(&seen, "0.1.0-beta.9\n");
-    assert_eq!(shown(&b), Some((Some("0.1.0-beta.9".into()), 1)));
-    assert_eq!(shown(&b), Some((Some("0.1.0-beta.9".into()), 1)));
+    assert_eq!(shown(&b), Some(1));
+    assert_eq!(shown(&b), Some(1));
     b.updates.saw_whats_new();
     assert_eq!(shown(&b), None);
     // Nothing remembered, but the launcher says where the update came from.
     std::fs::remove_file(&seen).unwrap();
     write(&b.root.path().join(launcher::PREVIOUS_PLAN), "verso-plan\t1\nversion\t0.1.0-beta.10\nfrom\t0.1.0-beta.8\n");
-    assert_eq!(shown(&b), Some((Some("0.1.0-beta.8".into()), 2)));
+    assert_eq!(shown(&b), Some(2));
     // A development install remembers quietly.
     b.install("0.1.0-beta.10", true, &[]);
     b.updates.forget();

@@ -117,7 +117,7 @@ def scene(name, version, steps=(), *, screen='settings/downloads', modules=('wor
     plan = device / 'verso/update/previous/plan.txt'
     plan.parent.mkdir(parents=True)
     plan.write_text(f'verso-plan\t1\nversion\t{APP_VERSION}\nfrom\t0.6.7\n')
-    # Its "Updated to" note was read, or it would take the scene's first tap.
+    # What's new was read, or Home would tell of it.
     (device / 'verso/update/seen-version').write_text(APP_VERSION)
     env = {'VERSO_UPDATE_URL': serve(out), 'VERSO_UPDATE_KEY': str(key), 'VERSO_LAUNCHER_PROTOCOL': '1',
            'VERSO_STORAGE_ROOT': str(device)}

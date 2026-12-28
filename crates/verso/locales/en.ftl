@@ -17,7 +17,6 @@ action-ok = OK
 action-reset-default = Reset to default
 action-save = Save
 common-cancel = Cancel
-common-cancelling = Cancelling…
 common-close = Close
 common-details = Details
 common-ok = OK
@@ -511,9 +510,8 @@ contents-entry-pages =
     }
 # How long a chapter is: "49 pages, 1 h 5 min".
 contents-entry-size = { $pages }, { $time }
-footnote-title = Note
-footnote-title-numbered = Note { $label }
-footnote-go-to = Go to note
+# Beside a footnote: goes to it in the book.
+footnote-go-to-it = Go to it
 footnote-empty = This note has no text.
 page-view-crop = Crop margins
 page-view-contrast = Contrast
@@ -590,7 +588,6 @@ dict-folders-list-heading = Dictionaries:
 dict-folders-config-error = Dictionary folder settings couldn’t be read, so only Verso’s folder is searched. Adding a folder replaces them. { $error }
 dict-folders-note = Verso searches these folders and their subfolders. Removing a folder doesn’t delete anything. Tap a folder for details.
 dict-folder-removed = Removed { $name }
-ko-import-title = Import from KOReader
 ko-import-action = Import
 ko-import-read-failed = Couldn't read KOReader data.
 ko-import-failed = Couldn't import from KOReader.
@@ -711,7 +708,6 @@ ko-import-unreadable-more =
     }
 ko-import-note-up-to-date = Nothing to import: Verso already has all of it.
 ko-import-note-one-way = Imported one way; KOReader's files aren't changed.
-am-import-title = Import from Amazon’s reader
 am-import-read-failed = Couldn't read Amazon’s reader data.
 am-import-failed = Couldn't import from Amazon’s reader.
 am-import-scanning = Reading Amazon’s reader data…
@@ -754,23 +750,15 @@ update-meta-file-two-lines =
 update-file-parts = Also installs: { $names }
 update-file-blocked = Copy { $files } beside the zip first, or remove that download in Downloads.
 update-whats-new = What’s new
-update-title = Update
 downloads-title = Downloads
 update-installing-module = Installing { $name }
 update-removing-module = Removing { $name }
-update-waiting-check = Waiting for the update check to finish…
 update-refused-title = Couldn't restart
 update-refused-body = Verso couldn't save your reading state, so it stayed open. The update is downloaded and installs when you try again.
 update-preparing = Getting ready…
-update-downloading-progress = Downloading… { $done } of { $total }
-update-checking-files = Checking the downloaded files…
-update-updating = Updating…
-update-restarting = Restarting…
 update-restarts-soon = Verso restarts in a moment.
 update-to-version = Update to { $version }
 update-note-unchanged = Nothing was changed: Verso { $version } is still installed.
-update-note-kept = Your books, settings and reading positions stay as they are.
-update-note-restarts = Verso restarts by itself once the download is complete. Your books, settings and reading positions stay as they are.
 go-back-title = Go back to Verso { $version }?
 go-back-confirm = Go back
 go-back-message = Verso restarts with version { $previous } and won’t offer { $current } again. Your books, settings and reading positions stay as they are.
@@ -791,11 +779,111 @@ rollback-module-failed = Verso didn’t start after your downloads changed, so t
 rollback-title-previous = Back to the previous version
 rollback-title-version = Back to Verso { $version }
 rollback-summary-requested = Verso went back to { $version }, as you asked.
-rollback-summary-failed = { $from } didn’t start, so Verso went back to { $to }.
 rollback-wont-offer-again = It won’t offer { $version } again.
-whats-new-from = From Verso { $version }
-whats-new-updated-title = Updated to Verso { $version }
-whats-new-title = What’s new in Verso { $version }
+
+## News on Home
+
+# A report of the crash waits to be sent.
+news-crash = Verso closed by itself
+news-crash-line = A report was saved
+# $place is a folder on the device.
+news-crash-text = A report is on the { $device }, in { $place }. To send it, copy it over Wi-Fi.
+# In place of "Verso 0.7.0" in news-back-failed and rollback-why-*, where the version isn’t known.
+news-back-new-version = The new version
+news-back-asked = As you asked
+news-back-download = Verso didn’t start with the change
+# $from is "Verso 0.7.0" or news-back-new-version.
+news-back-failed = { $from } didn’t start
+news-back-not-again = It won’t be offered again.
+news-updated = Verso is now { $version }
+news-updated-line = See what’s new
+news-untested-line = What to do if something looks wrong
+news-update = Verso { $version } is ready
+news-update-line = What’s new, and the update
+news-update-from-file = From a file
+# Why Verso went back. $version is "Verso 0.7.0" or news-back-new-version.
+rollback-why-exit = { $version } stopped with error { $code } while starting.
+rollback-why-abort = { $version } stopped on an internal error while starting.
+rollback-why-signal = { $version } crashed while starting (signal { $signal }).
+rollback-why-hang = { $version } didn’t open within two minutes.
+rollback-why-interrupted = { $version } was interrupted twice while starting, for example by a restart.
+rollback-why-install = { $version } couldn’t be put in place.
+rollback-why-other = { $version } didn’t start. The launcher gave the reason “{ $reason }”.
+
+## Work That Takes a While
+
+progress-stop = Stop
+update-getting = Getting Verso { $version }
+# $done has no unit where $total has the same one: "5 of 8.4 MB".
+update-downloading = { $done } of { $total }. Then it restarts.
+update-waits-for-check = Waiting for the check…
+update-checking = Checking the files…
+import-looking = Looking…
+import-looked = Looked at { $done } of { $total } books
+import-books-done = { $done } of { $total } books
+import-highlights-done = Highlights: { $done } of { $total } books
+import-newer-places =
+    { $count ->
+        [one] { $count } book with a newer place
+       *[other] { $count } books with a newer place
+    }
+import-finished =
+    { $count ->
+        [one] { $count } finished book
+       *[other] { $count } finished books
+    }
+import-given-up =
+    { $count ->
+        [one] { $count } book given up
+       *[other] { $count } books given up
+    }
+import-open-skipped =
+    { $count ->
+        [one] { $count } book is open and is left out
+       *[other] { $count } books are open and are left out
+    }
+import-one-way = KOReader’s own files don’t change.
+import-bring-over = Bring over
+import-not-now = Not now
+# Moving, deleting or marking several books ended before all of it was done.
+stopped-moved = Moved { $done } of { $total }
+stopped-deleted = Deleted { $done } of { $total }
+stopped-marked-finished = Marked { $done } of { $total } as finished
+stopped-marked-unfinished = Marked { $done } of { $total } as not finished
+stopped-move-one = “{ $name }” couldn’t be moved, so Verso stopped. It is still where it was.
+stopped-move-two = “{ $name }” couldn’t be moved, so Verso stopped. It and “{ $other }” are still where they were.
+# $count is 2 or more, here and below.
+stopped-move-more = “{ $name }” couldn’t be moved, so Verso stopped. It and { $count } more are still where they were.
+# The book did move, to $folder, but its place and highlights from KOReader didn’t all.
+stopped-move-without-data = “{ $name }” is in “{ $folder }” now, but not all of its KOReader data could follow, so Verso stopped.
+# After stopped-move-without-data: how many weren’t moved.
+stopped-move-rest =
+    { $count ->
+        [one] { $count } more is still where it was.
+       *[other] { $count } more are still where they were.
+    }
+stopped-delete-one = “{ $name }” couldn’t be deleted. It is still there.
+stopped-delete-two = “{ $name }” and “{ $other }” couldn’t be deleted. They are still there.
+stopped-delete-more = “{ $name }” and { $count } more couldn’t be deleted. They are still there.
+stopped-mark-one = “{ $name }” couldn’t be marked, so Verso stopped. It stays as it was.
+stopped-mark-two = “{ $name }” couldn’t be marked, so Verso stopped. It and “{ $other }” stay as they were.
+stopped-mark-more = “{ $name }” couldn’t be marked, so Verso stopped. It and { $count } more stay as they were.
+stopped-skipped =
+    { $count ->
+        [one] { $count } was skipped.
+       *[other] { $count } were skipped.
+    }
+# After stopped-delete-*: a folder that couldn’t be deleted lost some of its books.
+stopped-inside =
+    { $count ->
+        [one] { $count } book inside was deleted.
+       *[other] { $count } books inside were deleted.
+    }
+stopped-sidecars =
+    { $count ->
+        [one] KOReader’s data of { $count } deleted book stayed.
+       *[other] KOReader’s data of { $count } deleted books stayed.
+    }
 
 ## Settings: Top-Level, Pages & Shared
 
@@ -1836,13 +1924,7 @@ lookup-action-highlight = Highlight
 lookup-action-note = Note
 lookup-action-search = Search
 lookup-action-select-more = Select more
-lookup-bar-dict = Dict
-lookup-bar-extend = Extend
-lookup-bar-highlight = Highlight
-lookup-bar-note = Note
 lookup-bar-search = Search
-lookup-bar-translate = Translate
-lookup-bar-wiki = Wiki
 lookup-base-forms-of =
     { $count ->
         [one] Base form of “{ $query }”
@@ -2875,6 +2957,10 @@ notes-remove = Remove
 notes-add-note = Add note
 notes-edit-note = Edit note
 notes-delete-note = Delete note
+# Asked when a note is closed with changes. Its answers are action-save and
+# notes-leave-it, which drops them.
+notes-keep-written = Keep what you wrote?
+notes-leave-it = Leave it
 notes-adjust = Adjust
 notes-retry-saving = Retry saving
 notes-koreader-path-placeholder = KOReader metadata path
@@ -2928,8 +3014,10 @@ notes-import-summary =
 notes-import-unresolved-highlights = Unresolved highlights are imported without a page.
 notes-import-unresolved-bookmarks = Unresolved bookmarks are left out.
 notes-import-one-way = One-way import. KOReader files stay untouched.
-extend-previous = Previous
-extend-next = Next
+extend-page-back = Page back
+extend-page-on = Page on
+# Says how to select more, in a short line over the page's buttons.
+extend-hint = Drag an end, or turn the page
 extend-done = Done
 extend-save = Save
 extend-cancel = Cancel
@@ -2964,11 +3052,6 @@ home-card-stats-short = Stats
 home-catalogs-line = Download books from your catalogues
 home-choose-folders = Choose folders
 home-choose-folders-line = If your books are already on this { $device }
-home-crash-details = Details
-home-crash-help-place = Copy it with Wi-Fi transfer → Files → Reports (or over USB) and attach it to a bug report. For full device details, use Settings → General → Help → Create problem report.
-home-crash-notice = Verso closed unexpectedly. A report was saved.
-home-crash-saved-to = A problem report was saved to:
-home-crash-title = Verso closed unexpectedly
 home-empty-formats = Verso opens EPUB, PDF, FB2, MOBI, AZW3, KFX, comics, Markdown and text files.
 home-empty-line = Your books will be here
 home-empty-title = No books yet
@@ -2984,9 +3067,6 @@ home-start-reading = Start reading
 home-stats-goal-min-short = { $done }/{ $goal }
 home-time-left = { $time } left
 home-title = Home
-home-update-action = Update
-home-update-available = Verso { $version } is available
-home-update-from-file = Verso { $version } from a file
 home-volume = Volume { $number }
 nav-goal-min = { $done } of { $goal } min
 nav-goal-pages =
@@ -3055,10 +3135,7 @@ library-deleted-book-keep-sidecar = Deleted “{ $name }”, but couldn't remove
 library-deleted-items = Deleted { $items }
 library-deleted-items-sidecars = Deleted { $items } (kept { $books } of KOReader data)
 library-deleted-name = Deleted “{ $name }”
-library-deleted-partial-header = Deleted { $deleted } of { $total }:
-library-deleted-sidecars-stayed = Deleted, but their KOReader data stayed behind:
 library-deleting = Deleting…
-library-deletion-incomplete-title = Deletion incomplete
 library-empty-folder = This folder is empty
 library-empty-folder-line = To move a book here, hold it in the library and choose Move.
 library-empty-genres = No genres. They come from the books' own tags: EPUB subjects, calibre tags, Markdown tags.
@@ -3090,7 +3167,6 @@ library-loading-states = Loading reading states…
 library-marked-gave-up = Marked as given up
 library-marked-finished = Marked finished
 library-marked-group-finished = Marked { $books } in “{ $name }” finished
-library-marked-group-partial = Couldn't save book status: { $error }. { $books } marked.
 library-marked-group-unfinished = Marked { $books } in “{ $name }” unfinished
 library-marked-several-finished = Marked { $books } finished
 library-marked-several-unfinished = Marked { $books } unfinished
@@ -3115,18 +3191,11 @@ library-move-cancelled =
        *[other] Moved { $moved } of { $total } · { $skipped } skipped · rest left in place
     }
 library-move-choose = Choose a folder
-library-move-failed-header =
-    { $skipped ->
-        [0] Moved { $moved } of { $total } before it stopped.
-       *[other] Moved { $moved } of { $total } ({ $skipped } skipped) before it stopped.
-    }
 library-move-here = Move here
-library-move-incomplete-title = Move incomplete
 # In place of a folder's number of books: what is moved is in it already.
 library-move-it-is-here = It is here
 library-move-one = Move { $name }
 library-move-one-to = Move { $name } to { $folder }
-library-move-partial-toast = Moved { $moved } of { $total } before it stopped
 library-move-several-to = Move { $count } to { $folder }
 library-move-they-are-here = They are here
 # The page to choose a folder on.

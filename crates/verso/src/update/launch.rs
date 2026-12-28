@@ -69,7 +69,7 @@ impl Updates {
                 self.saw_whats_new();
                 None
             }
-            Due::Show(notes) => Some(WhatsNew { version: self.app.clone(), from: updated_from().or(seen), notes }),
+            Due::Show(notes) => Some(WhatsNew { version: self.app.clone(), notes }),
         }
     }
 

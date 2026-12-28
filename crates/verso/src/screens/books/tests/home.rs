@@ -92,7 +92,7 @@ fn home_is_summary_only_and_defers_updates_under_touch_and_details() -> anyhow::
 }
 
 #[test]
-fn home_puts_the_large_book_the_rows_and_the_notice_where_the_design_has_them() -> anyhow::Result<()> {
+fn home_puts_the_large_book_the_rows_and_the_news_where_the_design_has_them() -> anyhow::Result<()> {
     let (store, root) = collection_fixture("home-portrait-spec")?;
     let index = store.library();
     open_books(&store, &index, 6, 2)?;
@@ -103,16 +103,15 @@ fn home_puts_the_large_book_the_rows_and_the_notice_where_the_design_has_them() 
     assert_eq!(rows, [592, 804, 1016, 1228].map(|y| Rect::new(48, y, 1140, 212)));
     assert_eq!(home_row_cover(rows[0], &t), Rect::new(48, 612, 116, 174));
     assert_eq!(books.nav.rect().y, 1484);
-    assert!(books.home_view.notice.is_none());
+    assert!(books.home_view.news.is_none());
 
-    // The notice takes the last row's place, or the one after the last row.
-    let file = crate::screens::update::sample_file(&[], &[], &[]);
-    books.notice = Some((file.found.update.as_ref().unwrap().offer.clone(), None));
+    // News takes the last row's place, or the one after the last row.
+    books.news.update = Some(("0.9.0".parse()?, false));
     books.refresh(&t);
-    assert_eq!((books.books.len(), books.home_view.notice), (3, Some(rows[3])));
+    assert_eq!((books.books.len(), books.home_view.news), (3, Some(rows[3])));
     books.home.books.truncate(2);
     books.refresh(&t);
-    assert_eq!((books.books.len(), books.home_view.notice), (1, Some(rows[1])));
+    assert_eq!((books.books.len(), books.home_view.news), (1, Some(rows[1])));
 
     // A row marks its cover at once when pressed, and holding it opens its menu.
     let point = rows[0].center();
@@ -539,32 +538,6 @@ fn changing_library_folders_forgets_the_counts_until_the_new_scan_finishes() -> 
     assert_eq!(books.home.library_books, 9);
 
     drop(books);
-    std::fs::remove_dir_all(root)?;
-    Ok(())
-}
-
-#[test]
-fn home_notice_for_an_update_from_a_file_reads_differently() -> anyhow::Result<()> {
-    let (store, root) = collection_fixture("home-notice-file")?;
-    let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-    let mut books =
-        Books::with_library(&t, screen, Rc::new(Worker::stub()), store.clone(), Some(LibraryWorker::stub()));
-    let file = crate::screens::update::sample_file(&[], &[], &[]);
-    let offer = file.found.update.as_ref().unwrap().offer.clone();
-    let mut notice_pixels = |file: Option<Arc<crate::update::FileOffer>>| {
-        books.notice = Some((offer.clone(), file));
-        books.refresh(&t);
-        let (mut canvas, mut text, mut icons) = renderers(1272, 1696);
-        books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
-        let r = books.home_view.notice.unwrap();
-        let gray = canvas.gray_data();
-        (r.y..r.bottom())
-            .flat_map(|y| (r.x..r.right()).map(move |x| gray[y as usize * 1272 + x as usize]))
-            .collect::<Vec<_>>()
-    };
-    let online = notice_pixels(None);
-    assert!(online.iter().any(|&p| p < PAPER), "the notice draws");
-    assert_ne!(notice_pixels(Some(file)), online, "from a file it says so");
     std::fs::remove_dir_all(root)?;
     Ok(())
 }

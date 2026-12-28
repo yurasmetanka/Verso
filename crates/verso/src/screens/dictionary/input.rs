@@ -105,8 +105,7 @@ impl Lookup {
         self.on_text_input(&input, cx);
     }
     fn gesture(&mut self, g: &Gesture, t: &Theme) -> Option<LookupEvent> {
-        // An open list, and the style picker, keep every touch until a choice
-        // or one outside.
+        // An open list keeps every touch until a choice or one outside.
         if let Some((_, choices)) = &mut self.choices {
             let chosen = choices.on_gesture(g)?;
             let (choosing, _) = self.choices.take()?;
@@ -114,14 +113,6 @@ impl Lookup {
                 Chosen::Close => None,
                 Chosen::More => Some(self.manage_event()),
                 Chosen::Row(row) => self.chosen(choosing, row),
-            };
-        }
-        if let Some(picker) = &mut self.style_picker {
-            let picked = picker.on_gesture(g)?;
-            self.style_picker = None;
-            return match picked {
-                Picked::Mark(mark) => Some(LookupEvent::HighlightAs(mark)),
-                Picked::Close => None,
             };
         }
         if let Gesture::Down(p) = *g {
@@ -209,13 +200,8 @@ impl Lookup {
         if deeper {
             return None;
         }
-        match highlight.on_gesture(g) {
-            Some(PressEvent::LongPress) => {
-                highlight.keep_press(&Tile::icon(Icon::Highlighter));
-                return Some(Some(LookupEvent::PickStyle));
-            }
-            Some(_) => return Some(Some(LookupEvent::Highlight)),
-            None => {}
+        if tapped(highlight.on_gesture(g)) {
+            return Some(Some(LookupEvent::Highlight));
         }
         if tapped(note.on_gesture(g)) {
             return Some(Some(LookupEvent::Note));

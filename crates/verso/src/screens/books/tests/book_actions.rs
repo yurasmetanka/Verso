@@ -809,15 +809,15 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         assert!(ids.iter().all(|id| !store.book(id).finished));
 
         // A record that can't be read stops the batch, but the earlier durable
-        // change is still absorbed and the existing partial-error toast shown.
+        // change is still absorbed and the panel says what is left.
         let blocked = store.root().join("books").join(format!("{}.json", ids[1]));
         std::fs::remove_file(&blocked).unwrap();
         std::fs::create_dir(&blocked).unwrap();
         books.mark_books(&held_place::Marked::Named("Nested".into()), &ids, true);
         wait_marking(&mut books, cx);
-        let toast = cx.toast.as_ref().map(|t| t.text.as_str()).unwrap();
-        assert!(toast.starts_with("Couldn't save book status: "), "{toast}");
-        assert!(toast.ends_with(". 1 book marked."), "{toast}");
+        let (title, text) = books.stopped().unwrap();
+        assert_eq!(title, "Marked 1 of 20 as finished");
+        assert!(text.contains("couldn’t be marked, so Verso stopped. It and 18 more stay as they were."), "{text}");
         assert!(store.book(&ids[0]).finished && books.is_finished(&ids[0]));
         assert!(ids[2..].iter().all(|id| !store.book(id).finished));
         assert!(!books.is_finished(&ids[1]), "the failed record keeps its last UI state");

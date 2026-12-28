@@ -227,6 +227,10 @@ impl Shell {
         moved
     }
 
+    pub fn hand(&self) -> Side {
+        self.setup.hand
+    }
+
     /// The side panels open on now.
     pub fn side(&self) -> Side {
         self.setup.side

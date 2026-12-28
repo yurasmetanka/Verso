@@ -102,12 +102,7 @@ impl App {
     /// side of the hand, or on the other one after a swipe from its outer
     /// third.
     pub(super) fn open_drawer(&mut self, swiped_from: Option<Point>) {
-        if self.drawer.is_some()
-            || self.asleep
-            || self.exit_prompt.is_some()
-            || self.usb_prompt.is_some()
-            || !self.notices.is_empty()
-        {
+        if self.drawer.is_some() || self.asleep || self.exit_prompt.is_some() || self.usb_prompt.is_some() {
             return;
         }
         let Some(services) = &self.services else {

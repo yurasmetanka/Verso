@@ -210,10 +210,6 @@ pub enum LookupEvent {
     Close,
     /// The tiles' actions on the book's selection.
     Highlight,
-    /// Highlight was long-pressed: open the style picker (`pick_style`).
-    PickStyle,
-    /// Save the highlight with what was picked.
-    HighlightAs(crate::annotations::Mark),
     Note,
     /// Search the book for the submitted query.
     Search(String),

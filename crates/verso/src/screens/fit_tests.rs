@@ -24,11 +24,10 @@ fn every_sheet_fits_every_screen() {
                 samples.extend(super::settings::fit_samples(&t, screen, text, loc));
                 samples.extend(super::prompts::fit_samples(&t, screen, text, loc));
                 samples.extend(super::update::fit_samples(&t, screen, text, loc));
-                samples.extend(super::untested::fit_samples(&t, screen, text, loc));
                 samples.extend(super::koreader_import::fit_samples(&t, screen, text, loc));
                 samples.extend(super::setup::fit_samples(&t, screen, text, loc));
                 samples.extend(super::stats::fit_samples(&t, screen, text, loc));
-                samples.extend(super::footnote::fit_samples(&t, screen, loc));
+                samples.extend(super::footnote::fit_samples(&t, screen, text, loc));
                 samples.extend(super::reader_menu::fit_samples(&t, screen, text, loc));
                 samples.extend(super::contents::fit_samples(&t, screen, text, loc));
                 samples.extend(super::reader::fit_samples(&t, screen, text, loc));
@@ -56,6 +55,7 @@ fn buttons_never_touch_on_any_screen() {
             for hand in [Hand::Right, Hand::Left] {
                 let mut all = super::dictionary::fills(&t, screen, Side::of_hand(hand), &mut text, loc);
                 all.extend(super::settings::fills(&t, screen, hand, &mut text, loc));
+                all.extend(super::reader::fills(&t, screen, Side::of_hand(hand), &mut text, loc));
                 let wrong = all.iter().flat_map(|fills| crowded(&t, screen, fills));
                 errors.extend(wrong.map(|e| format!("[{}] {hand:?}: {e}", loc.code())));
             }

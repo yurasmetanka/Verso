@@ -1,6 +1,7 @@
-//! Selecting text: the selection, the dictionary card, the passage bar
-//! and highlight styles.
+//! Selecting text: the selection, the lookup, the panel for a passage, the
+//! bar that selects more and adjusts a highlight, and highlight styles.
 
+use super::annotations::Extend;
 use super::*;
 
 #[test]
@@ -15,7 +16,8 @@ fn extension_bar_never_takes_a_selection_handle_or_a_drag_through_its_strip() {
     r.target = 2;
     r.layout = LayoutState::Idle { trying: false };
     r.shown = Some(test_page(1, 2));
-    // The last line ends 12 mm above the bottom, so its end handle sits inside the 13 mm bar.
+    // The last line's end handle sits inside the bar before a draw moves the
+    // page up, as when the selection changed under the finger.
     let line = Rect::new(100, r.screen.h - theme.mm(12.0) - 30, 200, 30);
     r.selection.selected = Some(Selection {
         range: TextRange { start: Position("a".into()), end: Position("b".into()) },
@@ -30,7 +32,7 @@ fn extension_bar_never_takes_a_selection_handle_or_a_drag_through_its_strip() {
         offset: None,
     });
     r.selection.extend();
-    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, L10n::default(), false));
+    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, Side::Right, L10n::default(), false));
     let handle = Point::new(line.right(), line.bottom() + theme.mm(1.2));
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Down(handle), cx);
@@ -348,10 +350,10 @@ fn a_long_press_stays_offline_and_sleeping_or_closing_drops_online_lookups() {
                 assert_eq!(lookup.tab(), Tab::Dictionary);
                 lookup.tab_point(Tab::Wikipedia)
             }
-            Overlay::SelectionActions(bar) if selected.text == long.text => {
-                bar.cell(SelectionAction::Translate).center()
+            Overlay::SelectionActions(panel) if selected.text == long.text => {
+                panel.tile(SelectionAction::Translate).center()
             }
-            _ => panic!("no lookup or passage bar"),
+            _ => panic!("no lookup or panel"),
         };
         // The online tab's request is under way when the card goes.
         test_cx(&theme, |cx| {
@@ -507,13 +509,13 @@ fn the_highlight_follows_each_dictionarys_match_and_a_drag_looks_up_the_passage_
 }
 
 #[test]
-fn the_passage_bar_floats_beside_the_passage_and_yields_its_handles() {
+fn the_passages_panel_acts_on_it_and_yields_its_handles() {
     use crate::{
         document::{Selection, TextRange},
         geom::{Point, Rect},
     };
     let theme = Theme::for_dpi(150);
-    let (mut r, commands) = test_reader("passage-bar");
+    let (mut r, commands) = test_reader("passage-panel");
     r.pages = 10;
     r.target = 2;
     r.layout = LayoutState::Idle { trying: false };
@@ -534,8 +536,8 @@ fn the_passage_bar_floats_beside_the_passage_and_yields_its_handles() {
             offset: None,
         });
         test_cx(&theme, |cx| r.open_passage_actions(cx));
-        let Overlay::SelectionActions(bar) = &r.overlay else { panic!("no passage bar") };
-        bar.rect()
+        let Overlay::SelectionActions(panel) = &r.overlay else { panic!("no panel") };
+        panel.rect()
     };
     let tap = |r: &mut Reader, p: crate::geom::Point| {
         test_cx(&theme, |cx| {
@@ -543,11 +545,14 @@ fn the_passage_bar_floats_beside_the_passage_and_yields_its_handles() {
             r.on_gesture(Gesture::Tap(p), cx);
         })
     };
-    let bar = open(&mut r);
-    assert_eq!(bar.y, lines[1].bottom() + theme.mm(4.5), "below the passage, clear of its handles");
-    // The end handle beside the bar closes it and drags the selection.
+    let tile = |r: &Reader, action| match &r.overlay {
+        Overlay::SelectionActions(panel) => panel.tile(action).center(),
+        _ => panic!("no panel"),
+    };
+    let panel = open(&mut r);
+    // The end handle beside the panel closes it and drags the selection.
     let handle = Point::new(lines[1].right(), lines[1].bottom() + theme.mm(1.2));
-    assert!(!bar.contains(handle));
+    assert!(!panel.contains(handle));
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Down(handle), cx);
     });
@@ -562,67 +567,34 @@ fn the_passage_bar_floats_beside_the_passage_and_yields_its_handles() {
         commands.try_iter().any(|c| matches!(c, Command::Select { query: SelectionQuery::Extend { .. }, .. })),
         "the drag extends the selection"
     );
-    // Dict looks the passage up.
-    open(&mut r);
-    let dict = match &r.overlay {
-        Overlay::SelectionActions(bar) => bar.cell(SelectionAction::Dictionary).center(),
-        _ => unreachable!(),
-    };
-    tap(&mut r, dict);
-    assert!(matches!(&r.overlay, Overlay::Lookup(lookup) if lookup.tab() == Tab::Dictionary));
-    // Translate opens the card on its tab.
-    open(&mut r);
-    let translate = match &r.overlay {
-        Overlay::SelectionActions(bar) => bar.cell(SelectionAction::Translate).center(),
-        _ => unreachable!(),
-    };
-    tap(&mut r, translate);
-    assert!(matches!(&r.overlay, Overlay::Lookup(lookup) if lookup.tab() == Tab::Translate));
-    // A tap elsewhere dismisses the bar and the selection.
+    // Dictionary and Translate open the lookup on their tabs.
+    for (action, tab) in [(SelectionAction::Dictionary, Tab::Dictionary), (SelectionAction::Translate, Tab::Translate)]
+    {
+        open(&mut r);
+        let p = tile(&r, action);
+        tap(&mut r, p);
+        assert!(matches!(&r.overlay, Overlay::Lookup(lookup) if lookup.tab() == tab));
+    }
+    // A tap elsewhere dismisses the panel and the selection.
     open(&mut r);
     tap(&mut r, Point::new(300, 700));
     assert!(matches!(r.overlay, Overlay::None));
     assert!(r.selection.selected.is_none());
-    // A long-press on Highlight opens the style picker: a tap elsewhere
-    // returns to the bar with the selection kept, and a style saves the
-    // highlight with the remembered colour and is remembered.
-    use crate::annotations::{Color, Style};
+    // Strike marks at once, in the colour chosen last, and is remembered.
+    use crate::annotations::{Color, Mark, Style};
     let book = crate::library::selection_tests::book(1);
     r.annotations.service =
         Some(crate::annotations::worker::Worker::new(r.store.clone(), book, r.worker.waker(), Default::default()));
     r.annotations.ready = true;
+    r.store.update_settings(|s| s.highlight.color = Color::Green).unwrap();
     open(&mut r);
-    let picker = |r: &Reader| match &r.overlay {
-        Overlay::SelectionActions(bar) => bar.picker().map(|p| p.style_rect(Style::Strikethrough).center()),
-        _ => panic!("no passage bar"),
-    };
-    let highlight = match &r.overlay {
-        Overlay::SelectionActions(bar) => bar.cell(SelectionAction::Highlight).center(),
-        _ => unreachable!(),
-    };
-    let hold = |r: &mut Reader| {
-        test_cx(&theme, |cx| {
-            for g in [Gesture::Down(highlight), Gesture::LongPress(highlight), Gesture::End(highlight)] {
-                r.on_gesture(g, cx);
-            }
-        })
-    };
-    hold(&mut r);
-    assert!(picker(&r).is_some());
-    let (away, mut redrawn) = (Point::new(300, 700), false);
-    test_cx(&theme, |cx| {
-        r.on_gesture(Gesture::Down(away), cx);
-        r.on_gesture(Gesture::Tap(away), cx);
-        redrawn = *cx.needs_redraw;
-    });
-    assert!(picker(&r).is_none() && r.selection.selected.is_some() && redrawn, "back to the bar");
-    hold(&mut r);
-    let strikethrough = picker(&r).expect("the style picker");
-    tap(&mut r, strikethrough);
-    assert!(matches!(r.overlay, Overlay::None));
+    let mark = Mark { style: Style::Strikethrough, color: Color::Green };
+    let p = tile(&r, SelectionAction::Highlight(mark));
+    tap(&mut r, p);
+    assert!(matches!(r.overlay, Overlay::None) && r.selection.selected.is_none());
     let saved = r.annotations.collection.records.last().unwrap();
-    assert_eq!((saved.style, saved.color), (Style::Strikethrough, Color::Yellow));
-    assert_eq!(r.store.settings().highlight.style, Style::Strikethrough);
+    assert_eq!((saved.style, saved.color), (mark.style, mark.color));
+    assert_eq!(r.store.settings().highlight, mark);
     r.annotations.service = None;
     let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());
 }
@@ -654,7 +626,7 @@ fn extending_hides_search_controls_offers_passage_actions_on_done_and_restores_t
         offset: None,
     });
     r.selection.extend();
-    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, L10n::default(), false));
+    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, Side::Right, L10n::default(), false));
     let mut canvas = Canvas::new(600, 800);
     let mut text = TextRenderer::new();
     let mut icons = IconRenderer::default();
@@ -667,27 +639,16 @@ fn extending_hides_search_controls_offers_passage_actions_on_done_and_restores_t
     let search_bar = r.search_bar.take();
     assert_eq!(extending, draw(&mut r), "search controls cannot cover the active extension controls");
     r.search_bar = search_bar;
-    // Done, the third button, ends extending with the passage still
-    // selected and opens the usual passage actions for it.
-    let gap = theme.mm(2.0);
-    let w = (r.screen.w - 2 * theme.margin - 3 * gap) / 4;
-    let done = crate::geom::Point::new(theme.margin + 2 * (w + gap) + w / 2, r.screen.h - theme.mm(10.0));
-    test_cx(&theme, |cx| {
-        r.on_gesture(Gesture::Down(done), cx);
-        r.on_gesture(Gesture::Tap(done), cx);
-    });
+    // Done ends extending with the passage still selected and opens the
+    // usual panel for it.
+    tap_bar(&mut r, &theme, Extend::Done);
     assert!(matches!(r.overlay, Overlay::SelectionActions(_)));
     assert!(!r.selection.extending && r.extension.is_none());
     assert_eq!(r.selection.selected.as_ref().map(|s| s.text.as_str()), Some("two words"));
     r.overlay = Overlay::None;
     r.selection.extend();
-    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, L10n::default(), false));
-    // Cancel is the fourth extension button, at the right end of the strip.
-    let p = crate::geom::Point::new(530, r.screen.h - theme.mm(10.0));
-    test_cx(&theme, |cx| {
-        r.on_gesture(Gesture::Down(p), cx);
-        r.on_gesture(Gesture::Tap(p), cx);
-    });
+    r.extension = Some(annotations::ExtendBar::new(&theme, r.screen, Side::Right, L10n::default(), false));
+    tap_bar(&mut r, &theme, Extend::Cancel);
     assert!(!r.selection.extending && r.extension.is_none());
     assert!(r.search_bar.is_some());
     assert_eq!(r.search.query, "search");
@@ -696,7 +657,7 @@ fn extending_hides_search_controls_offers_passage_actions_on_done_and_restores_t
     assert_ne!(restored, draw(&mut r), "the retained search bar is visible again");
 }
 
-fn adjust_fixture(name: &str) -> (Reader, std::sync::mpsc::Receiver<Command>) {
+pub(super) fn adjust_fixture(name: &str) -> (Reader, std::sync::mpsc::Receiver<Command>) {
     use crate::document::{TextRange, thread::Resolved};
     let (mut r, commands) = test_reader(name);
     let book = crate::library::selection_tests::book(1);
@@ -754,15 +715,13 @@ fn seed_selection(r: &mut Reader, range: crate::document::TextRange, text: &str,
     });
     r.selection.extending = true;
     r.selection.edited = true;
-    r.extension = Some(annotations::ExtendBar::new(&Theme::for_dpi(150), r.screen, L10n::default(), true));
+    r.extension = Some(annotations::ExtendBar::new(&Theme::for_dpi(150), r.screen, Side::Right, L10n::default(), true));
 }
-fn bar_button(theme: &Theme, screen: Rect, index: usize) -> crate::geom::Point {
-    let gap = theme.mm(2.0);
-    let w = (screen.w - 2 * theme.margin - 3 * gap) / 4;
-    crate::geom::Point::new(theme.margin + index as i32 * (w + gap) + w / 2, screen.h - theme.mm(10.0))
+fn bar_button(r: &Reader, button: Extend) -> crate::geom::Point {
+    r.extension.as_ref().expect("the bar").button(button).0.center()
 }
-fn tap_bar(r: &mut Reader, theme: &Theme, index: usize) {
-    let p = bar_button(theme, r.screen, index);
+fn tap_bar(r: &mut Reader, theme: &Theme, button: Extend) {
+    let p = bar_button(r, button);
     test_cx(theme, |cx| {
         r.on_gesture(Gesture::Down(p), cx);
         r.on_gesture(Gesture::Tap(p), cx);
@@ -888,7 +847,7 @@ fn saving_an_adjust_replaces_the_record_by_id_and_clears_the_hide() {
     let _ = commands.try_iter().count();
     // Dragging the end handle grows the range; Save keeps the note.
     seed_selection(&mut r, TextRange { start: Pos("a".into()), end: Pos("b2".into()) }, "two words more", 2);
-    tap_bar(&mut r, &theme, 2);
+    tap_bar(&mut r, &theme, Extend::Done);
     assert!(r.adjusting.is_none() && r.extension.is_none() && !r.selection.extending);
     assert_eq!(r.annotations.hidden, None, "the hide is cleared");
     let saved = &r.annotations.collection.records[0];
@@ -915,7 +874,7 @@ fn saving_while_a_save_is_in_flight_toasts_and_keeps_the_edit() {
     seed_selection(&mut r, TextRange { start: Pos("a".into()), end: Pos("b2".into()) }, "two words more", 2);
     // Drive the bar through a cx that records the toast.
     let mut seen = None;
-    let p = bar_button(&theme, r.screen, 2);
+    let p = bar_button(&r, Extend::Done);
     {
         let mut forced = vec![];
         let mut redraw = false;
@@ -959,7 +918,7 @@ fn cancelling_an_adjust_saves_nothing_and_shows_the_paint() {
         s.range.end = crate::document::Position("b-rewritten".into());
     }
     let _ = commands.try_iter().count();
-    tap_bar(&mut r, &theme, 2);
+    tap_bar(&mut r, &theme, Extend::Done);
     assert!(r.adjusting.is_none() && r.annotations.hidden.is_none());
     assert_eq!(r.annotations.collection.records[0].id, "h0", "nothing written");
     let sent: Vec<_> = commands.try_iter().collect();
@@ -970,7 +929,7 @@ fn cancelling_an_adjust_saves_nothing_and_shows_the_paint() {
     let page = highlighted_page(2, r.annotations.painted);
     test_cx(&theme, |cx| r.receive(Reply::Page(page), cx));
     let _ = commands.try_iter().count();
-    tap_bar(&mut r, &theme, 3);
+    tap_bar(&mut r, &theme, Extend::Cancel);
     assert!(r.adjusting.is_none() && r.extension.is_none() && !r.selection.extending);
     assert!(r.selection.selected.is_none());
     assert_eq!(r.annotations.hidden, None, "the paint shows again");
@@ -1008,7 +967,7 @@ fn saving_after_the_record_was_removed_toasts_and_saves_nothing() {
     r.annotations.collection.remove("h0");
     seed_selection(&mut r, TextRange { start: Pos("a".into()), end: Pos("b2".into()) }, "two words more", 2);
     let mut seen = None;
-    let p = bar_button(&theme, r.screen, 2);
+    let p = bar_button(&r, Extend::Done);
     {
         let mut forced = vec![];
         let mut redraw = false;
@@ -1043,7 +1002,7 @@ fn a_language_change_keeps_save_on_the_extend_bar() {
     assert!(r.extension.is_some());
     r.interface_changed(&theme);
     let bar = r.extension.as_ref().expect("the bar survives");
-    assert_eq!(bar.label(2), "Save", "still Save after a language change");
+    assert_eq!(bar.button(Extend::Done).1, "Save", "still Save after a language change");
     remove_store("adjust-lang");
 }
 #[test]

@@ -11,7 +11,7 @@ use crate::{
 
 /// Where a word is on a page without any lines to keep to.
 pub(super) fn place_at(screen: Rect, hand: Side, word: Option<Rect>) -> Place {
-    Place { screen, hand, word: word.into_iter().collect(), lines: PageLines::default() }
+    Place { screen, hand, word: word.into_iter().collect(), lines: Rc::default() }
 }
 
 /// Lays the lookup out as its next frame has it.
@@ -77,7 +77,6 @@ fn states(t: &Theme, screen: Rect, hand: Side, text: &mut TextRenderer, l10n: L1
         l.sets = ["default", "English", "German"].map(set).to_vec();
         l.choose_dictionary();
     });
-    // The highlight styles are the block's until the passages' panel is new.
     add("Lookup miss", "читала", Tab::Dictionary, &mut |l| {
         known(l, 1);
         l.matches.clear();

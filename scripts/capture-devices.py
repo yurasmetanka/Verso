@@ -36,7 +36,6 @@ def scenes(s):
     menu = [*page2, *s.tap(cx, cy)]
     # The top-right corner bookmarks the page; the menu's Bookmark tile is then black.
     bookmark = [*page2, *s.tap(s.w - s.mm(4), s.mm(4))]
-    margin = s.mm(5)
     hello_x = (max(s.mm(7), (s.w - s.mm(107)) / 2) if s.w > s.h else s.mm(7)) + s.mm(8)
     # The lookup: the word's low block, and Wikipedia's tall one.
     article = lambda part: s.lookup(part, tall=True, wide=True)
@@ -51,11 +50,11 @@ def scenes(s):
     # Another word typed in place of the one on the page.
     other = lambda words: [*lookup, *s.lookup('title'), '--edit', 'clear', '--text', words, '--edit', 'submit']
     german = {'footer': False, 'translate_language': 'de'}
-    # The passage bar's Translate, under a passage with its middle at x that ends at y.
-    bar = min(s.w - 2 * margin, s.mm(115))
-    translate_passage = lambda x, y: s.tap(max(margin, x - bar / 2) + 5.5 * bar / 7, y + s.mm(12.5))
-    short_passage = [*book, *drag(s.mm(6)), *translate_passage(hello_x + s.mm(18), s.mm(6))]
-    long_passage = [*book, *drag(s.mm(45)), *translate_passage(cx, s.mm(45))]
+    # Translate in the panel for a passage from the first line to the one at y.
+    translate_passage = lambda y: s.passage_tile('translate', s.mm(6), y, line=s.mm(6.3))
+    short_passage = [*book, *drag(s.mm(6)), *translate_passage(s.mm(6))]
+    # In landscape its last line ends before the panel, which so starts a line higher.
+    long_passage = [*book, *drag(s.mm(45)), *translate_passage(s.mm(45 - (6.3 if s.w > s.h else 0)))]
     return {
         'home': ('all', {}, []),
         'library': ('all', {}, library),

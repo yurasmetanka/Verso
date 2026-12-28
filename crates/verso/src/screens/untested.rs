@@ -1,17 +1,12 @@
-//! The one-time notice on a Kindle model Verso hasn't been tested on yet. It shows over the first screen and
-//! is remembered per model once dismissed.
+//! What Verso says once on a Kindle model it hasn't been tested on yet: news
+//! on Home (`books/news.rs`), or a line of first-time setup. It is remembered
+//! per model.
 
 use anyhow::Result;
 
-use crate::geom::Rect;
-use crate::gfx::HAlign;
 use crate::i18n::L10n;
 use crate::platform::DeviceModel;
 use crate::store::{Settings, Store};
-use crate::ui::gesture::Gesture;
-use crate::ui::theme::Theme;
-use crate::ui::widget::DrawCx;
-use crate::ui::widgets::{Button, ButtonKind, Sheet};
 
 /// True when `model` is untested and its notice hasn't been dismissed.
 pub fn due(settings: &Settings, model: &DeviceModel) -> bool {
@@ -30,63 +25,12 @@ pub fn mark_seen(store: &Store, key: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn title(l10n: L10n) -> String {
+    l10n.fmt("untested-title", &[("device", crate::platform::device_name().into())])
+}
+
 pub fn message(model: &DeviceModel, l10n: L10n) -> String {
     l10n.fmt("untested-message-place", &[("model", model.name.as_str().into())])
-}
-
-pub struct UntestedSheet {
-    store: Store,
-    key: String,
-    sheet: Sheet,
-    message: String,
-    text: Rect,
-    ok: Button,
-}
-
-impl UntestedSheet {
-    pub fn new(t: &Theme, screen: Rect, store: Store, model: &DeviceModel, l10n: L10n) -> Self {
-        let dev = crate::platform::device_name();
-        let title = l10n.fmt("untested-title", &[("device", dev.into())]);
-        let sheet = super::update::sheet(&title, t.mm(52.0), screen, t);
-        let c = sheet.content(t);
-        let mut ok = Button::new(l10n.t("common-ok"), ButtonKind::Primary);
-        ok.place(Rect::new(c.x, c.bottom() - t.margin - t.button_h, c.w, t.button_h), t);
-        let text = Rect { h: ok.rect().y - c.y - t.mm(3.0), ..c };
-        Self { store, key: model.key.clone(), sheet, message: message(model, l10n), text, ok }
-    }
-
-    pub fn draw(&self, cx: &mut DrawCx) {
-        self.sheet.draw(cx);
-        cx.paragraph(&self.message, cx.theme.body, self.text, HAlign::Left);
-        self.ok.draw(cx);
-    }
-
-    /// True when OK was tapped (or the sheet closed): it isn't shown again
-    /// on this model.
-    pub fn on_gesture(&mut self, g: &Gesture) -> bool {
-        if self.sheet.on_gesture(g) || self.ok.on_gesture(g) {
-            if let Err(e) = mark_seen(&self.store, &self.key) {
-                log::warn!("couldn't remember the untested-model notice: {e:#}");
-            }
-            return true;
-        }
-        false
-    }
-}
-
-/// The notice with a long model name, for `screens/fit_tests.rs`.
-#[cfg(test)]
-pub(super) fn fit_samples(
-    t: &Theme,
-    screen: Rect,
-    text: &mut crate::gfx::TextRenderer,
-    l10n: L10n,
-) -> Vec<crate::ui::fit::Parts> {
-    let dir = std::env::temp_dir().join("verso-untested-fit");
-    let model = DeviceModel { name: "Kindle Paperwhite Signature Edition (2024)".into(), ..Default::default() };
-    let s = UntestedSheet::new(t, screen, Store::at(dir), &model, l10n);
-    let needed = crate::ui::fit::text_h(text, &s.message, t.body, s.text.w);
-    vec![crate::ui::fit::Parts::new("UntestedSheet", s.sheet.rect(), [s.ok.rect()]).body(s.text, needed)]
 }
 
 #[cfg(test)]

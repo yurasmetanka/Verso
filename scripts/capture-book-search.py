@@ -97,9 +97,9 @@ three_searches = [*find('boathouse'), *next_search('green ribbon'), *next_search
 turn = PW5.swipe(1100, 800, 200, 800)
 # Text's size, two steps up, from the menu over the page of a result.
 bigger = [*opened, *PW5.tap(620, 500), *PW5.menu_tile('text'), *PW5.text_panel('size+') * 2, *PW5.tap(300, 300)]
-# Search on the bar of a selected passage: the third of seven.
+# Search in the panel of a selected passage.
 select = [*['--key', 'next'] * 2, '--hold-drag', '150,365,420,365']
-passage = [*select, *PW5.tap(PW5.mm(5) + (PW5.w - 2 * PW5.mm(5)) * 2.5 / 7, 385 + PW5.mm(10.25))]
+passage = [*select, *PW5.passage_tile('search', 365, 365)]
 
 SCENES = {
     # The four pictures of the design.

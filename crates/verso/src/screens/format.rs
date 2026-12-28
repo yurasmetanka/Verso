@@ -541,8 +541,23 @@ pub fn download_error_plain(error: &DownloadError, l10n: L10n) -> String {
     }
 }
 
-/// Why the launcher went back, for the rollback sheet; None when the person
-/// asked.
+/// Why `version`, as it opens a sentence, was given up for an older one.
+pub fn rollback_why(reason: &Reason, version: &str, l10n: L10n) -> String {
+    let version = ("version", FluentValue::from(version));
+    match reason {
+        Reason::Exit(code) => l10n.fmt("rollback-why-exit", &[version, ("code", (*code).into())]),
+        // An abort: a Rust panic, or a failed check in a library.
+        Reason::Signal(6) => l10n.fmt("rollback-why-abort", &[version]),
+        Reason::Signal(signal) => l10n.fmt("rollback-why-signal", &[version, ("signal", (*signal).into())]),
+        Reason::Hang => l10n.fmt("rollback-why-hang", &[version]),
+        Reason::Interrupted => l10n.fmt("rollback-why-interrupted", &[version]),
+        Reason::Install => l10n.fmt("rollback-why-install", &[version]),
+        Reason::Other(other) => l10n.fmt("rollback-why-other", &[version, ("reason", other.as_str().into())]),
+        Reason::Requested => String::new(),
+    }
+}
+
+/// Why the launcher undid a download; None when the person asked.
 pub fn rollback_reason(reason: &Reason, l10n: L10n) -> Option<String> {
     Some(match reason {
         Reason::Requested => return None,

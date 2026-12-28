@@ -883,7 +883,7 @@ fn back_from_the_koreader_import_every_state_and_home_are_reloaded() -> anyhow::
 fn a_check_finishing_waits_for_the_finger_and_moves_nothing() -> anyhow::Result<()> {
     let root = temp_root("update-notice");
     let state = verso_update::check::State {
-        available: Some(Offer {
+        available: Some(verso_update::check::Offer {
             version: "99.0.0".parse()?,
             released: "2026-12-01".into(),
             notes: "Faster page turns.".into(),
@@ -900,8 +900,8 @@ fn a_check_finishing_waits_for_the_finger_and_moves_nothing() -> anyhow::Result<
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut books = Books::with_store(&t, screen, Rc::new(Worker::stub()), Store::at(root.clone()));
     books.refresh(&t);
-    assert!(books.notice.is_some(), "the notice is there from the first frame");
-    assert!(books.home_view.notice.is_some());
+    assert!(books.news.update.is_some(), "the news is there from the first frame");
+    assert!(books.home_view.news.is_some());
     // The library worker reports its first scan whenever it ends, which
     // redraws the status line; let it finish so only the check changes.
     wait_while(&mut books, &t, screen, |b| b.scanning || b.working);
@@ -913,13 +913,13 @@ fn a_check_finishing_waits_for_the_finger_and_moves_nothing() -> anyhow::Result<
         books.updates.skip(&"99.0.0".parse().unwrap());
         *cx.needs_redraw = false;
         books.on_background(cx);
-        assert!(books.notice.is_some(), "nothing changes under a finger");
+        assert!(books.news.update.is_some(), "nothing changes under a finger");
         assert!(!*cx.needs_redraw);
         books.on_gesture(Gesture::Cancel(finger), cx);
         books.on_background(cx);
     });
-    assert!(books.notice.is_none(), "the notice goes once the finger lifts");
-    assert!(books.home_view.notice.is_none(), "and its row with it");
+    assert!(books.news.update.is_none(), "the news goes once the finger lifts");
+    assert!(books.home_view.news.is_none(), "and its row with it");
     std::fs::remove_dir_all(root).ok();
     Ok(())
 }

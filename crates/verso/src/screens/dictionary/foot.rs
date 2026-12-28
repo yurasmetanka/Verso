@@ -1,4 +1,4 @@
-//! The foot of the lookup's field: gray buttons for what is shown and where
+//! The foot of the lookup's field, and of a footnote's: gray buttons for what is shown and where
 //! it is from, and the arrows that turn its pages, with the page between
 //! them. What doesn't fit beside the rest gets a row of its own: the buttons
 //! never come closer than the theme's gap.
@@ -284,6 +284,11 @@ impl Foot {
             }
         }
         event
+    }
+
+    /// Which arrow is held down.
+    pub fn turning(&self) -> [bool; 2] {
+        [self.presses[0].is_down(), self.presses[1].is_down()]
     }
 
     pub fn draw(&self, cx: &mut DrawCx, counted: bool) {

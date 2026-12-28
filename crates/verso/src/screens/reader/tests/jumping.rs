@@ -161,7 +161,7 @@ fn a_footnote_marker_opens_its_note_and_other_links_jump() {
     let mut hints = vec![];
     r.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &theme, &mut hints));
 
-    // Go to note jumps there and offers the way back.
+    // Go to it jumps there and offers the way back.
     let Overlay::Footnote(sheet) = &r.overlay else { unreachable!() };
     let go = sheet.go_rect().center();
     tap(&mut r, go);

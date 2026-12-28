@@ -112,7 +112,9 @@ pub struct MarkFinishedResult {
     pub name: String,
     pub finished: bool,
     pub changed: Vec<(String, BookState)>,
-    pub error: Option<anyhow::Error>,
+    /// What stopped it, and the books it left unmarked, the one that failed
+    /// first.
+    pub error: Option<(anyhow::Error, Vec<String>)>,
 }
 
 /// Recursive folder counts and confirmed deletes to run off the UI thread.

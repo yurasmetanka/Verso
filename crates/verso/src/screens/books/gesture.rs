@@ -41,7 +41,7 @@ impl Books {
         })
     }
 
-    fn open_transfer(&mut self) -> Action {
+    pub(super) fn open_transfer(&mut self) -> Action {
         self.flush_navigation();
         Action::OpenSettings(Some(crate::screens::settings::PageId::Transfer.into()))
     }
@@ -67,19 +67,13 @@ impl Books {
         })
     }
 
-    /// Home between its bars: a book, the notice, or a way to get books.
+    /// Home between its bars: a book, the news, or a way to get books.
     fn home_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
         let view = &mut self.home_view;
-        if let Some(rect) = view.notice
-            && matches!(view.notice_press.on_gesture(g, rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        if let Some(rect) = view.news
+            && matches!(view.news_press.on_gesture(g, rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
         {
-            if let Some(crash) = self.crash_notice.clone() {
-                self.overlay = Some(Overlay::Crash(CrashSheet::new(cx.theme, self.screen, crash, cx.l10n)));
-            } else if let Some((offer, file)) = &self.notice {
-                let sheet = OfferSheet::new(cx.theme, self.screen, offer.clone(), file.clone(), cx.l10n);
-                self.overlay = Some(Overlay::Offer(sheet));
-            }
-            return Action::None;
+            return self.open_news(cx);
         }
         if let Some(action) = self.way_gesture(g, cx) {
             return action;
@@ -331,36 +325,18 @@ impl Books {
             }
             return Action::None;
         }
-        if let Some(Overlay::Crash(sheet)) = &mut self.overlay {
-            let before = (sheet.sheet.is_pressed(), sheet.ok.is_pressed());
-            let closed = sheet.on_gesture(&g);
-            if closed {
-                if let Some(Overlay::Crash(done)) = self.overlay.take()
-                    && let Err(e) = crate::report::dismiss_crash(&self.store.root(), &done.notice.filename)
-                {
-                    log::warn!("dismissing crash notice: {e:#}");
-                }
-                self.crash_notice = None;
-                if self.is_home() {
-                    self.refresh(cx.theme);
-                }
-                cx.redraw();
-            } else if (sheet.sheet.is_pressed(), sheet.ok.is_pressed()) != before {
+        if let Some(Overlay::News(panel)) = &mut self.overlay {
+            let before = panel.pressed();
+            let reply = panel.on_gesture(&g);
+            if reply.is_some() || panel.pressed() != before {
                 cx.redraw();
             }
-        } else if let Some(Overlay::Offer(offer)) = &mut self.overlay {
-            let before = offer.visual_state();
-            if let Some(event) = offer.on_gesture(&g) {
-                let Some(Overlay::Offer(offer)) = self.overlay.take() else { unreachable!() };
-                offer.apply(&event, &self.updates);
-                cx.redraw();
-                if event == OfferEvent::Update {
-                    let (updates, waker) = (self.updates.clone(), self.worker.waker());
-                    let job = offer.job();
-                    return Action::Push(Box::new(UpdateScreen::new(cx.theme, self.screen, updates, waker, job, cx)));
+            let (kind, answers) = (panel.request, panel.count());
+            if let Some(reply) = reply {
+                let action = self.answer_news(kind, reply, answers, cx);
+                if !matches!(action, Action::None) {
+                    return action;
                 }
-            } else if offer.visual_state() != before {
-                cx.redraw();
             }
         } else if let Some(Overlay::Name(naming)) = &mut self.overlay {
             let before = naming.visual_state();
@@ -386,6 +362,15 @@ impl Books {
                     SameName::Stop => self.finish_paste(PasteEnd::Cancelled, cx),
                 }
             }
+        } else if let Some(Overlay::Stopped(panel)) = &mut self.overlay {
+            let before = panel.pressed();
+            let reply = panel.on_gesture(&g);
+            if reply.is_some() || panel.pressed() != before {
+                cx.redraw();
+            }
+            if reply.is_some() {
+                self.overlay = None;
+            }
         } else if let Some(Overlay::ResetStats(question)) = &mut self.overlay {
             let before = question.pressed();
             let reply = question.on_gesture(&g);
@@ -400,7 +385,7 @@ impl Books {
             }
         } else if let Some(Overlay::Synopsis(synopsis)) = &mut self.overlay {
             let (before, page) = (synopsis.visual_state(), synopsis.text.pager.page);
-            if synopsis.on_gesture(&g).is_some() {
+            if synopsis.on_gesture(&g) {
                 self.overlay = None;
                 cx.redraw();
             } else if synopsis.text.pager.page != page {

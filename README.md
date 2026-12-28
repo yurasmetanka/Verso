@@ -85,8 +85,8 @@ supported-devices list is at [verso-reader.app/install#devices](https://verso-re
 | **Not supported** | Kindle Touch (2011), Paperwhite (2012) and older |
 
 **Reported working** models passed beta testers' everyday checks but aren't
-fully verified yet. On any model not marked Tested, Verso shows a one-time
-notice at launch. If you try it on another Kindle, **Settings → General → Help →
+fully verified yet. On any model not marked Tested, Home says so in a row until
+you've read it. If you try it on another Kindle, **Settings → General → Help →
 Report a problem** (or **KUAL → Verso → Create problem report**) writes a
 redacted hardware and log report to `verso/reports/` that helps mark your
 model tested.

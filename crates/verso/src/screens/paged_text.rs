@@ -1,4 +1,4 @@
-//! Styled text in pages with a pager under it, for sheets: footnotes,
+//! Styled text in pages with a pager under it, for sheets:
 //! synopses and release notes. While the text fits one page it gets the
 //! whole area and no pager; otherwise the pager takes the bottom of the area
 //! (‹ 1 of 3 ›) and swipes anywhere turn pages too. Laid out on the first
@@ -22,6 +22,8 @@ pub struct PagedText {
     pub pager: Pager,
     /// Its owner draws the page buttons, in `pager`'s place.
     quiet: bool,
+    /// That place isn't in `area`, which is all the text's.
+    elsewhere: bool,
     /// Names the text in log lines, e.g. "note".
     what: &'static str,
 }
@@ -38,6 +40,7 @@ impl PagedText {
             body: Rect::default(),
             pager: Pager::new(1),
             quiet: false,
+            elsewhere: false,
             what,
         }
     }
@@ -46,6 +49,12 @@ impl PagedText {
     /// place, the page and the count of them.
     pub fn without_pager(mut self) -> Self {
         self.quiet = true;
+        self
+    }
+
+    /// A text whose page buttons are outside its area: that has only the text.
+    pub fn with_pager_elsewhere(mut self) -> Self {
+        (self.quiet, self.elsewhere) = (true, true);
         self
     }
 
@@ -61,7 +70,7 @@ impl PagedText {
     pub fn place(&mut self, area: Rect, t: &Theme) {
         let pager = Rect::new(area.x, area.bottom() - t.target, area.w, t.target);
         self.pager.place(pager, t);
-        self.paged = Rect { h: (pager.y - t.mm(3.0) - area.y).max(1), ..area };
+        self.paged = if self.elsewhere { area } else { Rect { h: (pager.y - t.mm(3.0) - area.y).max(1), ..area } };
         if area != self.area {
             let kept = area.w == self.area.w && self.pages.as_mut().is_some_and(|p| p.refit_one_page(area.h));
             if !kept {

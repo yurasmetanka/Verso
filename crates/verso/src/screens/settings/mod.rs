@@ -33,6 +33,7 @@ mod layout;
 mod library;
 mod library_folders;
 mod model;
+mod notes;
 mod overlay;
 mod page_panels;
 mod panel;
@@ -58,6 +59,8 @@ mod wifi;
 
 use std::borrow::Cow;
 
+use verso_update::Version;
+
 use crate::geom::Rect;
 use crate::gfx::Icon;
 use crate::i18n::L10n;
@@ -69,6 +72,7 @@ use crate::ui::theme::Theme;
 pub(super) use dictionaries::set_display_name;
 pub(super) use layout::{draw_zones, switch_row};
 use model::{Page, Row, RowId, Section};
+use notes::{NotesPage, Subject};
 
 /// Every settings page and panel: the five tabs, the pages behind their rows,
 /// the panels, then the screens of their own.
@@ -793,6 +797,12 @@ pub enum SettingsScreen {
     Page(PageId),
     /// One opened from outside Settings, where Back returns.
     Alone(Box<SettingsScreen>),
+    /// What's new in these versions of the ones this build knows.
+    WhatsNew(Vec<Version>),
+    /// What's new in the version that can be installed.
+    AllChanges,
+    /// The log of the start after which the launcher went back.
+    RollbackLog,
     /// A set's own dictionaries, and the languages it is for, by its id.
     DictionarySet(String),
     SetLanguages(String),
@@ -833,6 +843,9 @@ impl SettingsScreen {
         match self {
             Self::Page(id) => id.frame_page(t, screen, env, opened),
             Self::Alone(at) => at.frame_page(t, screen, env, opened),
+            Self::WhatsNew(versions) => Some(Self::notes_page(Subject::WhatsNew(versions.clone()), env, t)),
+            Self::AllChanges => Some(Self::notes_page(Subject::AllChanges, env, t)),
+            Self::RollbackLog => Some(Self::notes_page(Subject::RollbackLog, env, t)),
             Self::DictionarySet(set) => Some(Box::new(dictionaries::SetPage::of_set(env.clone(), set, opened))),
             Self::SetLanguages(set) => Some(Box::new(dictionaries::LanguagesPage::alone(env.clone(), set, opened))),
             Self::Dictionary { set, dictionary } => {
@@ -858,11 +871,18 @@ impl SettingsScreen {
         }
     }
 
+    fn notes_page(subject: Subject, env: &Env, t: &Theme) -> Box<dyn Page> {
+        Box::new(NotesPage::new(subject, env, t))
+    }
+
     /// Its kind, for the log: never a name.
     pub fn log_name(&self) -> String {
         match self {
             Self::Page(id) => format!("{id:?}"),
             Self::Alone(at) => at.log_name(),
+            Self::WhatsNew(_) => "WhatsNew".into(),
+            Self::AllChanges => "AllChanges".into(),
+            Self::RollbackLog => "RollbackLog".into(),
             Self::DictionarySet(_) => "DictionarySet".into(),
             Self::SetLanguages(_) => "SetLanguages".into(),
             Self::Dictionary { .. } => "Dictionary".into(),
@@ -924,7 +944,10 @@ pub fn rebuild(stack: &[SettingsScreen], t: &Theme, screen: Rect, env: &Env) -> 
         .map(|shown| match shown {
             SettingsScreen::Page(id) => id.open(t, screen, env),
             SettingsScreen::Alone(at) => open_alone(at, t, screen, env),
-            SettingsScreen::DictionarySet(_)
+            SettingsScreen::WhatsNew(_)
+            | SettingsScreen::AllChanges
+            | SettingsScreen::RollbackLog
+            | SettingsScreen::DictionarySet(_)
             | SettingsScreen::SetLanguages(_)
             | SettingsScreen::Dictionary { .. }
             | SettingsScreen::DictionaryPack(_)
