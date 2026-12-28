@@ -1707,12 +1707,12 @@ dicts-delete-set-message = Delete “{ $name }”? Its dictionary order, on/off 
 dicts-delete-set-title = Delete set
 dicts-deleting = Deleting…
 dicts-details = Details
-# A dictionary's page of details: what each row says stands under these.
+# A dictionary’s page of details: what each row says stands under these.
 dicts-details-place = Where it is
 dicts-details-file-in-folder = The file { $file }, in the folder { $folder }.
 dicts-details-not-read = Couldn’t be read
 dicts-details-from-get-more = From Get more
-# The page of a language's word forms.
+# The page of a language’s word forms.
 dicts-details-forms-from = Where they are from
 dicts-details-hunspell = The Hunspell dictionary { $dictionary } ({ $encoding }).
 dicts-details-no-base-forms = { $language } words get no base forms until it can be read. Look again, in Folders, tries again.
