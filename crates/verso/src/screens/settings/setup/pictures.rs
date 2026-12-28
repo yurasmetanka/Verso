@@ -186,6 +186,9 @@ impl Field {
         let t = cx.theme;
         let inside = self.inside(t);
         let radius = t.sizes.radius_tile as f32;
+        let edge = t.mm(EDGE_MM).max(1);
+        // Tighter than the edge's own corner, so no paper shows between them.
+        let under_edge = (t.sizes.radius_tile - 2 * edge).max(0) as f32;
         cx.canvas.fill_rounded_rect(self.rect, radius, PAPER);
         let menu = TapZones::menu(inside);
         if self.turn == Turn::Swipes {
@@ -210,7 +213,7 @@ impl Field {
                 };
                 // Round with the field outside, straight inside.
                 let at_left = area.x == inside.x;
-                cx.canvas.fill_rounded_rect(area, radius, fill);
+                cx.canvas.fill_rounded_rect(area, under_edge, fill);
                 cx.fill(if at_left { area.split_right(area.w / 2).0 } else { area.split_left(area.w / 2).0 }, fill);
                 // Beside the menu's part, while that shows.
                 let clear = match (tried == Some(Zone::Menu), at_left) {
@@ -230,10 +233,10 @@ impl Field {
         }
         if let (Some(size), Some(Zone::Bookmark)) = (self.corner(t), tried) {
             let corner = bookmark_corner(inside, size);
-            cx.canvas.fill_rounded_rect(corner, radius, INK_FILL);
+            cx.canvas.fill_rounded_rect(corner, under_edge, INK_FILL);
             cx.icon(Icon::BookmarkFilled, corner, t.sizes.icon, PAPER);
         }
-        cx.canvas.stroke_rounded_rect(self.rect, radius, t.mm(EDGE_MM).max(1) as f32, INK);
+        cx.canvas.stroke_rounded_rect(self.rect, radius, edge as f32, INK);
     }
 
     /// What a tap in `area` does, and that there was one.

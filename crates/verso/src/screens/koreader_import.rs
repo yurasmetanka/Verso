@@ -393,7 +393,8 @@ fn panel_for(flow: &Flow, l10n: L10n) -> Panel {
     Panel::Says(Question::new((), title, text, answers).sized(&WIDTHS_MM[2..], 0.0).with_soft(note))
 }
 
-/// What was found: what would come over, line by line, and the note under it. Books Verso is further in stay as they are, and aren't named.
+/// What was found: what would come over, line by line, and the note under it.
+/// Books Verso is further in stay as they are, and aren't named.
 fn found_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static, str>) {
     if !p.importable() && p.found() + p.open_skipped + p.unreadable == 0 {
         return match origin {

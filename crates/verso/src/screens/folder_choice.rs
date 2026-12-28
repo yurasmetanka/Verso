@@ -1,7 +1,8 @@
 //! The library folders as switches, for setup's Your books and Settings →
-//! Library → Folders, which show the rows as their own. A [`discovery`] walk fills the list in: the chosen
-//! folders first (listed even without books), then the storage's top-level
-//! folders with books and KOReader's home folder, each with its book count.
+//! Library → Folders, which show the rows as their own. A [`discovery`] walk
+//! fills the list in: the chosen folders first (listed even without books),
+//! then the storage's top-level folders with books and KOReader's home folder,
+//! each with its book count.
 //! A chosen folder keeps its row inside a found one, so it can still be
 //! switched off; switching off a row inside a chosen folder narrows that
 //! folder to the other rows inside it. Each switch is saved at once, and the
