@@ -152,6 +152,12 @@ impl Screen for Catalogs {
         Action::None
     }
 
+    /// Today's reading is in the bottom bar.
+    fn stats_were_reset(&mut self, cx: &mut EventCx) {
+        self.frame.reload();
+        cx.redraw();
+    }
+
     /// Back from a catalog, or from Settings with one more or less.
     fn on_return(&mut self, cx: &mut EventCx) {
         self.frame.reload();
