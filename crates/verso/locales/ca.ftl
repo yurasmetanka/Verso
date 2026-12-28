@@ -634,7 +634,6 @@ settings-page-language = Llengua
 settings-page-library-folders = Carpetes
 settings-page-home = Inici
 settings-page-covers = Cobertes
-settings-page-top-drawer = Tauler superior
 settings-page-text = Text
 settings-page-page-layout = Disposició
 settings-page-text-files = Fitxers de text
@@ -655,7 +654,7 @@ settings-kw-dark-mode = nit, inverteix, fosc
 settings-kw-sleep-picture = estalvi de pantalla, fons de pantalla, imatge, foto, selecció, fixa, única
 settings-kw-language = llengua, idioma, anglès, rus, català, interfície
 settings-kw-translate = deepl, google, traducció
-settings-kw-top-drawer = botons, configuració ràpida, tauler
+settings-kw-top-drawer = botons, configuració ràpida, tauler, tauler superior
 settings-kw-home = recents, estadístiques, estadístiques de lectura, comença a llegir
 settings-kw-covers = miniatures, distintius, estira, proporció, marges, lectura, percentatge, punts, barres de progrés
 settings-kw-keyboard-layouts = escriptura, llengua, teclat, disposició, rus, danès, disposicions de teclat
@@ -680,7 +679,6 @@ settings-what-corner-tap = el toc a la cantonada
 settings-what-reading-mark = la marca de lectura
 settings-what-dark-mode = el mode fosc
 settings-what-deepl-key = la clau de l’API de DeepL
-settings-what-drawer-tiles = els botons del tauler superior
 settings-what-exit-confirm = la confirmació de sortida
 settings-what-folder-previews = les previsualitzacions de carpetes
 settings-what-hanging = la puntuació penjant
@@ -1048,7 +1046,6 @@ sync-note-error = { $error }. S’ha intentat { $when }.
 sync-note-idle = Envia les posicions pendents i comprova el llibre obert.
 sync-now = Sincronitza ara
 sync-off-note = Reprèn la lectura on la vas deixar en un mòbil, un lector web o un altre lector electrònic, mitjançant un servidor de sincronització BookOrbit o KOReader.
-sync-send-position = Envia la meva posició
 sync-kw-sync = sincronització, posició, bookorbit, koreader, crosspoint, servidor
 sync-kw-send = sincronització, automàtica, manual, enviament
 sync-kw-actions = comprova, envia
@@ -1271,7 +1268,6 @@ online-err-tls = Comprova que la data i l’hora del { $device } siguin correcte
 online-err-too-large = La resposta és massa gran per mostrar-la.
 online-err-unreachable = Pot ser que aquesta xarxa no tingui accés a internet.
 online-err-unreadable = No s’ha pogut llegir la resposta.
-online-err-wifi-off = Activa-la des del tauler superior o des de la configuració del { $device } i torna-ho a provar.
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
@@ -1722,7 +1718,6 @@ web-shots-count =
         [one] { $count } captura
        *[other] { $count } captures
     }
-web-shots-empty = Encara no hi ha captures. Toca el botó «Captura de pantalla» del tauler superior del { $device } per fer-ne una al cap de 3 segons.
 web-shots-newest = Més recents
 web-shots-oldest = Més antigues
 web-shots-sort-label = Ordena les captures de pantalla
@@ -1918,7 +1913,6 @@ book-fact-status-removed = { $status } (tret d’Inici)
 book-fact-time-read = Temps de lectura
 book-stats-heading = Estadístiques de lectura
 book-status-finished = Acabat
-book-status-new = Nou
 book-status-rereading = relectura al { $percent } %
 home-card-library = Biblioteca
 home-card-stats-short = Estadístiques
@@ -1992,7 +1986,6 @@ library-rename = Reanomena
 library-save-choices-error = No s’han pogut desar l’ordre i la vista: { $error }
 library-save-nav-error = No s’ha pogut desar la navegació de la biblioteca: { $error }
 library-save-status-error = No s’ha pogut desar l’estat del llibre: { $error }
-library-scanning = S’està escanejant…
 library-search-placeholder = Títol, autor, sèrie o gènere
 library-search-title = Cerca
 library-selection-changed = La selecció ha canviat. Torna a triar.

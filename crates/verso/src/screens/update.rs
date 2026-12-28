@@ -763,7 +763,7 @@ mod tests {
             s.exit_refused();
             s.arm_finish();
             assert!(!s.has_pending_work());
-            assert_eq!(s.trouble.as_ref().unwrap().title(cx.l10n), "Couldn't restart");
+            assert_eq!(s.trouble.as_ref().unwrap().title(cx.l10n), "Couldn’t restart");
 
             // Try again asks for the exit once more.
             let retry = drawn(s)[0];

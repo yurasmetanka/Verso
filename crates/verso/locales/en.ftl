@@ -65,7 +65,7 @@ month-genitive-12 = December
 date-release = { $day } { $month } { $year }
 clock-date = { $day } { $month } { $year }
 clock-date-short = { $day } { $month }
-# The 12-hour clock in the reader's bars; $time is the hour and minutes (2:41).
+# The 12-hour clock in the reader’s bars; $time is the hour and minutes (2:41).
 clock-am = { $time } AM
 clock-pm = { $time } PM
 clock-since-today = today at { $time }
@@ -356,27 +356,27 @@ sync-err-unauthorized = Wrong username or password
 sync-err-forbidden = The server refused access
 sync-err-too-many-requests = The server is busy
 sync-err-status = The server answered { $code }
-sync-err-network = Couldn't reach the server: { $error }
-sync-err-unreadable = The server's answer couldn't be read
+sync-err-network = Couldn’t reach the server: { $error }
+sync-err-unreadable = The server’s answer couldn’t be read
 sync-err-not-sync-server = The address answered, but not as a sync server: check the address
-sync-err-conflict = Another device has a newer position
-sync-err-not-kept = The server didn't keep the position: check the address and username
+sync-err-conflict = Another device has a newer place
+sync-err-not-kept = The server didn’t keep your place: check the address and username
 sync-err-off = Progress sync is off
-sync-err-no-login = Server login isn't set
-sync-err-storage = Couldn't read the saved sync state
+sync-err-no-login = Server login isn’t set
+sync-err-storage = Couldn’t read the saved sync state
 sync-addr-spaces = An address can’t contain spaces
 sync-addr-scheme = Start the address with https:// or http://
 translate-key-too-long = API key is too long.
 translate-key-invalid = That doesn’t look like a DeepL API key.
-net-err-wifi-off = Couldn't turn Wi-Fi off
-net-err-wifi-on = Couldn't turn Wi-Fi on
-net-err-bluetooth-switch = Couldn't switch Bluetooth
-net-err-bluetooth-on = Couldn't turn Bluetooth on
-net-err-bluetooth-off = Couldn't turn Bluetooth off
-net-err-wifi-ssh = Couldn't switch Wi-Fi or SSH
-net-err-ssh-stop-wifi-on = Couldn't stop SSH. Wi-Fi left on.
-net-err-ssh-start = Couldn't start SSH
-net-err-ssh-stop = Couldn't stop SSH
+net-err-wifi-off = Couldn’t turn Wi-Fi off
+net-err-wifi-on = Couldn’t turn Wi-Fi on
+net-err-bluetooth-switch = Couldn’t switch Bluetooth
+net-err-bluetooth-on = Couldn’t turn Bluetooth on
+net-err-bluetooth-off = Couldn’t turn Bluetooth off
+net-err-wifi-ssh = Couldn’t switch Wi-Fi or SSH
+net-err-ssh-stop-wifi-on = Couldn’t stop SSH. Wi-Fi left on.
+net-err-ssh-start = Couldn’t start SSH
+net-err-ssh-stop = Couldn’t stop SSH
 ssh-not-installed = Not installed ({ $path } is missing)
 ssh-no-keys = No SSH keys: add one to { $path }
 
@@ -396,11 +396,11 @@ exit-dictionary-busy = Still saving dictionary settings. Try again in a moment.
 usb-connected-title = Connected to a computer
 usb-connected-message = To copy files, exit Verso first. If the { $device } is only charging, read on.
 usb-keep-reading = Keep reading
-sleep-refused-downloading = Can't sleep while an update downloads
-sleep-refused-kept-awake = Can't sleep while Keep awake is on
-sleep-refused-failed = Couldn't put the { $device } to sleep
+sleep-refused-downloading = Can’t sleep while an update downloads
+sleep-refused-kept-awake = Can’t sleep while Keep awake is on
+sleep-refused-failed = Couldn’t put the { $device } to sleep
 report-saved = Report saved: { $name }
-report-failed = Couldn't create problem report
+report-failed = Couldn’t create the report
 report-saved-title = Report saved
 report-sheet-saved =
     Saved to:
@@ -417,28 +417,28 @@ screenshot-save-failed = Couldn’t save the screenshot
 screenshot-saved = Screenshot saved: { $name }
 screenshot-no-space = Not enough space for a screenshot
 screenshot-frozen = Can’t save while Verso restarts
-toast-save-auto-rotate-failed = Couldn't save auto-rotate
-toast-save-auto-brightness-failed = Couldn't save auto brightness
-toast-auto-brightness-refused = The Kindle didn't turn on auto brightness
-toast-save-dark-mode-failed = Couldn't save dark mode
-toast-save-page-animation-failed = Couldn't save page turn animation
-toast-save-page-buttons-failed = Couldn't save the page buttons
-toast-save-tap-turns-failed = Couldn't save tap turns
-toast-save-swipe-flashes-failed = Couldn't save swiped full refreshes
-toast-save-deep-blacks-failed = Couldn't save deeper blacks
-toast-save-orientation-failed = Couldn't save orientation
-toast-creating-report = Creating problem report…
+toast-save-auto-rotate-failed = Couldn’t save auto-rotate
+toast-save-auto-brightness-failed = Couldn’t save auto brightness
+toast-auto-brightness-refused = The Kindle didn’t turn on auto brightness
+toast-save-dark-mode-failed = Couldn’t save dark mode
+toast-save-page-animation-failed = Couldn’t save page turn animation
+toast-save-page-buttons-failed = Couldn’t save the page buttons
+toast-save-tap-turns-failed = Couldn’t save tap turns
+toast-save-swipe-flashes-failed = Couldn’t save swiped full refreshes
+toast-save-deep-blacks-failed = Couldn’t save deeper blacks
+toast-save-orientation-failed = Couldn’t save orientation
+toast-creating-report = Creating report…
 toast-sync-setup-first = Set up progress sync in Settings first
 toast-syncing = Syncing…
 toast-synced = Synced
 untested-title = Not tested on this { $device } yet
-untested-message-place = Verso hasn’t been tested on { $model } yet. If something looks wrong, Settings → General → Help → Create problem report.
+untested-message-place = Verso hasn’t been tested on { $model } yet. If something looks wrong, Settings → General → Help → Report a problem.
 developer-title = Developer
 developer-keep-awake = Keep awake
 developer-keep-awake-note = No idle sleep until the { $device } restarts. The power button and a sleep cover don’t work meanwhile.
-developer-keep-awake-error = Couldn't change Keep awake
+developer-keep-awake-error = Couldn’t change Keep awake
 
-## Top Drawer & Rotation
+## Quick Settings & Rotation
 
 tile-refresh = Refresh
 tile-transfer = Wi-Fi transfer
@@ -474,10 +474,10 @@ pager-counter = { $current } of { $total }
 
 ## Contents, Footnote & Page View
 
-# A note, synopsis or release notes that couldn't be laid out; $error is technical.
-paged-text-error = Couldn't lay out this text: { $error }
-# The first button of the bar on Contents and Notes, when the page's number
-# isn't known. It is "Page 107" otherwise.
+# A note, synopsis or release notes that couldn’t be laid out; $error is technical.
+paged-text-error = Couldn’t lay out this text: { $error }
+# The first button of the bar on Contents and Notes, when the page’s number
+# isn’t known. It is "Page 107" otherwise.
 book-page-back = Back
 contents-title = Contents
 # Over the choice between contents-count-in and contents-notes-out.
@@ -570,48 +570,48 @@ dict-folders-verso-detail = Verso always searches its own folder. Copy StarDict 
 dict-folders-config-error = Dictionary folder settings couldn’t be read, so only Verso’s folder is searched. Adding a folder replaces them. { $error }
 dict-folders-note = Verso searches these folders and their subfolders. Removing a folder doesn’t delete anything. Tap a folder for details.
 dict-folder-removed = Removed { $name }
-ko-import-read-failed = Couldn't read KOReader data.
-ko-import-failed = Couldn't import from KOReader.
+ko-import-read-failed = Couldn’t read KOReader data.
+ko-import-failed = Couldn’t bring anything over from KOReader.
 ko-import-save-failed =
-    { $imported }, then couldn't save: { $error }.
+    { $imported }, then couldn’t save: { $error }.
 
-    Run the import again to finish the rest.
-ko-import-done-none = Nothing imported from KOReader
+    Bring them over again to finish the rest.
+ko-import-done-none = Nothing brought over from KOReader
 ko-import-done-progress =
     { $count ->
-        [one] Imported KOReader progress for { $count } book
-       *[other] Imported KOReader progress for { $count } books
+        [one] Brought over KOReader progress for { $count } book
+       *[other] Brought over KOReader progress for { $count } books
     }
 ko-import-done-highlights =
     { $count ->
-        [one] Imported KOReader highlights for { $count } book
-       *[other] Imported KOReader highlights for { $count } books
+        [one] Brought over KOReader highlights for { $count } book
+       *[other] Brought over KOReader highlights for { $count } books
     }
 ko-import-done-both =
     { $progress ->
-        [one] Imported KOReader progress for { $progress } book and highlights for { $highlights }
-       *[other] Imported KOReader progress for { $progress } books and highlights for { $highlights }
+        [one] Brought over KOReader progress for { $progress } book and highlights for { $highlights }
+       *[other] Brought over KOReader progress for { $progress } books and highlights for { $highlights }
     }
 ko-import-partial-progress =
     { $total ->
-        [one] Imported { $done } of { $total } book’s progress
-       *[other] Imported { $done } of { $total } books’ progress
+        [one] Brought over { $done } of { $total } book’s progress
+       *[other] Brought over { $done } of { $total } books’ progress
     }
 ko-import-partial-highlights =
     { $highlights-total ->
-        [one] Imported { $highlights-done } of { $highlights-total } book’s highlights
-       *[other] Imported { $highlights-done } of { $highlights-total } books’ highlights
+        [one] Brought over { $highlights-done } of { $highlights-total } book’s highlights
+       *[other] Brought over { $highlights-done } of { $highlights-total } books’ highlights
     }
 ko-import-partial-both =
     { $total ->
-        [one] Imported { $done } of { $total } book’s progress
-       *[other] Imported { $done } of { $total } books’ progress
+        [one] Brought over { $done } of { $total } book’s progress
+       *[other] Brought over { $done } of { $total } books’ progress
     } and { $highlights-total ->
         [one] { $highlights-done } of { $highlights-total } book’s highlights
        *[other] { $highlights-done } of { $highlights-total } books’ highlights
     }
 ko-import-empty = No KOReader progress or highlights found.
-ko-import-empty-note = KOReader keeps each book's progress and highlights in a .sdr folder beside the book.
+ko-import-empty-note = KOReader keeps each book’s progress and highlights in a .sdr folder beside the book.
 ko-import-hl-count =
     { $count ->
         [one] { $count } highlight
@@ -629,28 +629,28 @@ ko-import-bm-count =
     }
 ko-import-unreadable =
     { $count ->
-        [one] Couldn't read { $count } book: { $names }
-       *[other] Couldn't read { $count } books: { $names }
+        [one] Couldn’t read { $count } book: { $names }
+       *[other] Couldn’t read { $count } books: { $names }
     }
 ko-import-unreadable-more =
     { $count ->
-        [one] Couldn't read { $count } book: { $names } and { $more } more
-       *[other] Couldn't read { $count } books: { $names } and { $more } more
+        [one] Couldn’t read { $count } book: { $names } and { $more } more
+       *[other] Couldn’t read { $count } books: { $names } and { $more } more
     }
-ko-import-note-up-to-date = Nothing to import: Verso already has all of it.
-am-import-read-failed = Couldn't read Amazon’s reader data.
-am-import-failed = Couldn't import from Amazon’s reader.
-am-import-done-none = Nothing imported from Amazon’s reader
+ko-import-note-up-to-date = Nothing to bring over: Verso already has all of it.
+am-import-read-failed = Couldn’t read Amazon’s reader data.
+am-import-failed = Couldn’t bring anything over from Amazon’s reader.
+am-import-done-none = Nothing brought over from Amazon’s reader
 am-import-done-progress =
     { $count ->
-        [one] Imported Amazon’s reader progress for { $count } book
-       *[other] Imported Amazon’s reader progress for { $count } books
+        [one] Brought over Amazon’s reader progress for { $count } book
+       *[other] Brought over Amazon’s reader progress for { $count } books
     }
 am-import-empty = No Amazon’s reader progress found.
-am-import-empty-note = Amazon’s reader keeps your place in each KFX, AZW3 and MOBI book you open there. Protected books show their progress without an import.
+am-import-empty-note = Amazon’s reader keeps your place in each KFX, AZW3 and MOBI book you open there. Protected books show their progress anyway.
 am-import-note = Only your place in each book. Highlights and notes stay in Amazon’s reader.
 
-## Updates, Rollback & What's New
+## Updates, Rollback & What’s New
 
 update-blocked = Start Verso normally to install updates.
 update-action = Update
@@ -664,15 +664,15 @@ update-file-blocked = Copy { $files } beside the zip first, or remove that downl
 downloads-title = Downloads
 update-installing-module = Installing { $name }
 update-removing-module = Removing { $name }
-update-refused-title = Couldn't restart
-update-refused-body = Verso couldn't save your reading state, so it stayed open. The update is downloaded and installs when you try again.
+update-refused-title = Couldn’t restart
+update-refused-body = Verso couldn’t save your reading state, so it stayed open. The update is downloaded and installs when you try again.
 update-preparing = Getting ready…
 update-restarts-soon = Verso restarts in a moment.
 update-to-version = Update to { $version }
 update-note-unchanged = Nothing was changed: Verso { $version } is still installed.
 go-back-title = Go back to Verso { $version }?
 go-back-confirm = Go back
-go-back-message = Verso restarts with version { $previous } and won’t offer { $current } again. Your books, settings and reading positions stay as they are.
+go-back-message = Verso restarts with version { $previous } and won’t offer { $current } again. Your books, settings and places stay as they are.
 go-back-going = Going back…
 go-back-stay = Stay on { $version }
 rollback-reason-exit = It stopped with error { $code } while starting.
@@ -801,7 +801,7 @@ stopped-sidecars =
 settings-title = Settings
 settings-search-placeholder = Search settings
 settings-no-match = No settings match
-settings-save-failed = Couldn't save { $what }
+settings-save-failed = Couldn’t save { $what }
 settings-page-about = About this { $device }
 settings-page-reading = Reading
 settings-page-library = Library
@@ -814,7 +814,6 @@ settings-page-language = Language
 settings-page-library-folders = Folders
 settings-page-home = Home
 settings-page-covers = Covers
-settings-page-top-drawer = Top Drawer
 settings-page-text = Text
 settings-page-page-layout = Page layout
 settings-page-text-files = Text files
@@ -888,7 +887,7 @@ settings-what-corner-tap = the corner tap
 settings-what-reading-mark = the reading mark
 settings-what-dark-mode = dark mode
 settings-what-deepl-key = DeepL API key
-settings-what-drawer-tiles = Top Drawer tiles
+settings-what-quick-settings = quick settings
 settings-what-exit-confirm = exit confirmation
 settings-what-folder-previews = folder previews
 settings-what-hanging = hanging punctuation
@@ -931,7 +930,7 @@ settings-what-sync-options = sync options
 settings-what-sync-password = the sync password
 settings-what-sync-server = the sync server
 settings-what-sync-username = the sync username
-settings-what-tap-zones = tap zones
+settings-what-tap-zones = the tap areas
 settings-what-tap-turns = tap turns
 settings-what-transfer-code = the transfer code
 settings-what-text = text settings
@@ -1067,7 +1066,7 @@ interface-kw-deep-blacks = contrast, dark, gray, grey, washed out, covers, comic
 keyboard-kw-layout = keyboard, layout, language
 keyboard-languages-note = Several can be on. The globe key switches between them.
 
-## Settings: Drawer, Help, Library, Lookup & Text Files
+## Settings: Quick Settings, Help, Library, Lookup & Text Files
 
 drawer-tiles-count =
     { $count ->
@@ -1079,7 +1078,7 @@ drawer-edit-how = The others move along. Drag it down to take it out. Or tap a t
 drawer-edit-full = 12 is the most. Take one out first.
 drawer-edit-out = Not in the panel
 help-report = Report a problem
-help-report-line = Saves a report and shows where to send it
+help-report-saves = Saves a report and shows how to copy it
 help-creating-report = Creating report…
 help-open-guide = User guide
 help-guide-line = How everything works, as a book
@@ -1090,7 +1089,7 @@ help-gestures-line = What to do with a finger in a book
 help-about-line = Model, memory, storage and versions
 help-kw-setup = first-time, welcome
 help-kw-report = create problem report, bug, log, feedback, support
-# The user guide's title in the reader. The guide is in English, so this one is never translated.
+# The user guide’s title in the reader. The guide is in English, so this one is never translated.
 user-guide-title = Verso User Guide
 library-preview-stack = Stack
 library-preview-icon = Icon
@@ -1123,7 +1122,7 @@ library-kw-koreader = progress, positions, koreader, import, highlights, amazon
 library-kw-amazon-import = progress, positions, kindle, amazon, import
 library-reset-stats = Reset reading stats
 library-reset-stats-title = Reset all reading stats?
-library-reset-stats-message = The reading time, pages and sessions of every book will be deleted, with your streaks and calendar. Finished dates and your daily goal stay. This can't be undone.
+library-reset-stats-message = The reading time, pages and sessions of every book will be deleted, with your streaks and calendar. Finished dates and your daily goal stay. This can’t be undone.
 library-kw-reset-stats = statistics, reading time, streaks, clear, delete, start over, reset reading stats
 # The heading over Wi-Fi transfer, calibre and Catalogs.
 library-add-books = Add books
@@ -1145,7 +1144,7 @@ catalog-preset-other = Other
 catalog-name = Name
 catalog-name-and-password = Name and password
 catalog-login-none = None
-# Under the name of a catalog whose address isn't typed yet.
+# Under the name of a catalog whose address isn’t typed yet.
 catalog-no-address = No address yet
 catalog-address = Address
 catalog-username = Username
@@ -1159,19 +1158,19 @@ catalog-test-works = Works
 catalog-test-wifi-off = Wi-Fi is off. Turn it on and try again.
 catalog-test-login = Wrong username or password
 catalog-test-forbidden = The server refused this catalog
-catalog-test-not-a-catalog = This address isn't an OPDS catalog
+catalog-test-not-a-catalog = This address isn’t an OPDS catalog
 # { $host } is the address without the rest of it: "192.168.1.20:8083".
 catalog-no-answer = The catalog didn’t answer
 catalog-no-answer-home = { $host }. Check that the computer is on and on the same Wi-Fi.
 catalog-no-answer-web = { $host }. This network may have no internet access.
 catalog-check-login = { $host }. Check the login in Settings → Library → Catalogs.
-catalog-test-unreachable = Couldn't reach the server at this address.
+catalog-test-unreachable = Couldn’t reach the server at this address.
 catalog-not-set = Not set
 catalog-remove = Remove
 catalog-remove-title = Remove this catalog?
-catalog-remove-message = Remove “{ $name }”? Downloaded books stay in the library. This can't be undone.
-catalog-save-failed = Couldn't save the catalog
-catalog-not-encrypted = This catalog isn't encrypted: others on the network can read your password.
+catalog-remove-message = Remove “{ $name }”? Downloaded books stay in the library. This can’t be undone.
+catalog-save-failed = Couldn’t save the catalog
+catalog-not-encrypted = This catalog isn’t encrypted: others on the network can read your password.
 catalog-kw-open = opds, calibre, books online, download books
 catalog-kw-add = new catalogue, opds
 catalog-kw-save-to = downloads folder, where books go
@@ -1190,12 +1189,12 @@ settings-what-calibre-folder = where calibre sends books
 # The page that lists the catalogs: opens the page in Settings that adds one.
 catalogs-add = Add a catalog
 catalog-loading = Loading…
-# On the button that opens the search, and in its empty field. { $name } is the catalog's name.
+# On the button that opens the search, and in its empty field. { $name } is the catalog’s name.
 catalog-search-in = Search { $name }
 # The title of the page with what a search found.
 catalog-search-for = “{ $words }”
 catalog-truncated = Showing the first { $limit } entries; this list continues on the server
-catalog-search-failed = Couldn't fetch search for this catalog
+catalog-search-failed = Couldn’t fetch search for this catalog
 catalog-download = Download
 catalog-sample = Sample
 catalog-other-files = Other files
@@ -1207,7 +1206,7 @@ catalog-about-language = Language
 catalog-about-subject = Subject
 # The formats of a book: "EPUB, Kindle".
 catalog-about-files = Files
-# Under a file's format, before its size.
+# Under a file’s format, before its size.
 catalog-file-best = Best for reading
 catalog-file-amazon = For Amazon’s reader too
 catalog-file-sample = The first chapters
@@ -1224,8 +1223,8 @@ catalog-sheet-error = { $error }
 catalog-err-login = Wrong username or password
 catalog-err-wifi-off = Turn Wi-Fi on to download this book
 catalog-err-not-connected = Connecting to Wi-Fi…
-catalog-err-no-connection = Couldn't connect to Wi-Fi
-catalog-err-unreachable = Couldn't reach the catalog
+catalog-err-no-connection = Couldn’t connect to Wi-Fi
+catalog-err-unreachable = Couldn’t reach the catalog
 catalog-err-timeout = The catalog took too long to answer
 catalog-err-busy = The catalog is busy. Try again later
 catalog-err-status = The server answered { $code }
@@ -1234,12 +1233,12 @@ catalog-err-not-found = This book is no longer at the catalog
 catalog-err-too-large = This book is too large to download
 catalog-err-space = Not enough space on the { $device }
 catalog-err-live-edited = Live data changed. Try downloading again
-catalog-err-unsupported = Verso can't read this format
+catalog-err-unsupported = Verso can’t read this format
 catalog-err-unknown-catalog = This catalog is no longer saved
-catalog-err-disk = Couldn't save the book
+catalog-err-disk = Couldn’t save the book
 catalog-web-invalid = Check the name, address and login, then try again.
-catalog-web-not-found = This catalogue is no longer saved
-catalog-web-save-failed = Couldn't save the catalogue.
+catalog-web-not-found = This catalog is no longer saved
+catalog-web-save-failed = Couldn’t save the catalog.
 home-recent-books-summary = recent books
 home-current-only = Current book only
 home-recent-books = Recent books
@@ -1291,7 +1290,7 @@ text-files-min-size = Minimum size
 text-files-kw-show = txt, plain text
 text-files-kw-min = txt, kb, small, readme, minimum size
 
-## Settings: Reading, Page Layout, Text, Tap Zones, Highlights
+## Settings: Reading, Page Layout, Text, By Tap, Highlights
 
 page-layout-top-bottom = Top & bottom bars
 page-layout-top = Top bar
@@ -1299,7 +1298,7 @@ page-layout-bottom = Bottom bar
 page-layout-progress-only = Progress line only
 page-layout-none = No bars
 zones-tap-turns = Tap turns
-zones-label = Tap zones
+zones-label = Tap areas
 # Two pictures of a page: its side or its left half turns back.
 zones-side = Side
 zones-half = Half
@@ -1518,7 +1517,7 @@ wifi-note-turning-on = Turning on…
 wifi-note-turning-off = Turning off…
 wifi-note-checking = Checking Wi-Fi…
 wifi-note-on-ssh = On. Turning Wi-Fi off also stops SSH.
-wifi-note-unknown = Couldn't read Wi-Fi state. Reopen Settings to retry.
+wifi-note-unknown = Couldn’t read Wi-Fi state. Reopen Settings to retry.
 wifi-auto-note-later = Starts the next time you open Verso.
 wifi-auto-label = Automatic Wi-Fi
 wifi-automatic = Automatic
@@ -1561,9 +1560,9 @@ sync-ago-hours =
 sync-ago-earlier = earlier
 sync-note-wrong-login = Wrong username or password. Automatic sync waits until you change the login.
 sync-note-synced = Synced { $when }
-sync-note-unreachable = Couldn't reach the server. Tried { $when }.
+sync-note-unreachable = Couldn’t reach the server. Tried { $when }.
 sync-note-error = { $error }. Tried { $when }.
-sync-note-idle = Sends positions not sent yet and checks the open book.
+sync-note-idle = Sends places not sent yet and checks the open book.
 sync-now = Sync now
 sync-server-label = Server sync
 sync-off-note = Pick up where you left off on a phone, a web reader or another e-reader, through a BookOrbit or KOReader sync server.
@@ -1613,9 +1612,8 @@ sync-from-koreader-line = Places and highlights
 sync-from-amazon = From Amazon’s reader
 sync-from-amazon-line = Places
 sync-kw-amazon = sync, position, progress, kindle, amazon, progress sync
-sync-send-position = Send my position
 sync-kw-sync = sync, position, bookorbit, koreader, crosspoint, readest, server, progress sync
-sync-kw-send = sync, automatic, manual, push
+sync-kw-send = sync, position, automatic, manual, push
 sync-kw-actions = check, send
 sync-koreader-note = KOReader’s public server. Create the account in KOReader first.
 sync-bookorbit-note = Use the login from Settings, KOReader in BookOrbit.
@@ -1635,14 +1633,14 @@ sync-address-search = Sync server address
 sync-login = Username and password
 sync-name-and-password = Name and password
 sync-password-missing = The password is missing
-sync-test-unreachable = Couldn't reach the server.
+sync-test-unreachable = Couldn’t reach the server.
 sync-test-error = { $error }.
 sync-test-bookorbit-login = Wrong username or password. Use the login from Settings → KOReader in BookOrbit, not your BookOrbit sign-in.
 sync-server-kw-preset = bookorbit, koreader, crosspoint, readest, kosync
 sync-server-kw-address = server, url
 sync-server-kw-login = login, account, user name, sign in, sign out
 sync-server-kw-test = check, login
-sync-readest-note = EPUB reading positions only. Readest applies them when a book next opens.
+sync-readest-note = Your place in EPUB books only. Readest applies it when a book next opens.
 sync-readest-sign-in = Sign in with Readest
 sync-readest-sign-in-again = Sign in again
 sync-readest-account = Signed in as { $username }
@@ -1657,16 +1655,16 @@ sync-readest-signed-out = Readest signed this { $device } out
 sync-readest-note-signed-out = Readest signed this { $device } out. Automatic sync waits until you sign in again.
 sync-readest-err-expired = The sign-in code expired
 sync-readest-err-refused = Readest refused the sign-in
-sync-readest-err-network = Couldn't reach Readest: { $error }
+sync-readest-err-network = Couldn’t reach Readest: { $error }
 sync-readest-err-status = Readest answered { $code }
-sync-readest-err-unreadable = Readest's answer couldn't be read
-sync-readest-err-storage = Couldn't save the Readest login
-sync-readest-err-key-id = The saved Readest key id isn't valid
+sync-readest-err-unreadable = Readest’s answer couldn’t be read
+sync-readest-err-storage = Couldn’t save the Readest login
+sync-readest-err-key-id = The saved Readest key id isn’t valid
 sync-send-details = Send book details
 sync-server-kw-details = sync, metadata, title, author, file name
 sync-send-highlights = Send highlights
-sync-send-highlights-readest-note = Notes, colours and edits don't carry over.
-sync-send-highlights-unsupported = The server doesn't take highlights.
+sync-send-highlights-readest-note = Notes, colours and edits don’t carry over.
+sync-send-highlights-unsupported = The server doesn’t take highlights.
 sync-server-kw-highlights = sync, highlights, notes, clippings
 sync-opt-never = Never
 sync-opt-always = Always
@@ -1686,16 +1684,16 @@ sync-opt-kw-match = sync, match, document, binary, filename, calibre
 ## Dictionaries & Lookup (#19)
 
 # $error is a technical reason; $folder a path.
-dicts-warn-folder-settings = Dictionary folder settings couldn't be read, so only Verso's folder is searched. { $error }
+dicts-warn-folder-settings = Dictionary folder settings couldn’t be read, so only Verso’s folder is searched. { $error }
 dicts-warn-folder-absent = { $folder } is not available.
 dicts-warn-folder-limit = { $folder } has too many files; some dictionaries may be missing.
-dicts-warn-sets-not-added = New dictionaries couldn't be added to sets. { $error }
-dicts-warn-prefs-unreadable = Dictionary preferences couldn't be read, so every dictionary is on, in the order found. Changing a dictionary replaces the saved preferences. { $error }
+dicts-warn-sets-not-added = New dictionaries couldn’t be added to sets. { $error }
+dicts-warn-prefs-unreadable = Dictionary preferences couldn’t be read, so every dictionary is on, in the order found. Changing a dictionary replaces the saved preferences. { $error }
 dicts-err-forget-found = Only a missing dictionary can be forgotten. Tap Look again in Folders first.
-dicts-err-delete-failed = Couldn't delete the dictionary. { $error }
+dicts-err-delete-failed = Couldn’t delete the dictionary. { $error }
 dicts-err-delete-missing = This dictionary is no longer installed.
-dicts-err-delete-not-native = Only a dictionary in Verso's folder can be deleted here.
-dicts-err-delete-read-detail = The installed dictionaries couldn't be read.
+dicts-err-delete-not-native = Only a dictionary in Verso’s folder can be deleted here.
+dicts-err-delete-read-detail = The installed dictionaries couldn’t be read.
 dicts-err-delete-stopped = The dictionary service stopped. Try again.
 dicts-err-prefs-reread = Dictionary preferences could be read again, so nothing was changed. Make the change again.
 dicts-err-prefs-too-big = Dictionary preferences exceed the 1 MiB limit. Remove unused sets or forget missing dictionaries first.
@@ -1703,7 +1701,7 @@ dicts-assigned-to = Assigned to { $name }
 dicts-built-in = Built-in
 dicts-card-text-size = Text size
 dicts-delete = Delete
-dicts-delete-dictionary-message = Delete “{ $name }”? Its files are removed from Verso's dictionaries folder, and it is forgotten in every set. This can't be undone.
+dicts-delete-dictionary-message = Delete “{ $name }”? Its files are removed from Verso’s dictionaries folder, and it is forgotten in every set. This can’t be undone.
 dicts-delete-dictionary-title = Delete dictionary
 dicts-delete-set-message = Delete “{ $name }”? Its dictionary order, on/off choices and languages are removed. Books that used it switch to the set for their language, or Default.
 dicts-delete-set-title = Delete set
@@ -1746,7 +1744,7 @@ dicts-set-no-languages = No languages assigned
 dicts-title = Dictionaries
 dicts-title-get-more = Get more
 dicts-title-sets = Sets for languages
-# Under the title Dictionaries, when a folder or a file couldn't be read.
+# Under the title Dictionaries, when a folder or a file couldn’t be read.
 dicts-problems-sub = Tap to see what couldn’t be read
 # The heading over the rows for translation, the small card, sets, word forms and folders.
 dicts-looking-up = Looking up
@@ -1770,7 +1768,7 @@ dicts-lookup-same-size = Same as the book
 dicts-lookup-same-search = Lookup text as in the book
 dicts-lookup-size-search = Lookup text size
 dicts-sets-default-sub = For every other language
-# How many of a set's dictionaries are switched on.
+# How many of a set’s dictionaries are switched on.
 dicts-sets-on = { $count } on
 dicts-sets-note = A set has its own dictionaries and their order.
 dicts-new-set-search = New set of dictionaries
@@ -1828,7 +1826,7 @@ lookup-entry-count =
 lookup-forms-hint = Russian word forms find base forms like читать for читала.
 lookup-incomplete = Search incomplete: some dictionaries couldn’t be read. Open Dictionaries for details.
 lookup-found-count = { $count } found
-lookup-layout-error = Couldn't lay out this text: { $error }
+lookup-layout-error = Couldn’t lay out this text: { $error }
 lookup-looking-up = Looking up…
 lookup-entry-no-text = This entry has no supported text definition.
 lookup-entries-omitted = [Further entries omitted]
@@ -1853,7 +1851,7 @@ lookup-provider-deepl-no-into = Doesn’t translate into { $language }, so Googl
 lookup-provider-google = Google Translate
 lookup-provider-google-sub = No setup needed
 lookup-read-error = Couldn’t read this entry. Open Dictionaries for details, or choose another result.
-lookup-save-prefs-error = Couldn't save dictionary preferences
+lookup-save-prefs-error = Couldn’t save dictionary preferences
 lookup-submit = Look up
 lookup-tab-dictionary = Dictionary
 lookup-tab-translate = Translate
@@ -1913,7 +1911,7 @@ online-err-too-large = The answer is too large to show.
 online-err-unauthorized-place = Check your DeepL API key in Settings → Reading → Dictionaries → Translate, or paste it in Wi-Fi transfer.
 online-err-unreachable = This network may have no internet access.
 online-err-unreadable = The answer couldn’t be read.
-online-err-wifi-off = Turn it on from the top drawer or { $device } settings, then retry.
+online-err-wifi-off-turn-on = Turn it on in quick settings or in { $device } settings, then retry.
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
@@ -1926,7 +1924,7 @@ setup-page-count = { $current } of { $total }
 setup-back = Back
 setup-next = Next
 setup-skip-setup = Skip setup
-# Where "Skip setup" doesn't fit.
+# Where "Skip setup" doesn’t fit.
 setup-skip = Skip
 setup-start = Start
 setup-welcome-title = Welcome to Verso
@@ -1972,7 +1970,6 @@ setup-amazon-places =
         [one] { $count } book you read there
        *[other] { $count } books you read there
     }
-setup-updates = Look for updates by itself
 setup-updates-line = Only while Wi-Fi is on
 setup-ready-again = This page is also in Settings, General, Help.
 # What to do with a finger on a page, and what comes of it.
@@ -2026,7 +2023,7 @@ transfer-locked-back = Too many wrong codes. Tap Back, then open Wi-Fi transfer 
 transfer-no-code-open = Anyone on this Wi-Fi can open it.
 # A book or file on its way, in the Received list. $percent: how much of it has arrived.
 transfer-receiving-percent = Receiving, { $percent }%
-# Under a received book's name, unless it went straight into a library folder.
+# Under a received book’s name, unless it went straight into a library folder.
 transfer-received-in = In { $folder }
 transfer-locked-label = Sign-in locked
 transfer-no-code-label = No code needed
@@ -2034,7 +2031,7 @@ transfer-received-label = Received
 transfer-received-empty = Books and dictionaries you send show up here.
 transfer-activity-deleted = Deleted: { $name }
 transfer-activity-dictionary = Dictionary: { $name }
-transfer-setting-catalogs-saved = Catalogues saved from the web page
+transfer-setting-catalogs-saved = Catalogs saved from the web page
 transfer-setting-sync-saved = Sync login saved
 transfer-setting-translate = Translate: { $provider }
 calibre-disconnect = Disconnect
@@ -2081,12 +2078,12 @@ calibre-connect = Connect to calibre
 calibre-connect-first = First, in calibre: Connect/share, then Start wireless device connection.
 calibre-kw-connect = calibre, wireless, send to device
 calibre-address = Calibre address
-# calibre's address, on calibre's own page.
+# calibre’s address, on calibre’s own page.
 calibre-row-address = Address
 calibre-address-automatic = Automatic
 calibre-kw-address = ip, host, port, server
 calibre-address-invalid = Type an address like 192.168.1.20:9090.
-calibre-address-is-catalog = Catalogue addresses go in Library → Catalogs.
+calibre-address-is-catalog = Catalog addresses go in Library → Catalogs.
 calibre-password = Password
 calibre-password-none = None
 calibre-kw-password = password
@@ -2217,10 +2214,10 @@ stats-period-month = { $month } { $year }
 stats-removed-tag = Removed
 stats-reset = Reset
 stats-reset-book-title = Reset reading stats?
-stats-reset-book-message = The reading time, pages and sessions of { $title } will be deleted. Its finished dates stay. This can't be undone.
+stats-reset-book-message = The reading time, pages and sessions of { $title } will be deleted. Its finished dates stay. This can’t be undone.
 stats-reset-done = Reading stats reset
-stats-reset-error = Couldn't reset the reading stats
-stats-save-goal-error = Couldn't save the goal
+stats-reset-error = Couldn’t reset the reading stats
+stats-save-goal-error = Couldn’t save the goal
 stats-short-hours = { $hours }h
 stats-short-hours-min = { $hours }h { $minutes }m
 stats-span-all-time = All time
@@ -2234,7 +2231,7 @@ stats-title = Reading stats
 stats-under-min-short = <1m
 stats-untitled = Untitled
 stats-zero-mins = 0 min
-# The titles of a week and a year; a month's is its name.
+# The titles of a week and a year; a month’s is its name.
 stats-week-this = This week
 stats-week-last = Last week
 stats-weeks-ago =
@@ -2252,7 +2249,7 @@ stats-years-ago =
 # Beside the title: "21 – 27 Dec", and "28 Dec – 3 Jan" across two months.
 stats-week-dates = { $d1 } – { $d2 } { $month }
 stats-week-dates-months = { $d1 } { $m1 } – { $d2 } { $m2 }
-# The sentence that opens a week. $time is "2 h 54 min" and $book is a book's
+# The sentence that opens a week. $time is "2 h 54 min" and $book is a book’s
 # title, both in bold. It has two lines: a long title is shortened.
 stats-week-now = { $time } this week.
 stats-week-now-part =
@@ -2296,7 +2293,7 @@ stats-days-in-a-row =
         [one] { $count } day in a row
        *[other] { $count } days in a row
     }
-# Under a day's bar.
+# Under a day’s bar.
 stats-today = Today
 # Over a month: "22 days, 8 in a row". $days is stats-days.
 stats-month-line = { $days }, { $streak } in a row
@@ -2345,12 +2342,12 @@ stats-books-finished =
     }
 # "3 h 12", among large numbers. $minutes has two digits.
 stats-hours-and = { $hours } h { $minutes }
-# A day's panel: "Wednesday 23", "1 h 10 min, 45 pages", and for each book
+# A day’s panel: "Wednesday 23", "1 h 10 min, 45 pages", and for each book
 # "52 min, 21:18 – 22:10".
 stats-day-heading = { $weekday } { $day }
 stats-time-pages = { $time }, { $pages }
 stats-time-range = { $time }, { $from } – { $to }
-# A book's panel: "Arthur Conan Doyle, 64%", what its numbers are, and when a
+# A book’s panel: "Arthur Conan Doyle, 64%", what its numbers are, and when a
 # session started: "23 Dec, 12:36".
 stats-author-status = { $author }, { $status }
 stats-book-read = read
@@ -2366,7 +2363,7 @@ stats-book-pages =
     }
 stats-book-pace = words a min
 stats-session-start = { $date }, { $time }
-# The daily goal's panel.
+# The daily goal’s panel.
 stats-goal-title = Goal for a day
 stats-goal-note = What counts, and how much
 
@@ -2380,8 +2377,8 @@ web-book-download-title = Download { $name }
 web-book-finished-title = Finished { $date }
 web-book-gave-up = gave up
 web-book-gave-up-progress = gave up · { $percent }%
-web-book-invalid-header = { $name }: This file isn't a valid { $format }. Use the Files tab for other files.
-web-book-new = new
+web-book-invalid-header = { $name }: This file isn’t a valid { $format }. Use the Files tab for other files.
+web-book-new = not started
 web-book-not-supported = { $name }: only EPUB, PDF, FB2, MOBI, KFX, comic (CBZ, CBT), Markdown and text (TXT) books can be added here. Use the Files tab for other files.
 web-book-word = book
 web-books-drop = Drop books here, or
@@ -2393,23 +2390,23 @@ web-books-group-store-books = Store books
 web-books-readonly-back = Books are read-only until Verso restarts, because you changed its data in Files. Tap Back on the { $device }, then Restart.
 web-books-search-empty = No books match “{ $query }”.
 web-cancel = Cancel
-web-catalog-add = Add catalogue
+web-catalog-add = Add catalog
 web-catalog-address = Address
-web-catalog-confirm-delete = This removes the catalogue from Verso. Downloaded books stay in the library.
-web-catalog-delete-failed = Couldn't remove the catalogue.
+web-catalog-confirm-delete = This removes the catalog from Verso. Downloaded books stay in the library.
+web-catalog-delete-failed = Couldn’t remove the catalog.
 web-catalog-edit = Edit { $name }
-web-catalog-empty = No catalogues yet. Add one to download books from it on this { $device }, over Wi-Fi.
-web-catalog-http-hint = This catalogue isn’t encrypted: your login can be read on the network.
+web-catalog-empty = No catalogs yet. Add one to download books from it on this { $device }, over Wi-Fi.
+web-catalog-http-hint = This catalog isn’t encrypted: your login can be read on the network.
 web-catalog-name = Name
 web-catalog-password = Password
 web-catalog-password-hint = The password is never shown again: leave it empty to keep the saved one. This page isn’t encrypted, so others on the network could read the login: enter it only on a network you trust.
 web-catalog-password-placeholder = Saved (leave empty to keep it)
 web-catalog-preset = Preset
-web-catalog-readonly-back = Catalogues are read-only until Verso restarts, because you changed its data in Files. Tap Back on the { $device }, then Restart.
+web-catalog-readonly-back = Catalogs are read-only until Verso restarts, because you changed its data in Files. Tap Back on the { $device }, then Restart.
 web-catalog-remove = Remove
-web-catalog-save = Add catalogue
-web-catalog-save-edited = Saved the catalogue.
-web-catalog-save-failed = Couldn't save the catalogue.
+web-catalog-save = Add catalog
+web-catalog-save-edited = Saved the catalog.
+web-catalog-save-failed = Couldn’t save the catalog.
 web-catalog-saved = Added “{ $name }”.
 web-catalog-username = Username
 web-choose-dest-first = Choose a destination folder first.
@@ -2417,12 +2414,12 @@ web-choose-files = Choose files
 web-close = Close
 web-confirm-delete-all-title = Delete all of “{ $name }”?
 web-confirm-delete-book = This removes the book file and your reading progress from the { $device }.
-web-confirm-delete-dict = This removes the dictionary and its index cache from Verso's folder.
+web-confirm-delete-dict = This removes the dictionary and its index cache from Verso’s folder.
 web-confirm-delete-file = This removes the file from the { $device }.
 web-confirm-delete-folder-fallback = This removes the folder and everything in it.
-web-confirm-delete-koreader = KOReader and all its settings, reading progress and highlights will be gone. This can't be undone.
-web-confirm-delete-library = This is, or holds, a library folder: every book in it is deleted, with its reading progress. This can't be undone.
-web-confirm-delete-link = This removes the link from the { $device } (the target isn't deleted).
+web-confirm-delete-koreader = KOReader and all its settings, reading progress and highlights will be gone. This can’t be undone.
+web-confirm-delete-library = This is, or holds, a library folder: every book in it is deleted, with its reading progress. This can’t be undone.
+web-confirm-delete-link = This removes the link from the { $device } (the target isn’t deleted).
 web-confirm-delete-shot = This removes the screenshot from the { $device }.
 web-confirm-delete-title = Delete “{ $name }”?
 web-create = Create
@@ -2436,22 +2433,22 @@ web-deepl-remove = Remove key
 web-deepl-save = Save key
 web-deepl-saved-badge = ✓ Saved
 web-delete = Delete
-web-delete-book-failed = Couldn't delete the book.
-web-delete-dict-failed = Couldn't delete the dictionary.
+web-delete-book-failed = Couldn’t delete the book.
+web-delete-dict-failed = Couldn’t delete the dictionary.
 web-delete-everything = Delete everything
-web-delete-failed = Couldn't delete it.
+web-delete-failed = Couldn’t delete it.
 web-delete-label = Delete { $name }
-web-delete-shot-failed = Couldn't delete the screenshot.
+web-delete-shot-failed = Couldn’t delete the screenshot.
 web-deleted-item = Deleted “{ $name }”.
 web-dict-fallback-name = dictionary
 web-dict-incomplete = Dictionary files are incomplete.
 web-dict-installed = Installed { $name }.
-web-dict-start-failed = Couldn't start dictionary upload.
+web-dict-start-failed = Couldn’t start dictionary upload.
 web-dict-unpacking = unpacking…
 web-dict-unsupported-archive = { $name }: unsupported archive format. Unpack it first, or re-pack it as .zip, .tar.gz or .tar.bz2.
 web-dict-unsupported-file = { $name }: send a .zip, .tar.gz or .tar.bz2 archive, or loose StarDict files. Use the Files tab for other files.
 web-dict-upload-cancelled = Cancelled dictionary upload.
-web-dict-upload-incomplete = The dictionary upload didn't finish. Try it again.
+web-dict-upload-incomplete = The dictionary upload didn’t finish. Try it again.
 web-dict-words =
     { $count ->
         [one] { $formatted } word
@@ -2495,19 +2492,19 @@ web-files-shortcut-screenshots = Screenshots
 web-files-shortcut-sleep = Sleep pictures
 web-files-shortcut-reports = Reports
 web-files-shortcut-everything = Everything
-web-folder-create-failed = Couldn't create folder.
+web-folder-create-failed = Couldn’t create folder.
 web-folder-created = Created folder “{ $name }”.
 web-folder-empty = This folder is empty.
 web-folder-holds = This folder holds { $files } and { $folders } ({ $size }). Everything in it is deleted.
 web-folder-holds-more = This folder holds more than { $files } and { $folders } ({ $size }). Everything in it is deleted.
 web-folder-name-placeholder = Folder name
-web-folder-open-failed = Couldn't open that folder.
+web-folder-open-failed = Couldn’t open that folder.
 web-folder-readonly = This folder is read-only.
 web-footer-source = Source code (AGPLv3)
 web-gone-body = Open Wi-Fi transfer on the { $device } again, then reload this page.
 web-gone-title = Wi-Fi transfer has stopped
 web-hl-all = All highlights
-web-hl-all-error = Couldn't load highlights.
+web-hl-all-error = Couldn’t load highlights.
 web-hl-all-filter-empty = No highlights match these filters.
 web-hl-all-results =
     { $count ->
@@ -2551,12 +2548,12 @@ web-hl-notes-count =
        *[other] { $count } notes
     }
 web-hl-preview-bookmark = Bookmark
-web-hl-preview-error = Couldn't load this book's highlights.
+web-hl-preview-error = Couldn’t load this book’s highlights.
 web-hl-preview-label = Preview highlights for { $name }
 web-hl-preview-loading = Loading highlights…
 web-hl-preview-note = Note
 web-hl-preview-search-empty = No highlights match “{ $query }”.
-web-hl-preview-search-label = Search this book's highlights
+web-hl-preview-search-label = Search this book’s highlights
 web-hl-preview-search-placeholder = Search highlights…
 web-hl-preview-title = Preview highlights
 web-hl-preview-untitled = Untitled
@@ -2572,7 +2569,7 @@ web-loading = Loading…
 web-login-busy = Wait a moment, then try again.
 web-login-locked-back = Too many wrong codes. Sign-in is locked: on the { $device }, tap Back, then open Wi-Fi transfer again for a new code.
 web-login-new-code = Too many tries. The { $device } now shows a new code.
-web-login-wrong = That code didn't work. Check the code on the { $device }.
+web-login-wrong = That code didn’t work. Check the code on the { $device }.
 web-more-queued =
     { $count ->
        *[other] { $count } more queued
@@ -2580,15 +2577,15 @@ web-more-queued =
 web-move = Move
 web-move-confirm-title = Move “{ $name }”?
 web-move-dialog-title = Move “{ $name }”
-web-move-failed = Couldn't move it.
+web-move-failed = Couldn’t move it.
 web-move-here = Move here
 web-move-label = Move { $name }
-web-needs-documents-move = The { $device } keeps its books in “documents”: once it's moved, the { $device }'s Home won't find them.
-web-needs-documents-rename = The { $device } keeps its books in “documents”: once it's renamed, the { $device }'s Home won't find them.
-web-needs-koreader-move = KOReader needs this folder: once it's moved, KOReader won't start.
-web-needs-koreader-rename = KOReader needs this folder: once it's renamed, KOReader won't start.
-web-needs-library-move-place = This is, or holds, one of Verso's library folders: once it's moved, Verso won't show its books until you add the new place in Settings → Library → Folders.
-web-needs-library-rename-place = This is, or holds, one of Verso's library folders: once it's renamed, Verso won't show its books until you add the new place in Settings → Library → Folders.
+web-needs-documents-move = The { $device } keeps its books in “documents”: once it’s moved, the { $device }’s Home won’t find them.
+web-needs-documents-rename = The { $device } keeps its books in “documents”: once it’s renamed, the { $device }’s Home won’t find them.
+web-needs-koreader-move = KOReader needs this folder: once it’s moved, KOReader won’t start.
+web-needs-koreader-rename = KOReader needs this folder: once it’s renamed, KOReader won’t start.
+web-needs-library-move-place = This is, or holds, one of Verso’s library folders: once it’s moved, Verso won’t show its books until you add the new place in Settings → Library → Folders.
+web-needs-library-rename-place = This is, or holds, one of Verso’s library folders: once it’s renamed, Verso won’t show its books until you add the new place in Settings → Library → Folders.
 web-new-folder-btn = + New folder
 web-new-folder-label = New folder name
 web-new-name-label = New name
@@ -2598,7 +2595,7 @@ web-provider-google = Google Translate
 web-rename = Rename
 web-rename-confirm-title = Rename “{ $name }”?
 web-rename-dialog-title = Rename “{ $name }”
-web-rename-failed = Couldn't rename it.
+web-rename-failed = Couldn’t rename it.
 web-rename-label = Rename { $name }
 web-replace = Replace
 web-replace-body = A file with this name is already in this folder.
@@ -2621,7 +2618,7 @@ web-shots-count =
         [one] { $count } screenshot
        *[other] { $count } screenshots
     }
-web-shots-empty = No screenshots yet. On the { $device }, tap the Screenshot tile in the top drawer to capture after 3 seconds.
+web-shots-none = No screenshots yet. On the { $device }, tap the Screenshot tile in quick settings. The picture is taken 5 seconds later.
 web-shots-newest = Newest
 web-shots-oldest = Oldest
 web-shots-sort-label = Sort screenshots
@@ -2639,7 +2636,7 @@ web-status-free = { $size } free
 web-sync-address = Server address
 web-sync-address-needs-password = Enter the password again for the new server.
 web-sync-enter-password = Enter the password first.
-web-sync-http-hint = This server isn’t encrypted: your login and positions can be read on the network.
+web-sync-http-hint = This server isn’t encrypted: your login and places can be read on the network.
 web-sync-koreader-hint = KOReader’s public server is chosen on the { $device }, so the address isn’t used.
 web-sync-crosspoint-hint = CrossPoint Sync’s hosted server is chosen on the { $device }, so the address isn’t used.
 web-sync-readest-hint-place = Readest signs in on the { $device }: Settings → Sync → A server.
@@ -2651,7 +2648,7 @@ web-sync-password = Password
 web-sync-password-hint = Only a hash of the password is kept on this { $device }, and it is never shown again: leave the password empty to keep the saved one. This page isn’t encrypted, so others on the network could read the login: enter it only on a network you trust.
 web-sync-password-placeholder = Saved (leave empty to keep it)
 web-sync-readonly-back = Sync settings are read-only until Verso restarts, because you changed its data in Files. Tap Back on the { $device }, then Restart.
-web-sync-save-failed = Couldn't save the sync settings.
+web-sync-save-failed = Couldn’t save the sync settings.
 sync-web-address-too-long = The address is too long.
 sync-web-address-spaces = An address can’t contain spaces.
 sync-web-address-scheme = Start the address with https:// or http://.
@@ -2671,17 +2668,17 @@ web-translate-hint-deepl = DeepL ({ $tier }) is active for supported languages; 
 web-translate-hint-deepl-no-key = DeepL is selected, but no API key is saved yet — using Google Translate until you paste one below.
 web-translate-hint-google = Google Translate is active. Works out of the box with no API key.
 web-translate-readonly-back = Translation settings are read-only until Verso restarts, because you changed its data in Files. Tap Back on the { $device }, then Restart.
-web-translate-save-failed = Couldn't save translation settings.
+web-translate-save-failed = Couldn’t save translation settings.
 web-translate-switched-deepl = Switched to DeepL.
 web-translate-switched-google = Switched to Google Translate.
 web-translation-provider = Translation provider
 web-upload-cancelled = Cancelled { $name }.
 web-upload-failed-status = Upload failed ({ $status }).
-web-upload-incomplete = { $name }: the upload didn't finish. Try it again.
+web-upload-incomplete = { $name }: the upload didn’t finish. Try it again.
 web-uploaded-file = Uploaded { $name }.
 web-uploading = Uploading
 
-## Text Sheet, Reader Menu, Layout, Reader, Search & Notes (#29)
+## Text Sheet, Book Menu, Layout, Reader, Search & Notes (#29)
 
 text-sheet-tab-text = Text
 text-sheet-font = Font
@@ -2700,7 +2697,7 @@ font-more = More fonts…
 # Shows the next fonts in the same panel.
 font-more-shown = More fonts
 font-get-more = Get more fonts
-# The reading bar, at the bottom while the Reader Menu is open. Two short
+# The reading bar, at the bottom while the Book Menu is open. Two short
 # texts share each of its lines: keep them short.
 reading-bar-chapter-pages-left =
     { $count ->
@@ -2734,7 +2731,7 @@ text-panel-paragraphs = Paragraphs
 text-panel-gap = Gap between
 text-panel-lines = Lines
 text-panel-hyphens = Hyphens
-# Over the next three: what of the book's own formatting is left out.
+# Over the next three: what of the book’s own formatting is left out.
 text-panel-ignore = Ignore the book’s
 text-panel-ignore-margins = Margins
 # Line spacing.
@@ -2751,7 +2748,7 @@ layout-part-book = Book
 layout-part-kindle = Kindle
 layout-part-title = Title
 layout-part-title-pages-left = Title, pages left
-# The pages left after a chapter's title: "A Case of Identity, 12 left".
+# The pages left after a chapter’s title: "A Case of Identity, 12 left".
 layout-part-left = { $count } left
 layout-part-pages-left = Pages left
 layout-part-page = Page
@@ -2775,11 +2772,11 @@ layout-two-pages = Two pages in landscape
 reader-opening-book = Opening book
 reader-laying-out = Laying out…
 reader-book-fallback = Book
-reader-save-place-error = Couldn't save your place
-reader-save-text-error = Couldn't save text settings
+reader-save-place-error = Couldn’t save your place
+reader-save-text-error = Couldn’t save text settings
 reader-open-picture-error = Couldn’t open this picture
 reader-no-panels-found = No panels found on this page
-reader-select-text-error = Couldn't select text
+reader-select-text-error = Couldn’t select text
 reader-highlight-style-error = Couldn’t remember the highlight style
 reader-save-dict-set-error = Couldn’t save the dictionary set for this book
 reader-save-wiki-lang-error = Couldn’t save the Wikipedia language for this book
@@ -2802,7 +2799,7 @@ end-read-over-days =
 end-home = Home
 end-next-in-folder = Next in this folder
 end-finished = Finished
-offer-lost = Couldn't find your KOReader position. Opened at the start.
+offer-lost = Couldn’t find your place from KOReader. Opened at the start.
 offer-amazon-reader = Amazon’s reader
 offer-another-device = Another device
 offer-is-ahead = { $device } is ahead
@@ -2836,7 +2833,7 @@ search-stay = Stay here
 search-counter = { $current } of { $total }
 # The bar over the page when it is small: "Hosmer, 1 of 23".
 search-bar-small = { $query }, { $counter }
-search-failed = Couldn't search this book
+search-failed = Couldn’t search this book
 search-nothing-line = Try another word or fewer letters.
 search-searching = Searching… { $percent }%
 search-found-so-far = { $count } found, { $percent }%
@@ -2853,7 +2850,7 @@ search-first-matches =
 notes-title = Notes
 notes-note-title = Note
 notes-bookmark-label = Bookmark
-notes-not-ready = Highlights aren't ready to save yet. Try again in a moment.
+notes-not-ready = Highlights aren’t ready to save yet. Try again in a moment.
 notes-highlight-missing = This highlight is no longer here.
 notes-filter-all = All
 notes-filter-highlights = Highlights
@@ -2864,7 +2861,7 @@ notes-show-label = Show
 notes-export = Export
 notes-exporting = Exporting…
 notes-exported-to = Exported to { $path }
-notes-export-error = Couldn't export: { $error }
+notes-export-error = Couldn’t export: { $error }
 notes-open-page = Open page { $page }
 notes-remove = Remove
 notes-add-note = Add note
@@ -2882,11 +2879,11 @@ notes-locating = Locating…
 notes-unresolved = Unresolved
 notes-unresolved-count =
     { $count ->
-        [one] { $count } note isn't found in the book
-       *[other] { $count } notes aren't found in the book
+        [one] { $count } note isn’t found in the book
+       *[other] { $count } notes aren’t found in the book
     }
 notes-blank-page = A page without text
-# A screen page with the printed book's page beside it, after "Page ".
+# A screen page with the printed book’s page beside it, after "Page ".
 notes-page-and-book = { $screen } (book { $book })
 # In the panel about an entry: "Page 10, 24 December". $place is
 # reading-bar-page, notes-unresolved or notes-locating.
@@ -2899,15 +2896,15 @@ notes-empty-bookmarks = No bookmarks yet
 notes-empty-title = No notes yet
 notes-empty-hint = Hold a word and drag to highlight. Tap the top right corner of a page to bookmark it.
 notes-loading = Loading notes…
-notes-load-error = Couldn't load highlights: { $error }
+notes-load-error = Couldn’t load highlights: { $error }
 notes-saved = Saved
 notes-saved-after-retry = Saved after retry
-notes-save-error = Couldn't save highlights and notes: { $error }
-notes-bookmark-error = Couldn't bookmark the page: { $error }
+notes-save-error = Couldn’t save highlights and notes: { $error }
+notes-bookmark-error = Couldn’t bookmark the page: { $error }
 notes-limit-note = A note can hold up to { $limit } characters.
 notes-import-validating = Reading and validating…
 notes-import-error =
-    Couldn't preview this import: { $error }
+    Couldn’t preview this import: { $error }
 
     Preview again to continue.
 notes-import-path-changed = The path changed. Preview the new file to see what it contains.
@@ -2929,7 +2926,7 @@ notes-import-unresolved-bookmarks = Unresolved bookmarks are left out.
 notes-import-one-way = One-way import. KOReader files stay untouched.
 extend-page-back = Page back
 extend-page-on = Page on
-# Says how to select more, in a short line over the page's buttons.
+# Says how to select more, in a short line over the page’s buttons.
 extend-hint = Drag an end, or turn the page
 extend-done = Done
 extend-save = Save
@@ -2958,18 +2955,17 @@ book-fact-time-read = Time read
 book-fact-title = Title
 book-stats-heading = Reading stats
 book-status-finished = Finished
-book-status-new = New
 book-status-rereading = re-reading { $percent }%
 home-added = Added { $when }
 home-card-library = Library
 home-card-stats-short = Stats
-home-catalogs-line = Download books from your catalogues
+home-catalogs-line = Download books from your catalogs
 home-choose-folders = Choose folders
 home-choose-folders-line = If your books are already on this { $device }
 home-empty-formats = Verso opens EPUB, PDF, FB2, MOBI, AZW3, KFX, comics, Markdown and text files.
 home-empty-line = Your books will be here
 home-empty-title = No books yet
-home-folder-missing = Verso can't find your library folder. It may have been renamed, moved or deleted.
+home-folder-missing = Verso can’t find your library folder. It may have been renamed, moved or deleted.
 home-looking-line = They will show up here
 home-looking-note = With many books this can take a few minutes.
 home-looking-title = Looking for books
@@ -3018,7 +3014,7 @@ library-count-other-files =
        *[other] { $count } other files
     }
 library-counting = Counting…
-library-delete-book-error = Couldn't delete the book: { $error }
+library-delete-book-error = Couldn’t delete the book: { $error }
 library-delete-book-text = The book goes from this { $device }, with your place in it.
 library-delete-folder-books =
     { $count ->
@@ -3045,14 +3041,14 @@ library-delete-several-text =
     }
 library-delete-several-title = Delete these { $count }?
 library-delete-title = Delete “{ $name }”?
-library-deleted-book-keep-sidecar = Deleted “{ $name }”, but couldn't remove its KOReader data
+library-deleted-book-keep-sidecar = Deleted “{ $name }”, but couldn’t remove its KOReader data
 library-deleted-items = Deleted { $items }
 library-deleted-items-sidecars = Deleted { $items } (kept { $books } of KOReader data)
 library-deleted-name = Deleted “{ $name }”
 library-deleting = Deleting…
 library-empty-folder = This folder is empty
 library-empty-folder-line = To move a book here, hold it in the library and choose Move.
-library-empty-genres = No genres. They come from the books' own tags: EPUB subjects, calibre tags, Markdown tags.
+library-empty-genres = No genres. They come from the books’ own tags: EPUB subjects, calibre tags, Markdown tags.
 library-empty-group = This group is empty
 library-empty-series = No series. They come from EPUB, FB2 and calibre metadata.
 library-finding-books = Finding books
@@ -3081,23 +3077,23 @@ library-loading-states = Loading reading states…
 library-marked-gave-up = Marked as given up
 library-marked-finished = Marked finished
 library-marked-group-finished = Marked { $books } in “{ $name }” finished
-library-marked-group-unfinished = Marked { $books } in “{ $name }” unfinished
+library-marked-group-unfinished = Marked { $books } in “{ $name }” as not finished
 library-marked-several-finished = Marked { $books } finished
-library-marked-several-unfinished = Marked { $books } unfinished
-library-marked-unfinished = Marked unfinished
+library-marked-several-unfinished = Marked { $books } as not finished
+library-marked-unfinished = Marked as not finished
 library-marking-progress = Marking “{ $name }”…
 library-marking-several = Marking…
 library-missing-folders-hint =
     { $count ->
-        [1] Choose your folders again, or rescan if it's back.
-       *[other] Choose your folders again, or rescan if they're back.
+        [1] Choose your folders again, or rescan if it’s back.
+       *[other] Choose your folders again, or rescan if they’re back.
     }
 library-missing-folders-line1 =
     { $count ->
-        [1] Verso can't find the library folder { $paths }. It may have been renamed, moved or deleted.
-       *[other] Verso can't find the library folders { $paths }. They may have been renamed, moved or deleted.
+        [1] Verso can’t find the library folder { $paths }. It may have been renamed, moved or deleted.
+       *[other] Verso can’t find the library folders { $paths }. They may have been renamed, moved or deleted.
     }
-# In place of a folder's number of books: it is moved itself, or the folder it is in is.
+# In place of a folder’s number of books: it is moved itself, or the folder it is in is.
 library-move-being-moved = Being moved
 library-move-cancelled =
     { $skipped ->
@@ -3106,7 +3102,7 @@ library-move-cancelled =
     }
 library-move-choose = Choose a folder
 library-move-here = Move here
-# In place of a folder's number of books: what is moved is in it already.
+# In place of a folder’s number of books: what is moved is in it already.
 library-move-it-is-here = It is here
 library-move-one = Move { $name }
 library-move-one-to = Move { $name } to { $folder }
@@ -3125,7 +3121,7 @@ library-not-finished = Not finished
 # A button on a held book: take it off Home. Two short words at most.
 library-off-home = Off Home
 library-open-book-removed = Book was removed
-library-open-state-unreadable = Couldn't read this book's saved place. Try again in a moment.
+library-open-state-unreadable = Couldn’t read this book’s saved place. Try again in a moment.
 # Why is on the line under it.
 library-cannot-open = Can’t open “{ $name }”
 library-looking = Looking for books…
@@ -3138,7 +3134,7 @@ library-removed-from-home = Removed from Home
 # A button on a held folder: one short word.
 library-rename = Rename
 library-rescan = Rescan
-# Under library-same-name-title, where only a book's KOReader data has that name.
+# Under library-same-name-title, where only a book’s KOReader data has that name.
 library-same-name-data = Only its KOReader data
 library-same-name-file = A file with that name
 library-same-name-folder = A folder with that name
@@ -3148,10 +3144,9 @@ library-same-name-progress = { $moved } of { $total } moved
 library-same-name-skip = Skip it
 library-same-name-stop = Stop here
 library-same-name-title = { $name } is already there
-library-save-choices-error = Couldn't save the sort and view: { $error }
-library-save-nav-error = Couldn't save library navigation: { $error }
-library-save-status-error = Couldn't save book status: { $error }
-library-scanning = Scanning…
+library-save-choices-error = Couldn’t save the sort and view: { $error }
+library-save-nav-error = Couldn’t save library navigation: { $error }
+library-save-status-error = Couldn’t save book status: { $error }
 library-search-before = Searched before
 library-search-in = Search in
 library-search-nothing = Nothing found
@@ -3170,7 +3165,7 @@ library-selection-hint = Tap a book or a folder to add it
 library-series-line = { $author }, { $books }
 library-synopsis-empty = This book has no synopsis
 library-synopsis-empty-sheet = This book has no synopsis.
-library-synopsis-error = Couldn't read the synopsis: { $error }
+library-synopsis-error = Couldn’t read the synopsis: { $error }
 library-title = Library
 library-unfinish-body =
     { $count ->

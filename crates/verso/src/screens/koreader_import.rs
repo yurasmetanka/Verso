@@ -448,7 +448,7 @@ fn highlight_kinds(p: &Preview, l10n: L10n) -> Vec<String> {
     count_lines(kinds, l10n)
 }
 
-/// What a finished import says: "Imported KOReader progress for 3 books
+/// What a finished import says: "Brought over KOReader progress for 3 books
 /// and highlights for 2".
 fn imported_text(origin: Origin, i: &Imported, l10n: L10n) -> String {
     if origin == Origin::Amazon {
@@ -465,7 +465,7 @@ fn imported_text(origin: Origin, i: &Imported, l10n: L10n) -> String {
     }
 }
 
-/// What a stopped import got through: "Imported 3 of 5 books' progress".
+/// What a stopped import got through: "Brought over 3 of 5 books' progress".
 fn failed_text(origin: Origin, i: &Imported, l10n: L10n) -> String {
     let key = match (i.total > 0, i.highlights_total > 0) {
         (false, false) => return imported_text(origin, i, l10n),
@@ -591,7 +591,7 @@ mod tests {
         full.changes = 0;
         assert!(!found_text(Origin::Koreader, &full, l10n).1.is_empty(), "highlights alone import");
         full.highlight_books = 0;
-        assert!(found_text(Origin::Koreader, &full, l10n).0.starts_with("Nothing to import"));
+        assert!(found_text(Origin::Koreader, &full, l10n).0.starts_with("Nothing to bring over"));
         let restyles = Preview { restyle_books: 1, ..Default::default() };
         assert_eq!(
             found_text(Origin::Koreader, &restyles, l10n),
@@ -605,7 +605,7 @@ mod tests {
             highlighted: Vec::new(),
             error: None,
         };
-        assert_eq!(imported_text(Origin::Amazon, &imported, l10n), "Imported Amazon’s reader progress for 1 book");
+        assert_eq!(imported_text(Origin::Amazon, &imported, l10n), "Brought over Amazon’s reader progress for 1 book");
     }
 
     /// Setup's page says it in one sentence, and names the reader it found
@@ -622,7 +622,7 @@ mod tests {
                 all,
                 "Places in 4 books, 1 finished book, 2 highlights and 2 notes. KOReader’s own files don’t change.",
             ),
-            (Origin::Koreader, up_to_date, "Nothing to import"),
+            (Origin::Koreader, up_to_date, "Nothing to bring over"),
             (Origin::Koreader, Preview::default(), "No KOReader progress or highlights found."),
             (Origin::Amazon, some, "4 books you read there"),
             (Origin::Amazon, Preview { finished: 1, changes: 1, ..Default::default() }, "1 finished book"),
@@ -677,7 +677,7 @@ mod tests {
             l10n,
         );
         assert!(!flow.importing());
-        assert_eq!(done.as_deref(), Some("Imported KOReader progress for 26 books and highlights for 22"));
+        assert_eq!(done.as_deref(), Some("Brought over KOReader progress for 26 books and highlights for 22"));
 
         // Highlights-only preview starts directly in the highlights phase.
         let mut hl_scan = Scan::default();
@@ -737,8 +737,8 @@ mod tests {
             (found(Preview::default()), "No KOReader progress or highlights found.", &["OK"]),
             (Stage::Importing(ImportPhase::Progress, 2, 5), "2 of 5 books", &[]),
             (Stage::Importing(ImportPhase::Highlights, 0, 1), "Highlights: 0 of 1 books", &[]),
-            (Stage::Failed(FlowError::Read), "Couldn't read KOReader data.", &["OK"]),
-            (Stage::Failed(FlowError::Import), "Couldn't import from KOReader.", &["OK"]),
+            (Stage::Failed(FlowError::Read), "Couldn’t read KOReader data.", &["OK"]),
+            (Stage::Failed(FlowError::Import), "Couldn’t bring anything over from KOReader.", &["OK"]),
             (Stage::Failed(save), "No space left", &["OK"]),
         ] {
             let writes = matches!(stage, Stage::Importing(..));

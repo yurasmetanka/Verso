@@ -634,7 +634,6 @@ settings-page-language = Idioma
 settings-page-library-folders = Carpetas de libros
 settings-page-home = Inicio
 settings-page-covers = Portadas
-settings-page-top-drawer = Panel superior
 settings-page-text = Texto
 settings-page-page-layout = Diseño pág.
 settings-page-text-files = Archivos TXT
@@ -655,7 +654,7 @@ settings-kw-dark-mode = noche, invertir, oscuro
 settings-kw-sleep-picture = salvapantallas, fondo, imagen, foto, elegida, fija, única
 settings-kw-language = idioma, español, inglés, ruso, interfaz
 settings-kw-translate = deepl, google, traducir
-settings-kw-top-drawer = iconos, ajustes rápidos, panel
+settings-kw-top-drawer = iconos, ajustes rápidos, panel, panel superior
 settings-kw-home = recientes, estadísticas, lectura, empezar a leer
 settings-kw-covers = miniaturas, insignias, estirar, proporción, márgenes, lectura, porcentaje, puntos, barras de progreso
 settings-kw-keyboard-layouts = escribir, idioma, teclado, distribución, escritura, ruso, danés, teclados
@@ -680,7 +679,6 @@ settings-what-corner-tap = toque en esquina
 settings-what-reading-mark = marca de lectura
 settings-what-dark-mode = modo oscuro
 settings-what-deepl-key = clave API de DeepL
-settings-what-drawer-tiles = iconos del panel superior
 settings-what-exit-confirm = confirmación al salir
 settings-what-folder-previews = vistas previas de carpeta
 settings-what-hanging = puntuación colgante
@@ -1048,7 +1046,6 @@ sync-note-error = { $error }. Intento { $when }.
 sync-note-idle = Envía posiciones pendientes y comprueba el libro abierto.
 sync-now = Sincronizar ahora
 sync-off-note = Sigue leyendo donde lo dejaste en un móvil, web u otro lector mediante un servidor BookOrbit o KOReader.
-sync-send-position = Enviar mi posición
 sync-kw-sync = sincronizar, posición, bookorbit, koreader, crosspoint, servidor
 sync-kw-send = sincronizar, automático, manual, enviar
 sync-kw-actions = comprobar, enviar
@@ -1271,7 +1268,6 @@ online-err-tls = Revisa la fecha y hora del { $device } y reintenta.
 online-err-too-large = La respuesta es demasiado grande para mostrarla.
 online-err-unreachable = Esta red puede no tener acceso a internet.
 online-err-unreadable = No se pudo leer la respuesta.
-online-err-wifi-off = Enciéndelo en el panel superior o en ajustes del { $device } y reintenta.
 
 ## Setup, Wi-Fi Transfer, Downloads & Get Dictionaries (#20)
 
@@ -1722,7 +1718,6 @@ web-shots-count =
         [one] { $count } captura
        *[other] { $count } capturas
     }
-web-shots-empty = Aún sin capturas. En el { $device }, toca el icono Captura en el panel superior para capturar tras 3 segundos.
 web-shots-newest = Más recientes
 web-shots-oldest = Más antiguas
 web-shots-sort-label = Ordenar capturas
@@ -1918,7 +1913,6 @@ book-fact-status-removed = { $status } (quitado de Inicio)
 book-fact-time-read = Tiempo leído
 book-stats-heading = Estadísticas de lectura
 book-status-finished = Terminado
-book-status-new = Nuevo
 book-status-rereading = releyendo { $percent }%
 home-card-library = Biblioteca
 home-card-stats-short = Estadísticas
@@ -1992,7 +1986,6 @@ library-rename = Renombrar
 library-save-choices-error = Error al guardar orden y vista: { $error }
 library-save-nav-error = Error al guardar navegación: { $error }
 library-save-status-error = Error al guardar estado del libro: { $error }
-library-scanning = Explorando…
 library-search-placeholder = Título, autor, serie o género
 library-search-title = Buscar
 library-selection-changed = Cambió la selección; elige de nuevo

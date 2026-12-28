@@ -618,7 +618,6 @@ settings-page-language = Idioma
 settings-page-library-folders = Pastas da biblioteca
 settings-page-home = Início
 settings-page-covers = Capas
-settings-page-top-drawer = Painel superior
 settings-page-text = Texto
 settings-page-page-layout = Layout de pág.
 settings-page-text-files = Texto simples
@@ -637,7 +636,7 @@ settings-kw-dark-mode = noite, inverter, escuro
 settings-kw-sleep-picture = proteção de tela, papel de parede, imagem, fotografia, selecionada, fixa, única
 settings-kw-language = idioma, inglês, russo, português, interface
 settings-kw-translate = deepl, google, traduzir
-settings-kw-top-drawer = mosaicos, configurações rápidas, painel
+settings-kw-top-drawer = mosaicos, configurações rápidas, painel, painel superior
 settings-kw-home = recentes, estatísticas, estatísticas de leitura, começar a ler
 settings-kw-covers = miniaturas, distintivos, esticar, proporções, margens, leitura, porcentagem, pontos, barras de progresso
 settings-kw-keyboard-layouts = escrever, idioma, teclado, disposição, escrita, russo, dinamarquês, teclados
@@ -660,7 +659,6 @@ settings-what-corner-tap = toque no canto
 settings-what-reading-mark = marca de leitura
 settings-what-dark-mode = modo escuro
 settings-what-deepl-key = chave da API do DeepL
-settings-what-drawer-tiles = mosaicos do painel superior
 settings-what-exit-confirm = confirmação de saída
 settings-what-folder-previews = pré-visualizações de pastas
 settings-what-hanging = pontuação suspensa
@@ -1017,7 +1015,6 @@ sync-note-error = { $error }. Última tentativa: { $when }.
 sync-note-idle = Envia as posições ainda não enviadas e consulta o progresso do livro aberto.
 sync-now = Sincronizar agora
 sync-off-note = Retome a leitura onde ficou em um celular, em um leitor Web ou em outro leitor de livros digitais através de um servidor de sincronização BookOrbit ou KOReader.
-sync-send-position = Enviar minha posição
 sync-kw-sync = sincronização, posição, bookorbit, koreader, crosspoint, servidor
 sync-kw-send = sincronização, automático, manual, enviar
 sync-kw-actions = consultar, enviar
@@ -1217,7 +1214,6 @@ online-err-tls = Verifique se a data e a hora de { $device } estão certas e ten
 online-err-too-large = A resposta é grande demais para ser exibida.
 online-err-unreachable = Esta rede pode não ter acesso à Internet.
 online-err-unreadable = Não foi possível ler a resposta.
-online-err-wifi-off = Ligue o Wi-Fi no painel superior ou nas configurações de { $device } e tente novamente.
 
 ## Configuração inicial
 
@@ -1604,7 +1600,6 @@ web-shots-count =
         [one] { $count } captura de tela
        *[other] { $count } capturas de tela
     }
-web-shots-empty = Ainda não há capturas de tela. Em { $device }, toque em Captura de tela no painel superior para fazer uma captura após 3 segundos.
 web-signin-code-label = Código
 web-signin-connect = Conectar
 web-signin-prompt = Digite o código apresentado em { $device }.
@@ -1805,7 +1800,6 @@ book-fact-status-removed = { $status } (removido do Início)
 book-fact-time-read = Tempo de leitura
 book-stats-heading = Estatísticas de leitura
 book-status-finished = Lido
-book-status-new = Novo
 book-status-rereading = Em releitura: { $percent }%
 home-card-library = Biblioteca
 home-card-stats-short = Estatísticas
@@ -1883,7 +1877,6 @@ library-rename = Renomear
 library-save-choices-error = Não foi possível salvar a ordenação e a visualização: { $error }
 library-save-nav-error = Não foi possível salvar a navegação na biblioteca: { $error }
 library-save-status-error = Não foi possível salvar o estado de leitura: { $error }
-library-scanning = Pesquisando arquivos…
 library-search-placeholder = Título, autor, série ou gênero
 library-search-title = Buscar
 library-selection-changed = A seleção mudou. Volte a selecionar.

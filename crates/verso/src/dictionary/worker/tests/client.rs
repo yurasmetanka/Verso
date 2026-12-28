@@ -168,7 +168,7 @@ fn unreadable_preferences_use_empty_default_and_failed_saves_retry_at_barrier() 
     assert_eq!(reply.active_set, DEFAULT);
     assert!(!reply.dictionaries[0].disabled);
     assert!(
-        reply.warnings.iter().any(|w| w.text(L10n::english()).contains("preferences couldn't be read")),
+        reply.warnings.iter().any(|w| w.text(L10n::english()).contains("preferences couldn’t be read")),
         "{:?}",
         reply.warnings
     );
