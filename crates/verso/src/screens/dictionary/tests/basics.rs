@@ -1,8 +1,8 @@
-//! The card itself: content order and paging in both orientations, query
-//! editing, switching preferences and stale replies.
+//! Content order and paging in both orientations, query editing, switching
+//! preferences and stale replies.
 
 use super::*;
-use crate::screens::dictionary::content::content;
+use crate::screens::dictionary::content::Shown;
 use crate::{
     dictionary::sets::{DEFAULT, Edit},
     platform::{TextInput, Waker},
@@ -12,6 +12,12 @@ use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
+
+/// `state` under a title that isn't its headword.
+fn shown(state: &State) -> Shown<'_> {
+    let (warnings, title) = (&[], None);
+    Shown { state, pending: false, long: false, warnings, forms_hint: false, asked: 2, title, said: false }
+}
 
 #[test]
 fn styled_lookup_orders_content_and_pages_identically_in_both_orientations() -> anyhow::Result<()> {
@@ -24,8 +30,7 @@ fn styled_lookup_orders_content_and_pages_identically_in_both_orientations() -> 
     let root = std::env::temp_dir().join(format!("verso-styled-lookup-{}", std::process::id()));
     let worker = Rc::new(Worker::new(Store::at(root.clone()), Waker::new(|| {})));
     for screen in [Rect::new(0, 0, 1272, 1696), Rect::new(0, 0, 1696, 1272)] {
-        let mut lookup =
-            Lookup::new("leaves", worker.clone(), &t, screen, None, Default::default(), Tabs::offline(Tab::Dictionary));
+        let mut lookup = opened("leaves", &worker, &t, screen, None, Tabs::offline(Tab::Dictionary));
         worker.cancel(); // This test supplies its own styled state.
         lookup.pending = false;
         lookup.complete = true;
@@ -55,7 +60,7 @@ fn styled_lookup_orders_content_and_pages_identically_in_both_orientations() -> 
             base_forms: Some(BaseForms { query: "leaves".into(), count: 2, parts: false }),
         };
         lookup.warnings = vec![crate::dictionary::worker::Warning::Plain("/gone is not available.".into())];
-        let input = content(&lookup.state, false, false, &lookup.warnings, false, &t, L10n::default());
+        let input = shown(&lookup.state).blocks(&t, L10n::default());
         let StyledBlock::Paragraph(p) = &input[3] else { panic!("definition paragraph") };
         assert_eq!(p.indent, (4 * t.dictionary_indent) as f32);
         assert_eq!(p.muted, INK2);
@@ -70,7 +75,10 @@ fn styled_lookup_orders_content_and_pages_identically_in_both_orientations() -> 
         let mut icons = IconRenderer::default();
         let draw = |lookup: &mut Lookup, canvas: &mut Canvas, text: &mut TextRenderer, icons: &mut IconRenderer| {
             canvas.fill(crate::ui::theme::PAPER);
-            lookup.draw(&mut DrawCx::english(canvas, text, icons, &t, &mut Vec::new()));
+            let mut hints = Vec::new();
+            let mut cx = DrawCx::english(canvas, text, icons, &t, &mut hints);
+            lookup.prepare(&mut cx);
+            lookup.draw(&mut cx);
             let r = lookup.body;
             (r.y..r.bottom())
                 .flat_map(|y| {
@@ -156,8 +164,7 @@ fn query_editing_switching_preferences_and_stale_replies() -> anyhow::Result<()>
     ));
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
-    let mut lookup =
-        Lookup::new("Hello", worker.clone(), &t, screen, None, Default::default(), Tabs::offline(Tab::Dictionary));
+    let mut lookup = opened("Hello", &worker, &t, screen, None, Tabs::offline(Tab::Dictionary));
     let mut cx = EventCx {
         theme: &t,
         screen,
@@ -185,7 +192,7 @@ fn query_editing_switching_preferences_and_stale_replies() -> anyhow::Result<()>
     assert!(matches!(&lookup.state, State::Definition { entries, .. } if entries[0].blocks[0].text == "meaning"));
     let exact = lookup.state.clone();
     let first_paragraph = |state: &State| {
-        let StyledBlock::Paragraph(p) = content(state, false, false, &[], false, &t, L10n::default()).remove(0) else {
+        let StyledBlock::Paragraph(p) = shown(state).blocks(&t, L10n::default()).remove(0) else {
             panic!("first paragraph")
         };
         p.text
@@ -210,12 +217,13 @@ fn query_editing_switching_preferences_and_stale_replies() -> anyhow::Result<()>
     lookup.catalog.pop();
     assert_eq!(copy.location(&lookup.sources), format!("Verso · {}", copy.id));
     let initial = lookup.selected.clone();
-    lookup.cycle(1);
+    // Past the only page of the first comes the next dictionary.
+    lookup.pager.incomplete = false;
+    assert!(lookup.on_key(crate::platform::KeyAction::PageNext, &t));
     wait(&mut lookup, &mut cx);
     assert_ne!(lookup.selected, initial);
     // A field edit leaves the source selection/query untouched until submit.
-    lookup.field.focused = true;
-    lookup.keyboard.visible = true;
+    lookup.start_editing();
     assert!(lookup.on_text_input(&TextInput::Clear, &mut cx));
     assert!(lookup.on_text_input(&TextInput::Insert("absent".into()), &mut cx));
     assert!(lookup.on_text_input(&TextInput::Submit, &mut cx));
@@ -223,16 +231,14 @@ fn query_editing_switching_preferences_and_stale_replies() -> anyhow::Result<()>
     assert_eq!(lookup.state, State::NoResult);
     // Change requests are persisted before the next result or exit barrier.
     worker.edit(Edit::MoveDictionary { set: DEFAULT.into(), dictionary: "b.ifo".into(), position: 0 });
-    lookup.submit(false);
+    lookup.repeat(false);
     wait(&mut lookup, &mut cx);
     assert_eq!(lookup.catalog[0].id, "b.ifo");
-    // Returning from management repeats the submitted query and keeps an unsubmitted edit.
-    lookup.field.edit(&TextInput::Clear);
-    lookup.field.edit(&TextInput::Insert("draft".into()));
+    // Returning from management repeats the submitted query and shows it.
     lookup.returning = true;
     lookup.receive(&mut cx);
     wait(&mut lookup, &mut cx);
-    assert_eq!((lookup.query.as_str(), lookup.field.value()), ("absent", "draft"));
+    assert_eq!(lookup.query.as_str(), "absent");
     assert_eq!(lookup.state, State::NoResult);
     worker.edit(Edit::Disabled { set: DEFAULT.into(), dictionary: "b.ifo".into(), disabled: true });
     worker.flush()?;

@@ -7,7 +7,7 @@
 //! varies (today's reading) its shorter forms, and the first that fits shows.
 
 use crate::geom::Rect;
-use crate::gfx::Icon;
+use crate::gfx::{HAlign, Icon};
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, PAPER, Theme};
@@ -20,13 +20,17 @@ pub struct NavButton {
     pub labels: Vec<String>,
     /// Gray, and takes no touches: there is nothing for it to act on.
     pub off: bool,
+    /// White: what it switches is on, on a bar that isn't of places.
+    pub on: bool,
+    /// In place of the icon: "2×".
+    pub value: Option<String>,
     rect: Rect,
     press: Press,
 }
 
 impl NavButton {
     pub fn new(icon: Icon, labels: Vec<String>) -> Self {
-        Self { icon, labels, off: false, rect: Rect::default(), press: Press::default() }
+        Self { icon, labels, off: false, on: false, value: None, rect: Rect::default(), press: Press::default() }
     }
 
     pub fn place(&mut self, rect: Rect) {
@@ -59,7 +63,7 @@ impl NavButton {
     pub fn draw(&self, cx: &mut DrawCx, open: bool) {
         let t = cx.theme;
         let pressed = self.press.is_down();
-        let fill = if pressed { Some(INK_FILL) } else { open.then_some(PAPER) };
+        let fill = if pressed { Some(INK_FILL) } else { (open || self.on).then_some(PAPER) };
         if let Some(fill) = fill {
             cx.canvas.fill_rounded_rect(self.rect, t.sizes.radius_tile as f32, fill);
         }
@@ -72,7 +76,12 @@ impl NavButton {
             (false, false) => INK,
         };
         let room = self.label_width(t);
-        draw_stacked(cx, self.rect, self.icon, &self.labels, t.text.nav_label, t.mm(0.7), room, ink);
+        let icon = self.value.is_none().then_some(self.icon);
+        let at = draw_stacked(cx, self.rect, icon, &self.labels, t.text.nav_label, t.mm(0.7), room, ink);
+        if let Some(value) = &self.value {
+            let line = Rect { x: self.rect.x, w: self.rect.w, ..at };
+            cx.label(value, t.text.level_small, ink, line, HAlign::Center);
+        }
     }
 }
 

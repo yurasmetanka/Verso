@@ -19,8 +19,6 @@ pub const INK2: u8 = 0x55;
 pub const INK3: u8 = 0x99;
 /// Dividers, slider tracks.
 pub const LINE: u8 = 0xbb;
-/// Subtle fills (e.g. keyboard function keys).
-pub const FILL: u8 = 0xee;
 /// Background.
 pub const PAPER: u8 = 0xff;
 /// The flat offset behind pop-up menus.
@@ -415,7 +413,7 @@ mod tests {
 
     #[test]
     fn grays_are_on_the_16_level_scale() {
-        for g in [INK, INK2, INK3, LINE, FILL, PAPER, SHADOW, BAR, INK_SOFT, INK_OFF, TRACK, TRACK_ON_BAR] {
+        for g in [INK, INK2, INK3, LINE, PAPER, SHADOW, BAR, INK_SOFT, INK_OFF, TRACK, TRACK_ON_BAR] {
             assert_eq!(g % 0x11, 0, "{g:#x}");
         }
     }

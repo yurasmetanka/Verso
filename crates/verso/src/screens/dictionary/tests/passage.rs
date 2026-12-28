@@ -30,8 +30,7 @@ fn long_text_reaches_the_dictionaries_and_is_never_cut() {
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let card = |query: &str| {
-        let mut lookup =
-            Lookup::new(query, worker.clone(), &t, screen, None, Default::default(), Tabs::offline(Tab::Dictionary));
+        let mut lookup = opened(query, &worker, &t, screen, None, Tabs::offline(Tab::Dictionary));
         wait(&mut lookup, &t, screen);
         lookup
     };
@@ -56,23 +55,20 @@ fn long_text_reaches_the_dictionaries_and_is_never_cut() {
             assert!(found(&lookup));
         }
     }
-    // A miss offers the field only for text that fits it whole.
+    // Only text that fits the field whole can be changed there.
     let mut lookup = card(&longest);
-    assert!(!found(&lookup) && lookup.edit_row());
-    assert_eq!(lookup.field.value(), longest);
+    assert!(!found(&lookup) && lookup.has_pencil());
     cx(&t, screen, |cx| {
         lookup.start_editing();
+        assert_eq!(lookup.typed.value(), longest);
         lookup.on_text_input(&TextInput::Insert("x".into()), cx);
     });
-    assert_eq!(lookup.field.value(), longest, "typing stops at the limit");
+    assert_eq!(lookup.typed.value(), longest, "typing stops at the limit");
     let mut lookup = card(&format!("{long}x"));
-    assert!(!found(&lookup) && !lookup.edit_row());
+    assert!(!found(&lookup) && !lookup.has_pencil());
     let heading = lookup.heading.center();
     tap(&mut lookup, heading, &t, screen);
     assert!(!lookup.keyboard.visible);
-    capture(&mut lookup, &t, screen, "long-miss");
-    go(&mut lookup, Tab::Translate);
-    capture(&mut lookup, &t, screen, "long-passage");
     worker.flush().unwrap();
     drop(lookup);
     drop(worker);

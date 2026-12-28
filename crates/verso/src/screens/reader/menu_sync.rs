@@ -149,6 +149,7 @@ impl Reader {
             Overlay::Contents(contents) => contents.follow_hand(hand, places, cx.theme),
             Overlay::Highlights(view) => view.follow_hand(hand, places, cx.theme),
             Overlay::Search(view) => view.follow_hand(hand, places, cx.theme),
+            Overlay::Lookup(lookup) => lookup.follow_hand(hand, cx.theme),
             _ => false,
         };
         if moved {
@@ -266,9 +267,6 @@ impl Reader {
             .is_some_and(|old| old.panels != view.panels || old.direction != view.direction || grid(old) != grid(&view))
         {
             self.anchor = pdf::position(self.target, 0);
-        }
-        if view.view != pdf::View::Grid {
-            self.grid_return = None;
         }
         self.saved_pdf = Some(view.clone());
         self.persistence.save_pdf_view(view.clone());

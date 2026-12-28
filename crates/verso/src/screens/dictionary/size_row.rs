@@ -1,6 +1,5 @@
-//! The lookup card's text size: `TextSize`, and `SizeRow`, the − 14 pt + and
-//! Automatic controls. The card shows them in the action strip's place after
-//! a tap on Aa; Dictionaries → Lookup card has them too.
+//! The lookup's text size: `TextSize`, and `SizeRow`, the − 14 pt + and
+//! Automatic controls that Dictionaries shows for it.
 use crate::{
     geom::Rect,
     i18n::L10n,
@@ -33,9 +32,6 @@ pub struct SizeRow {
     stepper: Stepper,
     /// Filled while the size is automatic.
     automatic: Button,
-    rect: Rect,
-    /// The touch started outside the row.
-    outside: bool,
 }
 impl SizeRow {
     pub fn new(size: TextSize, t: &Theme, l10n: L10n) -> Self {
@@ -45,8 +41,6 @@ impl SizeRow {
             l10n,
             stepper: Stepper::new(sign("−"), sign("+"), ""),
             automatic: Button::new(l10n.t("lookup-size-automatic"), ButtonKind::Secondary),
-            rect: Rect::default(),
-            outside: false,
         };
         row.set(size);
         row
@@ -63,7 +57,6 @@ impl SizeRow {
     /// Automatic goes under the stepper when `rect` has room for two rows,
     /// otherwise beside it.
     pub fn place(&mut self, rect: Rect, t: &Theme) {
-        self.rect = rect;
         let gap = t.mm(1.5);
         let (stepper, automatic) = if rect.h >= 2 * t.mm(7.0) + gap {
             let h = (rect.h - gap) / 2;
@@ -84,13 +77,6 @@ impl SizeRow {
             return Some(self.step(step));
         }
         (self.automatic.on_gesture(g) && self.size.fixed.is_some()).then(|| self.choose(None))
-    }
-    /// Whether this touch started outside the row.
-    pub fn outside(&mut self, g: &Gesture) -> bool {
-        if let Gesture::Down(p) = *g {
-            self.outside = !self.rect.contains(p);
-        }
-        self.outside
     }
     /// When `on_tick` wants to be called, while a side is held.
     pub fn deadline(&self) -> Option<Instant> {

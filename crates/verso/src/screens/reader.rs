@@ -49,7 +49,7 @@ use crate::reader::speed::{ReadingSpeed, Sampler, Turn};
 use crate::reader::{self, PageCache, Refresh, TextMap, Zone};
 use crate::screens::contents::{Contents, ContentsEvent};
 use crate::screens::dictionary::{
-    Languages, Lookup, LookupEvent, SelectionAction, SelectionActions, Tab, Tabs, TextSize,
+    Languages, Lookup, LookupEvent, PageLines, Place, SelectionAction, SelectionActions, Tab, Tabs, TextSize,
 };
 use crate::screens::downloads::ModuleSheet;
 use crate::screens::footnote::{Footnote, FootnoteEvent};
@@ -127,6 +127,9 @@ pub struct Reader {
     shown: Option<Arc<Page>>,
     refresh: Refresh,
     overlay: Overlay,
+    /// How far the page stays moved up while a handle is dragged that was
+    /// taken over a lookup, which moved it.
+    held_lift: i32,
     /// The side a panel last opened on: for coming back to the menu, and for
     /// panels a tap opens. None until one has.
     menu_side: Option<Side>,
@@ -226,9 +229,6 @@ pub struct Reader {
     next_panel: u64,
     /// The current touch was a comic long-press: its lift is spent.
     panel_touch: bool,
-    /// A long-press on a comic page without panels switched to Grid from
-    /// this view; the next long-press outside Panels goes back to it.
-    grid_return: Option<crate::document::pdf::View>,
     /// The word marked where the reader stopped, cleared on a page turn.
     reading_mark: reading_mark::ReadingMarkState,
     /// The light's pop-up and the touch that slides it.
@@ -538,6 +538,7 @@ impl Reader {
             shown: None,
             refresh,
             overlay: Overlay::None,
+            held_lift: 0,
             menu_side: None,
             kept_contents: None,
             kept_notes: None,
@@ -593,7 +594,6 @@ impl Reader {
             panel_pending: None,
             next_panel: 0,
             panel_touch: false,
-            grid_return: None,
             reading_mark: reading_mark::ReadingMarkState::default(),
             edge_light: edge_light::EdgeLight::default(),
             offer: offer::Check::default(),
@@ -846,6 +846,20 @@ impl Reader {
     #[cfg(test)]
     pub(crate) fn show_search_bar(&mut self, t: &Theme) {
         self.search_bar = Some(SearchBar::new(t, self.screen, self.hand(), self.store.l10n()));
+    }
+    /// The lookup's button for its dictionaries, once it has its answer.
+    #[cfg(test)]
+    pub(crate) fn dictionaries_point(&mut self, t: &Theme) -> crate::geom::Point {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let Overlay::Lookup(lookup) = &mut self.overlay else { panic!("no lookup") };
+            let point = lookup.dictionaries_point(t);
+            if lookup.searched() {
+                return point;
+            }
+            assert!(Instant::now() < deadline, "no reply");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
     /// The language of the notes' messages, and the search bar's Results
     /// label when the bar is up.

@@ -350,6 +350,21 @@ impl Canvas {
         self.raw().get(start..start.saturating_add(len)).is_some_and(|row| row.iter().all(|&v| v == 0xff))
     }
 
+    /// Moves everything up by `rows`, over the edge at the top, and leaves
+    /// `gray` in the rows this frees at the bottom.
+    pub fn shift_up(&mut self, rows: i32, gray: u8) {
+        let bounds = self.bounds();
+        let rows = rows.clamp(0, bounds.h);
+        if rows == 0 {
+            return;
+        }
+        let from = rows as usize * self.width as usize * self.bytes_per_pixel();
+        match &mut self.pixels {
+            Pixels::Gray(p) | Pixels::Rgba(p) => p.copy_within(from.., 0),
+        }
+        self.fill_rect(bounds.split_bottom(rows).0, gray);
+    }
+
     /// The gray pixels of a `Gray8` canvas.
     pub fn gray_data(&self) -> &[u8] {
         match &self.pixels {
@@ -392,6 +407,18 @@ impl Canvas {
         let Some(r) = rect.intersect(&self.bounds()) else { return };
         let (gray, rgba) = (color.to_luma(), color.rgba());
         self.rows_mut(r, |_, row| row.fill(gray), |_, row| row.fill(rgba));
+    }
+
+    /// White becomes `gray` and the rest darker in proportion: a selection
+    /// that leaves the words readable, on a highlight too.
+    pub fn shade_rect(&mut self, rect: Rect, gray: u8) {
+        let Some(r) = rect.intersect(&self.bounds()) else { return };
+        let shade = |v: u8| (u16::from(v) * u16::from(gray) / 255) as u8;
+        self.rows_mut(
+            r,
+            |_, row| row.iter_mut().for_each(|v| *v = shade(*v)),
+            |_, row| row.iter_mut().for_each(|px| *px = [shade(px[0]), shade(px[1]), shade(px[2]), 255]),
+        );
     }
 
     /// Selection is composed on the canvas after copying cached page pixels.

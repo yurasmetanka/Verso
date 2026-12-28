@@ -115,6 +115,9 @@ pub struct Service {
     /// for it to join a network; otherwise it reads `link` and gives up.
     wifi: Option<Arc<Keeper>>,
     wifi_wait: Duration,
+    /// When the reader turned Wi-Fi on for a lookup: requests then wait for a
+    /// network as in Automatic mode.
+    turned_on: Mutex<Option<Instant>>,
     queue: Mutex<Queue>,
 }
 
@@ -171,7 +174,16 @@ impl Service {
 
     fn with(endpoints: Endpoints, connect: Duration, total: Duration, link: Box<ReadLink>) -> Self {
         let wifi_wait = wifi::CONNECT_WAIT;
-        Self { endpoints, connect, total, link, wifi: None, wifi_wait, queue: Mutex::default() }
+        Self {
+            endpoints,
+            connect,
+            total,
+            link,
+            wifi: None,
+            wifi_wait,
+            turned_on: Mutex::default(),
+            queue: Mutex::default(),
+        }
     }
 
     /// The keeper, in Automatic mode.
@@ -179,28 +191,51 @@ impl Service {
         self.wifi.as_deref().filter(|k| k.auto())
     }
 
+    /// The keeper, while requests wait for it to join a network.
+    fn joining_wifi(&self) -> Option<&Keeper> {
+        let asked = || lock(&self.turned_on).is_some_and(|at| at.elapsed() < self.wifi_wait);
+        // The reader may have switched it off again since.
+        let off = |k: &Keeper| {
+            let status = k.status();
+            status.pending == Some(false) || status.pending.is_none() && status.state == Some(wifi::State::Off)
+        };
+        self.wifi.as_deref().filter(|k| k.auto() || asked() && !off(k))
+    }
+
+    /// Turns Wi-Fi on as its switch does, to stay on.
+    pub fn turn_wifi_on(&self) {
+        *lock(&self.turned_on) = Some(Instant::now());
+        if let Some(keeper) = &self.wifi {
+            keeper.set_manual(true);
+        }
+    }
+
     /// Holds Wi-Fi in Automatic mode: an open Wikipedia or Translate tab.
     pub fn hold_wifi(&self, reason: &'static str) -> Option<Hold> {
         self.auto_wifi().map(|k| k.hold(reason))
     }
 
-    /// Automatic mode is turning Wi-Fi on or waiting for a network.
+    /// Wi-Fi is being turned on for a request, or waits for a network.
     pub fn wifi_connecting(&self) -> bool {
-        self.auto_wifi().is_some_and(|k| k.status().state == Some(wifi::State::Connecting))
+        self.joining_wifi().is_some_and(|k| {
+            let status = k.status();
+            status.state == Some(wifi::State::Connecting) || !k.auto() && status.pending == Some(true)
+        })
     }
 
-    /// Automatic mode: Wi-Fi is on and joining a network, with no switch to come.
+    /// Wi-Fi is on for a request and joining a network, with no switch to come.
     pub fn wifi_joining(&self) -> bool {
-        self.auto_wifi().is_some_and(|k| {
+        self.joining_wifi().is_some_and(|k| {
             let status = k.status();
             status.state == Some(wifi::State::Connecting) && status.pending.is_none() && !status.reading
         })
     }
 
-    /// Gets on the network: in Automatic mode a hold that waits for it,
-    /// in slices so an obsolete request lets its thread go.
+    /// Gets on the network: in Automatic mode, or once the reader turned Wi-Fi
+    /// on here, a hold that waits for it, in slices so an obsolete request
+    /// lets its thread go.
     fn reach(&self, job: &Job) -> Result<Option<Hold>, Error> {
-        let Some(keeper) = self.auto_wifi() else {
+        let Some(keeper) = self.joining_wifi() else {
             match (self.link)() {
                 Ok(Link::Off) => return Err(Error::WifiOff),
                 Ok(Link::Connecting) => return Err(Error::Connecting),

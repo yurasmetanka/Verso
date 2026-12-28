@@ -1,14 +1,17 @@
-//! What the card shows and the types its state is built from. Content:
-//! `content` (the Dictionary tab's blocks), `plain`, `styled_blocks`
-//! (with `styled` and `span_style`). Queries: `same_query`, `one_line`.
-//! Types: `LookupEvent`, `Snapshot`, `Visit`, `WordPress`, `Choosing`.
+//! What the field shows and the types its state is built from. Content:
+//! `Shown` (the Dictionary tab's blocks), `headword` and `said` for its
+//! title, `say`, `spaced`, `plain`, `styled_blocks` (with `styled` and
+//! `span_style`). Queries: `same_query`, `one_line`. Types: `LookupEvent`,
+//! `Snapshot`, `Visit`, `WordPress`, `Choosing`.
 use super::*;
+use crate::dictionary::{Entry, worker::BaseForms};
 use std::borrow::Cow;
 
-/// Under a Russian miss while the word-forms pack can be downloaded.
-pub(super) fn forms_hint(l10n: L10n) -> Cow<'static, str> {
-    l10n.t("lookup-forms-hint")
-}
+/// Lines apart, to the size of the type.
+const MESSAGE_LINE: f32 = 1.5625;
+const READING_LINE: f32 = 1.42;
+/// A longer pronunciation stays in the text.
+const SAID: usize = 48;
 /// Nesting levels that indent; deeper blocks stay at the last level.
 const MAX_DEPTH: u8 = 4;
 
@@ -87,65 +90,125 @@ fn notice_text(notice: Notice, l10n: L10n) -> Cow<'static, str> {
     })
 }
 
-/// All visible content shares one pagination, including provenance and errors.
-pub(super) fn content(
-    state: &State,
-    pending: bool,
-    long: bool,
-    warnings: &[crate::dictionary::worker::Warning],
-    forms_hint: bool,
-    t: &Theme,
-    l10n: L10n,
-) -> Vec<StyledBlock> {
-    if pending {
-        return vec![plain(l10n.t("lookup-looking-up").into_owned(), t.body, true)];
+/// A message, or a quieter line under one.
+pub(super) fn say(text: String, soft: bool, t: &Theme) -> StyledBlock {
+    let style = t.text.author.style.gray(if soft { INK_SOFT } else { INK });
+    let StyledBlock::Paragraph(line) = plain(text, style, true) else { unreachable!("plain text is a paragraph") };
+    StyledBlock::Paragraph(StyledParagraph { line: Some(style.size * MESSAGE_LINE), ..line })
+}
+
+/// Text to read, with more room between its lines than elsewhere: the field
+/// is narrow and the type large.
+pub(super) fn spaced(block: StyledBlock) -> StyledBlock {
+    match block {
+        StyledBlock::Paragraph(p) if p.line.is_none() => {
+            StyledBlock::Paragraph(StyledParagraph { line: Some(p.base.size * READING_LINE), ..p })
+        }
+        block => block,
     }
-    let gap = t.dictionary_body.line_height() / 2.0;
-    let rule = || StyledBlock::Rule { space: gap, thickness: t.hairline, gray: LINE };
-    let mut blocks = Vec::new();
-    match state {
-        State::Definition { entries, base_forms } => {
-            if let Some(forms) = base_forms {
-                let lbl = if forms.parts {
-                    l10n.fmt("lookup-parts-of", &[("query", forms.query.as_str().into())])
-                } else {
-                    l10n.fmt(
-                        "lookup-base-forms-of",
-                        &[("count", forms.count.into()), ("query", forms.query.as_str().into())],
-                    )
-                };
-                blocks.push(plain(lbl, t.small.gray(INK2), true));
-                blocks.push(StyledBlock::Gap(gap));
+}
+
+/// What the Dictionary tab shows, apart from its title.
+pub(super) struct Shown<'a> {
+    pub(super) state: &'a State,
+    pub(super) pending: bool,
+    /// The query is too long to be a word.
+    pub(super) long: bool,
+    pub(super) warnings: &'a [crate::dictionary::worker::Warning],
+    pub(super) forms_hint: bool,
+    /// The dictionaries that were asked.
+    pub(super) asked: usize,
+    /// The headword the title has, which the text then leaves out.
+    pub(super) title: Option<&'a str>,
+    /// How the word is said stands beside the title, and isn't in the text.
+    pub(super) said: bool,
+}
+
+impl Shown<'_> {
+    /// All of it shares one pagination, including provenance and errors.
+    pub(super) fn blocks(&self, t: &Theme, l10n: L10n) -> Vec<StyledBlock> {
+        if self.pending {
+            return vec![say(l10n.t("lookup-looking-up").into_owned(), false, t)];
+        }
+        let gap = t.dictionary_body.line_height() / 2.0;
+        let line = |key: &str, soft| say(l10n.t(key).into_owned(), soft, t);
+        let mut blocks = match self.state {
+            State::Definition { entries, base_forms } => {
+                return self.definition(entries, base_forms.as_ref(), t, l10n).into_iter().map(spaced).collect();
             }
-            for (i, entry) in entries.iter().enumerate() {
-                if i > 0 {
-                    blocks.push(rule());
-                }
+            State::Missing => vec![line("lookup-msg-missing", false)],
+            State::Disabled => vec![line("lookup-msg-disabled", false)],
+            State::NoResult => {
+                let hint = if self.long { "lookup-miss-long-hint" } else { "lookup-miss-hint" };
+                vec![say(l10n.count("lookup-miss", self.asked), false, t), line(hint, true)]
+            }
+            State::Error(_) => vec![line("lookup-read-error", false)],
+        };
+        if !self.warnings.is_empty() {
+            blocks.extend([StyledBlock::Gap(gap), line("lookup-incomplete", false)]);
+        }
+        if self.forms_hint {
+            blocks.push(line("lookup-forms-hint", true));
+        }
+        blocks
+    }
+
+    fn definition(&self, entries: &[Entry], forms: Option<&BaseForms>, t: &Theme, l10n: L10n) -> Vec<StyledBlock> {
+        let gap = t.dictionary_body.line_height() / 2.0;
+        let mut blocks = Vec::new();
+        let forms = forms.map(|forms| {
+            let text = if forms.parts {
+                l10n.fmt("lookup-parts-of", &[("query", forms.query.as_str().into())])
+            } else {
+                let count = [("count", forms.count.into()), ("query", forms.query.as_str().into())];
+                l10n.fmt("lookup-base-forms-of", &count)
+            };
+            plain(text, t.dictionary_body.gray(INK_SOFT), true)
+        });
+        // Over the words it explains, or at the end when the title is the one.
+        let (over, under) = if self.title.is_some() { (None, forms) } else { (forms, None) };
+        blocks.extend(over.into_iter().flat_map(|line| [line, StyledBlock::Gap(gap)]));
+        for (i, entry) in entries.iter().enumerate() {
+            if i > 0 {
+                blocks.push(StyledBlock::Rule { space: gap, thickness: t.hairline, gray: LINE });
+            }
+            if self.title != Some(entry.headword.trim()) {
                 blocks.push(plain(entry.headword.clone(), t.dictionary_headword, false));
-                blocks.extend(styled_blocks(&entry.blocks, t, l10n));
             }
+            let said = usize::from(i == 0 && self.said);
+            blocks.extend(styled_blocks(&entry.blocks[said.min(entry.blocks.len())..], t, l10n));
         }
-        State::Missing => blocks.push(plain(l10n.t("lookup-msg-missing").into_owned(), t.body, true)),
-        State::Disabled => blocks.push(plain(l10n.t("lookup-msg-disabled").into_owned(), t.body, true)),
-        State::NoResult => {
-            let key = if long { "lookup-msg-no-result-long" } else { "lookup-msg-no-result" };
-            blocks.push(plain(l10n.t(key).into_owned(), t.body, true));
-        }
-        State::Error(_) => blocks.push(plain(l10n.t("lookup-msg-read-error").into_owned(), t.body, true)),
+        blocks.extend(under.into_iter().flat_map(|line| [StyledBlock::Gap(gap), line]));
+        blocks
     }
-    if !warnings.is_empty() && !matches!(state, State::Definition { .. }) {
-        blocks.push(StyledBlock::Gap(gap));
-        blocks.push(plain(l10n.t("lookup-msg-incomplete").into_owned(), t.body, true));
-    }
-    if forms_hint {
-        blocks.push(plain(self::forms_hint(l10n).into_owned(), t.small.gray(INK2), true));
-    }
-    blocks
+}
+
+/// The headword that can be the title: the first one, unless there are parts
+/// or several base forms, which are then listed under the word looked up.
+pub(super) fn headword(state: &State) -> Option<&str> {
+    let State::Definition { entries, base_forms } = state else { return None };
+    let one = base_forms.as_ref().is_none_or(|forms| !forms.parts && forms.count <= 1);
+    entries.first().filter(|_| one).map(|entry| entry.headword.trim()).filter(|word| !word.is_empty())
+}
+
+/// How the word is said, when the entry begins with a line that has nothing
+/// else.
+pub(super) fn said(state: &State) -> Option<&str> {
+    let State::Definition { entries, .. } = state else { return None };
+    let block = entries.first()?.blocks.first().filter(|b| b.kind == BlockKind::Text)?;
+    let phonetic = |at: usize| {
+        let mut spans = block.spans.iter().filter(|s| s.style.contains(Style::PHONETIC));
+        spans.any(|s| (s.start as usize..s.end as usize).contains(&at))
+    };
+    let mut letters = block.text.char_indices().filter(|(_, c)| c.is_alphanumeric()).peekable();
+    let all = letters.peek().is_some() && letters.all(|(at, _)| phonetic(at));
+    let text = block.text.trim();
+    (all && text.chars().count() <= SAID && !text.contains('\n')).then_some(text)
 }
 
 pub enum LookupEvent {
     Close,
-    /// The action strip's book-selection actions.
+    /// The tiles' actions on the book's selection.
     Highlight,
     /// Highlight was long-pressed: open the style picker (`pick_style`).
     PickStyle,
@@ -165,12 +228,12 @@ pub enum LookupEvent {
     Target(&'static str),
     /// Another translation service was chosen, for every book.
     Provider(Provider),
-    /// Another text size was chosen, for every book; None is Automatic.
-    TextSize(Option<i32>),
-    /// ⤢ expanded (true) or collapsed the card; the next lookup opens so.
+    /// The block was pulled up (true) or down; the next lookup opens so.
     Resized(bool),
-    /// Download under a Russian miss: install the word-forms pack.
+    /// Install the word-forms pack, offered under a Russian miss.
     Install(Module),
+    /// Open the dictionaries that can be downloaded.
+    GetDictionaries,
 }
 
 /// A finished reply, kept so Back can show it again without the worker.
@@ -217,8 +280,20 @@ pub(super) fn one_line(query: &str) -> String {
     query.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// What the online tabs' chooser is for.
+/// What a row of the list of dictionaries does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Pick {
+    /// Shows this match.
+    Match(usize),
+    /// Asks this set.
+    Set(usize),
+    Nothing,
+}
+
+/// What the open list is for.
 pub(super) enum Choosing {
+    /// A dictionary with the word, or another set.
+    Dictionary(Vec<Pick>),
     /// One of Wikipedia's matches.
     Match,
     /// A Wikipedia, in the rows' order.

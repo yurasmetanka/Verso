@@ -1,6 +1,6 @@
 //! Selection and lookup glue: `selection_context`, `selected_rect`,
-//! `handle_cover`, `selection_released` and `open_passage_actions` for the
-//! selection; `lookup` opens the card and `fit_selection` resizes the
+//! `handle_covers`, `page_lift`, `selection_released` and `open_passage_actions` for the
+//! selection; `lookup` opens the block and `fit_selection` resizes the
 //! selection to its match, with `dictionary_service`,
 //! `dictionary_selection`, `online_languages` and `save_choice`.
 use super::*;
@@ -16,27 +16,70 @@ impl Reader {
     pub(super) fn dictionary_selection(&self, state: &crate::store::BookState) -> crate::dictionary::sets::Selection {
         crate::dictionary::sets::Selection { book_set: state.dictionary_set.clone(), language: self.book_language() }
     }
-    /// Saves something chosen in the lookup card with the book, through the
+    /// Saves something chosen in the lookup with the book, through the
     /// position FIFO like every write about it, and waits so a failure can
-    /// be shown and the next card reads it back.
+    /// be shown and the next lookup reads it back.
     pub(super) fn save_choice(&mut self, choice: crate::store::position::Choice) -> anyhow::Result<()> {
         self.persistence.save_choice(choice)
     }
-    /// The overlay drawn over the selection, which hides the handles of lines
-    /// under it.
-    pub(super) fn handle_cover(&self, t: &Theme) -> Option<Rect> {
+    /// What is drawn over the selection, which hides the handles of lines
+    /// under it: where it is on the page, which may be moved up.
+    pub(super) fn handle_covers(&self, t: &Theme) -> Vec<Rect> {
         match &self.overlay {
-            Overlay::Lookup(lookup) => Some(lookup.rect(t)),
-            Overlay::SelectionActions(bar) => Some(bar.bounds(t)),
-            _ => None,
+            Overlay::Lookup(lookup) => {
+                let lift = lookup.lift(t);
+                lookup.covers().into_iter().map(|cover| cover.moved(0, lift)).collect()
+            }
+            Overlay::SelectionActions(bar) => vec![bar.bounds(t)],
+            _ => Vec::new(),
         }
+    }
+    /// How far up the page is drawn: over a lookup that would hide the word,
+    /// and while a handle taken there is dragged.
+    pub(super) fn page_lift(&self, t: &Theme) -> i32 {
+        match &self.overlay {
+            Overlay::Lookup(lookup) => lookup.lift(t),
+            Overlay::None if self.selection.active() => self.held_lift,
+            _ => 0,
+        }
+    }
+    /// The selection's lines on the page.
+    fn selected_lines(&self) -> Vec<Rect> {
+        self.selection.selected.as_ref().map_or_else(Vec::new, |s| s.rects.clone())
+    }
+    /// The lookup keeps clear of all that is selected now: a match may have
+    /// taken in more than the word.
+    pub(super) fn follow_selection(&mut self) {
+        let lines = self.selected_lines();
+        if let Overlay::Lookup(lookup) = &mut self.overlay
+            && !lines.is_empty()
+        {
+            lookup.set_word(lines);
+        }
+    }
+    /// A downloaded dictionary explains words in the book's language, or the
+    /// book doesn't say which that is.
+    pub(super) fn has_dictionary_for_book(&self) -> bool {
+        use crate::dictionary::{
+            downloads::{Folder, Installed},
+            languages::normalize_language,
+        };
+        let language = normalize_language(&self.book_language());
+        let installed = Installed::read(&Folder::new(self.store.dictionary_downloads_dir()));
+        language.is_empty() || installed.packs.iter().any(|pack| normalize_language(&pack.languages.from) == language)
+    }
+    /// The lines of the page shown, for a block that starts between two.
+    fn page_lines(&self) -> PageLines {
+        let Some(page) = self.shown.as_ref().filter(|page| page.dark == self.dark) else { return PageLines::default() };
+        let bytes = if page.color == crate::gfx::ColorMode::Color32 { 4 } else { 1 };
+        PageLines::read(&page.pixels, self.screen.w as usize, bytes, 0..self.screen.w)
     }
 
     /// Where the selection is on the page: the box around its rectangles.
     fn selected_rect(&self) -> Option<Rect> {
         self.selection.selected.as_ref().and_then(|s| s.rects.iter().copied().reduce(|a, b| a.union(&b)))
     }
-    /// What the lookup card's online tabs look things up in.
+    /// What the lookup's online tabs look things up in.
     pub(super) fn online_languages(&self, state: &crate::store::BookState, settings: &Settings) -> Languages {
         use crate::online::{translate, wikipedia::Edition};
         let chosen = state.wikipedia_language.as_deref();
@@ -53,11 +96,11 @@ impl Reader {
             deepl_api_key: settings.deepl_api_key.clone(),
         }
     }
-    /// The lookup card's text size, for `settings` as saved.
+    /// The lookup's text size, for `settings` as saved.
     pub(super) fn lookup_text_size(&self, settings: &Settings) -> TextSize {
         TextSize { fixed: settings.dictionary_size_pt, automatic: self.settings.typography.companion_pt() }
     }
-    /// Applies a size saved in Dictionaries, opened over the card.
+    /// Applies a size saved in Dictionaries, opened over the lookup.
     pub(super) fn sync_lookup_size(&mut self, saved: &Settings, cx: &mut EventCx) {
         let size = self.lookup_text_size(saved);
         if let Overlay::Lookup(lookup) = &mut self.overlay
@@ -66,37 +109,30 @@ impl Reader {
             cx.redraw();
         }
     }
-    pub(super) fn save_lookup_size(&self, pt: Option<i32>, cx: &mut EventCx) {
-        if let Err(error) = self.store.update_settings(|settings| settings.dictionary_size_pt = pt) {
-            log::error!("saving the lookup text size: {error:#}");
-            cx.toast_error(cx.l10n.t("reader-save-lookup-text-size-error"));
-        }
-    }
     pub(in crate::screens) fn lookup(&mut self, query: &str, tab: Tab, cx: &mut EventCx) {
         self.dictionary_prepare_at = None;
         let service = self.dictionary_service().clone();
         let settings = self.store.settings();
-        // Without the word, the card takes its place at the bottom.
-        let word = if settings.dictionary_at_bottom { None } else { self.selected_rect() };
+        self.held_lift = 0;
+        let place =
+            Place { screen: self.screen, hand: self.hand(), word: self.selected_lines(), lines: self.page_lines() };
         let state = self.store.book(&self.id);
         let selection = self.dictionary_selection(&state);
         let languages = self.online_languages(&state, &settings);
-        let tabs = Tabs::new(tab, self.store.online(), self.worker.waker(), languages, cx.l10n);
+        let tabs = Tabs::new(tab, self.store.online(), self.worker.waker(), languages);
         let offer = self.store.updates().offer("wordforms-ru");
         // A long-pressed word (not a drag) comes with the units around it.
         let context = self.selection.selected.as_ref().and_then(|s| s.context.as_ref()).map(Into::into);
-        let mut lookup =
-            Lookup::in_context(query, context, service, cx.theme, self.screen, word, selection, tabs, cx.l10n)
-                .with_keyboard(&self.store, cx.theme)
-                .with_forms_offer(offer, cx.theme)
-                .with_text_size(self.lookup_text_size(&settings));
-        if settings.dictionary_expanded {
-            lookup = lookup.expanded(cx.theme);
-        }
+        let lookup = Lookup::new(query, context, service, cx.theme, place, selection, tabs, cx.l10n)
+            .with_keyboard(&self.store, cx.theme)
+            .with_forms_offer(offer)
+            .with_language(self.has_dictionary_for_book())
+            .with_text_size(self.lookup_text_size(&settings))
+            .pulled_up(settings.lookup_tall, cx.theme);
         self.overlay = Overlay::Lookup(Box::new(lookup));
         cx.redraw();
     }
-    /// Resizes the book's selection to the span the card's shown dictionary
+    /// Resizes the book's selection to the span the lookup's shown dictionary
     /// matched, which may be longer or shorter than the long-pressed word.
     pub(super) fn fit_selection(&mut self) {
         let Overlay::Lookup(lookup) = &self.overlay else { return };
@@ -108,6 +144,7 @@ impl Reader {
     }
     pub(super) fn selection_released(&mut self, cx: &mut EventCx) {
         if let Some(text) = self.selection.take_released() {
+            self.held_lift = 0;
             if self.selection.extending {
                 return;
             }

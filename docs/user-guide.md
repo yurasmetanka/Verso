@@ -953,7 +953,7 @@ it stays off.
 **Screenshot** isn't in the drawer on a new install: add it from **More
 tiles**. Tapping it closes the Top Drawer and shows "Screenshot in 5
 seconds". Tap that message to cancel. The five seconds give you time to
-open what you want in the picture, such as a dictionary card, a menu or the Top
+open what you want in the picture, such as a lookup, a menu or the Top
 Drawer itself. The picture shows the screen as it is when the time is up,
 without the countdown or other messages. Verso saves it as a PNG named by the
 date and time, such as `2026-12-08 14-03-21.png`, in the
@@ -1098,11 +1098,21 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   the way back brings you back.
 - **Image viewer:** long-press a diagram, illustration or inline SVG to open it
   full screen. Long-pressing a tiny inline icon, or text near an image, still
-  selects text, and tapping an image that is a link follows the link. Blank
-  margins are trimmed when the image opens; tap **Trim** to bring them back.
-  **Rotate** turns the image 90°, and **−** and **+** zoom in steps from `Fit`
-  to `4×`. Drag to pan; the image moves when you lift your finger. Tap
-  anywhere else to show or hide the bar.
+  selects text, and tapping an image that is a link follows the link. The
+  buttons are in a bar at the bottom:
+  - **Bigger** and **Smaller** zoom in steps, up to `4×`.
+  - **Fit** is white while the whole picture shows. When you zoom in, it shows
+    how close you are, such as `2×`, and becomes **Fit again**. Tap it to see
+    the whole picture.
+  - **Turn** turns the picture 90°, and a second tap turns it back.
+  - **Trim** is there only when the picture has wide empty edges. They are cut
+    off when the picture opens, and the button is white. Tap it to bring them
+    back.
+  - **Close** is at the side of your hand.
+
+  Drag to move a zoomed picture. It moves when you lift your finger. A small map
+  on the other side from your hand shows which part you see. Tap the picture to
+  hide the bar and the map, and tap again to bring them back.
 - **End of book:** turning to the last page marks the book **Finished**.
   Tapping forward once more opens the **Finished** panel. It has the next book
   in the folder, if there is one, then **Home** and **Not finished**, which takes
@@ -1246,13 +1256,19 @@ with an example page.
     There is no whole-page view first, so the next panels aren't spoiled. A
     page where Verso finds no panels, such as a splash page or a page of text,
     shows whole.
+    While a comic is zoomed like this, **Whole page** is at the bottom, at the
+    side of your hand. Tap it to go back to the view you had before. The page
+    number at the bottom also says which panel you're on, such as *48 / 192,
+    panel 2 of 6*.
     Steps between panels of the same page don't flash; the first panel of a
     new page does, as comic page turns always have.
   - **Long-press a panel** in any view, while the View panel is closed, to zoom
     straight into it: the comic switches to *Panels* at that panel. Long-press
-    again to go back to the view you had before. When Verso finds no panels on the page, the long-press
-    zooms into the quarter you pressed instead, in *Grid*. Long-press again to
-    go back. In *Grid* itself, a page without panels shows a message and
+    again, or tap **Whole page**, to go back to the view you had before. When
+    Verso finds no panels on the page, the long-press zooms into the quarter
+    you pressed instead, in *Grid*. The page number then says *part 2 of 4*.
+    Long-press again, or tap **Whole page**, to go back. When you choose *Grid*
+    yourself, a long-press on a page without panels shows a message and
     nothing changes.
   - **Right to left**, for comics: reads the comic as manga. Panels go right
     to left, *Columns* shows the right half first, *Grid* shows the right
@@ -1364,15 +1380,15 @@ with an example page.
 
 ## 5. Highlights, notes, bookmarks and export
 
-- **Single word:** long-press a word and lift your finger to open the
-  dictionary card. The card also has *Highlight*, *Note*, *Search* and
-  *Extend*.
+- **Single word:** long-press a word and lift your finger to look it up. A
+  block opens at the bottom of the page. Beside the text it has *Highlight*,
+  *Note*, *Search* and *Select more*.
 - **Longer matches:** when a dictionary has a phrase that starts with the
-  word you pressed, such as *in spite of*, the card shows the phrase and the
+  word you pressed, such as *in spite of*, the lookup shows the phrase and the
   selection grows to cover it. In Japanese, Thai and other languages written
-  without spaces, a long-press selects one character, and the card shows the
+  without spaces, a long-press selects one character, and the lookup shows the
   longest dictionary word around it. In Chinese, a long-press also selects one
-  character, and the card shows the word that character belongs to in the
+  character, and the lookup shows the word that character belongs to in the
   sentence. For example, pressing 生 in 研究生命 finds 生命 ("life"), not
   研究生 ("graduate student"). Words of up to eight characters, such as
   four-character idioms, are found from any of their characters. In
@@ -1417,14 +1433,15 @@ with an example page.
   strikethroughs are black (white in dark mode). A highlight that has a
   colour, such as one imported from KOReader, keeps it. The colour shows in
   the export and on a colour Kindle.
-- **Your last choice is remembered:** **Highlight** in the floating bar and on
-  the dictionary card saves with the style and colour you last picked, either
+- **Your last choice is remembered:** **Highlight** in the floating bar and
+  in the lookup saves with the style and colour you last picked, either
   in a highlight's panel, by long-pressing **Highlight** (see below) or in
   **Settings → Reading → Highlights and marks**. On a Kindle without a colour
   screen, only the style is there. A new highlight still takes one tap. New
   highlights start as yellow shaded highlights until you pick something else.
 - **Choosing a style as you highlight:** long-press **Highlight** in the
-  floating bar or on the dictionary card to see the three styles in its place.
+  floating bar to see the three styles in its place, or in the lookup to see
+  them under the text.
   On a colour Kindle, the five colours appear beside them. Your current choice
   is selected. Tap a style to highlight in that style with your current colour,
   or tap a colour to highlight in that colour with your current style. Your new
@@ -1471,14 +1488,14 @@ with an example page.
 
 ## 6. Dictionaries, Wikipedia and Translate
 
-The lookup card has three tabs: **Dictionary**, **Wikipedia** and
-**Translate**. The Dictionary tab works offline; you can download free
+A lookup has three parts: **Dictionary**, **Wikipedia** and **Translate**.
+**Dictionary** works offline; you can download free
 dictionaries straight from Verso or add your own **StarDict** files.
 
 ### Installing dictionaries
 
 - **Get dictionaries:** open **Settings → Reading → Dictionaries → Get
-  dictionaries**, or go there from **Manage dictionaries**. It lists free packs
+  dictionaries**. It lists free packs
   (Wiktionary, WordNet, Webster's 1913 and Moby Thesaurus, plus Chinese–English
   (CC-CEDICT), Vietnamese–English and Thai–English), with your books'
   languages first. You can search for a language by its English or native name.
@@ -1493,13 +1510,13 @@ dictionaries straight from Verso or add your own **StarDict** files.
   web app. Verso also uses KOReader's dictionaries in
   `/mnt/us/koreader/data/dict`. Add or remove folders in **Dictionaries →
   Folders**, and tap **Rescan** after copying files over USB.
-- **Deleting a dictionary:** in **Manage dictionaries**, tap a dictionary to
-  open its page. A dictionary in `/mnt/us/verso/data/dictionaries/`, whether
-  you uploaded it or copied it there, has **Delete…**. Deleting removes its
-  files and forgets it in every set, and it can't be undone. A pack from Get
-  dictionaries is removed in **Get dictionaries** instead. A dictionary in
-  KOReader's folder or another folder you added can only be turned off in
-  Verso.
+- **Deleting a dictionary:** in **Settings → Reading → Dictionaries →
+  Dictionaries**, tap a dictionary to open its page. A dictionary in
+  `/mnt/us/verso/data/dictionaries/`, whether you uploaded it or copied it
+  there, has **Delete…**. Deleting removes its files and forgets it in every
+  set, and it can't be undone. A pack from Get dictionaries is removed in **Get
+  dictionaries** instead. A dictionary in KOReader's folder or another folder
+  you added can only be turned off in Verso.
 
 If you exit Verso while a pack is still installing or being removed, Verso
 may stay open and show *"Still saving dictionary settings. Try again in a
@@ -1507,12 +1524,12 @@ moment."* Wait a moment, then exit again.
 
 ### Sets, languages and word forms
 
-Open **Settings → Reading → Dictionaries → Dictionaries**, or **Manage
-dictionaries** from any lookup, to turn dictionaries on and off and put them in
-order. You can also create **sets** of dictionaries for particular languages
-and assign language codes. To pick the set for a lookup, Verso tries these in
-order: the set you chose for the book, the book's detected language, the
-script of the word, and finally **Default**.
+Open **Settings → Reading → Dictionaries → Dictionaries**, or tap the
+dictionary's name in a lookup and then **Dictionaries**, to turn dictionaries on
+and off and put them in order. You can also create **sets** of dictionaries for
+particular languages and assign language codes. To pick the set for a lookup,
+Verso tries these in order: the set you chose for the book, the book's detected
+language, the script of the word, and finally **Default**.
 
 Verso matches inflected words (such as *ran* or *mice*) to their dictionary
 headwords automatically:
@@ -1524,53 +1541,73 @@ headwords automatically:
   matches plain dictionary entries.
 - **German, Dutch, Scandinavian languages, Afrikaans and Finnish:** an
   unlisted compound such as *Lebensversicherung* is split into its parts,
-  shown under "Parts of" in the card.
+  shown under "Parts of" in the lookup.
 - **Other languages:** copy **Hunspell** `.aff` and `.dic` files, in UTF-8 or
   ISO-8859-1, into `/mnt/us/verso/data/hunspell/` or one subfolder below it.
   Name them by language, for example `de_DE.aff` and `de_DE.dic`. Each file
   can be up to 16 MiB.
 
-### Using the lookup card
+### Looking up a word
 
-Tap the word in the card's header to edit it. Use `‹` and `›`, or tap the
-dictionary's name, to switch between matches. Hold the dictionary's name to
-open **Manage dictionaries**; Back returns to the card. In portrait, `⤢`
-expands the card. **Tap any word in a definition** to look that word up too, up to 24 levels
-deep; `←` steps back.
+Long-press a word in a book. The block with its definition stands at the bottom
+of the page, on a bar with **Dictionary**, **Wikipedia**, **Translate** and
+**Close**. **Close** is at the edge near your hand, and so are the four buttons
+beside the text. If the block would hide the word, the page moves up until you
+can see the word and the line under it. The page moves back when you close the
+lookup, and your place in the book stays the same. To close it, tap **Close** or
+the page above it.
 
-The card first opens expanded. After that, it opens at the size you last chose
-with `⤢`. The small card stays at the bottom of the screen (on the right in
-landscape). To have it open away from the word you looked up instead, turn off
-**Dictionaries → Lookup card → Always at the bottom**.
+- **A taller block:** tap the short line at the top of the block, or drag it up.
+  Tap it again, or drag it down, for the low block. The next lookup opens at the
+  height you left.
+- **Long definitions:** `‹` and `›` turn the pages. After the last page, `›`
+  goes on to the next dictionary that has the word. Swiping does the same.
+- **Choosing a dictionary:** tap the dictionary's name under the text. The list
+  shows the dictionaries that have the word, and in gray the ones that don't.
+  If you have more than one set, you can choose the set for this book there
+  too. **Dictionaries**, under the list, opens their settings. Holding the name
+  opens them directly.
+- **A word in a definition:** tap any word in the text to look it up too, up to
+  24 levels deep. The first button then has an arrow and the word before it,
+  and goes back one step.
+- **Another word:** tap the word at the top, which has a pencil beside it, to
+  change it. Type the word and tap **Look up**. To leave without looking
+  anything up, tap `×` until the field closes, or tap the page.
+- **No result:** if you have no dictionary for the book's language, **Get
+  dictionaries** opens the ones you can download.
 
-To change the size of the card's text, tap `Aa` in its header, then `−` or
-`+`. Verso uses the size you choose, from 7 to 32 pt, for every book. It applies
-to definitions, Wikipedia articles and translations. **Automatic**, the default,
-makes the text a little smaller than the book's, from 9 to 14 pt. The same
-setting is in **Dictionaries → Lookup card**.
+In landscape the block is at the side of the screen near your hand. It opens on
+the other side if it would hide the word, and it has one height.
+
+You choose the size of the text in **Settings → Reading → Dictionaries →
+Dictionaries → Lookup card**, from 7 to 32 pt, for every book. It applies to
+definitions, Wikipedia articles and translations. **Automatic**, the default,
+makes the text a little smaller than the book's, from 9 to 14 pt.
 
 ### Wikipedia and Translate
 
-These tabs send the word or passage to Wikipedia or Google only when you open
-them. If the request fails, tap **Retry**. With Automatic Wi-Fi on, opening a
-tab turns Wi-Fi on (“Connecting to Wi-Fi…”). With it off, the tabs only work
-when Wi-Fi is already on.
+These send the word or passage to Wikipedia or Google only when you open them.
+If the request fails, tap **Try again**. With Automatic Wi-Fi on, opening one of
+them turns Wi-Fi on (“Connecting to Wi-Fi…”). With it off and Wi-Fi off, tap
+**Turn on Wi-Fi**. Wi-Fi then stays on until you turn it off.
 
 - **Wikipedia** opens the article when there's a clear match, and otherwise
-  lists the results; **Other matches** switches between them. It searches in
+  lists the results; **Other matches** switches between them. An article opens
+  in a tall block. You can make it lower with the short line at the top, until
+  you leave Wikipedia. It searches in
   the book's language, or in English if that's unknown, and remembers the
   language you pick for each book. It takes up to 300 characters, while
   dictionaries take any length.
 - **Translate** uses Google Translate, for up to 4,000 characters. It can use
   **DeepL** instead if you add a DeepL Free or Pro API key in **Settings →
-  Reading → Dictionaries → Translate**, or paste one in the **Settings**
-  tab of Wi-Fi transfer. Keys ending in `:fx` use DeepL Free. When DeepL
-  doesn't support a language, or the key is empty, Verso uses Google instead,
-  and the line under the translation says why. With a key saved, the **Google ▾
-  / DeepL ▾** button beside the languages switches the service for every book
-  and translates again. The first time, Translate asks which language to
-  translate into; it detects the source language itself. Google may refuse some
-  shared or VPN connections, saying it's busy.
+  Reading → Dictionaries → Translate**, or paste one in the **Settings** tab of
+  Wi-Fi transfer. Keys ending in `:fx` use DeepL Free. When DeepL doesn't
+  support a language, or the key is empty, Verso uses Google instead, and a line
+  under the translation says why. The service's name is under the translation,
+  beside the languages. With a key saved it is a button that switches the
+  service for every book and translates again. The first time, Translate asks
+  which language to translate into; it detects the source language itself.
+  Google may refuse some shared or VPN connections, saying it's busy.
 
 ---
 
@@ -2086,7 +2123,7 @@ Reading → Dictionaries → Get dictionaries**. The extras are:
 - Atkinson Hyperlegible Next
 - **Scripts** fonts for Thai, Armenian, Georgian, Khmer, Myanmar, Ethiopic,
   Sinhala, Gurmukhi and Odia. Arabic, Hebrew, Indic and CJK text already uses
-  the Kindle's own fonts, in the interface, the lookup card and books.
+  the Kindle's own fonts, in the interface, lookups and books.
 
 When Verso is up to date, it also offers these downloads right where they're
 needed:

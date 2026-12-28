@@ -35,24 +35,24 @@ fn extension_bar_never_takes_a_selection_handle_or_a_drag_through_its_strip() {
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Down(handle), cx);
     });
-    assert!(r.selection.adjusting(Gesture::Move(handle), &theme, None), "the handle was grabbed");
+    assert!(r.selection.adjusting(Gesture::Move(handle), &theme, &[]), "the handle was grabbed");
     // Dragging on through the strip and lifting there still reaches the selection.
     let low = Point::new(handle.x, r.screen.h - theme.mm(2.0));
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Move(low), cx);
         r.on_gesture(Gesture::End(low), cx);
     });
-    assert!(!r.selection.adjusting(Gesture::Move(low), &theme, None), "the drag ended");
+    assert!(!r.selection.adjusting(Gesture::Move(low), &theme, &[]), "the drag ended");
     // A touch that starts on the bar itself still belongs to the bar.
     let blank = Point::new(10, r.screen.h - theme.mm(2.0));
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Down(blank), cx);
     });
-    assert!(!r.selection.adjusting(Gesture::Move(blank), &theme, None));
+    assert!(!r.selection.adjusting(Gesture::Move(blank), &theme, &[]));
 }
 
 #[test]
-fn the_dictionary_card_acts_on_the_book_selection_and_yields_handles_beside_it() {
+fn the_lookup_acts_on_the_book_selection_and_yields_handles_beside_it() {
     use crate::{
         document::{Selection, TextRange},
         geom::{Point, Rect},
@@ -81,7 +81,7 @@ fn the_dictionary_card_acts_on_the_book_selection_and_yields_handles_beside_it()
         });
         test_cx(&theme, |cx| r.lookup("word", Tab::Dictionary, cx));
         let Overlay::Lookup(lookup) = &r.overlay else { panic!("no lookup") };
-        lookup.rect(&theme)
+        lookup.block()
     };
     let open = |r: &mut Reader| open_at(r, word);
     let tap = |r: &mut Reader, p: crate::geom::Point| {
@@ -91,14 +91,12 @@ fn the_dictionary_card_acts_on_the_book_selection_and_yields_handles_beside_it()
         })
     };
     let action = |r: &Reader, i| match &r.overlay {
-        Overlay::Lookup(lookup) => lookup.action_point(i),
+        Overlay::Lookup(lookup) => lookup.tile_point(i),
         _ => panic!("no lookup"),
     };
-    // By default the card opens at full height at the bottom.
-    let card = open(&mut r);
-    assert_eq!(card, Rect::new(0, 800 - 800 * 4 / 5, 600, 800 * 4 / 5));
-    assert!(card.intersect(&word).is_none());
-    // Highlight can't save before annotations are ready: the card stays.
+    let block = open(&mut r);
+    assert!(block.intersect(&word).is_none());
+    // Highlight can't save before annotations are ready: the lookup stays.
     let p = action(&r, 0);
     tap(&mut r, p);
     assert!(matches!(r.overlay, Overlay::Lookup(_)));
@@ -115,15 +113,15 @@ fn the_dictionary_card_acts_on_the_book_selection_and_yields_handles_beside_it()
     assert!(matches!(r.overlay, Overlay::Search(_)));
     assert_eq!(r.search.query, "word");
     assert!(commands.try_iter().any(|c| matches!(c, Command::Search { query, .. } if query == "word")));
-    // A handle beside the card closes it and drags the selection.
+    // A handle beside the block closes it and drags the selection.
     open(&mut r);
     let handle = Point::new(word.right(), word.bottom() + theme.mm(1.2));
-    assert!(!card.contains(handle));
+    assert!(!block.contains(handle));
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Down(handle), cx);
     });
     assert!(matches!(r.overlay, Overlay::None));
-    assert!(r.selection.adjusting(Gesture::Move(handle), &theme, None), "the handle was grabbed");
+    assert!(r.selection.adjusting(Gesture::Move(handle), &theme, &[]), "the handle was grabbed");
     let to = Point::new(400, 300);
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Move(to), cx);
@@ -133,48 +131,150 @@ fn the_dictionary_card_acts_on_the_book_selection_and_yields_handles_beside_it()
         commands.try_iter().any(|c| matches!(c, Command::Select { query: SelectionQuery::Extend { .. }, .. })),
         "the drag extends the selection"
     );
-    // Elsewhere outside the card, a tap closes it and drops the selection.
+    // Elsewhere on the page, a tap closes it and drops the selection.
     open(&mut r);
     tap(&mut r, Point::new(500, 120));
     assert!(matches!(r.overlay, Overlay::None));
     assert!(r.selection.selected.is_none());
-    // With both settings off, a compact card stands away from the word.
-    // ⤡ collapses the card, and the next one opens compact.
-    open(&mut r);
-    let p = match &r.overlay {
-        Overlay::Lookup(lookup) => lookup.expand_point(),
-        _ => panic!("no lookup"),
+    // It opens low until it is pulled up, and then so the next time.
+    let pull = |r: &mut Reader| {
+        let Overlay::Lookup(lookup) = &r.overlay else { panic!("no lookup") };
+        let p = lookup.pull_point(&theme);
+        tap(r, p);
     };
-    tap(&mut r, p);
-    assert!(!r.store.settings().dictionary_expanded);
-    assert_eq!(open(&mut r).bottom(), 800);
-    assert!(open(&mut r).h < 800 / 2 + 100);
-    // The text follows the book's size until one is chosen on the card.
+    assert_eq!(open(&mut r), block);
+    pull(&mut r);
+    assert!(r.store.settings().lookup_tall);
+    assert!(open(&mut r).h > block.h);
+    pull(&mut r);
+    assert_eq!(open(&mut r), block);
+    // The text follows the book's size until one is chosen in Dictionaries,
+    // which may be opened over the lookup.
     r.settings.typography.size_pt = 28.0;
     open(&mut r);
     let size = |r: &Reader| match &r.overlay {
-        Overlay::Lookup(lookup) => (lookup.text_size().pt(), lookup.size_points()),
+        Overlay::Lookup(lookup) => lookup.text_size_pt(),
         _ => panic!("no lookup"),
     };
-    let (pt, (aa, _)) = size(&r);
-    assert_eq!(pt, 14);
-    tap(&mut r, aa);
-    let more = size(&r).1.1.unwrap()[1];
-    tap(&mut r, more);
-    assert_eq!(r.store.settings().dictionary_size_pt, Some(15));
-    open(&mut r);
-    assert_eq!(size(&r).0, 15);
-    // Dictionaries, opened over the card, changes it there too.
-    r.store.update_settings(|s| s.dictionary_size_pt = None).unwrap();
-    test_cx(&theme, |cx| r.on_return(cx));
-    assert_eq!(size(&r).0, (r.settings.typography.companion_pt()));
-    // Not kept at the bottom, a compact card stands away from the word.
-    let mut settings = r.store.settings();
-    settings.dictionary_at_bottom = false;
-    r.store.save_settings(&settings).unwrap();
-    let low = Rect::new(100, 600, 120, 30);
-    let card = open_at(&mut r, low);
-    assert!(card.y == 0 && card.intersect(&low).is_none(), "{card:?}");
+    assert_eq!(size(&r), 14);
+    for chosen in [Some(15), None] {
+        r.store.update_settings(|s| s.dictionary_size_pt = chosen).unwrap();
+        test_cx(&theme, |cx| r.on_return(cx));
+        assert_eq!(size(&r), chosen.unwrap_or(r.settings.typography.companion_pt()));
+    }
+}
+
+/// The page is only drawn higher: where the reader is, and all that is kept
+/// about it, stay as they were.
+#[test]
+fn a_lookup_moves_the_page_up_and_close_puts_it_back_where_it_was() {
+    use crate::{
+        document::{Selection, TextRange},
+        geom::{Point, Rect},
+        gfx::{Canvas, IconRenderer, TextRenderer},
+    };
+    let theme = Theme::for_dpi(150);
+    let (mut r, commands) = test_reader("lookup-lift");
+    r.pages = 10;
+    r.target = 2;
+    r.layout = LayoutState::Idle { trying: false };
+    // Lines 16 rows high, one every 32.
+    let mut page = test_page(1, 2);
+    let mut pixels = vec![255; 600 * 800];
+    for y in (32..750).filter(|y| y % 32 < 16) {
+        pixels[y * 600 + 40..y * 600 + 560].fill(0);
+    }
+    Arc::get_mut(&mut page).unwrap().pixels = pixels.into();
+    r.shown = Some(page.clone());
+    let frame = |r: &mut Reader| {
+        let (mut canvas, mut text, mut icons) = (Canvas::new(600, 800), TextRenderer::new(), IconRenderer::default());
+        r.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &theme, &mut vec![]));
+        r.after_present();
+        canvas.gray_data().to_vec()
+    };
+    let before = frame(&mut r);
+    let state = |r: &Reader| {
+        let shown = r.shown.as_ref().unwrap();
+        (r.target, shown.number, shown.position.clone(), serde_json::to_value(r.store.book("book")).unwrap())
+    };
+    let kept = state(&r);
+    // On the first line, one in the middle and the last, low and pulled up.
+    for (tall, line, moves) in
+        [(false, 1, false), (false, 8, false), (false, 23, true), (true, 1, false), (true, 8, true), (true, 23, true)]
+    {
+        let case = format!("line {line}, tall {tall}");
+        r.store.update_settings(|s| s.lookup_tall = tall).unwrap();
+        let word = Rect::new(200, line * 32, 60, 16);
+        r.selection.selected = Some(Selection {
+            range: TextRange { start: Position("a".into()), end: Position("b".into()) },
+            text: "word".into(),
+            rects: vec![word],
+            start_page: 2,
+            start_visible: true,
+            end_visible: true,
+            start_rtl: false,
+            end_rtl: false,
+            context: None,
+            offset: None,
+        });
+        test_cx(&theme, |cx| r.lookup("word", Tab::Dictionary, cx));
+        let open = frame(&mut r);
+        let Overlay::Lookup(lookup) = &r.overlay else { panic!("no lookup") };
+        let (lift, block) = (lookup.lift(&theme), lookup.block());
+        assert_eq!(lift > 0, moves, "{case}: {lift}");
+        // The word's line shows above the block, beside the gray word, and so
+        // does the one under it.
+        for y in [word.y, (word.y + 32).min(23 * 32)] {
+            let at = ((y + 8 - lift) * 600 + 100) as usize;
+            assert!(y + 16 - lift <= block.y && open[at] == 0, "{case}");
+        }
+        // Under the bar, and beside the round corners, there is no page.
+        let below = &open[(block.y * 600) as usize..(block.y * 600 + 4) as usize];
+        assert!(below.iter().all(|&v| v == 255), "{case}");
+        let close = lookup.close_point();
+        test_cx(&theme, |cx| {
+            r.on_gesture(Gesture::Down(close), cx);
+            r.on_gesture(Gesture::Tap(close), cx);
+        });
+        assert!(matches!(r.overlay, Overlay::None) && r.selection.selected.is_none());
+        assert!(frame(&mut r) == before, "{case}: the page is as it was");
+        assert_eq!(state(&r), kept, "{case}");
+    }
+    // A handle is taken where it shows, not where it would be on the page,
+    // which stays up under the finger until it lifts.
+    let word = Rect::new(200, 23 * 32, 60, 16);
+    assert!(commands.try_iter().all(|c| !matches!(c, Command::Select { .. })));
+    r.selection.selected = Some(Selection {
+        range: TextRange { start: Position("a".into()), end: Position("b".into()) },
+        text: "word".into(),
+        rects: vec![word],
+        start_page: 2,
+        start_visible: true,
+        end_visible: true,
+        start_rtl: false,
+        end_rtl: false,
+        context: None,
+        offset: None,
+    });
+    test_cx(&theme, |cx| r.lookup("word", Tab::Dictionary, cx));
+    let lift = r.page_lift(&theme);
+    let handle = Point::new(word.right(), word.bottom() + theme.mm(1.2) - lift);
+    test_cx(&theme, |cx| {
+        r.on_gesture(Gesture::Down(handle), cx);
+    });
+    assert!(matches!(r.overlay, Overlay::None) && r.page_lift(&theme) == lift && lift > 0);
+    let to = Point::new(300, 200);
+    test_cx(&theme, |cx| {
+        r.on_gesture(Gesture::Move(to), cx);
+    });
+    let point = commands.try_iter().find_map(|c| match c {
+        Command::Select { query: SelectionQuery::Extend { focus, .. }, .. } => Some(focus),
+        _ => None,
+    });
+    // The finger holds the handle, and the selection goes to the line over it.
+    assert_eq!(point.map(|p| p.y), Some(200 + lift - theme.mm(1.2) - word.h / 2));
+    r.selection.clear();
+    assert_eq!(r.page_lift(&theme), 0);
 }
 
 #[test]
@@ -229,7 +329,7 @@ fn a_long_press_stays_offline_and_sleeping_or_closing_drops_online_lookups() {
     let settings = Settings { translate_language: Some("de".into()), ..r.store.settings() };
     r.store.save_settings(&settings).unwrap();
     for (i, (selected, close)) in [(&word, false), (&word, true), (&long, true)].into_iter().enumerate() {
-        // A long press asks nothing online: it opens the card on
+        // A long press asks nothing online: it opens the lookup on
         // Dictionary, or the bar for a long passage without spaces.
         let p = selected.rects[0].center();
         test_cx(&theme, |cx| {
@@ -452,7 +552,7 @@ fn the_passage_bar_floats_beside_the_passage_and_yields_its_handles() {
         r.on_gesture(Gesture::Down(handle), cx);
     });
     assert!(matches!(r.overlay, Overlay::None));
-    assert!(r.selection.adjusting(Gesture::Move(handle), &theme, None), "the handle was grabbed");
+    assert!(r.selection.adjusting(Gesture::Move(handle), &theme, &[]), "the handle was grabbed");
     let to = Point::new(400, 300);
     test_cx(&theme, |cx| {
         r.on_gesture(Gesture::Move(to), cx);
@@ -1007,14 +1107,15 @@ fn a_retained_reader_rediscovers_after_dictionary_folders_change() -> anyhow::Re
     };
     r.lookup("Hello", Tab::Dictionary, &mut cx);
     assert_eq!(catalog(&r), ["native"]);
-    // The management button pushes a screen without dismissing the lookup
+    // Holding the dictionary's name pushes a screen without dismissing the lookup
     // or changing the book/selected passage. Returning refreshes the query.
     r.lookup("Hello", Tab::Dictionary, &mut cx);
     let before = r.anchor.clone();
     let before_target = r.target;
-    let button = crate::geom::Point::new(screen.w / 2, screen.h - theme.mm(20.0));
+    let Overlay::Lookup(lookup) = &mut r.overlay else { panic!("no lookup") };
+    let button = lookup.dictionaries_point(&theme);
     r.on_gesture(Gesture::Down(button), &mut cx);
-    let action = r.on_gesture(Gesture::Tap(button), &mut cx);
+    let action = r.on_gesture(Gesture::LongPress(button), &mut cx);
     assert!(matches!(action, Action::Push(_)));
     assert!(matches!(r.overlay, Overlay::Lookup(_)));
     assert_eq!(r.anchor, before);
@@ -1107,7 +1208,9 @@ fn selection_composes_on_canvas_and_dismissal_or_sleep_restores_cached_pixels() 
             offset: None,
             images: false,
             panels: false,
+            on_panel: false,
             grid: false,
+            zoomed: false,
             part_at: None,
             annotation_revision: 0,
             contrast: 0,

@@ -1,10 +1,13 @@
-//! Shared fixtures for the Lookup card tests: a store of small dictionaries,
-//! the online servers, taps, waits and captures. The tests are in `tests/`.
+//! Shared fixtures for the lookup's tests: a store of small dictionaries, the
+//! online servers, taps and waits. The tests are in `tests/`.
 
 use super::*;
+use super::{
+    foot::Act,
+    test_support::{place_at, settle},
+};
 use crate::{
     dictionary::{Preference, sets::Preferences},
-    gfx::Icon,
     gfx::{Canvas, IconRenderer},
     net::tests::{Reply as Http, Server},
     online::Service,
@@ -22,7 +25,7 @@ use std::{
 };
 
 mod basics;
-mod card;
+mod block;
 mod online;
 mod passage;
 mod picking;
@@ -75,6 +78,47 @@ fn fixture() -> (std::path::PathBuf, Store) {
     fs::write(store.dictionary_preferences(), serde_json::to_vec(&prefs).unwrap()).unwrap();
     (root, store)
 }
+/// The lookup of `query` for the right hand, without its first frame.
+fn opened(query: &str, worker: &Rc<Worker>, t: &Theme, screen: Rect, word: Option<Rect>, tabs: Tabs) -> Lookup {
+    let place = place_at(screen, Side::Right, word);
+    Lookup::new(query, None, worker.clone(), t, place, Default::default(), tabs, L10n::default())
+}
+/// The same on the dictionaries, with their answer laid out.
+fn explained(query: &str, worker: &Rc<Worker>, t: &Theme, screen: Rect, text: &mut TextRenderer) -> Lookup {
+    let mut lookup = opened(query, worker, t, screen, None, Tabs::offline(Tab::Dictionary));
+    wait(&mut lookup, t, screen);
+    settle(&mut lookup, t, text);
+    lookup
+}
+/// Taps a button at the foot, where the next frame has it.
+fn tap_foot(lookup: &mut Lookup, act: Act, t: &Theme, screen: Rect) -> Option<LookupEvent> {
+    settle(lookup, t, &mut TextRenderer::new());
+    let button = lookup.foot.rect(act).unwrap_or_else(|| panic!("no {act:?} at the foot: {:?}", lookup.foot.acts()));
+    tap(lookup, button.center(), t, screen)
+}
+/// Taps the arrow on (1) or back (-1).
+fn tap_arrow(lookup: &mut Lookup, way: isize, t: &Theme, screen: Rect) {
+    settle(lookup, t, &mut TextRenderer::new());
+    let arrows = lookup.foot.arrows().expect("arrows");
+    assert!(tap(lookup, arrows[usize::from(way > 0)].center(), t, screen).is_none());
+}
+/// Taps a row of the open list.
+fn tap_choice(lookup: &mut Lookup, row: usize, t: &Theme, screen: Rect) -> Option<LookupEvent> {
+    lookup.place(t);
+    let rect = lookup.choices.as_ref().unwrap().1.row_rect(row).expect("a row on this page");
+    tap(lookup, rect.center(), t, screen)
+}
+fn depth(lookup: &Lookup) -> usize {
+    lookup.history.len()
+}
+/// Turns to the next page, or back, by a swipe.
+fn swipe(lookup: &mut Lookup, dir: Direction, t: &Theme, screen: Rect) {
+    let at = lookup.body.center();
+    cx(t, screen, |cx| {
+        lookup.on_gesture(&Gesture::Down(at), cx);
+        lookup.on_gesture(&Gesture::Swipe { dir, from: at, to: at }, cx)
+    });
+}
 fn cx<R>(t: &Theme, screen: Rect, f: impl FnOnce(&mut EventCx) -> R) -> R {
     f(&mut EventCx {
         theme: t,
@@ -97,7 +141,7 @@ fn wait(lookup: &mut Lookup, t: &Theme, screen: Rect) {
         std::thread::yield_now();
     }
 }
-fn tap(lookup: &mut Lookup, point: crate::geom::Point, t: &Theme, screen: Rect) -> Option<LookupEvent> {
+fn tap(lookup: &mut Lookup, point: Point, t: &Theme, screen: Rect) -> Option<LookupEvent> {
     cx(t, screen, |cx| {
         lookup.on_gesture(&Gesture::Down(point), cx);
         lookup.on_gesture(&Gesture::Tap(point), cx)
@@ -212,9 +256,9 @@ fn online_card(
         })
     };
     let service = Service::for_test(&server.base, timeout, Box::new(link));
-    let tabs = Tabs::new(tab, &service, Waker::new(|| {}), languages, L10n::default());
+    let tabs = Tabs::new(tab, &service, Waker::new(|| {}), languages);
     let store = Store::at(std::env::temp_dir().join(format!("verso-online-card-{}", std::process::id())));
-    Lookup::new(query, Rc::new(Worker::new(store, Waker::new(|| {}))), t, screen, None, Default::default(), tabs)
+    opened(query, &Rc::new(Worker::new(store, Waker::new(|| {}))), t, screen, None, tabs)
 }
 fn submit(lookup: &mut Lookup, query: &str, t: &Theme, screen: Rect) {
     cx(t, screen, |cx| {
@@ -224,10 +268,13 @@ fn submit(lookup: &mut Lookup, query: &str, t: &Theme, screen: Rect) {
         lookup.on_text_input(&TextInput::Submit, cx);
     });
 }
-/// The open chooser's rows and the notes beside them.
-fn choices(lookup: &Lookup) -> Vec<(String, String)> {
-    let rows = lookup.chooser.as_ref().unwrap().1.rows();
-    rows.iter().map(|r| (r.label.clone(), r.value.clone().unwrap_or_default())).collect()
+/// The open list's rows: the name, the line under it, and the one in use.
+fn choices(lookup: &Lookup) -> Vec<(String, String, bool)> {
+    let rows = lookup.choices.as_ref().unwrap().1.listed();
+    rows.into_iter().map(|(title, sub, on, _)| (title.into(), sub.into(), on)).collect()
+}
+fn choice(title: &str, sub: &str, on: bool) -> (String, String, bool) {
+    (title.into(), sub.into(), on)
 }
 /// Waits for the tab shown to have its reply.
 fn answered(lookup: &mut Lookup, t: &Theme, screen: Rect) {
@@ -275,35 +322,10 @@ fn translator() -> Server {
     })
 }
 
-/// Opens the source or target picker and taps a visible row.
-fn pick(lookup: &mut Lookup, source: bool, row: usize, t: &Theme, screen: Rect) -> Option<LookupEvent> {
-    let (from, into) = lookup.language_points();
-    tap(lookup, if source { from } else { into }, t, screen);
-    let p = lookup.choice_point(row);
-    tap(lookup, p, t, screen)
-}
-
-fn capture(lookup: &mut Lookup, t: &Theme, screen: Rect, name: &str) {
-    let Some(folder) = std::env::var_os("VERSO_DICTIONARY_CAPTURES") else { return };
-    let folder = std::path::PathBuf::from(folder);
-    fs::create_dir_all(&folder).unwrap();
-    let mut canvas = Canvas::new(screen.w as u32, screen.h as u32);
-    canvas.fill(crate::ui::theme::PAPER);
-    lookup.draw(&mut DrawCx::english(
-        &mut canvas,
-        &mut TextRenderer::new(),
-        &mut IconRenderer::default(),
-        t,
-        &mut vec![],
-    ));
-    image::save_buffer(
-        folder.join(format!("{}x{}-{name}.png", screen.w, screen.h)),
-        canvas.gray_data(),
-        screen.w as u32,
-        screen.h as u32,
-        image::ColorType::L8,
-    )
-    .unwrap();
+/// Opens the list of languages to translate from or into and taps a row.
+fn pick(lookup: &mut Lookup, act: Act, row: usize, t: &Theme, screen: Rect) -> Option<LookupEvent> {
+    tap_foot(lookup, act, t, screen);
+    tap_choice(lookup, row, t, screen)
 }
 
 /// Draws the lookup; returns the refresh hints it asked for.
@@ -311,6 +333,9 @@ fn draw_hints(lookup: &mut Lookup, t: &Theme, screen: Rect, text: &mut TextRende
     let mut canvas = Canvas::new(screen.w as u32, screen.h as u32);
     canvas.fill(crate::ui::theme::PAPER);
     let mut hints = vec![];
-    lookup.draw(&mut DrawCx::english(&mut canvas, text, &mut IconRenderer::default(), t, &mut hints));
+    let mut icons = IconRenderer::default();
+    let mut cx = DrawCx::english(&mut canvas, text, &mut icons, t, &mut hints);
+    lookup.prepare(&mut cx);
+    lookup.draw(&mut cx);
     hints
 }
