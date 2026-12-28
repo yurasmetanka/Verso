@@ -1,8 +1,9 @@
 //! The bar on the page while going through the results. Large, it has the way
 //! back to where the search began, the list, staying here, and the results
-//! before and after, which are on the hand's side. A line at its top shows it can be pulled down: small, it
-//! stands in the place of the page's own bottom bar and never covers text. With
-//! that bar off only the line is left, on the edge of the screen.
+//! before and after, which are on the hand's side. A line at its top shows it
+//! can be pulled down: small, it stands in the place of the page's own bottom
+//! bar and never covers text. With that bar off only the line is left, on the
+//! edge of the screen.
 //!
 //! It never goes small by itself, except when it opens over the word it is
 //! about (`settle`).

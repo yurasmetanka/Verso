@@ -1,8 +1,8 @@
 //! The rows of Notes: entries in reading order under the names of their
 //! chapters, cut into pages (`grouped::Pages`). Entries have different heights,
 //! so the pages depend on the text: `Layout::new` works them out once, and
-//! drawing only reads them. A quotation shows as in the book: filled, underlined or struck
-//! out, line by line.
+//! drawing only reads them. A quotation shows as in the book: filled,
+//! underlined or struck out, line by line.
 
 use super::*;
 use crate::{
