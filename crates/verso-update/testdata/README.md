@@ -14,6 +14,9 @@ deleted; `test.pub`, `other.pub` and `catalog.pub` are never trusted by a build.
 | `catalog.json.minisig` | catalog | `verso-dictionaries 2026-12-01` |
 | `catalog.json.release.minisig` | test | `verso-dictionaries 2026-12-01` |
 
+`original-0.6.8.json` and its signature are the original project's release 0.6.8, as it published
+them: a test checks that this fork refuses what the original's key signed.
+
 `catalog.json` is a dictionary catalog made by `verso-release catalog` from
 three built packs; `catalog.pub` plays the catalog key.
 

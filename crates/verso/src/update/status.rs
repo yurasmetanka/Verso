@@ -7,7 +7,7 @@ impl Status {
     /// was skipped, or "Later" was chosen (online: since the last check; a
     /// file: until the next start or another file).
     pub fn notice(&self) -> Option<(&Offer, OfferSource)> {
-        let online = self.state.notice(&self.current);
+        let online = self.state.notice(&self.current, self.dev_build);
         let file = self.file_offer().filter(|(o, _)| !self.state.is_skipped(&o.version) && !self.file_later);
         newer(online, file)
     }
@@ -17,16 +17,16 @@ impl Status {
         self.notice().map(|(offer, source)| (offer, self.file.clone().filter(|_| source == OfferSource::File)))
     }
 
-    /// An update newer than the installed version, even if skipped or
+    /// An update that replaces the installed version, even if skipped or
     /// postponed: the dot on the Settings icon, and Settings' Update button.
     pub fn update(&self) -> Option<(&Offer, OfferSource)> {
-        newer(self.state.update(&self.current), self.file_offer())
+        newer(self.state.update(&self.current, self.dev_build), self.file_offer())
     }
 
-    /// The file offer, if newer than the installed version, and whether it's blocked.
+    /// The file offer, if it replaces the installed version, and whether it's blocked.
     fn file_offer(&self) -> Option<(&Offer, bool)> {
         let file = self.file.as_deref()?;
-        file.offer().filter(|o| o.version > self.current).map(|o| (o, file.blocked()))
+        file.offer().filter(|o| check::replaces(&o.version, &self.current, self.dev_build)).map(|o| (o, file.blocked()))
     }
 }
 
@@ -57,6 +57,7 @@ impl Updates {
             state: inner.state.clone(),
             current: installed.map_or_else(|| self.app.clone(), |i| i.version.clone()),
             dev: installed.is_none_or(|i| i.dev),
+            dev_build: installed.is_some_and(|i| i.dev),
             problem: inner.problem.clone(),
             download: inner.download.clone(),
             file: inner.file.clone(),
@@ -90,7 +91,7 @@ impl Updates {
         let installed = inner.installed.as_ref().and_then(Option::as_ref)?;
         inner.kept.as_deref().filter(|m| {
             m.version == installed.version
-                && inner.state.update(&installed.version).is_none()
+                && inner.state.update(&installed.version, installed.dev).is_none()
                 && inner.state.newest_seen.as_ref().is_none_or(|n| *n <= installed.version)
         })
     }
@@ -164,11 +165,11 @@ impl Updates {
         let now = (self.device.clock)();
         let mut inner = self.lock();
         let installed = inner.installed.as_ref().and_then(Option::as_ref);
-        let current = installed.map_or_else(|| self.app.clone(), |i| i.version.clone());
+        let (current, dev) = installed.map_or_else(|| (self.app.clone(), false), |i| (i.version.clone(), i.dev));
         if let Some(file) = inner.file.as_ref().filter(|f| f.offer().is_some_and(|o| o.version <= *version)) {
             inner.file_later = file.stamp();
         }
-        let online = inner.state.update(&current).is_some_and(|o| o.version <= *version);
+        let online = inner.state.update(&current, dev).is_some_and(|o| o.version <= *version);
         if online {
             inner.state.postpone(now);
         }

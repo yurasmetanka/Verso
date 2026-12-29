@@ -2186,12 +2186,19 @@ a server stays encrypted.
 
 ## 10. Updates, downloads and rollback
 
-Verso checks for updates at `updates.verso-reader.app`, a mirror of the
-GitHub Releases, over HTTPS. It checks when it starts and when the Kindle
+Verso gets its updates from this fork's
+[GitHub Releases](https://github.com/yurasmetanka/Verso/releases), over HTTPS.
+It never offers a release of the original project, and it refuses one that you
+copy to the Kindle. It checks when it starts and when the Kindle
 wakes, at most every 6 hours, and only over Wi-Fi that is already on. You can
 turn this off with **Settings → General → Updates → Check automatically**,
 and check at any time with **Check now**. The page says what is wrong when
-a check fails.
+a check fails. While this fork has no release yet, it says *Up to date*.
+
+A development build, installed from a computer with `scripts/deploy.sh`, never
+checks by itself. **Check now** offers it the newest release, also when both have
+the same version number. After that update Verso checks automatically again.
+There is no **Go back** to a development build with the release's own number.
 
 With Automatic Wi-Fi, Verso also checks whenever Wi-Fi comes on for something
 else. And if a day has passed since the last check when Verso starts or the
@@ -2256,7 +2263,7 @@ three of them, each with a reason:
 - *is for an older Verso*: the release is older than the one you have.
 - *isn’t a Verso release zip from 0.6.0 or later*: the zip is from an older release, or someone unpacked it and zipped it again. Copy the zip from the release page without changing it.
 - *needs a newer Verso*: the release uses a format your Verso can't read yet. Update Verso online, or by hand, first.
-- *isn’t signed by Verso, so it was ignored*: the file isn't an official release, or it was changed after Verso signed it.
+- *isn’t one of this Verso’s own releases, so it was ignored*: the file is a release of the original project, or it was changed after it was signed. Copy the zip from [this fork's releases](https://github.com/yurasmetanka/Verso/releases).
 - *is damaged*: the copy is incomplete or broken. Copy it again.
 
 A damaged download file stops the update before anything changes. A message names the file, and you copy it again.

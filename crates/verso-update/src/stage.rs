@@ -42,7 +42,8 @@ pub const AWAKE_MARKER: &str = "verso/update/awake";
 pub struct Staged {
     pub format: u32,
     pub version: Version,
-    /// The version it replaces; None when nothing was recorded.
+    /// The version it replaces; None when nothing was recorded, or when it is
+    /// a development build with the release's own number.
     #[serde(default)]
     pub from: Option<Version>,
     /// The staged components, in manifest order.
@@ -87,7 +88,8 @@ impl Staged {
         Staged {
             format: FORMAT,
             version: manifest.version.clone(),
-            from: installed.map(|i| i.version.clone()),
+            // The same number twice would read as a module change.
+            from: installed.filter(|i| !release || i.version != manifest.version).map(|i| i.version.clone()),
             components: staged.into_iter().map(record).collect(),
             remove,
             installed: Installed { format: FORMAT, version: manifest.version.clone(), dev: false, components },

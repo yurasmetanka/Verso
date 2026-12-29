@@ -1901,7 +1901,6 @@ settings-what-calibre-folder = onde o calibre guarda os livros enviados
 updates-refused-older = O ficheiro { $name } destina-se a uma versão anterior do Verso.
 updates-refused-not-release = O ficheiro { $name } não é um ZIP de uma versão 0.6.0 ou posterior do Verso.
 updates-refused-needs-newer = O ficheiro { $name } requer uma versão mais recente do Verso.
-updates-refused-not-signed = O ficheiro { $name } não tem uma assinatura do Verso e foi ignorado.
 updates-refused-damaged = O ficheiro { $name } está danificado.
 sync-test-bookorbit-login = Nome de utilizador ou palavra-passe incorretos. Use os dados de acesso de «Definições → KOReader» no BookOrbit, não os da sua conta BookOrbit.
 sync-readest-note = Sincroniza apenas as posições de leitura de ficheiros EPUB. O Readest aplica-as da próxima vez que abrir o livro.

@@ -14,7 +14,10 @@ pub fn fetch_release(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(Manifest, Vec<u8>, String), CheckError> {
     let client = Client::new(timeouts.connect, timeouts.total, source.https_only());
-    let manifest = client.get(&source.url, MAX_MANIFEST_BYTES as u64)?;
+    let manifest = client.get(&source.url, MAX_MANIFEST_BYTES as u64).map_err(|e| match e {
+        FetchError::Status(404) => CheckError::NoRelease,
+        e => CheckError::Fetch(e),
+    })?;
     if cancelled() {
         return Err(CheckError::Fetch(FetchError::Other("cancelled".into())));
     }
@@ -226,6 +229,13 @@ impl Updates {
                 // Only someone who asked hears about Wi-Fi.
                 inner.problem = manual.then_some(e);
                 false
+            }
+            // GitHub's answer until the first release. Once one was seen, a
+            // missing manifest is a fault.
+            Err(CheckError::NoRelease) if inner.state.newest_seen.is_none() => {
+                log::info!("update check: nothing is released yet");
+                inner.state.record_no_release(now);
+                true
             }
             Err(e) => {
                 log::warn!("update check failed after {:?}: {e:?}", started.elapsed());

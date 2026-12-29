@@ -1902,7 +1902,6 @@ covers-kw-formats = pdf, epub, cbz, fb2, тип файла, расширение
 updates-refused-older = Архив { $name } предназначен для более старой версии Verso.
 updates-refused-not-release = Файл { $name } не является ZIP-архивом выпуска Verso версии 0.6.0 или новее.
 updates-refused-needs-newer = Для { $name } нужна более новая версия Verso.
-updates-refused-not-signed = Файл { $name } не подписан Verso и был пропущен.
 updates-refused-damaged = Файл { $name } повреждён.
 sync-test-bookorbit-login = Неверное имя пользователя или пароль. Используйте данные из раздела «Настройки → KOReader» в BookOrbit, а не данные для входа в сам BookOrbit.
 sync-readest-note = Синхронизируются только позиции чтения в EPUB. Readest применяет их при следующем открытии книги.

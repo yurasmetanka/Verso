@@ -434,7 +434,7 @@ pub fn update_status_note(status: &Status, when: impl Fn(u64) -> String, l10n: L
         args.push(("error", error.into()));
         return l10n.fmt(key, &args);
     }
-    if let Some(offer) = s.available.as_ref().filter(|o| o.version > status.current) {
+    if let Some(offer) = s.update(&status.current, status.dev_build) {
         let key = match (s.is_skipped(&offer.version), s.checked.is_some()) {
             (false, false) => "update-status-available",
             (false, true) => "update-status-available-checked",
@@ -460,7 +460,7 @@ pub fn download_error_title(error: &DownloadError, l10n: L10n) -> Cow<'static, s
         DownloadError::Check(CheckError::NotConnected) => "update-dl-title-not-connected",
         DownloadError::Check(CheckError::NoConnection) => "update-dl-title-no-connection",
         DownloadError::Check(CheckError::Fetch(F::Tls(_))) => "update-dl-title-tls",
-        DownloadError::Check(CheckError::Fetch(_)) => "update-dl-title-server",
+        DownloadError::Check(CheckError::Fetch(_) | CheckError::NoRelease) => "update-dl-title-server",
         DownloadError::Check(CheckError::Release(_)) | DownloadError::Damaged(_) => "update-dl-title-verification",
         DownloadError::PartDamaged(_) => "update-dl-title-part-damaged",
         DownloadError::FilesChanged => "update-dl-title-files-changed",

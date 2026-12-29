@@ -349,7 +349,12 @@ the saved `ReadingInfo`: never open a book or ask the engine for it.
   it shipped with, so it can't move. The host isn't trusted: the manifest is
   signed with `keys/fork.pub`. `release.sh` publishes only plain versions as
   latest, so pre-releases never reach devices. The original project's mirror,
-  website and dictionary workflows are skipped here.
+  website and dictionary workflows are skipped here. GitHub redirects each
+  request to an address that expires, so a retry starts from `RELEASES_URL`
+  again. `state.json` names whose releases it is about (`RELEASES_OF`); one
+  from the original's build is dropped when read.
+- **Development installs** (`installed.json` `dev`) are replaced by a release
+  with the same number too: compare with `check::replaces`, never `>`.
 - **Versions:** Verso has one version, the fork's. Compare what the original
   publishes (a dictionary pack's `min_app`) with `upstream_version()`,
   never `app_version()`.

@@ -101,16 +101,30 @@ fn read_installed(path: &Path) -> Result<Option<Installed>, String> {
     }
 }
 
-/// `state.json`, or the default when missing or damaged. One that can't
+/// The state of a Verso that never checked.
+pub(super) fn no_state() -> State {
+    State { releases_of: Some(RELEASES_OF.to_owned()), ..State::default() }
+}
+
+/// `state.json`, or [`no_state`] when missing, damaged or about another
+/// project's releases (the original Verso's build, whose newest version and
+/// offer would count against the fork's). One that can't
 /// be read is an error, so the skipped versions and the replay guard
 /// aren't saved over with the default.
 fn read_state(path: &Path) -> Result<State, String> {
     match std::fs::read(path) {
-        Ok(bytes) => Ok(State::parse(&bytes).unwrap_or_else(|e| {
-            log::warn!("ignoring {}: {e}", path.display());
-            State::default()
-        })),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(State::default()),
+        Ok(bytes) => Ok(match State::parse(&bytes) {
+            Ok(state) if state.releases_of.as_deref() == Some(RELEASES_OF) => state,
+            Ok(_) => {
+                log::info!("ignoring {}: it isn't about this Verso's releases", path.display());
+                no_state()
+            }
+            Err(e) => {
+                log::warn!("ignoring {}: {e}", path.display());
+                no_state()
+            }
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(no_state()),
         Err(e) => Err(format!("reading {}: {e}", path.display())),
     }
 }

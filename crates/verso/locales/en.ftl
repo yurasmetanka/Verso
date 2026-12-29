@@ -1484,13 +1484,15 @@ updates-file-ready = Ready to install from a file on your { $device }.
 updates-file-waiting = On your { $device }, waiting for more files.
 updates-you-skipped = You skipped it.
 updates-you-have = You have { $version }.
+# After an install with scripts/deploy.sh.
+updates-you-have-dev = You have a development build of { $version }.
 updates-up-to-date = Up to date
 updates-all-changes = All changes
 updates-skip = Skip this one
 updates-refused-older = { $name } is for an older Verso.
 updates-refused-not-release = { $name } isn’t a Verso release zip from 0.6.0 or later.
 updates-refused-needs-newer = { $name } needs a newer Verso.
-updates-refused-not-signed = { $name } isn’t signed by Verso, so it was ignored.
+updates-refused-not-ours = { $name } isn’t one of this Verso’s own releases, so it was ignored.
 updates-refused-damaged = { $name } is damaged.
 updates-dev-on = Developer mode on
 updates-dev-off = Developer mode off
