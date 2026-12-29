@@ -212,7 +212,7 @@ fn kept(text: String, base: TextStyle) -> StyledBlock {
         indent,
         inert: true,
         keep: true,
-        bullet: false,
+        bullet: None,
         line: None,
     })
 }

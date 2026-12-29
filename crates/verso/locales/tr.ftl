@@ -753,8 +753,6 @@ help-kw-guide = kılavuz, el kitabı, talimatlar
 help-run-setup = Kurulumu yeniden çalıştır
 help-kw-setup = ilk kurulum, hoş geldiniz
 help-kw-report = hata, günlük, geri bildirim, destek
-# The user guide's title in the reader. The guide is in English, so this one is never translated.
-user-guide-title = Verso User Guide
 library-preview-stack = Yığın
 library-preview-icon = Simge
 library-store-books = Mağaza kitapları

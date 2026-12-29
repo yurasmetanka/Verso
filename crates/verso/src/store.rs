@@ -1160,6 +1160,10 @@ impl Store {
     pub fn remove_book(&self, id: &str) -> Result<()> {
         self.remove_books([id])
     }
+    /// Whether anything is kept of where `id` was read.
+    pub fn has_book(&self, id: &str) -> bool {
+        self.book_path(id).exists()
+    }
     /// `remove_book` for several books, with one folder sync for them all.
     /// Every record that can go goes; the first failure is returned.
     pub fn remove_books<'a>(&self, ids: impl IntoIterator<Item = &'a str>) -> Result<()> {

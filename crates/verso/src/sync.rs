@@ -317,9 +317,8 @@ pub fn fresh(remote: &Remote, ours: &str, seen: Option<&Seen>, pushed: u64) -> b
 }
 
 /// Formats a position syncs for: EPUB's XPointers, and the page of a PDF
-/// or comic (CBZ, CBT). Leaving out Markdown also keeps the user guide
-/// (`crate::guide`) from syncing. Goes by `BookFormat`, so a store book
-/// (an extensionless EPUB) syncs too.
+/// or comic (CBZ, CBT). Goes by `BookFormat`, so a store book (an
+/// extensionless EPUB) syncs too.
 pub fn syncable(path: &Path) -> bool {
     matches!(BookFormat::from_path(path), Some(BookFormat::Epub | BookFormat::Pdf | BookFormat::Comic))
 }

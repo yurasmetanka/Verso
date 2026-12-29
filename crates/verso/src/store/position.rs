@@ -145,17 +145,12 @@ struct StoreBackend {
     /// bring it back, so they stop.
     removed: bool,
     stats: Recorder,
-    /// The user guide (`crate::guide`): its own state is kept, but nothing
-    /// derived about it (Home, the opened order, statistics, the global
-    /// reading speed, the finished status).
-    guide: bool,
 }
 impl StoreBackend {
     fn new(store: Store, id: String) -> Self {
         let stats = Recorder::new(store.root(), id.clone());
         let opened_at = store.book_saves();
-        let guide = crate::guide::is(&id);
-        Self { store, id, fresh_open: true, home_dirty: false, cached: None, opened_at, removed: false, stats, guide }
+        Self { store, id, fresh_open: true, home_dirty: false, cached: None, opened_at, removed: false, stats }
     }
     /// The book's state to change and write back while the returned lock is
     /// held, so no external write lands in between (`Store::lock_books`).
@@ -208,14 +203,12 @@ impl Backend for StoreBackend {
         // Update Home on the first presented save of an open session so this
         // book becomes the resume book; routine page turns defer Home until Flush.
         if std::mem::replace(&mut self.fresh_open, false) {
-            if let Some((state, _)) = &self.cached
-                && !self.guide
-            {
+            if let Some((state, _)) = &self.cached {
                 self.store.sync_home(&self.id, state);
             }
             self.home_dirty = false;
         } else {
-            self.home_dirty = !self.guide;
+            self.home_dirty = true;
         }
         Ok(())
     }
@@ -237,9 +230,6 @@ impl Backend for StoreBackend {
         }
     }
     fn seed(&mut self, speed: &ReadingSpeed) -> Result<()> {
-        if self.guide {
-            return Ok(());
-        }
         self.store.save_reading_speed(speed)
     }
     fn language(&mut self, detected: &DetectedLanguage) -> Result<()> {
@@ -273,9 +263,6 @@ impl Backend for StoreBackend {
         self.edit_state(|state| state.reading_mark = mark.cloned())
     }
     fn status(&mut self, status: Status) -> Result<()> {
-        if self.guide {
-            return Ok(());
-        }
         let Some((mut state, generation, lock)) = self.take_state()? else { return Ok(()) };
         let old = state.clone();
         let changed = match status {
@@ -305,9 +292,6 @@ impl Backend for StoreBackend {
         Ok(())
     }
     fn stats(&mut self, sittings: &[Sitting]) -> Result<()> {
-        if self.guide {
-            return Ok(());
-        }
         self.stats.write_sessions(sittings)?;
         let Some((mut state, generation, lock)) = self.take_state()? else { return Ok(()) };
         let mut stats = state.stats.take().unwrap_or_default();
@@ -1082,57 +1066,6 @@ mod tests {
         assert!(!store.book_path("other").exists());
         Ok(())
     }
-    #[test]
-    fn the_guide_keeps_its_place_and_changes_nothing_else() -> Result<()> {
-        use crate::stats::{Dated, Day, Totals};
-        let dir = tempfile::tempdir()?;
-        let root = dir.path().to_path_buf();
-        let store = Store::at(root.clone());
-        // A library book with Home, the opened order and statistics on disk.
-        let book = crate::library::selection_tests::book(5);
-        store.select_home_book(&book);
-        let writer = Writer::new(store.clone(), book.id.clone(), Waker::new(|| {}));
-        writer.save(presented(3))?;
-        writer.flush()?;
-        drop(writer);
-        // Every file but the guide's own record.
-        fn files(dir: &std::path::Path, out: &mut std::collections::BTreeMap<std::path::PathBuf, Vec<u8>>) {
-            for entry in std::fs::read_dir(dir).unwrap().flatten() {
-                let path = entry.path();
-                if path.is_dir() {
-                    files(&path, out);
-                } else {
-                    out.insert(path.clone(), std::fs::read(&path).unwrap());
-                }
-            }
-        }
-        let others = || {
-            let mut out = std::collections::BTreeMap::new();
-            files(&root, &mut out);
-            out.remove(&store.book_path(crate::guide::ID));
-            out
-        };
-        let before = others();
-        let writer = Writer::new(store.clone(), crate::guide::ID.into(), Waker::new(|| {}));
-        writer.stats_title(Title { title: "Verso User Guide".into(), authors: String::new() });
-        writer.seed(ReadingSpeed { chars_per_sec: 20.0, samples: 50 });
-        let day = Day::parse("2026-11-24").unwrap();
-        let sitting = Sitting {
-            key: 0,
-            dated: Some(Dated { day, start: day.start(0) + 3600, end: day.start(0) + 4200, tz_offset_mins: 0 }),
-            totals: Totals { secs: 600, pages: 10, chars: 0, timed_secs: 0 },
-        };
-        writer.save(presented(8))?;
-        writer.stats(vec![sitting]);
-        writer.save(presented(9))?;
-        writer.status(Status::Finished(500));
-        writer.flush()?;
-        drop(writer);
-        assert_eq!(others(), before, "Home, the opened order, statistics and the reading speed are unchanged");
-        let state = store.book(crate::guide::ID);
-        assert_eq!((state.position.0.as_str(), state.finished, state.stats.is_none()), ("page-9", false, true));
-        Ok(())
-    }
 
     // ---- Model test over generated command traces (tear-pbt) ----
     //
@@ -1833,18 +1766,14 @@ mod tests {
         ])
     }
 
-    fn trace_gen(allow_stop: bool) -> tear_pbt::prelude::Gen<Vec<Shape>> {
+    fn trace_gen() -> tear_pbt::prelude::Gen<Vec<Shape>> {
         use tear_pbt::prelude::*;
-        if allow_stop {
-            r#gen::tuple((r#gen::vec(shape_gen(), 0..=11usize), r#gen::bool())).map(|(mut v, stop)| {
-                if stop {
-                    v.push(Shape::Stop);
-                }
-                v
-            })
-        } else {
-            r#gen::vec(shape_gen(), 0..=12usize)
-        }
+        r#gen::tuple((r#gen::vec(shape_gen(), 0..=11usize), r#gen::bool())).map(|(mut v, stop)| {
+            if stop {
+                v.push(Shape::Stop);
+            }
+            v
+        })
     }
 
     /// Generated command traces through the real Writer against a fake
@@ -1858,7 +1787,7 @@ mod tests {
     fn position_writer_matches_fifo_model() {
         use tear_pbt::prelude::*;
         let sec = |position: &str, level: usize| HiddenSection { position: position.into(), level };
-        let inputs = r#gen::tuple((trace_gen(true), r#gen::vec(r#gen::bool_with_prob(0.35), 0..=40usize)));
+        let inputs = r#gen::tuple((trace_gen(), r#gen::vec(r#gen::bool_with_prob(0.35), 0..=40usize)));
         let save =
             |page: usize, sections: Option<Vec<HiddenSection>>, raw: Option<u32>| Shape::Save { page, sections, raw };
         tear_pbt::property(inputs, |cx, (trace, fail_at)| {
@@ -1898,84 +1827,6 @@ mod tests {
             ],
             vec![false, true, true, false],
         ))
-        .check();
-    }
-
-    /// Guide-book isolation: arbitrary command sequences for
-    /// `crate::guide::ID` through the real StoreBackend change nothing on
-    /// disk except the guide's own record.
-    #[tear_pbt::test(runs = 50)]
-    fn guide_commands_change_nothing_but_the_guide_record() {
-        use std::collections::BTreeMap;
-        use tear_pbt::prelude::*;
-        tear_pbt::property(trace_gen(false), |cx, trace| {
-            let _ = cx;
-            fn snapshot(root: &std::path::Path, guide_path: &std::path::Path) -> BTreeMap<std::path::PathBuf, Vec<u8>> {
-                fn walk(dir: &std::path::Path, out: &mut BTreeMap<std::path::PathBuf, Vec<u8>>) {
-                    for entry in std::fs::read_dir(dir).unwrap().flatten() {
-                        let path = entry.path();
-                        if path.is_dir() {
-                            walk(&path, out);
-                        } else {
-                            out.insert(path.clone(), std::fs::read(&path).unwrap());
-                        }
-                    }
-                }
-                let mut out = BTreeMap::new();
-                if root.exists() {
-                    walk(root, &mut out);
-                }
-                out.remove(guide_path);
-                out
-            }
-            let dir = tempfile::tempdir().unwrap();
-            let root = dir.path().to_path_buf();
-            let store = Store::at(root.clone());
-            store
-                .save_book(
-                    "other-book",
-                    &BookState { position: Position("other".into()), page: 3, progress: 300, ..Default::default() },
-                )
-                .unwrap();
-            store.save_reading_speed(&ReadingSpeed { chars_per_sec: 9.0, samples: 7 }).unwrap();
-            std::fs::create_dir_all(root.join("stats")).unwrap();
-            for name in ["2026.json", "books.json", "summary.json"] {
-                std::fs::write(root.join("stats").join(name), b"sentinel").unwrap();
-            }
-            let guide_path = store.book_path(crate::guide::ID);
-            let before = snapshot(&root, &guide_path);
-            let writer = Writer::new(store.clone(), crate::guide::ID.into(), Waker::new(|| {}));
-            for shape in &trace {
-                match shape {
-                    Shape::Save { page, sections, raw } => {
-                        writer.save(to_presented(*page, sections.clone(), *raw)).unwrap();
-                    }
-                    Shape::Status(s) => writer.status(*s),
-                    Shape::Language(d) => writer.save_language(d.clone()),
-                    Shape::Seen(s) => writer.save_seen(s.clone()),
-                    Shape::SyncSeen(s) => writer.save_sync_seen(s.clone()),
-                    Shape::PdfView(v) => writer.save_pdf_view(v.clone()),
-                    Shape::HideNotes(h) => writer.save_hide_notes(*h),
-                    Shape::HiddenSections(ss) => writer.save_hidden_sections(ss.clone()),
-                    Shape::ReadingMark(m) => writer.save_reading_mark(m.clone()),
-                    Shape::Seed(s) => writer.seed(*s),
-                    Shape::Stats(s) => writer.stats(vec![s.clone()]),
-                    Shape::Title(t) => writer.stats_title(t.clone()),
-                    Shape::Choice(c) => {
-                        writer.save_choice(c.clone()).unwrap();
-                    }
-                    Shape::Flush => writer.flush().unwrap(),
-                    Shape::Blocker | Shape::Stop => unreachable!("not generated here"),
-                }
-            }
-            writer.flush().unwrap();
-            drop(writer);
-            let after = snapshot(&root, &guide_path);
-            prop_assert_eq!(before, after, "guide trace touched other files\n trace={trace:?}");
-            let g = store.book(crate::guide::ID);
-            prop_assert!(!g.finished, "guide finished by a status command\n trace={trace:?}");
-            prop_assert!(g.stats.is_none(), "guide gained statistics\n trace={trace:?}");
-        })
         .check();
     }
 }

@@ -25,6 +25,16 @@ mod tests;
 use frontmatter::{Frontmatter, split_frontmatter};
 use render::{heading_text, to_xhtml_in_dir};
 
+/// The id GitHub gives a heading with `text`, if no other has it.
+pub fn heading_slug(text: &str) -> String {
+    render::slug(text)
+}
+
+/// `text` read with the same extensions as a book's.
+pub fn events(text: &str) -> impl Iterator<Item = Event<'_>> {
+    Parser::new_ext(text, GFM_OPTIONS)
+}
+
 /// Maximum Markdown file size Verso will open or index (16 MiB).
 pub const MAX_BYTES: usize = 16 * 1024 * 1024;
 

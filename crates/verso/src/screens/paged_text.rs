@@ -3,6 +3,8 @@
 //! bottom of the area. Its owner draws those and turns the pages: `pager` keeps
 //! only their place, the page and the count of them. Laid out on the first
 //! draw, on the UI thread, so it is for short texts of a few pages.
+use std::ops::Range;
+
 use crate::{
     geom::Rect,
     gfx::{HAlign, StyledBlock, StyledPagination, TextRenderer},
@@ -126,6 +128,14 @@ impl PagedText {
             }
         }
         log::debug!("{} laid out in {:?}", self.what, started.elapsed());
+    }
+
+    /// Where `bytes` of block `block` are on the page shown, line by line.
+    pub fn rects(&mut self, text: &mut TextRenderer, block: usize, bytes: Range<usize>) -> Vec<Rect> {
+        let Some(pages) = self.pages.as_mut().filter(|pages| self.pager.page < pages.pages().len()) else {
+            return Vec::new();
+        };
+        text.styled_rects(pages, self.pager.page, self.body, block, bytes)
     }
 
     /// A page button turns a page as a swipe would; true when it did.
