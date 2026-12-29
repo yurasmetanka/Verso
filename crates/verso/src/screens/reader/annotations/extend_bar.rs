@@ -1,6 +1,7 @@
 //! The bar while a selection is extended across pages, or a saved highlight
 //! adjusted: Page back, Page on, Cancel and Done, with a line that says how in
-//! a tab on it, across from the hand.
+//! a tab on it, across from the hand. A swipe to the side on the bar turns the
+//! page as Page back and Page on do; on the page it would select.
 
 use super::*;
 use crate::ui::widgets::{BottomBar, NavButton, Toast, side_panel::Side};
@@ -89,6 +90,13 @@ impl ExtendBar {
         if g.ends_touch() {
             self.owns = false;
         }
-        (true, self.bar.on_gesture(g).map(|i| self.order[i]))
+        (true, self.bar.on_gesture(g).map(|i| self.order[i]).or_else(|| self.swiped(g)))
+    }
+    /// The button that a swipe to the side stands for, unless it is off.
+    fn swiped(&self, g: &Gesture) -> Option<Extend> {
+        let (by, _) = g.sideways()?;
+        let way = if by < 0 { Extend::PageBack } else { Extend::PageOn };
+        let on = self.order.iter().zip(&self.bar.buttons).any(|(what, button)| *what == way && !button.off);
+        on.then_some(way)
     }
 }

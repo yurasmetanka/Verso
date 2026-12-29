@@ -516,17 +516,20 @@ fn swipes_on_the_bar_change_its_size_and_never_open_quick_settings() {
         assert!(!bar.on_gesture(&Gesture::LongPress(p)).0 && !bar.on_gesture(&Gesture::End(p)).0);
         assert!(bar.folded());
     }
-    // Large, it does so where the line's touch area is over the text. Both
-    // sizes leave the page its swipes too.
+    // Large, it does so where the line's touch area is over the text. There
+    // both sizes leave the page its swipes too.
     bar.set_folded(false);
     let (over, on) = (bar.line_touch(), bar.rect());
     let above = Point::new(over.center().x, over.y + 2);
     assert!(!on.contains(above));
-    for (p, folded, owned) in [(above, false, false), (on.center(), false, true), (Point::new(300, 795), true, false)] {
+    let over_small = Point::new(300, bar.folded_touch()[0].y + 2);
+    for (p, folded, owned) in [(above, false, false), (on.center(), false, true), (over_small, true, false)] {
         bar.set_folded(folded);
-        for g in [Gesture::LongPress(p), Gesture::Swipe { dir: Direction::Left, from: p, to: Point::new(20, p.y) }] {
+        let previous = owned.then_some(BarEvent::Previous);
+        let swipe = Gesture::Swipe { dir: Direction::Right, from: p, to: Point::new(580, p.y) };
+        for (g, event) in [(Gesture::LongPress(p), None), (swipe, previous)] {
             assert!(bar.on_gesture(&Gesture::Down(p)).0);
-            assert_eq!(bar.on_gesture(&g), (owned, None), "{g:?}, small: {folded}");
+            assert_eq!(bar.on_gesture(&g), (owned, event), "{g:?}, small: {folded}");
             bar.on_gesture(&Gesture::End(p));
         }
         assert_eq!(bar.folded(), folded);
@@ -540,6 +543,41 @@ fn swipes_on_the_bar_change_its_size_and_never_open_quick_settings() {
     });
     assert!(commands.try_iter().any(|c| matches!(c, Command::Select { .. })), "a hold selects the word there");
     remove_store("search-swipes");
+}
+
+/// A swipe to the side on the bar, large or small, is a tap on ‹ or ›. With
+/// only the line left on the edge there is no bar, and it turns the page.
+#[test]
+fn a_swipe_on_the_bar_goes_from_result_to_result() {
+    let theme = Theme::for_dpi(150);
+    let (mut r, _commands) = searching("search-swipe-results", 3);
+    r.settings.page_layout.bottom.on = true;
+    test_cx(&theme, |cx| r.open_hit(0, true, cx));
+    let swipe = |r: &mut Reader, dir| {
+        draw_reader(r, &theme);
+        let bar = r.search_bar.as_ref().unwrap();
+        let from = bar.small().filter(|_| bar.folded()).unwrap_or(bar.rect()).center();
+        test_cx(&theme, |cx| {
+            r.on_gesture(Gesture::Down(from), cx);
+            r.on_gesture(Gesture::Swipe { dir, from, to: from }, cx);
+        });
+        r.search.current
+    };
+    for folded in [false, true] {
+        r.search_bar.as_mut().unwrap().set_folded(folded);
+        let on = [Direction::Left; 3].map(|dir| swipe(&mut r, dir));
+        assert_eq!(on, [Some(1), Some(2), Some(2)], "up to the last, small: {folded}");
+        let back = [Direction::Right; 3].map(|dir| swipe(&mut r, dir));
+        assert_eq!(back, [Some(1), Some(0), Some(0)], "small: {folded}");
+        assert_eq!(r.search_bar.as_ref().unwrap().folded(), folded, "it keeps its size");
+    }
+    r.settings.page_layout.bottom.on = false;
+    draw_reader(&mut r, &theme);
+    let bar = r.search_bar.as_mut().unwrap();
+    let line = bar.folded_touch()[0].center();
+    assert!(bar.on_gesture(&Gesture::Down(line)).0);
+    assert_eq!(bar.on_gesture(&Gesture::Swipe { dir: Direction::Left, from: line, to: line }), (false, None));
+    remove_store("search-swipe-results");
 }
 
 /// Results that arrive go after those on the page; the list opens on the page

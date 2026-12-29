@@ -980,6 +980,16 @@ fn a_held_step_turns_the_page_on_release() {
     // At the end there is nothing to press.
     panel.on_gesture(&Gesture::Down(more), now);
     assert_eq!(panel.on_gesture(&Gesture::Tap(more), now), None);
+    // A swipe on the panel is a tap on − or +, wherever it starts there.
+    let turned = |page| Some(PanelEvent::Chosen(JumpEvent::Turn(page)));
+    let mut swipe = |from, dir| {
+        panel.on_gesture(&Gesture::Down(from), now);
+        panel.on_gesture(&Gesture::Swipe { dir, from, to: off }, now)
+    };
+    assert_eq!(swipe(more, Direction::Left), None, "nothing after the last page");
+    assert_eq!([swipe(more, Direction::Right), swipe(less, Direction::Right)], [turned(5), turned(4)]);
+    assert_eq!(swipe(less, Direction::Left), turned(5));
+    assert_eq!(swipe(off, Direction::Right), None, "beside the panel");
 }
 
 #[test]
