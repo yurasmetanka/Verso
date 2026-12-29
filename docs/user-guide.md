@@ -2434,16 +2434,21 @@ the countdown.
 **Automatic Wi-Fi** keeps Wi-Fi off while you read. Wikipedia, Translate, Wi-Fi
 transfer, updates, downloads and a running SSH server turn it on when they need
 it. It goes off again 90 seconds after the last of them is done, and whenever
-the Kindle sleeps. **Settings → General → Wi-Fi** has two buttons for it:
+the Kindle sleeps. **Settings → General → Wi-Fi** has one choice of three:
 
-- **Automatic** (on by default) turns Automatic Wi-Fi on or off.
-- **On** switches Wi-Fi itself on or off now, like the **Wi-Fi** tile.
+- **Off:** Wi-Fi stays off until you turn it on.
+- **On:** Wi-Fi stays on.
+- **Automatic** (the default): Wi-Fi turns on only when something needs it. This
+  saves battery.
 
-The **Wi-Fi** tile is black while Wi-Fi is on. Tap it while it is white to keep
-Wi-Fi on until the Kindle sleeps. Tap it while it is black to turn Wi-Fi off. If
-something still needs Wi-Fi, it stays on until 90 seconds after that is done.
-With Automatic Wi-Fi off, turning Wi-Fi off also stops SSH, and turning Wi-Fi back
-on doesn't restart it.
+**Off** and **On** turn Automatic Wi-Fi off. **Off** also stops SSH, and turning
+Wi-Fi back on doesn't restart it.
+
+The **Wi-Fi** tile is black while Wi-Fi is on. With Automatic Wi-Fi, tap it while
+it is white to keep Wi-Fi on until the Kindle sleeps, and tap it while it is black
+to turn Wi-Fi off. If something still needs Wi-Fi, it stays on until 90 seconds
+after that is done. The choice in Settings stays **Automatic**. Without Automatic
+Wi-Fi, the tile does the same as **Off** and **On**.
 
 When you leave Verso, even through a crash, Wi-Fi goes back to how it was
 before, unless that would cut off a running SSH server. Bluetooth stays on, but
@@ -2464,6 +2469,10 @@ bottom of the screen:
   interface font, updates, help and **Advanced**. **Updates** has a dot when an
   update is available.
 
+Swipe left or right to turn the pages of a tab. After its last page, a swipe left
+opens the next tab. On its first page, a swipe right goes back to the end of the
+tab before it. This works on the five tabs only, not on the pages behind a row.
+
 Tap anywhere on a row to change it. A row with a switch turns on or off at once.
 A row with `›` opens a panel with its choices, or a page of its own. A tap in a
 panel changes the setting at once, and the panel stays open. Hold `−` or `+` to
@@ -2475,7 +2484,7 @@ you put in order yourself, has one column in the middle.
 
 **Close**, at the bottom right, leaves Settings. If **Your hand** is **Left**, it is
 at the bottom left. One level deeper, as in **Advanced** or **Quick settings**, it
-is **Back** instead. Settings opens on the page you last chose at the bottom, until
+is **Back** instead. Settings opens on the tab you last chose or swiped to, until
 you leave Verso.
 
 **Help** has this guide, the gestures, problem reports, the first setup and [About

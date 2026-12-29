@@ -57,7 +57,11 @@ fn versos_own_are_fixed_and_others_are_added_and_removed() {
     std::fs::create_dir_all(&child).unwrap();
     let mut b = Bench::new(&f.store, PageId::DictionaryFolders);
     b.settle();
-    let names = |b: &Bench| b.rows().into_iter().map(|row| (row.0, row.1)).collect::<Vec<_>>();
+    // Those under what adds one.
+    let names = |b: &Bench| {
+        let rows = b.rows().into_iter().filter(|row| !row.0.starts_with("Add "));
+        rows.map(|row| (row.0, row.1)).collect::<Vec<_>>()
+    };
     let none = "Always included · No dictionaries".to_owned();
     assert_eq!(names(&b)[..2], [("Verso".into(), none.clone()), ("Downloads".into(), none)]);
     b.press(super::super::row_for("folder", "verso"));

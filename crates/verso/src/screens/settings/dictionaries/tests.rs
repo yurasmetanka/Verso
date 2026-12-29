@@ -205,7 +205,7 @@ fn a_set_is_made_named_given_languages_and_deleted() {
     let mut b = open(&store, PageId::Lookup);
     b.press("sets");
     b.settle();
-    assert_eq!(b.rows()[0], ("Default".into(), "For every other language".into(), "2 on".into()));
+    assert_eq!(b.rows()[1], ("Default".into(), "For every other language".into(), "2 on".into()));
     b.press("new_set");
     b.type_and_save("");
     assert_eq!(b.frame.name(), "Dictionary sets", "a set needs a name");
@@ -232,7 +232,7 @@ fn a_set_is_made_named_given_languages_and_deleted() {
     assert_eq!(b.value("languages").as_deref(), Some("Russian, Ukrainian"));
     b.tap(back);
     b.settle();
-    assert_eq!(b.rows()[1], ("Reading".into(), "Russian, Ukrainian".into(), "1 on".into()));
+    assert_eq!(b.rows()[2], ("Reading".into(), "Russian, Ukrainian".into(), "1 on".into()));
 
     // Default has no languages and stays.
     b.press(super::row_for("set", DEFAULT));
@@ -249,7 +249,8 @@ fn a_set_is_made_named_given_languages_and_deleted() {
     b.answer(true);
     assert_eq!(b.frame.name(), "Dictionary sets");
     b.settle();
-    assert_eq!((b.rows()[1].0.as_str(), saved_sets(&store).len()), ("New set", 1));
+    assert!(b.rows().iter().all(|row| row.0 != "Reading"));
+    assert_eq!(saved_sets(&store).len(), 1);
 }
 
 fn saved_sets(store: &Store) -> Vec<String> {
@@ -389,7 +390,7 @@ fn what_disappears_says_missing_can_be_forgotten_and_closes_its_page() {
     let back = b.frame.back_button();
     b.tap(back);
     b.settle();
-    assert_eq!(b.rows()[0], ("a.ifo".into(), "Missing".into(), String::new()));
+    assert_eq!(b.rows()[1], ("a.ifo".into(), "Missing".into(), String::new()));
     b.name("a");
     assert_eq!(b.ids(), ["on", "up", "down", "details", "forget"]);
     b.press("forget");

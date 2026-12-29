@@ -71,7 +71,7 @@ pub(super) struct Row {
     pub(super) id: RowId,
     pub(super) label: String,
     pub(super) kind: Kind,
-    /// A gray note below the row (beside a button where it fits).
+    /// A gray note below the row.
     pub(super) note: Option<String>,
     /// The note's other texts (for a choice, the notes of its other options):
     /// the note keeps room for the tallest, so changing the row doesn't move
@@ -197,7 +197,7 @@ pub(super) enum Kind {
     /// A value between − and +, which repeat while held. A tap on a value
     /// that `types` asks for another in words.
     Stepper { value: String, less: bool, more: bool, types: bool },
-    /// A button across the column, or beside its note.
+    /// A button of a panel (`Row::button`).
     Button,
     /// A row that opens something (a page, a screen, a dialog): the label,
     /// a gray value on the right, an optional second line, and a chevron.
@@ -246,8 +246,20 @@ impl Row {
         Self::new(id, label, Kind::Stepper { value: value.into(), less, more, types: false })
     }
 
+    /// A button of a panel. On a page everything is a row (`add`, `action`).
     pub(super) fn button(id: RowId, label: impl Into<String>) -> Self {
         Self::new(id, label, Kind::Button)
+    }
+
+    /// The row that adds something to the list it is in. A list is in this
+    /// order: what adds to it, what is in it, what deletes.
+    pub(super) fn add(id: RowId, label: impl Into<String>) -> Self {
+        Self::link(id, label).end(End::Icon(Icon::ZoomIn))
+    }
+
+    /// A row that does something at once and opens nothing.
+    pub(super) fn action(id: RowId, label: impl Into<String>) -> Self {
+        Self::link(id, label).end(End::Nothing)
     }
 
     pub(super) fn link(id: RowId, label: impl Into<String>) -> Self {

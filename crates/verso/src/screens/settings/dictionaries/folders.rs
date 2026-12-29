@@ -343,18 +343,17 @@ impl Page for FoldersPage {
             shelf.is_pending()
         };
         let mut rows: Vec<Row> = problem_row(&places.shelf.borrow(), l10n).into_iter().collect();
+        rows.push(Row::add("add", l10n.t("folders-add")).search(l10n.t("dict-folders-add-search")));
+        if places.preset_offered() {
+            rows.push(Row::add("add_koreader", l10n.t("dict-folders-add-koreader")));
+        }
         rows.extend(
             places
                 .keys()
                 .iter()
                 .map(|key| Row::link(row_of(key), places.label(key, l10n)).sub(places.status(key, l10n))),
         );
-        let button = |id, name: &str| Row::button(id, l10n.t(name));
-        rows.push(button("add", "folders-add").search(l10n.t("dict-folders-add-search")));
-        if places.preset_offered() {
-            rows.push(button("add_koreader", "dict-folders-add-koreader"));
-        }
-        rows.push(button("look_again", "dict-folders-look-again").enabled(!pending));
+        rows.push(Row::action("look_again", l10n.t("dict-folders-look-again")).enabled(!pending));
         rows.push(Row::text(
             "note",
             match &places.config_error {

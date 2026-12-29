@@ -424,7 +424,7 @@ fn an_installed_pack_leads_to_the_list_or_is_removed() {
     let dir = tempfile::tempdir().unwrap();
     let (mut b, store) = with_french(&dir);
     let names: Vec<_> = b.rows().into_iter().map(|(name, ..)| name).collect();
-    let last = names.iter().position(|n| n == "French").unwrap() == 1;
+    let last = names.iter().position(|n| n == "French") > names.iter().position(|n| n == "Oxford");
     b.press("get_more");
     b.settle();
     b.press(row_of("fr-en"));

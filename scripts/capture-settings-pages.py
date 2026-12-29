@@ -74,7 +74,7 @@ FIELDS = {
     'deepl-key': ('translate', (986, 1124), (1397, 710)),
     'calibre-address': ('calibre', (200, 447), (353, 447)),
     'calibre-password': ('calibre', (200, 559), (353, 559)),
-    'new-set': ('dictionary-sets', (156, 397), (361, 400)),
+    'new-set': ('dictionary-sets', (200, 220), (353, 220)),
     'catalog-name': ('catalog', (200, 333), (353, 333)),
     'catalog-address': ('catalog', (200, 445), (353, 445)),
     'catalog-login': ('catalog', (200, 557), (353, 557)),

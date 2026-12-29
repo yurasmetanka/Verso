@@ -16,8 +16,6 @@ const QR_MM: f32 = 35.56;
 /// Between the QR code and the words.
 const GAP_MM: f32 = 4.75;
 const TOP_MM: f32 = 1.0;
-/// The room of the button under a message: it and what is around it.
-const BUTTON_MM: f32 = 15.1;
 
 /// One of the texts, below the one before it.
 pub(super) struct Words {
@@ -108,7 +106,8 @@ pub(super) fn content(live: &Live, w: i32, t: &Theme, l10n: L10n) -> (Vec<Words>
 pub(super) fn height(live: &Live, w: i32, text: &mut TextRenderer, t: &Theme, l10n: L10n) -> i32 {
     let (words, column) = content(live, w, t, l10n);
     let needs = place(words, column, text, t).1 + 2 * t.mm(TOP_MM);
-    let block = t.mm(BLOCK_MM) - if live.has_again() { t.mm(BUTTON_MM) } else { 0 };
+    // The row that starts it again is under the message then.
+    let block = t.mm(BLOCK_MM) - if live.has_again() { t.sizes.strip_h } else { 0 };
     block.max(needs)
 }
 

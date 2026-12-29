@@ -385,7 +385,7 @@ impl Page for TransferPage {
             } else {
                 "common-try-again"
             };
-            rows.push(Row::button("again", l10n.t(key)));
+            rows.push(Row::action("again", l10n.t(key)));
         }
         // Saving would undo an edit of settings.json that waits for the restart.
         rows.push(code.enabled(live.stage == Stage::Serving && !store.live_data_edited()));

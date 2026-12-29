@@ -109,13 +109,13 @@ def main():
         ('33-catalogs', dict(page='catalogs', catalogs=CATALOGS)),
         ('catalogs-none', dict(page='catalogs')),
         ('catalogs-add', dict(page='catalogs', steps=SCREEN.tap(200, 235))),
-        ('34-catalog', dict(page='catalogs', catalogs=CATALOGS, steps=settings_row([NOTE, NOTE], True))),
+        ('34-catalog', dict(page='catalogs', catalogs=CATALOGS, steps=settings_row([ROW, NOTE, NOTE], True))),
         ('catalog-kind', dict(page='catalogs', catalogs=CATALOGS,
-                              steps=[*settings_row([NOTE, NOTE], True), *settings_row([])])),
+                              steps=[*settings_row([ROW, NOTE, NOTE], True), *settings_row([])])),
         ('catalog-remove', dict(page='catalogs', catalogs=CATALOGS,
-                                steps=[*settings_row([NOTE, NOTE], True), *settings_row([ROW] * 5)])),
+                                steps=[*settings_row([ROW, NOTE, NOTE], True), *settings_row([ROW] * 5)])),
         ('catalog-landscape', dict(page='catalogs', catalogs=CATALOGS, orientation='landscape',
-                                   steps=settings_row([NOTE, NOTE], True, SIDEWAYS))),
+                                   steps=settings_row([ROW, NOTE, NOTE], True, SIDEWAYS))),
     ]
     with ThreadPoolExecutor(JOBS) as pool:
         jobs = [pool.submit(scene, name, **options) for name, options in scenes]

@@ -659,7 +659,7 @@ impl PageId {
             Self::Refresh => refresh::summary(&s, l10n),
             Self::Rotation => display::rotation_summary(store),
             Self::Hand => general::hand_label(s.hand(), l10n).into_owned(),
-            Self::Wifi => wifi::summary(&s, store),
+            Self::Wifi => wifi::summary(store),
             Self::Language => general::language_name(l10n).to_owned(),
             Self::KeyboardLayouts => keyboard::summary(&s),
             Self::InterfaceFont => ui_font::summary(&s),

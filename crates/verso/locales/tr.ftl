@@ -967,7 +967,6 @@ wifi-note-turning-off = Kapanıyor…
 wifi-note-checking = Wi-Fi denetleniyor…
 wifi-note-on-ssh = Açık. Wi-Fi’yi kapatmak SSH’yi de durdurur.
 wifi-note-unknown = Wi-Fi durumu okunamadı. Yeniden denemek için Ayarlar’ı yeniden açın.
-wifi-auto-note-later = Bir sonraki Verso açılışınızda başlar.
 wifi-auto-label = Otomatik Wi-Fi
 wifi-transfer = Wi-Fi aktarımı
 wifi-kw-wifi = kablosuz, ağ, internet

@@ -1,6 +1,6 @@
-//! Folders, behind Library: the folders with books as switches, those chosen
-//! and those a walk of the storage finds ([`FolderChoice`], which setup shows
-//! too), with how many books each holds; then Add a folder (`add_folder`).
+//! Folders, behind Library: Add a folder (`add_folder`), then the folders with
+//! books as switches, those chosen and those a walk of the storage finds
+//! ([`FolderChoice`], which setup shows too), with how many books each holds.
 use std::path::Path;
 
 use crate::i18n::L10n;
@@ -95,12 +95,11 @@ impl Page for LibraryFoldersPage {
 
     fn sections(&self) -> Vec<Section> {
         let l10n = self.env.store.l10n();
-        let mut rows = Vec::new();
+        let add = Row::add("add", l10n.t("folders-add"));
+        let mut rows = vec![add.enabled(!Store::library_folders_overridden())];
         if let Some(choice) = &self.choice {
             rows.extend(choice.rows().iter().map(|folder| folder_row(choice, folder, l10n)));
         }
-        let add = Row::button("add", l10n.t("folders-add"));
-        rows.push(add.enabled(!Store::library_folders_overridden()));
         rows.push(Row::text("note", l10n.t("library-folders-about")));
         // Under the note, so that nothing moves when the walk ends.
         if let Some(status) = self.choice.as_ref().and_then(FolderChoice::status_text) {

@@ -25,7 +25,7 @@ use crate::screens::top_drawer::tests::FakeNet;
 use crate::screens::{Action, RelayoutState};
 use crate::store::{Hand, SleepShow, TranslateProvider};
 use crate::ui::fit::SCREENS;
-use crate::ui::gesture::Gesture;
+use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::widgets::Step;
 
 fn store(dir: &tempfile::TempDir) -> Store {
@@ -249,6 +249,63 @@ fn tabs_and_close(hand: Hand) {
     b = Bench::searching(&store, "sync");
     b.tap(b.frame.list().rect_of(|row| row.name == "Sync").unwrap());
     assert_eq!((b.frame.tab(), opens(&b)), (PageId::Sync, "General settings"));
+}
+
+/// A sideways swipe turns the pages of a tab, then goes on to the tab beside
+/// it, and stops at both ends.
+#[test]
+fn a_swipe_goes_on_to_the_next_tab() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    // Too small for some tabs.
+    let mut b = Bench::new(&store, PageId::Reading);
+    (b.t, b.screen) = (Theme::for_dpi(167), Rect::new(0, 0, 800, 600));
+    b.frame = SettingsFrame::at(&b.t, b.screen, env(&store), PageId::Reading);
+    b.draw();
+    let swipe = |b: &mut Bench, dir| {
+        let at = b.screen.center();
+        b.gesture(Gesture::Swipe { dir, from: at, to: at });
+    };
+    let at = |b: &Bench| (b.frame.tab(), b.frame.list().page, b.frame.list().pages());
+    let mut there = vec![at(&b)];
+    for _ in 0..30 {
+        swipe(&mut b, Direction::Left);
+        there.push(at(&b));
+    }
+    there.dedup();
+    let every: Vec<_> = PageId::TABS
+        .into_iter()
+        .flat_map(|tab| {
+            let pages = there.iter().find(|(shown, ..)| *shown == tab).expect("each tab").2;
+            (0..pages).map(move |page| (tab, page, pages))
+        })
+        .collect();
+    assert_eq!(there, every, "each page of each tab, once");
+    assert!(every.len() > PageId::TABS.len(), "a tab has more than one page");
+    assert_eq!(open_last(&b.t, b.screen, &env(&store)).name(), PageId::General.log_name());
+    let mut back = vec![at(&b)];
+    for _ in 0..30 {
+        swipe(&mut b, Direction::Right);
+        back.push(at(&b));
+    }
+    back.dedup();
+    back.reverse();
+    assert_eq!(back, every, "and all of them back");
+
+    // Not beside a panel, on a page behind a row, or on a tab that Search found.
+    let mut b = Bench::new(&store, PageId::Reading);
+    b.press("by_tap");
+    swipe(&mut b, Direction::Left);
+    assert_eq!((b.frame.name(), b.frame.tab()), (PageId::TapZones.log_name(), PageId::Reading));
+    let mut found = Bench::searching(&store, "sync");
+    found.tap(found.frame.list().rect_of(|row| row.name == "Sync").unwrap());
+    for (b, tab) in [(&mut Bench::new(&store, PageId::Advanced), PageId::General), (&mut found, PageId::Sync)] {
+        let name = b.frame.name();
+        for dir in [Direction::Left, Direction::Right] {
+            (0..5).for_each(|_| swipe(b, dir));
+            assert_eq!((b.frame.name(), b.frame.tab()), (name, tab));
+        }
+    }
 }
 
 /// A tap outside a panel only closes it: the row under it does nothing.
@@ -500,20 +557,6 @@ fn a_saved_report_says_where_to_send_it() {
     assert!(attach.contains("anyone can read"), "it is public: {attach}");
     b.tap(ok);
     assert!(saved(&b).is_none());
-}
-
-/// A gray button is only as wide as its words, and so is what takes its taps.
-#[test]
-fn a_gray_button_takes_taps_only_where_it_is_drawn() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = store(&dir);
-    let mut b = Bench::new(&store, PageId::LibraryFolders);
-    let button = b.frame.control("add");
-    let beside = b.screen.w - b.t.sizes.margin_page - 1;
-    b.tap(Rect::new(beside, button.y, 1, button.h));
-    assert_eq!(b.frame.name(), "Library folders", "beside it");
-    b.press("add");
-    assert_eq!(b.frame.name(), "Add folder");
 }
 
 /// The names of everything `settings.json` can hold, also what is left out of
