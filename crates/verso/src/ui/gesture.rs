@@ -45,6 +45,16 @@ impl Gesture {
         matches!(self, Gesture::Tap(_) | Gesture::Swipe { .. } | Gesture::Cancel(_) | Gesture::End(_))
     }
 
+    /// A swipe to the side: which arrow it stands for (1 is `›`, a swipe to
+    /// the left, and -1 is `‹`), and where it began.
+    pub fn sideways(&self) -> Option<(isize, Point)> {
+        match *self {
+            Gesture::Swipe { dir: Direction::Left, from, .. } => Some((1, from)),
+            Gesture::Swipe { dir: Direction::Right, from, .. } => Some((-1, from)),
+            _ => None,
+        }
+    }
+
     /// The same gesture `dx`, `dy` further.
     pub fn moved(&self, dx: i32, dy: i32) -> Self {
         let at = |p: Point| Point::new(p.x + dx, p.y + dy);

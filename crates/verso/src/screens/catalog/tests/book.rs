@@ -201,4 +201,17 @@ fn many_files_page_in_their_panel_on_a_small_screen() {
         assert_eq!(panel.pressed().0, before + 1);
     }
     assert_eq!(reached, count);
+
+    // A swipe on the panel does what the arrows do, and stops where they do.
+    let (last, inside) = (panel.pressed().0, panel.rect().center());
+    let mut swipe = |from: Point, dir| {
+        panel.on_gesture(&Gesture::Down(from), page, &t);
+        assert_eq!(panel.on_gesture(&Gesture::Swipe { dir, from, to: from }, page, &t), None);
+        panel.pressed().0
+    };
+    assert_eq!(swipe(inside, Direction::Left), last, "nothing after the last page");
+    assert_eq!(swipe(Point::new(5, 300), Direction::Right), last, "beside the panel");
+    let back: Vec<_> = (0..=last).map(|_| swipe(inside, Direction::Right)).collect();
+    assert_eq!(back, (0..last).rev().chain([0]).collect::<Vec<_>>());
+    assert_eq!(swipe(inside, Direction::Left), 1);
 }

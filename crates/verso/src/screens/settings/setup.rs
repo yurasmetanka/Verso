@@ -1,7 +1,8 @@
 //! First-time setup: up to five pages over Home on the first launch (Welcome,
 //! Turning pages, Your books, From your other readers, Ready), and again from
 //! Settings → General → Help. The bottom bar has Back, "2 of 5", Skip setup and
-//! Next, which is under the thumb (`bar`). Every choice is saved the moment it
+//! Next, which is under the thumb (`bar`). A swipe to the side goes to the page
+//! before or after too, but never ends setup. Every choice is saved the moment it
 //! is made, through the same settings as Settings; only Skip and Start set
 //! `Settings::setup_done`, so closing midway shows setup again from Welcome
 //! with the choices in place.
@@ -522,6 +523,15 @@ impl SetupScreen {
         }
         if let Gesture::Swipe { dir: dir @ (Direction::Left | Direction::Right), .. } = g {
             let part = self.header.on_swipe(dir);
+            // Past the page's parts, the page Back or Next goes to.
+            if part.is_none()
+                && let Some((by, _)) = g.sideways()
+                && let Some(page) = self.page.checked_add_signed(by).filter(|&page| page < self.pages.len())
+            {
+                self.go(page, t);
+                cx.redraw();
+                return Action::None;
+            }
             self.turn(part, cx);
         }
         if let Gesture::Down(p) = g {

@@ -169,7 +169,8 @@ impl FilesPanel {
         self.panel.as_ref().is_some_and(|panel| panel.contains(p))
     }
 
-    /// `page` as in `place`, which a tap on an arrow does again.
+    /// `page` as in `place`, which a tap on an arrow does again. A swipe to
+    /// the side does the same as the arrow.
     pub(super) fn on_gesture(&mut self, g: &Gesture, page: Rect, t: &Theme) -> Option<FilesEvent> {
         if let Gesture::Down(p) = *g {
             self.outside = !self.contains(p);
@@ -183,9 +184,10 @@ impl FilesPanel {
                 chosen = Some(self.files[*file].acquisition);
             }
         }
+        let swiped = g.sideways().map(|(by, _)| by);
         let mut turned = None;
         for (arrow, by) in self.arrows.iter_mut().flatten().zip([-1isize, 1]) {
-            if tapped(arrow.on_gesture(g)) && !arrow.dimmed {
+            if (tapped(arrow.on_gesture(g)) || swiped == Some(by)) && !arrow.dimmed {
                 turned = self.page.checked_add_signed(by);
             }
         }

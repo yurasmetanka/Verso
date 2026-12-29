@@ -150,11 +150,15 @@ impl<E: Copy + PartialEq> ActionPanel<E> {
         (arrows.chain(tiles).position(Tile::is_pressed), text.map_or(0, |text| text.page))
     }
 
-    /// The event of the tile tapped.
+    /// The event of the tile tapped. A swipe to the side on the panel turns the
+    /// text's pages as its arrows do.
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<E> {
+        // Touches on the bars around it come here too.
+        let swiped = g.sideways().filter(|&(_, from)| self.contains(from)).map(|(by, _)| by);
         let tapped = |tile: &mut Tile| matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd));
         if let Some(text) = &mut self.text {
-            let turned = text.arrows().map(tapped).collect::<Vec<_>>();
+            let arrows = text.arrows().zip([-1, 1]);
+            let turned = arrows.map(|(arrow, by)| tapped(arrow) || swiped == Some(by)).collect::<Vec<_>>();
             match turned[..] {
                 [true, _] => text.page = text.page.saturating_sub(1),
                 [_, true] => text.page = (text.page + 1).min(text.pages() - 1),
@@ -384,6 +388,7 @@ fn beside_text(text: &[Rect], h: i32, page: Rect, gap: i32) -> Option<i32> {
 mod tests {
     use super::*;
     use crate::gfx::{Canvas, IconRenderer, TextRenderer};
+    use crate::ui::gesture::Direction;
 
     const SCREEN: Rect = Rect::new(0, 0, 1236, 1648);
 
@@ -453,6 +458,17 @@ mod tests {
             }
         }
         assert_eq!(read, note, "every line once, and it stops at the end");
+        // A swipe on the panel does the same; one beside it isn't the text's.
+        let (on, beside) = (panel.rect().center(), Point::new(1200, 800));
+        let mut swipe = |from, dir| {
+            panel.on_gesture(&Gesture::Down(from));
+            assert_eq!(panel.on_gesture(&Gesture::Swipe { dir, from, to: from }), None);
+            panel.visual_state().1
+        };
+        assert_eq!(swipe(on, Direction::Left), pages - 1, "the last page");
+        assert_eq!(swipe(beside, Direction::Right), pages - 1);
+        let back: Vec<_> = (0..pages).map(|_| swipe(on, Direction::Right)).collect();
+        assert_eq!(back, (0..pages - 1).rev().chain([0]).collect::<Vec<_>>());
         // The rest is still tappable.
         let tile = panel.tile(4).unwrap().rect().center();
         panel.on_gesture(&Gesture::Down(tile));

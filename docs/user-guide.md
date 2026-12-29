@@ -99,10 +99,13 @@ asleep.
     Amazon's reader. It shows only the readers that are on the device.
   - **Ready** shows the gestures to use while reading.
 
-  Every choice is saved right away. **Skip setup** and **Start** end setup. If
-  you close Verso before that, setup starts at Welcome the next time, with your
-  choices kept. To go through it again, use **Settings → General → Help → Run
-  setup again**. It shows what is set now, and changes only what you change.
+  **Back** and **Next** go from page to page, and so does swiping sideways.
+  **Skip setup** and **Start** end setup.
+
+  Every choice is saved right away. If you close Verso before setup ends, it
+  starts at Welcome the next time, with your choices kept. To go
+  through it again, use **Settings → General → Help → Run setup again**. It
+  shows what is set now, and changes only what you change.
 - **Uninstall:** if you want to keep your progress, highlights, notes and
   exports, first copy `verso/data/` (`/mnt/us/verso/data/`) somewhere safe.
   Then, over USB, delete `verso`, `extensions/verso`, `documents/Verso.sh` and
@@ -372,8 +375,9 @@ seconds of opening it, you may see the Kindle's Home for a moment.
   it starts. Accented letters count as plain ones, and every digit is under
   `#`. In a folder with both folders and books, the letters are those of
   whichever there are more of. Under **Go to a page**, **−** and **+** turn the
-  page behind the panel. Hold one to count through the pages quickly; the page
-  turns when you let go. Tap outside the panel to close it.
+  page behind the panel, and so does swiping sideways on the panel. Hold a
+  button to count through the pages quickly; the page turns when you let go.
+  Tap outside the panel to close it.
 - **Full location:** inside a folder, tap the title to see which folders it is
   in. Holding a folder shows that too.
 - **Covers:** choose how they look in **Settings → Library → Covers**:
@@ -528,8 +532,8 @@ Tap outside the panel to close it.
   - **Details** opens a page with the cover, author, series, language, format,
     status and file of the book, and your reading stats for it. **Synopsis**
     opens a page with the book's synopsis, and is there when the book has one.
-    On either page, turn a long text with the arrows under it, and tap **Back**
-    to return to where you were.
+    On either page, turn a long text with the arrows under it or by swiping
+    sideways, and tap **Back** to return to where you were.
   - **Finished** marks the book as finished, and **Gave up** as one you won't
     finish. **Gave up** is offered once you've started the book. The button is
     black while the mark is on. Tap it again to take the mark off.
@@ -657,9 +661,11 @@ Tap **Try again** when you have checked it.
 
 Tap a book to see its cover, what the catalog says about it, and the files it
 has. **Download** gets the best file for reading, which is EPUB if there is one.
-**Other files** lists the rest with their sizes. Tap one to download it. **The
-first chapters** is only a sample. It goes into your library like a book. Verso
-can download freely available files. It cannot buy or borrow books for you.
+**Other files** lists the rest with their sizes. Tap one to download it. If they
+don't all fit, turn the list with the arrows below it or by swiping sideways on
+it. **The first chapters** is only a sample. It goes into your library like a
+book. Verso can download freely available files. It cannot buy or borrow books
+for you.
 
 Downloads run one at a time, and the others wait. **Stop** ends a download. You
 can look around the catalog or read while a book downloads. A stopped or
@@ -1116,7 +1122,8 @@ a remote may disconnect for a moment when Wi-Fi turns off.
     automatic brightness, on Kindles with a light sensor.
   - **The bar at the bottom** shows the chapter, how much of the book you have
     read, and the pages and time left. `‹` and `›` go to the chapter before and
-    after. Drag the knob to go anywhere in the book. The way back then takes
+    after. Swiping sideways on the bar, above the line with the knob, does the
+    same. Drag the knob to go anywhere in the book. The way back then takes
     you to where you were. The bar is divided into chapters, or into parts
     when the book has too many chapters to show. A book without chapters has a
     plain bar, and no `‹` and `›`.
@@ -1159,7 +1166,8 @@ a remote may disconnect for a moment when Wi-Fi turns off.
     searches in this book. Each book has its own. Tap one to search for it
     again, or hold it to remove it.
   - **Opening a result:** tap it. The page opens with the match in black and a
-    bar below it. `‹` and `›` go to the result before and after. **Results**
+    bar below it. `‹` and `›` go to the result before and after. Swiping sideways
+    on the bar does the same, also when the bar is small. **Results**
     opens the list again, at the result you opened last.
   - **Leaving the search:** the button with a page number, such as **Page 95**,
     takes you back to the page where you began to search, and ends the search.
@@ -1495,9 +1503,10 @@ the panel goes back too.
   selection up.
 - **Selecting more than one page:** tap **Select more** in the panel. Four
   buttons at the bottom take its place. Turn pages with **Page back** and
-  **Page on**. Then drag an end, or tap where the passage should end. If an end
-  would be behind the buttons, the page moves up. **Done** brings the panel
-  back, and **Cancel** gives the selection up.
+  **Page on**, or by swiping sideways on the bar with the buttons. Then drag
+  an end, or tap where the passage should end. If an end would be behind the
+  buttons, the page moves up. **Done** brings the panel back, and **Cancel**
+  gives the selection up.
 - **Writing a note:** the keyboard opens with a field above it, and you still see
   the passage. **Save** on the keyboard keeps the note and highlights the
   passage. The × empties the field. Tap the page to close the keyboard. If you
@@ -1554,7 +1563,8 @@ the panel goes back too.
   right counts every page, also those left out of progress.
   - **Tap an entry** to open its panel. It has the same buttons as a highlight on
     the page, and **Open page** to go there. It also shows the whole text when
-    the list has room for only part of it. A bookmark has **Remove**,
+    the list has room for only part of it. Turn a long text with the arrows below
+    it or by swiping sideways on the panel. A bookmark has **Remove**,
     **Add note** and **Open page**.
   - **Tap the title or swipe up** to choose what the page shows: **All**,
     **Highlights** or **Bookmarks**. **Import** and **Export** are there too.
