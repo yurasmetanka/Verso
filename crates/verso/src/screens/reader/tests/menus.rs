@@ -296,11 +296,12 @@ fn the_corner_and_the_menu_ribbon_toggle_the_bookmark_without_rendering_the_page
     let _ = std::fs::remove_dir_all(settings_path(&r).parent().unwrap());
 }
 
-/// Tap turns off (saved by its tile while the book is open): the sides do
-/// nothing, and everything else a touch or a button does stays, in books
-/// both ways round and in comics.
+/// Page taps off (saved by its tile while the book is open): a tap neither
+/// turns the page, opens the menu nor bookmarks. Swipes open both menus, so
+/// nobody is stuck, and buttons and links stay, in books both ways round, in
+/// comics and in a part of a page.
 #[test]
-fn tap_turns_off_leaves_swipes_buttons_links_the_menu_and_the_corner() {
+fn page_taps_off_leaves_only_swipes_buttons_and_links() {
     use crate::geom::Point;
     use crate::library::PageProgression;
     let theme = Theme::for_dpi(150);
@@ -309,9 +310,12 @@ fn tap_turns_off_leaves_swipes_buttons_links_the_menu_and_the_corner() {
         Direction::Left => Gesture::Swipe { dir, from: right, to: left },
         _ => Gesture::Swipe { dir, from: left, to: right },
     };
-    for (name, rtl, comic) in
-        [("tap-turns-ltr", false, false), ("tap-turns-rtl", true, false), ("tap-turns-comic", false, true)]
-    {
+    for (name, rtl, comic, zoomed) in [
+        ("page-taps-ltr", false, false, false),
+        ("page-taps-rtl", true, false, false),
+        ("page-taps-comic", false, true, false),
+        ("page-taps-zoomed", false, true, true),
+    ] {
         remove_store(name);
         let (mut r, commands) = test_reader(name);
         r.pages = 9;
@@ -322,7 +326,7 @@ fn tap_turns_off_leaves_swipes_buttons_links_the_menu_and_the_corner() {
         } else {
             r.page_progression = Some(if rtl { PageProgression::Rtl } else { PageProgression::Ltr });
         }
-        // As saved, so the background sync below changes only Tap turns.
+        // As saved, so the background sync below changes only the taps.
         r.store.save_settings(&r.settings).unwrap();
         // Where a touch on page 4 leads.
         let turned = |r: &mut Reader, g: Gesture| {
@@ -358,18 +362,37 @@ fn tap_turns_off_leaves_swipes_buttons_links_the_menu_and_the_corner() {
             r.on_key(KeyAction::PageNext, cx);
         });
         assert_eq!(r.target, 5, "{name}");
-        // A link on a side, the bookmark corner and the menu.
+        // A link on a side.
         let mut page = (*test_page(1, 4)).clone();
         page.links = vec![(7, Rect::new(right.x - 10, right.y - 10, 20, 20))];
         (r.target, r.shown, r.pending_turn) = (4, Some(Arc::new(page)), false);
         let _ = commands.try_iter().count();
         tap_at(&mut r, &theme, right);
         assert!(commands.try_iter().any(|c| matches!(c, Command::Link(request) if request.link == 7)), "{name}");
+        // The bookmark corner and the middle.
         r.annotations.ready = true;
-        assert_eq!(turned(&mut r, Gesture::Tap(Point::new(598, 2))), 4, "{name}");
-        assert!(commands.try_iter().any(|c| matches!(c, Command::Opening(_))), "{name}: bookmarks");
-        turned(&mut r, Gesture::Tap(Point::new(300, 400)));
-        assert!(matches!(r.overlay, Overlay::Menu(_)), "{name}");
+        for p in [Point::new(598, 2), Point::new(300, 400)] {
+            assert_eq!(turned(&mut r, Gesture::Tap(p)), 4, "{name}");
+            assert!(commands.try_iter().all(|c| !matches!(c, Command::Opening(_))), "{name}: no bookmark");
+            assert!(matches!(r.overlay, Overlay::None), "{name}: no menu");
+        }
+        // The menus.
+        let mut page = (*test_page(1, 4)).clone();
+        page.zoomed = zoomed;
+        r.shown = Some(Arc::new(page));
+        assert!(r.allows_top_drawer(), "{name}: down opens quick settings");
+        let up = Gesture::Swipe { dir: Direction::Up, from: Point::new(300, 600), to: Point::new(300, 300) };
+        test_cx(&theme, |cx| {
+            r.on_gesture(up, cx);
+        });
+        assert!(matches!(r.overlay, Overlay::Menu(_)), "{name}: up opens the menu");
+        // A tap beside the menu closes it, later than the swipe that opened it.
+        test_cx(&theme, |cx| {
+            cx.now += Duration::from_secs(1);
+            r.on_gesture(Gesture::Down(Point::new(30, 200)), cx);
+            r.on_gesture(Gesture::Tap(Point::new(30, 200)), cx);
+        });
+        assert!(matches!(r.overlay, Overlay::None), "{name}: a tap on the page closes it");
         remove_store(name);
     }
 }

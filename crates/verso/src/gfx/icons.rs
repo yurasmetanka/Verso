@@ -94,7 +94,7 @@ pub enum Icon {
     Zap,
     /// The Top Drawer's Deep black tile (Lucide `contrast`, its half filled).
     Contrast,
-    /// The Top Drawer's Tap turns tile (Lucide `pointer`).
+    /// The Top Drawer's Page taps tile (Lucide `pointer`).
     Pointer,
     /// The keyboard's → (Lucide `arrow-right`), Shift (`arrow-big-up`) and
     /// Backspace (`delete`).

@@ -42,7 +42,7 @@ COLORSOFT = sim.Screen(1264, 1680, 300)
 
 
 def with_tile(tile):
-    """Eight tiles with `tile` instead of Tap turns."""
+    """Eight tiles with `tile` instead of Page taps."""
     return [tile if t == 'tap_turns' else t for t in EIGHT]
 
 

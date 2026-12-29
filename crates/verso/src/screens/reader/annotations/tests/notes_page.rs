@@ -27,6 +27,7 @@ struct Opened {
     kept: Option<Kept>,
     color: bool,
     fixed: bool,
+    no_corner: bool,
 }
 
 impl Page {
@@ -56,6 +57,7 @@ impl Page {
             color: opened.color,
             rtl: false,
             fixed: opened.fixed,
+            corner: !opened.no_corner,
         };
         let view = View::new(&t, setup, open, state, numbering(&map, mode, stable));
         let (text, icons) = (TextRenderer::new(), IconRenderer::default());
@@ -119,8 +121,17 @@ pub(in crate::screens::reader) fn wide_fills(t: &Theme, screen: Rect, hand: Side
     let places = crate::screens::book_page::places(BookKind::Text, true, hand);
     let setup = Setup { places, twelve_hours: false, hand, side: hand, now: Instant::now() };
     let store = crate::store::Store::at(std::env::temp_dir().join("verso-no-store"));
-    let open =
-        ViewSetup { screen, ids: None, here: None, kept: None, store: &store, color: true, rtl: false, fixed: false };
+    let open = ViewSetup {
+        screen,
+        ids: None,
+        here: None,
+        kept: None,
+        store: &store,
+        color: true,
+        rtl: false,
+        fixed: false,
+        corner: true,
+    };
     let mut view = View::new(t, setup, open, &state, pages());
     let shown = |view: &mut View| {
         crate::ui::fit::drawn("Notes", t, screen, |cx| view.draw(cx, &state, pages(), false, Some("7")))
@@ -678,11 +689,17 @@ fn a_failed_save_shows_over_the_bar_and_its_button_tries_again() {
 #[test]
 fn an_empty_page_says_only_what_the_book_can_do() {
     let state = ready(&[]);
-    for (fixed, says) in [
-        (false, "Hold a word and drag to highlight. Tap the top right corner of a page to bookmark it."),
-        (true, "Tap the top right corner of a page to bookmark it."),
+    for (fixed, no_corner, says) in [
+        (false, false, "Hold a word and drag to highlight. Tap the top right corner of a page to bookmark it."),
+        (true, false, "Tap the top right corner of a page to bookmark it."),
+        (false, true, "Hold a word and drag to highlight. Choose Bookmark in the menu to bookmark a page."),
+        (true, true, "Choose Bookmark in the menu to bookmark a page."),
     ] {
-        let page = Page::new(&state, PW5, Opened { fixed, ..Default::default() });
+        let page = Page::new(&state, PW5, Opened { fixed, no_corner, ..Default::default() });
         assert_eq!(page.view.empty_hint(), says);
+        // Quick settings can switch the taps while the page is open.
+        let mut switched = Page::new(&state, PW5, Opened { fixed, no_corner: !no_corner, ..Default::default() });
+        switched.view.set_corner(!no_corner);
+        assert_eq!(switched.view.empty_hint(), says);
     }
 }

@@ -397,7 +397,7 @@ impl SetupScreen {
             }
             Target::Turn(turn) => {
                 let what =
-                    if turn == pictures::Turn::Swipes { "settings-what-tap-turns" } else { "settings-what-tap-zones" };
+                    if turn == pictures::Turn::Swipes { "settings-what-page-taps" } else { "settings-what-tap-zones" };
                 save(&self.store, cx, what, |s| turn.set(s));
                 self.tried = None;
             }

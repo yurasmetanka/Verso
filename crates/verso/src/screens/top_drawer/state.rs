@@ -81,7 +81,7 @@ impl TopDrawer {
         self
     }
 
-    /// Whether taps turn pages.
+    /// Whether taps on the page of a book do something.
     pub fn with_tap_turns(mut self, on: bool) -> Self {
         self.set_tap_turns(on);
         self

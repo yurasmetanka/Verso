@@ -41,6 +41,7 @@ impl Reader {
             color: self.store.color_mode() == crate::gfx::ColorMode::Color32,
             rtl: self.book_rtl(),
             fixed: self.pdf.is_some(),
+            corner: self.settings.corner_bookmarks(),
         };
         annotations::View::new(cx.theme, self.page_setup(cx.now), open, &self.annotations, self.notes_numbering())
     }
@@ -522,7 +523,7 @@ impl Reader {
     }
     /// The bookmark corner's side in pixels, when the corner tap is on.
     pub(super) fn bookmark_corner(&self, t: &Theme) -> Option<i32> {
-        self.settings.bookmark_corner.then(|| t.mm(reader::BOOKMARK_CORNER_MM))
+        self.settings.corner_bookmarks().then(|| t.mm(reader::BOOKMARK_CORNER_MM))
     }
     pub(super) fn on_bookmark_corner(&self, p: crate::geom::Point, t: &Theme) -> bool {
         reader::tap_zone(self.screen, p, self.settings.tap_zones, self.bookmark_corner(t), self.is_rtl())
