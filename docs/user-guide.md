@@ -367,10 +367,20 @@ Accents don't matter: `di tim` finds *Đi tìm*, and `елка` finds *Ёлка*
   group. If it finds nothing there, the page says where it looked, for example
   *Nothing found in Mystery*. **Search all books** below looks everywhere.
 
-**Searched before:** while the field is empty, the page lists your last five
-searches, with the newest first. Tap one to search for it again. Verso keeps a
-search when you press **Search** on the keyboard or open a book you found. To
-forget a search, hold it and tap **Remove**. **Remove all** clears the list.
+**Added lately:** while the field is empty, the page shows the covers of the
+four books you added last, with the newest first. If you opened Search from a
+folder or a group, they are the newest books in there. Tap a cover to open the
+book, or hold it for the same panel as in Library.
+
+**Searched before:** under the covers, the page lists your last five searches,
+with the newest first. If there isn't room for all of them, the oldest are left
+out. More fit when you put the keyboard away. On a screen turned on its side,
+the covers and the searches may not both fit above the keyboard. The page then
+shows the searches, and the covers come back when you put the keyboard away.
+
+Tap a search to search for it again. Verso keeps a search when you press
+**Search** on the keyboard or open a book you found. To forget a search, hold it
+and tap **Remove**. **Remove all** clears the list.
 
 When you come back from a book, your search is still there. If you go to Home,
 Library or Stats, the next search starts empty.

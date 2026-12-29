@@ -4,7 +4,8 @@
 //! has its own rows. Grid changes refresh with `Clean`, which cleans the
 //! old covers away, and with `Ui` where there are none.
 //!
-//! Children: `refreshing` (what Library and Search show), `search_page`,
+//! Children: `refreshing` (what Library and Search show), `search_page` with
+//! the newest books on it (`lately`),
 //! `frame` (Library around its grid), `panels` (its two side panels),
 //! `held_place` (what held folders and groups offer), `question` and `jump`
 //! (two more panels), `selection`, `moving` with its page `move_page`,
@@ -66,6 +67,7 @@ mod gesture;
 mod held_place;
 mod home;
 mod jump;
+mod lately;
 mod move_page;
 mod moving;
 mod name_field;
@@ -312,6 +314,9 @@ pub struct Books {
     /// The page or what it shows changed since the neighbouring pages'
     /// covers were last handed to the prefetcher (set by `prioritize`).
     neighbours_due: bool,
+    /// Search's newest books were drawn without some of their covers, which
+    /// are being decoded (`lately`).
+    covers_due: bool,
     /// The worker's groups for `index` (see `use_collections`); built
     /// here when needed if it couldn't send them.
     groups: Option<Arc<Groups>>,
@@ -536,6 +541,7 @@ impl Books {
             folders: Vec::new(),
             shared_names: HashSet::new(),
             neighbours_due: false,
+            covers_due: false,
             groups: None,
             status_groups: None,
             states_seq: None,

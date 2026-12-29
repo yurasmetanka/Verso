@@ -274,7 +274,7 @@ fn the_bottom_bar_opens_each_place_and_stats_goes_over_books() -> anyhow::Result
             assert!(matches!(books.open_place(place, cx), Action::None));
         }
         assert_eq!(books.search.as_ref().unwrap().field.value(), "");
-        assert!(books.books.is_empty());
+        assert!(books.asks_nothing());
         books.open_place(Place::Library, cx);
         assert!(!books.is_home());
         books.open_place(Place::Library, cx);

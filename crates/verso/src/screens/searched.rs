@@ -28,6 +28,23 @@ const NOTHING_LINES: i32 = 3;
 const WAY_OUT_TOP_MM: f32 = 15.07;
 const WAY_OUT_H_MM: f32 = 6.94;
 
+/// The height of a heading on the page of an empty field.
+pub fn heading_h(t: &Theme) -> i32 {
+    t.mm(HEADING_TOP_MM) + t.text.detail.line
+}
+
+/// The least the earlier searches need: their heading and one row.
+pub fn least_h(t: &Theme) -> i32 {
+    heading_h(t) + t.mm(HEADING_GAP_MM) + t.mm(ROW_MM)
+}
+
+/// A heading at the top of `area`.
+pub fn draw_heading(cx: &mut DrawCx, area: Rect, text: &str) {
+    let t = cx.theme;
+    let line = Rect { y: area.y + t.mm(HEADING_TOP_MM), h: t.text.detail.line, ..area };
+    cx.label(text, t.text.detail, INK_SOFT, line, HAlign::Left);
+}
+
 /// The earlier searches, newest first, and their rows.
 pub struct SearchedBefore {
     words: Vec<String>,
@@ -45,7 +62,7 @@ impl Default for SearchedBefore {
 impl SearchedBefore {
     /// Lays `words` out in `area`, the page's text column.
     pub fn place(&mut self, words: Vec<String>, screen: Rect, area: Rect, t: &Theme) {
-        let heading = t.mm(HEADING_TOP_MM) + t.text.detail.line + t.mm(HEADING_GAP_MM);
+        let heading = heading_h(t) + t.mm(HEADING_GAP_MM);
         let rows = Rect { y: area.y + heading, h: area.h - heading, ..area };
         self.rows = list_grid(screen, rows, words.len(), t.mm(ROW_MM), t);
         (self.words, self.area) = (words, area);
@@ -77,8 +94,7 @@ impl SearchedBefore {
             return;
         }
         let t = cx.theme;
-        let heading = Rect { y: self.area.y + t.mm(HEADING_TOP_MM), h: t.text.detail.line, ..self.area };
-        cx.label(&cx.l10n.t("library-search-before"), t.text.detail, INK_SOFT, heading, HAlign::Left);
+        draw_heading(cx, self.area, &cx.l10n.t("library-search-before"));
         let words = quiet_words(t);
         let top = self.rows.rect().y;
         self.rows.draw(cx, |cx, i, row, pressed| {

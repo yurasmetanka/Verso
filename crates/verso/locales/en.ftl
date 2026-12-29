@@ -3161,6 +3161,8 @@ library-save-nav-error = Couldn’t save library navigation: { $error }
 library-save-status-error = Couldn’t save book status: { $error }
 library-search-before = Searched before
 library-search-in = Search in
+# Over the covers of the newest books, while nothing is typed.
+library-search-lately = Added lately
 library-search-nothing = Nothing found
 # $place is the folder, author, series or genre Search was opened in.
 library-search-nothing-in = Nothing found in { $place }
