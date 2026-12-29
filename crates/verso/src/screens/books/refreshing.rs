@@ -83,25 +83,30 @@ impl Books {
         let ranks = self.sort_ranks();
         let folder = self.navigation.folder.as_ref().and_then(|p| self.collections.folders.get(p));
         let books = &self.index.books;
-        // The first of them keep the order of their series.
-        let mut in_series = 0;
+        // The first of them keep the order they come in: their series', or
+        // the newest first.
+        let mut in_order = 0;
         (self.tiles, self.parts) = Default::default();
         let mut shown: Vec<usize> = if let Some(view) = group_view {
-            (self.tiles, self.parts, in_series) = (view.tiles, view.parts, view.in_series);
+            (self.tiles, self.parts, in_order) = (view.tiles, view.parts, view.in_series);
             view.books
         } else {
             if let Some(search) = &self.search {
-                let all = if search.folded.is_empty() { 0 } else { books.len() };
-                (0..all)
+                let mut found: Vec<usize> = (0..books.len())
                     .filter(|&i| books[i].available && search.cache.matches(&books[i], &search.folded, &search.scope))
-                    .collect()
+                    .collect();
+                if search.asks_nothing() {
+                    found = sort::newest(books, found, lately::MOST);
+                    in_order = found.len();
+                }
+                found
             } else {
                 // The hierarchy was built from this index: its positions hold.
                 folder.map_or_else(Vec::new, |f| f.indices.clone())
             }
         };
-        if in_series < shown.len() {
-            sort::order_by_keys(books, self.sort_keys.get(books, self.sort, &ranks), &mut shown[in_series..]);
+        if in_order < shown.len() {
+            sort::order_by_keys(books, self.sort_keys.get(books, self.sort, &ranks), &mut shown[in_order..]);
         }
         self.books = ShownBooks::Indexed(shown);
         // The large book lives on Home only; Library and Search are plain grids.

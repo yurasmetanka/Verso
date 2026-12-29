@@ -172,7 +172,7 @@ fn search_typing_debounces_and_flushes_on_clear_submit_or_dismiss() -> anyhow::R
         books.edit_search(&TextInput::Clear, cx);
         assert!(books.deadline().is_none());
         assert!(!books.busy());
-        assert!(books.books.is_empty() && !books.frame.head.menu, "nothing is asked for");
+        assert!(books.asks_nothing() && !books.frame.head.menu, "nothing to sort");
 
         // Typing then backspacing back to the committed query cancels the pending debounce.
         books.edit_search(&TextInput::Insert("x".into()), cx);
@@ -423,7 +423,7 @@ fn the_page_works_beside_the_keyboard_and_a_tap_on_nothing_puts_it_away() -> any
         books.edit_search(&TextInput::Submit, cx);
         let clear = books.search.as_ref().unwrap().field.clear_rect(&t).unwrap().center();
         tap(&mut books, clear, cx);
-        assert!(books.books.is_empty() && !books.typing());
+        assert!(books.asks_nothing() && !books.typing());
 
         // The title puts the keyboard away for its panel; so does a book.
         books.show_keyboard(true, &t);
@@ -500,6 +500,67 @@ fn searches_are_kept_for_the_search_key_or_an_opened_book_and_run_again_from_the
         books.tap_menu("Remove all", cx);
         assert!(store.typed().searches(SearchedIn::Library).is_empty());
         assert!(books.search.as_ref().unwrap().rows().cells().is_empty());
+    });
+    drop(books);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn the_empty_page_shows_the_newest_books_of_the_place_searched_in() -> anyhow::Result<()> {
+    let (store, root) = collection_fixture("search-lately")?;
+    let mut index = store.library();
+    // Book 3 is the newest, then the one in the other folder; 7 and 5 were
+    // copied together, so their titles order them.
+    for (id, added) in [(3, 90), (21, 80), (7, 70), (5, 70), (20, 60)] {
+        index.books[id].stamp.modified_secs = 2_000_000_000 + added;
+    }
+    store.save_library(&index)?;
+    let t = Theme::for_dpi(300);
+    let screen = Rect::new(0, 0, 1236, 1648);
+    let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+    with_cx(&t, screen, |cx| {
+        let library = library_grid(screen, library_area(screen, &t), Items::Count(4), LibraryView::Tiles, &t);
+        books.toggle_search(cx);
+        assert_eq!(books.visible_book_ids(), ["3", "21", "5", "7"], "whatever Library's order and view are");
+        let sizes = |grid: &Grid| grid.cells().iter().map(|(_, c)| (c.x, c.w, c.h)).collect::<Vec<_>>();
+        assert_eq!(sizes(&books.grid), sizes(&library), "Library's covers, so its cached pictures");
+        assert!(books.search.as_ref().unwrap().rows().cells().is_empty(), "only the covers");
+
+        // Held and tapped as in Library.
+        let cover = books.grid.cells()[1].1.center();
+        for g in [Gesture::Down(cover), Gesture::LongPress(cover), Gesture::End(cover)] {
+            books.on_gesture(g, cx);
+        }
+        assert!(matches!(&books.overlay, Some(Overlay::Menu(MenuTarget::Book(id, _), _)) if id == "21"));
+        books.overlay = None;
+        tap(&mut books, cover, cx);
+        assert_eq!(books.open_book_id(), Some("21"));
+        assert!(store.typed().searches(SearchedIn::Library).is_empty());
+        books.returned(cx);
+        assert_eq!((books.visible_book_ids().len(), books.typing()), (4, false), "back on the covers");
+
+        // The earlier searches go under them; what is found takes their place.
+        books.search_for("Title 2", cx);
+        assert_eq!((books.books.len(), books.list()), (3, true));
+        books.show_keyboard(true, &t);
+        books.edit_search(&TextInput::Clear, cx);
+        let first = books.search.as_ref().unwrap().rows().cells()[0].1;
+        assert!(first.y > books.grid.rect().bottom() && books.visible_book_ids().len() == 4);
+        books.toggle_search(cx);
+
+        // In a folder, those in it, until everything is searched.
+        books.navigate(Some("/books/Fiction".into()), cx);
+        books.toggle_search(cx);
+        assert_eq!(books.visible_book_ids()[..3], ["3", "5", "7"]);
+        books.set_scope(true, cx);
+        assert_eq!(books.visible_book_ids()[..2], ["3", "21"]);
+        books.toggle_search(cx);
+
+        books.pending = Some(Snapshot::default());
+        books.apply_pending(cx);
+        books.toggle_search(cx);
+        assert!(books.books.is_empty() && books.grid.cells().is_empty(), "no books, no row");
     });
     drop(books);
     std::fs::remove_dir_all(root)?;
