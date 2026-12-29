@@ -267,7 +267,7 @@ impl App {
             self.marks.swallowed = true;
             return true;
         }
-        if let Some(i) = self.marks.tapped.iter().position(|m| m.target.is_hit(p)) {
+        if let Some(i) = self.marks.tapped.iter().position(|m| m.target.is_at(&self.marks.targets, p)) {
             let mark = &self.marks.tapped[i];
             let counts = mark.target.held == Held::Repeats && self.is_answered(mark)
                 || self.stack.last().is_some_and(|s| s.awaits_second_tap());

@@ -90,6 +90,11 @@ impl Target {
         hit.or_else(near)
     }
 
+    /// Whether a finger at `p` is on this one and not on another of `targets`.
+    pub fn is_at(&self, targets: &[Self], p: Point) -> bool {
+        self.hits.iter().any(|r| r.contains(p)) || Self::at(targets, p).is_some_and(|t| t.hits == self.hits)
+    }
+
     pub fn is_hit(&self, p: Point) -> bool {
         self.far(p) <= i64::from(self.reach).pow(2)
     }
@@ -199,6 +204,8 @@ mod tests {
         assert_eq!(at(31, 5), None, "a button has no reach");
         assert_eq!([at(18, 55), at(22, 55)], [Some(0), Some(30)], "between two links");
         assert_eq!(at(60, 55), None, "beside them all");
+        let first = |x: i32| targets[2].is_at(&targets, Point::new(x, 55));
+        assert_eq!([first(5), first(18), first(22)], [true, true, false], "in reach of the first, nearer the second");
     }
 
     #[test]

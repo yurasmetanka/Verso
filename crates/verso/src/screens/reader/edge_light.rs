@@ -60,7 +60,6 @@ impl EdgeLight {
     pub fn draw(&self, cx: &mut DrawCx) {
         if let Some(popup) = &self.popup {
             popup.draw(cx);
-            cx.cover_touches(popup.bounds());
         }
     }
 
