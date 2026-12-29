@@ -757,13 +757,11 @@ drawer-tiles-count =
        *[other] { $count } плочки
     }
 help-creating-report = Създава се отчет…
-help-open-guide = Ръководство за потребителя
+help-open-guide = Ръководство
 help-kw-guide = наръчник, ръководство, инструкции
 help-run-setup = Повторно стартиране на първоначалната настройка
 help-kw-setup = първоначално, добре дошли
 help-kw-report = грешка, дневник, обратна връзка, поддръжка
-# The user guide's title in the reader. The guide is in English, so this one is never translated.
-user-guide-title = Verso User Guide
 library-preview-stack = Купчина
 library-preview-icon = Иконка
 library-covers-series = номера на серии

@@ -27,6 +27,7 @@ mod frame;
 mod general;
 mod gestures;
 mod get_more;
+mod guide;
 mod help;
 mod keyboard;
 mod layout;
@@ -95,6 +96,7 @@ pub enum PageId {
     Updates,
     Downloads,
     Help,
+    UserGuide,
     Gestures,
     About,
     Pages,
@@ -157,7 +159,7 @@ impl PageId {
     /// Pages of one thing (a set, a catalog) stay out: they need its id
     /// (`SettingsScreen`), so generic walks (search, the turn sweep) never
     /// meet them; the lists they open from stay searchable instead.
-    pub const ALL: [PageId; 53] = [
+    pub const ALL: [PageId; 54] = [
         Self::Reading,
         Self::Library,
         Self::Screen,
@@ -169,6 +171,7 @@ impl PageId {
         Self::Updates,
         Self::Downloads,
         Self::Help,
+        Self::UserGuide,
         Self::Gestures,
         Self::About,
         Self::Pages,
@@ -236,6 +239,7 @@ impl PageId {
             | Self::Updates
             | Self::Downloads
             | Self::Help
+            | Self::UserGuide
             | Self::Gestures
             | Self::About => Shape::Deeper,
             Self::Pages
@@ -331,6 +335,7 @@ impl PageId {
             Self::Updates => "Updates",
             Self::Downloads => "Downloads",
             Self::Help => "Help",
+            Self::UserGuide => "User guide",
             Self::Gestures => "Gestures",
         }
     }
@@ -393,6 +398,7 @@ impl PageId {
             Self::Updates => "settings-short-updates",
             Self::Downloads => "downloads-title",
             Self::Help => "settings-page-help",
+            Self::UserGuide => "help-open-guide",
             Self::Gestures => "settings-page-gestures",
         };
         l10n.t(key)
@@ -492,7 +498,7 @@ impl PageId {
             | Self::Help => Some(Self::General),
             Self::Shaping | Self::Prelayout => Some(Self::Advanced),
             Self::Downloads => Some(Self::Updates),
-            Self::Gestures | Self::About => Some(Self::Help),
+            Self::UserGuide | Self::Gestures | Self::About => Some(Self::Help),
         }
     }
 
@@ -555,6 +561,7 @@ impl PageId {
             Self::Updates => "settings-kw-updates",
             Self::Downloads => "settings-kw-downloads",
             Self::Help => "settings-kw-help",
+            Self::UserGuide => "help-kw-guide",
             Self::Gestures => "settings-kw-gestures",
             Self::About => "settings-kw-about",
         };
@@ -615,6 +622,7 @@ impl PageId {
             Self::Updates => "updates",
             Self::Downloads => "downloads",
             Self::Help => "help",
+            Self::UserGuide => "guide",
             Self::Gestures => "gestures",
             Self::About => "about",
         }
@@ -637,6 +645,7 @@ impl PageId {
             | Self::GetMore
             | Self::SleepPicture
             | Self::Help
+            | Self::UserGuide
             | Self::Gestures
             | Self::About => String::new(),
             // Dictionaries knows them, and says so on its rows.
@@ -751,6 +760,7 @@ impl PageId {
             Self::Updates => Box::new(updates::UpdatesPage::new(env.clone())),
             Self::Downloads => Box::new(downloads::DownloadsPage::new(env.clone(), opened)),
             Self::Help => Box::new(help::HelpPage::new(env.clone())),
+            Self::UserGuide => Box::new(guide::GuidePage::chapters(env, opened)),
             Self::Gestures => Box::new(gestures::GesturesPage::new(store)),
             Self::About if opened => Box::new(about::AboutPage::new(env.clone()).opened()),
             Self::About => Box::new(about::AboutPage::new(env.clone())),
@@ -803,6 +813,8 @@ pub enum SettingsScreen {
     AllChanges,
     /// The log of the start after which the launcher went back.
     RollbackLog,
+    /// The chapter or part of the user guide with this heading, by its slug.
+    Guide(String),
     /// A set's own dictionaries, and the languages it is for, by its id.
     DictionarySet(String),
     SetLanguages(String),
@@ -863,6 +875,7 @@ impl SettingsScreen {
             Self::WhatsNew(versions) => Some(Self::notes_page(Subject::WhatsNew(versions.clone()), env, t)),
             Self::AllChanges => Some(Self::notes_page(Subject::AllChanges, env, t)),
             Self::RollbackLog => Some(Self::notes_page(Subject::RollbackLog, env, t)),
+            Self::Guide(at) => Some(Box::new(guide::GuidePage::at(at, env, t))),
             Self::DictionarySet(set) => Some(Box::new(dictionaries::SetPage::of_set(env.clone(), set, opened))),
             Self::SetLanguages(set) => Some(Box::new(dictionaries::LanguagesPage::alone(env.clone(), set, opened))),
             Self::Dictionary { set, dictionary } => {
@@ -905,6 +918,7 @@ impl SettingsScreen {
             Self::WhatsNew(_) => "WhatsNew".into(),
             Self::AllChanges => "AllChanges".into(),
             Self::RollbackLog => "RollbackLog".into(),
+            Self::Guide(_) => "Guide".into(),
             Self::DictionarySet(_) => "DictionarySet".into(),
             Self::SetLanguages(_) => "SetLanguages".into(),
             Self::Dictionary { .. } => "Dictionary".into(),
@@ -966,8 +980,9 @@ fn open(at: &SettingsScreen, t: &Theme, screen: Rect, env: &Env) -> Box<dyn Scre
 
 /// The simulator's `--screen settings` (the Reading tab), `settings/<page>`
 /// (the page over its tab and the pages between), `settings/search` (search
-/// with the keyboard up), the first catalog (`settings/catalog`) or the kinds
-/// of a new one (`settings/catalog-kind`); None for another name.
+/// with the keyboard up), the first catalog (`settings/catalog`), the kinds
+/// of a new one (`settings/catalog-kind`), or a part of the user guide by its
+/// slug (`settings/guide/sleep-screen`); None for another name.
 pub fn simulator_stack(name: &str) -> Option<Vec<SettingsScreen>> {
     Some(match name.strip_prefix("settings")? {
         "" => vec![SettingsScreen::Page(PageId::Reading)],
@@ -976,6 +991,9 @@ pub fn simulator_stack(name: &str) -> Option<Vec<SettingsScreen>> {
         "/catalog-kind" => vec![SettingsScreen::CatalogKind(None)],
         slug => {
             let slug = slug.strip_prefix('/')?;
+            if let Some(at) = slug.strip_prefix("guide/") {
+                return Some(vec![SettingsScreen::Guide(at.to_owned())]);
+            }
             vec![SettingsScreen::Page(PageId::ALL.into_iter().find(|id| id.slug() == slug)?)]
         }
     })
@@ -984,7 +1002,7 @@ pub fn simulator_stack(name: &str) -> Option<Vec<SettingsScreen>> {
 /// The names `simulator_stack` knows, for its error.
 pub fn simulator_names() -> String {
     let pages: Vec<_> = PageId::ALL.iter().map(|id| id.slug()).collect();
-    format!("settings, settings/{{{},search,catalog,catalog-kind}}", pages.join(","))
+    format!("settings, settings/{{{},search,catalog,catalog-kind,guide/<heading>}}", pages.join(","))
 }
 
 /// Saves a change to the settings. A failure is logged and shown in a

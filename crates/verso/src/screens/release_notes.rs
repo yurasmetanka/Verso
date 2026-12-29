@@ -1,5 +1,6 @@
 //! Release notes as styled text (`NotesLook`), for the Updates page and the
-//! pages of what's new (`settings/notes.rs`). The format
+//! pages of what's new (`settings/notes.rs`), and the look the user guide has too
+//! (`settings/guide.rs`). The format
 //! (`dist/release-notes/<version>.txt`) is plain text that reads as it is:
 //! a line `## Heading` is a section heading, `- ` starts a bullet (its
 //! wrapped lines hang under its text), and a blank line separates
@@ -11,11 +12,13 @@ use crate::{
 };
 use verso_update::Version;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
     Heading,
     Paragraph,
     Bullet,
+    /// An item of a list that counts, its number in the text.
+    Step,
 }
 
 /// The notes' paragraphs, headings and bullets, each with its kind.
@@ -51,7 +54,7 @@ pub fn points(notes: &str) -> Vec<String> {
     items.into_iter().filter(|(k, _)| *k == kind).map(|(_, text)| text).collect()
 }
 
-/// How notes are set.
+/// How notes and the user guide are set.
 pub struct NotesLook {
     heading: TextStyle,
     body: TextStyle,
@@ -84,32 +87,45 @@ impl NotesLook {
     }
 
     fn paragraph(&self, kind: Kind, text: String) -> StyledBlock {
+        StyledBlock::Paragraph(self.styled(kind, usize::from(kind == Kind::Bullet), text))
+    }
+
+    /// One in `depth` lists.
+    pub fn styled(&self, kind: Kind, depth: usize, text: String) -> StyledParagraph {
         let heading = kind == Kind::Heading;
-        StyledBlock::Paragraph(StyledParagraph {
+        let indent = self.indent * depth as f32;
+        StyledParagraph {
             text,
             spans: Vec::new(),
             base: if heading { self.heading } else { self.body },
             muted: INK2,
-            indent: if kind == Kind::Bullet { self.indent } else { 0.0 },
+            indent,
             inert: true,
             keep: heading,
-            bullet: kind == Kind::Bullet,
+            bullet: (kind == Kind::Bullet).then_some(indent - self.indent),
             line: self.line,
+        }
+    }
+
+    /// Between one and the next.
+    pub fn gap(&self, before: Kind, after: Kind) -> StyledBlock {
+        let [above_heading, small, above_paragraph] = self.gaps;
+        let is_item = |kind| matches!(kind, Kind::Bullet | Kind::Step);
+        StyledBlock::Gap(match (before, after) {
+            (_, Kind::Heading) => above_heading,
+            (Kind::Heading, _) => small,
+            _ if is_item(before) && is_item(after) => small,
+            _ => above_paragraph,
         })
     }
 
     /// The notes as paragraphs, headings and bullets, with gaps between them.
     fn blocks(&self, notes: &str) -> Vec<StyledBlock> {
-        let [above_heading, small, above_paragraph] = self.gaps;
         let mut blocks = Vec::new();
         let mut previous = None;
         for (kind, text) in items(notes) {
             if let Some(previous) = previous {
-                blocks.push(StyledBlock::Gap(match (previous, kind) {
-                    (_, Kind::Heading) => above_heading,
-                    (Kind::Heading, _) | (Kind::Bullet, Kind::Bullet) => small,
-                    _ => above_paragraph,
-                }));
+                blocks.push(self.gap(previous, kind));
             }
             previous = Some(kind);
             blocks.push(self.paragraph(kind, text));
@@ -133,7 +149,7 @@ impl NotesLook {
             indent: 0.0,
             inert: true,
             keep: true,
-            bullet: false,
+            bullet: None,
             line: Some(self.title.line as f32),
         });
         let mut blocks = vec![StyledBlock::Gap(self.version_gap), name, StyledBlock::Gap(self.gaps[1])];
@@ -159,8 +175,8 @@ mod tests {
             .into_iter()
             .map(|b| match b {
                 StyledBlock::Paragraph(p) => {
-                    assert_eq!(p.indent > 0.0, p.bullet, "bullets, and only bullets, are indented");
-                    (p.text, p.keep, p.bullet)
+                    assert_eq!(p.indent > 0.0, p.bullet.is_some(), "bullets, and only bullets, are indented");
+                    (p.text, p.keep, p.bullet.is_some())
                 }
                 _ => ("gap".into(), false, false),
             })
