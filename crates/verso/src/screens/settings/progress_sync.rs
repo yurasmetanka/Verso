@@ -373,7 +373,7 @@ impl ServerSettingsPage {
         } else {
             status_note(status.as_ref(), last, sync, crate::update::unix_now(), l10n)
         };
-        let row = Row::button("sync_now", l10n.t("sync-now"))
+        let row = Row::action("sync_now", l10n.t("sync-now"))
             .keywords(l10n.keywords("sync-kw-actions"))
             .enabled(sync.on && sync.has_login() && !running);
         if sync.on { row.note(note) } else { row }

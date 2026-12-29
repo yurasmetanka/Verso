@@ -9,20 +9,51 @@ use crate::platform::ssh;
 use crate::screens::format;
 use crate::screens::top_drawer::{NetState, SshRecheck};
 use crate::screens::{Action, EventCx};
-use crate::store::{Settings, Store};
+use crate::store::Store;
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
 use super::{Env, PageId, save};
 
 /// The row's value: Automatic, On or Off; nothing while it isn't known.
-pub(super) fn summary(s: &Settings, store: &Store) -> String {
-    let key = match store.wifi().status().enabled() {
-        _ if s.wifi_auto => "wifi-automatic",
-        Some(true) => "switch-on",
-        Some(false) => "switch-off",
-        None => return String::new(),
-    };
-    store.l10n().t(key).into_owned()
+pub(super) fn summary(store: &Store) -> String {
+    let wifi = store.wifi().status();
+    Mode::of(wifi.auto, wifi.enabled()).map(|mode| store.l10n().t(mode.name()).into_owned()).unwrap_or_default()
+}
+
+/// What the reader chooses for Wi-Fi.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    Off,
+    On,
+    /// On only while something needs it.
+    Automatic,
+}
+
+/// In the panel's order.
+const MODES: [Mode; 3] = [Mode::Off, Mode::On, Mode::Automatic];
+
+impl Mode {
+    /// The one there is now; None while Wi-Fi isn't known.
+    fn of(auto: bool, wifi: Option<bool>) -> Option<Self> {
+        if auto { Some(Self::Automatic) } else { wifi.map(|on| if on { Self::On } else { Self::Off }) }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Off => "switch-off",
+            Self::On => "switch-on",
+            Self::Automatic => "wifi-automatic",
+        }
+    }
+
+    /// The line that explains it.
+    fn about(self) -> &'static str {
+        match self {
+            Self::Off => "wifi-off-about",
+            Self::On => "wifi-on-about",
+            Self::Automatic => "wifi-automatic-about",
+        }
+    }
 }
 
 /// Wi-Fi and SSH as a page shows them.
@@ -133,7 +164,8 @@ impl Net {
     }
 }
 
-/// Wi-Fi, and the mode where it is only on while something needs it.
+/// Wi-Fi off, on, or Automatic, with a line that explains the one chosen, or
+/// says what Wi-Fi is doing.
 pub(super) struct WifiPage {
     net: Net,
 }
@@ -143,7 +175,41 @@ impl WifiPage {
         Self { net: Net::new(env, opened) }
     }
 
-    /// What Wi-Fi is doing, where the switches don't say it.
+    /// The mode that is black: the one being switched to, too. In Automatic mode
+    /// it stays that one while the quick settings tile keeps Wi-Fi on.
+    fn chosen(&self) -> Option<Mode> {
+        let state = &self.net.state;
+        Mode::of(state.wifi_auto, state.wifi_pending.or(state.wifi))
+    }
+
+    /// Saves whether Wi-Fi is Automatic, and switches it where it isn't as
+    /// chosen.
+    fn choose(&mut self, mode: Mode, cx: &mut EventCx) {
+        let auto = mode == Mode::Automatic;
+        let store = &self.net.env.store;
+        // The setting, not the keeper: a launcher too old for Automatic mode
+        // leaves it saved, and it would come back with the next one.
+        if store.settings().wifi_auto != auto && !save(store, cx, "settings-what-auto-wifi", |s| s.wifi_auto = auto) {
+            return;
+        }
+        let keeper = store.wifi();
+        keeper.set_auto(auto);
+        // SSH holds Wi-Fi in Automatic mode only.
+        keeper.keep(ssh::SSH_HOLD, self.net.state.ssh.running);
+        self.net.sync(cx.now);
+        let net = &self.net;
+        match mode {
+            // It was on until the next sleep: only while it is needed again.
+            Mode::Automatic if net.state.wifi_manual => drop(net.env.net.set_wifi(false)),
+            Mode::Automatic => {}
+            // Off again would only make Bluetooth drop out.
+            Mode::Off | Mode::On if net.state.wifi == Some(mode == Mode::On) => {}
+            Mode::Off | Mode::On => drop(net.env.net.set_wifi(mode == Mode::On)),
+        }
+        self.net.sync(cx.now);
+    }
+
+    /// What Wi-Fi is doing, where the choice doesn't say it.
     fn status(&self, l10n: L10n) -> Option<String> {
         let state = &self.net.state;
         let device = || [("device", crate::platform::device_name().into())];
@@ -167,48 +233,35 @@ impl Page for WifiPage {
     fn sections(&self) -> Vec<Section> {
         let store = &self.net.env.store;
         let l10n = store.l10n();
-        let state = &self.net.state;
-        let available = store.wifi().auto_available();
-        let about = match available {
-            true => l10n.fmt("wifi-auto-note", &[("device", crate::platform::device_name().into())]),
-            false => l10n.t("wifi-auto-note-later").into_owned(),
-        };
-        let note = self.status(l10n).unwrap_or_else(|| about.clone());
+        let modes = if store.wifi().auto_available() { &MODES[..] } else { &MODES[..2] };
+        let chosen = self.chosen();
+        let about = |mode: Mode| l10n.t(mode.about()).into_owned();
+        let note = self.status(l10n).or_else(|| chosen.map(about)).unwrap_or_default();
+        let keywords = ["wifi-kw-wifi", "wifi-kw-auto"].into_iter().flat_map(|key| l10n.keywords(key));
         vec![Section::new(vec![
-            Row::switch("wifi", l10n.t("switch-on"), wifi_switch_on(state))
-                .enabled(state.wifi.is_some())
-                .waiting(state.wifi_pending.is_some())
-                .search("Wi-Fi")
-                .keywords(l10n.keywords("wifi-kw-wifi")),
-            Row::switch("wifi_auto", l10n.t("wifi-automatic"), state.wifi_auto)
-                .enabled(available)
-                .search(l10n.t("wifi-auto-label"))
-                .keywords(l10n.keywords("wifi-kw-auto")),
-            // The panel stays as high while Wi-Fi switches.
-            Row::text("note", note).variants([about]),
+            Row::choice(
+                "wifi",
+                "",
+                modes.iter().map(|mode| l10n.t(mode.name())),
+                modes.iter().position(|&mode| Some(mode) == chosen),
+            )
+            .columns(1)
+            .waiting(self.net.switching())
+            .search(l10n.t("wifi-auto-label"))
+            .keywords(keywords)
+            // The panel stays as high whatever is chosen.
+            .note(note)
+            .variants(modes.iter().map(|&mode| about(mode))),
         ])]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
-        if self.net.switching() {
-            return Action::None;
-        }
-        match (id, event) {
-            ("wifi", RowEvent::Switch(on)) => {
-                self.net.env.net.set_wifi(on);
-                self.net.sync(cx.now);
-            }
-            ("wifi_auto", RowEvent::Switch(on)) => {
-                let store = &self.net.env.store;
-                if save(store, cx, "settings-what-auto-wifi", |s| s.wifi_auto = on) {
-                    let keeper = store.wifi();
-                    keeper.set_auto(on);
-                    // SSH holds Wi-Fi in Automatic mode only.
-                    keeper.keep(ssh::SSH_HOLD, self.net.state.ssh.running);
-                }
-                self.net.sync(cx.now);
-            }
-            _ => {}
+        self.net.sync(cx.now);
+        if let ("wifi", RowEvent::Choose(i)) = (id, event)
+            && let Some(&mode) = MODES.get(i)
+            && !self.net.switching()
+        {
+            self.choose(mode, cx);
         }
         Action::None
     }
@@ -237,12 +290,6 @@ impl Page for WifiPage {
     fn can_auto_turn(&self) -> bool {
         !self.net.switching()
     }
-}
-
-/// The Wi-Fi switch: in Automatic mode the reader's own hold (Wi-Fi a
-/// feature turned on leaves it off), otherwise whether Wi-Fi is on.
-fn wifi_switch_on(net: &NetState) -> bool {
-    if net.wifi_auto { net.wifi_manual } else { net.wifi_pending.or(net.wifi).unwrap_or(false) }
 }
 
 /// The note under the SSH switch. `rechecking`: Wi-Fi is on but still
@@ -276,45 +323,120 @@ fn ssh_note(pending: Option<bool>, s: &ssh::Status, wifi: Option<bool>, rechecki
 #[cfg(test)]
 mod tests {
     use super::super::advanced::AdvancedPage;
-    use super::super::testing::Held;
-    use super::super::testing::{draw, env, tap};
+    use super::super::testing::{Held, draw, settle, tap};
+    use super::super::tests::Bench;
     use super::*;
     use crate::geom::Rect;
+    use crate::platform::Waker;
+    use crate::platform::wifi::Keeper;
     use crate::screens::Screen;
+    use crate::screens::top_drawer::DrawerWorker;
+    use crate::screens::top_drawer::tests::FakeNet;
     use crate::ui::theme::Theme;
+    use std::sync::Arc;
+    use std::time::Duration;
 
-    /// Automatic Wi-Fi saves the mode and tells the keeper; a switch
-    /// in progress holds a turn of the screen.
-    #[test]
-    fn automatic_wifi_switch_saves_the_mode_and_tells_the_keeper() {
+    /// Settings with the Wi-Fi panel open, switching `ops`.
+    fn wifi_bench(ops: &Arc<FakeNet>, keeper: Keeper) -> (Bench, Store, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
-        let store = Store::at(dir.path().join("data"));
-        let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
-        let mut page = Held::new(&t, screen, env(&store), WifiPage::new(env(&store), true));
-        draw(&mut *page, &t, screen);
-        assert!(store.wifi().auto());
-        for on in [false, true] {
-            let switch = page.control("wifi_auto");
-            tap(&mut *page, &t, screen, switch);
-            assert_eq!(
-                (store.settings().wifi_auto, store.wifi().auto(), page.page().net.state.wifi_auto),
-                (on, on, on)
-            );
-            draw(&mut *page, &t, screen);
+        let keeper = Arc::new(keeper);
+        let store = Store::at(dir.path().join("data")).with_wifi(keeper.clone());
+        let waker = Waker::new(|| {});
+        let net = Arc::new(DrawerWorker::new(ops.clone(), keeper, waker.clone()));
+        let env = Env { store: store.clone(), waker, net, open_book: None, library: None, book: None };
+        let mut bench = Bench::with_env(env, PageId::Wifi);
+        idle(&mut bench, &store);
+        (bench, store, dir)
+    }
+
+    fn idle(b: &mut Bench, store: &Store) {
+        assert!(store.wifi().wait_idle(Duration::from_secs(5)));
+        b.settle();
+        // What finished after that.
+        assert!(store.wifi().wait_idle(Duration::from_secs(5)));
+        b.settle();
+    }
+
+    /// The line under the choices.
+    fn note(b: &Bench) -> String {
+        let sections = b.frame.top_page().unwrap().sections();
+        sections[0].rows[0].note.clone().unwrap_or_default()
+    }
+
+    /// Off, On and Automatic: what each saves and does, and the line that
+    /// explains it. Off stops SSH first.
+    #[test]
+    fn wifi_is_off_on_or_automatic() {
+        let ops = Arc::new(FakeNet::new(true, true));
+        let (mut b, store, _dir) = wifi_bench(&ops, Keeper::new(ops.clone(), true));
+        // As the app does when it starts.
+        store.wifi().keep(ssh::SSH_HOLD, true);
+        assert_eq!(b.chosen("wifi"), Some(2));
+        let (off, on, auto) =
+            ("Stays off until you turn it on.", "Stays on.", "Turns on only when something needs it. Saves battery.");
+        assert_eq!(note(&b), auto);
+        for (mode, says, calls) in [
+            // It is on already, and SSH says what Off would end.
+            (1, "On. Turning Wi-Fi off also stops SSH.", &[][..]),
+            (0, off, &["ssh stop", "wifi false"]),
+            // It is off already.
+            (0, off, &[]),
+            (1, on, &["wifi true"]),
+            (2, auto, &[]),
+        ] {
+            ops.calls.lock().unwrap().clear();
+            b.choose("wifi", mode);
+            idle(&mut b, &store);
+            assert_eq!((b.chosen("wifi"), note(&b).as_str()), (Some(mode), says));
+            assert_eq!(ops.calls(), calls, "{mode}");
+            assert_eq!((store.settings().wifi_auto, store.wifi().auto()), (mode == 2, mode == 2));
         }
-        assert!(page.can_auto_turn());
-        page.page_mut().net.state.wifi_pending = Some(true);
-        assert!(!page.can_auto_turn() && page.busy());
+    }
+
+    /// The quick settings tile turns Wi-Fi on until the next sleep: the choice
+    /// stays Automatic, and choosing it again ends that.
+    #[test]
+    fn automatic_again_ends_what_the_tile_turned_on() {
+        let ops = Arc::new(FakeNet::new(false, false));
+        let (mut b, store, _dir) = wifi_bench(&ops, Keeper::new(ops.clone(), true));
+        store.wifi().set_manual(true);
+        idle(&mut b, &store);
+        assert_eq!(b.chosen("wifi"), Some(2));
+        assert!(note(&b).ends_with("sleeps, then Automatic."), "{}", note(&b));
+        b.choose("wifi", 2);
+        idle(&mut b, &store);
+        assert!(!store.wifi().status().manual && store.wifi().auto());
+        assert_eq!(note(&b), "Turns on only when something needs it. Saves battery.");
+    }
+
+    /// While it switches, the new choice is black and a tap does nothing; a
+    /// turn of the screen waits.
+    #[test]
+    fn a_switch_under_way_holds_the_choice() {
+        let ops = Arc::new(FakeNet::new(false, false));
+        let (mut b, store, _dir) = wifi_bench(&ops, Keeper::new(ops.clone(), false));
+        let gate = ops.gated();
+        b.choose("wifi", 1);
+        assert_eq!((b.chosen("wifi"), note(&b).as_str()), (Some(1), "Turning on…"));
+        assert!(b.frame.busy() && !b.frame.can_auto_turn());
+        b.choose("wifi", 2);
+        assert!(!store.wifi().auto());
+        gate.send(()).unwrap();
+        idle(&mut b, &store);
+        assert!(b.frame.can_auto_turn());
+        assert_eq!((b.chosen("wifi"), ops.calls()), (Some(1), vec!["wifi true".into()]));
+    }
+
+    #[test]
+    fn a_launcher_without_automatic_offers_off_and_on() {
+        let ops = Arc::new(FakeNet::new(true, false));
+        let (b, store, _dir) = wifi_bench(&ops, Keeper::new(ops.clone(), true).without_auto());
+        assert_eq!(b.frame.panel().unwrap().tiles().count(), 2);
+        assert_eq!((b.chosen("wifi"), summary(&store).as_str()), (Some(1), "On"));
     }
 
     #[test]
     fn ssh_switch_runs_through_the_shared_worker() {
-        use super::super::testing::settle;
-        use crate::platform::Waker;
-        use crate::screens::top_drawer::DrawerWorker;
-        use crate::screens::top_drawer::tests::FakeNet;
-        use std::sync::Arc;
-
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("data"));
         let ops = Arc::new(FakeNet::new(true, false));

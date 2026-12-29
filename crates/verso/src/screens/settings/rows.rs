@@ -1,8 +1,9 @@
 //! The rows of a Settings page in the redesign: a name, sometimes a line
 //! under it, and on the right a switch, or a value with an arrow for what
 //! opens something. The five pages, those behind their rows and the search
-//! results are all this list. Between the rows a page can have a gray button,
-//! a note, and a part it draws itself (`Form`).
+//! results are all this list. Between the rows a page can have a note, and a
+//! part it draws itself (`Form`), but never a button: what does something is a
+//! row too, first what adds to the list and last what deletes.
 //!
 //! A tap anywhere on a row counts, except where the row's name and its switch
 //! do different things (`Look::split`). Rows with three lines before their
@@ -53,18 +54,10 @@ const SUB_TOP_MM: f32 = 0.2;
 const GRIP_GAP_MM: f32 = 2.03;
 /// The black line where a dragged row would go.
 const DROP_MM: f32 = 0.5;
-/// A gray button: its height, beside its words, and above it.
-const BUTTON_MM: f32 = 8.97;
-const BUTTON_PAD_MM: f32 = 3.7;
-const BUTTON_TOP_MM: f32 = 2.7;
-const BUTTON_FIRST_MM: f32 = 1.35;
-/// Above a note, below a row or a button.
+/// Above a note.
 const NOTE_TOP_MM: f32 = 1.7;
-const NOTE_BUTTON_MM: f32 = 2.2;
-/// Below a button or a note, before the line of the next row or heading.
+/// Below a note, before the line of the next row or heading.
 const BEFORE_ROW_MM: f32 = 3.4;
-/// Between a button and the words beside it.
-const BESIDE_MM: f32 = 3.05;
 /// The gray button at the end of a row, and beside its word.
 pub(super) const END_BUTTON_MM: f32 = 7.1;
 pub(super) const END_BUTTON_PAD_MM: f32 = 3.05;
@@ -108,8 +101,6 @@ impl Item {
 pub(super) enum Form {
     #[default]
     Row,
-    /// A gray button with its name.
-    Button,
     /// Its name as gray text.
     Note,
     /// A low line: a name, and its value at the right (`Look::fact`).
@@ -157,13 +148,12 @@ impl RowItem {
             _ => (None, None),
         };
         let form = match row.kind {
-            Kind::Button => Form::Button,
             Kind::Note => Form::Note,
             Kind::Custom => Form::Custom,
             _ if row.look.fact => Form::Fact,
             _ => Form::Row,
         };
-        let words = matches!(form, Form::Row | Form::Button);
+        let words = form == Form::Row;
         let still = row.look.still || matches!(form, Form::Note | Form::Custom);
         let name = if form == Form::Note { row.note.clone().unwrap_or_default() } else { row.label.clone() };
         Self {
@@ -256,8 +246,6 @@ struct Placed {
     item: usize,
     page: usize,
     rect: Rect,
-    /// Where it takes touches: all of it, or only a gray button.
-    touch: Rect,
     /// A line above it.
     line: bool,
 }
@@ -308,6 +296,11 @@ impl RowList {
 
     pub(super) fn pages(&self) -> usize {
         self.pages.max(1)
+    }
+
+    /// How many pages these items have is known.
+    pub(super) fn is_laid_out(&self) -> bool {
+        !self.placed.is_empty()
     }
 
     /// The item held down.
@@ -424,22 +417,12 @@ impl RowList {
             // Upright, a heading that starts a later page keeps its space.
             let h = if two { at_top(y) } else { h };
             let before = i.checked_sub(1).map(|before| self.form(Some(before)));
-            // As the page asks, under a heading, between two buttons, and under
-            // what a button is for.
-            let joined = matches!(&self.items[i], Item::Row(row) if row.joined)
-                || before == Some(None)
-                || self.is_button(i) && matches!(before, Some(Some(Form::Button | Form::Custom | Form::Note)));
+            // As the page asks, and under a heading.
+            let joined = matches!(&self.items[i], Item::Row(row) if row.joined) || before == Some(None);
             let lined =
                 !matches!(&self.items[i], Item::Row(row) if matches!(row.form, Form::Note | Form::Custom | Form::Fact));
             let rect = Rect { y, h, ..self.columns[column] };
-            let touch = match &self.items[i] {
-                Item::Row(row) if row.form == Form::Button => {
-                    let above = self.around(i, t).0;
-                    Rect { y: rect.y + above, w: button_w(row, rect.w, text, t), h: t.mm(BUTTON_MM), ..rect }
-                }
-                _ => rect,
-            };
-            self.placed.push(Placed { item: i, page, rect, touch, line: lined && y > self.area.y && !joined });
+            self.placed.push(Placed { item: i, page, rect, line: lined && y > self.area.y && !joined });
             y += h;
         }
         self.pages = page + 1;
@@ -453,24 +436,14 @@ impl RowList {
         }
     }
 
-    fn is_button(&self, i: usize) -> bool {
-        self.form(Some(i)) == Some(Form::Button)
-    }
-
-    /// The space above and below a button or a note, by what is around it.
+    /// The space above and below a note, by what is under it.
     fn around(&self, i: usize, t: &Theme) -> (i32, i32) {
-        let above = match (self.form(Some(i)), i.checked_sub(1).map(|before| self.form(Some(before)))) {
-            (Some(Form::Button), None | Some(Some(Form::Button))) => BUTTON_FIRST_MM,
-            (Some(Form::Button), _) => BUTTON_TOP_MM,
-            (_, Some(Some(Form::Button))) => NOTE_BUTTON_MM,
-            _ => NOTE_TOP_MM,
-        };
         let line_after = match self.items.get(i + 1) {
             Some(Item::Heading(_)) => true,
             Some(Item::Row(row)) => row.form == Form::Row,
             None => false,
         };
-        (t.mm(above), if line_after { t.mm(BEFORE_ROW_MM) } else { 0 })
+        (t.mm(NOTE_TOP_MM), if line_after { t.mm(BEFORE_ROW_MM) } else { 0 })
     }
 
     /// The space above and below a fact, by what is around it.
@@ -486,10 +459,6 @@ impl RowList {
         match &self.items[i] {
             Item::Heading(_) => t.mm(HEADING_MM),
             Item::Row(RowItem { form: Form::Custom, id, .. }) => id.map_or(0, |id| custom(id, w, text)),
-            Item::Row(row @ RowItem { form: Form::Button, .. }) => {
-                let (lines, _) = beside(row, w, text, t);
-                above + t.mm(BUTTON_MM).max(lines.len() as i32 * t.text.author.line) + below
-            }
             Item::Row(RowItem { form: Form::Fact, .. }) => {
                 let (top, bottom) = self.around_fact(i, t);
                 top + t.mm(FACT_MM) + bottom
@@ -560,7 +529,7 @@ impl RowList {
         if let Gesture::Down(p) = g {
             self.drag = None;
             let live = |at: &&Placed| matches!(&self.items[at.item], Item::Row(row) if row.enabled);
-            let held = self.shown().filter(live).find(|at| at.touch.contains(*p)).copied();
+            let held = self.shown().filter(live).find(|at| at.rect.contains(*p)).copied();
             self.held = held.map(|at| at.item);
             let row = held.and_then(|at| match &self.items[at.item] {
                 Item::Row(row) => Some((at, row)),
@@ -589,7 +558,7 @@ impl RowList {
             return None;
         }
         let row = row.clone();
-        let tapped = self.press.on_gesture(g, at.touch);
+        let tapped = self.press.on_gesture(g, at.rect);
         if !matches!(tapped, Some(PressEvent::Tap | PressEvent::LongPressEnd)) || !row.enabled {
             return None;
         }
@@ -624,9 +593,6 @@ impl RowList {
                         let held = self.down() == Some(at.item) && !self.on_switch;
                         let dragged = self.drag.is_some_and(|drag| drag.item == at.item);
                         draw_row(cx, row, at.rect, self.two_columns(), held || dragged);
-                    }
-                    Form::Button => {
-                        draw_button(cx, row, at.touch, at.rect.w, self.down() == Some(at.item));
                     }
                     Form::Note => {
                         let rect = Rect { y: at.rect.y + self.around(at.item, t).0, ..at.rect };
@@ -663,7 +629,7 @@ impl RowList {
     /// Where the row takes touches, for tests.
     #[cfg(test)]
     pub(super) fn rect_of(&self, found: impl Fn(&RowItem) -> bool) -> Option<Rect> {
-        self.shown().find(|at| matches!(&self.items[at.item], Item::Row(row) if found(row))).map(|at| at.touch)
+        self.shown().find(|at| matches!(&self.items[at.item], Item::Row(row) if found(row))).map(|at| at.rect)
     }
 
     /// Where the rows on this page are.
@@ -718,12 +684,6 @@ impl RowList {
                 Item::Heading(label) => {
                     if text.width(label, t.text.bar_title.style) > at.rect.w as f32 {
                         errors.push(format!("the heading {label:?} is cut"));
-                    }
-                }
-                Item::Row(row) if row.form == Form::Button => {
-                    let room = at.rect.w - 2 * t.mm(BUTTON_PAD_MM);
-                    if text.width(&row.name, t.text.tile_wide.style) > room as f32 {
-                        errors.push(format!("the button {:?} is cut", row.name));
                     }
                 }
                 Item::Row(row) if row.form == Form::Fact => {
@@ -906,34 +866,6 @@ fn draw_progress(cx: &mut DrawCx, value: &str, percent: u8, area: Rect, inverted
     cx.fill(Rect { w: line.w * i32::from(percent.min(100)) / 100, ..line }, if inverted { PAPER } else { INK_FILL });
 }
 
-/// How wide a gray button is in a row of width `w`: as its words need.
-fn button_w(row: &RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> i32 {
-    (text.width(&row.name, t.text.tile_wide.style).ceil() as i32 + 2 * t.mm(BUTTON_PAD_MM)).min(w)
-}
-
-/// A gray button at the left of a row of width `w`, and what it has beside it.
-fn draw_button(cx: &mut DrawCx, row: &RowItem, rect: Rect, w: i32, pressed: bool) {
-    let t = cx.theme;
-    draw_gray_button(cx, &row.name, rect, pressed, !row.gray);
-    let (lines, x) = beside(row, w, cx.text, t);
-    let style = t.text.author;
-    let mut y = rect.y + ((rect.h - lines.len() as i32 * style.line) / 2).max(0);
-    for line in &lines {
-        cx.label(&line.text, style, INK_SOFT, Rect::new(rect.x + x, y, w - x, style.line), line.align());
-        y += style.line;
-    }
-}
-
-/// What a gray button has beside it, and how far from its left that starts.
-fn beside(row: &RowItem, w: i32, text: &mut TextRenderer, t: &Theme) -> (Vec<WrappedLine>, i32) {
-    let x = button_w(row, w, text, t) + t.mm(BESIDE_MM);
-    let lines = match row.sub.as_deref() {
-        Some(sub) => text.wrap(sub, t.text.author.style, (w - x).max(1), usize::MAX).lines,
-        None => Vec::new(),
-    };
-    (lines, x)
-}
-
 /// A gray button that fills `rect`.
 pub(super) fn draw_gray_button(cx: &mut DrawCx, label: &str, rect: Rect, pressed: bool, on: bool) {
     let t = cx.theme;
@@ -1029,11 +961,11 @@ mod tests {
     /// What is above a line keeps clear of it: a note's last line too, before a
     /// row as before a heading.
     #[test]
-    fn a_note_or_a_button_keeps_its_distance_from_the_line_below() {
+    fn a_note_keeps_its_distance_from_the_line_below() {
         let (mut text, t) = (TextRenderer::new(), Theme::for_dpi(300));
         let item = |row: Row| Item::Row(RowItem::new(PageId::Reading, &row));
         let long = "New sets start with every dictionary off. Turn them on in the order you want them tried.";
-        for row in [Row::text("id", "Short."), Row::text("id", long), Row::button("id", "Connect")].map(item) {
+        for row in ["Short.", long].map(|note| item(Row::text("id", note))) {
             for below in [Item::Heading("Dictionary set".into()), item(Row::link("next", "Name"))] {
                 let mut list = RowList::default();
                 list.set(vec![item(Row::link("first", "Wiktionary")), row.clone(), below]);
@@ -1043,13 +975,8 @@ mod tests {
                 let (above, clear) = list.around(1, &t);
                 assert_eq!(clear, t.mm(BEFORE_ROW_MM), "{:?} over {:?}", list.items[1], list.items[2]);
                 let Item::Row(shown) = &list.items[1] else { unreachable!() };
-                let h = match shown.form {
-                    Form::Button => t.mm(BUTTON_MM),
-                    _ => {
-                        text.wrap(&shown.name, t.text.detail.style, 1140, usize::MAX).lines.len() as i32
-                            * t.text.detail.line
-                    }
-                };
+                let lines = text.wrap(&shown.name, t.text.detail.style, 1140, usize::MAX).lines.len();
+                let h = lines as i32 * t.text.detail.line;
                 assert_eq!(list.placed[2].rect.y - (list.placed[1].rect.y + above + h), clear);
             }
         }

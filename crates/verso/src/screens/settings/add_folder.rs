@@ -1,5 +1,5 @@
 //! Add a folder, one step behind Folders of the library and of the
-//! dictionaries: the folder the reader is in, with the button that adds it, and
+//! dictionaries: the folder the reader is in, with the row that adds it, and
 //! the folders inside, which open in its place. What adding means is up to a
 //! `FolderTarget`. Back leaves the page from any folder; its first row goes up
 //! one.
@@ -144,7 +144,7 @@ impl Page for AddFolderPage {
     fn sections(&self) -> Vec<Section> {
         let l10n = self.env.store.l10n();
         let (can_add, note) = &self.check;
-        let add = Row::button("add", self.target.action(&self.current, l10n)).note(note.clone()).enabled(*can_add);
+        let add = Row::add("add", self.target.action(&self.current, l10n)).note(note.clone()).enabled(*can_add);
         let mut rows = vec![add];
         if let Some(parent) = self.parent() {
             let up = l10n.fmt("folder-up-to", &[("folder", display_folder(parent, l10n).into())]);
@@ -200,7 +200,7 @@ mod tests {
 
     impl Bench {
         /// The folder it is in, whether that can be added, and the rows under
-        /// the button.
+        /// the one that adds it.
         fn shown_folder(&self) -> (&Path, bool, Vec<String>) {
             let page = self.frame.page::<AddFolderPage>().expect("the page");
             let rows = self.rows().into_iter().skip(1).map(|(name, ..)| name).collect();

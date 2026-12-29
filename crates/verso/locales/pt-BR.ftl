@@ -963,7 +963,6 @@ wifi-note-turning-off = Desligando…
 wifi-note-checking = Verificando o Wi-Fi…
 wifi-note-on-ssh = Ligado. Desligar o Wi-Fi também para o SSH.
 wifi-note-unknown = Não foi possível ler o estado do Wi-Fi. Abra as Configurações novamente para tentar outra vez.
-wifi-auto-note-later = Entra em vigor da próxima vez que abrir o Verso.
 wifi-auto-label = Wi-Fi automático
 wifi-transfer = Transferência por Wi-Fi
 wifi-kw-wifi = sem fio, rede, internet

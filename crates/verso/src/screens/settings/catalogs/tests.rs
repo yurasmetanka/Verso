@@ -73,7 +73,7 @@ fn a_row_shows_the_server_and_nothing_secret() {
     }
 }
 
-/// The list: a catalog's name and server, Add, and Save books to. A name that
+/// The list: Add, a catalog's name and server, and Save books to. A name that
 /// isn't typed is the kind's.
 #[test]
 fn the_list_opens_a_catalog_and_adds_one_from_its_kind() {
@@ -93,8 +93,8 @@ fn the_list_opens_a_catalog_and_adds_one_from_its_kind() {
 
     let back = b.frame.back_button();
     b.tap(back);
-    assert_eq!(b.rows()[0], ("Standard Ebooks".into(), "standardebooks.org".into(), String::new()));
-    assert_eq!(b.ids().len(), 3, "the note about an empty list went");
+    assert_eq!(b.rows()[1], ("Standard Ebooks".into(), "standardebooks.org".into(), String::new()));
+    assert_eq!(b.ids(), ["add", row_for(CATALOG, &added[0].id), "save_to"], "the note about an empty list went");
     b.press(row_for(CATALOG, &added[0].id));
     assert_eq!(b.frame.name(), "Catalog");
 }
@@ -118,7 +118,7 @@ fn a_new_catalog_is_dropped_when_nothing_was_typed_for_it() {
         b.tap(back);
         assert_eq!((b.frame.name(), store.catalogs().len()), ("Catalogs", left), "{typed:?}");
     }
-    assert_eq!(b.rows()[0], ("Home".into(), "No address yet".into(), String::new()));
+    assert_eq!(b.rows()[1], ("Home".into(), "No address yet".into(), String::new()));
     assert!(!store.has_catalogs());
 }
 
@@ -312,7 +312,7 @@ fn a_full_list_takes_no_more() {
     let b = Bench::new(&store, PageId::Catalogs);
     let rows: Vec<_> = b.frame.list().rows().collect();
     assert_eq!(rows.len(), MAX_CATALOGS + 2);
-    assert!(!rows[MAX_CATALOGS].enabled);
+    assert!(!rows[0].enabled);
 }
 
 /// *Save books to* lists only library folders: the saved roots and

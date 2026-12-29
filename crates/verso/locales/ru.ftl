@@ -910,7 +910,6 @@ wifi-note-turning-off = Выключение…
 wifi-note-checking = Проверка Wi-Fi…
 wifi-note-on-ssh = Вкл. Выключение Wi-Fi также остановит SSH.
 wifi-note-unknown = Не удалось прочитать статус Wi-Fi. Закройте и снова откройте настройки.
-wifi-auto-note-later = Включится при следующем запуске Verso.
 wifi-auto-label = Автоматический Wi-Fi
 wifi-transfer = Передача по Wi-Fi
 wifi-kw-wifi = wi-fi, вай-фай, сеть, интернет

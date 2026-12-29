@@ -4,7 +4,7 @@
 //! Connected, Verso is a calibre wireless device: the connection
 //! (`calibre::connection`, on `verso-calibre`) runs only while this page shows,
 //! or that of the folder over it; leaving it, Disconnect, sleep and an exit stop
-//! it. Its [`Status`] takes the place of the button's note, with what calibre
+//! it. Its [`Status`] takes the place of the row's line, with what calibre
 //! sent below. Books land through the library worker, which the page keeps
 //! running meanwhile (covers paused) so the library sees them arrive. The
 //! calibre tile opens the page connecting (`SettingsScreen::ConnectCalibre`).
@@ -182,24 +182,25 @@ impl CalibrePage {
         }
     }
 
-    /// The button and what is said with it: how to begin, or how the
-    /// connection does.
+    /// The row that connects or ends it, and what is said with it: how to begin,
+    /// or how the connection does.
     fn top(&self, s: &Settings, l10n: L10n) -> Section {
         let Some(link) = &self.link else {
-            let connect =
-                Row::button("connect", l10n.t("calibre-connect")).keywords(l10n.keywords("calibre-kw-connect"));
-            return Section::new(vec![connect, Row::text("connect_note", l10n.t("calibre-connect-first"))]);
+            let connect = Row::action("connect", l10n.t("calibre-connect"))
+                .sub(l10n.t("calibre-connect-first"))
+                .keywords(l10n.keywords("calibre-kw-connect"));
+            return Section::new(vec![connect]);
         };
         let typed = !s.calibre.address.trim().is_empty();
         let (heading, note) = message(&link.status, link.slept, typed, l10n);
-        let button = if link.has_ended() {
-            Row::button("connect", l10n.t("common-try-again"))
+        let row = if link.has_ended() {
+            Row::action("connect", l10n.t("common-try-again"))
         } else {
             let connected = link.status.phase == Phase::Connected;
             let label = if connected { "calibre-disconnect" } else { "common-cancel" };
-            Row::button("disconnect", l10n.t(label))
+            Row::action("disconnect", l10n.t(label))
         };
-        Section::labelled(heading, vec![Row::text("state", note), button])
+        Section::labelled(heading, vec![Row::text("state", note), row])
     }
 }
 

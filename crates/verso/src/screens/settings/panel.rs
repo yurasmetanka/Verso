@@ -360,8 +360,10 @@ fn row_parts(row: Row) -> Vec<Part> {
         Kind::Choice { options, selected, .. } => {
             let mut parts = Vec::new();
             for (i, option) in options.into_iter().enumerate() {
-                let new =
-                    slot(RowEvent::Choose(i), option.name.into_owned(), option.face, option.on || selected == Some(i));
+                let on = option.on || selected == Some(i);
+                let mut new = slot(RowEvent::Choose(i), option.name.into_owned(), option.face, on);
+                // Only the one that is being chosen.
+                new.waiting &= on;
                 match parts.last_mut() {
                     Some(Part::Tiles { slots, .. }) if option.note.is_none() => slots.push(new),
                     _ => parts.push(line(vec![new], look.columns)),

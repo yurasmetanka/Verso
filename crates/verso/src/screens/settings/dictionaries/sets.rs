@@ -71,29 +71,19 @@ impl Page for SetsPage {
     fn sections(&self) -> Vec<Section> {
         let l10n = self.env.store.l10n();
         let shelf = self.shelf.borrow();
-        let mut rows: Vec<Row> = shelf
-            .sets
-            .iter()
-            .map(|set| {
-                let about = if set.id == DEFAULT {
-                    l10n.t("dicts-sets-default-sub").into_owned()
-                } else {
-                    languages(set, l10n)
-                };
-                let on = set.dictionaries.iter().filter(|d| !d.disabled).count();
-                Row::link(row_for(SET, &set.id), set_display_name(set, l10n))
-                    .sub(about)
-                    .value(l10n.fmt("dicts-sets-on", &[("count", on.into())]))
-            })
-            .collect();
+        let new_set = Row::add("new_set", l10n.t("dicts-new-set"));
+        let mut rows = vec![new_set.enabled(shelf.loaded).search(l10n.t("dicts-new-set-search"))];
+        rows.extend(shelf.sets.iter().map(|set| {
+            let about =
+                if set.id == DEFAULT { l10n.t("dicts-sets-default-sub").into_owned() } else { languages(set, l10n) };
+            let on = set.dictionaries.iter().filter(|d| !d.disabled).count();
+            Row::link(row_for(SET, &set.id), set_display_name(set, l10n))
+                .sub(about)
+                .value(l10n.fmt("dicts-sets-on", &[("count", on.into())]))
+        }));
         if !shelf.loaded {
             rows.push(Row::text("checking", l10n.t("dicts-note-checking")));
         }
-        rows.push(
-            Row::button("new_set", l10n.t("dicts-new-set"))
-                .enabled(shelf.loaded)
-                .search(l10n.t("dicts-new-set-search")),
-        );
         rows.push(Row::text("note", l10n.t("dicts-sets-note")));
         vec![Section::new(rows)]
     }
@@ -216,7 +206,7 @@ impl Page for LanguagesPage {
         let l10n = self.env.store.l10n();
         let shelf = self.shelf.borrow();
         let mut rows = vec![
-            Row::button("codes", l10n.t("dicts-edit-language-codes")).enabled(shelf.loaded),
+            Row::link("codes", l10n.t("dicts-edit-language-codes")).enabled(shelf.loaded),
             Row::text("note", l10n.t("dicts-languages-note")),
         ];
         rows.extend(Self::choices(&shelf, l10n).into_iter().map(|(code, name)| {

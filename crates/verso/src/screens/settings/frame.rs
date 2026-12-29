@@ -8,6 +8,10 @@
 //! Back too. One opened from elsewhere (a quick settings tile, a lookup) has
 //! none, and Back returns there (`alone`).
 //!
+//! A sideways swipe turns the pages of the list. On one of the five pages it
+//! goes on to the tab beside it: past the last page to the start of the next,
+//! and before the first to the end of the one before (`swipe_tab`).
+//!
 //! A page can fill the space between the bars itself (`Page::fill`), and can
 //! hold the reader who leaves it, to ask or to end something (`Page::holds`).
 //! While a value of the page is typed (`Page::typing`), its field and the
@@ -606,7 +610,7 @@ impl SettingsFrame {
         self.page_changed = true;
         self.list = RowList::default();
         self.kept_top = None;
-        self.header.page = 0;
+        (self.header.page, self.header.pages) = (0, 1);
         self.find = Press::default();
         self.place(t);
     }
@@ -753,7 +757,8 @@ impl SettingsFrame {
         self.go_to(goal, cx)
     }
 
-    /// Settings opens on `tab` again: only for one the reader tapped.
+    /// Settings opens on `tab` again: only for one the reader tapped, or
+    /// swiped to.
     fn remember_tab(&self, tab: PageId) {
         if let Some(i) = PageId::TABS.iter().position(|&id| id == tab) {
             self.env.store.set_settings_tab(i);
@@ -886,6 +891,25 @@ impl SettingsFrame {
             self.list.page = page;
             cx.redraw();
         }
+    }
+
+    /// The tab beside the white one, for a swipe with no page left to turn.
+    /// None if there is none.
+    fn swipe_tab(&mut self, dir: Direction, cx: &mut EventCx) -> Option<Action> {
+        // How many pages a tab has is known once it is drawn.
+        if !self.list.is_laid_out() {
+            return None;
+        }
+        let back = dir == Direction::Right;
+        let at = PageId::TABS.iter().position(|&tab| tab == self.tab);
+        let beside = at.and_then(|at| if back { at.checked_sub(1) } else { Some(at + 1) });
+        let &tab = PageId::TABS.get(beside?)?;
+        let action = self.leave_for(Goal::Tab(tab), cx);
+        if back && self.tab == tab {
+            // The layout takes the last there is.
+            self.list.page = usize::MAX;
+        }
+        Some(action)
     }
 
     /// Another part of what fills the frame.
@@ -1127,8 +1151,15 @@ impl SettingsFrame {
             return Action::None;
         }
         if let Gesture::Swipe { dir: dir @ (Direction::Left | Direction::Right), .. } = g {
-            let page = self.header.on_swipe(dir);
-            self.turn(page, cx);
+            match self.header.on_swipe(dir) {
+                None if self.at_tab() && !self.only_back => {
+                    if let Some(action) = self.swipe_tab(dir, cx) {
+                        return action;
+                    }
+                    // At either end the row under the finger still lets go.
+                }
+                page => self.turn(page, cx),
+            }
         }
         match self.page_gesture(&g, cx) {
             Action::None => {}

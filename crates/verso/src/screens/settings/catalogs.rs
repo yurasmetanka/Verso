@@ -1,5 +1,5 @@
-//! Catalogs, behind Library: the user's OPDS catalogs with their hosts, Add a
-//! catalog (it starts with its kind), and where downloaded books go. A tap
+//! Catalogs, behind Library: Add a catalog (it starts with its kind), the user's
+//! OPDS catalogs with their hosts, and where downloaded books go. A tap
 //! opens one (`one::CatalogPage`), its kind is a panel (`one::KindPanel`), the
 //! test of its address is `connection`, and the folder list is `folder`.
 //!
@@ -99,28 +99,27 @@ impl Page for CatalogsPage {
         let store = &self.env.store;
         let l10n = store.l10n();
         let catalogs = store.catalogs();
-        let mut rows: Vec<Row> = catalogs
-            .iter()
-            .map(|catalog| {
-                let host = host(&catalog.url).map_or_else(|| l10n.t("catalog-no-address"), Into::into);
-                Row::link(row_for(CATALOG, &catalog.id), name(catalog, l10n))
-                    .sub(host)
-                    .keywords(l10n.keywords("catalog-kw-open"))
-            })
-            .collect();
-        rows.push(
-            Row::button("add", l10n.t("catalog-add"))
+        let mut rows = vec![
+            Row::add("add", l10n.t("catalog-add"))
                 .enabled(catalogs.len() < MAX_CATALOGS)
                 .keywords(l10n.keywords("catalog-kw-add")),
-        );
+        ];
         if catalogs.is_empty() {
             rows.push(Row::text("empty", l10n.t("catalog-empty-note")));
         }
-        let save_to = Row::link("save_to", l10n.t("catalog-save-to"))
-            .value(catalog_folder_summary(store))
-            .keywords(l10n.keywords("catalog-kw-save-to"))
-            .opens(PageId::CatalogFolder);
-        vec![Section::new(rows), Section::new(vec![save_to])]
+        rows.extend(catalogs.iter().map(|catalog| {
+            let host = host(&catalog.url).map_or_else(|| l10n.t("catalog-no-address"), Into::into);
+            Row::link(row_for(CATALOG, &catalog.id), name(catalog, l10n))
+                .sub(host)
+                .keywords(l10n.keywords("catalog-kw-open"))
+        }));
+        rows.push(
+            Row::link("save_to", l10n.t("catalog-save-to"))
+                .value(catalog_folder_summary(store))
+                .keywords(l10n.keywords("catalog-kw-save-to"))
+                .opens(PageId::CatalogFolder),
+        );
+        vec![Section::new(rows)]
     }
 
     fn next(&mut self) -> Option<Next> {
