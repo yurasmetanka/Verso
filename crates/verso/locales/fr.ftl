@@ -461,7 +461,6 @@ folder-library-already = Ce dossier figure déjà dans votre bibliothèque.
 folder-added = Dossier ajouté : { $name }
 folder-library-uses = La bibliothèque utilise désormais { $name }
 folder-save-library-error = Impossible d’enregistrer les dossiers de livres
-folder-picker-title = Ajouter un dossier
 folder-open-error = Impossible d’ouvrir ce dossier.
 folder-up-to = Remonter à { $folder }
 folder-no-subfolders = Aucun sous-dossier

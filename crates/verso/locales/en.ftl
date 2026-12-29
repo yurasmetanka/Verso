@@ -520,7 +520,6 @@ folder-library-already = This folder is already in your library.
 folder-added = Added { $name }
 folder-library-uses = Library now uses { $name }
 folder-save-library-error = Couldn’t save library folders
-folder-picker-title = Add folder
 folder-open-error = Couldn’t open this folder.
 folder-up-to = Up to { $folder }
 folder-no-subfolders = No subfolders

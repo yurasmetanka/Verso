@@ -464,7 +464,6 @@ folder-library-already = Aquesta carpeta ja és a la biblioteca.
 folder-added = S’ha afegit { $name }
 folder-library-uses = Ara la biblioteca fa servir { $name }
 folder-save-library-error = No s’han pogut desar les carpetes de la biblioteca
-folder-picker-title = Afegeix una carpeta
 folder-open-error = No s’ha pogut obrir aquesta carpeta.
 folder-up-to = Puja a { $folder }
 folder-no-subfolders = No hi ha subcarpetes

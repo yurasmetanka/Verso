@@ -1679,12 +1679,6 @@ pub fn narrowed_to(folders: &[PathBuf], folder: &Path) -> Option<Vec<PathBuf>> {
     Some(result)
 }
 
-/// The library roots a settings snapshot names, `VERSO_BOOKS` included,
-/// for a caller already holding the settings (so it is read once).
-pub fn folder_paths(settings: &Settings) -> Vec<PathBuf> {
-    folder_paths_with(settings.clone(), std::env::var_os("VERSO_BOOKS"))
-}
-
 fn folder_paths_with(settings: Settings, override_folders: Option<std::ffi::OsString>) -> Vec<PathBuf> {
     let folders = override_folders
         .map(|value| std::env::split_paths(&value).collect())

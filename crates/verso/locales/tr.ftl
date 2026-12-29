@@ -455,7 +455,6 @@ folder-library-already = Bu klasör zaten kitaplığınızda.
 folder-added = { $name } eklendi
 folder-library-uses = Kitaplık artık { $name } klasörünü kullanıyor
 folder-save-library-error = Kitaplık klasörleri kaydedilemedi
-folder-picker-title = Klasör ekle
 folder-open-error = Bu klasör açılamadı.
 folder-up-to = Üst: { $folder }
 folder-no-subfolders = Alt klasör yok
