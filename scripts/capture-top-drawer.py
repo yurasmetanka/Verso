@@ -33,7 +33,7 @@ SYNC = {'progress_sync': {'on': True, 'check': 'manual', 'send': 'manual', 'pres
 SYSINFO = {'VERSO_SIM_SYSINFO': 'mem_total=254828;mem_available=68920;mem_estimated=1;rss=22052;'
                                 'uptime=147657;firmware=5.12.2.2 (379151 038);'
                                 'storage_free=1932735283;storage_total=3435973836;'
-                                'cpu_system=8;cpu_verso=3;load=0.24 1.04 0.92'}
+                                'cpu_system=8;cpu_verso=3'}
 
 P, L = sim.Screen(1272, 1696, 300), sim.Screen(1696, 1272, 300)
 SMALL, SMALL_WIDE = sim.Screen(600, 800, 167), sim.Screen(800, 600, 167)

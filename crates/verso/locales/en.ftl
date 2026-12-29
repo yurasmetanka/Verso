@@ -864,8 +864,8 @@ settings-kw-top-drawer = tiles, quick settings, drawer, top drawer
 settings-kw-home = recent, stats, reading stats, start reading
 settings-kw-covers = thumbnails, badges, stretch, aspect ratio, margins, progress bars, folder previews, reading, percent, dots
 settings-kw-keyboard-layouts = typing, language, keyboard, layout, keyboard layouts, layouts, english, german, spanish, danish, norwegian, swedish, russian, ukrainian, arabic, hebrew
-settings-kw-text = font, typeface, size, weight, bold, line spacing, word spacing, contrast, alignment, justify, paragraphs, indent, hyphenation, book styles, css, typography, ignore the book’s
-settings-kw-page-layout = margins, bars, top bar, bottom bar, header, footer, progress line, chapter marks, status bar, two pages, landscape, sideways, extend text, one more line
+settings-kw-text = font, typeface, size, weight, bold, line spacing, word spacing, contrast, alignment, justify, paragraphs, indent, hyphenation, book styles, css, typography, ignore the book’s, keep from the book
+settings-kw-page-layout = margins, bars, top bar, bottom bar, header, footer, progress line, chapter marks, status bar, two pages, landscape, sideways, extend text, fit one more line
 settings-kw-pages = page numbers, book page, publisher, real pages, numbering, footnotes, endnotes, notes, pages, characters, letters
 settings-kw-tap-zones = touch, turn pages, left-handed, halves, bookmark, rtl, arabic, hebrew, right-to-left, tap zones, tap turns, side taps, by tap, turn pages by tap, page taps, swipe only, only swipes, by accident, tap areas
 settings-kw-highlights = underline, strikethrough, highlights, colour, reading mark, bookmark
@@ -1133,7 +1133,7 @@ catalog-count =
        *[other] { $count } catalogs
     }
 catalog-add = Add a catalog
-catalog-none-note = A catalog is a library on the internet. Add one to download its books.
+catalog-none-note = A catalog is a library on the internet or at home. Add one to download its books.
 catalog-save-to = Save books to
 catalog-folder-default = Folder with the most books
 catalog-folder-default-row = Folder with most books

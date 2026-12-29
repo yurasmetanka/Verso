@@ -103,6 +103,13 @@ fn old_names_and_other_words_find_the_new_places() {
         ("updates & downloads", Updates),
         ("landscape", PageLayout),
         ("bars", PageLayout),
+        // The names on their tiles, and the ones before those.
+        ("fit one more line", PageLayout),
+        ("extend text", PageLayout),
+        ("keep from the book", Text),
+        ("a server", ServerSettings),
+        ("find books by", SyncMatch),
+        ("text shaping", Shaping),
     ] {
         let hits = found(&index, query);
         assert!(hits.iter().any(|(id, _)| *id == page), "{query}: {hits:?}");
