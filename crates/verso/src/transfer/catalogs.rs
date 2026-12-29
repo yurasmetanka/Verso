@@ -447,7 +447,7 @@ pub(super) mod tests {
         assert_eq!(env.store.catalog_saves(), saves);
 
         // Bad addresses and an empty password are refused, changing nothing.
-        for bad in ["192.168.1.50/opds", "http://", "https://a b", "http://x\r\nX: 1"] {
+        for bad in ["ftp://192.168.1.50/opds", "http://", "https://a b", "http://x\r\nX: 1"] {
             assert_eq!(env.put("/api/catalogs", json!({ "url": bad })).0, 400, "{bad}");
         }
         assert_eq!(env.put("/api/catalogs", json!({ "password": "" })).0, 400);

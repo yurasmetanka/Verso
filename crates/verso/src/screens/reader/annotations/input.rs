@@ -1,6 +1,6 @@
 //! Touches, keys and text input on the Notes page and its panels.
 
-use super::super::marks::remove_bookmark;
+use super::super::marks::{Noted, remove_noted};
 use super::*;
 
 impl View {
@@ -243,9 +243,10 @@ impl View {
         let lost = !state.checking() && state.pages_of(index).is_none();
         match tap {
             Tap::Remove if !state.can_save() => Some(Event::NotReady),
-            Tap::Remove if a.kind == Kind::Bookmark && a.note.is_some() => {
+            Tap::Remove if a.note.is_some() => {
                 let note = a.note.as_deref().unwrap_or_default();
-                let question = remove_bookmark(index, false, note, self.l10n);
+                let what = if a.kind == Kind::Bookmark { Noted::Bookmark } else { Noted::Highlight };
+                let question = remove_noted(index, what, note, self.l10n);
                 self.confirm = Some(question.on_side(self.shell.side()));
                 None
             }

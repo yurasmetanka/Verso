@@ -91,6 +91,15 @@ fn translate_waits_for_a_language_and_translates_between_the_chosen_ones() {
     assert_eq!(online_text(&lookup, &t), "renard in af.");
 }
 
+/// The one in use, the reader's own, English and the book's come before the
+/// rest, each once.
+#[test]
+fn the_readers_own_languages_come_first() {
+    let own = vec!["uk", "sv"];
+    let languages = Languages { own, ..Languages::for_test(Some("fr"), Some("sv")) };
+    assert_eq!(super::super::translate::targets(&languages)[..5], ["sv", "uk", "en", "fr", "af"]);
+}
+
 #[test]
 fn translate_pages_long_answers_and_retries_errors() {
     let (server, link) = (translator(), Arc::new(AtomicU64::new(2)));

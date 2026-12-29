@@ -7,9 +7,10 @@ use crate::gfx::HAlign;
 use crate::platform::RefreshMode;
 use crate::screens::books::{draw_divider, list_grid};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_FILL, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::search_field::quiet_words;
+use crate::ui::widgets::tile::Tile;
 use crate::ui::widgets::{Grid, GridEvent};
 
 /// An earlier search's row.
@@ -23,6 +24,9 @@ const NOTHING_TOP_MM: f32 = 2.7;
 const PRESS_PAD_MM: f32 = 1.2;
 /// The most lines under "Nothing found".
 const NOTHING_LINES: i32 = 3;
+/// From the top of the page to a button under one line of that text.
+const WAY_OUT_TOP_MM: f32 = 15.07;
+const WAY_OUT_H_MM: f32 = 6.94;
 
 /// The earlier searches, newest first, and their rows.
 pub struct SearchedBefore {
@@ -106,4 +110,25 @@ pub fn draw_nothing(cx: &mut DrawCx, area: Rect, title: &str, line: &str) {
     cx.label(title, t.text.row_title, INK, head, HAlign::Left);
     let rest = Rect { y: head.bottom() + t.mm(0.35), h: NOTHING_LINES * t.text.detail.line, ..area };
     cx.lines(line, t.text.detail, INK_SOFT, rest);
+}
+
+/// The button under what `draw_nothing` says.
+pub fn way_out(label: impl Into<String>) -> Tile {
+    let mut tile = Tile::choice(label);
+    tile.ground = BAR;
+    tile
+}
+
+/// Places and draws `tile` (`way_out`) under `line` in `area`.
+pub fn draw_way_out(cx: &mut DrawCx, area: Rect, line: &str, tile: &mut Tile) {
+    let t = cx.theme;
+    let lines = cx.text.line_starts(line, t.text.detail.style, area.w).len() as i32;
+    let more = lines.clamp(1, NOTHING_LINES) - 1;
+    let (y, h) = (area.y + t.mm(WAY_OUT_TOP_MM) + more * t.text.detail.line, t.mm(WAY_OUT_H_MM));
+    let w = tile.choice_width(cx.text, t).min(area.w);
+    tile.place(Rect::new(area.x, y, w, h));
+    // Lower than a finger needs.
+    let out = (t.target - h).max(0) / 2;
+    tile.reach(Rect::new(area.x, y - out, w, h + 2 * out));
+    tile.draw(cx);
 }

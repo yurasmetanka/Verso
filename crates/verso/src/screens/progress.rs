@@ -102,7 +102,7 @@ impl ProgressPanel {
         self.stop.as_ref().filter(|_| !self.past_stop)
     }
 
-    fn place(&mut self, text: &mut TextRenderer, page: Rect, side: Side, t: &Theme) {
+    fn place(&mut self, text: &mut TextRenderer, page: Rect, side: Side, t: &Theme, l10n: L10n) {
         let s = &t.sizes;
         let content = |mm: f32| t.mm(mm).min(page.w) - 2 * s.pad_panel;
         let head = &self.head;
@@ -114,7 +114,7 @@ impl ProgressPanel {
         let w = content(mm);
         let lines = self.lines.iter().map(|line| head.lines_of(text, line, w, t)).max().unwrap_or(1);
         let text_h = t.mm(TEXT_MM) + (lines.max(1) as i32 - 1) * t.text.detail.line;
-        let [title_h, _] = self.head.heights(text, w, text_h, t);
+        let [title_h, _] = self.head.heights(text, w, text_h, t, l10n);
         // Without a tile the rows stand a little apart, as drawn.
         let apart = if self.stop.is_some() { 0 } else { s.gap / 2 };
         let (title_h, text_h) = (title_h + apart, text_h + apart);
@@ -137,7 +137,7 @@ impl ProgressPanel {
             return;
         }
         let t = cx.theme;
-        self.place(cx.text, page_area(cx), cx.hand, t);
+        self.place(cx.text, page_area(cx), cx.hand, t, cx.l10n);
         if let Some(panel) = &self.panel {
             panel.draw(cx);
         }
@@ -197,13 +197,13 @@ impl ProgressPanel {
         use crate::ui::fit::Parts;
         let s = &t.sizes;
         let page = Rect { y: screen.y + s.status_h, h: screen.h - s.status_h - s.reading_bar_h, ..screen };
-        self.place(text, page, side, t);
+        self.place(text, page, side, t, l10n);
         let panel = self.rect();
         assert!(panel.inset(s.pad_panel).contains_rect(&self.bar), "{name}: {:?} in {panel:?}", self.bar);
         let mut parts = Vec::new();
         for line in self.lines.clone() {
             self.head.text = line;
-            self.place(text, page, side, t);
+            self.place(text, page, side, t, l10n);
             parts.extend(self.head.fit_parts(name, panel, text, l10n, t));
         }
         if let Some(stop) = &self.stop {

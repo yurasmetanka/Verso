@@ -44,6 +44,9 @@ pub struct Languages {
     pub target: Option<&'static str>,
     /// The book's language, if it can be translated.
     pub written: Option<&'static str>,
+    /// The languages of Verso and of its keyboards that can be translated:
+    /// likely the reader's own.
+    pub own: Vec<&'static str>,
     /// Translation backend and optional DeepL API key (from Settings).
     pub provider: Provider,
     pub deepl_api_key: Option<String>,
@@ -354,6 +357,7 @@ impl Languages {
             source: None,
             target,
             written,
+            own: Vec::new(),
             provider: Provider::Google,
             deepl_api_key: None,
         }

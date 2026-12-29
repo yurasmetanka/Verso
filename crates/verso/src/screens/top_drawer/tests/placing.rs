@@ -100,22 +100,22 @@ fn every_number_of_tiles_fits_every_screen_with_a_gap_between_all() {
             // motion sensor's modes. The light stays or gives way.
             for sensor in [false, true] {
                 d.auto_rotate = sensor.then_some(AutoRotate::All);
-                d.rotation = Some(RotationPanel::new(Orientation::Portrait, sensor, L10n::default()));
+                d.rotation = Some(RotationPanel::new(sensor, L10n::default()));
                 d.place(&t);
                 let (panel, r) = (d.panel(), d.rotation.as_ref().unwrap());
                 assert!(screen.contains_rect(&panel), "{at}");
-                let picker = r.picker.rect();
-                assert!(r.card.contains_rect(&picker) && r.card.contains_rect(&r.hint), "{at}: {picker:?}");
-                assert!(r.hint.bottom() <= picker.y, "{at}");
+                let sides: Vec<Rect> = r.sides.iter().map(|(_, tile)| tile.rect()).collect();
+                assert!(sides.iter().all(|s| panel.contains_rect(s) && s.h >= t.mm(8.0)), "{at}: {sides:?}");
+                assert!(sides[3].bottom() <= r.note.y, "{at}");
                 // Back in the corner at the hand, under everything else.
                 let (back, content) = (r.back.rect(), d.panel.content());
                 let corner = if side == Side::Left { back.x == content.x } else { back.right() == content.right() };
                 assert!(corner && back.bottom() == content.bottom() && back.h >= t.mm(8.0), "{at}: {back:?}");
                 let modes: Vec<Rect> = r.modes.iter().map(|(_, tile)| tile.rect()).collect();
                 assert_eq!(modes.len(), if sensor { AutoRotate::ALL.len() } else { 0 });
-                assert!(modes.iter().all(|m| m.y > r.card.bottom() && m.bottom() < back.y), "{at}");
+                assert!(modes.iter().all(|m| m.y > r.note.bottom() && m.bottom() < back.y), "{at}");
                 if let Some(light) = d.columns()[0] {
-                    let above = modes.last().map_or(r.card, |m| *m).bottom();
+                    let above = modes.last().map_or(r.note, |m| *m).bottom();
                     assert!(light.rect().y > above && light.rect().bottom() < back.y, "{at}");
                 }
                 if (w, h) == (PW5.w, PW5.h) {

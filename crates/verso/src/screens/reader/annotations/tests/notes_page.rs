@@ -348,8 +348,13 @@ fn a_highlight_is_adjusted_only_where_it_is_known_to_be() {
 }
 
 #[test]
-fn removing_a_bookmark_with_a_note_asks_first() {
+fn removing_what_has_a_note_asks_first() {
     let mut state = with_bookmarks();
+    state.collection.records[0].note = Some("Why this".into());
+    let mut page = Page::pw5(&state);
+    page.open(0, &state);
+    assert!(page.tile(Tap::Remove, &state).is_none(), "a highlight");
+    assert_eq!(page.view.confirm.as_ref().map(|confirm| confirm.request), Some(0));
     state.collection.records[1].note = Some("Why here".into());
     let mut page = Page::pw5(&state);
     page.open(1, &state);

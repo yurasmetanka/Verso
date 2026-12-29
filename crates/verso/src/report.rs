@@ -243,7 +243,7 @@ mod tests {
                 "hostname": "my-private-kindle",
                 "translate_provider": "deepl",
                 "deepl_api_key": "12345678-1234-1234-1234-1234567890ab:fx",
-                "progress_sync": {"on": true, "check": "manual", "send": "automatic", "check_on_open": true, "send_every": 15, "wifi": "battery_10", "preset": "readest", "readest": {"username": "readest-account@example.com", "key": "fedcba9876543210fedcba9876543210", "key_id": "abcdef01-2345-6789-abcd-ef0123456789"}, "address": "http://sync.example.lan:3000", "username": "shelf}owner", "key": "0123456789abcdef0123456789abcdef", "matching": "filename", "send_details": {"book_orbit": false, "koreader": false, "crosspoint": true, "readest": true, "other": true}},
+                "progress_sync": {"on": true, "check": "manual", "send": "automatic", "check_on_open": true, "send_every": 15, "wifi": "battery_10", "preset": "readest", "logins": {"koreader": {"address": "", "username": "kept}reader", "key": "00112233445566778899aabbccddeeff"}, "readest": {"address": "https://kept.example.lan", "username": "kept-owner", "key": "ffeeddccbbaa99887766554433221100"}}, "readest": {"username": "readest-account@example.com", "key": "fedcba9876543210fedcba9876543210", "key_id": "abcdef01-2345-6789-abcd-ef0123456789"}, "address": "http://sync.example.lan:3000", "username": "shelf}owner", "key": "0123456789abcdef0123456789abcdef", "matching": "filename", "send_details": {"book_orbit": false, "koreader": false, "crosspoint": true, "readest": true, "other": true}},
                 "calibre": {"address": "calibre-host.lan:9090", "password": "calibre}secret", "folder": "/mnt/us/Secret Shelf/Calibre"},
                 "orientation": "portrait",
                 "sleep_show": "pictures",
@@ -409,6 +409,11 @@ mod tests {
                 "sync: shelf}owner at http://sync.example.lan:3000 key 0123456789abcdef0123456789abcdef",
                 "sync: <redacted> at <redacted> key <redacted>",
             ),
+            // And those of the servers not in use.
+            (
+                "sync: kept}reader 00112233445566778899aabbccddeeff, kept-owner at https://kept.example.lan",
+                "sync: <redacted> <redacted>, <redacted> at <redacted>",
+            ),
             (
                 "sync: readest-account@example.com key fedcba9876543210fedcba9876543210 id abcdef01-2345-6789-abcd-ef0123456789",
                 "sync: <redacted> key <redacted> id <redacted>",
@@ -569,6 +574,11 @@ mod tests {
             "sync.example.lan",
             "shelf}owner",
             "0123456789abcdef",
+            "kept}reader",
+            "kept-owner",
+            "kept.example.lan",
+            "00112233445566778899aabbccddeeff",
+            "ffeeddccbbaa99887766554433221100",
             "readest-account@example.com",
             "fedcba9876543210",
             "abcdef01-2345-6789-abcd-ef0123456789",

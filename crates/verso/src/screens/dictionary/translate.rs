@@ -179,21 +179,23 @@ pub fn providers(l: &Languages, l10n: L10n) -> Vec<Choice> {
     Provider::ALL.iter().map(choice).collect()
 }
 
-/// The languages to translate into, the likely ones first: the one in use,
-/// English and the book's.
+/// The languages to translate into, the likely ones first: the one in use, the
+/// reader's own, English and the book's.
 pub fn targets(l: &Languages) -> Vec<&'static str> {
-    likely_first([l.target, Some("en"), l.written])
+    likely_first(l.target.into_iter().chain(l.own.iter().copied()).chain(["en"]).chain(l.written))
 }
 
 /// The languages to translate from, the likely ones first. None detects it.
 pub fn sources(l: &Languages, detected: Option<&str>) -> Vec<Option<&'static str>> {
     let detected = detected.and_then(crate::online::translate::language);
-    std::iter::once(None).chain(likely_first([l.source, detected, l.written]).into_iter().map(Some)).collect()
+    std::iter::once(None)
+        .chain(likely_first([l.source, detected, l.written].into_iter().flatten()).into_iter().map(Some))
+        .collect()
 }
 
-fn likely_first(likely: [Option<&'static str>; 3]) -> Vec<&'static str> {
+fn likely_first(likely: impl Iterator<Item = &'static str>) -> Vec<&'static str> {
     let mut all = Vec::new();
-    for language in likely.into_iter().flatten().chain(languages()) {
+    for language in likely.chain(languages()) {
         if !all.contains(&language) {
             all.push(language);
         }

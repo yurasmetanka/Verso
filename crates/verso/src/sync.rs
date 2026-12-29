@@ -15,6 +15,7 @@
 use crate::document::Position;
 use crate::library::format::BookFormat;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
@@ -362,7 +363,7 @@ pub enum WifiRule {
 pub const SEND_EVERY: [u32; 4] = [0, 1, 5, 15];
 
 /// Which kind of server the address points at.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Preset {
     /// kosync under `/api/v1/koreader` of the address.
@@ -410,25 +411,34 @@ pub fn password_key(password: &str) -> String {
 pub enum AddressError {
     /// Spaces or control characters.
     Spaces,
-    /// No `https://` or `http://` (or nothing after it).
+    /// Another scheme than `https://` or `http://`, or nothing after it.
     Scheme,
 }
 
-/// A typed or pasted server address, trimmed; an empty one clears it. It
-/// needs its scheme, and holds no spaces or control characters.
+/// A typed or pasted server address, trimmed; an empty one clears it. One
+/// without a scheme gets `https://`, never `http://`: a password must not go
+/// out unprotected unless someone typed that. No spaces or control characters.
 pub fn parse_address(typed: &str) -> Result<String, AddressError> {
     let address = typed.trim();
     if address.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err(AddressError::Spaces);
     }
+    if address.is_empty() {
+        return Ok(String::new());
+    }
     let scheme = ["https://", "http://"]
         .into_iter()
         .find(|s| address.get(..s.len()).is_some_and(|start| start.eq_ignore_ascii_case(s)));
-    match scheme {
-        _ if address.is_empty() => Ok(String::new()),
-        Some(s) if address.len() > s.len() => Ok(address.to_owned()),
-        _ => Err(AddressError::Scheme),
+    if let Some(scheme) = scheme {
+        return if address.len() > scheme.len() { Ok(address.to_owned()) } else { Err(AddressError::Scheme) };
     }
+    // `ftp://…`, `https:/…`, `http//…` and `/path` have no server name where
+    // one goes.
+    let host = address.split('/').next().unwrap_or_default();
+    if host.is_empty() || host.ends_with(':') || address.contains("//") {
+        return Err(AddressError::Scheme);
+    }
+    Ok(format!("https://{address}"))
 }
 
 /// Separate preferences keep switching servers from carrying permission to
@@ -473,6 +483,17 @@ pub struct ReadestLogin {
     pub key_id: String,
 }
 
+/// A server that isn't used now: its address, where it isn't built in, and
+/// the login for it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ServerLogin {
+    pub address: String,
+    pub username: String,
+    /// The MD5 of the password, in hex.
+    pub key: String,
+}
+
 /// `settings.json` `progress_sync`. Passwords are never stored: kosync
 /// takes their MD5 as the key, and so does Readest. Problem reports redact the
 /// address, usernames, keys and Readest's key id (`report.sh`).
@@ -489,10 +510,14 @@ pub struct Config {
     pub send_every: u32,
     pub wifi: WifiRule,
     pub preset: Preset,
+    /// The server in use, except Readest: `use_server` changes the three.
     pub address: String,
     pub username: String,
     /// The MD5 of the password, in hex.
     pub key: String,
+    /// The same of the other servers, so that none gets another's login.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub logins: BTreeMap<Preset, ServerLogin>,
     pub matching: Matching,
     /// Sends each book's [`Details`] with its position.
     pub send_details: BookDetails,
@@ -515,6 +540,7 @@ impl Default for Config {
             address: String::new(),
             username: String::new(),
             key: String::new(),
+            logins: BTreeMap::new(),
             matching: Matching::default(),
             send_details: BookDetails::default(),
             send_highlights: SendHighlights::default(),
@@ -523,6 +549,47 @@ impl Default for Config {
     }
 }
 impl Config {
+    /// Changes to the server `preset`, with the address and the login it had.
+    pub fn use_server(&mut self, preset: Preset) {
+        use std::mem::take;
+        if preset == self.preset {
+            return;
+        }
+        // One beside a server with an address of its own is Another's, from a
+        // version with one login for all. That login was used here last.
+        if self.preset.fixed_address() && self.preset != Preset::Readest && !self.address.is_empty() {
+            let address = take(&mut self.address);
+            self.logins.entry(Preset::Other).or_insert(ServerLogin { address, ..ServerLogin::default() });
+        }
+        let left = ServerLogin {
+            address: take(&mut self.address),
+            username: take(&mut self.username),
+            key: take(&mut self.key),
+        };
+        if left != ServerLogin::default() {
+            let owner = if self.preset == Preset::Readest { self.owner(&left, preset) } else { self.preset };
+            self.logins.insert(owner, left);
+        }
+        let login = self.logins.remove(&preset).unwrap_or_default();
+        (self.address, self.username, self.key) = (login.address, login.username, login.key);
+        self.preset = preset;
+    }
+
+    /// Whose `login` is that was here beside Readest, which has one of its
+    /// own: a version with one login for all or the web app saved it. It goes
+    /// to `next`, the server chosen now, or by its address to Another. One
+    /// that fits neither, or would take a saved login's place without a
+    /// password, stays with Readest, which never sends it.
+    fn owner(&self, login: &ServerLogin, next: Preset) -> Preset {
+        let owner = match (login.address.is_empty(), next.fixed_address()) {
+            (true, false) => return Preset::Readest,
+            (false, true) => Preset::Other,
+            (true, true) | (false, false) => next,
+        };
+        let typed = !login.address.is_empty() && !login.key.is_empty();
+        if typed || !self.logins.contains_key(&owner) { owner } else { Preset::Readest }
+    }
+
     pub fn send_details(&self) -> bool {
         match self.preset {
             Preset::BookOrbit | Preset::Koreader => false,
@@ -774,6 +841,15 @@ impl<'de> Deserialize<'de> for Config {
             address: field(&v, "address").unwrap_or(d.address),
             username: field(&v, "username").unwrap_or(d.username),
             key: field(&v, "key").unwrap_or(d.key),
+            logins: v["logins"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(server, login)| {
+                    let server = Preset::deserialize(serde_json::Value::from(server.as_str())).ok()?;
+                    Some((server, ServerLogin::deserialize(login).ok()?))
+                })
+                .collect(),
             matching: field(&v, "matching").unwrap_or(d.matching),
             send_details: BookDetails {
                 crosspoint: field(details, "crosspoint").unwrap_or(d.send_details.crosspoint),

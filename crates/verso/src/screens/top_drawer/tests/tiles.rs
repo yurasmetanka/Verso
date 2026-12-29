@@ -4,7 +4,7 @@
 use super::*;
 use crate::platform::RefreshMode;
 use crate::screens::settings::PageId;
-use crate::ui::theme::INK_FILL;
+use crate::ui::theme::{INK_FILL, PAPER};
 use crate::ui::widgets::stepper::Step;
 
 #[test]
@@ -102,25 +102,31 @@ fn device_only_tiles_appear_only_on_devices_with_them() {
 }
 
 #[test]
-fn orientation_tile_opens_the_rotation_panel_whose_arrows_turn_the_screen() {
-    use crate::platform::Edge;
+fn orientation_tile_opens_the_rotation_panel_whose_sides_turn_the_screen() {
     let (t, mut d) = drawer(net(Some(true), false));
     let tiles = d.rect();
     assert_eq!(tap_tile(&mut d, Tile::Orientation), None, "opens the panel, no event");
-    let left = d.rotation_arrow(Edge::Left).expect("panel open");
+    let left = d.rotation_side(Orientation::Landscape).expect("panel open");
     assert!(left.w >= t.target && left.h >= t.target);
     assert_eq!(d.rect(), tiles, "in the tiles' place, as high as it was");
     // Tiles don't take taps under the panel; back returns to them.
     let back = d.rotation_back().unwrap();
     assert_eq!(tap(&mut d, back.center()), None);
-    assert_eq!(d.rotation_arrow(Edge::Left), None);
+    assert_eq!(d.rotation_side(Orientation::Landscape), None);
     assert_eq!(tap_tile(&mut d, Tile::Orientation), None);
     assert_eq!(tap(&mut d, left.center()), Some(DrawerEvent::Orientation(Orientation::Landscape)));
-    // From upside-down landscape, the bottom edge turns it to Landscape.
+    // The side that is up is black, but none while it turns by itself.
+    let up = |d: &mut TopDrawer| {
+        d.mark_states();
+        let sides = &d.rotation.as_ref().unwrap().sides;
+        sides.iter().filter(|(_, tile)| tile.on).map(|(side, _)| *side).collect::<Vec<_>>()
+    };
+    assert_eq!(up(&mut d), [Orientation::Portrait]);
+    d.auto_rotate = Some(AutoRotate::Off);
     d.orientation = Orientation::LandscapeFlipped;
-    d.place(&t);
-    let bottom = d.rotation_arrow(Edge::Bottom).unwrap();
-    assert_eq!(tap(&mut d, bottom.center()), Some(DrawerEvent::Orientation(Orientation::Landscape)));
+    assert_eq!(up(&mut d), [Orientation::LandscapeFlipped]);
+    d.auto_rotate = Some(AutoRotate::All);
+    assert_eq!(up(&mut d), []);
 }
 
 #[test]

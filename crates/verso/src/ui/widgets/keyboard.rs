@@ -70,6 +70,22 @@ impl KeyboardLayout {
         })
     }
 
+    /// The languages written with it.
+    pub fn languages(self) -> &'static [&'static str] {
+        match self {
+            Self::En => &["en"],
+            Self::De => &["de"],
+            Self::Es => &["es"],
+            Self::Da => &["da"],
+            Self::No => &["no"],
+            Self::Sv => &["sv", "fi"],
+            Self::Ru => &["ru"],
+            Self::Uk => &["uk"],
+            Self::Ar => &["ar"],
+            Self::He => &["he"],
+        }
+    }
+
     /// Its name on the Space key and in Settings.
     pub fn name(self) -> &'static str {
         match self {

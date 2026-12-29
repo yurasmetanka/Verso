@@ -19,9 +19,10 @@
 //! gray while that isn't known (`TileState`). Settings has a dot while an
 //! update waits.
 //!
-//! The Orientation tile puts the rotation panel (`RotationPicker`) in the
-//! place of the tiles; on devices with a motion sensor it has Auto-rotate's
-//! modes too. Its Back is under the light, in the corner where the hand is. Wi-Fi and SSH switch on [`DrawerWorker`]'s thread, so opening
+//! The Orientation tile puts the rotation panel in the place of the tiles, with
+//! the same four sides as in Settings; on devices with a motion sensor it has
+//! Auto-rotate's modes too. Its Back is under the light, in the corner where
+//! the hand is. Wi-Fi and SSH switch on [`DrawerWorker`]'s thread, so opening
 //! the drawer or tapping a tile never waits on `lipc` or the mDNS responder.
 //! Bluetooth switches on a thread of its own: it can take tens of seconds,
 //! and mustn't hold up the others.
@@ -50,19 +51,20 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::geom::{Point, Rect};
+use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
-use crate::platform::{Edge, NetError, Orientation, Waker, bluetooth, ssh, wifi};
+use crate::platform::{NetError, Orientation, Waker, bluetooth, ssh, wifi};
 use crate::screens::light_columns::{LightColumns, LightEvent};
+use crate::screens::settings::SIDES;
 use crate::screens::{LightStep, format, nav};
 use crate::store::{AutoRotate, MAX_DRAWER_TILES};
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{INK, PAPER, Theme};
+use crate::ui::theme::{INK, INK_SOFT, Theme};
 use crate::ui::widget::{DrawCx, LightState, PressEvent};
 use crate::ui::widgets::level_column::{LevelColumn, LevelEvent};
 use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
-use crate::ui::widgets::{RotationPicker, StatusBar, Tile as TileButton, rotation_picker};
+use crate::ui::widgets::{StatusBar, Tile as TileButton};
 
 /// While the server runs and Wi-Fi is on but the SSH address or name isn't
 /// there yet (Wi-Fi still connecting), the status is read again this often,
@@ -200,14 +202,13 @@ pub enum DrawerEvent {
     OpenSettings(crate::screens::settings::PageId),
 }
 
-/// The rotation panel, in place of the tiles while open: the picker on a card
-/// with its hint, and in the panel's lowest row the arrow that leads back to
-/// the tiles. With a motion sensor, Auto-rotate's modes under the card.
+/// The rotation panel, in place of the tiles while open: the sides with a note
+/// under them, and in the panel's lowest row the arrow that leads back to the
+/// tiles. With a motion sensor, Auto-rotate's modes under the note.
 struct RotationPanel {
     back: TileButton,
-    card: Rect,
-    hint: Rect,
-    picker: RotationPicker,
+    sides: Vec<(Orientation, TileButton)>,
+    note: Rect,
     /// Empty without the sensor.
     modes: Vec<(AutoRotate, TileButton)>,
     modes_label: Rect,

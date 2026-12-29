@@ -421,7 +421,6 @@ drawer-tile-sync = Eşitle
 drawer-auto-brightness = Otomatik
 drawer-rotation = Döndürme
 orientation-portrait = Dikey
-rotation-tap-top = Üst olması gereken kenara dokunun.
 rotation-auto-rotate = Otomatik dönüş
 keyboard-search = Ara
 pager-counter = { $current } / { $total }

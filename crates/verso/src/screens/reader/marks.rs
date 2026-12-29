@@ -492,7 +492,8 @@ impl Reader {
             Ok(annotations::Toggle::Confirm) => {
                 let marks = self.annotations.bookmarks_on(page);
                 let note = marks.iter().find_map(|&i| self.annotations.collection.records[i].note.as_deref());
-                let mut question = remove_bookmark(from_menu, marks.len() > 1, note.unwrap_or_default(), cx.l10n);
+                let what = if marks.len() > 1 { Noted::Bookmarks } else { Noted::Bookmark };
+                let mut question = remove_noted(from_menu, what, note.unwrap_or_default(), cx.l10n);
                 if from_menu {
                     question = question.on_side(self.last_side());
                 }
@@ -533,12 +534,20 @@ impl Reader {
 /// 180 px at 300 dpi.
 const NOTE_ROOM_MM: f32 = 15.2;
 
-/// Asks before a bookmark goes with the note it has, or a page's bookmarks of
-/// which one has it.
-pub(super) fn remove_bookmark<T>(request: T, several: bool, note: &str, l10n: L10n) -> Question<T> {
-    let [title, text] = match several {
-        true => ["bookmark-remove-several", "bookmark-remove-several-note"],
-        false => ["bookmark-remove-question", "bookmark-remove-note"],
+/// What `remove_noted` asks about.
+pub(super) enum Noted {
+    Bookmark,
+    /// A page's bookmarks, of which one has the note.
+    Bookmarks,
+    Highlight,
+}
+
+/// Asks before something goes with the note it has.
+pub(super) fn remove_noted<T>(request: T, what: Noted, note: &str, l10n: L10n) -> Question<T> {
+    let [title, text] = match what {
+        Noted::Bookmark => ["bookmark-remove-question", "bookmark-remove-note"],
+        Noted::Bookmarks => ["bookmark-remove-several", "bookmark-remove-several-note"],
+        Noted::Highlight => ["highlight-remove-question", "highlight-remove-note"],
     };
     Question::removing(request, Title::plain(l10n.t(title)), "", "bookmark-remove-action", l10n)
         .quoting(text, note)

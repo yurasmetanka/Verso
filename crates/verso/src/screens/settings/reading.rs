@@ -168,7 +168,8 @@ impl Page for PagesPage {
         vec![
             Section::new(vec![
                 // The panel's own name says what it is: search has that.
-                Row::choice("page_numbers", "", numbers, Some(page_numbers_index(s.page_numbers()))),
+                Row::choice("page_numbers", "", numbers, Some(page_numbers_index(s.page_numbers())))
+                    .note(l10n.t("pages-numbers-note")),
             ]),
             Section::labelled(
                 l10n.t("pages-chars-label"),

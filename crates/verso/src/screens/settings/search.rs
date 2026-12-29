@@ -5,9 +5,16 @@
 //! pages and panels its rows open (in the row's place, then their rows). So a
 //! new setting is found as soon as it exists, and a row its page hides
 //! (Developer without developer mode, the DeepL key with Google) isn't.
-//! A row's name (its label, or a longer `Row::search` name) and keywords
-//! are folded as in the library's search; every word typed must start a
-//! word of them. Matches by name come first, then keyword-only ones, each
+//!
+//! Each thing is there once, by the name it has on its page: its label, or the
+//! heading of a choice without one. A panel's row that has neither, or only
+//! says "On" or the panel's own name, is the panel: what finds the row finds
+//! the panel (`is_whole_panel`).
+//!
+//! The words of that name, of a longer one that says it all (`Row::search`,
+//! `PageId::found_name`) and the keywords are folded as in the library's
+//! search; every word typed must start a word of them, and both can be plural
+//! (`singular`). Matches by name come first, then keyword-only ones, each
 //! in page order; a panel's choices found only by keyword are left out when
 //! the panel, or a name in it, is found too. The names settings had before are
 //! keywords. Under another language the walk runs again in English, and each
@@ -16,7 +23,7 @@
 //!
 //! The results are rows that work where they are: a switch switches, on a
 //! page kept for it (`live`), and what is in a panel opens that panel over
-//! the results. Under each name is its place. The field and its keyboard are
+//! the results. Under each name is its place, down to the heading it is under. The field and its keyboard are
 //! a `Finder`.
 use crate::geom::Rect;
 use crate::i18n::L10n;
@@ -26,7 +33,7 @@ use crate::ui::theme::Theme;
 use crate::ui::widgets::SearchField;
 
 use super::finder::Finder;
-use super::model::{End, Kind, Page, Row, RowId};
+use super::model::{End, Kind, Page, Row, RowId, Section};
 use super::rows::{Form, Item, RowItem};
 use super::{Env, PageId, Shape};
 
@@ -37,6 +44,8 @@ pub(super) struct Entry {
     /// The row there; None for the page itself.
     pub(super) row: Option<RowId>,
     pub(super) name: String,
+    /// The heading it is under on its page.
+    heading: Option<String>,
     /// Its value now: a page's summary, a row's option or link value.
     value: Option<String>,
     /// It switches here, among the results.
@@ -49,53 +58,62 @@ pub(super) struct Entry {
 }
 
 impl Entry {
-    fn page(id: PageId, store: &Store) -> Self {
+    /// The page `id`, whose link is under `heading`.
+    fn page(id: PageId, heading: Option<&str>, store: &Store) -> Self {
         let l10n = store.l10n();
-        let name = id.found_name(l10n).into_owned();
-        // A page or panel is found by its row and its title too.
-        let names = [id.row_name(l10n), id.title(l10n)];
-        let words = words(&name).into_iter().chain(names.iter().flat_map(|name| words(name))).collect();
+        let name = id.row_name(l10n).into_owned();
+        // A page or panel is found by its row, its title and what it is in full.
+        let names = [&name, id.title(l10n).as_ref(), id.found_name(l10n).as_ref()].map(words).concat();
         Self {
             page: id,
             row: None,
             name,
+            heading: heading.map(str::to_owned),
             value: Some(id.summary(store)).filter(|v| !v.is_empty()),
             switches: false,
-            words,
+            words: names,
             english: Vec::new(),
-            keywords: id.keywords(l10n).iter().flat_map(|k| self::words(k)).collect(),
+            keywords: id.keywords(l10n).iter().flat_map(|k| words(k)).collect(),
         }
     }
 
-    fn row(page: PageId, row: &Row, name: &str, l10n: L10n) -> Self {
+    /// A row of `page` that is found, under `heading`.
+    fn row(page: PageId, row: &Row, heading: Option<&str>, l10n: L10n) -> Option<Self> {
+        let full = row.search_name()?;
         let switches = matches!(row.kind, Kind::Switch { .. }) && !row.here && page.in_frame();
-        Self {
+        let label = Some(row.label.as_str()).filter(|label| !label.is_empty());
+        let name = label.or(heading).unwrap_or(full);
+        Some(Self {
             page,
             row: Some(row.id),
             name: name.to_owned(),
+            heading: label.and(heading).map(str::to_owned),
             value: if switches { None } else { row.current(l10n) },
             switches,
-            words: words(name),
+            words: [name, full].map(words).concat(),
             english: Vec::new(),
             keywords: row.keywords.iter().flat_map(|k| words(k)).collect(),
-        }
+        })
     }
 
-    /// Where it is: "Screen, Dark mode". A tab is nowhere but in Settings.
+    /// Where it is: "Screen, Dark mode, Pictures". A tab is nowhere but in
+    /// Settings.
     pub(super) fn place(&self, l10n: L10n) -> Option<String> {
         let mut path = self.page.path();
         if self.row.is_none() {
             path.pop();
         }
-        let place = path.iter().map(|id| id.row_name(l10n)).collect::<Vec<_>>().join(", ");
+        let mut names: Vec<_> = path.iter().map(|id| id.row_name(l10n)).collect();
+        names.extend(self.heading.as_deref().map(Into::into));
+        let place = names.join(", ");
         Some(place).filter(|place| !place.is_empty())
     }
 
     /// 0 when every word of `query` starts a word of the name (or of the
     /// English name), 1 when it takes the keywords too, None when it doesn't
     /// match.
-    fn rank(&self, query: &[&str]) -> Option<u8> {
-        let starts = |words: &[String], q: &str| words.iter().any(|w| w.starts_with(q));
+    fn rank(&self, query: &[Asked]) -> Option<u8> {
+        let starts = |words: &[String], q: &Asked| words.iter().any(|w| q.starts(w));
         if query.iter().all(|q| starts(&self.words, q)) || query.iter().all(|q| starts(&self.english, q)) {
             Some(0)
         } else if query.iter().all(|q| starts(&self.words, q) || starts(&self.english, q) || starts(&self.keywords, q))
@@ -107,8 +125,39 @@ impl Entry {
     }
 }
 
+/// A word typed: as it is, and in the singular.
+struct Asked<'a> {
+    word: &'a str,
+    singular: Option<String>,
+}
+
+impl Asked<'_> {
+    fn starts(&self, word: &str) -> bool {
+        word.starts_with(self.word) || self.singular.as_deref().is_some_and(|one| word.starts_with(one))
+    }
+}
+
+/// An English plural's singular: "dictionaries" is "dictionary". What only
+/// looks like a plural gives no word, which does no harm.
+fn singular(word: &str) -> Option<String> {
+    if word.chars().count() < 4 {
+        return None;
+    }
+    if let Some(stem) = word.strip_suffix("ies") {
+        return Some(format!("{stem}y"));
+    }
+    if ["sses", "xes", "ches", "shes"].iter().any(|end| word.ends_with(end)) {
+        return word.strip_suffix("es").map(str::to_owned);
+    }
+    if ["ss", "us", "is"].iter().any(|end| word.ends_with(end)) {
+        return None;
+    }
+    word.strip_suffix('s').map(str::to_owned)
+}
+
 /// `text`'s words, folded, split at anything but letters and digits; a
-/// word with a hyphen is also there whole, so "wifi" finds "Wi-Fi".
+/// word with a hyphen is also there whole, so "wifi" finds "Wi-Fi", and a
+/// plural in the singular too.
 fn words(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for part in fold(text).split_whitespace() {
@@ -118,6 +167,8 @@ fn words(text: &str) -> Vec<String> {
         }
         out.extend(pieces.into_iter().map(str::to_owned));
     }
+    let singulars: Vec<_> = out.iter().filter_map(|word| singular(word)).collect();
+    out.extend(singulars);
     out
 }
 
@@ -146,29 +197,47 @@ pub(super) fn index(t: &Theme, screen: Rect, env: &Env) -> Vec<Entry> {
 fn walk(t: &Theme, screen: Rect, env: &Env) -> Vec<Entry> {
     let mut entries = Vec::new();
     for id in PageId::TABS {
-        entries.push(Entry::page(id, &env.store));
+        entries.push(Entry::page(id, None, &env.store));
         add_rows(id, t, screen, env, &mut entries);
     }
     entries
 }
 
-/// Page `id`'s rows, and the pages its links open with theirs. A page
-/// under `id` whose link is hidden now
+/// Whether `row` is all that its panel is about, not one thing of several: it
+/// shows no name of its own, only "On" or the panel's.
+fn is_whole_panel(id: PageId, row: &Row, section: &Section, l10n: L10n) -> bool {
+    let names_nothing = row.label.is_empty() && section.label.is_none();
+    let repeats = [l10n.t("switch-on"), id.title(l10n), id.row_name(l10n)].iter().any(|name| *name == row.label);
+    id.shape() == Shape::Panel && (names_nothing || repeats)
+}
+
+/// Page `id`'s rows, after its own entry, and the pages its links open with
+/// theirs. A page under `id` whose link is hidden now
 /// comes after them, so search still finds it.
 fn add_rows(id: PageId, t: &Theme, screen: Rect, env: &Env, out: &mut Vec<Entry>) {
     let l10n = env.store.l10n();
+    let own = out.len() - 1;
     let mut linked = Vec::new();
-    for row in id.sections(t, screen, env).iter().flat_map(|s| &s.rows) {
-        if let Some(page) = row.opens {
-            linked.push(page);
-            out.push(Entry::page(page, &env.store));
-            add_rows(page, t, screen, env, out);
-        } else if let Some(name) = row.search_name() {
-            out.push(Entry::row(id, row, name, l10n));
+    for section in &id.sections(t, screen, env) {
+        let heading = section.label.as_deref();
+        for row in &section.rows {
+            if let Some(page) = row.opens {
+                linked.push(page);
+                out.push(Entry::page(page, heading, &env.store));
+                add_rows(page, t, screen, env, out);
+                continue;
+            }
+            let Some(entry) = Entry::row(id, row, heading, l10n) else { continue };
+            if is_whole_panel(id, row, section, l10n) {
+                out[own].words.extend(entry.words);
+                out[own].keywords.extend(entry.keywords);
+            } else {
+                out.push(entry);
+            }
         }
     }
     for page in PageId::ALL.into_iter().filter(|p| p.parent() == Some(id) && !linked.contains(p)) {
-        out.push(Entry::page(page, &env.store));
+        out.push(Entry::page(page, None, &env.store));
         add_rows(page, t, screen, env, out);
     }
 }
@@ -176,7 +245,8 @@ fn add_rows(id: PageId, t: &Theme, screen: Rect, env: &Env, out: &mut Vec<Entry>
 /// The entries `query` finds, best first.
 pub(super) fn find(index: &[Entry], query: &str) -> Vec<usize> {
     let folded = fold(query);
-    let query: Vec<&str> = folded.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let asked = folded.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+    let query: Vec<_> = asked.map(|word| Asked { word, singular: singular(word) }).collect();
     if query.is_empty() {
         return Vec::new();
     }

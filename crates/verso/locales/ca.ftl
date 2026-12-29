@@ -430,7 +430,6 @@ drawer-tile-sync = Sincronitza
 drawer-auto-brightness = Automàtica
 drawer-rotation = Rotació
 orientation-portrait = Vertical
-rotation-tap-top = Toca el costat que ha de quedar a dalt.
 rotation-auto-rotate = Gir automàtic
 keyboard-search = Cerca
 pager-counter = { $current } de { $total }

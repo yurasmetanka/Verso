@@ -148,6 +148,9 @@ pub(super) struct SettingsFrame {
     under: Vec<Under>,
     /// Opened from elsewhere on a page behind a row: Back returns there.
     alone: bool,
+    /// The panel is what was opened from elsewhere; its page only stands under
+    /// it, and Settings go with it.
+    for_panel: bool,
     /// Only Back in the bar: there are no other settings to go to yet.
     only_back: bool,
     /// Where the reader goes now that the page is done.
@@ -229,6 +232,8 @@ impl SettingsFrame {
     /// Opened from outside Settings: Back on a page behind a row returns there.
     pub(super) fn alone(mut self) -> Self {
         self.alone = true;
+        let panel = self.panel.as_ref().map(|panel| panel.page.relayout_screen());
+        self.for_panel = panel == Some(SettingsScreen::CatalogKind(None));
         self
     }
 
@@ -270,6 +275,7 @@ impl SettingsFrame {
             view,
             under: Vec::new(),
             alone: false,
+            for_panel: false,
             only_back: false,
             goal: None,
             waiting: None,
@@ -518,7 +524,7 @@ impl SettingsFrame {
 
     fn show_page(&mut self, page: Box<dyn Page>, cx: &mut EventCx) {
         self.leave_page(cx);
-        self.alone = false;
+        (self.alone, self.for_panel) = (false, false);
         self.under.drain(..).rev().for_each(|mut under| under.view.leave(cx));
         self.tab = page.id().tab();
         self.view = View::Page(page);
@@ -552,6 +558,7 @@ impl SettingsFrame {
         }
         let Some(page) = at.frame_page(cx.theme, self.screen, &self.env, true) else { return false };
         (self.goal, self.waiting) = (None, None);
+        self.for_panel = false;
         let alone = self.alone && !self.at_tab();
         if at.is_panel() {
             let under = page.up().unwrap_or(SettingsScreen::Page(PageId::Reading));
@@ -588,7 +595,9 @@ impl SettingsFrame {
             // Back finds the switches again as they are then.
             View::Search(_) => view.leave(cx),
         }
-        self.under.push(Under { view, tab, shown, top });
+        if !std::mem::take(&mut self.for_panel) {
+            self.under.push(Under { view, tab, shown, top });
+        }
         self.start_over(cx.theme);
     }
 
@@ -1050,7 +1059,7 @@ impl SettingsFrame {
                 PanelEvent::Close => {
                     self.close_panel(cx);
                     cx.redraw();
-                    Action::None
+                    if self.for_panel { self.back(cx) } else { Action::None }
                 }
                 PanelEvent::Did(action) => {
                     self.stale = true;
@@ -1224,6 +1233,8 @@ impl Screen for SettingsFrame {
             cx.redraw();
         } else if self.panel.is_some() {
             self.close_panel(cx);
+            // Its page is all that shows now.
+            self.for_panel = false;
             cx.redraw();
         }
     }
