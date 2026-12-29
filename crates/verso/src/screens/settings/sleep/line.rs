@@ -114,10 +114,16 @@ impl SleepLinePage {
         let cover = self.cover.as_ref().and_then(|preview| preview.cover.as_ref());
         // Until it comes, most covers are 2:3.
         let (iw, ih) = cover.map_or((2, 3), CoverImage::dimensions);
-        let (across, down) = (room.0 as f32 / iw as f32, room.1 as f32 / ih as f32);
-        let by = if drawn.fill { across.max(down) } else { across.min(down) };
-        let size = |side: u32| ((side as f32 * by).round() as u32).max(1);
-        let (cw, ch) = (size(iw), size(ih));
+        let across = room.0 as f32 / iw as f32;
+        let down = |high: u32| high as f32 / ih as f32;
+        // Fill's part of the whole screen, made lower for the strip.
+        let (by, lower) = if drawn.fill {
+            (across.max(down(whole)), room.1 as f32 / whole.max(1) as f32)
+        } else {
+            (across.min(down(room.1)), 1.0)
+        };
+        let size = |side: u32, by: f32| ((side as f32 * by).round() as u32).max(1);
+        let (cw, ch) = (size(iw, by), size(ih, by * lower));
         // From the top of the part that shows.
         let at = |room: u32, side: u32| (i64::from(room) - i64::from(side)) / 2;
         let (x, y) = (at(room.0, cw), at(room.1, ch) - (i64::from(whole) - i64::from(h)));

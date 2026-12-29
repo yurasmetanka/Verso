@@ -2477,9 +2477,11 @@ show. The **Pictures** row is gray with **Show** on *Book cover*, but it still
 opens, because it says where to put pictures.
 
 The line under the cover says how long is left in the chapter, with a progress
-line of the whole book over it. The cover is a little smaller to make room. The
-panel shows the lower part of your sleep screen, and every change shows there at
-once:
+line of the whole book over it. The line never covers the cover, which stands
+right above it. With **Cover** on *Whole*, the cover is a little smaller to make
+room. On *Fill* it keeps its full width and gets a little lower, so the line cuts
+nothing more off. The panel shows the lower part of your sleep screen, and every
+change shows there at once:
 
 - **Show it** turns the line on or off. It is on by default. Turned off, it
   keeps what you chose.

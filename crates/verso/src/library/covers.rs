@@ -680,15 +680,21 @@ fn raster(bytes: &[u8], width: u32, height: u32, frame: Frame) -> Result<RgbaIma
     let mut image = match frame {
         Frame::Fit => image.thumbnail(tw, th),
         Frame::Stretch => image.thumbnail_exact(tw, th),
-        Frame::Fill => {
+        Frame::Fill { whole } => {
             let (iw, ih) = (image.width(), image.height());
-            let (cw, ch) = fill_crop(iw, ih, tw, th);
-            let (fw, fh) = fill_size(cw, ch, tw, th);
+            let (bw, bh) = if turned { (whole, width) } else { (width, whole) };
+            let (cw, ch) = fill_crop(iw, ih, bw, bh);
+            let (fw, fh) = fill_size(cw, ch, bw, bh);
+            let (fw, fh) = if turned { (squeeze(fw, height, whole), fh) } else { (fw, squeeze(fh, height, whole)) };
             thumbnail_part(&image, ((iw - cw) / 2, (ih - ch) / 2, cw, ch), (fw, fh))
         }
     };
     image.apply_orientation(orientation);
     Ok(image.to_rgba8())
+}
+/// `side` of a box `whole` high, in one `height` high.
+fn squeeze(side: u32, height: u32, whole: u32) -> u32 {
+    (u64::from(side) * u64::from(height)).div_ceil(u64::from(whole.max(1))) as u32
 }
 /// `thumbnail_exact` of the `(x, y, w, h)` part of `image`, read in place
 /// instead of from a cropped copy of a full-size photo.
@@ -734,10 +740,11 @@ fn svg(bytes: &[u8], width: u32, height: u32, frame: Frame) -> Result<RgbaImage>
         Frame::Stretch => tiny_skia::Transform::from_scale(sx, sy),
         Frame::Fit => tiny_skia::Transform::from_scale(sx.min(sy), sx.min(sy)),
         // Drawn straight into the box, the overflow cut off centred.
-        Frame::Fill => {
-            let s = sx.max(sy);
-            let (dx, dy) = ((width as f32 - size.width() * s) / 2.0, (height as f32 - size.height() * s) / 2.0);
-            tiny_skia::Transform::from_row(s, 0.0, 0.0, s, dx, dy)
+        Frame::Fill { whole } => {
+            let s = sx.max(whole as f32 / size.height());
+            let (dx, dy) = ((width as f32 - size.width() * s) / 2.0, (whole as f32 - size.height() * s) / 2.0);
+            let lower = height as f32 / whole as f32;
+            tiny_skia::Transform::from_row(s, 0.0, 0.0, s * lower, dx, dy * lower)
         }
     };
     let (w, h) = match frame {
@@ -745,7 +752,7 @@ fn svg(bytes: &[u8], width: u32, height: u32, frame: Frame) -> Result<RgbaImage>
             (size.width() * transform.sx).round().clamp(1.0, width as f32) as u32,
             (size.height() * transform.sy).round().clamp(1.0, height as f32) as u32,
         ),
-        Frame::Stretch | Frame::Fill => (width, height),
+        Frame::Stretch | Frame::Fill { .. } => (width, height),
     };
     let mut pixmap = tiny_skia::Pixmap::new(w, h).context("allocate SVG thumbnail")?;
     resvg::render(&tree, transform, &mut pixmap.as_mut());
@@ -773,8 +780,10 @@ enum Frame {
     Fit,
     /// Stretched to the box's shape.
     Stretch,
-    /// Scaled to cover the box and cropped centred.
-    Fill,
+    /// The centred part that covers a box as wide and `whole` high, all of it
+    /// squeezed into this one's height. `whole` is that height itself where
+    /// nothing else needs room.
+    Fill { whole: u32 },
 }
 
 impl Frame {
@@ -823,14 +832,16 @@ pub fn strip_px(texts: bool, bar: bool, dpi: f32) -> u32 {
 
 /// `book`'s cover framed as `frame` says, and how wide the cover itself is.
 /// Above the strip it is centred, so one that fills the height stands right on
-/// the strip and a wide one keeps the middle.
+/// the strip and a wide one keeps the middle. On Fill the strip cuts nothing
+/// more off: what would fill the whole screen is made lower, at full width.
 fn sleep_cover(book: &Book, frame: SleepFrame, color: ColorMode) -> Result<(CoverImage, u32)> {
     // Covers bake their bars: White is 255, Black (and a hand-edited
     // Transparent normalize already mapped) is today's 0.
     let gray = if frame.background == SleepBackground::White { 255 } else { 0 };
     let (width, height) = (frame.width, frame.height.saturating_sub(frame.strip));
     ensure!(width > 0 && height > 0, "sleep cover has no room");
-    let image = framed_cover(book, width, height, if frame.fill { Frame::Fill } else { Frame::Fit })?;
+    let fit = if frame.fill { Frame::Fill { whole: frame.height } } else { Frame::Fit };
+    let image = framed_cover(book, width, height, fit)?;
     let cover_width = image.width();
     let mut cover = composite(&image, width, height, gray, color);
     cover.add_rows(frame.strip, gray);
@@ -868,10 +879,12 @@ pub struct Prepared {
 /// either background and with any strip. A cover with a strip has the strip
 /// and its own width before the background's suffix
 /// (`…-fit-line112x1024-white.png`): the line is as wide as the cover, and at
-/// sleep nothing but the picture is read.
+/// sleep nothing but the picture is read. On Fill that is `…-fill-low112x…`:
+/// the ones named `line` lost their top and bottom to the strip.
 pub fn prepared_sleep(store: &Store, key: &str, width: u32, height: u32, fill: bool) -> Vec<Prepared> {
     let fit = if fill { "fill" } else { "fit" };
     let start = format!("{key}-{width}x{height}-{fit}");
+    let room = strip_name(fill);
     let entries = std::fs::read_dir(store.sleep_cache_dir().join("covers")).into_iter().flatten().flatten();
     let parse = |entry: std::fs::DirEntry| {
         let name = entry.file_name();
@@ -880,7 +893,7 @@ pub fn prepared_sleep(store: &Store, key: &str, width: u32, height: u32, fill: b
             Some(rest) => (rest, SleepBackground::White),
             None => (rest, SleepBackground::Black),
         };
-        let (strip, cover_width) = match rest.strip_prefix("-line") {
+        let (strip, cover_width) = match rest.strip_prefix(room) {
             Some(line) => {
                 let (strip, cover) = line.split_once('x')?;
                 (strip.parse().ok()?, cover.parse().ok()?)
@@ -891,6 +904,11 @@ pub fn prepared_sleep(store: &Store, key: &str, width: u32, height: u32, fill: b
         Some(Prepared { path: entry.path(), background, strip, cover_width })
     };
     entries.filter_map(parse).collect()
+}
+
+/// What comes before the strip in the name of a cover that has one.
+fn strip_name(fill: bool) -> &'static str {
+    if fill { "-low" } else { "-line" }
 }
 
 /// Reads a prepared sleep cover. Source books are never opened here.
@@ -929,8 +947,8 @@ pub fn prepare_sleep(book: &Book, store: &Store, frame: SleepFrame) -> Result<bo
     let mut path = sleep_path(store, &key, width, height, fill, background);
     if strip > 0 {
         let fit = if fill { "fill" } else { "fit" };
-        let suffix = if white { "-white" } else { "" };
-        path.set_file_name(format!("{key}-{width}x{height}-{fit}-line{strip}x{cover_width}{suffix}.png"));
+        let (room, suffix) = (strip_name(fill), if white { "-white" } else { "" });
+        path.set_file_name(format!("{key}-{width}x{height}-{fit}{room}{strip}x{cover_width}{suffix}.png"));
     }
     write_png(&path, &image)?;
     prune_sleep(&path);
@@ -1028,15 +1046,18 @@ fn framed_cover(book: &Book, width: u32, height: u32, frame: Frame) -> Result<Rg
         Some(BookFormat::Text) | None => anyhow::bail!("unsupported book format"),
     };
     let image = match bytes {
-        // A PDF's or comic's page 1, drawn to fit or fill (and stretched when asked).
+        // A PDF's or comic's page 1, drawn to fit or fill (and stretched or
+        // squeezed when asked).
         None => {
-            let (w, h, px) = crate::document::pdf::cover(&book.path, width, height, frame == Frame::Fill)?;
-            if frame == Frame::Stretch && (w, h) != (width, height) {
-                let px = resample_rgba(&px, w, h, width, height);
-                RgbaImage::from_raw(width, height, px).context("page cover size")?
-            } else {
-                RgbaImage::from_raw(w, h, px).context("page cover size")?
-            }
+            let (whole, fill) = if let Frame::Fill { whole } = frame { (whole, true) } else { (height, false) };
+            let (w, h, px) = crate::document::pdf::cover(&book.path, width, whole, fill)?;
+            let (to_w, to_h) = match frame {
+                Frame::Fit => (w, h),
+                Frame::Stretch => (width, height),
+                Frame::Fill { whole } => (w, squeeze(h, height, whole)),
+            };
+            let px = if (w, h) == (to_w, to_h) { px } else { resample_rgba(&px, w, h, to_w, to_h) };
+            RgbaImage::from_raw(to_w, to_h, px).context("page cover size")?
         }
         Some(bytes) if cover.rsplit('.').next().is_some_and(|s| s.eq_ignore_ascii_case("svg")) => {
             svg(&bytes, width, height, frame)?
@@ -1453,19 +1474,72 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn exif_turned_cover_is_upright() -> Result<()> {
-        // A wide JPEG whose EXIF orientation (6: rotate 90) makes it a tall cover.
+    /// `image` as a JPEG whose EXIF orientation (6: rotate 90) turns it.
+    fn turned_jpeg(image: &DynamicImage) -> Result<Vec<u8>> {
         let mut jpeg = Vec::new();
-        image::RgbImage::from_pixel(400, 200, image::Rgb([20, 30, 40]))
-            .write_to(&mut Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)?;
+        image.write_to(&mut Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)?;
         let exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
         let mut segment = vec![0xff, 0xe1];
         segment.extend((exif.len() as u16 + 2).to_be_bytes());
         segment.extend(exif);
         jpeg.splice(2..2, segment);
+        Ok(jpeg)
+    }
+
+    #[test]
+    fn exif_turned_cover_is_upright() -> Result<()> {
+        // A wide picture that becomes a tall cover.
+        let jpeg = turned_jpeg(&RgbImage::from_pixel(400, 200, image::Rgb([20, 30, 40])).into())?;
         let (w, h) = raster(&jpeg, 100, 150, Frame::Fit)?.dimensions();
         assert!(h > w, "turned upright, not {w}x{h}");
+        Ok(())
+    }
+
+    /// The line under a filling cover cuts nothing off: the cover above it is
+    /// what fills the screen without a line, made lower. Each kind of cover is
+    /// framed by its own code.
+    #[test]
+    fn a_filling_sleep_cover_gets_lower_above_the_strip() -> Result<()> {
+        const STRIP: u32 = 112;
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        // Darker to the right and lighter downwards, so any other part shows.
+        let shade = |x: u32, y: u32, w: u32, h: u32| image::Luma([(60 + y * 180 / h - x * 50 / w) as u8]);
+        let upright = |w, h| DynamicImage::from(GrayImage::from_fn(w, h, |x, y| shade(x, y, w, h)));
+        upright(400, 600).save(root.join("tall.png"))?;
+        upright(600, 400).save(root.join("wide.png"))?;
+        std::fs::write(root.join("turned.jpg"), turned_jpeg(&upright(400, 600).rotate270())?)?;
+        std::fs::write(
+            root.join("drawn.svg"),
+            br##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><linearGradient id="g" x2="0" y2="1"><stop stop-color="#222"/><stop offset="1" stop-color="#eee"/></linearGradient><rect width="200" height="300" fill="url(#g)"/></svg>"##,
+        )?;
+        for cover in ["tall.png", "wide.png", "turned.jpg", "drawn.svg"] {
+            let text = format!("---\ntitle: {cover}\ncover: {cover}\n---\n\nBody\n");
+            std::fs::write(root.join(cover).with_extension("md"), text)?;
+        }
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        for name in ["text.pdf", "comic.cbz"] {
+            std::fs::copy(fixtures.join(name), root.join(name))?;
+        }
+        let index = scan(root, &Default::default(), false, &|| false, |_| {}).unwrap().index;
+        assert_eq!(index.books.len(), 6);
+        for book in &index.books {
+            let name = book.path.display();
+            let frame =
+                |strip| SleepFrame { width: 600, height: 800, fill: true, background: SleepBackground::White, strip };
+            let made = |strip| match sleep_cover(book, frame(strip), ColorMode::Gray8) {
+                Ok((CoverImage::Gray(image), width)) => (image, width),
+                other => panic!("{name}: {:?}", other.map(|(image, _)| image.dimensions())),
+            };
+            let ((whole, _), (lower, cover_width)) = (made(0), made(STRIP));
+            assert_eq!((lower.dimensions(), cover_width), ((600, 800), 600), "{name}");
+            let CoverImage::Gray(expected) = resize(&CoverImage::Gray(whole), 600, 800 - STRIP) else { unreachable!() };
+            let (above, under) = lower.as_raw().split_at(expected.as_raw().len());
+            let off: u64 = above.iter().zip(expected.as_raw()).map(|(a, b)| u64::from(a.abs_diff(*b))).sum();
+            let off = off as f32 / above.len() as f32;
+            assert!(off < 2.0, "{name}: another part of the cover, off by {off}");
+            assert!(under.iter().all(|&p| p == 255), "{name}: under the line");
+        }
         Ok(())
     }
 
@@ -1668,7 +1742,10 @@ mod tests {
         assert!(p[0] > 180 && p[1] < 80 && p[2] < 80, "expected red sleep cover pixel, got {p:?}");
 
         // With room for a line the cover ends where that starts, whole or
-        // filling, and its file says how wide it is there.
+        // filling, and its file says how wide it is there. A filling one from
+        // before it got lower for the line, which was cut, isn't taken for it.
+        let cut = format!("{color_key}-600x800-fill-line112x600-white.png");
+        write_png(&color_store.sleep_cache_dir().join("covers").join(cut), &CoverImage::Rgb(sleep))?;
         for (fill, cover_width) in [(false, 459), (true, 600)] {
             let background = SleepBackground::White;
             let frame = SleepFrame { width: 600, height: 800, fill, background, strip: 112 };
@@ -2168,7 +2245,7 @@ mod tests {
                     let (cw, ch) = fill_crop(iw, ih, w, h);
                     let (fw, fh) = fill_size(cw, ch, w, h);
                     let copy = image.crop_imm((iw - cw) / 2, (ih - ch) / 2, cw, ch).thumbnail_exact(fw, fh);
-                    let fill = raster(&png, w, h, Frame::Fill)?;
+                    let fill = raster(&png, w, h, Frame::Fill { whole: h })?;
                     assert!(fill == copy.to_rgba8(), "{:?} {iw}x{ih} into {w}x{h}", image.color());
                 }
             }

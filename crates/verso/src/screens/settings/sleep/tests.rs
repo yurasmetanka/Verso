@@ -223,7 +223,9 @@ fn the_lines_picture_follows_the_cover_and_the_taps() {
         (row(20)[304], row(236 - 44).contains(&255), row(236 - 20).contains(&255))
     };
     assert_eq!(shades(&mut b), (0, true, true), "the line at once, on black");
-    let cover = CoverImage::Gray(image::GrayImage::from_pixel(400, 600, image::Luma([102])));
+    // Its foot, which the line would cut off if the cover didn't get lower.
+    let shade = |_, y| image::Luma([if y < 552 { 102 } else { 180 }]);
+    let cover = CoverImage::Gray(image::GrayImage::from_fn(400, 600, shade));
     worker.set_sleep_preview(SleepPreview { id: "another".into(), cover: None });
     b.settle();
     assert_eq!(shades(&mut b).0, 0, "another book's is not it");
@@ -234,4 +236,7 @@ fn the_lines_picture_follows_the_cover_and_the_taps() {
     assert_eq!(shades(&mut b), (102, false, false), "off, the cover has all of it");
     store.update_settings(|s| (s.sleep_line, s.sleep_cover_background) = (true, SleepBackground::White)).unwrap();
     assert_eq!(shades(&mut b).0, 102);
+    store.update_settings(|s| s.sleep_cover_fit = SleepFit::Fill).unwrap();
+    let above_the_line = ((rect.y + 236 - 60) * 1236 + rect.x + 304) as usize;
+    assert!(b.shown().gray_data()[above_the_line] > 150, "filling, it shows as low as without the line");
 }
