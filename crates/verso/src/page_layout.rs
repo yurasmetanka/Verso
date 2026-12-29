@@ -8,10 +8,11 @@ use serde::{Deserialize, Serialize};
 /// Height of a bar, in millimetres: one caption line with little air, so
 /// the bar takes as few text lines as it can.
 pub const BAR_MM: f32 = 3.0;
-/// Height of a progress line's strip with chapter marks: the line and its
-/// ticks. It sits between the text and its bar, or alone when the bar is off.
-pub const TICK_MM: f32 = 1.2;
-/// The progress line's thickness, and its strip without chapter marks.
+/// Height of a progress line's strip with chapter marks: its thickest piece,
+/// the current chapter's. It sits between the text and its bar, or alone when
+/// the bar is off.
+pub const PIECES_MM: f32 = 1.2;
+/// A plain progress line's thickness, and its strip without chapter marks.
 pub const LINE_MM: f32 = 0.5;
 /// Margin range, in millimetres.
 pub const MIN_MARGIN_MM: u32 = 2;
@@ -23,7 +24,7 @@ pub struct PageLayout {
     pub top: Bar,
     pub bottom: Bar,
     pub progress: ProgressLine,
-    /// Ticks at chapter starts along the progress line.
+    /// The progress line has a piece for each chapter.
     pub chapter_marks: bool,
     /// Two pages side by side in landscape (see `effective_two_pages`).
     pub two_pages: bool,
@@ -149,7 +150,7 @@ pub enum ProgressLine {
 
 /// White space between the screen edge and the text when that side has
 /// neither a bar nor a progress line, in whole millimetres. An enabled bar
-/// adds `BAR_MM`; a progress line adds `TICK_MM` with chapter marks, else `LINE_MM`.
+/// adds `BAR_MM`; a progress line adds `PIECES_MM` with chapter marks, else `LINE_MM`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Margins {
@@ -181,8 +182,8 @@ pub struct PageGeometry {
     pub bottom: i32,
     pub top_bar: Option<Rect>,
     pub bottom_bar: Option<Rect>,
-    /// The progress line's strip, between the text and its bar. The line
-    /// runs along the edge towards the text.
+    /// The progress line's strip, between the text and its bar. A
+    /// plain line runs along the edge towards the text.
     pub progress_line: Option<Rect>,
 }
 
@@ -201,7 +202,7 @@ impl Band {
     fn line_mm(self) -> f32 {
         match (self.line, self.marks) {
             (false, _) => 0.0,
-            (true, true) => TICK_MM,
+            (true, true) => PIECES_MM,
             (true, false) => LINE_MM,
         }
     }
@@ -468,7 +469,7 @@ mod tests {
         slots.bottom.slots[1] = Some(BarItem::PageTotal);
         assert!(!slots.moves_text(&base, 600, 800, 40, false), "slot contents keep the layout");
         let no_marks = PageLayout { chapter_marks: false, ..base.clone() };
-        assert!(no_marks.moves_text(&base, 600, 800, 40, false), "ticks need a taller strip");
+        assert!(no_marks.moves_text(&base, 600, 800, 40, false), "pieces need a taller strip");
         let off = PageLayout { progress: ProgressLine::Off, ..base.clone() };
         assert!(
             !off.moves_text(&PageLayout { chapter_marks: false, ..off.clone() }, 600, 800, 40, false),

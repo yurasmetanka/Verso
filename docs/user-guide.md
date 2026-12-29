@@ -1125,9 +1125,14 @@ or a comic, the panel leaves out what doesn't apply to them.
   Verso has timed a few pages of your reading. After that, it uses your own
   speed, and carries it over to the next books you open.
 - **Progress line:** *Off*, *Top* or *Bottom* (default), with optional
-  **Chapter marks**. It runs in a thin strip between the text and that edge's
-  bar, or on its own when the bar is off. The bars sit close to the screen
-  edge, so they take little room from the text.
+  **Chapter marks**. With them, the line has one piece for each chapter. What you
+  have read is dark, the rest is gray, and the chapter you are in is a little
+  thicker. Even a very short chapter has its own piece. When a book has more
+  chapters than fit on the line, the pieces stand for its parts instead, or the
+  line is plain if the book has no parts. The line is also plain without chapter
+  marks and in a book without chapters. It runs in a thin strip between the text
+  and that edge's bar, or on its own when the bar is off. The bars sit close to
+  the screen edge, so they take little room from the text.
 - **Margins:** Side (default 3 mm), Top (default 2 mm) and Bottom (default
   2 mm), each from 2 to 20 mm. **Reset margins** brings back the defaults. The side
   margin is the same in portrait and landscape, so in landscape a wider side

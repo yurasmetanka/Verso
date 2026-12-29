@@ -1,5 +1,6 @@
 //! How far a book is read: a plain bar for rows and covers, and a bar with
-//! one piece per chapter for the current book and the reading bar.
+//! one piece per chapter for the current book and the reading bar. The line on
+//! the page itself has rules of its own (`screens::reader::progress_line`).
 //!
 //! `ChapterBar` decides the pieces and knows nothing of drawing them:
 //!
@@ -110,7 +111,7 @@ impl ChapterBar {
 
 /// Where each piece starts and its level: in order, each place once, the first
 /// at the start of the book.
-fn starts<'a>(marks: impl Iterator<Item = &'a Mark>) -> Vec<Mark> {
+pub(crate) fn starts<'a>(marks: impl Iterator<Item = &'a Mark>) -> Vec<Mark> {
     // Level 0 is the book itself, for the text before the first entry.
     let mut starts = vec![Mark { at: 0.0, level: 0 }];
     starts.extend(marks.filter(|m| m.at < 1.0).map(|m| Mark { at: m.at.max(0.0), ..*m }));

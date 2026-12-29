@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 /// One arrives per open (after the first page, in slices) — also for a
 /// book with no text (length 0), so generated-page labels can wait blank
 /// instead of flashing screen pages. `length` and `starts` drive time
-/// left, the progress line's ticks and generated page labels (see
+/// left, the progress line's pieces and generated page labels (see
 /// `document::StablePages`); `opened` and `annotations` key their offsets
 /// by position string, so a reply under a relayout's generation still lands.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
