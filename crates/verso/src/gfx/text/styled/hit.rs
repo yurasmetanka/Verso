@@ -88,13 +88,13 @@ impl TextRenderer {
         pagination.layouts.push_back((index, buffer));
         let (bytes, is_link, context) = token_at(paragraph, at?)?;
         let query = paragraph.text[bytes.clone()].split_whitespace().collect::<Vec<_>>().join(" ");
-        let rects = self.token_rects(pagination, page, rect, block, bytes);
+        let rects = self.styled_rects(pagination, page, rect, block, bytes);
         Some(StyledWordHit { query, rects, is_link, context })
     }
 
     /// Screen rectangles of `bytes` in block `block` on a page, one per
     /// visual line, including lines of other pieces of the same paragraph.
-    fn token_rects(
+    pub fn styled_rects(
         &mut self,
         pagination: &mut StyledPagination,
         page: usize,

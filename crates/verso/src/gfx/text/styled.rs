@@ -63,9 +63,10 @@ pub struct StyledParagraph {
     pub inert: bool,
     /// A heading, which starts a new page rather than end one.
     pub keep: bool,
-    /// A list item: a bullet stands in the indent beside the first line, so
-    /// wrapped lines hang under the text rather than the bullet.
-    pub bullet: bool,
+    /// A list item: a bullet stands in the indent beside the first line, this
+    /// many pixels from the left edge, so wrapped lines hang under the text
+    /// rather than the bullet.
+    pub bullet: Option<f32>,
     /// Pixels from line to line, where they aren't the style's own.
     pub line: Option<f32>,
 }
@@ -607,15 +608,16 @@ impl TextRenderer {
             let mut top = None;
             // Only the paragraph's own first line has the bullet, not a piece's
             // or a page's that continues it.
-            let mut bullet = paragraph.bullet && piece.source_bytes.start == 0 && part.lines.start == 0;
+            let mut bullet = paragraph.bullet.filter(|_| piece.source_bytes.start == 0 && part.lines.start == 0);
             let underlined = paragraph.spans.iter().any(|s| s.style.contains(SpanStyle::UNDERLINE));
             for run in buffer.layout_runs().skip(part.lines.start).take(part.lines.len()) {
                 let offset = rect.y as f32 + part.y - *top.get_or_insert(run.line_top);
                 let x = rect.x as f32 + paragraph.indent;
-                if std::mem::take(&mut bullet) {
+                if let Some(from) = bullet.take() {
                     // Where and as large as Inter's own, at the start of the indent.
                     let size = paragraph.base.size;
-                    let (cx, cy, r) = (rect.x as f32 + size * 0.27, offset + run.line_y - size * 0.36, size * 0.14);
+                    let left = rect.x as f32 + from;
+                    let (cx, cy, r) = (left + size * 0.27, offset + run.line_y - size * 0.36, size * 0.14);
                     if clip.contains(Point::new(cx as i32, cy as i32)) {
                         canvas.fill_circle(cx, cy, r, paragraph.base.gray);
                     }
@@ -747,7 +749,7 @@ mod tests {
             indent: 0.0,
             inert: false,
             keep: false,
-            bullet: false,
+            bullet: None,
             line: None,
         }
     }
@@ -950,7 +952,7 @@ mod tests {
             assert_eq!(run.glyphs.first().unwrap().x, 0.0);
             assert!(run.line_w <= 210.0 - p.indent);
         }
-        let bulleted = StyledParagraph { bullet: true, ..p.clone() };
+        let bulleted = StyledParagraph { bullet: Some(0.0), ..p.clone() };
         let mut pagination = renderer.paginate_styled(vec![StyledBlock::Paragraph(p)], 210, 150).unwrap();
         let mut canvas = Canvas::new(260, 200);
         let rect = Rect::new(10, 15, 210, 150);

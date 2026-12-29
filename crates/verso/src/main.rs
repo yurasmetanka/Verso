@@ -389,6 +389,7 @@ fn run() -> Result<i32> {
     // One Store for every screen, so they share preferences and the dictionary service.
     let store = store::Store::new();
     store.replace_old_fonts(|| document::Paths::for_device().font_dirs);
+    guide::forget_book(&store, document::Paths::for_device().cache.as_deref());
     let settings = store.settings();
     platform.set_dark_refresh(settings.dark_refresh());
     let model = platform.model();

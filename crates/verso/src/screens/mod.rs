@@ -85,11 +85,6 @@ pub enum Action {
     /// Open Settings on the tab used last, or at a page of it: Back then
     /// returns to this screen.
     OpenSettings(Option<settings::SettingsScreen>),
-    /// Open the user guide as a book, from Help: Settings pops back to the
-    /// Books screen, leaving any book open under it through the normal
-    /// leave path, and the guide opens there. If the guide is already the
-    /// open book, Settings just pops back to it.
-    OpenUserGuide,
     /// Another button of the bottom bar, tapped on Stats: back to the Books
     /// screen, on Home, in Library or in Search.
     OpenPlace(nav::Place),
@@ -239,13 +234,6 @@ pub trait Screen {
     /// the place of a panel (`top_drawer_opened`). The app cancels the touch
     /// this screen saw start.
     fn allows_top_drawer(&self) -> bool {
-        false
-    }
-
-    /// Leaves an open book the way closing it does and opens the user guide
-    /// in its place (`Action::OpenUserGuide`); False, with the reader's
-    /// error shown, when saving the book failed and it stays open.
-    fn open_user_guide(&mut self, _cx: &mut EventCx) -> bool {
         false
     }
 

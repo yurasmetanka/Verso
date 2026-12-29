@@ -1722,35 +1722,6 @@ impl App {
         }
     }
 
-    /// Help's guide row (`Action::OpenUserGuide`): Settings pops back to
-    /// the Books screen at the stack's bottom. When the guide is already
-    /// the open book it just comes back on top; otherwise Books leaves the
-    /// book open under Settings and opens the guide, and a book that
-    /// wouldn't save keeps Settings where it is.
-    fn open_user_guide(&mut self) {
-        if self.stack.len() < 2 {
-            return;
-        }
-        let guide_open = self.relayout_state().open_book.as_deref() == Some(crate::guide::ID);
-        if !guide_open {
-            // The Books screen at the stack's bottom leaves its book and
-            // opens the guide; a book that wouldn't save keeps Settings.
-            let dark = self.dark_mode();
-            if !self.with_event_cx(dark, |cx, stack| stack[0].open_user_guide(cx)) {
-                return;
-            }
-        }
-        for screen in self.stack.iter_mut().skip(1) {
-            screen.on_leave();
-        }
-        self.stack.truncate(1);
-        self.with_screen(|screen, cx| {
-            screen.on_return(cx);
-            Action::None
-        });
-        self.needs_redraw = true;
-    }
-
     /// A bottom bar button on Stats (`Action::OpenPlace`): the Books screen at
     /// the stack's bottom comes back and shows that place.
     fn open_place(&mut self, place: crate::screens::nav::Place) {
@@ -1886,7 +1857,6 @@ impl App {
                 }
             }
             Action::AutoBrightness(on) => self.choose_auto_brightness(on),
-            Action::OpenUserGuide => self.open_user_guide(),
             Action::OpenPlace(place) => self.open_place(place),
             Action::OpenBook(book) => self.open_downloaded(*book),
         }

@@ -778,12 +778,11 @@ drawer-tiles-count =
        *[other] { $count } плиток
     }
 help-creating-report = Создание отчёта…
-help-open-guide = Руководство пользователя
+help-open-guide = Руководство
 help-kw-guide = руководство, справка, инструкция
 help-run-setup = Повторить настройку
 help-kw-setup = настройка, приветствие
 help-kw-report = ошибка, лог, отчёт
-user-guide-title = Руководство пользователя Verso
 library-preview-stack = Стопка
 library-preview-icon = Значок
 library-covers-series = номера серий
