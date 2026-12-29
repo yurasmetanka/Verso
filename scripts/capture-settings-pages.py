@@ -72,8 +72,8 @@ CATALOG = {'id': 'home', 'name': 'Home server', 'url': 'http://192.168.1.20:8083
 FIELDS = {
     'text-files': ('text-files', (986, 1268), (1397, 855)),
     'deepl-key': ('translate', (986, 1124), (1397, 710)),
-    'calibre-address': ('calibre', (200, 447), (353, 447)),
-    'calibre-password': ('calibre', (200, 559), (353, 559)),
+    'calibre-address': ('calibre', (200, 370), (353, 405)),
+    'calibre-password': ('calibre', (200, 482), (353, 517)),
     'new-set': ('dictionary-sets', (200, 220), (353, 220)),
     'catalog-name': ('catalog', (200, 333), (353, 333)),
     'catalog-address': ('catalog', (200, 445), (353, 445)),
