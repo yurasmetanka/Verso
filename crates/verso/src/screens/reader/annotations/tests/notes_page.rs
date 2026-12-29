@@ -697,5 +697,9 @@ fn an_empty_page_says_only_what_the_book_can_do() {
     ] {
         let page = Page::new(&state, PW5, Opened { fixed, no_corner, ..Default::default() });
         assert_eq!(page.view.empty_hint(), says);
+        // Quick settings can switch the taps while the page is open.
+        let mut switched = Page::new(&state, PW5, Opened { fixed, no_corner: !no_corner, ..Default::default() });
+        switched.view.set_corner(!no_corner);
+        assert_eq!(switched.view.empty_hint(), says);
     }
 }

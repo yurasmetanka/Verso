@@ -136,6 +136,11 @@ impl View {
         }
     }
 
+    /// The corner tap was switched while the page is open (quick settings).
+    pub fn set_corner(&mut self, on: bool) {
+        self.corner = on;
+    }
+
     /// How to make the first entry.
     pub(super) fn empty_hint(&self) -> Cow<'static, str> {
         self.l10n.t(match (self.fixed, self.corner) {
