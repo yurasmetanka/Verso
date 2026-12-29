@@ -11,7 +11,7 @@ use crate::platform::wifi::tests::FakeRadio;
 use crate::platform::wifi::{Keeper, Radio as _};
 use crate::screens::Screen as _;
 use crate::screens::settings::SettingsScreen;
-use crate::screens::settings::testing::{draw, env, tap};
+use crate::screens::settings::testing::{draw, env, tap, with_cx};
 use crate::screens::settings::tests::Bench;
 use crate::ui::theme::Theme;
 
@@ -138,11 +138,21 @@ fn a_catalog_added_from_library_goes_back_there() {
     let beside = Rect::new(1, b.screen.h / 2, 1, 1);
     assert!(matches!(b.tap(beside).0, Action::Pop), "nothing was added");
 
-    let mut b = Bench::new(&store, at);
+    let mut b = Bench::new(&store, at.clone());
     b.choose("kinds", 6);
     assert_eq!((b.frame.name(), store.catalogs().len()), ("Catalog", 2));
     let back = b.frame.back_button();
     assert!(matches!(b.tap(back).0, Action::Pop));
+
+    // Quick settings close the panel: the list under it is a page like others.
+    let mut b = Bench::new(&store, at);
+    with_cx(&b.t, b.screen, &mut false, |cx| b.frame.top_drawer_opened(cx));
+    b.draw();
+    b.press(row_for(super::CATALOG, "home"));
+    assert_eq!(b.frame.name(), "Catalog");
+    let back = b.frame.back_button();
+    assert!(matches!(b.tap(back).0, Action::None));
+    assert_eq!(b.frame.name(), "Catalogs");
 }
 
 /// Another kind brings its address only where the reader has typed none.

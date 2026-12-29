@@ -1241,6 +1241,8 @@ impl Screen for SettingsFrame {
             cx.redraw();
         } else if self.panel.is_some() {
             self.close_panel(cx);
+            // Its page is all that shows now.
+            self.for_panel = false;
             cx.redraw();
         }
     }
