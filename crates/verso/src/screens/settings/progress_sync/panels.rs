@@ -165,9 +165,9 @@ impl Page for WhenPage {
         let (open, wake) = checks(sync);
         let send = sync.send == Direction::Automatic;
         let wake_name = l10n.fmt("sync-opt-check-wake", &[("device", crate::platform::device_name().into())]);
-        let minutes = SEND_EVERY.map(|every| match every {
+        let often = SEND_EVERY.map(|minutes| match minutes {
             0 => l10n.t("switch-off"),
-            every => every.to_string().into(),
+            minutes => l10n.count("sync-every-minutes", minutes as usize).into(),
         });
         let wifi_names =
             [l10n.t("sync-opt-never"), "10%".into(), "20%".into(), "30%".into(), l10n.t("sync-opt-always")];
@@ -204,7 +204,8 @@ impl Page for WhenPage {
             Section::labelled(
                 l10n.t("sync-send-reading-label"),
                 vec![
-                    Row::choice("send_every", "", minutes, Some(index(&SEND_EVERY, &sync.send_every)))
+                    Row::choice("send_every", "", often, Some(index(&SEND_EVERY, &sync.send_every)))
+                        .columns(2)
                         .enabled(send)
                         .search(l10n.t("sync-opt-send-reading"))
                         .keywords(l10n.keywords("sync-opt-kw-send-every")),
@@ -363,8 +364,8 @@ impl Page for MatchPage {
             Row::choice("matching", "", MATCHINGS.map(|m| l10n.t(m.1)), MATCHINGS.iter().position(|m| m.0 == matching))
                 .columns(1)
                 .note(l10n.t("sync-opt-match-note"))
-                .search(l10n.t("sync-opt-match"))
-                .keywords(l10n.keywords("sync-opt-kw-match")),
+                // Search finds it by the panel's own name.
+                .search(""),
         ])]
     }
 

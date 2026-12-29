@@ -544,7 +544,6 @@ ko-import-partial-both =
        *[other] els ressaltats de { $highlights-done } de { $highlights-total } llibres
     }
 ko-import-empty = No s’ha trobat cap dada de progrés ni cap ressaltat de KOReader.
-ko-import-empty-note = KOReader desa el progrés i els ressaltats de cada llibre en una carpeta .sdr al costat del fitxer del llibre.
 ko-import-hl-count =
     { $count ->
         [one] { $count } ressaltat
@@ -711,8 +710,6 @@ settings-what-transfer-code = el codi de transferència
 settings-what-text = la configuració del text
 settings-what-text-files = els fitxers de text
 settings-what-prelayout = la composició anticipada en segon pla
-settings-what-text-shaping = els ajustos tipogràfics
-settings-what-font-hinting = l’optimització de la font per a la pantalla
 settings-what-update-checks = les comprovacions d’actualitzacions
 
 ## Settings: About
@@ -721,19 +718,14 @@ about-model = Model
 about-firmware = Microprogramari
 about-ip-address = Adreça IP
 about-not-connected = Sense connexió
-about-load = Càrrega
 about-mib = { $value } MB
 about-kw-interval = en directe, interval, freqüència
 
 ## Settings: Advanced
 
-advanced-shaping-full = Complert
-advanced-shaping-light = Lleuger
-advanced-shaping = Ajust tipogràfic
 advanced-hanging = Puntuació penjant
 advanced-prelayout-auto = Automàtica
 advanced-prelayout-charging = En càrrega
-advanced-prelayout-note = Prepara els llibres en segon pla perquè s’obrin abans.
 advanced-kw-prelayout = bateria, càrrega, prepara llibres, memòria cau, rendiment, composició anticipada en segon pla
 advanced-kindle-store = Atura la botiga Kindle
 advanced-developer = Desenvolupament
@@ -752,7 +744,6 @@ dark-refresh-never = Mai
 dark-chapter-flash-search = Fes un flaix a l’inici dels capítols en mode fosc
 dark-pictures = Imatges i cobertes
 dark-pictures-no-flash = Sense flaix
-dark-pictures-full = Flaix complet
 dark-pictures-search = Imatges i cobertes en mode fosc
 dark-kw-use = nit
 dark-kw-refresh = imatge residual, flaix, refresc complet en mode fosc
@@ -762,8 +753,6 @@ display-orientation = Orientació
 display-auto-rotate-note = Els modes vertical i horitzontal mantenen l’orientació i només es poden invertir.
 display-refresh-every-page = Cada pàgina
 display-page-animation = Animació del pas de pàgina
-display-hinting = Ajust propi de la lletra
-display-hinting-note = Dibuixa les lletres amb els ajustos de píxels del dissenyador.
 display-kw-hinting = definit, nítid, píxels, quadrícula, glifs
 display-kw-orientation = gira, horitzontal, vertical
 display-kw-auto-rotate = sensor, orientació, vertical, horitzontal, bloqueig
@@ -803,7 +792,6 @@ catalog-count =
        *[other] { $count } catàlegs
     }
 catalog-add = Afegeix un catàleg
-catalog-empty-note = Afegeix un catàleg per baixar-ne llibres en aquest dispositiu per Wi-Fi.
 catalog-save-to = Desa els llibres a
 catalog-folder-default = Carpeta amb més llibres
 catalog-folder-default-row = Carpeta amb més llibres
@@ -883,16 +871,6 @@ progress-kw-style = lectura, percentatge, punts, estil
 progress-kw-length = mida, pàgines, segons la llargada
 folders-add = Afegeix una carpeta
 lookup-get-dictionaries = Obtén diccionaris
-lookup-get-dictionaries-sub = Diccionaris gratuïts per baixar
-text-files-any-size = Qualsevol mida
-text-files-over-kb = Més de { $kb } KB
-text-files-min-heading = Mida mínima en KB
-text-files-range-error = Introdueix un valor de 0 a 100.000
-text-files-show = Mostra els fitxers de text
-text-files-kb = { $kb } KB
-text-files-min-size = Mida mínima
-text-files-kw-show = txt, text sense format
-text-files-kw-min = txt, kb, petits, readme
 
 ## Settings: Reading, Page Layout, Text, Tap Zones, Highlights
 
@@ -901,7 +879,6 @@ page-layout-top = Barra superior
 page-layout-bottom = Barra inferior
 page-layout-progress-only = Només la línia de progrés
 page-layout-none = Sense barres
-zones-label = Zones tàctils
 zones-kw-label = tacte, passa pàgina, esquerrans
 zones-kw-corner = treu el punt de llibre
 zones-kw-rtl = rtl, àrab, hebreu, de dreta a esquerra, sentit, inverteix el pas de pàgina en llibres de dreta a esquerra
@@ -910,9 +887,6 @@ tap-zone-menu = Menú
 pages-screen = Pàgines en pantalla
 pages-book = Pàgines del llibre
 pages-numbers = Números de pàgina
-pages-hide-notes = Exclou les notes del progrés
-pages-skip-hidden = Salta les seccions ocultes en passar pàgina
-pages-chars = Caràcters per pàgina
 pages-kw-chars = generades, caràcters, pàgina del llibre, pàgines estables
 pages-kw-hide-notes = notes a peu de pàgina, notes finals, ocultes, no lineal, percentatge
 pages-kw-skip-hidden = notes a peu de pàgina, notes finals, notes, no lineal, pas de pàgina
@@ -1087,9 +1061,7 @@ sync-opt-kw-check-open = sincronització, comprova, obre, llibre
 sync-opt-kw-check-wake = sincronització, comprova, despertar, repòs
 sync-opt-kw-send-every = sincronització, enviament, interval, lectura, minuts
 sync-opt-kw-wifi = sincronització, sense fil, bateria
-sync-opt-match = Identifica els llibres per
 sync-opt-match-note = Fes servir el mateix criteri que als altres dispositius.
-sync-opt-kw-match = sincronització, coincidència, document, binari, nom de fitxer, calibre
 
 ## Dictionaries & Lookup (#19)
 
@@ -1129,7 +1101,6 @@ dicts-new-set = Conjunt nou
 dicts-not-installed = No instal·lat
 dicts-note-checking = S’estan comprovant els diccionaris…
 dicts-note-empty-set = No s’ha trobat cap diccionari. Afegeix una carpeta o copia els fitxers StarDict a la carpeta de diccionaris de Verso.
-dicts-note-wordforms = Permet trobar les formes bàsiques quan un diccionari no té cap entrada per a una paraula. Toca una fila per veure’n els detalls.
 dicts-problems-title = Problemes dels diccionaris
 dicts-retry-reading = Torna a provar la lectura
 dicts-save-prefs-error = No s’han pogut desar les preferències dels diccionaris: { $error }

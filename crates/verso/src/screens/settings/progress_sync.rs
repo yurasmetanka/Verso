@@ -1,8 +1,8 @@
-//! Sync → A server: one page for everything about the server books sync
-//! with. The server, its address and the login, with a test; then when places
-//! go both ways, what goes with them and how books are found, each in a panel
-//! (`panels`); and *Sync now* with the last result beside it. Off, in the
-//! Server panel, grays the rest and keeps it.
+//! Sync → Phone and other e-readers: one page for everything about the server
+//! books sync with. The server, its address and the login, with a test; then
+//! when places go both ways, what goes with them and how books are found, each
+//! in a panel (`panels`); and *Sync now* with the last result beside it. Off,
+//! in the Server panel, grays the rest and keeps it.
 //!
 //! The address, the name and the password are typed right above the keys, the
 //! password after the name. Verso saves only the MD5 hash that kosync uses as

@@ -52,7 +52,6 @@ mod sleep;
 mod sync;
 #[cfg(test)]
 mod testing;
-mod text_files;
 mod transfer;
 mod translate;
 mod typing;
@@ -104,7 +103,6 @@ pub enum PageId {
     TapZones,
     Covers,
     Home,
-    TextFiles,
     DarkMode,
     Refresh,
     Rotation,
@@ -159,7 +157,7 @@ impl PageId {
     /// Pages of one thing (a set, a catalog) stay out: they need its id
     /// (`SettingsScreen`), so generic walks (search, the turn sweep) never
     /// meet them; the lists they open from stay searchable instead.
-    pub const ALL: [PageId; 54] = [
+    pub const ALL: [PageId; 53] = [
         Self::Reading,
         Self::Library,
         Self::Screen,
@@ -179,7 +177,6 @@ impl PageId {
         Self::TapZones,
         Self::Covers,
         Self::Home,
-        Self::TextFiles,
         Self::DarkMode,
         Self::Refresh,
         Self::Rotation,
@@ -247,7 +244,6 @@ impl PageId {
             | Self::TapZones
             | Self::Covers
             | Self::Home
-            | Self::TextFiles
             | Self::DarkMode
             | Self::Refresh
             | Self::Rotation
@@ -295,7 +291,6 @@ impl PageId {
             Self::TapZones => "Tapping the page",
             Self::Covers => "Covers",
             Self::Home => "Home settings",
-            Self::TextFiles => "Text files",
             Self::DarkMode => "Dark mode",
             Self::Refresh => "Clear the page",
             Self::Rotation => "Rotation",
@@ -304,7 +299,7 @@ impl PageId {
             Self::Language => "Language",
             Self::KeyboardLayouts => "Keyboard languages",
             Self::InterfaceFont => "Interface font",
-            Self::Shaping => "Text shaping",
+            Self::Shaping => "Letter drawing",
             Self::Prelayout => "Prepare books ahead",
             Self::Text => "Text",
             Self::PageLayout => "Page layout",
@@ -330,7 +325,7 @@ impl PageId {
             Self::SyncServer => "Server",
             Self::SyncWhen => "When to sync",
             Self::SyncSend => "What to send",
-            Self::SyncMatch => "Find books by",
+            Self::SyncMatch => "How to recognise the same book",
             Self::TopDrawer => "Top Drawer",
             Self::Updates => "Updates",
             Self::Downloads => "Downloads",
@@ -358,7 +353,6 @@ impl PageId {
             Self::TapZones => "settings-page-tapping",
             Self::Covers => "settings-page-covers",
             Self::Home => "settings-page-home",
-            Self::TextFiles => "settings-page-text-files",
             Self::DarkMode => "settings-page-dark-mode",
             Self::Refresh => "settings-page-clear",
             Self::Rotation => "drawer-rotation",
@@ -367,7 +361,7 @@ impl PageId {
             Self::Language => "settings-page-language",
             Self::KeyboardLayouts => "settings-page-keyboard-languages",
             Self::InterfaceFont => "settings-page-interface-font",
-            Self::Shaping => "advanced-shaping",
+            Self::Shaping => "advanced-letters",
             Self::Prelayout => "settings-page-prepare",
             Self::Text => "settings-page-text",
             Self::PageLayout => "settings-page-page-layout",
@@ -393,7 +387,7 @@ impl PageId {
             Self::SyncServer => "settings-page-sync-server",
             Self::SyncWhen => "sync-when",
             Self::SyncSend => "sync-what-to-send",
-            Self::SyncMatch => "sync-find-books-by",
+            Self::SyncMatch => "sync-same-book",
             Self::TopDrawer => "settings-row-quick-settings",
             Self::Updates => "settings-short-updates",
             Self::Downloads => "downloads-title",
@@ -423,7 +417,7 @@ impl PageId {
             Self::PageLayout => l10n.t("reader-menu-layout"),
             Self::LibraryFolders | Self::DictionaryFolders => l10n.t("dicts-folders"),
             Self::Calibre => l10n.t("settings-row-calibre"),
-            Self::ServerSettings => l10n.t("settings-row-server"),
+            Self::ServerSettings => l10n.t("settings-row-devices"),
             other => other.title(l10n),
         }
     }
@@ -438,7 +432,6 @@ impl PageId {
             Self::SleepPictures => l10n.t("sleep-pictures-search"),
             Self::SyncWhen => l10n.t("sync-when-search"),
             Self::SyncSend => l10n.t("sync-what-to-send-search"),
-            Self::SyncMatch => l10n.t("sync-find-books-by-search"),
             other => other.row_name(l10n),
         }
     }
@@ -467,13 +460,9 @@ impl PageId {
             | Self::DictionarySets
             | Self::WordForms
             | Self::DictionaryFolders => Some(Self::Lookup),
-            Self::LibraryFolders
-            | Self::Covers
-            | Self::Home
-            | Self::TextFiles
-            | Self::Transfer
-            | Self::Calibre
-            | Self::Catalogs => Some(Self::Library),
+            Self::LibraryFolders | Self::Covers | Self::Home | Self::Transfer | Self::Calibre | Self::Catalogs => {
+                Some(Self::Library)
+            }
             Self::CalibreFolder => Some(Self::Calibre),
             Self::CatalogFolder => Some(Self::Catalogs),
             Self::DarkMode
@@ -521,7 +510,6 @@ impl PageId {
             Self::TapZones => "settings-kw-tap-zones",
             Self::Covers => "settings-kw-covers",
             Self::Home => "settings-kw-home",
-            Self::TextFiles => "settings-kw-text-files",
             Self::DarkMode => "settings-kw-dark-mode",
             Self::Refresh => "settings-kw-refresh",
             Self::Rotation => "settings-kw-rotation",
@@ -581,7 +569,6 @@ impl PageId {
             Self::TapZones => "by-tap",
             Self::Covers => "covers",
             Self::Home => "home",
-            Self::TextFiles => "text-files",
             Self::DarkMode => "dark-mode",
             Self::Refresh => "clear-the-page",
             Self::Rotation => "rotation",
@@ -653,7 +640,6 @@ impl PageId {
             Self::TapZones => l10n.t(if s.tap_turns { "switch-on" } else { "switch-off" }).into_owned(),
             Self::Covers => library::covers_summary(&s, l10n),
             Self::Home => library::home_summary(&s, l10n),
-            Self::TextFiles => text_files::summary(&s, l10n),
             Self::DarkMode => l10n.t(if s.dark_mode { "switch-on" } else { "switch-off" }).into_owned(),
             Self::Refresh => refresh::summary(&s, l10n),
             Self::Rotation => display::rotation_summary(store),
@@ -727,7 +713,6 @@ impl PageId {
             }
             Self::Covers => Box::new(library::CoversPage::new(store)),
             Self::Home => Box::new(library::HomePage::new(env.clone())),
-            Self::TextFiles => Box::new(text_files::TextFilesPage::new(store)),
             Self::DarkMode => Box::new(dark_mode::DarkModePage::new(store)),
             Self::Refresh => Box::new(refresh::RefreshPage::new(store)),
             Self::Rotation => Box::new(display::RotationPage::new(store)),

@@ -29,7 +29,7 @@ TWO_FOLDERS = ['/mnt/us/documents', '/mnt/us/books']
 ABOUT = {'VERSO_SIM_SYSINFO': 'mem_total=254828;mem_available=68920;mem_estimated=1;rss=22052;'
                               'uptime=147657;firmware=5.12.2.2 (379151 038);'
                               'storage_free=1932735283;storage_total=3435973836;'
-                              'cpu_system=8;cpu_verso=3;load=0.24 1.04 0.92;address=192.168.1.23'}
+                              'cpu_system=8;cpu_verso=3;address=192.168.1.23'}
 # Sync on, with a server over plain HTTP and a saved login.
 SERVER = {'on': True, 'preset': 'book_orbit', 'address': 'http://192.168.1.20:3000', 'username': 'reader',
           'key': '5f4dcc3b5aa765d61d8327deb882cf99'}
@@ -54,7 +54,7 @@ SLEEP_TO_TURNS = '468,1390,1050,337'
 SCREENS = {
     '01-reading': {}, '02-library': {}, '03-screen': {}, '04-sync': {}, '05-general': {},
     '06-by-tap': {}, '07-page-numbers': {'page_numbers': 'screen'}, '08-highlights': {}, '09-covers': {}, '10-home': {},
-    '11-text-files': {}, '12-dark-mode': {'dark_mode': False}, '13-clear-the-page': {}, '14-rotation': {},
+    '12-dark-mode': {'dark_mode': False}, '13-clear-the-page': {}, '14-rotation': {},
     '15-hand': {}, '16-hand': {'hand': 'left'}, '17-wifi': {}, '18-language': {}, '19-keyboard-languages': {},
     '20-interface-font': {}, '21-advanced': {}, '22-text-shaping': {},
     '37-server-settings': {}, '38-sync-server': {}, '39-sync-when': {}, '40-sync-send': SYNC_ANOTHER,
@@ -70,7 +70,6 @@ CATALOG = {'id': 'home', 'name': 'Home server', 'url': 'http://192.168.1.20:8083
 # What opens each field on pw5: its page, and a tap upright and sideways, with
 # the right hand.
 FIELDS = {
-    'text-files': ('text-files', (986, 1268), (1397, 855)),
     'deepl-key': ('translate', (986, 1124), (1397, 710)),
     'calibre-address': ('calibre', (200, 370), (353, 405)),
     'calibre-password': ('calibre', (200, 482), (353, 517)),
@@ -100,7 +99,7 @@ def typing(name, field, steps=(), hand='right', orientation='portrait'):
     """`field` open over its page, then `steps`."""
     page, upright, sideways = FIELDS[field]
     x, y = upright if orientation == 'portrait' else sideways
-    if hand == 'left' and page in ('text-files', 'translate'):
+    if hand == 'left' and page == 'translate':
         x = (1236 if orientation == 'portrait' else 1648) - x
     framed(f'typing-{name}', page, {'hand': hand, 'translate_provider': 'deepl'}, orientation=orientation,
            steps=['--settle', *sim.tap((x, y)), *steps])
@@ -163,7 +162,7 @@ if __name__ == '__main__':
             w, h, dpi = sim.DEVICES[device]
             size = (w, h) if orientation == 'portrait' else (h, w)
             shoot(framed, name, 'help', settings, device, orientation,
-                  [*sim.tap(sim.settings_row(size, dpi, ('note',) * 2, noted=True)), '--settle'])
+                  [*sim.tap(sim.settings_row(size, dpi, ('row', 'note'), noted=True)), '--settle'])
         for field in FIELDS:
             shoot(typing, field, field)
             shoot(typing, f'{field}-landscape', field, orientation='landscape')
@@ -172,7 +171,7 @@ if __name__ == '__main__':
         shoot(typing, 'long', 'catalog-address', [*again, LONG])
         shoot(typing, 'long-landscape', 'catalog-address', [*again, LONG], orientation='landscape')
         for hand in ('right', 'left'):
-            for field, wrong in (('catalog-address', 'ftp://home.lan'), ('text-files', '100001'), ('calibre-address', 'home/opds'),
+            for field, wrong in (('catalog-address', 'ftp://home.lan'), ('calibre-address', 'home/opds'),
                                  ('deepl-key', 'not a key'), ('new-set', '')):
                 shoot(typing, f'{field}-wrong-{hand}', field, [*again, wrong, '--edit', 'submit'], hand)
         shoot(typing, 'wrong-landscape', 'catalog-address', [*again, 'ftp://home.lan', '--edit', 'submit'], orientation='landscape')

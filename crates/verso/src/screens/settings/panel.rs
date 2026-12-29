@@ -19,7 +19,7 @@ use crate::platform::RefreshMode;
 use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, PressEvent};
 use crate::ui::widgets::button::shrink_to;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::choice_lines;
@@ -83,7 +83,6 @@ enum Part {
         value: String,
         less: bool,
         more: bool,
-        types: bool,
         enabled: bool,
     },
     /// An explanation, with the other texts it keeps room for, gray lines
@@ -97,7 +96,7 @@ enum Part {
 enum Shown {
     Words { lines: Vec<WrappedLine>, style: LineStyle, gray: u8, rect: Rect },
     Tile { row: RowId, event: RowEvent, enabled: bool, tile: Tile, label: String, face: Face },
-    Stepper { row: RowId, steps: Stepper, value: Press, types: bool },
+    Stepper { row: RowId, steps: Stepper },
     Picture { row: RowId, rect: Rect },
 }
 
@@ -169,10 +168,7 @@ impl PanelView {
     fn pressed(&self) -> Option<(usize, Option<Step>)> {
         self.shown.iter().enumerate().find_map(|(i, shown)| match shown {
             Shown::Tile { tile, .. } => tile.is_pressed().then_some((i, None)),
-            Shown::Stepper { steps, value, .. } => match steps.pressed() {
-                None if value.is_down() => Some((i, None)),
-                step => step.map(|step| (i, Some(step))),
-            },
+            Shown::Stepper { steps, .. } => steps.pressed().map(|step| (i, Some(step))),
             Shown::Words { .. } | Shown::Picture { .. } => None,
         })
     }
@@ -202,7 +198,7 @@ impl PanelView {
                         events.push((*row, *event));
                     }
                 }
-                Shown::Stepper { row, steps, value, types } => {
+                Shown::Stepper { row, steps } => {
                     if let Some(step) = steps.on_gesture(g) {
                         self.stepping = Some(row);
                         events.push((*row, RowEvent::Step(step)));
@@ -210,10 +206,6 @@ impl PanelView {
                     if self.stepping == Some(row) && steps.deadline().is_none() {
                         self.stepping = None;
                         events.push((*row, RowEvent::Release));
-                    }
-                    let tapped = value.on_gesture(g, steps.parts().1);
-                    if *types && steps.enabled && matches!(tapped, Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
-                        events.push((*row, RowEvent::Tap));
                     }
                 }
                 _ => {}
@@ -296,7 +288,7 @@ impl PanelView {
                         _ => {}
                     }
                 }
-                Shown::Stepper { steps, value, types, .. } => draw_stepper(cx, steps, value.is_down() && *types),
+                Shown::Stepper { steps, .. } => draw_stepper(cx, steps),
                 Shown::Picture { row, rect } => self.page.draw_custom(row, *rect, cx),
             }
         }
@@ -380,8 +372,8 @@ fn row_parts(row: Row) -> Vec<Part> {
             let columns = if look.half { 2 } else { 1 };
             vec![line(vec![slot(RowEvent::Tap, row.label, Face::Text, look.on)], columns)]
         }
-        Kind::Stepper { value, less, more, types } => {
-            vec![Part::Stepper { row: row.id, value, less, more, types, enabled: row.enabled }]
+        Kind::Stepper { value, less, more } => {
+            vec![Part::Stepper { row: row.id, value, less, more, enabled: row.enabled }]
         }
         Kind::Custom if look.high_mm > 0.0 => vec![Part::Picture(row.id, look.high_mm)],
         Kind::Note | Kind::Custom => Vec::new(),
@@ -642,12 +634,12 @@ fn show(part: Part, rect: Rect, text: &mut TextRenderer, t: &Theme, out: &mut Ve
                 out.push(words(&small_print, t.text.detail, INK_SOFT, below, text));
             }
         }
-        Part::Stepper { row, value, less, more, types, enabled } => {
+        Part::Stepper { row, value, less, more, enabled } => {
             let side = || SideLabel { text: String::new(), style: t.text.bar_title.style };
             let mut steps = Stepper::new(side(), side(), value);
             (steps.can_less, steps.can_more, steps.enabled) = (less, more, enabled);
             steps.place(rect, t.mm(STEP_W_MM));
-            out.push(Shown::Stepper { row, steps, value: Press::default(), types });
+            out.push(Shown::Stepper { row, steps });
         }
         Part::Tiles { slots, columns, fills, first_mm } => {
             let (columns, fewer) = fitting_columns(&slots, columns, fills, first_mm, rect.w, text, t);
@@ -699,18 +691,15 @@ fn keep_touch(new: &mut Shown, old: &mut Shown) {
                 tile.keep_press(old);
             }
         }
-        (Shown::Stepper { row, steps, value, .. }, Shown::Stepper { row: was, steps: old, value: held, .. })
-            if row == was =>
-        {
+        (Shown::Stepper { row, steps }, Shown::Stepper { row: was, steps: old }) if row == was => {
             steps.keep_press(old);
-            *value = *held;
         }
         _ => {}
     }
 }
 
 /// − value +.
-fn draw_stepper(cx: &mut DrawCx, steps: &Stepper, value_down: bool) {
+fn draw_stepper(cx: &mut DrawCx, steps: &Stepper) {
     let t = cx.theme;
     let radius = t.sizes.radius_tile as f32;
     let (less, value, more) = steps.parts();
@@ -733,15 +722,7 @@ fn draw_stepper(cx: &mut DrawCx, steps: &Stepper, value_down: bool) {
         }
     }
     let value = value.inset_xy(t.sizes.gap, 0);
-    if value_down {
-        cx.canvas.fill_rounded_rect(value, radius, INK_FILL);
-        cx.hint(value, RefreshMode::Fast);
-    }
-    let ink = match (value_down, steps.enabled) {
-        (true, _) => PAPER,
-        (_, true) => INK,
-        _ => INK_OFF,
-    };
+    let ink = if steps.enabled { INK } else { INK_OFF };
     let line = t.text.bar_title;
     let style = shrink_to(cx.text, &steps.value, line.style, value.w - 2 * t.mm(0.3), 0.7);
     cx.label(&steps.value, LineStyle { style, ..line }, ink, value, HAlign::Center);

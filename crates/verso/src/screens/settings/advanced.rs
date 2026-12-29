@@ -19,9 +19,9 @@ const PRELAYOUT_MODES: [PrelayoutMode; 3] = [PrelayoutMode::Automatic, Prelayout
 
 pub(super) fn shaping_label(shaping: TextShaping, l10n: L10n) -> Cow<'static, str> {
     l10n.t(match shaping {
-        TextShaping::Full => "advanced-shaping-full",
-        TextShaping::Light => "advanced-shaping-light",
-        TextShaping::FreeType => "shaping-simple",
+        TextShaping::Full => "letters-best",
+        TextShaping::Light => "letters-normal",
+        TextShaping::FreeType => "letters-fast",
     })
 }
 
@@ -64,9 +64,10 @@ impl Page for AdvancedPage {
         let s = store.settings();
         let l10n = store.l10n();
         let mut rows = vec![
+            Row::text("note", l10n.t("advanced-note")),
             PageId::Shaping.link("shaping", store),
-            Row::switch("hinting", l10n.t("display-hinting"), s.font_hinting == FontHinting::FontsOwn)
-                .note(l10n.t("display-hinting-note"))
+            Row::switch("hinting", l10n.t("advanced-sharper"), s.font_hinting == FontHinting::FontsOwn)
+                .note(l10n.t("advanced-sharper-note"))
                 .keywords(l10n.keywords("display-kw-hinting")),
             Row::switch("hanging", l10n.t("advanced-hanging"), s.hanging_punctuation)
                 .note(l10n.t("advanced-hanging-line"))
@@ -98,7 +99,7 @@ impl Page for AdvancedPage {
         let store = &self.env.store;
         match (id, event) {
             ("hinting", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-font-hinting", |s| {
+                save(store, cx, "settings-what-sharper", |s| {
                     s.font_hinting = if on { FontHinting::FontsOwn } else { FontHinting::Automatic }
                 });
             }
@@ -168,9 +169,9 @@ impl Page for ShapingPage {
         let names = TextShaping::ALL.map(|shaping| shaping_label(shaping, l10n));
         let notes = TextShaping::ALL.map(|shaping| {
             l10n.t(match shaping {
-                TextShaping::Full => "shaping-full-note",
-                TextShaping::Light => "shaping-light-note",
-                TextShaping::FreeType => "shaping-simple-note",
+                TextShaping::Full => "letters-best-note",
+                TextShaping::Light => "letters-normal-note",
+                TextShaping::FreeType => "letters-fast-note",
             })
         });
         vec![Section::new(vec![
@@ -182,7 +183,7 @@ impl Page for ShapingPage {
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         if let ("shaping", RowEvent::Choose(i)) = (id, event) {
-            save(&self.store, cx, "settings-what-text-shaping", |s| s.text_shaping = TextShaping::ALL[i]);
+            save(&self.store, cx, "settings-what-letters", |s| s.text_shaping = TextShaping::ALL[i]);
         }
         Action::None
     }
@@ -214,7 +215,7 @@ impl Page for PrelayoutPage {
                 PRELAYOUT_MODES.iter().position(|&mode| mode == current),
             )
             .columns(1)
-            .note(l10n.t("advanced-prelayout-note")),
+            .note(l10n.t("advanced-prepare-note")),
         ])]
     }
 

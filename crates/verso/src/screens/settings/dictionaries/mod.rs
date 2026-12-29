@@ -114,7 +114,7 @@ impl SetPage {
         let shelf = self.shelf.borrow();
         let mut rows: Vec<Row> = problem_row(&shelf, l10n).into_iter().collect();
         if self.main {
-            rows.push(PageId::GetMore.link("get_more", &self.env.store).sub(l10n.t("lookup-get-dictionaries-sub")));
+            rows.push(PageId::GetMore.link("get_more", &self.env.store));
         }
         if shelf.items.is_empty() {
             let text = if shelf.loaded { "dicts-note-empty-set" } else { "dicts-note-checking" };

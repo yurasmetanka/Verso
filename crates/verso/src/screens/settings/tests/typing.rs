@@ -16,7 +16,6 @@ fn a_field_keeps_the_page_in_sight_and_a_tap_beside_it_saves_nothing() {
     let catalog = || SettingsScreen::Catalog("home".into());
     let page = SettingsScreen::Page;
     for (at, row) in [
-        (page(PageId::TextFiles), "min_size"),
         (page(PageId::Translate), "type_key"),
         (page(PageId::Calibre), "address"),
         (page(PageId::Calibre), "password"),

@@ -303,7 +303,7 @@ fn ssh_note(pending: Option<bool>, s: &ssh::Status, wifi: Option<bool>, rechecki
     if !s.running {
         return match s.unavailable {
             Some(why) => format::ssh_unavailable(why, l10n),
-            None => l10n.fmt("ssh-note-developers", &[("port", ssh::PORT.into())]),
+            None => l10n.fmt("ssh-note-off", &[("device", crate::platform::device_name().into())]),
         };
     }
     match (&s.hostname, &s.address) {

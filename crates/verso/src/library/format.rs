@@ -195,17 +195,17 @@ const IGNORED_STEMS: [&str; 11] = [
 ];
 
 /// Which `.txt` files are books (Settings → Library → Text files): text
-/// files are on, the file is at least the minimum size, and its stem isn't
-/// an [`IGNORED_STEMS`] name.
+/// files are on, the file isn't tiny, and its stem isn't an [`IGNORED_STEMS`]
+/// name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextFiles {
     pub show: bool,
-    /// In KB of 1024 bytes; 0 lists every size.
+    /// In KB of 1024 bytes; 0 lists every size. There was a setting for it
+    /// once: a smaller size saved then still holds, so no book disappears.
     pub min_kb: u32,
 }
 impl TextFiles {
     pub const DEFAULT_MIN_KB: u32 = 50;
-    pub const MAX_MIN_KB: u32 = 100_000;
 
     /// The switch and the name, for a text file's name (`notes.txt`).
     pub fn names(&self, name: &str) -> bool {

@@ -55,7 +55,7 @@ impl Page for HelpPage {
         let creating = self.report.is_some();
         let report = l10n.t(if creating { "help-creating-report" } else { "help-report" });
         vec![Section::new(vec![
-            PageId::UserGuide.link("guide", store).sub(l10n.t("help-guide-chapters")),
+            PageId::UserGuide.link("guide", store),
             PageId::Gestures.link("gestures", store).sub(l10n.t("help-gestures-line")),
             Row::link("report", report)
                 .sub(l10n.t("help-report-sends"))
@@ -65,7 +65,7 @@ impl Page for HelpPage {
             Row::link("setup", l10n.t("help-run-setup"))
                 .sub(l10n.t("help-setup-about"))
                 .keywords(l10n.keywords("help-kw-setup")),
-            PageId::About.link("about", store).sub(l10n.t("help-about-line")),
+            PageId::About.link("about", store),
         ])]
     }
 

@@ -63,6 +63,7 @@ impl Page for ReadingPage {
         if store.has_page_animation() {
             turning.push(
                 Row::switch("animation", l10n.t("display-page-animation"), s.page_animation)
+                    .note(l10n.t("display-page-animation-note"))
                     .keywords(l10n.keywords("display-kw-animation")),
             );
         }
@@ -172,9 +173,11 @@ impl Page for PagesPage {
                     .note(l10n.t("pages-numbers-note")),
             ]),
             Section::labelled(
-                l10n.t("pages-chars-label"),
+                l10n.t("pages-letters-label"),
                 vec![
-                    Row::stepper("page_chars", l10n.t("pages-chars"), grouped(u64::from(chars), l10n), ends)
+                    // A stepper shows only its value: the line under it says of what.
+                    Row::stepper("page_chars", l10n.t("pages-letters"), grouped(u64::from(chars), l10n), ends)
+                        .note(l10n.t("pages-letters"))
                         .keywords(l10n.keywords("pages-kw-chars")),
                 ],
             ),
@@ -182,10 +185,10 @@ impl Page for PagesPage {
                 l10n.t("pages-notes-label"),
                 vec![
                     Row::switch("hide_notes", l10n.t("pages-notes-out"), s.hide_notes)
-                        .search(l10n.t("pages-hide-notes"))
+                        .search(l10n.t("pages-notes-out-search"))
                         .keywords(l10n.keywords("pages-kw-hide-notes")),
                     Row::switch("skip_hidden", l10n.t("pages-notes-skip"), s.skip_hidden)
-                        .search(l10n.t("pages-skip-hidden"))
+                        .search(l10n.t("pages-notes-skip-search"))
                         .keywords(l10n.keywords("pages-kw-skip-hidden")),
                 ],
             ),
@@ -276,15 +279,20 @@ impl Page for TapZonesPage {
             // The layout is kept for when taps are on again.
             return vec![Section::new(vec![taps.note(l10n.t("zones-off-note"))])];
         }
-        vec![Section::new(vec![
-            taps,
-            Row::choice("zones", "", [l10n.t("zones-side"), l10n.t("zones-half")], Some(layout))
-                // Half is the same for both hands: the left half goes back.
-                .faces([Face::Taps { half: false, right }, Face::Taps { half: true, right: true }])
-                .search(l10n.t("zones-label"))
-                .keywords(l10n.keywords("zones-kw-label")),
-            Row::text("swipes", l10n.t("zones-swipes-note")),
-        ])]
+        vec![
+            Section::new(vec![taps]),
+            Section::labelled(
+                l10n.t("zones-back"),
+                vec![
+                    Row::choice("zones", "", [l10n.t("zones-side"), l10n.t("zones-half")], Some(layout))
+                        // Half is the same for both hands: the left half goes back.
+                        .faces([Face::Taps { half: false, right }, Face::Taps { half: true, right: true }])
+                        .search(l10n.t("zones-back"))
+                        .keywords(l10n.keywords("zones-kw-label")),
+                    Row::text("swipes", l10n.t("zones-swipes-note")),
+                ],
+            ),
+        ]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {

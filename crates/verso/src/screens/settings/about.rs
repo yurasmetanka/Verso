@@ -153,7 +153,6 @@ impl AboutPage {
             rss_kib: Some(1_048_576),
             uptime_secs: Some(950_400),
             firmware: Some("5.16.2.1.1 (379151 038)".into()),
-            load: Some([12.34, 10.56, 9.78]),
             address: Some(std::net::Ipv4Addr::new(255, 255, 255, 255)),
         };
         self.storage = Some(Arc::new(Mutex::new(Storage::Ready { free: 34_000_000_000, total: 34_359_738_368 })));
@@ -210,15 +209,12 @@ impl AboutPage {
         let (system_cpu, verso_cpu) = self.cpu.map_or((NONE.into(), NONE.into()), |(system, verso)| {
             (format!("{system:.0}%"), format!("{:.0}%", verso.min(system)))
         });
-        let load =
-            self.snap.load.map_or(NONE.into(), |loads| loads.map(|l| format::decimal(l.into(), 2, l10n)).join("  "));
         vec![
             ("memory", l10n.t("about-free-memory"), memory),
             ("verso_memory", l10n.t("about-used-by-verso"), rss),
             ("storage", l10n.t("about-free-storage"), storage),
             ("cpu", l10n.t("about-cpu-everything"), system_cpu),
             ("verso_cpu", l10n.t("about-cpu-verso"), verso_cpu),
-            ("load", l10n.t("about-load"), load),
         ]
     }
 
@@ -288,7 +284,6 @@ impl Page for AboutPage {
             Section::labelled(l10n.t("about-memory-and-storage"), facts(self.resource_lines(l10n))),
             Section::new(vec![
                 Row::switch("repeat", l10n.t("about-keep-measuring"), self.repeating)
-                    .note(l10n.t("about-keep-measuring-note"))
                     .keywords(l10n.keywords("about-kw-interval"))
                     .here(),
             ]),

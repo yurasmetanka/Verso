@@ -130,7 +130,7 @@ impl Screen for Catalogs {
         if self.rows.is_empty() {
             let t = cx.theme;
             let area = self.frame.area(self.screen, t);
-            let note = cx.l10n.t("catalog-empty-note");
+            let note = cx.l10n.t("catalog-none-note");
             cx.lines(&note, t.text.detail, INK_SOFT, Rect { y: area.y + t.mm(2.7), h: area.h / 2, ..area });
         }
         rows::draw(cx, &self.grid, &self.rows, |_| String::new());

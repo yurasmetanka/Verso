@@ -533,7 +533,6 @@ ko-import-partial-both =
        *[other] маркировките на { $highlights-done } от { $highlights-total } книги
     }
 ko-import-empty = Не са намерени напредък или маркировки от KOReader.
-ko-import-empty-note = KOReader пази напредъка и маркировките на всяка книга в папка .sdr до книгата.
 ko-import-hl-count =
     { $count ->
         [one] { $count } маркировка
@@ -694,26 +693,20 @@ settings-what-transfer-code = кодът за пренос
 settings-what-text = текстови настройки
 settings-what-text-files = текстови файлове
 settings-what-prelayout = предварително оформяне на заден план
-settings-what-text-shaping = оформяне на текста
 settings-what-update-checks = проверки за актуализации
 
 ## Settings: About
 
 about-model = Модел
 about-firmware = Фърмуер
-about-load = Натоварване
 about-mib = { $value } МБ
 about-kw-interval = на живо, интервал, такт
 
 ## Settings: Advanced
 
-advanced-shaping-full = Пълно
-advanced-shaping-light = Леко
-advanced-shaping = Оформяне на текста
 advanced-hanging = Висяща пунктуация
 advanced-prelayout-auto = Автоматично
 advanced-prelayout-charging = Само при зареждане
-advanced-prelayout-note = Подготвя книгите в празно време, за да се отварят по-бързо.
 advanced-kw-prelayout = батерия, зареждане, подготовка на книги, кеш, производителност, предварително оформяне на заден план
 advanced-kindle-store = Спиране на Kindle Store
 advanced-developer = За разработчици
@@ -732,7 +725,6 @@ dark-refresh-never = Никога
 dark-chapter-flash-search = Мигане в началото на главите в тъмен режим
 dark-pictures = Изображения и корици
 dark-pictures-no-flash = Без мигане
-dark-pictures-full = Пълно мигане
 dark-pictures-search = Изображения и корици в тъмен режим
 dark-kw-use = нощ
 dark-kw-refresh = остатъчни следи, мигане, пълно опресняване в тъмен режим
@@ -780,7 +772,6 @@ catalog-count =
        *[other] { $count } каталога
     }
 catalog-add = Добавяне на каталог
-catalog-empty-note = Добавете каталог, за да изтегляте книги от него на това устройство през Wi-Fi.
 catalog-save-to = Запазване на книги в
 catalog-folder-default = Папка с най-много книги
 catalog-folder-default-row = Папка с най-много книги
@@ -856,16 +847,6 @@ progress-kw-style = четене, процент, точки, стил
 progress-kw-length = размер, страници, по дължина
 folders-add = Добавяне на папка
 lookup-get-dictionaries = Изтегляне на речници
-lookup-get-dictionaries-sub = Безплатни речници за изтегляне
-text-files-any-size = Всякакъв размер
-text-files-over-kb = Над { $kb } КБ
-text-files-min-heading = Минимален размер в КБ
-text-files-range-error = Въведете от 0 до 100 000
-text-files-show = Показване на текстови файлове
-text-files-kb = { $kb } КБ
-text-files-min-size = Минимален размер
-text-files-kw-show = txt, обикновен текст
-text-files-kw-min = txt, кб, малки, readme
 
 ## Settings: Reading, Page Layout, Text, Tap Zones, Highlights
 
@@ -874,7 +855,6 @@ page-layout-top = Горна лента
 page-layout-bottom = Долна лента
 page-layout-progress-only = Само линия на напредъка
 page-layout-none = Без ленти
-zones-label = Зони за допир
 zones-kw-label = докосване, обръщане на страници, левичари
 zones-kw-corner = премахване на отметка
 zones-kw-rtl = rtl, арабски, иврит, отдясно наляво, посока, обръщане на страниците за книги отдясно наляво
@@ -883,9 +863,6 @@ tap-zone-menu = Меню
 pages-screen = Екранни страници
 pages-book = Страници на книгата
 pages-numbers = Номера на страници
-pages-hide-notes = Изключване на бележките от напредъка
-pages-skip-hidden = Пропускане на скрити раздели при обръщане на страници
-pages-chars = Знаци на страница
 pages-kw-chars = генерирани, знаци, страница в книгата, стабилни страници
 pages-kw-hide-notes = бележки под линия, крайни бележки, скрити, нелинейни, процент
 pages-kw-skip-hidden = бележки под линия, крайни бележки, бележки, нелинейни, обръщане на страници
@@ -1032,9 +1009,7 @@ sync-opt-kw-check-open = синхронизиране, проверка, отв�
 sync-opt-kw-check-wake = синхронизиране, проверка, събуждане, заспиване
 sync-opt-kw-send-every = синхронизиране, изпращане, интервал, четене, минути
 sync-opt-kw-wifi = синхронизиране, безжична, батерия
-sync-opt-match = Съвпадение на книгите по
 sync-opt-match-note = Използвайте същото като на другите си устройства.
-sync-opt-kw-match = синхронизиране, съвпадение, документ, двоичен, име на файл, calibre
 
 ## Dictionaries & Lookup (#19)
 
@@ -1073,7 +1048,6 @@ dicts-new-set = Нов набор
 dicts-not-installed = Не е инсталиран
 dicts-note-checking = Проверка на речниците…
 dicts-note-empty-set = Няма намерени речници. Добавете папка или копирайте файлове StarDict в папката за речници на Verso.
-dicts-note-wordforms = Използва се за намиране на основни форми, когато речникът няма запис за дума. Докоснете ред за подробности.
 dicts-problems-title = Проблеми с речниците
 dicts-retry-reading = Повторен опит за четене
 dicts-save-prefs-error = Предпочитанията за речници не могат да се запазят: { $error }

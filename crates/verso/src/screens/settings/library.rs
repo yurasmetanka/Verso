@@ -95,7 +95,9 @@ impl Page for LibraryPage {
             PageId::Covers.link("covers", store),
             PageId::Home.link("home", store),
         ];
-        let text_files = PageId::TextFiles.link("text_files", store);
+        let text_files = Row::switch("text_files", l10n.t("settings-page-text-files"), store.settings().text_files)
+            .note(l10n.t("library-text-files-line"))
+            .keywords(l10n.keywords("settings-kw-text-files"));
         vec![
             Section::new(looks.into_iter().chain(self.store_row()).chain([text_files]).collect()),
             Section::labelled(
@@ -117,6 +119,9 @@ impl Page for LibraryPage {
             }
             ("amazon_books", RowEvent::Switch(on)) => {
                 save(store, cx, "settings-what-amazon-books", |s| s.amazon_books = on);
+            }
+            ("text_files", RowEvent::Switch(on)) => {
+                save(store, cx, "settings-what-text-files", |s| s.text_files = on);
             }
             _ => {}
         }
@@ -197,6 +202,7 @@ impl Page for HomePage {
         rows.push(
             Row::button("reset_stats", l10n.t("home-reset-stats"))
                 .icon(Icon::Trash)
+                .note(l10n.t("home-reset-stats-note"))
                 .enabled(!self.resetting.running())
                 .search(l10n.t("library-reset-stats"))
                 .keywords(l10n.keywords("library-kw-reset-stats")),
@@ -352,6 +358,8 @@ impl Page for CoversPage {
                         .half()
                         .search(l10n.t("covers-format-tags"))
                         .keywords(l10n.keywords("covers-kw-formats")),
+                    // Under both tiles: two halves have no lines of their own.
+                    Row::text("formats_note", l10n.t("covers-format-note")),
                     Row::switch("stretch_covers", l10n.t("covers-stretch-tile"), s.stretch_covers)
                         .search(l10n.t("covers-stretch"))
                         .keywords(l10n.keywords("covers-kw-stretch")),

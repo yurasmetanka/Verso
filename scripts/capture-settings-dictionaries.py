@@ -28,7 +28,7 @@ TOP, ROW, TWO = 164, 112, 150
 
 def row(index, x=400):
     """Dictionary `index`, under Get more."""
-    return SCREEN.tap(x, TOP + TWO * (index + 1) + TWO // 2)
+    return SCREEN.tap(x, TOP + ROW + TWO * index + TWO // 2)
 
 
 def details(index, tiles=2, screen=SCREEN, side='right', above=TWO):
@@ -88,7 +88,7 @@ def main():
     many = [f'Dictionary {n:02}' for n in range(1, 21)]
     in_set = {'sets': [ukrainian]}
     # The first one below the third, by its three lines.
-    drag = SCREEN.swipe(70, TOP + TWO + TWO // 2, 70, TOP + 4 * TWO - 20)
+    drag = SCREEN.swipe(70, TOP + ROW + TWO // 2, 70, TOP + ROW + 3 * TWO - 20)
     scenes = [
         ('25-dictionaries', dict(in_set)),
         ('26-dictionary', dict(steps=row(1), **in_set)),
