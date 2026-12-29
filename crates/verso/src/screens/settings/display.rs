@@ -35,6 +35,7 @@ impl Page for ScreenPage {
         if store.color_mode() == ColorMode::Gray8 {
             rows.push(
                 Row::switch("deep_blacks", l10n.t("interface-deep-blacks"), store.settings().deep_blacks)
+                    .note(l10n.t("interface-deep-blacks-note"))
                     .keywords(l10n.keywords("interface-kw-deep-blacks")),
             );
         }

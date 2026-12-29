@@ -547,7 +547,6 @@ ko-import-partial-both =
        *[other] выделения { $highlights-done } из { $highlights-total } книг
     }
 ko-import-empty = Прогресс и выделения KOReader не найдены.
-ko-import-empty-note = KOReader хранит прогресс и выделения каждой книги в папке .sdr рядом с книгой.
 ko-import-hl-count =
     { $count ->
         [one] { $count } выделение
@@ -713,26 +712,20 @@ settings-what-transfer-code = код передачи
 settings-what-text = настройки текста
 settings-what-text-files = текстовые файлы
 settings-what-prelayout = фоновая вёрстка
-settings-what-text-shaping = обработка текста
 settings-what-update-checks = проверка обновлений
 
 ## Settings: About
 
 about-model = Модель
 about-firmware = Прошивка
-about-load = Нагрузка
 about-mib = { $value } МБ
 about-kw-interval = интервал, обновление
 
 ## Settings: Advanced
 
-advanced-shaping-full = Полный
-advanced-shaping-light = Лёгкий
-advanced-shaping = Обработка текста
 advanced-hanging = Висячая пунктуация
 advanced-prelayout-auto = Авто
 advanced-prelayout-charging = Только при зарядке
-advanced-prelayout-note = Готовит книги в простое, чтобы они открывались быстрее.
 advanced-kw-prelayout = батарея, зарядка, подготовка книг, кэш, производительность, фоновая вёрстка
 advanced-kindle-store = Останавливать Kindle Store
 advanced-developer = Разработчик
@@ -751,7 +744,6 @@ dark-refresh-never = Нет
 dark-chapter-flash-search = Обновлять в начале глав в тёмной теме
 dark-pictures = Картинки и обложки
 dark-pictures-no-flash = Без вспышки
-dark-pictures-full = Целиком
 dark-pictures-search = Картинки и обложки в тёмной теме
 dark-kw-use = тёмная, ночь
 dark-kw-refresh = шлейфы, обновление, вспышка, полное обновление в тёмной теме
@@ -804,16 +796,6 @@ progress-kw-style = прогресс, точки, стиль
 progress-kw-length = объём, длина, по объёму
 folders-add = Добавить папку
 lookup-get-dictionaries = Скачать словари
-lookup-get-dictionaries-sub = Бесплатные словари для загрузки
-text-files-any-size = Любой размер
-text-files-over-kb = От { $kb } КБ
-text-files-min-heading = Мин. размер в КБ
-text-files-range-error = Введите от 0 до 100 000
-text-files-show = Показывать текстовые файлы
-text-files-kb = { $kb } КБ
-text-files-min-size = Минимальный размер
-text-files-kw-show = текст, txt
-text-files-kw-min = размер, кб
 
 ## Settings: Reading, Page Layout, Text, Tap Zones, Highlights
 
@@ -822,7 +804,6 @@ page-layout-top = Верх
 page-layout-bottom = Низ
 page-layout-progress-only = Только линия прогресса
 page-layout-none = Без панелей
-zones-label = Зоны нажатия
 zones-kw-label = зоны, касания
 zones-kw-corner = закладка
 zones-kw-rtl = справа налево, rtl, инверсия листания для RTL-книг
@@ -831,9 +812,6 @@ tap-zone-menu = Меню
 pages-screen = Экранные
 pages-book = Книжные
 pages-numbers = Нумерация страниц
-pages-hide-notes = Исключать примечания из прогресса
-pages-skip-hidden = Пропускать скрытые разделы при листании
-pages-chars = Символов на странице
 pages-kw-chars = расчётные, символы, книжная страница, постоянные страницы
 pages-kw-hide-notes = примечания, сноски
 pages-kw-skip-hidden = листание, сноски, примечания
@@ -982,9 +960,7 @@ sync-opt-kw-check-open = открытие, синхронизация
 sync-opt-kw-check-wake = пробуждение, синхронизация
 sync-opt-kw-send-every = интервал, отправка
 sync-opt-kw-wifi = батарея, wi-fi
-sync-opt-match = Сопоставлять книги по
 sync-opt-match-note = Как на других ваших устройствах.
-sync-opt-kw-match = сопоставление, документ, имя файла, calibre
 
 ## Dictionaries & Lookup (#19)
 
@@ -1022,7 +998,6 @@ dicts-new-set = Новый набор
 dicts-not-installed = Не установлено
 dicts-note-checking = Проверка словарей…
 dicts-note-empty-set = Словари не найдены. Добавьте папку или скопируйте файлы StarDict в папку словарей Verso (verso/dictionaries).
-dicts-note-wordforms = Используются для поиска начальных форм, если точной статьи нет. Нажмите на строку для подробностей.
 dicts-problems-title = Проблемы со словарями
 dicts-retry-reading = Повторить чтение
 dicts-save-prefs-error = Не удалось сохранить настройки словарей: { $error }
@@ -1813,11 +1788,8 @@ settings-kw-catalog-folder = загрузки, куда сохраняются �
 settings-kw-calibre = calibre, беспроводное устройство, отправка на устройство, компьютер
 settings-kw-calibre-folder = calibre, куда сохраняются книги
 settings-what-format-tags = метки форматов
-settings-what-font-hinting = хинтинг шрифта
 about-ip-address = IP-адрес
 about-not-connected = Нет подключения
-display-hinting = Свой хинтинг шрифта
-display-hinting-note = Буквы рисуются встроенным в шрифт хинтингом.
 display-kw-hinting = резкость, чёткость, пиксели, сетка, глифы
 library-covers-formats = форматы
 library-reset-stats = Сбросить статистику чтения
@@ -1834,7 +1806,6 @@ catalog-count =
        *[other] { $count } каталога
     }
 catalog-add = Добавить каталог
-catalog-empty-note = Добавьте каталог, чтобы загружать из него книги на это устройство по Wi-Fi.
 catalog-save-to = Папка для сохранения книг
 catalog-folder-default = Папка с наибольшим числом книг
 catalog-folder-default-row = Папка с наибольшим числом книг

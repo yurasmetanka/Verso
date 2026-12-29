@@ -20,7 +20,7 @@ def main():
     def settings_panel(screen):
         return [*sim.open_settings(screen.size, screen.dpi, TILES),
                 *sim.tap(sim.settings_tab(screen.size, screen.dpi, 'screen')),
-                *sim.tap(sim.settings_row(screen.size, screen.dpi, ('row',) * 3))]
+                *sim.tap(sim.settings_row(screen.size, screen.dpi, ('row', 'row', 'note')))]
 
     def panel(screen):
         return [*screen.open_drawer(), *screen.drawer_tile(TILES, 'orientation')]

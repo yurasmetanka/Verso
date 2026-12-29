@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Simulator screenshots for FB2 and TXT books, and Settings → Library →
-Text files with its panel for typing the minimum size; build the simulator
-first."""
+"""Simulator screenshots for FB2 books, and Settings → Library with its Text
+files switch; build the simulator first."""
 import shutil
 
 import sim
@@ -22,8 +21,6 @@ WINTER = """<?xml version="1.0" encoding="utf-8"?>
 <body><section><p>The road began where the last village ended.</p></section></body>
 </FictionBook>
 """
-# Text files' Minimum size row, on pw6 in portrait.
-SMALLEST_SIZE = (1035, 1319)
 
 
 def main():
@@ -47,9 +44,6 @@ def main():
 
     settings = sim.state(OUT / 'state-settings', books)
     sim.run(OUT / 'settings-library.png', (), settings, books, device='pw6', screen='settings/library', quiet=False)
-    sim.run(OUT / 'text-files.png', (), settings, books, device='pw6', screen='settings/text-files', quiet=False)
-    sim.run(OUT / 'text-files-typing.png', [*sim.tap(SMALLEST_SIZE), '--text', '1a0'], settings, books,
-            device='pw6', screen='settings/text-files', quiet=False)
     print(OUT)
 
 

@@ -523,7 +523,6 @@ ko-import-partial-highlights =
     }
 ko-import-partial-both = { $total } kitaptan { $done } tanesinin ilerlemesi ve { $highlights-total } kitaptan { $highlights-done } tanesinin vurguları içe aktarıldı
 ko-import-empty = KOReader ilerlemesi ya da vurgusu bulunamadı.
-ko-import-empty-note = KOReader, her kitabın ilerlemesini ve vurgularını kitabın yanındaki .sdr klasöründe tutar.
 ko-import-hl-count =
     { $count ->
        *[other] { $count } vurgu
@@ -680,8 +679,6 @@ settings-what-transfer-code = aktarım kodu
 settings-what-text = metin ayarları
 settings-what-text-files = metin dosyaları
 settings-what-prelayout = arka plan ön düzeni
-settings-what-text-shaping = metin şekillendirme
-settings-what-font-hinting = yazı tipi ipuçları (hinting)
 settings-what-update-checks = güncelleme denetimleri
 
 ## Settings: About
@@ -690,19 +687,14 @@ about-model = Model
 about-firmware = Yazılım
 about-ip-address = IP adresi
 about-not-connected = Bağlı değil
-about-load = Yük
 about-mib = { $value } MB
 about-kw-interval = canlı, aralık, tik
 
 ## Settings: Advanced
 
-advanced-shaping-full = Tam
-advanced-shaping-light = Hafif
-advanced-shaping = Metin şekillendirme
 advanced-hanging = Asılı noktalama
 advanced-prelayout-auto = Otomatik
 advanced-prelayout-charging = Yalnızca şarj olurken
-advanced-prelayout-note = Kitapları boşta iken hazırlar, böylece daha hızlı açılırlar.
 advanced-kw-prelayout = pil, şarj, kitapları hazırla, önbellek, performans, arka plan ön düzeni
 advanced-kindle-store = Kindle Mağazası’nı durdur
 advanced-developer = Geliştirici
@@ -721,7 +713,6 @@ dark-refresh-never = Hiçbir zaman
 dark-chapter-flash-search = Karanlık modda bölüm başlarında parla
 dark-pictures = Resimler ve kapaklar
 dark-pictures-no-flash = Parlama yok
-dark-pictures-full = Tam parlama
 dark-pictures-search = Karanlık modda resimler ve kapaklar
 dark-kw-use = gece
 dark-kw-refresh = hayalet görüntü, parlama, karanlık modda tam yenileme
@@ -731,8 +722,6 @@ display-orientation = Yön
 display-auto-rotate-note = Dikey ve Yatay bu biçimi korur ve yalnızca baş aşağı döner.
 display-refresh-every-page = Her sayfa
 display-page-animation = Sayfa çevirme animasyonu
-display-hinting = Yazı tipinin kendi ipuçları
-display-hinting-note = Harfleri, yazı tipi tasarımcısının eklediği ipuçlarıyla çizer.
 display-kw-hinting = keskin, net, piksel, ızgara, glif
 display-kw-orientation = döndür, yatay, dikey
 display-kw-auto-rotate = sensör, yön, dikey, yatay, kilitle
@@ -777,7 +766,6 @@ catalog-count =
        *[other] { $count } katalog
     }
 catalog-add = Katalog ekle
-catalog-empty-note = Bu cihazda, Wi-Fi üzerinden kitap indirmek için bir katalog ekleyin.
 catalog-save-to = Kitapları şuraya kaydet
 catalog-folder-default = En çok kitap olan klasör
 catalog-folder-default-row = En çok kitabı olan klasör
@@ -857,16 +845,6 @@ progress-kw-style = okuma, yüzde, noktalar, stil
 progress-kw-length = boyut, sayfalar, uzunluğa göre
 folders-add = Klasör ekle
 lookup-get-dictionaries = Sözlük indir
-lookup-get-dictionaries-sub = İndirilebilir ücretsiz sözlükler
-text-files-any-size = Her boyut
-text-files-over-kb = { $kb } KB üzeri
-text-files-min-heading = En küçük boyut (KB)
-text-files-range-error = 0 ile 100.000 arasında bir değer girin
-text-files-show = Metin dosyalarını göster
-text-files-kb = { $kb } KB
-text-files-min-size = En küçük boyut
-text-files-kw-show = txt, düz metin
-text-files-kw-min = txt, kb, küçük, readme
 
 ## Settings: Reading, Page Layout, Text, Tap Zones, Highlights
 
@@ -875,7 +853,6 @@ page-layout-top = Üst çubuk
 page-layout-bottom = Alt çubuk
 page-layout-progress-only = Yalnızca ilerleme çizgisi
 page-layout-none = Çubuk yok
-zones-label = Dokunma alanları
 zones-kw-label = dokunma, sayfa çevirme, solak
 zones-kw-corner = yer imini kaldır
 zones-kw-rtl = rtl, arapça, ibranice, sağdan sola, yön, sağdan sola kitaplarda sayfa çevirmeyi ters çevir
@@ -884,9 +861,6 @@ tap-zone-menu = Menü
 pages-screen = Ekran sayfaları
 pages-book = Kitap sayfaları
 pages-numbers = Sayfa numaraları
-pages-hide-notes = Notları ilerlemenin dışında bırak
-pages-skip-hidden = Sayfa çevirirken gizli bölümleri atla
-pages-chars = Sayfa başına karakter
 pages-kw-chars = oluşturulan, karakterler, kitap sayfası, kararlı sayfalar
 pages-kw-hide-notes = dipnotlar, sonnotlar, gizli, doğrusal olmayan, yüzde
 pages-kw-skip-hidden = dipnotlar, sonnotlar, notlar, doğrusal olmayan, sayfa çevirme
@@ -1060,9 +1034,7 @@ sync-opt-kw-check-open = eşitleme, denetle, aç, kitap
 sync-opt-kw-check-wake = eşitleme, denetle, uyandır, uyku
 sync-opt-kw-send-every = eşitleme, gönder, aralık, okuma, dakika
 sync-opt-kw-wifi = eşitleme, kablosuz, pil
-sync-opt-match = Kitapları şuna göre eşleştir
 sync-opt-match-note = Diğer cihazlarınızdakiyle aynı seçeneği kullanın.
-sync-opt-kw-match = eşitleme, eşleştir, belge, ikili, dosya adı, calibre
 
 ## Dictionaries & Lookup (#19)
 
@@ -1101,7 +1073,6 @@ dicts-new-set = Yeni küme
 dicts-not-installed = Kurulu değil
 dicts-note-checking = Sözlükler denetleniyor…
 dicts-note-empty-set = Sözlük bulunamadı. Bir klasör ekleyin ya da StarDict dosyalarını Verso’nun sözlükler klasörüne kopyalayın.
-dicts-note-wordforms = Bir sözlükte kelimenin girdisi yoksa temel biçimlerini bulmak için kullanılır. Ayrıntılar için bir satıra dokunun.
 dicts-problems-title = Sözlük sorunları
 dicts-retry-reading = Okumayı yeniden dene
 dicts-save-prefs-error = Sözlük tercihleri kaydedilemedi: { $error }

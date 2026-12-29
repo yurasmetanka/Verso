@@ -70,7 +70,7 @@ TILES = ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer',
 TWELVE = ['wifi', 'bluetooth', 'dark_mode', 'orientation', 'refresh', 'transfer', 'calibre', 'report', 'tap_turns', 'sleep',
           'exit', 'settings']
 SETTINGS = ['reading', 'library', 'screen', 'sync', 'general', 'by-tap', 'page-numbers', 'highlights', 'covers', 'home',
-            'text-files', 'dark-mode', 'clear-the-page', 'rotation', 'hand', 'wifi', 'language', 'keyboard-languages',
+            'dark-mode', 'clear-the-page', 'rotation', 'hand', 'wifi', 'language', 'keyboard-languages',
             'interface-font', 'advanced', 'text-shaping', 'top-drawer', 'server-settings', 'sync-server', 'sync-when',
             'sync-send', 'sync-match', 'updates', 'help', 'gestures', 'about', 'dictionaries', 'library-folders', 'dictionary-sets',
             'dictionary-folders', 'word-forms', 'translate', 'prepare-books', 'text', 'page-layout', 'sleep-show',

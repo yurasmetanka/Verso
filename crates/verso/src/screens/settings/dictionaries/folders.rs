@@ -260,10 +260,8 @@ impl Places {
     pub(super) fn details(&self, key: &str, l10n: L10n) -> Vec<Section> {
         let shelf = self.shelf.borrow();
         let mut rows = Vec::new();
-        match key {
-            VERSO => rows.push(Row::text("own", l10n.t("dict-folders-verso-detail"))),
-            DOWNLOADS => rows.push(Row::text("get_more", l10n.t("dict-folders-get-more-detail"))),
-            _ => {}
+        if key == VERSO {
+            rows.push(Row::text("own", l10n.t("dict-folders-verso-detail")));
         }
         let mut unread = false;
         match self.source(&shelf, key).map(|(_, s)| &s.status) {

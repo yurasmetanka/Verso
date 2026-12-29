@@ -768,9 +768,7 @@ fn a_real_download_cancelled_while_queued_never_steals_a_retry() {
     let status = b.downloads.status();
     assert_eq!(
         status.failed.iter().find(|(f, _)| f == &key).map(|(_, e)| e.clone()),
-        Some(DownloadError::HiddenText(
-            "Text files under 50 KB are hidden. Change this in Settings → Library → Text files.".into()
-        )),
+        Some(DownloadError::HiddenText("Text files under 50 KB are always hidden.".into())),
         "the retry ran as the txt job, not the cancelled epub"
     );
     assert!(!b.book_path("Same Entry - Author.epub").exists(), "the cancelled epub never ran");

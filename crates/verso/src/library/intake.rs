@@ -645,13 +645,12 @@ pub fn is_zipped_fb2(name: &str) -> bool {
 /// `Err` when the library would hide a text file named `name` of `size`
 /// bytes, with why; `Ok` when it would list it.
 pub fn text_shown(rule: &TextFiles, name: &str, size: u64) -> Result<(), String> {
-    const CHANGE: &str = "Change this in Settings → Library → Text files.";
     if !rule.show {
-        Err(format!("Text files are hidden. {CHANGE}"))
+        Err("Text files are hidden. Change this in Settings → Library → Text files.".into())
     } else if !rule.names(name) {
         Err("Text files named README, LICENSE and similar are always hidden.".into())
     } else if !rule.size(size) {
-        Err(format!("Text files under {} KB are hidden. {CHANGE}", rule.min_kb))
+        Err(format!("Text files under {} KB are always hidden.", rule.min_kb))
     } else {
         Ok(())
     }

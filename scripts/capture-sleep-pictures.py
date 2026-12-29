@@ -34,7 +34,7 @@ JOBS = 4
 DEVICE = 'pw5'
 # The rows above Show on Settings → Screen: dark mode, clearing the page,
 # deeper blacks, rotation, and the heading.
-ABOVE_SHOW = (*('row',) * 4, 'heading')
+ABOVE_SHOW = ('row', 'row', 'note', 'row', 'heading')
 # The Pictures panel's wide tile, for the right hand.
 ALWAYS_ONE = (960, 949)
 

@@ -163,7 +163,7 @@ fn fb2_mobi_kfx_and_text_uploads_check_their_content_and_the_text_files_rule() {
 
     // TXT: shown only as the Text files rule says, checked before the body.
     let prose = fixture_bytes("prose.txt");
-    let under = "Text files under 50 KB are hidden. Change this in Settings → Library → Text files.";
+    let under = "Text files under 50 KB are always hidden.";
     refused("Prose.txt", &prose, under);
     let check =
         format!("/api/books/check?folder={}&name=Prose.txt&size=1000", encode(env.library_dir.to_str().unwrap()));

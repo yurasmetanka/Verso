@@ -4,8 +4,8 @@
 //! bar has Back, the parts have the row to themselves.
 //!
 //! The numbers, the paragraph choices and the fonts listed are those of
-//! Settings (`screens/text_choices`). "Ignore the book's" is worded the other
-//! way round from what is saved: a black Margins means `book_margins` is off.
+//! Settings (`screens/text_choices`). Under "Keep from the book" a black tile
+//! is what is saved: a black Margins means `book_margins` is on.
 
 use super::{CHOICE_MM, Controls, PageTouch, PanelEvent, WIDE_MM, two_and_one};
 use crate::document::{Alignment, FontFace, PUBLISHER_FONT, Typography};
@@ -91,9 +91,9 @@ pub(in crate::screens) enum Control {
     Paragraphs(usize),
     Alignment(Alignment),
     Hyphens,
-    IgnoreMargins,
-    IgnoreSpacing,
-    IgnoreStyles,
+    KeepMargins,
+    KeepSpacing,
+    KeepStyles,
 }
 
 /// What stands above and below the panel.
@@ -336,13 +336,13 @@ impl TextPanel {
         self.number(Setting::WORD_SPACING, spacing, words);
         self.controls.row(hyphens, gap, [choice(Control::Hyphens, "text-panel-hyphens")]);
 
-        self.controls.caption(rows[6], l10n.t("text-panel-ignore"), t);
-        let ignore = [
-            choice(Control::IgnoreMargins, "text-panel-ignore-margins"),
-            choice(Control::IgnoreSpacing, "text-panel-ignore-spacing"),
-            choice(Control::IgnoreStyles, "text-panel-ignore-styles"),
+        self.controls.caption(rows[6], l10n.t("text-panel-keep"), t);
+        let keep = [
+            choice(Control::KeepMargins, "text-panel-keep-margins"),
+            choice(Control::KeepSpacing, "text-panel-keep-spacing"),
+            choice(Control::KeepStyles, "text-panel-keep-styles"),
         ];
-        self.controls.row(rows[7], gap, ignore);
+        self.controls.row(rows[7], gap, keep);
     }
 
     /// Brings the controls in line with `typography`.
@@ -360,9 +360,9 @@ impl TextPanel {
                 Control::Paragraphs(i) => i == paragraph_choice(typography),
                 Control::Alignment(alignment) => alignment == typography.alignment,
                 Control::Hyphens => typography.hyphenate,
-                Control::IgnoreMargins => !typography.book_margins,
-                Control::IgnoreSpacing => !typography.book_line_spacing,
-                Control::IgnoreStyles => !typography.book_styles,
+                Control::KeepMargins => typography.book_margins,
+                Control::KeepSpacing => typography.book_line_spacing,
+                Control::KeepStyles => typography.book_styles,
             };
         }
     }
@@ -448,9 +448,9 @@ impl TextPanel {
             Some(Control::Paragraphs(i)) => choose_paragraphs(typography, i),
             Some(Control::Alignment(alignment)) => typography.alignment = alignment,
             Some(Control::Hyphens) => typography.hyphenate = !typography.hyphenate,
-            Some(Control::IgnoreMargins) => typography.book_margins = !typography.book_margins,
-            Some(Control::IgnoreSpacing) => typography.book_line_spacing = !typography.book_line_spacing,
-            Some(Control::IgnoreStyles) => typography.book_styles = !typography.book_styles,
+            Some(Control::KeepMargins) => typography.book_margins = !typography.book_margins,
+            Some(Control::KeepSpacing) => typography.book_line_spacing = !typography.book_line_spacing,
+            Some(Control::KeepStyles) => typography.book_styles = !typography.book_styles,
             None => {}
         }
         if *typography == before {
@@ -666,15 +666,13 @@ mod tests {
         }
     }
 
-    /// "Ignore the book's Margins" is the saved `book_margins` turned around:
-    /// what is saved keeps its meaning.
     #[test]
-    fn ignoring_the_books_own_is_the_saved_switch_turned_around() {
+    fn a_black_tile_keeps_the_books_own() {
         type Saved = fn(&Typography) -> bool;
         let cases: [(Control, Saved); 3] = [
-            (Control::IgnoreMargins, |t| t.book_margins),
-            (Control::IgnoreSpacing, |t| t.book_line_spacing),
-            (Control::IgnoreStyles, |t| t.book_styles),
+            (Control::KeepMargins, |t| t.book_margins),
+            (Control::KeepSpacing, |t| t.book_line_spacing),
+            (Control::KeepStyles, |t| t.book_styles),
         ];
         for (control, saved) in cases {
             for on in [true, false] {
@@ -682,10 +680,10 @@ mod tests {
                     Typography { book_margins: on, book_line_spacing: on, book_styles: on, ..Typography::default() };
                 let (t, mut p) = panel(PW5, Side::Right, 0, &typography);
                 p.show(Part::Lines, &t, &typography);
-                assert_eq!(p.tile(control).on, !on, "{control:?}");
+                assert_eq!(p.tile(control).on, on, "{control:?}");
                 let at = p.tile(control).rect().center();
                 assert!(matches!(tap(&mut p, &t, &mut typography, at), Some(PanelEvent::Changed)));
-                assert_eq!((saved(&typography), p.tile(control).on), (!on, on), "{control:?}");
+                assert_eq!((saved(&typography), p.tile(control).on), (!on, !on), "{control:?}");
                 let changed = cases.iter().filter(|(_, saved)| saved(&typography) != on).count();
                 assert_eq!(changed, 1, "{control:?} alone");
             }

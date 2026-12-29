@@ -399,7 +399,7 @@ fn found_text(origin: Origin, p: &Preview, l10n: L10n) -> (String, Cow<'static, 
     if !p.importable() && p.found() + p.open_skipped + p.unreadable == 0 {
         return match origin {
             Origin::Amazon => (l10n.t("am-import-empty").into_owned(), l10n.t("am-import-empty-note")),
-            Origin::Koreader => (l10n.t("ko-import-empty").into_owned(), l10n.t("ko-import-empty-note")),
+            Origin::Koreader => (l10n.t("ko-import-empty").into_owned(), l10n.t("ko-import-empty-copy")),
         };
     }
     let counts = [

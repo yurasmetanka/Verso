@@ -107,7 +107,7 @@ impl Page for FormsPage {
                 WordFormsSource::Error(_) => l10n.t("dicts-unreadable-tap").into_owned(),
             })
         }));
-        let note = if shelf.loaded { "dicts-note-wordforms" } else { "dicts-note-checking" };
+        let note = if shelf.loaded { "dicts-wordforms-note" } else { "dicts-note-checking" };
         rows.push(Row::text("note", l10n.t(note)));
         vec![Section::new(rows)]
     }

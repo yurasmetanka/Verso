@@ -105,7 +105,7 @@ impl Page for CatalogsPage {
                 .keywords(l10n.keywords("catalog-kw-add")),
         ];
         if catalogs.is_empty() {
-            rows.push(Row::text("empty", l10n.t("catalog-empty-note")));
+            rows.push(Row::text("empty", l10n.t("catalog-none-note")));
         }
         rows.extend(catalogs.iter().map(|catalog| {
             let host = host(&catalog.url).map_or_else(|| l10n.t("catalog-no-address"), Into::into);

@@ -47,7 +47,7 @@ fn every_page_and_row_is_found_by_its_name() {
     let rows = [
         Kind::Choice { options: vec![], selected: None },
         Kind::Switch { on: false },
-        Kind::Stepper { value: String::new(), less: false, more: false, types: false },
+        Kind::Stepper { value: String::new(), less: false, more: false },
         Kind::Button,
         Kind::Link { value: None, sub: None },
         Kind::Custom,
@@ -97,7 +97,7 @@ fn old_names_and_other_words_find_the_new_places() {
         ("minutes", SleepLine),
         ("percent", SleepLine),
         ("pages", SleepLine),
-        ("txt", TextFiles),
+        ("txt", Library),
         ("sync options", SyncWhen),
         ("server settings", ServerSettings),
         ("updates & downloads", Updates),
@@ -252,7 +252,7 @@ fn names_come_before_other_words() {
         [
             "Flashes in dark mode",
             "Flash at the start of a chapter",
-            "Swipe instead of flash (experiment)",
+            "Slide instead of flash (experiment)",
             "Fast page turns",
             "Clear the page"
         ]

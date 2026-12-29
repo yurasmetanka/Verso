@@ -1,5 +1,5 @@
 //! Reading-position sync with a server, opt in (Settings → Sync →
-//! *A server*). The core is protocol-free: a [`Server`] names books
+//! *Phone and other e-readers*). The core is protocol-free: a [`Server`] names books
 //! and moves positions, and the pure rules here decide when a remote
 //! position is offered ([`offer`]) and when ours may overwrite it
 //! ([`may_push`]). Both compare only server timestamps, so the Kindle's

@@ -27,17 +27,17 @@ impl Page for GeneralPage {
         let store = &self.store;
         let s = store.settings();
         let l10n = store.l10n();
-        let mut font = PageId::InterfaceFont.link("ui_font", store);
-        if let Some(missing) = s.ui_font.as_ref().filter(|_| store.ui_font_failed()) {
-            font = font.sub(l10n.fmt("interface-font-not-found", &[("font", missing.name.as_str().into())]));
-        }
+        let font_line = match s.ui_font.as_ref().filter(|_| store.ui_font_failed()) {
+            Some(missing) => l10n.fmt("interface-font-not-found", &[("font", missing.name.as_str().into())]),
+            None => l10n.t("interface-font-note").into_owned(),
+        };
         vec![Section::new(vec![
             PageId::Hand.link("hand", store),
             PageId::TopDrawer.link("top_drawer", store),
             PageId::Wifi.link("wifi", store),
             PageId::Language.link("language", store),
             PageId::KeyboardLayouts.link("keyboard", store),
-            font,
+            PageId::InterfaceFont.link("ui_font", store).sub(font_line),
             Row::switch("confirm_exit", l10n.t("general-ask-exit"), s.confirm_exit)
                 .keywords(l10n.keywords("advanced-kw-confirm-exit")),
             PageId::Advanced.link("advanced", store),
