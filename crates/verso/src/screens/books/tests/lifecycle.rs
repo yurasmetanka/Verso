@@ -940,6 +940,7 @@ fn back_from_the_koreader_import_every_state_and_home_are_reloaded() -> anyhow::
 fn a_check_finishing_waits_for_the_finger_and_moves_nothing() -> anyhow::Result<()> {
     let root = temp_root("update-notice");
     let state = verso_update::check::State {
+        releases_of: Some(crate::update::RELEASES_OF.into()),
         available: Some(verso_update::check::Offer {
             version: "99.0.0".parse()?,
             released: "2026-12-01".into(),

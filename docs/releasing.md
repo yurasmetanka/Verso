@@ -40,6 +40,24 @@ packaging without publishing, run `scripts/package.sh --allow-dirty` on a
 computer that can build Verso for the Kindle ([CONTRIBUTING.md](../CONTRIBUTING.md)),
 then `scripts/sign-release.sh`.
 
+## Trying an update on the Kindle
+
+This needs two releases, for example 0.7.0 and then 0.7.1.
+
+1. Publish the first one. On the Kindle, open **Settings → General → Updates**
+   and tap **Check now**. Before the first release it said *Up to date*; now it
+   says *Verso 0.7.0 is ready*, also over a development build of 0.7.0.
+2. Tap **Update**, and **Update** in the question. Verso downloads it, restarts
+   and shows 0.7.0 as its version. There is no **Go back** yet, because the
+   development build had the same number.
+3. Publish the second one and update to it the same way.
+4. Tap **Go back to 0.7.0** on the same page. Verso restarts as 0.7.0, with your
+   books and settings as they were. Home says that it went back, and 0.7.1 is
+   marked as skipped. **Update** on the Updates page still installs it.
+
+To see a stopped download go on, tap **Stop** while it downloads, then update
+again: the panel starts at the part that had arrived.
+
 ## Merging the original project
 
 - **Version:** `Cargo.toml` conflicts. Keep the fork's version, raised above

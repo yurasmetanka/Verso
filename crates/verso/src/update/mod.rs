@@ -53,6 +53,9 @@ use status::offered;
 /// `VERSO_UPDATE_URL` replaces it.
 pub const RELEASES_URL: &str = "https://github.com/yurasmetanka/Verso/releases/latest/download/";
 
+/// Whose releases [`RELEASES_URL`] has, for `State::releases_of`.
+pub const RELEASES_OF: &str = "yurasmetanka/Verso";
+
 /// The original project's release this code last merged. Never shown: Verso has
 /// one version ([`app_version`]). Only the original's dictionary catalog is
 /// compared with it, because a pack's `min_app` counts the original's releases.
@@ -239,6 +242,8 @@ pub enum CheckError {
     /// Automatic Wi-Fi didn't join a network in time.
     NoConnection,
     Fetch(FetchError),
+    /// The server has no manifest: nothing is released yet, or it's gone.
+    NoRelease,
     /// The manifest or its signature was refused.
     Release(verso_update::Error),
     Refused(Refusal),
@@ -257,7 +262,7 @@ impl CheckError {
             CheckError::Fetch(FetchError::Timeout) => CheckFailure::Timeout,
             CheckError::Fetch(FetchError::Unreachable(_)) => CheckFailure::Unreachable,
             CheckError::Fetch(FetchError::Tls(_)) => CheckFailure::Tls,
-            CheckError::Fetch(FetchError::Status(404)) => CheckFailure::NotFound,
+            CheckError::NoRelease | CheckError::Fetch(FetchError::Status(404)) => CheckFailure::NotFound,
             CheckError::Fetch(FetchError::Status(code)) => CheckFailure::Status(*code),
             CheckError::Fetch(FetchError::TooLarge(_)) => CheckFailure::TooLarge,
             CheckError::Fetch(FetchError::Insecure(_)) => CheckFailure::Insecure,
@@ -366,6 +371,9 @@ pub struct Status {
     pub current: Version,
     /// A development install (or none recorded): no automatic checks.
     pub dev: bool,
+    /// A development build is installed: a release with its number replaces
+    /// it (`check::replaces`).
+    pub dev_build: bool,
     /// The last check asked for in Settings couldn't start (Wi-Fi). Not
     /// saved: it's about this moment.
     pub problem: Option<CheckError>,

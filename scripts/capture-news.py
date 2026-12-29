@@ -76,7 +76,7 @@ def updated(device):
 
 
 def ready(device):
-    sim.write_json(device / 'verso/update/state.json', {'available': {
+    sim.write_json(device / 'verso/update/state.json', {'releases_of': 'yurasmetanka/Verso', 'available': {
         'version': NEW, 'released': '2026-12-20', 'notes': NOTES, 'components': ['app'], 'download': 8_400_000,
         'unpacked': 12_000_000}})
 

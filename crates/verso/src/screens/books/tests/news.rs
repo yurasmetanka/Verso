@@ -33,7 +33,11 @@ fn everything(root: &std::path::Path) {
         download: 6_100_000,
         unpacked: 7_000_000,
     };
-    let state = verso_update::check::State { available: Some(offer), ..Default::default() };
+    let state = verso_update::check::State {
+        releases_of: Some(crate::update::RELEASES_OF.into()),
+        available: Some(offer),
+        ..Default::default()
+    };
     write(device.join(verso_update::check::STATE_PATH), &serde_json::to_string(&state).unwrap());
 }
 

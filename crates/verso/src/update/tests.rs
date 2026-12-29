@@ -19,11 +19,21 @@ const TEST_KEY: &str = include_str!("../../../verso-update/testdata/test.pub");
 const APP_ARCHIVE: &[u8] = include_bytes!("../../../verso-update/testdata/app-0.3.0.tar.gz");
 const FONTS_ARCHIVE: &[u8] = include_bytes!("../../../verso-update/testdata/fonts-0.3.0.tar.gz");
 
+/// The original project's 0.6.8 as it published it, and the key it is signed with.
+const ORIGINAL: &[u8] = include_bytes!("../../../verso-update/testdata/original-0.6.8.json");
+const ORIGINAL_SIG: &str = include_str!("../../../verso-update/testdata/original-0.6.8.json.minisig");
+const ORIGINAL_KEY: &str = "RWSVeygH4nx2AkYKebB5/Cy+c2lA6+urmaWdGWys5bONXTTg7GIzf72m";
+
 const START: u64 = 1_800_000_000;
 const HOUR: u64 = 3600;
 
 fn v(s: &str) -> Version {
     s.parse().unwrap()
+}
+
+/// A `state.json` with `fields`, written by a build that takes this fork's releases.
+fn ours(fields: &str) -> String {
+    format!(r#"{{"releases_of":"{RELEASES_OF}",{fields}}}"#)
 }
 
 /// A test bench: a temporary storage root, a server, a settable clock and
@@ -159,6 +169,12 @@ impl Bench {
     }
 }
 
+fn write_state(b: &Bench, json: &str) {
+    let path = b.root.path().join(check::STATE_PATH);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, json).unwrap();
+}
+
 impl Updates {
     /// Reads the files again on next use.
     fn forget(&self) {
@@ -241,7 +257,7 @@ fn a_wake_waits_for_wifi_to_reconnect() {
         b.wake();
         assert_eq!(started.elapsed() < b.updates.timeouts.wake_window, link == 0);
         assert!(b.server.paths().is_empty());
-        assert_eq!(b.updates.status().state, State::default());
+        assert_eq!(b.updates.status().state, state::no_state());
         assert!(b.updates.begin_wake(), "the next wake waits again");
     }
 
@@ -265,7 +281,7 @@ fn wifi_off_is_quiet_unless_asked() {
         b.link.store(link, Ordering::Relaxed);
         b.check(false);
         assert_eq!(b.updates.status().problem, None);
-        assert_eq!(b.updates.status().state, State::default(), "an automatic check without Wi-Fi isn't an attempt");
+        assert_eq!(b.updates.status().state, state::no_state(), "an automatic check without Wi-Fi isn't an attempt");
         b.check(true);
         assert_eq!(b.updates.status().problem, Some(problem.clone()));
         assert_eq!(b.note(), note);
@@ -284,7 +300,7 @@ fn wifi_off_is_quiet_unless_asked() {
 #[test]
 fn automatic_wifi_turns_on_for_the_daily_check_only_when_due_with_enough_battery() {
     let low = Some(Battery { percent: download::MIN_BATTERY - 1, charging: false });
-    let state = |checked: u64| format!(r#"{{"checked":{checked}}}"#);
+    let state = |checked: u64| format!(r#"{{"releases_of":"{RELEASES_OF}","checked":{checked}}}"#);
     let setup = |checked: Option<u64>| {
         let (radio, keeper) = FakeRadio::auto_keeper();
         let b = bench_auto(serve(MANIFEST, SIG), &radio, &keeper);
@@ -300,7 +316,7 @@ fn automatic_wifi_turns_on_for_the_daily_check_only_when_due_with_enough_battery
     let (radio, keeper, b) = setup(None);
     assert!(b.check_daily(low));
     assert!(radio.calls().is_empty() && b.server.paths().is_empty());
-    assert_eq!(b.updates.status().state, State::default());
+    assert_eq!(b.updates.status().state, state::no_state());
     // Charging, or unknown: on, checked, and let go.
     for battery in [Some(Battery { percent: 5, charging: true }), None] {
         let (radio, keeper, b) = setup(None);
@@ -329,7 +345,7 @@ fn automatic_wifi_turns_on_for_the_daily_check_only_when_due_with_enough_battery
     b.install("0.1.0", false, &[]);
     b.check_daily(None);
     assert_eq!((radio.calls(), b.updates.status().problem), (vec!["wifi true".to_owned()], None));
-    let tried = State { woke_wifi: Some(START), ..State::default() };
+    let tried = State { woke_wifi: Some(START), ..state::no_state() };
     assert_eq!(b.saved(), tried);
     assert!(!b.updates.lock().daily_due(START + DAILY_CHECK - 1));
     assert!(b.updates.lock().daily_due(START + DAILY_CHECK));
@@ -418,7 +434,7 @@ fn downgrades_and_replays_are_not_offered() {
     let b = bench(serve(MANIFEST, SIG));
     let path = b.root.path().join(check::STATE_PATH);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(&path, br#"{"newest_seen":"0.4.0"}"#).unwrap();
+    std::fs::write(&path, ours(r#""newest_seen":"0.4.0""#)).unwrap();
     b.check(true);
     assert_eq!(b.saved().error.as_deref(), Some("stale"));
     assert_eq!(b.saved().available, None);
@@ -437,12 +453,85 @@ fn minimum_app_version_and_skipped_versions() {
     b.install("0.2.0", false, &[("app", "old"), ("fonts", "old")]);
     let path = b.root.path().join(check::STATE_PATH);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(&path, br#"{"skipped":["0.3.0","0.1.0"]}"#).unwrap();
+    std::fs::write(&path, ours(r#""skipped":["0.3.0","0.1.0"]"#)).unwrap();
     b.check(true);
     let state = b.saved();
     assert_eq!(state.available.unwrap().components, ["app", "fonts"]);
     assert_eq!(state.skipped, [v("0.3.0")], "skips at or below the installed release are dropped");
     assert_eq!(b.note(), "Verso 0.3.0 is available, a 0.1 MB download. You skipped it. Checked at 0.");
+}
+
+/// GitHub answers 404 until the fork's first release.
+#[test]
+fn before_the_first_release_verso_is_up_to_date() {
+    let b = bench(Server::start(vec![]));
+    b.check(true);
+    let state = b.saved();
+    assert_eq!((state.error, state.checked, state.available), (None, Some(START), None));
+    assert_eq!(b.note(), "Up to date. Checked at 0.");
+    // Once a release was seen, its manifest can't just be gone.
+    let b = bench(Server::start(vec![]));
+    write_state(&b, &ours(r#""newest_seen":"0.3.0""#));
+    b.check(true);
+    assert_eq!(b.saved().error.as_deref(), Some("not-found"));
+}
+
+/// The original project's key signs none of our releases, from the network or
+/// from a file, and what its build left in `state.json` isn't offered.
+#[test]
+fn the_original_projects_releases_are_refused_and_forgotten() {
+    let kindle = verso_update::Platform::Kindle;
+    let release = verso_update::verify_manifest(ORIGINAL, ORIGINAL_SIG, &[ORIGINAL_KEY], kindle).unwrap();
+    assert_eq!(release.version, v("0.6.8"), "a real release of theirs");
+
+    let mut b = bench(serve(ORIGINAL, ORIGINAL_SIG));
+    let built_in = verso_update::release_keys().into_iter().map(str::to_owned).collect();
+    Arc::get_mut(&mut b.updates).unwrap().source.keys = built_in;
+    b.install("0.6.7", false, &[]);
+    let offer = r#"{"version":"0.6.8","released":"","notes":"","components":["app"],"download":1,"unpacked":1}"#;
+    write_state(&b, &format!(r#"{{"checked":{START},"newest_seen":"0.6.8","available":{offer}}}"#));
+    let status = b.updates.status();
+    assert!(status.update().is_none() && status.state.newest_seen.is_none(), "{:?}", status.state);
+    b.check(true);
+    assert_eq!((b.saved().error.as_deref(), b.saved().available), (Some("unsigned"), None));
+
+    let path = b.root.path().join("verso-0.6.8.zip");
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    for (name, bytes) in [("latest.json", ORIGINAL), ("latest.json.minisig", ORIGINAL_SIG.as_bytes())] {
+        zip.start_file(format!("verso/update/release/0.6.8/{name}"), zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut zip, bytes).unwrap();
+    }
+    zip.finish().unwrap();
+    assert!(b.updates.scan_once());
+    let file = b.updates.status().file.unwrap();
+    assert!(file.offer().is_none());
+    assert_eq!(
+        file.found.refused.iter().map(|r| r.reason).collect::<Vec<_>>(),
+        [verso_update::files::Reason::NotSigned]
+    );
+}
+
+/// What `scripts/deploy.sh` installs has the number of the release it was
+/// built towards, so that release replaces it; nothing older does.
+#[test]
+fn a_development_install_moves_to_the_release_of_its_version() {
+    let b = bench(serve_release());
+    b.install("0.3.0", true, &[("app", "a development build")]);
+    b.check(true);
+    assert_eq!(b.updates.status().update().map(|(o, _)| o.version.clone()), Some(v("0.3.0")));
+    assert_eq!(b.download("0.3.0", CHARGED), DownloadState::Ready(v("0.3.0")));
+    let staged = b.staged().unwrap();
+    assert!(!staged.installed.dev, "automatic checks from here on");
+    assert_eq!(staged.from, None, "not taken for a module change");
+    // Installed: the offer that is still saved is over.
+    b.install("0.3.0", false, &[("app", &component_hash("app"))]);
+    b.updates.forget();
+    assert!(b.updates.status().state.available.is_some() && b.updates.status().update().is_none());
+
+    let b = bench(serve(MANIFEST, SIG));
+    b.install("0.3.1", true, &[("app", "a development build")]);
+    b.check(true);
+    assert!(b.updates.status().update().is_none());
 }
 
 #[test]
@@ -456,7 +545,8 @@ fn network_failures_are_saved_as_codes() {
     assert_eq!(b.saved().checked, None);
     assert_eq!(b.note(), "Tried at 0: The update server took too long to answer.");
 
-    let b = bench(Server::start(vec![]));
+    // The manifest is there, its signature isn't.
+    let b = bench(Server::start(vec![("/latest.json", Reply::Ok(MANIFEST.to_vec()))]));
     b.check(true);
     assert_eq!(b.saved().error.as_deref(), Some("not-found"));
 
@@ -534,6 +624,7 @@ fn sources_and_sizes() {
     assert!(!s.https_only());
     assert_eq!(s.signature_url(), "http://localhost:8000/latest.json.minisig");
     assert!(Source { url: RELEASES_URL.into(), keys: vec![] }.https_only());
+    assert!(RELEASES_URL.starts_with(&format!("https://github.com/{RELEASES_OF}/")));
     assert_eq!(app_version().to_string(), env!("CARGO_PKG_VERSION"));
 }
 
@@ -913,7 +1004,8 @@ fn unreadable_update_files_are_read_again_and_never_saved_over() {
     let root = b.root.path();
     let (installed, state) = (root.join(INSTALLED_PATH), root.join(check::STATE_PATH));
     std::fs::create_dir_all(state.parent().unwrap()).unwrap();
-    std::fs::write(&state, br#"{"skipped":["0.3.0"]}"#).unwrap();
+    let skipped = ours(r#""skipped":["0.3.0"]"#);
+    std::fs::write(&state, &skipped).unwrap();
     std::fs::rename(&installed, root.join("installed")).unwrap();
     std::fs::create_dir(&installed).unwrap();
     assert!(!b.check(true));
@@ -921,7 +1013,7 @@ fn unreadable_update_files_are_read_again_and_never_saved_over() {
     assert_eq!(b.download("0.3.0", CHARGED), DownloadState::Failed(DownloadError::Check(CheckError::Unread)));
     assert!(b.updates.whats_new().is_none());
     assert!(!root.join(whats_new::SEEN_PATH).exists(), "this version isn't remembered");
-    assert_eq!(std::fs::read(&state).unwrap(), br#"{"skipped":["0.3.0"]}"#);
+    assert_eq!(std::fs::read_to_string(&state).unwrap(), skipped);
     std::fs::remove_dir(&installed).unwrap();
     std::fs::rename(root.join("installed"), &installed).unwrap();
     assert!(b.check(true));
@@ -1239,7 +1331,7 @@ fn a_file_update_needs_no_wifi_and_never_goes_online() {
     let zip = z.zip("0.4.0");
     let path = z.b.root.path().join(check::STATE_PATH);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, format!(r#"{{"checked":{START}}}"#)).unwrap();
+    std::fs::write(path, ours(&format!(r#""checked":{START}"#))).unwrap();
     let job = z.files_job();
     let (before, state) = (z.b.server.paths().len(), std::fs::read(z.b.root.path().join(check::STATE_PATH)).ok());
     // The battery rule still holds.
@@ -1723,7 +1815,7 @@ fn a_settle_leaves_state_json_alone_and_hints_gain_nothing_from_the_file() {
     z.b.install("0.1.0", false, &[]);
     let path = z.path(check::STATE_PATH);
     mkdir(path.parent().unwrap());
-    write(&path, &format!(r#"{{"checked":{START},"newest_seen":"0.5.0","skipped":["0.2.0"]}}"#));
+    write(&path, &ours(&format!(r#""checked":{START},"newest_seen":"0.5.0","skipped":["0.2.0"]"#)));
     let staged = z.stage_files(true);
     z.install(&staged);
     let before = std::fs::read(&path).unwrap();
@@ -1792,7 +1884,7 @@ fn downloads_rows_come_from_the_kept_manifest_unless_a_newer_offer_is_known() {
     assert_eq!(rows(&z.b.updates), fonts(ModuleState::Available), "the kept manifest wins");
     // An online offer newer than the install: state.modules, "Update Verso first".
     assert!(z.b.check(true));
-    assert!(z.b.updates.status().state.update(&v("0.1.0")).is_some());
+    assert!(z.b.updates.status().state.update(&v("0.1.0"), false).is_some());
     assert_eq!(rows(&z.b.updates), fonts(ModuleState::UpdateFirst));
     assert!(!z.b.updates.has_kept_rows());
     // A newer release seen online with no offer (it changes only absent parts): still state.modules.

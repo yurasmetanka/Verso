@@ -25,7 +25,13 @@ pub const RETRY_AFTER: u64 = 60 * 60;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
-    /// The last check that reached the server and got a verified answer.
+    /// Whose releases the rest is about, as the app names them. A build that
+    /// takes its releases from somewhere else starts over: what another
+    /// project's build saw or was offered says nothing about its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub releases_of: Option<String>,
+    /// The last check that reached the server and got a verified answer, or
+    /// heard that nothing is released yet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked: Option<u64>,
     /// The last check that tried the network, whether or not it worked.
@@ -180,6 +186,13 @@ pub fn auto_check_due(state: &State, now: u64) -> bool {
     !recent(state.checked, CHECK_EVERY) && !recent(state.attempted, RETRY_AFTER)
 }
 
+/// Whether `release` would replace the installed version `current`: it is
+/// newer, or it is the same version and a development build (`dev`) is
+/// installed, which carries the number of the release it was built towards.
+pub fn replaces(release: &Version, current: &Version, dev: bool) -> bool {
+    release > current || dev && release == current
+}
+
 /// Decides what a verified `manifest` offers. `installed` is the device's
 /// `installed.json` (None when there is none: every required component
 /// counts as changed), `app` the running app's version.
@@ -199,7 +212,7 @@ pub fn evaluate(
     }
     // Never offer the installed release or an older one: going back is only
     // the launcher's local rollback.
-    if manifest.version <= *current {
+    if !replaces(&manifest.version, current, installed.is_some_and(|i| i.dev)) {
         return Ok(Outcome::UpToDate);
     }
     let changed = changed(manifest, installed);
@@ -261,8 +274,8 @@ pub fn installable_module<'a>(
 }
 
 impl State {
-    /// Records a verified manifest's outcome at `now`. Skipped versions at
-    /// or below `current` (the installed release) are forgotten.
+    /// Records a verified manifest's outcome at `now`. Skipped versions
+    /// below `current` (the installed release) are forgotten.
     pub fn record_success(&mut self, manifest: &Manifest, outcome: Outcome, current: &Version, now: u64) {
         self.checked = Some(now);
         self.attempted = Some(now);
@@ -275,13 +288,18 @@ impl State {
             Outcome::UpToDate => None,
             Outcome::Available(offer) => Some(offer),
         };
-        self.skipped.retain(|v| v > current);
+        self.skipped.retain(|v| v >= current);
     }
 
     /// Sets `modules` from a verified manifest, and nothing else: no check
     /// time, no newest release, no offer.
     pub fn set_modules(&mut self, manifest: &Manifest) {
         self.modules = manifest.components.iter().filter(|c| !c.required).map(Module::of).collect();
+    }
+
+    /// Records that nothing is released yet: up to date.
+    pub fn record_no_release(&mut self, now: u64) {
+        (self.checked, self.attempted, self.error) = (Some(now), Some(now), None);
     }
 
     /// Records a check that tried the network and failed. The previous
@@ -312,17 +330,17 @@ impl State {
         self.postponed.is_some_and(|later| self.checked.is_none_or(|checked| checked <= later))
     }
 
-    /// An update newer than `current`, whether or not its notice is hidden
-    /// (Settings shows a dot until it is installed).
-    pub fn update(&self, current: &Version) -> Option<&Offer> {
-        self.available.as_ref().filter(|o| o.version > *current)
+    /// An update that [`replaces`] `current`, whether or not its notice is
+    /// hidden (Settings shows a dot until it is installed).
+    pub fn update(&self, current: &Version, dev: bool) -> Option<&Offer> {
+        self.available.as_ref().filter(|o| replaces(&o.version, current, dev))
     }
 
     /// The update to tell the person about: the offer, unless it was
-    /// skipped, postponed until the next check, or is no longer newer than
+    /// skipped, postponed until the next check, or no longer [`replaces`]
     /// `current` (it was installed since).
-    pub fn notice(&self, current: &Version) -> Option<&Offer> {
-        self.update(current).filter(|o| !self.is_skipped(&o.version) && !self.is_postponed())
+    pub fn notice(&self, current: &Version, dev: bool) -> Option<&Offer> {
+        self.update(current, dev).filter(|o| !self.is_skipped(&o.version) && !self.is_postponed())
     }
 
     /// Each module of the last verified manifest and what can be done with
@@ -332,7 +350,7 @@ impl State {
     /// the listed hash. The download checks again against a fresh manifest.
     pub fn module_states(&self, installed: Option<&Installed>, app: &Version) -> Vec<(&Module, ModuleState)> {
         let had = |m: &Module| installed.and_then(|i| i.component(&m.id));
-        let up_to_date = installed.is_some_and(|i| self.update(&i.version).is_none())
+        let up_to_date = installed.is_some_and(|i| self.update(&i.version, i.dev).is_none())
             && self.modules.iter().all(|m| had(m).is_none_or(|c| c.hash == m.hash));
         self.modules
             .iter()
@@ -565,20 +583,20 @@ mod tests {
             state.record_success(&manifest, outcome, &installed, 1000);
         };
         check(&mut state, "0.3.0");
-        assert_eq!(state.notice(&installed).unwrap().version, v("0.3.0"));
+        assert_eq!(state.notice(&installed, false).unwrap().version, v("0.3.0"));
         state.skip(&v("0.3.0"));
         state.skip(&v("0.3.0"));
         assert_eq!(state.skipped, [v("0.3.0")]);
-        assert!(state.notice(&installed).is_none());
+        assert!(state.notice(&installed, false).is_none());
         check(&mut state, "0.3.0");
-        assert!(state.notice(&installed).is_none(), "still skipped after another check");
+        assert!(state.notice(&installed, false).is_none(), "still skipped after another check");
         check(&mut state, "0.3.1");
-        assert_eq!(state.notice(&installed).unwrap().version, v("0.3.1"));
+        assert_eq!(state.notice(&installed, false).unwrap().version, v("0.3.1"));
         // Once a newer release is installed, old skips are forgotten.
         let manifest = m("0.3.1");
         state.record_success(&manifest, Outcome::UpToDate, &v("0.3.1"), 2000);
         assert!(state.skipped.is_empty());
-        assert!(state.notice(&v("0.3.1")).is_none());
+        assert!(state.notice(&v("0.3.1"), false).is_none());
     }
 
     #[test]
@@ -592,17 +610,17 @@ mod tests {
         };
         check(&mut state, 1000);
         state.postpone(1500);
-        assert!(state.notice(&installed).is_none());
-        assert_eq!(state.update(&installed).unwrap().version, v("0.3.0"), "the Settings dot stays");
+        assert!(state.notice(&installed, false).is_none());
+        assert_eq!(state.update(&installed, false).unwrap().version, v("0.3.0"), "the Settings dot stays");
         // A failed check doesn't bring it back; a successful one does.
         state.record_failure("x".into(), 2000);
-        assert!(state.notice(&installed).is_none());
+        assert!(state.notice(&installed, false).is_none());
         check(&mut state, 3000);
-        assert_eq!(state.notice(&installed).unwrap().version, v("0.3.0"));
+        assert_eq!(state.notice(&installed, false).unwrap().version, v("0.3.0"));
         // Skipped stays hidden, Later or not; installed means no dot.
         state.skip(&v("0.3.0"));
-        assert!(state.notice(&installed).is_none());
-        assert!(state.update(&v("0.3.0")).is_none());
+        assert!(state.notice(&installed, false).is_none());
+        assert!(state.update(&v("0.3.0"), false).is_none());
         let json = serde_json::to_vec(&state).unwrap();
         assert_eq!(State::parse(&json).unwrap(), state);
     }
@@ -617,9 +635,9 @@ mod tests {
         state.record_failure("Couldn't reach the update server.".into(), 5000);
         assert_eq!((state.checked, state.attempted), (Some(1000), Some(5000)));
         assert!(state.error.is_some());
-        assert_eq!(state.notice(&installed).unwrap().version, v("0.3.0"));
+        assert_eq!(state.notice(&installed, false).unwrap().version, v("0.3.0"));
         // Installed since: no notice even before the next check.
-        assert!(state.notice(&v("0.3.0")).is_none());
+        assert!(state.notice(&v("0.3.0"), false).is_none());
         state.record_success(&manifest, Outcome::UpToDate, &v("0.3.0"), 9000);
         assert_eq!(state.error, None);
         assert_eq!(state.newest_seen, Some(v("0.3.0")));
@@ -1067,8 +1085,8 @@ mod tests {
                 prop_assert_eq!(state.is_postponed(), expected_postponed);
                 // notice(cur) ⇒ update(cur) the same offer, not skipped, not
                 // postponed, strictly newer than cur.
-                if let Some(offer) = state.notice(&current) {
-                    let updated = state.update(&current).expect("notice implies update");
+                if let Some(offer) = state.notice(&current, false) {
+                    let updated = state.update(&current, false).expect("notice implies update");
                     prop_assert_eq!(updated, offer);
                     prop_assert!(!state.is_skipped(&offer.version));
                     prop_assert!(!state.is_postponed());

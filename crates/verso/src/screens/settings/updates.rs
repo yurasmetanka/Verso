@@ -166,7 +166,8 @@ impl UpdatesPage {
             l10n.fmt("updates-size-and-date", &[("size", size.into()), ("date", date.into())])
         };
         let skipped = self.status.state.is_skipped(&offer.version).then(|| l10n.t("updates-you-skipped").into_owned());
-        let have = l10n.fmt("updates-you-have", &[("version", self.status.current.to_string().into())]);
+        let have = if self.status.dev_build { "updates-you-have-dev" } else { "updates-you-have" };
+        let have = l10n.fmt(have, &[("version", self.status.current.to_string().into())]);
         [Some(first), skipped, Some(have)].into_iter().flatten().collect::<Vec<_>>().join(" ")
     }
 
@@ -383,7 +384,7 @@ impl Page for UpdatesPage {
                     Reason::OlderVersion => "updates-refused-older",
                     Reason::NotReleaseZip => "updates-refused-not-release",
                     Reason::NeedsNewer => "updates-refused-needs-newer",
-                    Reason::NotSigned => "updates-refused-not-signed",
+                    Reason::NotSigned => "updates-refused-not-ours",
                     Reason::Damaged => "updates-refused-damaged",
                 };
                 l10n.fmt(key, &[("name", name.into())])
@@ -693,7 +694,11 @@ mod tests {
         for (name, later, way) in ways {
             let dir = tempfile::tempdir().unwrap();
             let store = Store::at(dir.path().join("data"));
-            let state = verso_update::check::State { available: Some(offer()), ..Default::default() };
+            let state = verso_update::check::State {
+                releases_of: Some(update::RELEASES_OF.into()),
+                available: Some(offer()),
+                ..Default::default()
+            };
             let path = dir.path().join("data/device").join(verso_update::check::STATE_PATH);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, serde_json::to_string(&state).unwrap()).unwrap();
@@ -726,8 +731,12 @@ mod tests {
         };
         assert_eq!(under(&page), None);
         status.state.available = Some(offer());
+        // `scripts/deploy.sh` put this one on: it may have the release's number.
+        (status.dev_build, status.current) = (true, offer().version);
+        let have = format!("You have a development build of {}.", status.current);
         page.set_status(status, None);
         assert_eq!(under(&page).as_deref(), Some(why));
+        assert!(head_text(&page, &t)[1].ends_with(&have));
     }
 
     /// An update from a file says so, and each refused file gets one line
@@ -759,7 +768,7 @@ mod tests {
         );
         let more = [("d.zip", NotSigned), ("e.zip", Damaged)];
         page.status.file = Some(sample_file(&[], &[], &more));
-        assert_eq!(notes(&page), "d.zip isn’t signed by Verso, so it was ignored.\ne.zip is damaged.");
+        assert_eq!(notes(&page), "d.zip isn’t one of this Verso’s own releases, so it was ignored.\ne.zip is damaged.");
         // A part file still to copy: the update isn't ready.
         status.file = Some(sample_file(&[], &[("fonts", "fonts.tar.gz")], &[]));
         page.set_status(status.clone(), None);

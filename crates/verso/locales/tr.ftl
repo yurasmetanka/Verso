@@ -947,7 +947,6 @@ updates-button = Güncelle
 updates-refused-older = { $name } eski bir Verso için.
 updates-refused-not-release = { $name }, 0.6.0 ya da daha yeni bir Verso sürüm zip’i değil.
 updates-refused-needs-newer = { $name } daha yeni bir Verso gerektiriyor.
-updates-refused-not-signed = { $name } Verso tarafından imzalanmadığı için yok sayıldı.
 updates-refused-damaged = { $name } bozuk.
 updates-dev-on = Geliştirici modu açık
 updates-dev-off = Geliştirici modu kapalı

@@ -960,7 +960,6 @@ updates-button = Mettre à jour
 updates-refused-older = { $name } est destiné à une version antérieure de Verso.
 updates-refused-not-release = { $name } n’est pas une archive ZIP de Verso 0.6.0 ou d’une version ultérieure.
 updates-refused-needs-newer = { $name } nécessite une version plus récente de Verso.
-updates-refused-not-signed = { $name } a été ignoré, car il ne porte pas la signature de Verso.
 updates-refused-damaged = { $name } est endommagé.
 updates-dev-on = Mode développeur activé
 updates-dev-off = Mode développeur désactivé

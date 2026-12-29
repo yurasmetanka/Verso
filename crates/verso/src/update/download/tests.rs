@@ -356,6 +356,40 @@ fn an_interrupted_download_continues_where_it_stopped() {
     assert!(staged(root.path()).join(STAGED_FILE).exists());
 }
 
+/// GitHub sends each request on to a signed address on another host, which
+/// expires. A download that goes on later asks GitHub again, so it gets a
+/// fresh one, and its range goes along.
+#[test]
+fn a_continued_download_follows_a_fresh_redirect() {
+    let rel = build("0.3.0", 300_000);
+    let root = device();
+    let (app, fonts) = (rel.archive("app"), rel.archive("fonts"));
+    let archive = app.clone();
+    let host = Server::answering(move |r| match r.path.as_str() {
+        "/app?signed=1" => Reply::Cut(archive.clone(), 100_000),
+        "/app?signed=2" => Reply::Ranged(archive.clone()),
+        "/fonts" => Reply::Ranged(fonts.clone()),
+        _ => Reply::Status(403),
+    });
+    let (base, asked) = (host.base.clone(), std::sync::atomic::AtomicUsize::new(0));
+    let github = Server::answering(move |r| {
+        if r.path.contains("fonts") {
+            return Reply::Redirect(format!("{base}/fonts"));
+        }
+        let time = asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        Reply::Redirect(format!("{base}/app?signed={time}"))
+    });
+    let err = stage_all(root.path(), &rel, &github, PLENTY, &mut all).unwrap_err();
+    assert!(matches!(err, DownloadError::Network(_)), "{err:?}");
+    stage_all(root.path(), &rel, &github, PLENTY, &mut all).unwrap();
+    let ranges = host.ranges.lock().unwrap().clone();
+    assert_eq!(
+        ranges[..2],
+        [("/app?signed=1".into(), None), ("/app?signed=2".into(), Some("bytes=100000-".to_owned()))]
+    );
+    assert!(staged(root.path()).join(STAGED_FILE).exists());
+}
+
 #[test]
 fn a_tampered_archive_is_refused_and_deleted() {
     let rel = build("0.3.0", 50_000);

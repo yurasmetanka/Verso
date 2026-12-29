@@ -973,7 +973,6 @@ updates-button = Actualizar
 updates-refused-older = { $name } es para un Verso anterior.
 updates-refused-not-release = { $name } no es un zip oficial de Verso 0.6.0 o posterior.
 updates-refused-needs-newer = { $name } requiere un Verso más reciente.
-updates-refused-not-signed = { $name } no está firmado por Verso y se ignoró.
 updates-refused-damaged = { $name } está dañado.
 updates-dev-on = Modo desarrollador activado
 updates-dev-off = Modo desarrollador desactivado
