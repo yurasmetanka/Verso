@@ -530,7 +530,6 @@ ko-import-partial-both =
        *[other] os realces de { $highlights-done } de { $highlights-total } livros
     }
 ko-import-empty = Não foi encontrado progresso de leitura nem realces do KOReader.
-ko-import-empty-note = O KOReader guarda o progresso de leitura e os realces de cada livro numa pasta .sdr junto ao ficheiro do livro.
 ko-import-hl-count =
     { $count ->
         [one] { $count } realce
@@ -691,26 +690,20 @@ settings-what-transfer-code = código de transferência
 settings-what-text = definições de texto
 settings-what-text-files = ficheiros de texto
 settings-what-prelayout = pré-paginação em segundo plano
-settings-what-text-shaping = composição de texto
 settings-what-update-checks = verificações de atualizações
 
 ## Informações do dispositivo e recursos do sistema
 
 about-model = Modelo
 about-firmware = Firmware
-about-load = Carga
 about-mib = { $value } MB
 about-kw-interval = em tempo real, intervalo, frequência
 
 ## Definições avançadas
 
-advanced-shaping-full = Completa
-advanced-shaping-light = Simplificada
-advanced-shaping = Composição de texto
 advanced-hanging = Pontuação suspensa
 advanced-prelayout-auto = Automática
 advanced-prelayout-charging = Só durante o carregamento
-advanced-prelayout-note = Prepara os livros em repouso para abrirem mais depressa.
 advanced-kw-prelayout = bateria, carregamento, preparar livros, cache, desempenho, pré-paginação em segundo plano
 advanced-kindle-store = Parar a loja Kindle
 advanced-developer = Programador
@@ -729,7 +722,6 @@ dark-refresh-never = Nunca
 dark-chapter-flash-search = Piscar no início dos capítulos no modo escuro
 dark-pictures = Imagens e capas
 dark-pictures-no-flash = Sem cintilação
-dark-pictures-full = Piscar todo o ecrã
 dark-pictures-search = Imagens e capas no modo escuro
 dark-kw-use = noite
 dark-kw-refresh = imagem residual, cintilação, atualização completa no modo escuro
@@ -777,7 +769,6 @@ catalog-count =
        *[other] { $count } catálogos
     }
 catalog-add = Adicionar catálogo
-catalog-empty-note = Adicione um catálogo para descarregar livros dele neste dispositivo, por Wi-Fi.
 catalog-save-to = Guardar livros em
 catalog-folder-default = Pasta com mais livros
 catalog-folder-default-row = Pasta com mais livros
@@ -853,16 +844,6 @@ progress-kw-style = leitura, percentagem, pontos, estilo
 progress-kw-length = tamanho, páginas, por extensão do livro
 folders-add = Adicionar pasta
 lookup-get-dictionaries = Obter dicionários
-lookup-get-dictionaries-sub = Dicionários gratuitos para descarregar
-text-files-any-size = Qualquer tamanho
-text-files-over-kb = Mais de { $kb } KB
-text-files-min-heading = Tamanho mínimo em KB
-text-files-range-error = Introduza um valor entre 0 e 100 000
-text-files-show = Mostrar ficheiros de texto
-text-files-kb = { $kb } KB
-text-files-min-size = Tamanho mínimo
-text-files-kw-show = txt, texto simples
-text-files-kw-min = txt, kb, pequeno, readme
 
 ## Definições: leitura, disposição da página, texto, zonas de toque e realces
 
@@ -871,7 +852,6 @@ page-layout-top = Barra superior
 page-layout-bottom = Barra inferior
 page-layout-progress-only = Só a linha de progresso
 page-layout-none = Sem barras
-zones-label = Zonas de toque
 zones-kw-label = toque, virar páginas, canhoto
 zones-kw-corner = remover marcador
 zones-kw-rtl = rtl, árabe, hebraico, direita para a esquerda, sentido, inverter o sentido da mudança de página em livros da direita para a esquerda
@@ -880,9 +860,6 @@ tap-zone-menu = Menu
 pages-screen = Páginas do ecrã
 pages-book = Páginas do livro
 pages-numbers = Números de página
-pages-hide-notes = Excluir notas do progresso de leitura
-pages-skip-hidden = Saltar secções ocultas ao virar a página
-pages-chars = Caracteres por página
 pages-kw-chars = geradas, caracteres, página do livro, páginas fixas
 pages-kw-hide-notes = notas de rodapé, notas finais, ocultas, não linear, percentagem
 pages-kw-skip-hidden = notas de rodapé, notas finais, notas, não linear, virar páginas
@@ -1029,9 +1006,7 @@ sync-opt-kw-check-open = sincronização, consultar, abrir, livro
 sync-opt-kw-check-wake = sincronização, consultar, despertar, suspensão
 sync-opt-kw-send-every = sincronização, enviar, intervalo, leitura, minutos
 sync-opt-kw-wifi = sincronização, sem fios, bateria
-sync-opt-match = Identificar livros por
 sync-opt-match-note = Use a mesma opção que nos outros dispositivos.
-sync-opt-kw-match = sincronização, correspondência, documento, binário, nome do ficheiro, calibre
 
 ## Dicionários: gestão, conjuntos e formas das palavras
 
@@ -1069,7 +1044,6 @@ dicts-new-set = Novo conjunto
 dicts-not-installed = Não instalado
 dicts-note-checking = A verificar os dicionários…
 dicts-note-empty-set = Não foram encontrados dicionários. Adicione uma pasta ou copie ficheiros StarDict para a pasta de dicionários do Verso.
-dicts-note-wordforms = Permitem procurar formas de base quando o dicionário não tem uma entrada para a palavra. Toque numa linha para ver os detalhes.
 dicts-problems-title = Problemas com os dicionários
 dicts-retry-reading = Voltar a tentar ler
 dicts-save-prefs-error = Não foi possível guardar as preferências dos dicionários: { $error }
@@ -1886,11 +1860,8 @@ settings-page-calibre = Calibre
 settings-page-calibre-folder = Enviar livros para
 settings-kw-calibre = calibre, dispositivo sem fios, enviar para o dispositivo, computador
 settings-kw-calibre-folder = calibre, onde guardar os livros
-settings-what-font-hinting = ajuste tipográfico
 about-ip-address = Endereço IP
 about-not-connected = Sem ligação
-display-hinting = Ajuste próprio da fonte
-display-hinting-note = Desenha as letras com o ajuste próprio da fonte.
 display-kw-hinting = nitidez, definição, píxeis, grelha, glifos
 settings-what-calibre-address = endereço do calibre
 settings-what-calibre-password = palavra-passe do calibre

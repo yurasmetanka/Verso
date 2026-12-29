@@ -28,8 +28,6 @@ pub(super) enum TypingEvent {
 pub(super) struct Typing {
     field: SearchField,
     keyboard: Keyboard,
-    /// Only digits are taken.
-    numbers: bool,
 }
 
 impl Typing {
@@ -39,14 +37,7 @@ impl Typing {
         let mut keyboard = Keyboard::new(store);
         keyboard.set_submit(store.l10n().t("action-save"));
         keyboard.visible = true;
-        Self { field, keyboard, numbers: false }
-    }
-
-    /// For a number: the keyboard opens on its digits, and takes no others.
-    pub(super) fn numbers(mut self) -> Self {
-        self.numbers = true;
-        self.keyboard.set_symbols(true);
-        self
+        Self { field, keyboard }
     }
 
     pub(super) fn value(&self) -> &str {
@@ -88,10 +79,6 @@ impl Typing {
         match input {
             TextInput::Submit => TypingEvent::Save,
             TextInput::Dismiss => TypingEvent::Away,
-            TextInput::Insert(text) if self.numbers => {
-                self.field.edit(&TextInput::Insert(text.chars().filter(char::is_ascii_digit).collect()));
-                TypingEvent::Changed
-            }
             _ => {
                 self.field.edit(input);
                 TypingEvent::Changed
@@ -133,7 +120,6 @@ pub(super) fn fit_samples(
     ];
     let field = typing.keyboard.head(t);
     for name in [
-        "text-files-min-heading",
         "translate-deepl-key",
         "calibre-row-address",
         "calibre-password",

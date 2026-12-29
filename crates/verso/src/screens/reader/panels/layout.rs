@@ -16,7 +16,7 @@ use crate::reader::bars::{BarData, ItemText};
 use crate::screens::reader::bars::{self, BarStyle};
 use crate::screens::reader::progress_line;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{BAR, INK_SOFT, LineStyle, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, PressEvent};
 use crate::ui::widgets::Tile;
 use crate::ui::widgets::level_column::{LevelColumn, LevelEvent};
@@ -41,6 +41,9 @@ const LINE_MM: f32 = 2.0;
 /// How much further than the tiles the page is cleared, at most, to not cut
 /// a line of text in two.
 const CLEAR_MM: f32 = 12.0;
+
+/// What Chapter marks does, in one line (`fit_samples`).
+const MARKS_NOTE: &str = "layout-chapter-marks-note";
 
 /// A bar of the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,11 +121,13 @@ pub(in crate::screens) struct LayoutPanel {
     l10n: L10n,
     screen: Rect,
     side: Side,
-    /// A PDF or comic: margins, Extend text and two pages do nothing for it.
+    /// A PDF or comic: margins, one more line and two pages do nothing for it.
     fixed: bool,
     way: Way,
     panel: SidePanel,
     controls: Controls<Control>,
+    /// Where the line about Chapter marks is, if there is room for it.
+    marks_note: Option<Rect>,
     margins: Vec<(Margin, LevelColumn)>,
     /// The parts of the bars that are on.
     parts: Vec<(Part, Tile)>,
@@ -141,6 +146,7 @@ impl LayoutPanel {
             way,
             panel: SidePanel::new(side, From::Edge, 0, 0, screen, t),
             controls: Controls::new(),
+            marks_note: None,
             margins: Vec::new(),
             parts: Vec::new(),
             picked: None,
@@ -159,6 +165,7 @@ impl LayoutPanel {
     /// Puts up the panel, or the list for the part tapped.
     fn place(&mut self, t: &Theme) {
         self.controls = Controls::new();
+        self.marks_note = None;
         self.margins.clear();
         if self.picked.is_some() { self.place_list(t) } else { self.place_panel(t) }
     }
@@ -167,13 +174,24 @@ impl LayoutPanel {
         let (l10n, gap) = (self.l10n, t.sizes.gap);
         let (choice, caption) = (t.mm(CHOICE_MM), t.mm(CAPTION_MM));
         let bars = [choice, caption, choice];
-        let heights = if self.fixed {
-            [&bars[..], &[choice]].concat()
-        } else {
-            [&[choice, choice][..], &bars, &[caption, t.mm(COLUMN_MM), choice]].concat()
-        };
         let (w, page) = (SidePanel::width(3, t), self.page(ABOVE_EDGE_MM, t));
-        let (panel, rows) = SidePanel::of_rows(self.side, From::Edge, w, 0, &heights, 5, page, t);
+        // The first column's rows, and all of them, with or without the note.
+        let rows = |note: &[i32]| {
+            let first = [&[choice, choice], note, &bars].concat();
+            let all = [&first[..], &[caption, t.mm(COLUMN_MM), choice]].concat();
+            (first.len(), all)
+        };
+        let low = |heights: &[i32]| SidePanel::height(From::Edge, heights, t) <= page.h;
+        let (split, plain) = rows(&[]);
+        let (split_noted, noted) = rows(&[t.text.detail.line]);
+        // The note never costs the panel its one column, nor its rows their height.
+        let has_note = !self.fixed && if low(&plain) { low(&noted) } else { low(&noted[..split_noted]) };
+        let (split, heights) = match (self.fixed, has_note) {
+            (true, _) => (0, [&bars[..], &[choice]].concat()),
+            (_, true) => (split_noted, noted),
+            _ => (split, plain),
+        };
+        let (panel, rows) = SidePanel::of_rows(self.side, From::Edge, w, 0, &heights, split, page, t);
         self.panel = panel;
         let mut rows = rows.into_iter();
         let mut row = || rows.next().unwrap_or_default();
@@ -185,7 +203,8 @@ impl LayoutPanel {
             Some(marks)
         } else {
             self.controls.row(row(), gap, [tile(Control::TwoPages, "layout-two-pages")]);
-            self.controls.row(row(), gap, [tile(Control::ExtendText, "layout-panel-extend-text"), marks]);
+            self.controls.row(row(), gap, [tile(Control::ExtendText, "layout-panel-one-more-line"), marks]);
+            self.marks_note = has_note.then(&mut row).map(|r| r.inset_xy(t.mm(0.5), 0));
             None
         };
         let bars =
@@ -409,6 +428,9 @@ impl LayoutPanel {
         }
         self.panel.draw(cx);
         self.controls.draw(cx);
+        if let Some(rect) = self.marks_note {
+            cx.label(&cx.l10n.t(MARKS_NOTE), t.text.detail, INK, rect, HAlign::Left);
+        }
         self.margins.iter().for_each(|(_, column)| column.draw(cx));
         for (control, tile) in &self.controls.tiles {
             if let Control::Item(item) = *control {
@@ -545,6 +567,10 @@ pub(super) fn fit_samples(
         let (needed, room) = column.name_fit(t, text);
         samples.push(Parts::new("Layout panel", panel.rect(), []).title(Rect { w: room, ..column.rect() }, needed));
     }
+    if let Some(rect) = panel.marks_note {
+        let needed = text.width(&l10n.t(MARKS_NOTE), t.text.detail.style).ceil() as i32;
+        samples.push(Parts::new("Layout panel", panel.rect(), []).title(rect, needed));
+    }
     panel.picked = Some((Edge::Bottom, 0));
     panel.place(t);
     for (control, tile) in &panel.controls.tiles {
@@ -581,7 +607,7 @@ mod tests {
         // Reset margins under two columns, Back under the third.
         let [reset, back] = [Control::ResetMargins, Control::Back].map(|c| p.tile(c).rect());
         assert_eq!((reset, back), (Rect::new(718, 1360, 324, 106), Rect::new(1054, 1360, 156, 106)));
-        assert_eq!(p.rect().y, 406);
+        assert_eq!(p.rect().y, 354);
         // On the left Back is first, at the edge of the screen.
         let mut left = panel(&layout, Side::Left, false);
         let [reset_left, back_left] = [Control::ResetMargins, Control::Back].map(|c| left.tile(c).rect());

@@ -541,7 +541,6 @@ ko-import-partial-both =
        *[other] { $highlights-done } livres sur { $highlights-total }
     }
 ko-import-empty = Aucune progression de lecture ni aucun surlignage trouvé dans KOReader.
-ko-import-empty-note = KOReader conserve la progression de lecture et les surlignages de chaque livre dans un dossier .sdr à côté du fichier du livre.
 ko-import-hl-count =
     { $count ->
         [one] { $count } surlignage
@@ -704,27 +703,20 @@ settings-what-transfer-code = le code de transfert
 settings-what-text = les paramètres du texte
 settings-what-text-files = les paramètres des fichiers texte
 settings-what-prelayout = la préparation de la mise en page en arrière-plan
-settings-what-text-shaping = la composition du texte
-settings-what-font-hinting = l’ajustement des glyphes à la grille de pixels
 settings-what-update-checks = la recherche de mises à jour
 
 ## Settings: About
 
 about-model = Modèle
 about-firmware = Micrologiciel
-about-load = Charge
 about-mib = { $value } Mo
 about-kw-interval = temps réel, intervalle, fréquence
 
 ## Settings: Advanced
 
-advanced-shaping-full = Complète
-advanced-shaping-light = Allégée
-advanced-shaping = Composition du texte
 advanced-hanging = Ponctuation suspendue
 advanced-prelayout-auto = Automatique
 advanced-prelayout-charging = En charge seulement
-advanced-prelayout-note = Prépare les livres au repos pour les ouvrir plus vite.
 advanced-kw-prelayout = batterie, charge, préparation des livres, cache, performances, préparation de la mise en page en arrière-plan
 advanced-kindle-store = Arrêter la boutique Kindle
 advanced-developer = Développeur
@@ -743,7 +735,6 @@ dark-refresh-never = Jamais
 dark-chapter-flash-search = Rafraîchir au début des chapitres en mode nuit
 dark-pictures = Images et couvertures
 dark-pictures-no-flash = Sans clignotement
-dark-pictures-full = Clignotement plein écran
 dark-pictures-search = Images et couvertures en mode nuit
 dark-kw-use = nuit
 dark-kw-refresh = rémanence, clignotement, rafraîchissement complet en mode nuit
@@ -753,8 +744,6 @@ display-orientation = Orientation
 display-auto-rotate-note = Les modes portrait et paysage conservent leur orientation : seule une rotation de 180° est possible.
 display-refresh-every-page = À chaque page
 display-page-animation = Animation de page
-display-hinting = Hinting de la police
-display-hinting-note = Dessine les lettres avec le hinting intégré à la police.
 display-kw-hinting = netteté, pixels, grille, glyphes
 display-kw-orientation = rotation, paysage, portrait
 display-kw-auto-rotate = capteur, orientation, portrait, paysage, verrouillage
@@ -794,7 +783,6 @@ catalog-count =
        *[other] { $count } catalogues
     }
 catalog-add = Ajouter un catalogue
-catalog-empty-note = Ajoutez un catalogue pour en télécharger des livres sur cet appareil via le Wi-Fi.
 catalog-save-to = Enregistrer les livres dans
 catalog-folder-default = Dossier contenant le plus de livres
 catalog-folder-default-row = Dossier avec le plus de livres
@@ -870,16 +858,6 @@ progress-kw-style = lecture, pourcentage, points, style
 progress-kw-length = taille, pages, selon la longueur
 folders-add = Ajouter un dossier
 lookup-get-dictionaries = Obtenir des dictionnaires
-lookup-get-dictionaries-sub = Dictionnaires gratuits à télécharger
-text-files-any-size = Toutes les tailles
-text-files-over-kb = Plus de { $kb } Ko
-text-files-min-heading = Taille minimale en Ko
-text-files-range-error = Saisissez une valeur de 0 à 100 000
-text-files-show = Afficher les fichiers texte
-text-files-kb = { $kb } Ko
-text-files-min-size = Taille minimale
-text-files-kw-show = txt, texte brut
-text-files-kw-min = txt, ko, petit, readme
 
 ## Settings: Reading, Page Layout, Text, Tap Zones, Highlights
 
@@ -888,7 +866,6 @@ page-layout-top = Barre supérieure
 page-layout-bottom = Barre inférieure
 page-layout-progress-only = Ligne de progression uniquement
 page-layout-none = Aucune barre
-zones-label = Zones tactiles
 zones-kw-label = tactile, tourner les pages, gaucher
 zones-kw-corner = retirer un marque-page
 zones-kw-rtl = rtl, arabe, hébreu, droite à gauche, sens, inverser le sens de changement de page pour les livres de droite à gauche
@@ -897,9 +874,6 @@ tap-zone-menu = Menu
 pages-screen = Pages à l’écran
 pages-book = Pages du livre
 pages-numbers = Numéros de page
-pages-hide-notes = Exclure les notes du calcul de la progression
-pages-skip-hidden = Ignorer les sections masquées en tournant les pages
-pages-chars = Caractères par page
 pages-kw-chars = pages générées, caractères, pages du livre, pagination stable
 pages-kw-hide-notes = notes de bas de page, notes de fin, masqué, non linéaire, pourcentage
 pages-kw-skip-hidden = notes de bas de page, notes de fin, notes, non linéaire, changement de page
@@ -1050,9 +1024,7 @@ sync-opt-kw-check-open = synchronisation, vérifier, ouvrir, livre
 sync-opt-kw-check-wake = synchronisation, vérifier, réveil, veille
 sync-opt-kw-send-every = synchronisation, envoyer, intervalle, lecture, minutes
 sync-opt-kw-wifi = synchronisation, sans fil, batterie
-sync-opt-match = Identifier les livres par
 sync-opt-match-note = Choisissez la même option que sur vos autres appareils.
-sync-opt-kw-match = synchronisation, correspondance, document, binaire, nom de fichier, calibre
 
 ## Dictionaries & Lookup (#19)
 
@@ -1091,7 +1063,6 @@ dicts-new-set = Nouveau groupe
 dicts-not-installed = Non installé
 dicts-note-checking = Vérification des dictionnaires…
 dicts-note-empty-set = Aucun dictionnaire trouvé. Ajoutez un dossier ou copiez des fichiers StarDict dans le dossier de dictionnaires de Verso.
-dicts-note-wordforms = Permet de retrouver la forme de base d’un mot qui ne figure pas dans un dictionnaire. Touchez une ligne pour afficher les détails.
 dicts-problems-title = Problèmes de dictionnaires
 dicts-retry-reading = Réessayer la lecture
 dicts-save-prefs-error = Impossible d’enregistrer les préférences des dictionnaires : { $error }

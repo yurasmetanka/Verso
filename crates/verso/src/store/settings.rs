@@ -134,10 +134,10 @@ pub struct Settings {
     pub library_progress_by_length: bool,
     /// Show the recent (or unopened) books under the current one on Home. Settings → Library → Home.
     pub home_recent_books: bool,
-    /// List `.txt` files as books. Settings → Library → Text files, like the one below.
+    /// List `.txt` files as books. Settings → Library → Text files.
     pub text_files: bool,
-    /// The smallest `.txt` listed, in KB; 0 lists every size, at most
-    /// `TextFiles::MAX_MIN_KB`.
+    /// The smallest `.txt` listed, in KB: `TextFiles::DEFAULT_MIN_KB`, or less
+    /// from when it could be set.
     pub text_files_min_kb: u32,
     /// List the device store's DRM-free books (Kobo's `.kobo/kepub`) where
     /// there is a store. Settings → Library.
@@ -188,7 +188,7 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deepl_api_key: Option<String>,
     /// Reading-position sync with a server; Off until set up. Settings →
-    /// Sync → A server. Read field by field (`sync::Config`).
+    /// Sync → Phone and other e-readers. Read field by field (`sync::Config`).
     pub progress_sync: crate::sync::Config,
     /// Calibre's wireless device connection: its address, password and
     /// where books go (`calibre::Config`). Problem reports redact it.
@@ -503,9 +503,7 @@ impl Settings {
         }
         self.deepl_api_key =
             self.deepl_api_key.as_deref().and_then(|key| crate::online::translate::parse_deepl_key(key).ok().flatten());
-        if self.text_files_min_kb > TextFiles::MAX_MIN_KB {
-            self.text_files_min_kb = TextFiles::DEFAULT_MIN_KB;
-        }
+        self.text_files_min_kb = self.text_files_min_kb.min(TextFiles::DEFAULT_MIN_KB);
         self.daily_reading_goal_mins = self.daily_reading_goal_mins.min(MAX_DAILY_GOAL_MINS);
         self.daily_reading_goal_pages = self.daily_reading_goal_pages.min(MAX_DAILY_GOAL_PAGES);
         // Covers bake their bars, so Transparent has no meaning for them;
@@ -1011,8 +1009,8 @@ mod tests {
         assert!(json.contains(r#""transfer_code":false"#), "{json}");
         assert!(!serde_json::from_str::<Settings>(&json)?.transfer_code);
         assert_eq!(settings.text_files(), TextFiles { show: true, min_kb: 50 }, "text files too");
-        // A minimum over the limit reads as the default; the limit itself stays.
-        for (saved, read) in [(100_001, 50), (100_000, 100_000), (0, 0)] {
+        // A bigger minimum, from when it could be set, reads as the default; a smaller one stays.
+        for (saved, read) in [(500, 50), (20, 20), (0, 0)] {
             let mut s: Settings = serde_json::from_str(&format!(r#"{{"text_files_min_kb":{saved}}}"#))?;
             s.normalize();
             assert_eq!(s.text_files_min_kb, read);
@@ -1384,9 +1382,9 @@ mod tests {
             let round_tripped = serde_json::to_string(&once).unwrap();
             prop_assert!(!round_tripped.contains("\"footer\""), "footer written again: {round_tripped}");
             prop_assert!(!round_tripped.contains("\"margins\":2"), "legacy margins written again");
-            // text_files_min_kb clamps (or resets) into range and stays there.
+            // text_files_min_kb clamps to the default and stays there.
             prop_assert!(
-                got.text_files_min_kb <= TF::MAX_MIN_KB,
+                got.text_files_min_kb <= TF::DEFAULT_MIN_KB,
                 "text_files_min_kb {} over the cap",
                 got.text_files_min_kb
             );

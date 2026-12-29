@@ -1,5 +1,5 @@
 //! The Sync tab: what keeps a book's place the same (on a Kindle, Amazon's own
-//! reader; KOReader; a server, with a page of its own), and what is brought over
+//! reader; KOReader; a sync server, with a page of its own), and what is brought over
 //! once for the whole library, from KOReader and Amazon's reader. An import
 //! opens its panel (`koreader_import`) over the page.
 use crate::koreader::bulk::Origin;
@@ -47,7 +47,7 @@ impl Page for SyncPage {
         let amazon = crate::library::amazon::is_store();
         let keep_amazon = amazon.then(|| {
             Row::switch("amazon", l10n.t("sync-amazon-row"), s.amazon_progress)
-                .note(l10n.fmt("sync-amazon-line", &[("device", crate::platform::device_name().into())]))
+                .note(l10n.t("sync-amazon-line"))
                 .search(l10n.t("sync-amazon"))
                 .keywords(l10n.keywords("sync-kw-amazon"))
         });
@@ -56,7 +56,7 @@ impl Page for SyncPage {
                 .note(l10n.t("sync-koreader-line"))
                 .search(l10n.t("reading-koreader"))
                 .keywords(l10n.keywords("reading-kw-koreader")),
-            PageId::ServerSettings.link("server_settings", store).sub(l10n.t("sync-server-line")),
+            PageId::ServerSettings.link("server_settings", store).sub(l10n.t("sync-devices-line")),
         ];
         let bring_koreader = Row::link("import_koreader", l10n.t("sync-from-koreader"))
             .sub(l10n.t("sync-from-koreader-line"))

@@ -687,16 +687,16 @@ and Finnish), **Русский**, **Українська**, **العربية** (
 
 - **Tap areas:** a tap in the centre of the page opens the **book menu**, and
   the rest of the screen turns pages. In **Settings → Reading → Tapping
-  the page**, choose how:
-  - **Side** (default): a strip along one side, 30% of the screen wide, goes
-    back. The rest goes forward. For the right hand the strip is on the left.
+  the page**, **Tap for the previous page** sets where a tap goes back:
+  - **Narrow strip** (default): a strip along one side, 30% of the screen wide,
+    goes back. The rest goes forward. For the right hand the strip is on the left.
     For the left hand it is on the right.
-  - **Half**: the left half goes back, and the right half goes forward. This is
-    the same for both hands.
+  - **Half of the page**: the left half goes back, and the right half goes forward.
+    This is the same for both hands.
 - **Your hand** (**Settings → General → Your hand**): choose the hand you hold
   the Kindle with, **Right** (default) or **Left**. Panels open on that side,
   so you can reach them with your thumb. **Close** in Settings is there too. With
-  **Side**, the tap areas follow.
+  **Narrow strip**, the tap areas follow.
 - **Only swipes:** if taps turn pages by accident, choose **Off** in **Settings →
   Reading → Tapping the page**, or tap the **Page taps** tile in
   [quick settings](#opening-quick-settings). A tap on the page then does nothing: it
@@ -766,18 +766,18 @@ and Finnish), **Русский**, **Українська**, **العربية** (
   the page turn animation also on, a turn after a pause plays the animation, and
   only quick flipping is in black and white.
 - **Page turn animation** (**Settings → Reading**, off by default): when on, a
-  page swipes in from the side as it turns. The setting is only on Kindles with
+  page slides in from the side as it turns. The setting is only on Kindles with
   a MediaTek chip: Paperwhite 5, 6 and 7, Colorsoft, Basic 4 and 5, and the
   Scribes. Page turns that flash, such as chapter starts and the regular flashes
-  that clear the page, don't animate. Pages with pictures swipe in too, instead
+  that clear the page, don't animate. Pages with pictures slide in too, instead
   of flashing each time, so they can leave more traces. **Settings → Screen →
   Clear the page** sets how often a page flashes. In dark mode they keep their
   usual refresh. In dark mode, some Kindles play the animation and others, such
   as the Paperwhite 6, turn the page without it. The Colorsoft never animates
   dark pages.
-- **Swipe instead of flash** (**Settings → Screen → Clear the page**, off by
+- **Slide instead of flash** (**Settings → Screen → Clear the page**, off by
   default, experimental): with the page turn animation on, page turns that flash
-  swipe in too, while they clear the traces. Whether the screen can do both at
+  slide in too, while they clear the traces. Whether the screen can do both at
   once depends on the Kindle: if not, the page flashes as usual. It does nothing
   in dark mode or on the Colorsoft.
 - **Clear the page** (**Settings → Screen → Clear the page**) sets how often the
@@ -822,7 +822,7 @@ lift your finger, or when you touch the page.
 
 - **Bookmark corner:** tapping the top-right corner adds or removes a bookmark
   on the page. To turn this off, open **Settings → Reading → Highlights and
-  marks** and tap **Bookmark by the top corner**. The corner does nothing while
+  marks** and tap **Tap the top corner to bookmark**. The corner does nothing while
   **Tapping the page** is off, and this setting is hidden then. The **book menu**
   has **Bookmark** too.
 - **Reading mark:** double-tap a word to mark where you stopped. The word turns
@@ -834,7 +834,7 @@ lift your finger, or when you touch the page.
   under the word isn't changed. While the reading mark is on, a single tap on a word
   waits about a third of a second for a second tap before it turns the page or opens
   the menu. Swipes, links, and taps outside the text or between words don't wait for
-  a second one. To turn the mark off, tap **Reading mark by double tap** in
+  a second one. To turn the mark off, tap **Double tap a word to mark the place** in
   **Settings → Reading → Highlights and marks**. Then no tap waits. Comics and PDF
   pages without text have no reading mark.
 - **The way back:** after you jump somewhere (from Contents, Notes, the chapter
@@ -1047,18 +1047,20 @@ the bar before that, Verso goes there as soon as it has finished.
 - **Lines:** the book's own alignment, *Left* or *Justify*.
 - **Word spacing**, from 50 to 200%, and **Hyphens**, which lets words
   break at the end of a line.
-- **Ignore the book's:** some of what a book sets for itself can get in
-  the way of your own settings. A black button means that Verso ignores it.
+- **Keep from the book:** some of what a book sets for itself can get in
+  the way of your own settings. A black button means that the book decides.
+  Tap it to leave the book's own out.
   - **Margins:** many books add page margins of their own on top of
-    Verso's. Ignore them so that only the margins you set in **Layout**
+    Verso's. Turn this off so that only the margins you set in **Layout**
     apply. Margins the book puts on individual parts, such as quotations,
     stay.
   - **Spacing:** many books set a line spacing of their own, and your
     **Spacing** is applied on top of it. The same percentage can then look
-    different from book to book. Ignore the book's so that your setting
+    different from book to book. Turn this off so that your setting
     looks the same in every book with the same font. In some books, a large
     first letter at the start of a chapter may then sit too low.
-  - **Styles:** ignores all of the book's own CSS.
+  - **Styles:** everything else the book's own style sheet (CSS) sets. Turn this
+    off to leave all of it out.
 
 ### PDF and comic view
 
@@ -1120,8 +1122,8 @@ or a comic, the panel leaves out what doesn't apply to them.
   book menu, search results and new highlights name chapters the same way.
 - **Book page** shows the publisher's page numbers, which don't change with your
   font settings. Only some EPUBs have them. In a book without them, *Book page*
-  shows generated pages instead: one generated page per **Characters on a page**
-  (see [Page numbers](#page-numbers)), so the number stays the same when you change
+  shows generated pages instead: the length of one is
+  **Letters on one page** (see [Page numbers](#page-numbers)), so the number stays the same when you change
   your font, size, margins or spacing, including while you change them in the Text
   panel. The bar items stay independent of **Page numbers**, so you can still show
   screen pages, book pages, or both in the bars.
@@ -1142,7 +1144,7 @@ or a comic, the panel leaves out what doesn't apply to them.
   margin is the same in portrait and landscape, so in landscape a wider side
   margin gives shorter lines. PDFs and comics ignore text margins,
   leaving space only for enabled bars and the progress line.
-- **Extend text** (off by default) removes the part of the bottom margin between the
+- **Fit one more line** (off by default) removes the part of the bottom margin between the
   text and the progress line or bottom bar. Some pages then fit one more line, which
   helps most with large text. Whether a line fits depends on your font, size and
   line spacing. Some books ask to keep the first or last line of a paragraph from
@@ -1165,8 +1167,8 @@ or a comic, the panel leaves out what doesn't apply to them.
   Contents, the book menu, the Notes page, Search results and the way back
   show *Screen pages* (default) or *Book pages*. *Book pages* uses the
   publisher's page numbers when the book has them. A book without them gets
-  generated pages instead: one generated page per **Characters on a page**
-  characters of the book's text, so the numbers stay the same when you
+  generated pages instead. Each one is as long as **Letters on one page**
+  says, counted in the book's text, so the numbers stay the same when you
   change your font, size, margins or spacing. Generated numbers are not
   printed pages, and they look the same as publisher numbers. They are
   stable across your settings, but a Verso update that changes how text is
@@ -1175,8 +1177,9 @@ or a comic, the panel leaves out what doesn't apply to them.
   matter before the first numbered page leaves the page number blank
   rather than mixing in screen pages. PDFs, comics and books with almost
   no text per page (picture books) always show screen pages.
-- **Characters on a page** (**Settings → Reading → Page numbers**) sets how many
-  characters of text make one generated page, from 500 to 5,000 (default
+- **Letters on one page** (**Settings → Reading → Page numbers**, under **If a
+  book has no page numbers**) sets how many characters of text make one generated
+  page, spaces and punctuation included, from 500 to 5,000 (default
   1,800, about a paperback page in Latin script). It applies to every book.
   Characters are counted one by one, so a Chinese, Japanese or Korean book
   needs a much lower value for a generated page to hold a similar amount
@@ -1191,7 +1194,7 @@ read. Verso can leave them out.
 - **The choice:** open **Contents**, then tap its title or swipe up. Under
   **Footnotes and endnotes**, choose **Count in progress** or **Leave out**. It
   is remembered for that book.
-- **The default:** **Leave them out of progress** in **Settings → Reading → Page
+- **The default:** **Don’t count them in progress** in **Settings → Reading → Page
   numbers** sets the choice for books where you never changed it. It is off at
   first. Home shows a book's new percentage after you next open it.
 - **Which books have the choice:** Verso finds only notes that the book marks as
@@ -1216,27 +1219,29 @@ read. Verso can leave them out.
   left-out pages around it. For example, `[3 / 12]` is the third of 12 pages.
   In **Contents** and search results it shows as `[3]`.
 - **Turning pages:** you can still turn through left-out pages. To jump over
-  them, turn on **Skip them when turning** in **Settings → Reading → Page
+  them, turn on **Jump over them when turning** in **Settings → Reading → Page
   numbers** (off by default). Links, **Contents** and **Go to it** in a footnote
   still take you there. From there, you turn through that section and then return to the
   pages that count.
 
 ### How letters are drawn
 
-- **Text shaping** (**Settings → General → Advanced**) takes effect the next time
-  you open a book:
-  - *Full*: joined letters (such as “fi”) and every script. It is the slowest.
-  - *Light* (default): even letter spacing, without joined letters. Books in
-    Arabic, Hebrew, Indic, Thai and similar scripts are shaped with *Full*
+- **Letter drawing** (**Settings → General → Advanced**) takes effect the next
+  time you open a book:
+  - *Best*: joins letters such as *f* and *i*, as in print. Books open slowest.
+  - *Normal* (default): even gaps between letters, without joined letters. Books
+    in Arabic, Hebrew, Indic, Thai and similar scripts are drawn with *Best*
     anyway, because they can't be read without it.
-  - *Simple*: the fastest, with rougher spacing and hyphenation.
+  - *Fast*: books open fastest, but the gaps between letters and the hyphenation
+    are rougher. Don't choose it for Arabic, Hebrew, Indic, Thai and similar
+    scripts, because their letters are then drawn wrongly.
 - **Hanging punctuation** (**Settings → General → Advanced**, on by default) lets
   punctuation at the end of a line sit in the margin. It also takes effect the
   next time you open a book.
-- **Font’s own hinting** (**Settings → General → Advanced**, off by default):
-  when on, letters use the hints the font carries, as its designer drew them,
-  which some readers find sharper. Off, Verso adjusts letters to the pixel grid
-  itself. It takes effect at once and never changes where lines and pages break.
+- **Sharper letters** (**Settings → General → Advanced**, off by default):
+  when on, letters use the hints the font carries, as its designer drew them.
+  This makes some fonts crisper and some worse. Off, Verso adjusts letters to the
+  pixel grid itself. It takes effect at once and never changes where lines and pages break.
   PDFs and comics are drawn as they are and don't change.
 
 ## Highlights, notes and bookmarks
@@ -1619,14 +1624,11 @@ protected AZW3 among your files. A book you downloaded from the Kindle store is 
   file don't show as page breaks.
 - **Text files in the Library:** a `.txt` file is often a README, a licence or a
   note rather than a book, so Verso lists only the ones that look like books. A
-  text file shows when it is at least the minimum size (50 KB by default) and
+  text file shows when it is at least 50 KB and
   its name isn't one of `README`, `LICENSE`, `COPYING`, `CHANGELOG`, `NOTICE`,
   `AUTHORS`, `INSTALL` and similar (also with a suffix, such as `LICENSE-OFL` or
-  `readme_ru`). Amazon's `My Clippings.txt` never shows. Change this in
-  **Settings → Library → Text files**: **Show** turns the list on or off, and
-  **−** and **+** change the **Smallest size**. To type a size of your own, tap
-  the number (0 KB shows every size, up to 100,000 KB). Names on the list stay
-  hidden at any size. Hiding a file keeps its reading progress, which returns
+  `readme_ru`). Amazon's `My Clippings.txt` never shows. To hide all
+  text files, turn off **Settings → Library → Text files**. Hiding a file keeps its reading progress, which returns
   when the file shows again.
 - **Markdown frontmatter:** a Markdown file can start with optional YAML
   frontmatter on its first line, with these fields:
@@ -1726,7 +1728,7 @@ bookmarked, takes you back to where you were.
   network you trust. Under **Sync**, paste the address, username and password
   of your progress sync server. Verso keeps only a hash of the password, and
   the page never shows it again. Turn sync on and choose the server on the
-  Kindle, in **Settings → Sync → A server**. The same network warning applies.
+  Kindle, in **Settings → Sync → Phone and other e-readers**. The same network warning applies.
 
 ### Books from calibre
 
@@ -1788,7 +1790,7 @@ straight to your library. For example, you can use Calibre's content server
 on a computer connected to the same network.
 
 Open **Settings → Library → Catalogs** and tap **Add a catalog**. First choose
-its **Kind**, which fills in all or part of the address. For calibre, enter the
+its **Type**, which fills in all or part of the address. For calibre, enter the
 computer's address and the server's port followed by `/opds`, for example
 `http://192.168.1.20:8080/opds`. If you leave out `/opds`, Verso adds it.
 Keep Calibre's server running while you browse and download. For a
@@ -1815,7 +1817,7 @@ Wi-Fi transfer web app on a network you trust.
 Open Library's [browse panel](#browse-panel) and tap **Catalogs**. If you have one
 catalog, it opens. If you have several, choose one from the list. A catalog without
 an address isn't there until you enter one. **Add a catalog** under that list asks
-for the kind of the new catalog and then opens its page. Back brings you to the list
+for the type of the new catalog and then opens its page. Back brings you to the list
 again.
 
 A row with an arrow opens another list, and the other rows are books. Turn the pages
@@ -1919,7 +1921,7 @@ Kindle.
 On a Kindle, **Settings → Sync** also has **Amazon’s reader**, which needs no
 server (see [With Amazon's reader](#with-amazons-reader)).
 
-Open **Settings → Sync → A server** and tap **Server** to choose yours. The page
+Open **Settings → Sync → Phone and other e-readers** and tap **Server** to choose yours. The page
 has everything about it: the address and login, a test, and how it syncs.
 
 **Off**, in the same panel, turns sync off. The rest of the page is then gray,
@@ -2072,10 +2074,10 @@ open the book and choose **Sync now**.
   by default. With both off, only **Sync now** checks.
 - **Send my place** sends your place **When I close a book or it sleeps** (on by
   default), and while you read.
-- **And while reading, after minutes** sets how often it is sent while you read:
-  *Off*, *1*, *5* (the default) or *15* minutes. The send happens on the first
+- **While reading too** sets how often it is sent while you read: *Off*, *Every
+  minute*, *Every 5 minutes* (the default) or *Every 15 minutes*. The send happens on the first
   page turn after that time. It is gray while **Send my place** is off.
-- **Turn Wi-Fi on for it, from this battery level** works with Automatic Wi-Fi
+- **Lowest battery for turning Wi-Fi on to sync** works with Automatic Wi-Fi
   (**Settings → General → Wi-Fi**). Opening, waking and closing a book turn Wi-Fi
   on for the sync when the battery is at the level you pick or charging: *Never*,
   *10%*, *20%* (the default), *30%* or *Always*. Wi-Fi goes off again about 90
@@ -2113,16 +2115,16 @@ it.
 
 ### How a server finds a book
 
-**Find books by** sets how the server tells which book is which: *Their contents*
-(the default) or *Their file name*. Pick the same as on your other devices. In
+**How to recognise the same book** sets how the server tells which book is which:
+*By what is in the file* (the default) or *By the file name*. Pick the same as on your other devices. In
 KOReader this is the **Document matching method**, and its *Binary* setting is
-*Their contents*. With *Their file name*, renaming a book's file makes it a
+*By what is in the file*. With *By the file name*, renaming a book's file makes it a
 different book on the server: its place goes out under the new name.
 
-With *Their contents*, a code made from samples of the file stands for the book, so
-only identical copies of the same book sync with each other. Use *Their file name*
+With *By what is in the file*, a code made from samples of the file stands for the book, so
+only identical copies of the same book sync with each other. Use *By the file name*
 when your devices have different copies of a book, such as the ones Calibre converts
-for each device. With *Their file name*, copies sync when their file names are the
+for each device. With *By the file name*, copies sync when their file names are the
 same, extension included. After you change this setting, the next **Sync now** sends
 all your books again under their new names. On a plain kosync server that's all it
 takes. BookOrbit syncs only books uploaded to its own library, so upload the book
@@ -2147,7 +2149,7 @@ Kindle wakes. Until then it isn't on the server.
 
 Things to know:
 
-- Changing **Find books by**, or changing a book's file when matching by file
+- Changing **How to recognise the same book**, or changing a book's file when matching by file
   contents, makes a new book on the server. The old one keeps its highlights.
 - A highlight you remove while signed in to another account isn't removed from
   this one.
@@ -2211,10 +2213,10 @@ while dark mode is off.
   *Cleaner* gives cleaner page updates, with more flicker, on screens that
   support it. Each one sets the three choices below it. If you change one of
   those yourself, none of the three is black.
-- **Clear the page after:** *As light* (the same as without dark mode), *6*,
+- **Clear the page after:** *Same as light mode*, *6*,
   *12*, *24* pages or *Never*.
-- **Pictures and covers:** *No flash*, *Only them* (default), which flashes only
-  the part of the screen with the picture, or *Full flash*.
+- **Pictures and covers:** *No flash*, *Only the picture* (default), which flashes
+  only the part of the screen with the picture, or *Whole screen*.
 - **Flash at the start of a chapter** (off by default).
 
 ### Sleep screen
@@ -2363,14 +2365,14 @@ Other tiles you can add:
   Reading → Swap page buttons** on or off.
 <!-- end -->
 - **Swipe flash**, on Kindles that offer **Page turn animation**. It switches
-  **Settings → Screen → Clear the page → Swipe instead of flash**
+  **Settings → Screen → Clear the page → Slide instead of flash**
   (experimental) on or off. It does nothing while the page turn animation is
   off.
 - **Deep black**, on devices with a black and white screen. It switches
   **Settings → Screen → Deeper blacks in pictures** on or off,
   and the pictures below quick settings change at once.
 - **Sync**, while sync with a server is on. It works like **Sync now** in
-  **Settings → Sync → A server**, and a message shows the result.
+  **Settings → Sync → Phone and other e-readers**, and a message shows the result.
 - **About**, which opens [About this Kindle](#about-this-kindle) over the
   screen you are on: the device details, memory, storage and processor
   use. Back returns you to that screen.
@@ -2541,8 +2543,8 @@ then returns to the results.
 
 ### Advanced settings
 
-**Settings → General → Advanced** has **Text shaping**, **Hanging punctuation** and
-**Font’s own hinting**, which [How letters are drawn](#how-letters-are-drawn)
+**Settings → General → Advanced** has **Letter drawing**, **Hanging punctuation** and
+**Sharper letters**, which [How letters are drawn](#how-letters-are-drawn)
 describes, and these:
 
 - **Prepare books ahead** lets Verso prepare books you’re likely to read next so
@@ -2558,7 +2560,8 @@ describes, and these:
   its helper is left running for that session. Turn the switch off to keep the
   helper running while you read. The change takes effect the next time you start
   Verso. The Store works again as soon as you exit.
-- **SSH** is a server for developers: Dropbear with `sftp-server`, on port 2222.
+- **SSH** lets you control the Kindle from a computer. It is for people who know
+  SSH: Dropbear with `sftp-server`, on port 2222.
   It accepts only key logins, with the keys in
   `/mnt/us/verso/ssh/authorized_keys`, and announces itself as `verso.local`.
 
@@ -2764,12 +2767,11 @@ It shows no firmware version there yet.<!-- end -->
 - **Memory and storage:** **Free memory** is what is still available to apps, of
   all the Kindle has. **Used by Verso** is how much of it Verso itself holds.
   **Free storage** is the space left for your books and files. The processor
-  lines show how busy it is and how much of it Verso is using, and **Load** shows
-  the load average. Where the kernel is too old to report available memory (the
+  lines show how busy it is and how much of it Verso is using. Where the kernel is too old to report available memory (the
   Paperwhite 2, Basic 1 and Voyage), Verso works out the free figure itself and
   marks it *(est.)*.
 - **Measuring again:** the button at the top right reads everything once more.
-  **Keep measuring** reads memory, processor and load every 3 seconds. It is off
+  **Keep measuring** reads memory and processor use every 3 seconds. It is off
   every time the page opens, and again if you turn the screen, because measuring
   costs battery and a little screen wear, and the readings then include the cost
   of taking them.

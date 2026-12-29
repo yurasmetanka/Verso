@@ -194,9 +194,8 @@ pub(super) enum Kind {
     Choice { options: Vec<Opt>, selected: Option<usize> },
     /// A label beside an on/off switch.
     Switch { on: bool },
-    /// A value between − and +, which repeat while held. A tap on a value
-    /// that `types` asks for another in words.
-    Stepper { value: String, less: bool, more: bool, types: bool },
+    /// A value between − and +, which repeat while held.
+    Stepper { value: String, less: bool, more: bool },
     /// A button of a panel (`Row::button`).
     Button,
     /// A row that opens something (a page, a screen, a dialog): the label,
@@ -243,7 +242,7 @@ impl Row {
 
     pub(super) fn stepper(id: RowId, label: impl Into<String>, value: impl Into<String>, ends: (bool, bool)) -> Self {
         let (less, more) = ends;
-        Self::new(id, label, Kind::Stepper { value: value.into(), less, more, types: false })
+        Self::new(id, label, Kind::Stepper { value: value.into(), less, more })
     }
 
     /// A button of a panel. On a page everything is a row (`add`, `action`).
@@ -388,14 +387,6 @@ impl Row {
             for (option, note) in options.iter_mut().zip(notes) {
                 option.note = Some(note);
             }
-        }
-        self
-    }
-
-    /// A stepper's value can be typed.
-    pub(super) fn typed(mut self) -> Self {
-        if let Kind::Stepper { types, .. } = &mut self.kind {
-            *types = true;
         }
         self
     }

@@ -277,7 +277,7 @@ fn online_errors_name_the_service() {
         (
             OnlineError::Unauthorized,
             "Wikipedia rejected the API key",
-            "Check your DeepL API key in Settings → Reading → Dictionaries → Translate, or paste it in Wi-Fi transfer.",
+            "Check your DeepL API key in Settings → Reading → Dictionaries → Translate with, or paste it in Wi-Fi transfer.",
         ),
         (
             OnlineError::QuotaExceeded,

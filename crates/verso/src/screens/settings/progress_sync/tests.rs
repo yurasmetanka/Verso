@@ -214,7 +214,7 @@ fn old_sync_settings_behave_as_before() {
 
     let mut b = Bench::new(&store, PageId::SyncMatch);
     b.choose("matching", 1);
-    assert_eq!(PageId::SyncMatch.summary(&store), "Their file name");
+    assert_eq!(PageId::SyncMatch.summary(&store), "By the file name");
 }
 
 #[test]

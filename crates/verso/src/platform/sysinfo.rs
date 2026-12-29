@@ -1,7 +1,7 @@
 //! Device and resource readings for the About page: memory, Verso's resident
-//! size, the processor's use and Verso's share of it, the load average,
-//! storage, uptime and the Kindle's firmware string (a Kobo has no
-//! `/etc/prettyversion.txt`, so its firmware reads as missing).
+//! size, the processor's use and Verso's share of it, storage, uptime and the
+//! Kindle's firmware string (a Kobo has no `/etc/prettyversion.txt`, so its
+//! firmware reads as missing).
 //!
 //! Every reader takes a filesystem root so tests can point at fixtures (the
 //! device passes `/`). Nothing here is cached in a static: two tests with
@@ -37,8 +37,6 @@ pub struct Snapshot {
     pub rss_kib: Option<u64>,
     pub uptime_secs: Option<u64>,
     pub firmware: Option<String>,
-    /// The three load averages, as `/proc/loadavg` gives them.
-    pub load: Option<[f32; 3]>,
     /// Wi-Fi's address on the network, when it has joined one.
     pub address: Option<std::net::Ipv4Addr>,
 }
@@ -72,8 +70,7 @@ impl Snapshot {
     /// fields across by hand.
     pub fn refresh_live(&mut self, root: &Path) {
         let live = Self::read_live(root);
-        (self.memory, self.rss_kib, self.uptime_secs, self.load) =
-            (live.memory, live.rss_kib, live.uptime_secs, live.load);
+        (self.memory, self.rss_kib, self.uptime_secs) = (live.memory, live.rss_kib, live.uptime_secs);
     }
 
     /// Only the figures that change: `/proc`, never the firmware. A tick
@@ -85,7 +82,6 @@ impl Snapshot {
             rss_kib: text("proc/self/status").as_deref().and_then(parse_vm_rss_kib),
             uptime_secs: text("proc/uptime").as_deref().and_then(parse_uptime_secs),
             firmware: None,
-            load: text("proc/loadavg").as_deref().and_then(parse_loadavg),
             address: None,
         }
     }
@@ -198,13 +194,6 @@ pub fn parse_stat(text: &str) -> Option<(u64, u64, u32)> {
     Some((total, idle, cores))
 }
 
-/// The first three fields of `/proc/loadavg`.
-pub fn parse_loadavg(text: &str) -> Option<[f32; 3]> {
-    let mut fields = text.split_whitespace();
-    let mut next = || fields.next()?.parse::<f32>().ok().filter(|v| v.is_finite() && *v >= 0.0);
-    Some([next()?, next()?, next()?])
-}
-
 /// This process's CPU time so far. Covers every thread, but not the
 /// `--prelayout` child, which is why the page labels it the app process.
 pub fn process_cpu_ns() -> u64 {
@@ -229,8 +218,7 @@ pub fn read_cpu(root: &Path) -> Option<CpuSample> {
 /// `mem_total`, `mem_available` (KiB), `mem_estimated` (`1` to show the
 /// `(est.)` suffix an old kernel produces), `rss` (KiB), `uptime` (seconds),
 /// `firmware` (text), `storage_free`, `storage_total` (bytes),
-/// `cpu_system`, `cpu_verso` (percentages) and `load` (three numbers
-/// separated by spaces).
+/// `cpu_system` and `cpu_verso` (percentages).
 ///
 /// Unknown keys and unparsable values are ignored, so a capture script can
 /// set only what its page shows.
@@ -254,7 +242,6 @@ pub fn parse_sim(spec: &str) -> SimReadings {
             "storage_total" => total_b = number(),
             "cpu_system" => cpu_system = value.parse::<f32>().ok(),
             "cpu_verso" => cpu_verso = value.parse::<f32>().ok(),
-            "load" => snap.load = parse_loadavg(value),
             "address" => snap.address = value.parse().ok(),
             _ => {}
         }
@@ -607,14 +594,6 @@ intr 12345
         let (system, verso) = cpu_percentages(&before, &after).expect("a reading, not a crash");
         assert_eq!(system.round(), 50.0);
         assert_eq!(verso.round(), 50.0, "one core assumed, not infinity clamped to 100");
-    }
-
-    #[test]
-    fn loadavg_takes_three_numbers_and_rejects_nonsense() {
-        assert_eq!(parse_loadavg("0.52 0.41 0.38 1/231 1234\n"), Some([0.52, 0.41, 0.38]));
-        assert_eq!(parse_loadavg("0.52 0.41\n"), None);
-        assert_eq!(parse_loadavg("x y z\n"), None);
-        assert_eq!(parse_loadavg("-1.0 0.0 0.0\n"), None);
     }
 
     #[test]

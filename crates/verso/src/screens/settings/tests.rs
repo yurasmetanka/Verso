@@ -733,7 +733,7 @@ fn every_setting_can_still_be_changed() {
          page_animation page_chars page_flash page_layout page_numbers prelayout progress_sync reading_mark rtl_page_turns screen_flash \
          series_badges show_store_books skip_hidden sleep_background sleep_cover_background sleep_cover_fit \
          sleep_fit sleep_line sleep_line_progress sleep_line_texts sleep_order sleep_picture sleep_show stop_kindle_store stretch_covers swap_page_buttons swipe_flashes \
-         tap_turns tap_zones text_files text_files_min_kb text_shaping transfer_code translate_provider typography ui_font wifi_auto";
+         tap_turns tap_zones text_files text_shaping transfer_code translate_provider typography ui_font wifi_auto";
     let changed: Vec<_> = changed.iter().map(String::as_str).collect();
     let missing: Vec<_> = expected.split_whitespace().filter(|key| !changed.contains(key)).collect();
     assert_eq!(missing, Vec::<&str>::new(), "changed: {changed:?}");
@@ -753,6 +753,7 @@ fn every_setting_can_still_be_changed() {
         "developer",
         // Only in the file itself.
         "hostname",
+        "text_files_min_kb",
         // What Verso notes for itself.
         "exit_tile_offered",
         "setup_done",
@@ -959,7 +960,6 @@ fn summaries_follow_the_settings() {
     is(PageId::Refresh, "Every page");
     set(|s| s.page_flash = 7);
     is(PageId::Refresh, "Every 7 pages");
-    is(PageId::TextFiles, "Over 50 KB");
     is(PageId::Home, "Recent books, stats");
     set(|s| s.home_reading_stats = false);
     is(PageId::Home, "Recent books");

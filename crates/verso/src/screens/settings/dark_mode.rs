@@ -12,7 +12,7 @@ use super::model::{Page, Row, RowEvent, RowId, Section};
 /// After how many pages a page is cleared in dark mode (`None` = as in light
 /// mode, 0 = never).
 const DARK_FLASH_CHOICES: [Option<u32>; 5] = [None, Some(6), Some(12), Some(24), Some(0)];
-/// The width of As light, the one choice in words.
+/// The width of Same as light mode, the one choice in words.
 const AS_LIGHT_MM: f32 = 12.7;
 
 const DARK_PICTURES: [DarkPictures; 3] = [DarkPictures::NoFlash, DarkPictures::Changed, DarkPictures::Full];
@@ -147,6 +147,7 @@ impl Page for DarkModePage {
                 vec![
                     Row::choice("preset", "", DARK_PRESETS.iter().map(|p| p.label(l10n)), preset)
                         .enabled(on)
+                        .note(l10n.t("dark-flashes-note"))
                         .search(l10n.t("dark-flashes"))
                         .keywords(l10n.keywords("dark-kw-flashes")),
                 ],
@@ -173,7 +174,7 @@ impl Page for DarkModePage {
                     Row::choice(
                         "pictures",
                         "",
-                        [l10n.t("dark-pictures-no-flash"), l10n.t("dark-only-them"), l10n.t("dark-pictures-full")],
+                        [l10n.t("dark-pictures-no-flash"), l10n.t("dark-only-picture"), l10n.t("dark-pictures-screen")],
                         DARK_PICTURES.iter().position(|&p| p == dark.pictures),
                     )
                     .enabled(on)
