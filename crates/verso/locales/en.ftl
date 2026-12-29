@@ -405,7 +405,7 @@ report-saved-title = Report saved
 # Above the address of the page to send a problem report on, which is also the QR code over it.
 report-send-open = To send it, scan this or open:
 # $path is the report’s file.
-report-send-attach = Attach { $path } there. Copy it with Wi-Fi transfer → Files → Reports, or over USB. Book names have been removed.
+report-send-attach = Attach { $path } there. Copy it with Wi-Fi transfer → Files → Reports, or over USB. Book names have been removed, but anyone can read what you post there.
 screenshot-in =
     { $count ->
         [one] Screenshot in { $count } second
