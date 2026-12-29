@@ -495,3 +495,41 @@ fn details_shows_the_cover_as_it_is_kept_and_asks_for_no_other() -> anyhow::Resu
     std::fs::remove_dir_all(root)?;
     Ok(())
 }
+
+#[test]
+fn searchs_newest_covers_are_decoded_behind_the_keyboard() -> anyhow::Result<()> {
+    let (store, root) = warm_fixture("lately", 0)?;
+    let t = Theme::for_dpi(300);
+    let screen = Rect::new(0, 0, 1272, 1696);
+    let mut books = browsing_books(&t, screen, Rc::new(Worker::stub()), store.clone());
+    let (mut canvas, mut text, mut icons) = renderers(1272, 1696);
+    let mut draw = |books: &mut Books| {
+        books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
+    };
+    with_cx(&t, screen, |cx| {
+        // The newest of all have no art.
+        books.navigate(Some("/books/F0".into()), cx);
+        books.toggle_search(cx);
+    });
+    // Every cover the prefetcher still has is left out, never waited for.
+    books.thumbnails = Thumbnails::prefetching(store.clone());
+    draw(&mut books);
+    let decoded = books.thumbnails.images.len();
+    assert!(books.covers_due || decoded == lately::MOST, "{decoded} covers");
+    books.thumbnails.wait_prefetch();
+    // It comes with a redraw of its own.
+    books.covers_due = true;
+    with_cx(&t, screen, |cx| {
+        *cx.needs_redraw = false;
+        books.show_decoded(cx);
+        assert!(*cx.needs_redraw && !books.covers_due);
+    });
+    // From memory now: with the files gone, nothing fails.
+    std::fs::rename(store.covers_dir(), root.join("covers-away"))?;
+    draw(&mut books);
+    assert!(!books.covers_due && books.thumbnails.failed.is_empty());
+    assert_eq!(books.thumbnails.images.len(), lately::MOST);
+    drop(books);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}

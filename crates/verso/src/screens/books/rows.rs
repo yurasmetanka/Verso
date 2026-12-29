@@ -1,6 +1,6 @@
 //! Library's grid (`library_grid`): covers with their titles, or in List rows
-//! of one height, in one column or two on a wide screen, which Search always
-//! has (`list_grid`). A row has a small cover, title over author · series ·
+//! of one height, in one column or two on a wide screen, which Search has for
+//! what it finds (`list_grid`). A row has a small cover, title over author · series ·
 //! format tag, and at the right how far the book is read; a folder's or
 //! group's has its picture (`folder_tile`) small, its name and count, and a ›.
 //! Groups are always rows, whatever the view (`Books::list`). While selecting,
@@ -72,6 +72,34 @@ fn cover_rows(screen: Rect, h: i32, t: &Theme) -> (i32, i32) {
     (rows, w.min(cover_h * 2 / 3).max(1))
 }
 
+/// The cells of Library's covers, all of one size.
+pub(super) struct CoverCells {
+    pub cols: i32,
+    rows: i32,
+    w: i32,
+    pub cell_h: i32,
+    pub gap_x: i32,
+}
+
+impl CoverCells {
+    /// How wide `cols` of them are.
+    pub fn width(&self, cols: i32) -> i32 {
+        cols * self.w + (cols - 1) * self.gap_x
+    }
+}
+
+/// The covers that fill `area`, Library's.
+pub(super) fn cover_cells(screen: Rect, area: Rect, t: &Theme) -> CoverCells {
+    let least = t.mm(COLUMN_GAP_MM);
+    let (rows, w) = cover_rows(screen, area.h, t);
+    let cols = ((area.w + least) / (w + least)).max(2);
+    let w = w.min((area.w - (cols - 1) * least) / cols);
+    // Cells are exactly as wide as covers, so all covers on a page have one
+    // size.
+    let gap_x = (area.w - cols * w) / (cols - 1);
+    CoverCells { cols, rows, w, cell_h: w * 3 / 2 + labels_h(t), gap_x }
+}
+
 /// What a grid holds: so many items, or parts with a heading over each.
 #[derive(Clone, Copy)]
 pub(super) enum Items<'a> {
@@ -92,16 +120,11 @@ pub(super) fn library_grid(screen: Rect, area: Rect, items: Items, view: Library
     let count = if let Items::Count(count) = items { count } else { 0 };
     match view {
         LibraryView::Tiles => {
-            let least = t.mm(COLUMN_GAP_MM);
-            let (rows, w) = cover_rows(screen, area.h, t);
-            let cols = ((area.w + least) / (w + least)).max(2);
-            let w = w.min((area.w - (cols - 1) * least) / cols);
-            // Cells are exactly as wide as covers, so all covers on a page
-            // have one size.
-            let gap_x = (area.w - cols * w) / (cols - 1);
-            let (cell_h, gap_y) = (w * 3 / 2 + labels_h(t), t.mm(ROW_GAP_MM));
+            let covers = cover_cells(screen, area, t);
+            let CoverCells { cols, rows, cell_h, gap_x, .. } = covers;
+            let gap_y = t.mm(ROW_GAP_MM);
             let mut grid = Grid::new(count, cols as usize, rows as usize);
-            let (w, h) = (cols * w + (cols - 1) * gap_x, rows * cell_h + (rows - 1) * gap_y);
+            let (w, h) = (covers.width(cols), rows * cell_h + (rows - 1) * gap_y);
             if let Items::Parts(parts) = items {
                 grid.place_parts(Rect { w, ..area }, gap_x, gap_y, cell_h, parts.iter().copied(), headings(t));
                 return grid;
@@ -187,7 +210,7 @@ struct NamedRow<'a> {
 }
 
 impl Books {
-    /// The grid has rows (Home always shows covers): always in Search, in
+    /// The grid has rows (Home always shows covers): for what Search finds, in
     /// List, and at the top of a view of groups, where Show only decides how
     /// the books inside look.
     pub(super) fn list(&self) -> bool {
@@ -195,7 +218,11 @@ impl Books {
     }
     /// The view the grid is laid out in.
     pub(super) fn shown_view(&self) -> LibraryView {
-        if self.search.is_some() || self.at_groups() { LibraryView::List } else { self.view }
+        match &self.search {
+            Some(search) if search.asks_nothing() => LibraryView::Tiles,
+            None if !self.at_groups() => self.view,
+            _ => LibraryView::List,
+        }
     }
 
     /// Item `i` as a row in `cell`, with a line above it, but not above the

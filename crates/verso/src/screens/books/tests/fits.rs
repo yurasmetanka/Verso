@@ -279,12 +279,23 @@ fn books_layout_fits_six_screens() -> anyhow::Result<()> {
                 let what = format!("{w}x{h} {what}");
                 assert!(block.contains_rect(&search.field.rect()), "{what}");
                 assert!(books.frame.head.rect().bottom() <= books.grid.rect().y, "{what}");
-                let shown = if books.books.is_empty() { search.rows() } else { &books.grid };
+                let covers = &books.grid;
+                let shown = if books.asks_nothing() { search.rows() } else { covers };
                 assert!(!shown.cells().is_empty() && shown.rect().bottom() <= block.y, "{what}");
-                (shown.cells().len(), shown.count)
+                let apart = covers.count == 0 || covers.rect().bottom() < shown.rect().y;
+                assert!(apart || !books.asks_nothing(), "{what}: the searches under the covers");
+                (shown.cells().len(), shown.count, covers.count)
             };
-            let (shown, all) = layout(&mut books, "searched before");
-            assert!(shown == all || landscape && shown >= 2, "{w}x{h}: {shown} of {all}");
+            // Over the keyboard of a low screen the covers give way; elsewhere they
+            // leave room for one search or more.
+            let (shown, all, covers) = layout(&mut books, "searched before");
+            assert_eq!(covers, if landscape { 0 } else { 4 }, "{w}x{h}");
+            assert!(shown == all || shown >= if landscape { 2 } else { 1 }, "{w}x{h}: {shown} of {all}");
+            books.show_keyboard(false, &t);
+            let (more, all, covers) = layout(&mut books, "searched before, keyboard away");
+            assert!(covers == 4, "{w}x{h}: {more} of {all}");
+            assert!(landscape || more == all || more > shown, "{w}x{h}: {more} of {all}");
+            books.show_keyboard(true, &t);
             books.edit_search(&TextInput::Insert("Title".into()), cx);
             books.apply_search(cx);
             layout(&mut books, "typing");
