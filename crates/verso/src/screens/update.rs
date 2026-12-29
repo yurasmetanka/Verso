@@ -526,6 +526,7 @@ pub(crate) fn test_keeper() -> Arc<crate::platform::wifi::Keeper> {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -538,10 +539,10 @@ pub(super) fn fit_samples(
     );
     for (name, file) in [("OfferQuestion", None), ("OfferQuestion from file", Some(file))] {
         let offer = OfferQuestion::new(sample_offer("Faster page turns."), file, l10n);
-        samples.extend(offer.question.fit_parts(name, t, screen, text, l10n));
+        samples.extend(offer.question.fit_parts(name, t, screen, side, text, l10n));
     }
     let back = GoBackSheet::new(&"10.12.3".parse().unwrap(), &"10.11.0".parse().unwrap(), l10n);
-    samples.extend(back.0.fit_parts("GoBackSheet", t, screen, text, l10n));
+    samples.extend(back.0.fit_parts("GoBackSheet", t, screen, side, text, l10n));
     let root = "/nonexistent".into();
     let updates = Arc::new(Updates::new(
         update::Paths::at(root, verso_update::Platform::Kindle),
@@ -553,7 +554,7 @@ pub(super) fn fit_samples(
     let part = || "Russian word forms".to_owned();
     for job in [Job::Update(version.clone()), Job::InstallModule(part()), Job::RemoveModule(part())] {
         let panel = progress_panel(&job, &updates, l10n);
-        samples.extend(panel.fit_parts("UpdateScreen", t, screen, text, l10n));
+        samples.extend(panel.fit_parts("UpdateScreen", t, screen, side, text, l10n));
     }
     let mut screen_of = UpdateScreen {
         status: updates.status(),
@@ -568,7 +569,7 @@ pub(super) fn fit_samples(
         finish: None,
         refused: true,
     };
-    samples.extend(screen_of.trouble_panel().unwrap().fit_parts("UpdateScreen refused", t, screen, text, l10n));
+    samples.extend(screen_of.trouble_panel().unwrap().fit_parts("UpdateScreen refused", t, screen, side, text, l10n));
     screen_of.refused = false;
     let part = || "ru-forms-10.12.3.tar.gz".to_owned();
     for error in [
@@ -584,7 +585,14 @@ pub(super) fn fit_samples(
         DownloadError::Blocked(vec![part(), part()]),
     ] {
         screen_of.status.download = Some(DownloadState::Failed(error));
-        samples.extend(screen_of.trouble_panel().unwrap().fit_parts("UpdateScreen trouble", t, screen, text, l10n));
+        samples.extend(screen_of.trouble_panel().unwrap().fit_parts(
+            "UpdateScreen trouble",
+            t,
+            screen,
+            side,
+            text,
+            l10n,
+        ));
     }
     samples
 }

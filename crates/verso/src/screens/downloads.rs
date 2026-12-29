@@ -158,6 +158,7 @@ pub(super) fn sample_module_file() -> (Module, Arc<ModuleFile>) {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -169,7 +170,7 @@ pub(super) fn fit_samples(
     ]
     .into_iter()
     .flat_map(|(name, remove, file)| {
-        ModuleSheet::new(module.clone(), remove, file, l10n).question.fit_parts(name, t, screen, text, l10n)
+        ModuleSheet::new(module.clone(), remove, file, l10n).question.fit_parts(name, t, screen, side, text, l10n)
     })
     .collect()
 }

@@ -619,7 +619,6 @@ rollback-wont-offer-again = No volverá a ofrecer { $version }.
 
 ## Settings: Top-Level, Pages & Shared
 
-settings-title = Ajustes
 settings-search-placeholder = Buscar ajustes
 settings-no-match = Sin ajustes coincidentes
 settings-save-failed = Error al guardar { $what }
@@ -842,8 +841,6 @@ catalog-kw-address = url opds, dirección servidor
 catalog-kw-login = usuario, contraseña
 catalog-kw-test = comprobar conexión
 catalog-kw-remove = borrar catálogo
-catalog-kw-folder = carpeta descargas
-catalog-kw-folder-default = carpeta automática
 settings-what-catalog-folder = dónde guardar libros descargados
 settings-what-calibre-address = la dirección de calibre
 settings-what-calibre-password = la contraseña de calibre

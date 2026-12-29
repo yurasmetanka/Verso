@@ -175,25 +175,38 @@ fn the_synopsis_gets_the_whole_lines_left_between_author_and_chapter() {
     assert_eq!(LeadText::at(shorter, 1, true, true, &t).synopsis.h, 0);
 }
 
+/// Today, when it lasts another minute; just before midnight, tomorrow.
+fn a_day_that_lasts() -> crate::stats::Day {
+    let day_at = |unix| crate::stats::Day::at(unix, crate::clock::utc_offset).expect("the clock is set");
+    loop {
+        let now = crate::update::unix_now();
+        if day_at(now) == day_at(now + 60) {
+            return day_at(now);
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+}
+
 /// What the label says is `screens::nav`'s; here, when it is read again.
 #[test]
 fn the_stats_button_follows_a_book_a_goal_a_wake_and_the_clock() -> anyhow::Result<()> {
     use crate::stats::Day;
     let (store, root) = collection_fixture("stats-label")?;
-    let read = |mins: u64| {
-        let today = Day::today().unwrap();
+    let today = a_day_that_lasts();
+    let read_on = |day: Day, mins: u64| {
         let summary = crate::stats::store::StatsSummary {
             version: 1,
-            date: today.to_string(),
+            date: day.to_string(),
             today_secs: mins * 60,
             today_pages: Some(mins),
-            week_start: today.monday().to_string(),
+            week_start: day.monday().to_string(),
             week_secs: mins * 60,
             week_pages: Some(mins),
         };
         std::fs::create_dir_all(crate::stats::store::dir(&root))?;
         crate::store::atomic(&crate::stats::store::dir(&root).join("summary.json"), &summary)
     };
+    let read = |mins| read_on(today, mins);
     store.update_settings(|s| (s.daily_reading_goal_mins, s.daily_reading_goal_pages) = (30, 50))?;
     open_books(&store, &store.library(), 1, 1)?;
     let (mut books, t, screen) = paperwhite_home(&store);
@@ -213,8 +226,8 @@ fn the_stats_button_follows_a_book_a_goal_a_wake_and_the_clock() -> anyhow::Resu
     read(50)?;
     books.on_wake(std::time::Instant::now());
     assert_eq!(stats_label(&books), "Goal met");
-    // With the clock too: at midnight the day starts over.
-    read(0)?;
+    // With the clock too: after midnight what was read is yesterday's.
+    read_on(Day(today.0 - 1), 50)?;
     with_cx(&t, screen, |cx| {
         books.clock_due = Some(cx.now);
         books.on_tick(cx);

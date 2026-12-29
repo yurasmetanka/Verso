@@ -60,8 +60,6 @@ pub enum Action {
     None,
     /// Open another screen on top of this one.
     Push(Box<dyn Screen>),
-    /// Open several, the last on top: a page with the pages it's under.
-    PushAll(Vec<Box<dyn Screen>>),
     /// Close this screen and go back to the one below.
     Pop,
     /// Leave Verso.

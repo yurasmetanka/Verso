@@ -603,7 +603,6 @@ rollback-wont-offer-again = A versão { $version } não voltará a ser proposta.
 
 ## Definições: menu principal, páginas e termos comuns
 
-settings-title = Definições
 settings-search-placeholder = Pesquisar nas definições
 settings-no-match = Nenhuma definição encontrada
 settings-save-failed = Não foi possível guardar: { $what }
@@ -815,8 +814,6 @@ catalog-kw-address = url opds, endereço do servidor
 catalog-kw-login = nome de utilizador, palavra-passe
 catalog-kw-test = verificar ligação
 catalog-kw-remove = apagar catálogo
-catalog-kw-folder = pasta de descargas
-catalog-kw-folder-default = pasta automática
 settings-what-catalog-folder = destino dos livros descarregados
 catalog-loading = A carregar…
 catalog-truncated = A mostrar as primeiras { $limit } entradas; esta lista continua no servidor

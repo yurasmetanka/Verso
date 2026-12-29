@@ -655,11 +655,11 @@ impl Contents {
 pub fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::screens::{book_page::places, reader_menu::BookKind};
-    use crate::ui::widgets::side_panel::Side;
     let (now, map) = (Instant::now(), crate::document::PageMap::default());
     let toc = [TocEntry { title: "One".into(), level: 1, page: 0, position: Position::default(), y: None }];
     let numbering = PageNumbering {
@@ -668,8 +668,8 @@ pub fn fit_samples(
         mode: crate::page_layout::PageNumbers::Screen,
         hidden: crate::reader::hidden::Hidden::none(),
     };
-    let places = places(BookKind::Text, true, Side::Right);
-    let setup = Setup { places, twelve_hours: false, hand: Side::Right, side: Side::Right, now };
+    let places = places(BookKind::Text, true, side);
+    let setup = Setup { places, twelve_hours: false, hand: side, side, now };
     let book = Book {
         toc: toc.into(),
         numbering,

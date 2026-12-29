@@ -386,10 +386,10 @@ pub(super) fn selection_delete_message(contents: &files::Contents, l10n: L10n) -
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    let side = crate::ui::widgets::side_panel::Side::Right;
     let mut selection = Selection::new(Target::Book(String::new()), side, l10n);
     selection.bar.place(screen, t);
     selection.bar.fit_samples(text, t)

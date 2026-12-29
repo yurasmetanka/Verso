@@ -204,11 +204,12 @@ pub(in crate::screens::reader) fn fills(
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    let mut parts = keep_question(l10n).fit_parts("Keep the note", t, screen, text, l10n);
-    for editor in samples(t, screen, Side::Right, l10n) {
+    let mut parts = keep_question(l10n).fit_parts("Keep the note", t, screen, side, text, l10n);
+    for editor in samples(t, screen, side, l10n) {
         let block = editor.keyboard.rect();
         if let Some(tile) = &editor.delete {
             let (needed, room) = tile.label_fit(t, text);

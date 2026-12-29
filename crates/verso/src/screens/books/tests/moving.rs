@@ -62,6 +62,21 @@ fn fixture(label: &str) -> anyhow::Result<(Books, Store, PathBuf, Theme, Rect)> 
 fn path_of(books: &Books, id: &str) -> PathBuf {
     books.index.books.iter().find(|book| book.id == id).unwrap().path.clone()
 }
+/// Where Home says the book read last is, the next time Verso starts. Closing
+/// can cut the summary's rebuild short, which deletes it; the start then makes
+/// it again.
+#[track_caller]
+fn home_path(store: &Store, t: &Theme, screen: Rect) -> PathBuf {
+    let _books = Books::with_store(t, screen, Rc::new(Worker::stub()), store.clone());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        if let Some(summary) = store.home_summary() {
+            return summary.resume().expect("a book was read").book.path.clone();
+        }
+        assert!(std::time::Instant::now() < deadline, "Home never gets its summary");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
 fn some_books<const N: usize>(ids: [&str; N]) -> Vec<Target> {
     ids.map(|id| Target::Book(id.into())).into()
 }
@@ -268,9 +283,7 @@ fn answers_about_a_taken_name_count_once_or_for_the_rest() -> anyhow::Result<()>
         });
         drop(b);
         let saved = store.library();
-        if let Some(summary) = store.home_summary() {
-            assert_eq!(summary.resume().unwrap().book.path, saved.books.iter().find(|e| e.id == "0").unwrap().path);
-        }
+        assert_eq!(home_path(&store, &t, screen), saved.books.iter().find(|e| e.id == "0").unwrap().path);
         std::fs::remove_dir_all(root)?;
     }
     Ok(())
@@ -389,9 +402,7 @@ fn what_is_moved_is_saved_if_quitting_or_sleeping_during_a_question() -> anyhow:
         });
         drop(b);
         assert_eq!(saved_path(), Some(dest.join("A.epub")));
-        if let Some(summary) = store.home_summary() {
-            assert_eq!(summary.resume().unwrap().book.path, dest.join("A.epub"));
-        }
+        assert_eq!(home_path(&store, &t, screen), dest.join("A.epub"));
         std::fs::remove_dir_all(root)?;
     }
     Ok(())

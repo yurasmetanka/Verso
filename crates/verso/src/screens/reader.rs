@@ -918,15 +918,16 @@ fn file_title(path: &std::path::Path) -> String {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    let mut samples = end::fit_samples(t, screen, text, l10n);
-    samples.extend(offer::fit_samples(t, screen, text, l10n));
-    samples.extend(SearchBar::new(t, screen, Side::Right, l10n).fit_samples(t, text, l10n));
-    samples.extend(panels::fit_samples(t, screen, text, l10n));
-    samples.extend(annotations::fit_samples(t, screen, text, l10n));
-    samples.extend(fits::fit_samples(t, screen, text, l10n));
+    let mut samples = end::fit_samples(t, screen, side, text, l10n);
+    samples.extend(offer::fit_samples(t, screen, side, text, l10n));
+    samples.extend(SearchBar::new(t, screen, side, l10n).fit_samples(t, text, l10n));
+    samples.extend(panels::fit_samples(t, screen, side, text, l10n));
+    samples.extend(annotations::fit_samples(t, screen, side, text, l10n));
+    samples.extend(fits::fit_samples(t, screen, side, text, l10n));
     samples
 }
 #[cfg(test)]

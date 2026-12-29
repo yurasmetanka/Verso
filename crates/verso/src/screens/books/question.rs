@@ -34,12 +34,13 @@ pub(super) fn ask(
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     let s = &t.sizes;
     let page = Rect { y: screen.y + s.status_h, h: screen.h - s.status_h - s.reading_bar_h, ..screen };
-    let jump = |pages| JumpPanel::new(crate::ui::widgets::side_panel::Side::Right, page, vec![('A', 0)], (0, pages), t);
+    let jump = |pages| JumpPanel::new(side, page, vec![('A', 0)], (0, pages), t);
     let mut samples: Vec<_> = [9, 99, 999].into_iter().flat_map(|n| jump(n).fit_samples(text, l10n, t)).collect();
     let mark = || ConfirmRequest::Mark(Marked::Several(1), Vec::new(), true);
     let named = |key| Title::named(key, "");
@@ -61,7 +62,7 @@ pub(super) fn fit_samples(
     ] {
         let answer = (Icon::Check, l10n.t(answer).into_owned());
         let question = ask(mark(), title, body, answer, l10n.t(leave).into_owned());
-        samples.extend(question.fit_parts("Question", t, screen, text, l10n));
+        samples.extend(question.fit_parts("Question", t, screen, side, text, l10n));
     }
     samples
 }

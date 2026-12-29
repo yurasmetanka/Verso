@@ -606,7 +606,6 @@ rollback-wont-offer-again = Повече няма да предлага { $versi
 
 ## Settings: Top-Level, Pages & Shared
 
-settings-title = Настройки
 settings-search-placeholder = Търсене в настройките
 settings-no-match = Няма съвпадащи настройки
 settings-save-failed = Не може да се запази: { $what }
@@ -818,8 +817,6 @@ catalog-kw-address = opds url, адрес на сървъра
 catalog-kw-login = потребителско име, парола
 catalog-kw-test = проверка на връзката
 catalog-kw-remove = изтриване на каталог
-catalog-kw-folder = папка за изтегляния
-catalog-kw-folder-default = автоматична папка
 settings-what-catalog-folder = където отиват изтеглените книги
 catalog-loading = Зареждане…
 catalog-truncated = Показани са първите { $limit } записа; списъкът продължава на сървъра

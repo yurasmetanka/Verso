@@ -239,6 +239,7 @@ impl SignInPanel {
     /// Its parts for `screens/fit_tests.rs`.
     pub(super) fn fit_parts(
         screen: Rect,
+        side: Side,
         step: &SignInStep,
         text: &mut TextRenderer,
         t: &Theme,
@@ -247,13 +248,14 @@ impl SignInPanel {
     ) -> Vec<crate::ui::fit::Parts> {
         use crate::ui::fit::Parts;
         if let SignInStep::Failed(error) = step {
-            return failed_question(format::sign_in_error(error, l10n), l10n).fit_parts(name, t, screen, text, l10n);
+            return failed_question(format::sign_in_error(error, l10n), l10n)
+                .fit_parts(name, t, screen, side, text, l10n);
         }
         let mut this = Self::new(l10n);
         let s = &t.sizes;
         let page = Rect { y: screen.y + s.status_h, h: screen.h - s.status_h - s.reading_bar_h, ..screen };
         let open = open_text(step, l10n);
-        this.place(text, page, Side::Right, &open, t, l10n);
+        this.place(text, page, side, &open, t, l10n);
         let (places, panel) = (this.places, this.panel.as_ref().expect("placed").rect());
         let mut parts = Vec::new();
         let words = [

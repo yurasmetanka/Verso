@@ -536,6 +536,7 @@ pub(super) fn fullest(origin: Origin, store: Store) -> Flow {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -567,8 +568,8 @@ pub(super) fn fit_samples(
         ] {
             let flow = Flow { origin, store: store.clone(), waker: Waker::new(|| {}), stage, job: None };
             parts.extend(match panel_for(&flow, l10n) {
-                Panel::Works(panel) => panel.fit_parts("ImportPanel", t, screen, text, l10n),
-                Panel::Says(question) => question.fit_parts("ImportPanel", t, screen, text, l10n),
+                Panel::Works(panel) => panel.fit_parts("ImportPanel", t, screen, side, text, l10n),
+                Panel::Says(question) => question.fit_parts("ImportPanel", t, screen, side, text, l10n),
             });
         }
     }

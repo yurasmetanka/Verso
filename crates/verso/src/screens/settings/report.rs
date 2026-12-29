@@ -15,8 +15,9 @@ pub(super) fn saved(filename: &str, l10n: L10n) -> Question<()> {
 pub(super) fn fit_samples(
     t: &crate::ui::theme::Theme,
     screen: crate::geom::Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    saved("report-20261122-123000.txt", l10n).fit_parts("Report saved", t, screen, text, l10n)
+    saved("report-20261122-123000.txt", l10n).fit_parts("Report saved", t, screen, side, text, l10n)
 }
