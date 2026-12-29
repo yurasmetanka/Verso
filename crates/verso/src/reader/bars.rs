@@ -439,7 +439,7 @@ impl BarData<'_> {
             }
             None => (entry.page as u64, self.pages as u64),
         };
-        (at > 0 && at < end).then(|| at as f32 / end as f32)
+        (at > 0 && at < end).then_some(at as f32 / end as f32)
     }
 }
 
