@@ -25,14 +25,14 @@ fn says_when_relative_to_now() {
     for (l10n, dt, now, since_text, ago_text) in [
         (en(), at(2026, 3, 1, 9, 5), now, "today at 09:05", "today"),
         (en(), at(2026, 2, 28, 23, 59), now, "yesterday at 23:59", "yesterday"),
-        (en(), at(2026, 2, 27, 8, 0), now, "on 27 Feb", "2 days ago"),
-        (en(), at(2026, 2, 26, 8, 0), now, "on 26 Feb", "3 days ago"),
+        (en(), at(2026, 2, 27, 8, 0), now, "27 Feb", "2 days ago"),
+        (en(), at(2026, 2, 26, 8, 0), now, "26 Feb", "3 days ago"),
         (en(), at(2025, 12, 31, 8, 0), new_year, "yesterday at 08:00", "yesterday"),
-        (en(), at(2026, 2, 22, 8, 0), now, "on 22 Feb", "7 days ago"),
-        (en(), at(2026, 2, 21, 8, 0), now, "on 21 Feb", "21 Feb"),
-        (en(), at(2025, 11, 3, 8, 0), now, "on 3 Nov 2025", "3 Nov 2025"),
+        (en(), at(2026, 2, 22, 8, 0), now, "22 Feb", "7 days ago"),
+        (en(), at(2026, 2, 21, 8, 0), now, "21 Feb", "21 Feb"),
+        (en(), at(2025, 11, 3, 8, 0), now, "3 Nov 2025", "3 Nov 2025"),
         // A time ahead of the clock (it was set back) shows its date.
-        (en(), at(2026, 3, 4, 8, 0), now, "on 4 Mar", "4 Mar"),
+        (en(), at(2026, 3, 4, 8, 0), now, "4 Mar", "4 Mar"),
         (ru(), at(2026, 3, 1, 9, 5), now, "сегодня в 09:05", "сегодня"),
         (ru(), at(2026, 2, 26, 8, 0), now, "26 фев", "3 дня назад"),
         (ru(), at(2025, 11, 3, 8, 0), now, "3 ноя 2025", "3 ноя 2025"),
@@ -147,7 +147,7 @@ fn update_failures_have_a_heading_and_plain_words() {
         (
             DownloadError::Check(CheckError::Release(ReleaseError::BadSignature)),
             "The update failed verification",
-            "The release isn’t signed by Verso, so nothing was downloaded.",
+            "The release’s signature isn’t right, so nothing was downloaded.",
         ),
         (
             DownloadError::Check(CheckError::Refused(stale)),
@@ -157,7 +157,7 @@ fn update_failures_have_a_heading_and_plain_words() {
         (
             DownloadError::Check(CheckError::Unread),
             "Couldn’t read the update records",
-            "Couldn’t read Verso’s update records. Try again in a minute.",
+            "Couldn’t read the update records. Try again in a minute.",
         ),
         (
             DownloadError::LowBattery(12),
@@ -174,16 +174,16 @@ fn update_failures_have_a_heading_and_plain_words() {
             "Not enough space",
             "The Kindle’s storage filled up during the download. Remove some books and try again.",
         ),
-        (DownloadError::UpToDate, "Already up to date", "Verso is already up to date."),
+        (DownloadError::UpToDate, "Already up to date", "The newest version is already installed."),
         (
             DownloadError::ReleaseChanged(v("0.5.0")),
             "A newer version came out",
-            "Verso 0.5.0 came out in the meantime. Update again to get it.",
+            "Version 0.5.0 came out in the meantime. Update again to get it.",
         ),
         (
             DownloadError::Module(ModuleRefusal::UpdateFirst),
-            "Update Verso first",
-            "This download needs the newest Verso. Update Verso, then try again.",
+            "Update the app first",
+            "This download needs the newest version of the app. Update it, then try again.",
         ),
         (DownloadError::Module(ModuleRefusal::Installed), "Already installed", "This download is already installed."),
         (DownloadError::Module(ModuleRefusal::Unknown), "Not available", "This download isn’t offered any more."),
@@ -224,11 +224,11 @@ fn update_failures_have_a_heading_and_plain_words() {
         (CheckFailure::Insecure, "The update address isn’t secure (HTTPS)."),
         (CheckFailure::Download, "Couldn’t download the release information."),
         (CheckFailure::NoKeys, "This build has no release keys, so it can’t check."),
-        (CheckFailure::NeedsNewer, "This release needs a newer Verso. Install it by hand."),
+        (CheckFailure::NeedsNewer, "This release needs a newer version first. Install it by hand."),
         (CheckFailure::Manifest, "The release information is damaged."),
-        (CheckFailure::Unsigned, "The release isn’t signed by Verso, so it was ignored."),
+        (CheckFailure::Unsigned, "The release’s signature isn’t right, so it was ignored."),
         (CheckFailure::Stale, "The server offered an older release than before, so it was ignored."),
-        (CheckFailure::Unread, "Couldn’t read Verso’s update records. Try again in a minute."),
+        (CheckFailure::Unread, "Couldn’t read the update records. Try again in a minute."),
         (CheckFailure::Unknown, "The last check failed."),
     ] {
         assert_eq!(check_failure(failure, en()), plain, "{failure:?}");
@@ -299,11 +299,11 @@ fn book_details_show_the_detected_and_tagged_language() {
     let german = DetectedLanguage { code: "de".into(), reliable: true, version: DETECTOR_VERSION };
     let unsure = DetectedLanguage { reliable: false, ..german.clone() };
     for (tag, detected, expected) in [
-        ("en", Some(&german), "German (detected; tagged English)"),
+        ("en", Some(&german), "German (detected; tagged: English)"),
         ("", Some(&german), "German (detected)"),
         ("de-DE", Some(&german), "German"),
         ("en", Some(&unsure), "English"),
-        ("x-klingon", Some(&german), "German (detected; tagged x-klingon)"),
+        ("x-klingon", Some(&german), "German (detected; tagged: x-klingon)"),
         ("x-klingon", None, "x-klingon"),
         ("", None, "Unknown"),
     ] {

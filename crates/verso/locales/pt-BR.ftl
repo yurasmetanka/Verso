@@ -17,7 +17,20 @@ common-details = Detalhes
 common-ok = OK
 common-try-again = Tentar novamente
 switch-off = Não
+stats-goal-off = Não
+dicts-dictionary-off = Não
+sync-reading-off = Não
+sync-server-off = Não
+sleep-line-off = Não
+advanced-prelayout-off = Não
+wifi-off = Não
+dark-mode-off = Não
+tap-turns-off = Não
 switch-on = Sim
+dicts-dictionary-on = Sim
+wifi-on = Sim
+dark-mode-on = Sim
+tap-turns-on = Sim
 
 ## Formatos comuns: meses e datas
 
@@ -87,6 +100,7 @@ browse-folders = Pastas
 browse-all-books = Todos os livros
 browse-authors = Autores
 browse-series = Séries
+covers-series = Séries
 browse-genres = Gêneros
 browse-status = Estado de leitura
 browse-count-folders =
@@ -236,6 +250,7 @@ reader-bar-chapter-pages-left =
 reader-bar-time-left-chapter = { $time } p/ fim do cap.
 reader-bar-time-left-book = { $time } p/ fim do livro
 annotation-style-highlight = Destacar
+notes-highlight-label = Destacar
 annotation-style-underline = Sublinhar
 annotation-style-strikethrough = Riscar
 color-yellow = Amarelo
@@ -262,22 +277,22 @@ update-err-too-large = O servidor de atualizações enviou um arquivo maior do q
 update-err-insecure = O endereço de atualização não usa HTTPS.
 update-err-fetch-other = Não foi possível baixar as informações da versão.
 update-err-no-keys = Esta compilação não tem chaves para verificar a assinatura das versões, por isso não pode procurar atualizações.
-update-err-needs-newer = Esta versão requer uma versão mais recente do Verso. Instale-a manualmente.
+update-err-needs-newer = Esta versão requer uma versão mais recente do { -app-name }. Instale-a manualmente.
 update-err-manifest = As informações da versão estão danificadas.
-update-err-unsigned = A versão foi ignorada porque não tem uma assinatura do Verso.
+update-err-unsigned = A versão foi ignorada porque não tem uma assinatura do { -app-name }.
 update-err-stale = O servidor disponibilizou uma versão anterior à que já tinha indicado. Essa versão foi ignorada.
-update-err-unread = Não foi possível ler o registro de atualizações do Verso. Tente novamente daqui a um minuto.
+update-err-unread = Não foi possível ler o registro de atualizações do { -app-name }. Tente novamente daqui a um minuto.
 update-err-unknown = A última verificação falhou.
 update-status-checking = Procurando atualizações…
 # $error é uma das mensagens update-err-*; $tried e $checked vêm de clock-since-*.
 update-status-error-tried = Tentativa { $tried }: { $error }
 update-status-error-checked = { $error } Última verificação: { $checked }.
 update-status-error-tried-checked = Tentativa { $tried }: { $error } Última verificação: { $checked }.
-update-status-available = O Verso { $version } está disponível para baixar ({ $size }).
-update-status-available-checked = O Verso { $version } está disponível para baixar ({ $size }). Última verificação: { $checked }.
-update-status-available-skipped = O Verso { $version } está disponível para baixar ({ $size }). Você ignorou esta versão.
-update-status-available-skipped-checked = O Verso { $version } está disponível para baixar ({ $size }). Você ignorou esta versão. Última verificação: { $checked }.
-update-status-up-to-date = O Verso está atualizado. Última verificação: { $checked }.
+update-status-available = O { -app-name } { $version } está disponível para baixar ({ $size }).
+update-status-available-checked = O { -app-name } { $version } está disponível para baixar ({ $size }). Última verificação: { $checked }.
+update-status-available-skipped = O { -app-name } { $version } está disponível para baixar ({ $size }). Você ignorou esta versão.
+update-status-available-skipped-checked = O { -app-name } { $version } está disponível para baixar ({ $size }). Você ignorou esta versão. Última verificação: { $checked }.
+update-status-up-to-date = O { -app-name } está atualizado. Última verificação: { $checked }.
 update-status-never-checked = Ainda não foi feita nenhuma verificação.
 update-dl-title-wifi-off = Wi-Fi desligado
 update-dl-title-not-connected = Wi-Fi sem conexão
@@ -291,7 +306,7 @@ update-dl-title-low-battery = Bateria fraca
 update-dl-title-no-space = Espaço insuficiente
 update-dl-title-up-to-date = Já está atualizado
 update-dl-title-newer = Já saiu uma versão mais recente
-update-dl-title-update-first = Atualize primeiro o Verso
+update-dl-title-update-first = Atualize primeiro o { -app-name }
 update-dl-title-already-installed = Já está instalado
 update-dl-title-unavailable = Indisponível
 update-dl-title-already-removed = Já foi removido
@@ -300,13 +315,13 @@ update-dl-title-save = Não foi possível salvar a atualização
 update-dl-title-cancelled = Atualização cancelada
 update-dl-err-not-connected = O Wi-Fi está ligado, mas ainda não se conectou a nenhuma rede. Tente novamente em instantes.
 update-dl-err-manifest = Não foi baixado nada porque as informações da versão estavam danificadas. Tente novamente mais tarde.
-update-dl-err-unsigned = Não foi baixado nada porque a versão não tem uma assinatura do Verso.
+update-dl-err-unsigned = Não foi baixado nada porque a versão não tem uma assinatura do { -app-name }.
 update-dl-err-low-battery = A bateria está em { $percent }%. Para atualizar, carregue-a até { $min }% ou ligue o carregador.
 update-dl-err-no-space = Para atualizar, é preciso liberar mais { $size } de espaço em { $device }. Remova alguns livros e tente novamente.
 update-dl-err-disk-full = O espaço de armazenamento em { $device } acabou durante a transferência. Remova alguns livros e tente novamente.
-update-dl-err-up-to-date = O Verso já está atualizado.
-update-dl-err-release-changed = Enquanto isso, o Verso { $version } foi lançado. Atualize novamente para instalar essa versão.
-update-dl-err-module-update-first = Esta transferência requer a versão mais recente do Verso. Atualize o Verso e tente novamente.
+update-dl-err-up-to-date = O { -app-name } já está atualizado.
+update-dl-err-release-changed = Enquanto isso, o { -app-name } { $version } foi lançado. Atualize novamente para instalar essa versão.
+update-dl-err-module-update-first = Esta transferência requer a versão mais recente do { -app-name }. Atualize o { -app-name } e tente novamente.
 update-dl-err-module-installed = Este componente já está instalado.
 update-dl-err-module-unknown = Este componente não está mais disponível.
 update-dl-err-not-installed = Este componente não está instalado.
@@ -317,12 +332,12 @@ update-dl-err-cancelled = Atualização cancelada.
 dict-dl-err-not-found = Não foi possível encontrar a lista de dicionários no servidor.
 dict-dl-err-http-status = O servidor de dicionários respondeu com erro ({ $code }).
 dict-dl-err-unreachable = Não foi possível contatar o servidor de dicionários. A rede tem acesso à Internet?
-dict-dl-err-catalog-newer = A lista de dicionários requer uma versão mais recente do Verso.
+dict-dl-err-catalog-newer = A lista de dicionários requer uma versão mais recente do { -app-name }.
 dict-dl-err-catalog-damaged = A lista de dicionários está danificada.
-dict-dl-err-catalog-unsigned = A lista de dicionários foi ignorada porque não tem uma assinatura do Verso.
+dict-dl-err-catalog-unsigned = A lista de dicionários foi ignorada porque não tem uma assinatura do { -app-name }.
 dict-dl-err-stale = O servidor enviou uma lista de dicionários mais antiga. Essa lista foi ignorada.
 dict-dl-err-not-offered = Este dicionário não está mais disponível.
-dict-dl-err-update-verso = Este dicionário requer o Verso { $version } ou uma versão mais recente.
+dict-dl-err-update-verso = Este dicionário requer o { -app-name } { $version } ou uma versão mais recente.
 dict-dl-err-low-battery = A bateria está em { $percent }%. Carregue-a até { $min }% ou ligue o carregador.
 dict-dl-err-no-space = Precisa de { $needed } livre; só há { $free }. Remova livros ou dicionários.
 dict-dl-err-disk-full = O espaço de armazenamento acabou. Libere algum espaço e tente novamente.
@@ -360,7 +375,7 @@ ssh-no-keys = Não há chaves SSH. Adicione uma a { $path }
 
 ## Aplicativo, diálogos, suspensão, relatórios e capturas de tela
 
-exit-title = Sair do Verso?
+exit-title = Sair do { -app-name }?
 exit-button = Sair
 exit-dictionary-busy = As configurações dos dicionários ainda estão sendo salvas. Tente novamente em instantes.
 usb-keep-reading = Continuar lendo
@@ -373,7 +388,7 @@ screenshot-still-saving = A captura de tela anterior ainda está sendo salva
 screenshot-save-failed = Não foi possível salvar a captura de tela
 screenshot-saved = Captura de tela salva: { $name }
 screenshot-no-space = Espaço insuficiente para salvar a captura de tela
-screenshot-frozen = Não é possível salvar a captura de tela enquanto o Verso reinicia
+screenshot-frozen = Não é possível salvar a captura de tela enquanto o { -app-name } reinicia
 toast-save-auto-rotate-failed = Não foi possível salvar a configuração de rotação automática
 toast-save-auto-brightness-failed = Não foi possível salvar a configuração de brilho automático
 toast-save-dark-mode-failed = Não foi possível salvar a configuração de modo escuro
@@ -445,11 +460,11 @@ folder-save-library-error = Não foi possível salvar as pastas da biblioteca
 folder-open-error = Não foi possível abrir esta pasta.
 folder-up-to = Subir para { $folder }
 folder-no-subfolders = Sem subpastas
-folder-choice-loose-cap = Há pelo menos 1000 livros na raiz do armazenamento de { $device }, fora das pastas. O Verso não procura livros aí. Mova-os para uma pasta por USB ou em Transferência por Wi-Fi → Arquivos.
+folder-choice-loose-cap = Há pelo menos 1000 livros na raiz do armazenamento de { $device }, fora das pastas. O { -app-name } não procura livros aí. Mova-os para uma pasta por USB ou em Transferência por Wi-Fi → Arquivos.
 folder-choice-loose =
     { $count ->
-        [one] Há { $count } livro na raiz do armazenamento de { $device }, fora das pastas. O Verso não procura livros aí. Mova-o para uma pasta por USB ou em Transferência por Wi-Fi → Arquivos.
-       *[other] Há { $count } livros na raiz do armazenamento de { $device }, fora das pastas. O Verso não procura livros aí. Mova-os para uma pasta por USB ou em Transferência por Wi-Fi → Arquivos.
+        [one] Há { $count } livro na raiz do armazenamento de { $device }, fora das pastas. O { -app-name } não procura livros aí. Mova-o para uma pasta por USB ou em Transferência por Wi-Fi → Arquivos.
+       *[other] Há { $count } livros na raiz do armazenamento de { $device }, fora das pastas. O { -app-name } não procura livros aí. Mova-os para uma pasta por USB ou em Transferência por Wi-Fi → Arquivos.
     }
 folder-choice-zero-books = Sem livros
 folder-choice-cap-books = 1000+ livros
@@ -461,10 +476,10 @@ folder-choice-books-count =
 folder-choice-looking = Procurando livros em { $device }…
 folder-choice-inside-chosen = Esta pasta está dentro de { $folder }, que já está selecionada
 folder-choice-keep-one = Mantenha pelo menos uma pasta selecionada
-dict-folder-verso-always = Esta é a pasta de dicionários do Verso. Está sempre incluída na pesquisa.
+dict-folder-verso-always = Esta é a pasta de dicionários do { -app-name }. Está sempre incluída na pesquisa.
 dict-folder-already = Esta pasta já consta da lista de pastas de dicionários com o nome “{ $name }”.
-dict-folder-max = O Verso só pode pesquisar até { $max } pastas. Remova primeiro uma pasta da lista.
-dict-folder-search-note = O Verso procura dicionários StarDict nesta pasta e nas suas subpastas.
+dict-folder-max = O { -app-name } só pode pesquisar até { $max } pastas. Remova primeiro uma pasta da lista.
+dict-folder-search-note = O { -app-name } procura dicionários StarDict nesta pasta e nas suas subpastas.
 dict-folder-already-simple = Esta pasta já consta da lista de pastas de dicionários.
 dict-folder-save-error = Não foi possível salvar as pastas de dicionários
 dict-folders-title = Pastas de dicionários
@@ -481,10 +496,10 @@ dict-folders-not-found = Não encontrado
 dict-folders-unreadable = Leitura incompleta · { $count }
 dict-folders-limit = Arquivos demais · { $count }
 dict-folders-always-included = Sempre incluída · { $status }
-dict-folders-limit-detail = O Verso interrompeu a pesquisa nesta pasta. Alguns dicionários podem não aparecer.
-dict-folders-verso-detail = O Verso sempre pesquisa na própria pasta. Você pode copiar dicionários StarDict para esta pasta ou qualquer uma de suas subpastas.
-dict-folders-config-error = Não foi possível ler as configurações das pastas de dicionários. O Verso pesquisa apenas na sua própria pasta. Ao adicionar uma pasta, substitui as configurações anteriores. { $error }
-dict-folders-note = O Verso pesquisa nestas pastas e nas respectivas subpastas. Remover uma pasta da lista não apaga arquivos. Toque em uma pasta para ver os detalhes.
+dict-folders-limit-detail = O { -app-name } interrompeu a pesquisa nesta pasta. Alguns dicionários podem não aparecer.
+dict-folders-verso-detail = O { -app-name } sempre pesquisa na própria pasta. Você pode copiar dicionários StarDict para esta pasta ou qualquer uma de suas subpastas.
+dict-folders-config-error = Não foi possível ler as configurações das pastas de dicionários. O { -app-name } pesquisa apenas na sua própria pasta. Ao adicionar uma pasta, substitui as configurações anteriores. { $error }
+dict-folders-note = O { -app-name } pesquisa nestas pastas e nas respectivas subpastas. Remover uma pasta da lista não apaga arquivos. Toque em uma pasta para ver os detalhes.
 dict-folder-removed = Pasta removida da lista: { $name }
 
 ## Importação do KOReader
@@ -550,16 +565,11 @@ ko-import-unreadable =
         [one] Não foi possível ler { $count } livro: { $names }
        *[other] Não foi possível ler { $count } livros: { $names }
     }
-ko-import-unreadable-more =
-    { $count ->
-        [one] Erro ao ler { $count } livro: { $names } e mais { $more }
-       *[other] Erro ao ler { $count } livros: { $names } e mais { $more }
-    }
-ko-import-note-up-to-date = Não há nada a importar: o Verso já tem todos os dados.
+ko-import-note-up-to-date = Não há nada a importar: o { -app-name } já tem todos os dados.
 
 ## Atualizações, reposição da versão anterior e novidades
 
-update-blocked = Inicie o Verso normalmente para instalar atualizações.
+update-blocked = Inicie o { -app-name } normalmente para instalar atualizações.
 update-action = Atualizar
 update-later = Mais tarde
 update-no-notes = Não há notas para esta versão.
@@ -567,14 +577,14 @@ downloads-title = Transferências
 update-installing-module = Instalando { $name }
 update-removing-module = Removendo { $name }
 update-refused-title = Não foi possível reiniciar
-update-refused-body = O Verso não conseguiu salvar o estado de leitura, por isso ficou aberto. A atualização já foi baixada e será instalada quando tentar novamente.
+update-refused-body = O { -app-name } não conseguiu salvar o estado de leitura, por isso ficou aberto. A atualização já foi baixada e será instalada quando tentar novamente.
 update-preparing = Preparando…
-update-restarts-soon = O Verso vai reiniciar dentro de instantes.
+update-restarts-soon = O { -app-name } vai reiniciar dentro de instantes.
 update-to-version = Atualizar para { $version }
-update-note-unchanged = Nada foi alterado: o Verso { $version } continua instalado.
-go-back-title = Voltar ao Verso { $version }?
+update-note-unchanged = Nada foi alterado: o { -app-name } { $version } continua instalado.
+go-back-title = Voltar ao { -app-name } { $version }?
 go-back-confirm = Voltar
-go-back-message = O Verso reinicia com a versão { $previous } e não oferecerá novamente a versão { $current }. Os livros, as configurações e as posições de leitura são mantidos.
+go-back-message = O { -app-name } reinicia com a versão { $previous } e não oferecerá novamente a versão { $current }. Os livros, as configurações e as posições de leitura são mantidos.
 go-back-going = Restaurando a versão anterior…
 rollback-reason-exit = O aplicativo fechou com o erro { $code } durante a inicialização.
 rollback-reason-abort = Um erro interno interrompeu a inicialização.
@@ -583,21 +593,15 @@ rollback-reason-hang = O aplicativo não abriu em dois minutos.
 rollback-reason-interrupted = A inicialização foi interrompida duas vezes, por exemplo, devido a um reinício.
 rollback-reason-install = Não foi possível colocar os arquivos no local correto.
 rollback-reason-other = O iniciador indicou o motivo “{ $reason }”.
-rollback-new-version = a nova versão
-rollback-previous-version = a versão anterior
 rollback-download-undone = Transferência revertida
-rollback-module-requested = A alteração nas transferências foi revertida conforme solicitado. Continua instalado: { $version }.
-rollback-module-failed = O Verso não iniciou após a alteração nas transferências, então a alteração foi revertida. Continua instalado: { $version }.
 rollback-title-previous = Retorno à versão anterior
-rollback-title-version = Retorno ao Verso { $version }
-rollback-summary-requested = O Verso voltou à versão { $version }, conforme solicitado.
+rollback-title-version = Retorno ao { -app-name } { $version }
 rollback-wont-offer-again = A versão { $version } não será oferecida novamente.
 
 ## Configurações: menu principal, páginas e termos comuns
 
 settings-search-placeholder = Pesquisar nas configurações
 settings-no-match = Nenhuma configuração encontrada
-settings-save-failed = Não foi possível salvar: { $what }
 settings-page-about = Sobre { $device }
 settings-page-reading = Leitura
 settings-page-library = Biblioteca
@@ -644,53 +648,6 @@ settings-kw-refresh = imagem residual, piscar, atualização, e-ink, atualizaç�
 settings-kw-catalogs = opds, calibre, baixar livros
 settings-kw-catalog-folder = downloads, onde os livros vão
 settings-kw-about = dispositivo, sistema, modelo, memória, ram, armazenamento, cpu, firmware, tempo de funcionamento, monitor, versão
-settings-what-auto-rotate = rotação automática
-settings-what-auto-wifi = Wi-Fi automático
-settings-what-corner-tap = toque no canto
-settings-what-reading-mark = marca de leitura
-settings-what-dark-mode = modo escuro
-settings-what-deepl-key = chave da API do DeepL
-settings-what-exit-confirm = confirmação de saída
-settings-what-folder-previews = pré-visualizações de pastas
-settings-what-hanging = pontuação suspensa
-settings-what-highlight-colour = cor do destaque
-settings-what-highlight-style = estilo do destaque
-settings-what-home = tela inicial
-settings-what-interface-font = fonte da interface
-settings-what-keyboard-layouts = disposições do teclado
-settings-what-kindle-store = configuração da loja Kindle
-settings-what-koreader = progresso de leitura do KOReader
-settings-what-language = idioma
-settings-what-notes-progress = exclusão das notas do progresso de leitura
-settings-what-orientation = orientação
-settings-what-page-animation = animação ao virar a página
-settings-what-page-buttons = botões de página
-settings-what-double-tap = toque duplo
-settings-what-page-layout = disposição da página
-settings-what-page-chars = caracteres por página
-settings-what-page-numbers = números de página
-settings-what-page-refresh = atualização ao virar a página
-settings-what-screen-refresh = atualização da tela nos menus
-settings-what-progress-bars = barras de progresso
-settings-what-provider = serviço de tradução
-settings-what-rtl-turns = mudança de página da direita para a esquerda
-settings-what-series-numbers = numeração das séries
-settings-what-format-tags = etiquetas de formato
-settings-what-settings = configurações
-settings-what-skip-hidden = omissão de seções ocultas
-settings-what-sleep-screen = tela de suspensão
-settings-what-stretch-covers = ajuste das capas por esticamento
-settings-what-sync-address = endereço de sincronização
-settings-what-sync-options = opções de sincronização
-settings-what-sync-password = senha de sincronização
-settings-what-sync-server = servidor de sincronização
-settings-what-sync-username = nome de usuário da sincronização
-settings-what-tap-zones = zonas de toque
-settings-what-transfer-code = código de transferência
-settings-what-text = configurações de texto
-settings-what-text-files = arquivos de texto
-settings-what-prelayout = pré-paginação em segundo plano
-settings-what-update-checks = verificações de atualizações
 
 ## Informações do dispositivo e recursos do sistema
 
@@ -719,6 +676,7 @@ dark-preset-balanced = Equilibrado
 dark-use = Usar o modo escuro
 dark-refresh-as-light = Modo claro
 dark-refresh-never = Nunca
+refresh-never = Nunca
 dark-chapter-flash-search = Piscar no início dos capítulos no modo escuro
 dark-pictures = Imagens e capas
 dark-pictures-no-flash = Sem cintilação
@@ -763,7 +721,6 @@ library-reset-stats-title = Redefinir todas as estatísticas de leitura?
 library-reset-stats-message = O tempo de leitura, as páginas e as sessões de todos os livros serão apagados, junto com seus dias consecutivos e calendário. As datas de término e sua meta diária ficam. Esta ação não pode ser desfeita.
 library-kw-reset-stats = estatísticas, tempo de leitura, dias consecutivos, limpar, apagar, recomeçar
 catalog-none = Nenhum
-catalog-count-one = 1 catálogo
 catalog-count =
     { $count ->
         [one] { $count } catálogo
@@ -797,13 +754,12 @@ catalog-kw-address = url opds, endereço do servidor
 catalog-kw-login = nome de usuário, senha
 catalog-kw-test = verificar conexão
 catalog-kw-remove = apagar catálogo
-settings-what-catalog-folder = onde vão os livros baixados
 catalog-loading = Carregando…
 catalog-truncated = Mostrando as primeiras { $limit } entradas; a lista continua no servidor
 catalog-search-failed = Não foi possível pesquisar neste catálogo
 catalog-download = Baixar
 catalog-sample = Amostra
-catalog-not-available = Não disponível no Verso
+catalog-not-available = Não disponível no { -app-name }
 catalog-book-gone = Este livro não está mais na biblioteca
 catalog-state-waiting = Aguardando
 catalog-state-finishing = Concluindo…
@@ -821,7 +777,7 @@ catalog-err-not-found = Este livro não está mais no catálogo
 catalog-err-too-large = Este livro é grande demais para baixar
 catalog-err-space = Espaço insuficiente em { $device }
 catalog-err-live-edited = Os dados ao vivo mudaram. Tente baixar novamente
-catalog-err-unsupported = O Verso não lê este formato
+catalog-err-unsupported = O { -app-name } não lê este formato
 catalog-err-unknown-catalog = Este catálogo não está mais salvo
 catalog-err-disk = Não foi possível salvar o livro
 catalog-web-invalid = Verifique o nome, o endereço e o acesso e tente novamente.
@@ -883,6 +839,7 @@ sleep-show-book-cover = Capa do livro
 sleep-show-pictures = Imagens
 sleep-order-in-order = Sequencial
 sleep-fit-fill = Preencher
+sleep-picture-fill = Preencher
 sleep-bg-white = Branco
 sleep-bg-black = Preto
 sleep-subfolders-note = As imagens nas subpastas de verso/sleep não são utilizadas.
@@ -923,7 +880,7 @@ updates-install-search = Instalar atualização
 updates-version = Versão
 updates-check = Procurar atualizações
 updates-whats-new = Novidades
-updates-auto-off = Desativada. O Verso só procura atualizações quando você solicitar.
+updates-auto-off = Desativada. O { -app-name } só procura atualizações quando você solicitar.
 updates-auto-dev = Desativada em instalações de desenvolvimento.
 updates-auto-check = Procurar automaticamente
 updates-auto-check-search = Procurar atualizações automaticamente
@@ -948,10 +905,10 @@ ssh-note-starting = Iniciando…
 ssh-note-stopping = Parando…
 ssh-note-host-ip =
     ssh -p { $port } root@{ $host }.local
-    ou root@{ $ip }. O SSH continua ativo depois de fechar o Verso. Desligue-o para poupar bateria.
+    ou root@{ $ip }. O SSH continua ativo depois de fechar o { -app-name }. Desligue-o para poupar bateria.
 ssh-note-ip =
     ssh -p { $port } root@{ $ip }
-    O SSH continua ativo depois de fechar o Verso. Desligue-o para poupar bateria.
+    O SSH continua ativo depois de fechar o { -app-name }. Desligue-o para poupar bateria.
 ssh-note-waiting-wifi = Ligado. Aguardando conexão Wi-Fi…
 ssh-note-no-wifi-connection = Ligado, mas o Wi-Fi ainda não se conectou. Verifique a rede nas configurações de { $device }.
 ssh-note-no-network = Ligado, mas sem rede. Ligue o Wi-Fi para estabelecer conexão.
@@ -1011,14 +968,14 @@ sync-opt-match-note = Use a mesma opção que nos outros dispositivos.
 
 ## Dicionários: gerenciamento, conjuntos e formas das palavras
 
-dicts-warn-folder-settings = Não foi possível ler as configurações das pastas de dicionários. Só será pesquisada a pasta do Verso. { $error }
+dicts-warn-folder-settings = Não foi possível ler as configurações das pastas de dicionários. Só será pesquisada a pasta do { -app-name }. { $error }
 dicts-warn-folder-absent = { $folder } não está disponível.
 dicts-warn-folder-limit = A pasta { $folder } tem arquivos demais. Alguns dicionários podem não aparecer.
 dicts-warn-sets-not-added = Não foi possível adicionar os novos dicionários aos conjuntos. { $error }
 dicts-warn-prefs-unreadable = Não foi possível ler as preferências dos dicionários. Todos ficam ativos, pela ordem em que foram encontrados. Qualquer alteração a um dicionário substitui as preferências salvas. { $error }
 dicts-err-delete-failed = Não foi possível apagar o dicionário. { $error }
 dicts-err-delete-missing = Este dicionário não está mais instalado.
-dicts-err-delete-not-native = Aqui só é possível apagar dicionários da pasta do Verso.
+dicts-err-delete-not-native = Aqui só é possível apagar dicionários da pasta do { -app-name }.
 dicts-err-delete-read-detail = Não foi possível ler os dicionários instalados.
 dicts-err-delete-stopped = O serviço de dicionários parou. Tente novamente.
 dicts-err-prefs-reread = Foi possível voltar a ler as preferências dos dicionários, por isso nada foi alterado. Faça a alteração novamente.
@@ -1026,7 +983,7 @@ dicts-err-prefs-too-big = As preferências dos dicionários excedem o limite de 
 dicts-assigned-to = Atribuído a { $name }
 dicts-built-in = Integrado
 dicts-delete = Apagar
-dicts-delete-dictionary-message = Apagar “{ $name }”? Os arquivos serão apagados da pasta de dicionários do Verso e o dicionário será esquecido em todos os conjuntos. Esta ação não pode ser desfeita.
+dicts-delete-dictionary-message = Apagar “{ $name }”? Os arquivos serão apagados da pasta de dicionários do { -app-name } e o dicionário será esquecido em todos os conjuntos. Esta ação não pode ser desfeita.
 dicts-delete-dictionary-title = Apagar dicionário
 dicts-delete-set-message = Apagar “{ $name }”? Serão removidos a ordem dos dicionários, os estados de ativação e os idiomas do conjunto. Os livros que o usavam passam a usar o conjunto do respectivo idioma ou o conjunto Padrão.
 dicts-delete-set-title = Apagar conjunto
@@ -1044,7 +1001,7 @@ dicts-missing-details = Este dicionário não está mais no armazenamento. Sua p
 dicts-new-set = Novo conjunto
 dicts-not-installed = Não instalado
 dicts-note-checking = Verificando os dicionários…
-dicts-note-empty-set = Não foram encontrados dicionários. Adicione uma pasta ou copie arquivos StarDict para a pasta de dicionários do Verso.
+dicts-note-empty-set = Não foram encontrados dicionários. Adicione uma pasta ou copie arquivos StarDict para a pasta de dicionários do { -app-name }.
 dicts-problems-title = Problemas com os dicionários
 dicts-retry-reading = Tentar ler novamente
 dicts-save-prefs-error = Não foi possível salvar as preferências dos dicionários: { $error }
@@ -1057,7 +1014,7 @@ dicts-title-set-languages = Idiomas do conjunto
 dicts-unavailable = Esse dicionário não está mais disponível
 dicts-unreadable-tap = Não foi possível ler · Toque para ver os detalhes
 dicts-wordforms = Formas das palavras
-dicts-wordforms-builtin-detail = Integradas no Verso.
+dicts-wordforms-builtin-detail = Integradas no { -app-name }.
 dicts-wordforms-details-title = Formas das palavras: { $language }
 dicts-wordforms-need-attention =
     { $count ->
@@ -1193,12 +1150,12 @@ transfer-keep-waiting = Continuar aguardando
 transfer-stop-button = Parar
 transfer-restart-button = Reiniciar
 transfer-exit-button = Sair
-transfer-exit-message = Você alterou os dados do Verso por Wi-Fi. Saia do Verso e abra-o novamente para aplicar as alterações. Até lá, o Verso pode substituir as alterações ao salvar. Ao sair, nenhum dado é salvo.
-transfer-later-toast = O Verso pode substituir suas alterações ao salvar até voltar a iniciar.
+transfer-exit-message = Você alterou os dados do { -app-name } por Wi-Fi. Saia do { -app-name } e abra-o novamente para aplicar as alterações. Até lá, o { -app-name } pode substituir as alterações ao salvar. Ao sair, nenhum dado é salvo.
+transfer-later-toast = O { -app-name } pode substituir suas alterações ao salvar até voltar a iniciar.
 transfer-restarting = Reiniciando…
 transfer-stopping = Parando…
 transfer-start-again = Iniciar novamente
-transfer-saved-networks = O Verso usa as redes salvas nas configurações de { $device }.
+transfer-saved-networks = O { -app-name } usa as redes salvas nas configurações de { $device }.
 transfer-starting-title = Ligando o Wi-Fi…
 transfer-waiting-title = Aguardando conexão Wi-Fi…
 transfer-no-network-title = Não foi estabelecida conexão ao Wi-Fi
@@ -1232,16 +1189,16 @@ downloads-remove = Remover
 downloads-checking = Procurando transferências…
 downloads-empty-title = Ainda não há transferências disponíveis
 downloads-empty-note = As fontes e as formas das palavras opcionais aparecem aqui quando estão disponíveis em uma versão.
-downloads-update-first = Atualize primeiro o Verso
+downloads-update-first = Atualize primeiro o { -app-name }
 
 ## Instalação e remoção de componentes
 
 module-remove-title = Remover { $name }?
-module-remove-message = O Verso reinicia no Início para remover este componente. Seus arquivos ({ $size }) serão apagados na próxima atualização ou download.
-module-install-message = { $about }Download de { $download }; { $unpacked } após instalar. O Verso reinicia no Início para instalar.
+module-remove-message = O { -app-name } reinicia no Início para remover este componente. Seus arquivos ({ $size }) serão apagados na próxima atualização ou download.
+module-install-message = { $about }Download de { $download }; { $unpacked } após instalar. O { -app-name } reinicia no Início para instalar.
 module-fonts-reopen-note = Os livros serão repaginados; a primeira abertura pode demorar mais.
-module-blocked-remove = Inicie o Verso normalmente para remover componentes baixados.
-module-blocked-install = Inicie o Verso normalmente para instalar componentes baixados.
+module-blocked-remove = Inicie o { -app-name } normalmente para remover componentes baixados.
+module-blocked-install = Inicie o { -app-name } normalmente para instalar componentes baixados.
 
 ## Obter dicionários
 
@@ -1299,6 +1256,7 @@ stats-empty-note = Abra um livro e leia algumas páginas. O tempo de leitura, os
 stats-empty-title = Ainda não há estatísticas de leitura
 stats-filter-all = Todos
 stats-filter-finished = Terminados
+stats-books-finished-title = Terminados
 stats-finished-on = Terminado em { $date }
 stats-goal-kind-pages = Páginas
 stats-goal-kind-time = Tempo
@@ -1358,7 +1316,7 @@ web-books-search-empty = Nenhum livro corresponde a “{ $query }”.
 web-cancel = Cancelar
 web-catalog-add = Adicionar catálogo
 web-catalog-address = Endereço
-web-catalog-confirm-delete = Isso remove o catálogo do Verso. Os livros baixados ficam na biblioteca.
+web-catalog-confirm-delete = Isso remove o catálogo do { -app-name }. Os livros baixados ficam na biblioteca.
 web-catalog-delete-failed = Não foi possível remover o catálogo.
 web-catalog-edit = Editar { $name }
 web-catalog-empty = Ainda não há catálogos. Adicione um para baixar livros dele neste { $device }, por Wi-Fi.
@@ -1379,7 +1337,7 @@ web-choose-files = Escolher arquivos
 web-close = Fechar
 web-confirm-delete-all-title = Apagar todo o conteúdo de “{ $name }”?
 web-confirm-delete-book = O arquivo do livro e o respectivo progresso de leitura serão apagados de { $device }.
-web-confirm-delete-dict = O dicionário e o cache do respectivo índice serão removidos da pasta do Verso.
+web-confirm-delete-dict = O dicionário e o cache do respectivo índice serão removidos da pasta do { -app-name }.
 web-confirm-delete-file = O arquivo será apagado de { $device }.
 web-confirm-delete-folder-fallback = A pasta e todo seu conteúdo serão apagados.
 web-confirm-delete-koreader = O KOReader e todas suas configurações, progresso de leitura e destaques serão apagados. Esta ação não pode ser desfeita.
@@ -1694,7 +1652,6 @@ notes-write-placeholder = Escreva uma nota
 notes-locating = Localizando…
 notes-unresolved = Não localizados
 notes-blank-page = Página sem texto
-notes-no-color-highlights = Não há destaques desta cor: { $color }
 notes-empty-highlights = Ainda não há destaques
 notes-empty-bookmarks = Ainda não há marcadores
 notes-loading = Carregando as notas…
@@ -1758,11 +1715,16 @@ book-fact-status-removed = { $status } (removido do Início)
 book-fact-time-read = Tempo de leitura
 book-stats-heading = Estatísticas de leitura
 book-status-finished = Lido
+library-finish-answer = Lido
+library-action-finished = Lido
+sleep-line-finished = Lido
+library-row-finished = Lido
+home-book-finished = Lido
 book-status-rereading = Em releitura: { $percent }%
 home-card-library = Biblioteca
 home-card-stats-short = Estatísticas
 home-choose-folders = Escolher pastas
-home-folder-missing = O Verso não encontra a pasta da biblioteca. A pasta pode ter sido movida, apagada ou ter mudado de nome.
+home-folder-missing = O { -app-name } não encontra a pasta da biblioteca. A pasta pode ter sido movida, apagada ou ter mudado de nome.
 home-open-library-prompt = Abra um livro na Biblioteca para começar a ler
 home-send-books = Enviar livros por Wi-Fi
 home-start-reading = Começar a ler
@@ -1804,14 +1766,12 @@ library-folder-renamed = Nome da pasta alterado
 library-loading-states = Carregando os estados de leitura…
 
 library-marked-finished = Marcado como concluído
-library-marked-group-finished = Estado alterado para concluído: { $books } em “{ $name }”
-library-marked-group-unfinished = Estado alterado para não concluído: { $books } em “{ $name }”
 library-marked-unfinished = Marcado como não concluído
 library-marking-progress = Atualizando o estado de “{ $name }”…
 library-missing-folders-line1 =
     { $count ->
-        [1] O Verso não encontra a pasta da biblioteca { $paths }. A pasta pode ter sido movida, apagada ou ter mudado de nome.
-       *[other] O Verso não encontra as pastas da biblioteca { $paths }. As pastas podem ter sido movidas, apagadas ou ter mudado de nome.
+        [1] O { -app-name } não encontra a pasta da biblioteca { $paths }. A pasta pode ter sido movida, apagada ou ter mudado de nome.
+       *[other] O { -app-name } não encontra as pastas da biblioteca { $paths }. As pastas podem ter sido movidas, apagadas ou ter mudado de nome.
     }
 library-move-cancelled =
     { $skipped ->
@@ -1850,8 +1810,8 @@ library-title = Biblioteca
 library-unpinned = Desafixado do Início
 library-updated = Biblioteca atualizada
 library-view-list = Lista
-update-status-from-file = O Verso { $version } está pronto para ser instalado a partir de um arquivo no dispositivo { $device }.
-update-status-from-file-blocked = O Verso { $version } já está no dispositivo { $device }, mas são necessários mais arquivos para instalá-lo.
+update-status-from-file = O { -app-name } { $version } está pronto para ser instalado a partir de um arquivo no dispositivo { $device }.
+update-status-from-file-blocked = O { -app-name } { $version } já está no dispositivo { $device }, mas são necessários mais arquivos para instalá-lo.
 update-dl-title-part-damaged = Um arquivo copiado está danificado
 update-dl-title-files-changed = Um arquivo foi alterado
 update-dl-title-blocked = Faltam arquivos
@@ -1869,12 +1829,9 @@ settings-kw-calibre = calibre, dispositivo sem fio, enviar para o dispositivo, c
 settings-kw-calibre-folder = calibre, onde guardar os livros
 about-ip-address = Endereço IP
 about-not-connected = Sem conexão
-settings-what-calibre-address = endereço do calibre
-settings-what-calibre-password = senha do calibre
-settings-what-calibre-folder = onde o calibre guarda os livros enviados
-updates-refused-older = O arquivo { $name } é para uma versão anterior do Verso.
-updates-refused-not-release = O arquivo { $name } não é um ZIP de uma versão 0.6.0 ou posterior do Verso.
-updates-refused-needs-newer = O arquivo { $name } precisa de uma versão mais recente do Verso.
+updates-refused-older = O arquivo { $name } é para uma versão anterior do { -app-name }.
+updates-refused-not-release = O arquivo { $name } não é um ZIP de uma versão 0.6.0 ou posterior do { -app-name }.
+updates-refused-needs-newer = O arquivo { $name } precisa de uma versão mais recente do { -app-name }.
 updates-refused-damaged = O arquivo { $name } está danificado.
 sync-test-bookorbit-login = Nome de usuário ou senha incorretos. Use os dados de acesso de “Configurações → KOReader” no BookOrbit, não os da sua conta BookOrbit.
 sync-readest-note = Sincroniza apenas as posições de leitura de arquivos EPUB. O Readest aplica cada posição na próxima vez que o livro for aberto.
@@ -1920,7 +1877,6 @@ calibre-ended-note = O Calibre terminou a conexão.
 calibre-wrong-password-title = Senha incorreta
 calibre-busy-title = O Calibre está ocupado
 calibre-busy-note = O Calibre está conectado a { $device }. Desconecte-o nesse dispositivo e tente novamente.
-calibre-busy-another = outro dispositivo
 calibre-received-label = Recebidos
 calibre-received-empty = Os livros que você enviar pelo Calibre aparecem aqui.
 calibre-receiving = Recebendo “{ $title }”
@@ -1953,15 +1909,15 @@ calibre-err-records-save = Não foi possível guardar a lista de livros enviada 
 calibre-err-file-name = Não foi possível escolher um nome de arquivo: { $error }
 calibre-err-make-folder = Não foi possível criar a pasta { $folder }.
 calibre-err-folder = Não é possível enviar livros para { $folder }: { $error }.
-calibre-err-restart-first = Reinicie primeiro o Verso no dispositivo { $device }.
+calibre-err-restart-first = Reinicie primeiro o { -app-name } no dispositivo { $device }.
 calibre-err-name-taken = Já existe outro livro do Calibre com este nome no dispositivo { $device }.
-calibre-err-format = O Verso não consegue ler este formato de livro.
+calibre-err-format = O { -app-name } não consegue ler este formato de livro.
 calibre-err-write = Não foi possível escrever o arquivo do livro: { $error }
 calibre-err-save-book = Não foi possível guardar o livro: { $error }
 calibre-err-delete = Não foi possível apagar { $name }: { $error }
-module-install-from-file-message = { $about }Instala a partir do arquivo de { $size } no dispositivo { $device }, sem precisar baixar nada. Após a instalação, ocupa { $unpacked }. O Verso reinicia no Início para instalar.
+module-install-from-file-message = { $about }Instala a partir do arquivo de { $size } no dispositivo { $device }, sem precisar baixar nada. Após a instalação, ocupa { $unpacked }. O { -app-name } reinicia no Início para instalar.
 web-files-locked-system = Somente leitura, mesmo no modo de desenvolvedor: o sistema do dispositivo { $device } precisa que este elemento fique como está.
-web-files-protected = Pode abrir esta pasta e adicionar arquivos a ela, mas não pode renomeá-la, movê-la ou apagá-la: o Verso ou o dispositivo { $device } precisa dela neste local.
+web-files-protected = Pode abrir esta pasta e adicionar arquivos a ela, mas não pode renomeá-la, movê-la ou apagá-la: o { -app-name } ou o dispositivo { $device } precisa dela neste local.
 web-hl-all = Todos os destaques
 web-hl-all-error = Não foi possível carregar os destaques.
 web-hl-all-filter-empty = Nenhum destaque corresponde a estes filtros.

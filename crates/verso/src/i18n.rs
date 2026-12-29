@@ -22,6 +22,20 @@ use unic_langid::LanguageIdentifier;
 
 pub const DEFAULT_CODE: &str = "en";
 
+/// The app's name wherever a reader sees it: the one place to change it.
+/// Messages write it as `{ -app-name }`, in every language.
+pub const APP_NAME: &str = "Verso";
+/// The project this is a fork of. It keeps its name when ours changes.
+/// `{ -original-name }` in messages.
+const ORIGINAL_NAME: &str = "Verso";
+
+/// The terms every language has besides its own file.
+fn names() -> Arc<FluentResource> {
+    static NAMES: OnceLock<Arc<FluentResource>> = OnceLock::new();
+    let source = || format!("-app-name = {APP_NAME}\n-original-name = {ORIGINAL_NAME}\n");
+    Arc::clone(NAMES.get_or_init(|| Arc::new(FluentResource::try_new(source()).expect("two plain terms"))))
+}
+
 const RAW_LOCALES: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/locales.rs"));
 
 pub struct LocaleData {
@@ -56,6 +70,7 @@ impl LocaleData {
             // Verso runs its own explicit `gfx::isolate_bidi` wrapping around
             // untrusted metadata so plain ASCII/LTR strings do not gain FSI/PDI bytes.
             bundle.set_use_isolating(false);
+            bundle.add_resource(names()).expect("the first terms in the bundle");
             bundle
                 .add_resource(Arc::clone(&resource))
                 .unwrap_or_else(|errs| panic!("duplicate entries in {code}.ftl: {errs:?}"));
@@ -410,6 +425,26 @@ mod tests {
             }
         }
         out
+    }
+
+    /// The name is only in `APP_NAME`: a new one must not leave the old one in
+    /// a text of some language.
+    #[test]
+    fn no_text_has_the_app_name_written_in() {
+        let mut errors = Vec::new();
+        for &(code, _, src) in RAW_LOCALES {
+            let lines = src.lines().enumerate().filter(|(_, line)| !line.starts_with('#'));
+            // Lower case is a folder: verso/sleep.
+            let named = lines.filter(|(_, line)| [APP_NAME, ORIGINAL_NAME].iter().any(|name| line.contains(name)));
+            errors.extend(named.map(|(at, line)| format!("{code}.ftl:{}: {line}", at + 1)));
+        }
+        assert!(errors.is_empty(), "write {{ -app-name }}, or leave the name out:\n{}", errors.join("\n"));
+        for &l10n in locales() {
+            let title = l10n.t("exit-title");
+            assert!(title.contains(APP_NAME), "{}: {title}", l10n.code());
+        }
+        let web: serde_json::Value = serde_json::from_str(&L10n::english().web_json("Kindle")).unwrap();
+        assert_eq!(web["web-footer-fork"], format!("A fork of {ORIGINAL_NAME}"));
     }
 
     fn english_messages() -> HashMap<String, HashSet<String>> {

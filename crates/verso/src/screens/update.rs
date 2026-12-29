@@ -62,8 +62,8 @@ impl OfferQuestion {
                 let device = crate::platform::device_name();
                 lines.push(l10n.fmt("updates-file-ready", &[("device", device.into())]));
             } else {
-                let files: Vec<&str> = found.missing.iter().map(|m| m.name.as_str()).collect();
-                lines.push(l10n.fmt("update-file-blocked", &[("files", files.join(", ").into())]));
+                let files = format::comma_list(found.missing.iter().map(|m| m.name.clone()), l10n);
+                lines.push(l10n.fmt("update-file-blocked", &[("files", files.into())]));
                 blocked = true;
             }
             let names: Vec<&str> = found
@@ -75,7 +75,10 @@ impl OfferQuestion {
                 })
                 .collect();
             if !names.is_empty() {
-                lines.push(l10n.fmt("update-file-parts", &[("names", names.join(", ").into())]));
+                lines.push(l10n.fmt(
+                    "update-file-parts",
+                    &[("names", format::comma_list(names.into_iter().map(str::to_owned), l10n).into())],
+                ));
             }
         } else {
             let size = format::file_size(offer.download, l10n);
@@ -630,12 +633,12 @@ mod tests {
             (asked.text().to_owned(), !asked.answers()[0].dimmed)
         };
         assert_eq!(ask(None, true), ("It downloads 12.3 MB.".into(), true));
-        let by_hand = "It downloads 12.3 MB.\nStart Verso normally to install updates.";
+        let by_hand = "It downloads 12.3 MB.\nStart the app normally to install updates.";
         assert_eq!(ask(None, false), (by_hand.into(), false));
         let device = crate::platform::device_name();
         let from_file = format!("Ready to install from a file on your {device}.\nAlso installs: Serif fonts");
         assert_eq!(ask(Some(sample_file(&[("fonts-serif", "Serif fonts")], &[], &[])), true), (from_file, true));
-        let missing = "Copy fonts-sans-10.12.3.tar.gz beside the zip first, or remove that download in Downloads.";
+        let missing = "Files are missing beside the zip: fonts-sans-10.12.3.tar.gz. Copy them there first, or remove that download in Downloads.";
         let file = sample_file(&[], &[("fonts-sans", "fonts-sans-10.12.3.tar.gz")], &[]);
         assert_eq!(ask(Some(file), true), (missing.into(), false));
     }
@@ -722,7 +725,7 @@ mod tests {
             }
             s.status.download = Some(DownloadState::Ready("0.7.0".parse().unwrap()));
             assert!(s.show() && drawn(s).is_empty());
-            assert_eq!(s.panel.line(), "Verso restarts in a moment.");
+            assert_eq!(s.panel.line(), "It restarts in a moment.");
         });
     }
 
@@ -746,11 +749,11 @@ mod tests {
                     "Turn on Wi-Fi in Settings → General → Wi-Fi, then try again.",
                     &["Try again", "Close"],
                 ),
-                (DownloadError::UpToDate, "Already up to date", "Verso is already up to date.", &["Close"]),
+                (DownloadError::UpToDate, "Already up to date", "The newest version is already installed.", &["Close"]),
                 (
                     changed,
                     "A newer version came out",
-                    "Verso 0.7.1 came out in the meantime. Update again to get it.",
+                    "Version 0.7.1 came out in the meantime. Update again to get it.",
                     &["Update to 0.7.1", "Close"],
                 ),
             ] {
@@ -758,7 +761,7 @@ mod tests {
                 assert!(s.show());
                 let trouble = s.trouble.as_ref().unwrap();
                 assert_eq!(trouble.title(cx.l10n), title);
-                assert_eq!(trouble.text(), format!("{why} Nothing was changed: Verso {current} is still installed."));
+                assert_eq!(trouble.text(), format!("{why} Nothing was changed: version {current} is still installed."));
                 assert_eq!(trouble.answers().iter().map(|tile| tile.label()).collect::<Vec<_>>(), answers);
                 let close = *drawn(s).last().unwrap();
                 assert!(matches!(tap(s, close, cx), Action::Pop), "{title}");

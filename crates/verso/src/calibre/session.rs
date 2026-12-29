@@ -216,7 +216,10 @@ impl<S: Stream, D: Device> Session<'_, S, D> {
             Op::SetLibraryInfo => self.ok(json!({}))?,
             Op::Ok | Op::Error | Op::BookDone | Op::GetBookMetadata | Op::GetCollections | Op::UpdateCollections => {
                 log::warn!("calibre: unsupported {op:?}");
-                self.conn.send(Op::Error, &json!({ "message": format!("Verso doesn't support {op:?}") }))?;
+                self.conn.send(
+                    Op::Error,
+                    &json!({ "message": format!("{} doesn't support {op:?}", crate::i18n::APP_NAME) }),
+                )?;
             }
         }
         Ok(None)
@@ -253,7 +256,7 @@ impl<S: Stream, D: Device> Session<'_, S, D> {
             "coverHeight": COVER_HEIGHT,
             "deviceKind": name,
             "deviceName": name,
-            "appName": "Verso",
+            "appName": crate::i18n::APP_NAME,
             "ccVersionNumber": env!("CARGO_PKG_VERSION"),
         }))?;
         // Connected only once calibre asks for the device information:

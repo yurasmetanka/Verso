@@ -1016,7 +1016,7 @@ impl Files {
                 403,
                 &if target.class.writable(self.developer) {
                     format!(
-                        "Verso and the {} need this folder; it can't be renamed, moved or deleted.",
+                        "The app and the {} need this folder; it can't be renamed, moved or deleted.",
                         crate::platform::device_name()
                     )
                 } else {
@@ -1054,7 +1054,7 @@ impl Files {
         if name == source.name() {
             return Response::json(200, &self.entry_json(&source, &self.library_roots()));
         }
-        let read_only = format!("That name belongs to Verso or the {}.", crate::platform::device_name());
+        let read_only = format!("That name belongs to the app or the {}.", crate::platform::device_name());
         let (parent, class) = match self.writable_child(parent, &name, &read_only) {
             Ok(child) => child,
             Err(response) => return response,

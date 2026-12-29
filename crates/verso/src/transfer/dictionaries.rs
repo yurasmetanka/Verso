@@ -482,7 +482,7 @@ impl Dictionaries {
             Err(DeleteError::NotFound) => err(404, "Dictionary not found."),
             Err(DeleteError::NotNative) => err(
                 403,
-                "Only dictionaries in Verso's folder can be deleted here. Use the Files tab for other folders.",
+                "Only dictionaries in the verso folder can be deleted here. Use the Files tab for other folders.",
             ),
             Err(DeleteError::Unreadable) => err(500, "Couldn't read the installed dictionaries."),
             Err(DeleteError::Stopped) => err(500, "The dictionary service stopped."),

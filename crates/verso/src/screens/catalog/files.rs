@@ -62,7 +62,7 @@ fn describe(file: &Acquisition, acquisition: usize, sample: bool, l10n: L10n) ->
         _ => (kindle_name(file, format), None),
     };
     let size = file.length.filter(|&bytes| bytes > 0).map(|bytes| crate::screens::format::file_size(bytes, l10n));
-    let line = good_for.into_iter().chain(size).collect::<Vec<_>>().join(", ");
+    let line = crate::screens::format::comma_list(good_for.into_iter().chain(size), l10n);
     Some(File { acquisition, sample, name, line })
 }
 

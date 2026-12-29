@@ -43,7 +43,11 @@ pub(super) fn summary(shelf: &Shelf, l10n: L10n) -> (String, Option<String>) {
     let broken = (problems > 0).then(|| l10n.count("dicts-wordforms-need-attention", problems));
     let more: Vec<_> = offered.into_iter().chain(broken).collect();
     let none = active.is_empty() && shelf.loaded;
-    let active = if none { l10n.t("dicts-wordforms-none").into_owned() } else { active.join(", ") };
+    let active = if none {
+        l10n.t("dicts-wordforms-none").into_owned()
+    } else {
+        crate::screens::format::comma_list(active.into_iter().map(Into::into), l10n)
+    };
     (active, (!more.is_empty()).then(|| more.join(" · ")))
 }
 

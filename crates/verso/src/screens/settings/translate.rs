@@ -57,7 +57,7 @@ impl TranslatePage {
     fn save_key(&mut self, typed: &str, cx: &mut EventCx) {
         match parse_deepl_key(typed) {
             Ok(Some(key)) => {
-                if super::save(&self.env.store, cx, "settings-what-deepl-key", |s| {
+                if super::save(&self.env.store, cx, |s| {
                     s.deepl_api_key = Some(key);
                     s.translate_provider = TranslateProvider::DeepL;
                 }) {
@@ -114,7 +114,7 @@ impl Page for TranslatePage {
         let store = &self.env.store;
         match (id, event) {
             ("provider", RowEvent::Choose(i)) => {
-                super::save(store, cx, "settings-what-provider", |s| {
+                super::save(store, cx, |s| {
                     s.translate_provider = TranslateProvider::ALL[i];
                 });
             }
@@ -123,7 +123,7 @@ impl Page for TranslatePage {
                 self.over.type_in(Typing::new(store, field, ""));
             }
             ("remove_key", _) => {
-                if super::save(store, cx, "settings-what-deepl-key", |s| s.deepl_api_key = None) {
+                if super::save(store, cx, |s| s.deepl_api_key = None) {
                     cx.toast(cx.l10n.t("translate-key-removed"), None);
                 }
             }

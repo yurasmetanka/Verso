@@ -60,13 +60,13 @@ impl Page for TextSizePage {
         match (id, event) {
             ("same_size", RowEvent::Switch(same)) => {
                 let fixed = (!same).then(|| self.size().pt());
-                save(&self.store, cx, "settings-what-lookup-size", |s| s.dictionary_size_pt = fixed);
+                save(&self.store, cx, |s| s.dictionary_size_pt = fixed);
             }
             ("size", RowEvent::Step(step)) => {
                 self.size.mark(Settings::DICTIONARY_SIZE.next(self.size().pt(), step == Step::More));
             }
             ("size", RowEvent::Release) => {
-                self.size.flush(&self.store, cx, "settings-what-lookup-size", save_size);
+                self.size.flush(&self.store, cx, save_size);
             }
             _ => {}
         }
@@ -80,7 +80,7 @@ impl Page for TextSizePage {
     fn flush(&mut self, cx: Option<&mut EventCx>) -> anyhow::Result<()> {
         match cx {
             Some(cx) => {
-                self.size.flush(&self.store, cx, "settings-what-lookup-size", save_size);
+                self.size.flush(&self.store, cx, save_size);
                 Ok(())
             }
             None => self.size.flush_on_quit(&self.store, save_size),

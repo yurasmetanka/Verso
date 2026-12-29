@@ -993,7 +993,7 @@ pub fn print_refusal(fd: i32, reason: &str) {
     let device = crate::platform::device_name();
     let reports = if cfg!(feature = "kobo") { ".adds/verso/reports" } else { "verso/reports" };
     let lines = [
-        format!("Verso can't run on this {device} yet:"),
+        format!("{} can't run on this {device} yet:", crate::i18n::APP_NAME),
         reason.to_owned(),
         format!("A problem report is saved in {reports}."),
         format!("The {device}'s home screen comes back in a moment."),

@@ -95,13 +95,14 @@ impl News {
             }
             Kind::WhatsNew => {
                 let this = self.whats_new.as_ref()?.version.to_string();
-                let titles = vec![version("news-updated", this.clone()), format!("Verso {this}")];
+                let titles = vec![version("news-updated", this.clone()), format!("{} {this}", crate::i18n::APP_NAME)];
                 (Icon::Info, titles, text("news-updated-line"))
             }
             Kind::Untested => (Icon::Info, vec![untested::title(l10n)], text("news-untested-line")),
             Kind::Update => {
                 let (this, from_file) = self.update.as_ref()?;
-                let titles = vec![version("news-update", this.to_string()), format!("Verso {this}")];
+                let titles =
+                    vec![version("news-update", this.to_string()), format!("{} {this}", crate::i18n::APP_NAME)];
                 let line = if *from_file { "news-update-from-file" } else { "news-update-line" };
                 (Icon::Sync, titles, text(line))
             }
@@ -152,43 +153,43 @@ fn back_title(back: &Rollback, l10n: L10n) -> String {
     }
 }
 
-/// The version the launcher went back from, to open a sentence.
-fn back_from(back: &Rollback, l10n: L10n) -> String {
-    back.from.as_ref().map_or_else(|| l10n.t("news-back-new-version").into_owned(), |v| format!("Verso {v}"))
+/// `known` with the version the launcher went back from, or `unknown`.
+fn given_up(back: &Rollback, [known, unknown]: [&str; 2], l10n: L10n) -> String {
+    match &back.from {
+        Some(from) => l10n.fmt(known, &[("version", from.to_string().into())]),
+        None => l10n.t(unknown).into_owned(),
+    }
 }
 
 fn back_line(back: &Rollback, l10n: L10n) -> String {
     match (&back.reason, back.module_change()) {
         (Reason::Requested, _) => l10n.t("news-back-asked").into_owned(),
         (_, true) => l10n.t("news-back-download").into_owned(),
-        (_, false) => l10n.fmt("news-back-failed", &[("from", back_from(back, l10n).into())]),
+        (_, false) => given_up(back, ["news-back-failed-version", "news-back-failed-new"], l10n),
     }
 }
 
 fn back_text(back: &Rollback, l10n: L10n) -> String {
     let requested = back.reason == Reason::Requested;
-    if back.module_change() {
+    let text = |key: &str| Some(l10n.t(key).into_owned());
+    // Only a version it knows is named, and skipped.
+    let from = |key: &str| back.from.as_ref().map(|v| l10n.fmt(key, &[("version", v.to_string().into())]));
+    let why = format::rollback_reason(&back.reason, l10n);
+    let sentences = if back.module_change() {
         // Installing or removing a download kept the version: only that was undone.
-        let key = if requested { "rollback-module-requested" } else { "rollback-module-failed" };
-        let name = |v: &Version| format!("Verso {v}");
-        let version = back.from.as_ref().map_or_else(|| l10n.t("rollback-new-version").into_owned(), name);
-        let undone = l10n.fmt(key, &[("version", version.into())]);
-        return [Some(undone), format::rollback_reason(&back.reason, l10n)]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" ");
-    }
-    if requested {
-        let to = back.to.as_ref().map_or_else(|| l10n.t("rollback-previous-version").into_owned(), ToString::to_string);
-        let went = l10n.fmt("rollback-summary-requested", &[("version", to.into())]);
-        let skipped = |v: &Version| l10n.fmt("rollback-wont-offer-again", &[("version", v.to_string().into())]);
-        return [Some(went), back.from.as_ref().map(skipped)].into_iter().flatten().collect::<Vec<_>>().join(" ");
-    }
-    let why = format::rollback_why(&back.reason, &back_from(back, l10n), l10n);
-    // Only a version it knows is skipped.
-    let skipped = back.from.as_ref().map(|_| l10n.t("news-back-not-again").into_owned());
-    [Some(why), skipped].into_iter().flatten().collect::<Vec<_>>().join(" ")
+        let undone = if requested { "rollback-module-asked" } else { "rollback-module-undone" };
+        [text(undone), why, from("rollback-still-installed")]
+    } else if requested {
+        let went = match &back.to {
+            Some(to) => l10n.fmt("rollback-asked", &[("version", to.to_string().into())]),
+            None => l10n.t("rollback-asked-previous").into_owned(),
+        };
+        [Some(went), None, from("rollback-wont-offer-again")]
+    } else {
+        let failed = given_up(back, ["rollback-failed-version", "rollback-failed-new"], l10n);
+        [Some(failed), why, back.from.as_ref().and_then(|_| text("news-back-not-again"))]
+    };
+    sentences.into_iter().flatten().collect::<Vec<_>>().join(" ")
 }
 
 impl Books {

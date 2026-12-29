@@ -32,7 +32,7 @@ pub(in crate::screens::settings) fn server_name(preset: Preset, l10n: L10n) -> C
 /// The server's name, or Off.
 pub(in crate::screens::settings) fn server_value(s: &Settings, l10n: L10n) -> String {
     let sync = &s.progress_sync;
-    if sync.on { server_name(sync.preset, l10n) } else { l10n.t("switch-off") }.into_owned()
+    if sync.on { server_name(sync.preset, l10n) } else { l10n.t("sync-server-off") }.into_owned()
 }
 
 /// What the panel says about the chosen server. Another one is the reader's
@@ -70,7 +70,7 @@ impl Page for ServerPage {
         let texts = PRESETS.into_iter().filter_map(server_note).map(|key| l10n.t(key)).chain([off.clone()]);
         let note = if sync.on { server_note(sync.preset).map_or("".into(), |key| l10n.t(key)) } else { off };
         vec![Section::new(vec![
-            Row::choice("off", "", [l10n.t("switch-off")], (!sync.on).then_some(0))
+            Row::choice("off", "", [l10n.t("sync-server-off")], (!sync.on).then_some(0))
                 .search(l10n.t("sync-server-label"))
                 .keywords(l10n.keywords("sync-kw-sync")),
             Row::choice(
@@ -90,7 +90,7 @@ impl Page for ServerPage {
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         let RowEvent::Choose(i) = event else { return Action::None };
         let before = self.store.settings().progress_sync;
-        let saved = save(&self.store, cx, "settings-what-sync-server", |s| match id {
+        let saved = save(&self.store, cx, |s| match id {
             "off" => s.progress_sync.on = false,
             // Each server keeps its own login.
             _ => {
@@ -130,6 +130,7 @@ pub(in crate::screens::settings) fn when_summary(s: &Settings, l10n: L10n) -> St
         _ => listed(
             [(open, "sync-when-opening"), (wake, "sync-when-waking"), (send, "sync-when-closing")]
                 .map(|(on, key)| on.then(|| l10n.t(key).into_owned())),
+            l10n,
         ),
     }
 }
@@ -166,7 +167,7 @@ impl Page for WhenPage {
         let send = sync.send == Direction::Automatic;
         let wake_name = l10n.fmt("sync-opt-check-wake", &[("device", crate::platform::device_name().into())]);
         let often = SEND_EVERY.map(|minutes| match minutes {
-            0 => l10n.t("switch-off"),
+            0 => l10n.t("sync-reading-off"),
             minutes => l10n.count("sync-every-minutes", minutes as usize).into(),
         });
         let wifi_names =
@@ -216,7 +217,7 @@ impl Page for WhenPage {
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
-        save(&self.store, cx, "settings-what-sync-options", |s| {
+        save(&self.store, cx, |s| {
             let sync = &mut s.progress_sync;
             let (open, wake) = checks(sync);
             match (id, event) {
@@ -243,11 +244,14 @@ fn takes_more(preset: Preset) -> bool {
 pub(in crate::screens::settings) fn send_summary(s: &Settings, l10n: L10n) -> String {
     let sync = &s.progress_sync;
     let more = takes_more(sync.preset);
-    listed([
-        Some(l10n.t("sync-send-place").into_owned()),
-        (more && sync.send_highlights()).then(|| l10n.t("sync-send-value-highlights").into_owned()),
-        (more && sync.send_details()).then(|| l10n.t("sync-send-value-details").into_owned()),
-    ])
+    listed(
+        [
+            Some(l10n.t("sync-send-place").into_owned()),
+            (more && sync.send_highlights()).then(|| l10n.t("sync-send-value-highlights").into_owned()),
+            (more && sync.send_details()).then(|| l10n.t("sync-send-value-details").into_owned()),
+        ],
+        l10n,
+    )
 }
 
 /// What goes to the server with a place.
@@ -305,16 +309,13 @@ impl Page for SendPage {
         let store = &self.store;
         match (id, event) {
             ("send_details", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-sync-server", |s| s.progress_sync.set_send_details(on));
+                save(store, cx, |s| s.progress_sync.set_send_details(on));
             }
             // After the setting is saved, and only off-to-on: highlights from
             // before go with the next sends.
             ("send_highlights", RowEvent::Switch(on)) => {
                 let was_on = store.settings().progress_sync.send_highlights();
-                if save(store, cx, "settings-what-sync-server", |s| s.progress_sync.set_send_highlights(on))
-                    && on
-                    && !was_on
-                {
+                if save(store, cx, |s| s.progress_sync.set_send_highlights(on)) && on && !was_on {
                     store.sync().send(Job::HighlightsOn);
                 }
             }
@@ -371,7 +372,7 @@ impl Page for MatchPage {
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         if let ("matching", RowEvent::Choose(i)) = (id, event) {
-            save(&self.store, cx, "settings-what-sync-options", |s| s.progress_sync.matching = MATCHINGS[i].0);
+            save(&self.store, cx, |s| s.progress_sync.matching = MATCHINGS[i].0);
         }
         Action::None
     }

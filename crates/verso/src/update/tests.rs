@@ -200,7 +200,7 @@ fn finds_an_update_and_saves_it() {
     assert_eq!(offer.notes, "Faster page turns.");
     assert_eq!(b.saved(), status.state);
     assert_eq!(b.saved().checked, Some(START));
-    assert_eq!(b.note(), "Verso 0.3.0 is available, a 0.1 MB download. Checked at 0.");
+    assert_eq!(b.note(), "Verso 0.3.0 is available, a 0.1 MB download. Last checked: at 0.");
 }
 
 #[test]
@@ -416,7 +416,10 @@ fn bad_signatures_are_refused_and_keep_the_last_offer() {
         assert_eq!(state.error.as_deref(), Some("unsigned"));
         assert_eq!((state.checked, state.attempted), (Some(START), Some(START + HOUR)));
         assert_eq!(state.available, offer, "a refused manifest changes nothing");
-        assert_eq!(b.note(), "Tried at 3600: The release isn’t signed by Verso, so it was ignored. Last checked at 0.");
+        assert_eq!(
+            b.note(),
+            "Last try: at 3600. The release’s signature isn’t right, so it was ignored. Last checked: at 0."
+        );
     }
 }
 
@@ -428,7 +431,7 @@ fn downgrades_and_replays_are_not_offered() {
         b.install(installed, false, &[]);
         b.check(true);
         assert_eq!(b.saved().available, None);
-        assert_eq!(b.note(), "Up to date. Checked at 0.");
+        assert_eq!(b.note(), "Up to date. Last checked: at 0.");
     }
     // Newer than installed, but older than a release seen before.
     let b = bench(serve(MANIFEST, SIG));
@@ -458,7 +461,7 @@ fn minimum_app_version_and_skipped_versions() {
     let state = b.saved();
     assert_eq!(state.available.unwrap().components, ["app", "fonts"]);
     assert_eq!(state.skipped, [v("0.3.0")], "skips at or below the installed release are dropped");
-    assert_eq!(b.note(), "Verso 0.3.0 is available, a 0.1 MB download. You skipped it. Checked at 0.");
+    assert_eq!(b.note(), "Verso 0.3.0 is available, a 0.1 MB download. It was skipped. Last checked: at 0.");
 }
 
 /// GitHub answers 404 until the fork's first release.
@@ -468,7 +471,7 @@ fn before_the_first_release_verso_is_up_to_date() {
     b.check(true);
     let state = b.saved();
     assert_eq!((state.error, state.checked, state.available), (None, Some(START), None));
-    assert_eq!(b.note(), "Up to date. Checked at 0.");
+    assert_eq!(b.note(), "Up to date. Last checked: at 0.");
     // Once a release was seen, its manifest can't just be gone.
     let b = bench(Server::start(vec![]));
     write_state(&b, &ours(r#""newest_seen":"0.3.0""#));
@@ -543,7 +546,7 @@ fn network_failures_are_saved_as_codes() {
     assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
     assert_eq!(b.saved().error.as_deref(), Some("timeout"));
     assert_eq!(b.saved().checked, None);
-    assert_eq!(b.note(), "Tried at 0: The update server took too long to answer.");
+    assert_eq!(b.note(), "Last try: at 0. The update server took too long to answer.");
 
     // The manifest is there, its signature isn't.
     let b = bench(Server::start(vec![("/latest.json", Reply::Ok(MANIFEST.to_vec()))]));

@@ -142,10 +142,6 @@ impl PanelPage {
         }
     }
 
-    fn what(&self) -> &'static str {
-        if self.is_text() { "settings-what-text" } else { "settings-what-page-layout" }
-    }
-
     /// Settings saved elsewhere, or a save that failed: as stored now.
     fn read_settings(&mut self, now: Instant, t: &Theme) {
         self.settings = self.env.store.settings();
@@ -168,8 +164,8 @@ impl PanelPage {
     }
 
     fn save(&mut self, cx: &mut EventCx) {
-        let (id, settings, what) = (self.id, &self.settings, self.what());
-        if !self.pending.flush(&self.env.store, cx, what, |(), saved| Self::change(id, settings, saved)) {
+        let (id, settings) = (self.id, &self.settings);
+        if !self.pending.flush(&self.env.store, cx, |(), saved| Self::change(id, settings, saved)) {
             self.read_settings(cx.now, cx.theme);
         }
     }

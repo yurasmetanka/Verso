@@ -105,7 +105,7 @@ impl Entry {
         }
         let mut names: Vec<_> = path.iter().map(|id| id.row_name(l10n)).collect();
         names.extend(self.heading.as_deref().map(Into::into));
-        let place = names.join(", ");
+        let place = crate::screens::format::comma_list(names.into_iter().map(Into::into), l10n);
         Some(place).filter(|place| !place.is_empty())
     }
 
@@ -207,7 +207,8 @@ fn walk(t: &Theme, screen: Rect, env: &Env) -> Vec<Entry> {
 /// shows no name of its own, only "On" or the panel's.
 fn is_whole_panel(id: PageId, row: &Row, section: &Section, l10n: L10n) -> bool {
     let names_nothing = row.label.is_empty() && section.label.is_none();
-    let repeats = [l10n.t("switch-on"), id.title(l10n), id.row_name(l10n)].iter().any(|name| *name == row.label);
+    let repeats =
+        [l10n.t("dicts-dictionary-on"), id.title(l10n), id.row_name(l10n)].iter().any(|name| *name == row.label);
     id.shape() == Shape::Panel && (names_nothing || repeats)
 }
 

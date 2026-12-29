@@ -1036,7 +1036,7 @@ impl std::fmt::Display for DeleteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NotFound => write!(f, "Dictionary not found."),
-            Self::NotNative => write!(f, "Only dictionaries in Verso's folder can be deleted."),
+            Self::NotNative => write!(f, "Only dictionaries in the app's own folder can be deleted."),
             Self::Unreadable => write!(f, "Couldn't read the installed dictionaries."),
             Self::Stopped => write!(f, "The dictionary service stopped."),
             Self::Failed(error) => write!(f, "{error}"),

@@ -168,7 +168,7 @@ fn calibre_deletes_books_and_books_deleted_in_verso_leave_its_list() {
     std::fs::write(&kept, epub()).unwrap();
     device.records.books.insert("Kept.epub".into(), Record::new(kept.clone(), json!({ "uuid": "u4" })));
     env.store.note_live_data_edit();
-    assert!(device.delete("Kept.epub").unwrap_err().starts_with("Restart Verso"));
+    assert!(device.delete("Kept.epub").unwrap_err().starts_with("Restart the app"));
     assert!(kept.exists());
 }
 

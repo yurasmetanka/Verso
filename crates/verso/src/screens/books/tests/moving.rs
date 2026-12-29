@@ -132,7 +132,7 @@ fn the_page_lists_every_folder_and_grays_where_nothing_can_go() -> anyhow::Resul
         assert_eq!(b.moving.as_ref().unwrap().chosen, Some(source.join("Beside")));
         assert!(!here(&b) && source.join("Beside").is_dir());
         b.tap_folder(&library.join("Other"), cx);
-        assert_eq!(wording(&b, &t), ("Move 3 to Other".into(), "3 books".into()));
+        assert_eq!(wording(&b, &t), ("Move 3 items to Other".into(), "3 books".into()));
         assert!(!here(&b));
 
         // New folder makes one in the folder chosen, and chooses that.
@@ -212,10 +212,10 @@ fn a_move_from_any_view_ends_where_it_started() -> anyhow::Result<()> {
             assert_eq!(b.selected().len(), targets.len(), "{view}");
             b.tap_select(SelectAction::Move, cx);
             b.tap_folder(&tree, cx);
-            assert_eq!(wording(&b, &t).0, "Move 2 to Tree", "{view}: book 3 is there");
+            assert_eq!(wording(&b, &t).0, "Move 2 items to Tree", "{view}: book 3 is there");
             b.tap_move(MoveAction::Here, cx);
             assert!(b.same_name().is_none() && !b.choosing(), "{view}");
-            assert_eq!(cx.toast.take().unwrap().text, "Moved 2 items");
+            assert_eq!(cx.toast.take().unwrap().text, "Moved: 2 items");
             assert_eq!((b.navigation.clone(), b.search.is_some()), before, "{view}");
             assert_eq!(path_of(&b, "0"), tree.join("A.epub"));
             assert!(tree.join("A.sdr/metadata.epub.lua").is_file(), "KOReader's data goes along");
@@ -301,7 +301,7 @@ fn a_move_stops_after_a_failure_and_keeps_what_is_moved() -> anyhow::Result<()> 
         assert!(root.join("Library/Source/C.epub").is_file());
         let (title, text) = b.stopped().unwrap();
         assert_eq!(title, "Moved 1 of 3");
-        assert_eq!(text, "“Title 1” couldn’t be moved, so Verso stopped. It and “Title 2” are still where they were.");
+        assert_eq!(text, "“Title 1” couldn’t be moved, so moving stopped. It and “Title 2” are still where they were.");
         assert_eq!(path_of(&b, "0"), dest.join("A.epub"));
         assert_eq!(store.book("0").progress, 3700);
         assert!(cx.forced.iter().any(|update| update.mode == RefreshMode::Clean));
@@ -340,7 +340,7 @@ fn stopping_halfway_keeps_what_is_moved() -> anyhow::Result<()> {
             }
             assert!(b.same_name().is_none() && !b.choosing());
             assert!(b.overlay.is_none(), "stopping is not reported as a failure");
-            assert_eq!(cx.toast.as_ref().unwrap().text, "Moved 1 of 4 · 1 skipped · rest left in place");
+            assert_eq!(cx.toast.as_ref().unwrap().text, "Moved: 1 of 4 · Skipped: 1 · The rest stayed in place");
             assert!(tree.is_dir() && root.join("Library/Source/C.epub").is_file());
             assert_eq!(path_of(&b, "0"), dest.join("A.epub"));
         });

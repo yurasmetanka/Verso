@@ -637,16 +637,16 @@ impl PageId {
             // Dictionaries knows them, and says so on its rows.
             Self::DictionarySets | Self::WordForms | Self::DictionaryFolders => String::new(),
             Self::Pages => reading::pages_summary(&s, l10n),
-            Self::TapZones => l10n.t(if s.tap_turns { "switch-on" } else { "switch-off" }).into_owned(),
+            Self::TapZones => l10n.t(if s.tap_turns { "tap-turns-on" } else { "tap-turns-off" }).into_owned(),
             Self::Covers => library::covers_summary(&s, l10n),
             Self::Home => library::home_summary(&s, l10n),
-            Self::DarkMode => l10n.t(if s.dark_mode { "switch-on" } else { "switch-off" }).into_owned(),
+            Self::DarkMode => l10n.t(if s.dark_mode { "dark-mode-on" } else { "dark-mode-off" }).into_owned(),
             Self::Refresh => refresh::summary(&s, l10n),
             Self::Rotation => display::rotation_summary(store),
             Self::Hand => general::hand_label(s.hand(), l10n).into_owned(),
             Self::Wifi => wifi::summary(store),
             Self::Language => general::language_name(l10n).to_owned(),
-            Self::KeyboardLayouts => keyboard::summary(&s),
+            Self::KeyboardLayouts => keyboard::summary(&s, l10n),
             Self::InterfaceFont => ui_font::summary(&s),
             Self::Shaping => advanced::shaping_label(s.text_shaping, l10n).into_owned(),
             Self::Prelayout => advanced::prelayout_label(s.prelayout, l10n).into_owned(),
@@ -991,12 +991,12 @@ pub fn simulator_names() -> String {
 
 /// Saves a change to the settings. A failure is logged and shown in a
 /// toast; the next draw shows the stored value again.
-fn save(store: &Store, cx: &mut EventCx, what_key: &str, change: impl FnOnce(&mut Settings)) -> bool {
+fn save(store: &Store, cx: &mut EventCx, change: impl FnOnce(&mut Settings)) -> bool {
     match store.update_settings(change) {
         Ok(_) => true,
         Err(e) => {
-            log::error!("saving {what_key}: {e:#}");
-            let msg = cx.l10n.fmt("settings-save-failed", &[("what", cx.l10n.t(what_key).into())]);
+            log::error!("saving the settings: {e:#}");
+            let msg = cx.l10n.t("settings-save-error").into_owned();
             cx.toast_error(msg);
             false
         }
@@ -1044,15 +1044,9 @@ impl<T> PendingSave<T> {
 
     /// Flushes a pending save with toast on error. Returns `true` if nothing
     /// was pending or the save succeeded; `false` if the save failed.
-    pub(super) fn flush(
-        &mut self,
-        store: &Store,
-        cx: &mut EventCx,
-        what_key: &str,
-        change: impl FnOnce(T, &mut Settings),
-    ) -> bool {
+    pub(super) fn flush(&mut self, store: &Store, cx: &mut EventCx, change: impl FnOnce(T, &mut Settings)) -> bool {
         let Some(value) = self.pending.take() else { return true };
-        let ok = save(store, cx, what_key, |s| change(value, s));
+        let ok = save(store, cx, |s| change(value, s));
         self.seen = store.settings_saves();
         ok
     }
@@ -1098,8 +1092,8 @@ fn relabel_due(at: u64, now: u64) -> std::time::Instant {
 }
 
 /// `parts` that are there, as the value of a row: "Recent books, stats".
-fn listed(parts: impl IntoIterator<Item = Option<String>>) -> String {
-    capitalised(&parts.into_iter().flatten().collect::<Vec<_>>().join(", "))
+fn listed(parts: impl IntoIterator<Item = Option<String>>, l10n: L10n) -> String {
+    capitalised(&crate::screens::format::comma_list(parts.into_iter().flatten(), l10n))
 }
 
 fn capitalised(line: &str) -> String {

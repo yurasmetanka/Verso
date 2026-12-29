@@ -109,7 +109,7 @@ fn the_note_counts_the_pictures() {
         pictures_note(&pictures, true, en)
     };
     assert_eq!(note(24, 0, 0), "24 pictures. Put more in verso/sleep by USB or Wi-Fi transfer.");
-    assert_eq!(note(1, 2, 0), "1 picture, 2 skipped. Put more in verso/sleep by USB or Wi-Fi transfer.");
+    assert_eq!(note(1, 2, 0), "1 picture. Skipped: 2. Put more in verso/sleep by USB or Wi-Fi transfer.");
     assert!(note(0, 0, 0).starts_with("No pictures yet, so the book cover shows. Put"));
     let unknown = pictures_note(&ready(&[]), false, en);
     assert_eq!(unknown, "Put pictures in verso/sleep by USB or Wi-Fi transfer.", "nobody looked in the folder");

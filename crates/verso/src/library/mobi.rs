@@ -41,7 +41,7 @@ use std::path::Path;
 
 // The reader shows these in a toast, which cuts off after about 50 characters.
 pub const HUFF_MESSAGE: &str = "Can't open HUFF/CDIC MOBI. Convert it to EPUB.";
-pub const KIND_MESSAGE: &str = "This file isn't a MOBI book Verso can open.";
+pub const KIND_MESSAGE: &str = "This file isn't a MOBI book that can be opened.";
 pub const DAMAGED_MESSAGE: &str = "This MOBI book is damaged or incomplete.";
 pub const LARGE_MESSAGE: &str = "This book has too much text to open.";
 

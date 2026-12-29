@@ -173,9 +173,9 @@ impl CalibrePage {
                 if let Some(why) = address_problem(&typed) {
                     return cx.toast_error(cx.l10n.t(why));
                 }
-                save(store, cx, "settings-what-calibre-address", |s| s.calibre.address = typed)
+                save(store, cx, |s| s.calibre.address = typed)
             }
-            Field::Password => save(store, cx, "settings-what-calibre-password", |s| s.calibre.password = typed),
+            Field::Password => save(store, cx, |s| s.calibre.password = typed),
         };
         if saved {
             self.over.close();
@@ -244,8 +244,11 @@ fn message(status: &Status, slept: bool, typed: bool, l10n: L10n) -> (String, St
         Phase::Ended(End::Ejected | End::Closed) => (t("calibre-ended-title"), t("calibre-ended-note")),
         Phase::Ended(End::WrongPassword) => (t("calibre-wrong-password-title"), t("calibre-wrong-password-here")),
         Phase::Ended(End::Busy(other)) => {
-            let other = if other.trim().is_empty() { t("calibre-busy-another") } else { other.clone() };
-            (t("calibre-busy-title"), l10n.fmt("calibre-busy-note", &[("device", other.into())]))
+            let note = match other.trim() {
+                "" => t("calibre-busy-note-other"),
+                other => l10n.fmt("calibre-busy-note", &[("device", other.into())]),
+            };
+            (t("calibre-busy-title"), note)
         }
     }
 }
