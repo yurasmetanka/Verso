@@ -1,6 +1,7 @@
 //! The buttons of the redesign's panels: white on `BAR`, black when on.
 //!
-//! - an action or quick setting: the icon above its label;
+//! - an action or quick setting: the icon above its label, which takes two
+//!   lines where one has no room;
 //! - one alone in its row: full width, the icon beside its label;
 //! - a choice: only its label;
 //! - an arrow: only its icon;
@@ -64,20 +65,18 @@ impl Tile {
     #[cfg(test)]
     pub fn label_fit(&self, t: &Theme, text: &mut TextRenderer) -> (i32, i32) {
         let label = self.labels.last().map_or("", String::as_str);
-        let (s, style) = (&t.sizes, &t.text);
-        let (style, room) = match self.shape {
-            Shape::Stacked(_) => (stacked_style(text, label, style.tile_label.style, self.rect.w, s.gap), self.rect.w),
+        let style = &t.text;
+        let (fitted, lines) = match self.shape {
+            Shape::Stacked(_) => stacked_lines(text, label, style.tile_label, self.rect, t),
             Shape::Wide(_) | Shape::Small(_) | Shape::Leading(_) => {
                 let room = self.wide_room(self.rect.w, t);
-                (choice_lines(text, label, style.tile_wide.style, room, t).0, room)
+                let style = choice_lines(text, label, style.tile_wide.style, room, t).0;
+                return (text.width(label, style).ceil() as i32, room);
             }
-            _ => {
-                let (fitted, lines) = choice_lines(text, label, style.option.style, self.rect.w, t);
-                let longest = lines.into_iter().map(|line| text.width(line, fitted).ceil() as i32).max();
-                return (longest.unwrap_or(0), self.rect.w);
-            }
+            _ => choice_lines(text, label, style.option.style, self.rect.w, t),
         };
-        (text.width(label, style).ceil() as i32, room)
+        let longest = lines.into_iter().map(|line| text.width(line, fitted).ceil() as i32).max();
+        (longest.unwrap_or(0), self.rect.w)
     }
 
     /// Whether the label of a tile alone in its row has room at its full size
@@ -243,16 +242,11 @@ impl Tile {
         }
         match self.shape {
             Shape::Stacked(icon) => {
-                let at = draw_stacked(
-                    cx,
-                    self.rect,
-                    Some(icon),
-                    &self.labels,
-                    t.text.tile_label,
-                    t.sizes.gap,
-                    self.rect.w,
-                    ink,
-                );
+                let name = t.text.tile_label;
+                let label = first_fitting(cx.text, &self.labels, name.style, self.rect.w - 2 * t.sizes.gap);
+                let (style, lines) = stacked_lines(cx.text, label, name, self.rect, t);
+                let (gap, line) = stacked_spacing(lines.len(), name.line, t);
+                let at = draw_stacked(cx, self.rect, Some(icon), &lines, LineStyle { style, line }, gap, ink);
                 self.draw_dot(cx, at, fill, ink);
             }
             Shape::Wide(icon) => {
@@ -328,37 +322,69 @@ pub(crate) fn choice_lines<'a>(
     if text.width(label, style) <= width as f32 {
         return (style, vec![label]);
     }
-    // Where the longer of the two lines is shortest.
-    let halves = label.match_indices(' ').map(|(i, _)| (&label[..i], &label[i + 1..]));
-    let longest = |text: &mut TextRenderer, (a, b): (&str, &str)| text.width(a, style).max(text.width(b, style));
-    let best = halves.min_by(|&a, &b| longest(text, a).total_cmp(&longest(text, b)));
-    (style, best.map_or_else(|| vec![label], |(a, b)| vec![a, b]))
+    (style, two_lines(text, label, style).unwrap_or_else(|| vec![label]))
 }
 
-/// An icon with a one-line label under it, centred together in `rect`: a
-/// tile, or a button of the bottom bar. `room` is the label's width. Where the
-/// icon went, or where something else goes in its place.
-#[allow(clippy::too_many_arguments)]
+/// `label` on two lines, where the longer of them is shortest. None for a
+/// single word.
+fn two_lines<'a>(text: &mut TextRenderer, label: &'a str, style: TextStyle) -> Option<Vec<&'a str>> {
+    let halves = label.match_indices(' ').map(|(i, _)| [&label[..i], &label[i + 1..]]);
+    let longest = |text: &mut TextRenderer, [a, b]: [&str; 2]| text.width(a, style).max(text.width(b, style));
+    halves.min_by(|&a, &b| longest(text, a).total_cmp(&longest(text, b))).map(Vec::from)
+}
+
+/// A name under the icon of the tile `rect`: in its full size, on one line with
+/// a gap at both sides or else on two. It gets smaller only where that doesn't
+/// help: a single word wider than the tile, or a tile too low for two lines.
+fn stacked_lines<'a>(
+    text: &mut TextRenderer,
+    label: &'a str,
+    name: LineStyle,
+    rect: Rect,
+    t: &Theme,
+) -> (TextStyle, Vec<&'a str>) {
+    let (style, gap) = (name.style, t.sizes.gap);
+    if text.width(label, style) <= (rect.w - 2 * gap) as f32 {
+        return (style, vec![label]);
+    }
+    let (between, line) = stacked_spacing(2, name.line, t);
+    let is_high = t.sizes.icon + between + 2 * line <= rect.h;
+    let lines = if is_high { two_lines(text, label, style) } else { None }.unwrap_or_else(|| vec![label]);
+    let smallest = lines.iter().map(|line| stacked_style(text, line, style, rect.w, gap));
+    (smallest.min_by(|a, b| a.size.total_cmp(&b.size)).unwrap_or(style), lines)
+}
+
+/// Between a tile's icon and its name, and the height of each of the name's
+/// `lines`: closer together for two.
+fn stacked_spacing(lines: usize, line: i32, t: &Theme) -> (i32, i32) {
+    if lines > 1 { (t.sizes.gap / 2, line * 9 / 10) } else { (t.sizes.gap, line) }
+}
+
+/// An icon with the `lines` of its label under it, centred together in `rect`:
+/// a tile, or a button of the bottom bar. Where the icon went, or where
+/// something else goes in its place.
 pub(super) fn draw_stacked(
     cx: &mut DrawCx,
     rect: Rect,
     icon: Option<Icon>,
-    labels: &[String],
+    lines: &[&str],
     style: LineStyle,
     gap: i32,
-    room: i32,
     ink: u8,
 ) -> Rect {
     let size = cx.theme.sizes.icon;
-    let y = rect.y + (rect.h - size - gap - style.line) / 2;
+    let y = rect.y + (rect.h - size - gap - style.line * lines.len() as i32) / 2;
     let at = Rect::new(rect.x + (rect.w - size) / 2, y, size, size);
     if let Some(icon) = icon {
         cx.icon(icon, at, size, ink);
     }
-    let label = first_fitting(cx.text, labels, style.style, room);
-    let line = Rect::new(rect.x + (rect.w - room) / 2, y + size + gap, room, style.line);
-    let style = LineStyle { style: stacked_style(cx.text, label, style.style, room, gap), ..style };
-    cx.label(label, style, ink, line, HAlign::Center);
+    let over = cx.theme.sizes.gap / 2;
+    for (y, line) in (at.bottom() + gap..).step_by(style.line.max(1) as usize).zip(lines) {
+        // Two lines are closer than their letters are high: with only its own
+        // height, a line would lose the tails of "g" and "p".
+        let whole = Rect::new(rect.x, y - over, rect.w, style.line + 2 * over);
+        cx.label(line, style, ink, whole, HAlign::Center);
+    }
     at
 }
 
@@ -421,6 +447,23 @@ mod tests {
         let (size, one) = lines("Com espaço", 150);
         assert!(size < full && size >= 24.0 && one == "Com espaço", "{size} {one}");
         assert_eq!(lines("Avec un long espace", 133), (24.0, "Avec un/long espace".into()));
+    }
+
+    #[test]
+    fn a_name_without_room_beside_it_takes_two_lines_in_its_full_size() {
+        let (mut text, t) = (TextRenderer::new(), Theme::for_dpi(300));
+        let full = t.text.tile_label.style.size;
+        let mut lines = |label, h| {
+            let (style, lines) = stacked_lines(&mut text, label, t.text.tile_label, Rect::new(0, 0, 156, h), &t);
+            (style.size == full, lines.join("/"))
+        };
+        assert_eq!(lines("New folder", t.sizes.tile_h_quick), (true, "New/folder".into()), "only 2 px beside it");
+        assert_eq!(lines("Dark", t.sizes.tile_h_quick), (true, "Dark".into()));
+        assert_eq!(lines("Swipe flash", t.sizes.tile_h_quick), (true, "Swipe/flash".into()));
+        assert_eq!(lines("Bookmark", t.sizes.tile_h_quick), (true, "Bookmark".into()), "one word that fits");
+        assert_eq!(lines("Marque-page", t.sizes.tile_h_quick), (false, "Marque-page".into()), "and one that doesn't");
+        assert_eq!(lines("Supprimer la note", t.sizes.tile_h_quick), (true, "Supprimer/la note".into()));
+        assert_eq!(lines("Swipe flash", 100), (false, "Swipe flash".into()), "too low for two");
     }
 
     #[test]

@@ -68,7 +68,7 @@ impl Screen for Reader {
     }
 
     fn shows_light(&self) -> bool {
-        matches!(self.overlay, Overlay::Menu(_)) || self.edge_light.shown()
+        self.edge_light.shown()
     }
 
     fn sliding_light(&self) -> bool {
@@ -348,21 +348,12 @@ impl Screen for Reader {
         if let Overlay::Lookup(lookup) = &mut self.overlay { lookup.on_idle(text) } else { false }
     }
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
-        let mut action = Action::None;
         if self.reading_mark.deadline().is_some_and(|t| cx.now >= t) {
             self.waiting_tap_acts(cx);
         }
         self.light_tick(cx);
-        if let Overlay::Menu(menu) = &mut self.overlay {
-            let (clock, held) = menu.on_tick(cx.now);
-            if clock {
-                cx.redraw();
-            }
-            if let Some(MenuEvent::Light(step)) = held {
-                action = Action::StepLight(step);
-            }
-        }
         let clock = match &mut self.overlay {
+            Overlay::Menu(menu) => menu.on_tick(cx.now),
             Overlay::Contents(contents) => contents.on_tick(cx.now),
             Overlay::Highlights(view) => view.on_tick(cx.now),
             Overlay::Search(view) => view.on_tick(cx.now),
@@ -440,7 +431,7 @@ impl Screen for Reader {
             *notice = Notice::Shown;
             cx.redraw();
         }
-        action
+        Action::None
     }
     fn on_return(&mut self, cx: &mut EventCx) {
         if self.store.settings_saves() != self.settings_seen {

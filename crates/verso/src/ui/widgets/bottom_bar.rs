@@ -10,9 +10,9 @@ use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
-use crate::ui::widgets::tile::draw_stacked;
+use crate::ui::widgets::tile::{draw_stacked, first_fitting, stacked_style};
 
 pub struct NavButton {
     pub icon: Icon,
@@ -78,7 +78,10 @@ impl NavButton {
         };
         let room = self.label_width(t);
         let icon = self.value.is_none().then_some(self.icon);
-        let at = draw_stacked(cx, self.rect, icon, &self.labels, t.text.nav_label, t.mm(0.7), room, ink);
+        let (name, gap) = (t.text.nav_label, t.mm(0.7));
+        let label = first_fitting(cx.text, &self.labels, name.style, room);
+        let name = LineStyle { style: stacked_style(cx.text, label, name.style, room, gap), ..name };
+        let at = draw_stacked(cx, self.rect, icon, &[label], name, gap, ink);
         if let Some(value) = &self.value {
             let line = Rect { x: self.rect.x, w: self.rect.w, ..at };
             cx.label(value, t.text.level_small, ink, line, HAlign::Center);

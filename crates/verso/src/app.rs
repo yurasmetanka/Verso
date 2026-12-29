@@ -1253,7 +1253,7 @@ impl App {
         }
     }
 
-    /// The `+` or `−` of a screen or the drawer, from the level the light has now.
+    /// The drawer's `+` or `−`, from the level the light has now.
     pub(super) fn step_light(&mut self, step: LightStep) {
         let (part, step) = match step {
             LightStep::Brightness(step) => (LightPart::Brightness, step),
@@ -1280,9 +1280,8 @@ impl App {
         self.auto_brightness = on;
     }
 
-    /// The word Auto in the drawer or the Reader Menu: save the choice and
-    /// tell the platform. A failed save puts it back, like the drawer's
-    /// tiles.
+    /// The word Auto in the drawer: save the choice and tell the platform. A
+    /// failed save puts it back, like the drawer's tiles.
     pub(super) fn choose_auto_brightness(&mut self, on: bool) {
         log::info!("auto brightness {} (chosen)", if on { "on" } else { "off" });
         self.needs_redraw = true;
@@ -1849,14 +1848,12 @@ impl App {
             }
             Action::OpenTopDrawer => self.open_drawer(None),
             Action::OpenSettings(page) => self.open_settings(page),
-            Action::StepLight(step) => self.step_light(step),
             Action::SlideLight { part, by, lifted } => {
                 self.move_light(part, by);
                 if lifted {
                     self.keep_light();
                 }
             }
-            Action::AutoBrightness(on) => self.choose_auto_brightness(on),
             Action::OpenPlace(place) => self.open_place(place),
             Action::OpenBook(book) => self.open_downloaded(*book),
         }

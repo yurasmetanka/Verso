@@ -197,8 +197,8 @@ impl App {
         self.keep_light();
     }
 
-    /// Saves a light the drawer or the Reader Menu changed, once it closes (not
-    /// on every step), where the hardware can't report it.
+    /// Saves a light the drawer or a slide along the page's edge changed, once
+    /// that is over (not on every step), where the hardware can't report it.
     pub(super) fn keep_light(&mut self) {
         if !std::mem::take(&mut self.light_changed) {
             return;
