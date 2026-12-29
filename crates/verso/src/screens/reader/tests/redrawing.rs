@@ -73,7 +73,7 @@ fn full_screen_lists_skip_the_page_but_keep_save_errors_and_reset_pill_targets()
         (canvas, hints)
     };
     let mut check_list = |r: &mut Reader| {
-        r.bars.ticks = None;
+        r.bars.chapter_starts = None;
         r.back = Some(Origin { position: Position::default(), page: 9, generation: 1, offset: None });
         let (plain, hints) = draw(r);
         assert!(r.ways.rect().is_empty());
@@ -81,7 +81,7 @@ fn full_screen_lists_skip_the_page_but_keep_save_errors_and_reset_pill_targets()
         let (error, error_hints) = draw(r);
         assert!(plain.gray_data() != error.gray_data(), "the save error must show above the list");
         assert_eq!(hints, error_hints);
-        assert!(r.bars.ticks.is_none(), "the hidden page bars should not be drawn");
+        assert!(r.bars.chapter_starts.is_none(), "the hidden page bars should not be drawn");
         r.save_error = None;
         // The bar's first button goes back to the page.
         let back = match &r.overlay {
@@ -93,7 +93,7 @@ fn full_screen_lists_skip_the_page_but_keep_save_errors_and_reset_pill_targets()
         tap_at(r, &theme, back);
         assert!(matches!(r.overlay, Overlay::None));
         draw(r);
-        assert!(r.bars.ticks.is_some(), "draw the page again");
+        assert!(r.bars.chapter_starts.is_some(), "draw the page again");
     };
     r.open_contents(&theme, Instant::now());
     check_list(&mut r);

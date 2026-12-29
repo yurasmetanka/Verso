@@ -11,9 +11,10 @@ use super::{CAPTION_MM, CHOICE_MM, COLUMN_MM, Controls, PageTouch, PanelEvent, W
 use crate::geom::{Point, Rect};
 use crate::gfx::HAlign;
 use crate::i18n::L10n;
-use crate::page_layout::{Bar, BarItem, Margins, PageGeometry, PageLayout, ProgressLine, TICK_MM};
+use crate::page_layout::{Bar, BarItem, Margins, PIECES_MM, PageGeometry, PageLayout, ProgressLine};
 use crate::reader::bars::{BarData, ItemText};
 use crate::screens::reader::bars::{self, BarStyle};
+use crate::screens::reader::progress_line;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{BAR, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, PressEvent};
@@ -429,7 +430,7 @@ impl LayoutPanel {
         let t = cx.theme;
         let (row, top) = (self.part_row(edge, t), edge == Edge::Top);
         let strip = (layout.progress == edge.line()).then(|| {
-            let (h, away) = (t.mm(TICK_MM), t.mm(LINE_MM));
+            let (h, away) = (t.mm(PIECES_MM), t.mm(LINE_MM));
             let y = if top { row.bottom() + away - h } else { row.y - away };
             Rect::new(self.screen.x, y, self.screen.w, h).inset_xy(geometry.side, 0)
         });
@@ -444,7 +445,7 @@ impl LayoutPanel {
         let (from, to) = if top { (self.screen.y, inner) } else { (inner + 1, self.screen.bottom()) };
         cx.fill(Rect::new(self.screen.x, from, self.screen.w, to - from), PAPER);
         if let Some(strip) = strip {
-            bars::progress(cx, strip, !top, layout.chapter_marks, rtl, data, &BarStyle::page(t));
+            progress_line::draw(cx, strip, !top, layout.chapter_marks, rtl, data);
         }
     }
 

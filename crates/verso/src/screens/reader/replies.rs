@@ -149,7 +149,7 @@ impl Reader {
                 }
                 self.toc = toc;
                 self.contents_pending = contents_pending;
-                self.bars.ticks = None;
+                self.bars.chapter_starts = None;
                 self.bars.marks = None;
                 self.page_map = page_map;
                 self.pages = pages.max(1);
@@ -200,7 +200,7 @@ impl Reader {
                 // chapter names now have it; the redraw shows what changed.
                 self.toc = toc;
                 self.contents_pending = false;
-                self.bars.ticks = None;
+                self.bars.chapter_starts = None;
                 self.bars.marks = None;
                 // Left-out sections resolve against the Contents: after a
                 // relayout no text map follows to rebuild them, so a page
@@ -223,7 +223,7 @@ impl Reader {
                 self.annotations.offsets = map.annotations.clone();
                 self.bars.text = Some(map);
                 self.latch_stable_screen();
-                self.bars.ticks = None;
+                self.bars.chapter_starts = None;
                 self.bars.marks = None;
                 self.rebuild_hidden();
                 if matches!(self.overlay, Overlay::Contents(_))

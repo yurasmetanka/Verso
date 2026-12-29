@@ -32,12 +32,12 @@ pub struct BarData<'a> {
     pub label_anchor: Option<u64>,
     /// Chapter starts in the text; None until the book thread sends them.
     pub text: Option<&'a TextMap>,
-    /// Active hidden ranges for main-text progress, ticks and time left,
+    /// Active hidden ranges for main-text progress, chapter starts and time left,
     /// and hidden pages for main page numbers and counts.
     pub hidden: Option<&'a Hidden>,
     /// `chapter_starts` as the reader keeps it between draws; None works
     /// them out.
-    pub ticks: Option<&'a [f32]>,
+    pub chapter_starts: Option<&'a [Mark]>,
     /// `chapter_marks` kept the same way.
     pub marks: Option<&'a [ChapterMark]>,
     /// Reading speed in characters per second; None hides time left.
@@ -409,45 +409,37 @@ impl BarData<'_> {
         Some(format::minutes_left(self.minutes_left(chapter)?, self.speed_estimated, self.l10n))
     }
 
-    /// Where chapters start along the book, as fractions 0..1 for the
-    /// progress line's ticks: by text offset once known, else by page. The
-    /// first page gets no tick.
-    pub fn chapter_starts(&self) -> Vec<f32> {
-        let mut starts: Vec<f32> = self.starts().into_iter().map(|(at, _)| at).collect();
-        starts.dedup();
-        starts
+    /// Where the Contents entries start along the book, for the progress
+    /// line's pieces: by text offset once known, else by page. The first page
+    /// is no start.
+    pub fn chapter_starts(&self) -> Vec<Mark> {
+        self.toc.iter().filter_map(|c| Some(Mark { at: self.start_of(c)?, level: c.level })).collect()
     }
-    /// The same starts with their levels, for Home's chapter bar.
+    /// Where the chapter around the page starts, as `chapter_starts` has it; 0
+    /// before the first one.
+    pub fn chapter_start(&self) -> f32 {
+        let upto = super::chapter(self.toc, self.page).map_or(0, |i| i + 1);
+        self.toc[..upto].iter().rev().find_map(|c| self.start_of(c)).unwrap_or(0.0)
+    }
+    /// `chapter_starts` as Home keeps them, for its chapter bar.
     pub fn chapter_marks(&self) -> Vec<ChapterMark> {
-        let mark = |(at, level): (f32, usize)| ((at * 10_000.0).round() as u16, level.clamp(1, 255) as u8);
-        ReadingInfo::capped_marks(self.starts().into_iter().map(mark).collect())
+        let mark = |m: Mark| ((m.at * 10_000.0).round() as u16, m.level.clamp(1, 255) as u8);
+        ReadingInfo::capped_marks(self.chapter_starts().into_iter().map(mark).collect())
     }
-    /// Each Contents entry's start, as a fraction of the book, and its level.
-    fn starts(&self) -> Vec<(f32, usize)> {
-        if let Some(text) = self.text.filter(|t| t.length > 0) {
-            let hidden = self.hidden.filter(|h| !h.is_empty());
-            let main_len = hidden.map_or(text.length, |h| h.main_length(text.length));
-            if main_len == 0 {
-                return Vec::new();
+    /// A Contents entry's start as a fraction of the book, if it is inside it.
+    fn start_of(&self, entry: &TocEntry) -> Option<f32> {
+        if entry.page == 0 {
+            return None;
+        }
+        let (at, end) = match self.text.filter(|t| t.length > 0) {
+            Some(text) => {
+                let raw = *text.starts.get(&entry.position.0)?;
+                let hidden = self.hidden.filter(|h| !h.is_empty());
+                hidden.map_or((raw, text.length), |h| (h.main_offset(raw), h.main_length(text.length)))
             }
-            let map = |raw: u64| hidden.map_or(raw, |h| h.main_offset(raw));
-            return self
-                .toc
-                .iter()
-                .filter(|c| c.page > 0)
-                .filter_map(|c| Some((map(*text.starts.get(&c.position.0)?), c.level)))
-                .filter(|&(o, _)| o > 0 && o < main_len)
-                .map(|(o, level)| (o as f32 / main_len as f32, level))
-                .collect();
-        }
-        if self.pages < 2 {
-            return Vec::new();
-        }
-        self.toc
-            .iter()
-            .filter(|c| c.page > 0 && c.page < self.pages)
-            .map(|c| (c.page as f32 / self.pages as f32, c.level))
-            .collect()
+            None => (entry.page as u64, self.pages as u64),
+        };
+        (at > 0 && at < end).then(|| at as f32 / end as f32)
     }
 }
 
@@ -875,23 +867,29 @@ mod tests {
     }
 
     #[test]
-    fn ticks_mark_chapter_starts() {
+    fn chapters_start_by_page_and_then_by_text() {
         let toc = toc();
-        assert_eq!(data(&toc, 0).chapter_starts(), vec![0.1, 0.2, 0.5, 0.75]);
+        let starts = |d: &BarData| d.chapter_starts().iter().map(|m| m.at).collect::<Vec<_>>();
+        assert_eq!(starts(&data(&toc, 0)), [0.1, 0.2, 0.5, 0.75]);
+        assert_eq!([0, 2, 9, 19].map(|page| data(&toc, page).chapter_start()), [0.0, 0.1, 0.2, 0.75]);
         let first = vec![TocEntry { title: "Start".into(), level: 1, page: 0, position: Position::default(), y: None }];
-        assert!(data(&first, 0).chapter_starts().is_empty(), "no tick at the very start");
+        assert!(data(&first, 0).chapter_starts().is_empty(), "none at the very start");
         assert!(BarData { pages: 1, ..data(&toc, 0) }.chapter_starts().is_empty());
-        // Once text offsets are known, ticks sit where the fill crosses them.
+        // Once text offsets are known, chapters start where the fill reaches them.
         let (toc, map) = (toc_with_positions(), text_map());
         let d = BarData { text: Some(&map), ..data(&toc, 0) };
-        assert_eq!(d.chapter_starts(), vec![0.1, 0.2, 0.5, 0.75]);
+        assert_eq!(starts(&d), [0.1, 0.2, 0.5, 0.75]);
         let mut shifted = text_map();
         shifted.starts.insert("two".into(), 9_000);
-        assert_eq!(BarData { text: Some(&shifted), ..data(&toc, 0) }.chapter_starts(), vec![0.1, 0.2, 0.45, 0.75]);
+        let d = BarData { text: Some(&shifted), ..data(&toc, 10) };
+        assert_eq!((starts(&d), d.chapter_start()), (vec![0.1, 0.2, 0.45, 0.75], 0.45));
+        // A chapter the text map doesn't have is part of the one before.
+        shifted.starts.remove("two");
+        assert_eq!(BarData { text: Some(&shifted), ..data(&toc, 10) }.chapter_start(), 0.2);
     }
 
     #[test]
-    fn hidden_ranges_adjust_chars_left_and_chapter_ticks() {
+    fn hidden_ranges_adjust_chars_left_and_chapter_starts() {
         let (toc, map) = (toc_with_positions(), text_map());
         // Hide 500 chars inside chapter One (3000..3500) and all of Three (15000..20000).
         // Main length = 20_000 - 5_500 = 14_500.
@@ -910,9 +908,9 @@ mod tests {
         // Without a page offset, main progress estimates the same main position.
         let estimated = BarData { offset: None, ..d };
         assert_eq!(estimated.chars_left(false), Some(12_001));
-        // Ticks map to main offsets over 14_500; Three (main 14_500 == main_len) gets no tick.
+        // Starts map to main offsets over 14_500; Three (main 14_500 == main_len) has none.
         let expected = vec![2_000.0 / 14_500.0, 3_500.0 / 14_500.0, 9_500.0 / 14_500.0];
-        assert_eq!(d.chapter_starts(), expected);
+        assert_eq!(d.chapter_starts().iter().map(|m| m.at).collect::<Vec<_>>(), expected);
     }
 
     #[test]
