@@ -211,7 +211,13 @@ impl Next {
 /// The panel with and without the next book and the reading time, for
 /// `screens/fit_tests.rs`.
 #[cfg(test)]
-pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: L10n) -> Vec<crate::ui::fit::Parts> {
+pub(super) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    side: Side,
+    text: &mut TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::Parts;
     let dir = tempfile::tempdir().expect("a folder");
     let store = crate::store::Store::at(dir.path().to_path_buf());
@@ -223,7 +229,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
         let next = next.then(|| (&book, Covers::new(&store, crate::platform::Waker::new(|| {}))));
         let title = "The First Book, with a Subtitle that takes a line of its own";
         let mut end = EndPanel::new(title, read, next, l10n);
-        end.place(text, screen, Side::Right, t, l10n);
+        end.place(text, screen, side, t, l10n);
         let panel = end.panel.as_ref().map(SidePanel::rect).unwrap_or_default();
         samples.extend(end.head.fit_parts("EndPanel", panel, text, l10n, t));
         for tile in [&end.home, &end.undo] {

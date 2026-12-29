@@ -117,6 +117,7 @@ impl LevelColumn {
         self.rect = rect;
     }
 
+    #[cfg(test)]
     pub fn rect(&self) -> Rect {
         self.rect
     }

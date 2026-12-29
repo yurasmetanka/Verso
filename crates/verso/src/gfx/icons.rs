@@ -54,7 +54,6 @@ pub enum Icon {
     Landscape,
     LandscapeFlipped,
     Expand,
-    Collapse,
     Highlighter,
     /// The highlight styles (Lucide `underline` and `strikethrough`); a
     /// fill is `Highlighter`.
@@ -113,7 +112,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 71] = [
+    pub const ALL: [Icon; 70] = [
         Icon::ArrowLeft,
         Icon::ChevronLeft,
         Icon::ChevronRight,
@@ -154,7 +153,6 @@ impl Icon {
         Icon::Landscape,
         Icon::LandscapeFlipped,
         Icon::Expand,
-        Icon::Collapse,
         Icon::Highlighter,
         Icon::Underline,
         Icon::Strikethrough,
@@ -229,7 +227,6 @@ impl Icon {
             Icon::Landscape => include_str!("../../../../assets/icons/landscape.svg"),
             Icon::LandscapeFlipped => include_str!("../../../../assets/icons/landscape-flipped.svg"),
             Icon::Expand => include_str!("../../../../assets/icons/maximize-2.svg"),
-            Icon::Collapse => include_str!("../../../../assets/icons/minimize-2.svg"),
             Icon::Highlighter => include_str!("../../../../assets/icons/highlighter.svg"),
             Icon::Underline => include_str!("../../../../assets/icons/underline.svg"),
             Icon::Strikethrough => include_str!("../../../../assets/icons/strikethrough.svg"),

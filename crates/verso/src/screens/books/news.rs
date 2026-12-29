@@ -312,10 +312,11 @@ pub(super) fn samples() -> Vec<News> {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     let news = samples();
     let panels = news.iter().filter_map(|news| news.panel(l10n));
-    panels.flat_map(|panel| panel.fit_parts("News", t, screen, text, l10n)).collect()
+    panels.flat_map(|panel| panel.fit_parts("News", t, screen, side, text, l10n)).collect()
 }

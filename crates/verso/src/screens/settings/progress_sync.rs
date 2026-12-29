@@ -577,6 +577,7 @@ impl Page for ServerSettingsPage {
 pub(super) fn fit_samples(
     t: &crate::ui::theme::Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -590,9 +591,9 @@ pub(super) fn fit_samples(
         "dns error: failed to lookup address information for very-long-hostname.local.example.com: Name or service not known".into(),
     ));
     let expired = SignInStep::Failed(SignInError::Expired);
-    let mut parts = SignInPanel::fit_parts(screen, &code, text, t, l10n, "Readest sign-in code panel");
-    parts.extend(SignInPanel::fit_parts(screen, &long, text, t, l10n, "Readest sign-in failed panel"));
-    parts.extend(SignInPanel::fit_parts(screen, &expired, text, t, l10n, "Readest sign-in expired panel"));
+    let mut parts = SignInPanel::fit_parts(screen, side, &code, text, t, l10n, "Readest sign-in code panel");
+    parts.extend(SignInPanel::fit_parts(screen, side, &long, text, t, l10n, "Readest sign-in failed panel"));
+    parts.extend(SignInPanel::fit_parts(screen, side, &expired, text, t, l10n, "Readest sign-in expired panel"));
     parts
 }
 

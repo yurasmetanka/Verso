@@ -159,11 +159,12 @@ fn fit_parts<C>(
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: crate::i18n::L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    let mut samples = text::fit_samples(t, screen, text, l10n);
-    samples.extend(layout::fit_samples(t, screen, text, l10n));
-    samples.extend(view::fit_samples(t, screen, text, l10n));
+    let mut samples = text::fit_samples(t, screen, side, text, l10n);
+    samples.extend(layout::fit_samples(t, screen, side, text, l10n));
+    samples.extend(view::fit_samples(t, screen, side, text, l10n));
     samples
 }

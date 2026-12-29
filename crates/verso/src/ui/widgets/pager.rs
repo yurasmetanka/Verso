@@ -27,7 +27,6 @@ pub struct Pager {
     rect: Rect,
     prev: IconButton,
     next: IconButton,
-    turned: bool,
 }
 
 impl Pager {
@@ -39,7 +38,6 @@ impl Pager {
             rect: Rect::default(),
             prev: IconButton::new(Icon::ChevronLeft),
             next: IconButton::new(Icon::ChevronRight),
-            turned: false,
         }
     }
 
@@ -104,15 +102,8 @@ impl Pager {
             None => return None,
         };
         self.page = new;
-        self.turned = true;
         self.sync();
         Some(new)
-    }
-
-    /// Whether a page was turned here since this was last asked, for
-    /// `Screen::take_page_change`.
-    pub fn take_turned(&mut self) -> bool {
-        std::mem::take(&mut self.turned)
     }
 
     fn sync(&mut self) {

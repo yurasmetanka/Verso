@@ -37,6 +37,7 @@ impl NavButton {
         self.rect = rect;
     }
 
+    #[cfg(test)]
     pub fn rect(&self) -> Rect {
         self.rect
     }

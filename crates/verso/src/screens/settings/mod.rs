@@ -1111,14 +1111,15 @@ fn capitalised(line: &str) -> String {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    let mut samples = report::fit_samples(t, screen, text, l10n);
-    samples.extend(transfer::fit_samples(t, screen, text, l10n));
+    let mut samples = report::fit_samples(t, screen, side, text, l10n);
+    samples.extend(transfer::fit_samples(t, screen, side, text, l10n));
     samples.extend(typing::fit_samples(t, screen, text, l10n));
-    samples.extend(progress_sync::fit_samples(t, screen, text, l10n));
-    samples.extend(crate::screens::downloads::fit_samples(t, screen, text, l10n));
+    samples.extend(progress_sync::fit_samples(t, screen, side, text, l10n));
+    samples.extend(crate::screens::downloads::fit_samples(t, screen, side, text, l10n));
     samples
 }
 

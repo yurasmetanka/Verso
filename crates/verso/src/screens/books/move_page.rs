@@ -317,8 +317,14 @@ impl Books {
 
 /// The bar's labels, for `screens/fit_tests.rs`.
 #[cfg(test)]
-pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: L10n) -> Vec<crate::ui::fit::Parts> {
-    let mut bar = move_bar(crate::ui::widgets::side_panel::Side::Right, l10n);
+pub(super) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
+    text: &mut TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Parts> {
+    let mut bar = move_bar(side, l10n);
     bar.place(screen, t);
     bar.fit_samples(text, t)
 }

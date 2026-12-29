@@ -190,19 +190,20 @@ impl ProgressPanel {
         name: &'static str,
         t: &Theme,
         screen: Rect,
+        side: Side,
         text: &mut TextRenderer,
         l10n: L10n,
     ) -> Vec<crate::ui::fit::Parts> {
         use crate::ui::fit::Parts;
         let s = &t.sizes;
         let page = Rect { y: screen.y + s.status_h, h: screen.h - s.status_h - s.reading_bar_h, ..screen };
-        self.place(text, page, Side::Right, t, l10n);
+        self.place(text, page, side, t, l10n);
         let panel = self.rect();
         assert!(panel.inset(s.pad_panel).contains_rect(&self.bar), "{name}: {:?} in {panel:?}", self.bar);
         let mut parts = Vec::new();
         for line in self.lines.clone() {
             self.head.text = line;
-            self.place(text, page, Side::Right, t, l10n);
+            self.place(text, page, side, t, l10n);
             parts.extend(self.head.fit_parts(name, panel, text, l10n, t));
         }
         if let Some(stop) = &self.stop {

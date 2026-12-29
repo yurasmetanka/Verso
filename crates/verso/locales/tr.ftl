@@ -585,7 +585,6 @@ rollback-wont-offer-again = { $version } sürümünü bir daha önermeyecek.
 
 ## Settings: Top-Level, Pages & Shared
 
-settings-title = Ayarlar
 settings-search-placeholder = Ayarlarda ara
 settings-no-match = Eşleşen ayar yok
 settings-save-failed = { $what } kaydedilemedi
@@ -814,8 +813,6 @@ catalog-kw-address = opds url, sunucu adresi
 catalog-kw-login = kullanıcı adı, parola
 catalog-kw-test = bağlantıyı denetle
 catalog-kw-remove = kataloğu sil
-catalog-kw-folder = indirmeler klasörü
-catalog-kw-folder-default = otomatik klasör
 settings-what-catalog-folder = indirilen kitapların gittiği yer
 settings-what-calibre-address = calibre adresi
 settings-what-calibre-password = calibre parolası
