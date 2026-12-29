@@ -673,6 +673,11 @@ fn every_setting_can_still_be_changed() {
                 };
                 let mut any = false;
                 for event in events {
+                    // Wi-Fi switches in the background, and its row waits for it.
+                    while page.busy() {
+                        std::thread::sleep(std::time::Duration::from_millis(1));
+                        with_cx(&t, screen, &mut false, |cx| page.on_background(cx));
+                    }
                     let before = saved(store);
                     with_cx(&t, screen, &mut false, |cx| {
                         page.on_row(row.id, event, cx);
