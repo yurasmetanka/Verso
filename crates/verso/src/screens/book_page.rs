@@ -58,8 +58,8 @@ pub fn places(kind: BookKind, contents: bool, hand: Side) -> Vec<Place> {
         places.push(Place::Contents);
     }
     places.push(Place::Notes);
-    // A PDF is searched from the menu; its bar has no Search.
-    if kind == BookKind::Text {
+    // A comic has no words to search.
+    if kind != BookKind::Comic {
         places.push(Place::Search);
     }
     let edge = if hand == Side::Left { 0 } else { places.len() };
@@ -405,8 +405,8 @@ mod tests {
         for (kind, contents, expected) in [
             (BookKind::Text, true, vec![Contents, Notes, Search]),
             (BookKind::Text, false, vec![Notes, Search]),
-            (BookKind::Pdf, true, vec![Contents, Notes]),
-            (BookKind::Pdf, false, vec![Notes]),
+            (BookKind::Pdf, true, vec![Contents, Notes, Search]),
+            (BookKind::Pdf, false, vec![Notes, Search]),
             (BookKind::Comic, false, vec![Notes]),
         ] {
             // The way back is where the hand is.

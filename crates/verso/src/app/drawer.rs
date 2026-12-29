@@ -321,8 +321,7 @@ impl App {
             ),
             DrawerEvent::Orientation(orientation) => {
                 self.drop_drawer();
-                // ▲ in the rotation panel: the way it already is, which
-                // only locks it when auto-rotate is on.
+                // The way it already is only locks it when auto-rotate is on.
                 // The screen stays unless it turns: those close with a flash.
                 let turns = orientation != self.orientation;
                 if !turns && !self.auto_rotate.is_on() {
@@ -766,7 +765,6 @@ pub(super) mod tests {
 
     #[test]
     fn auto_rotate_waits_for_lift_off_keeps_its_side_and_locks_from_the_drawer() {
-        use crate::platform::Edge;
         use top_drawer::{Tile, TileState};
         let mut d = drawer_app(true, true);
         let store = d.store.clone().with_accelerometer(true);
@@ -844,9 +842,9 @@ pub(super) mod tests {
         assert_eq!(d.app.auto_rotate_request(), None);
         assert_eq!(d.app.prepare_orientation().map(|(o, _)| o), Some(Orientation::Portrait));
         d.app.set_orientation(Orientation::Portrait);
-        // An arrow turns it off and saves that orientation.
+        // A side turns it off and saves that orientation.
         open_panel(&mut d);
-        let left = d.app.drawer.as_ref().unwrap().rotation_arrow(Edge::Left).unwrap();
+        let left = d.app.drawer.as_ref().unwrap().rotation_side(Orientation::Landscape).unwrap();
         tap(&mut d.app, left.center());
         let settings = store.settings();
         assert_eq!((settings.auto_rotate, settings.orientation), (AutoRotate::Off, Orientation::Landscape));
@@ -880,19 +878,19 @@ pub(super) mod tests {
         let net = d.app.drawer.as_ref().unwrap().net().clone();
         assert_eq!((net.wifi, net.wifi_pending), (Some(true), None));
         drop(gate);
-        // Orientation opens the rotation panel; an arrow saves the choice
-        // and asks for the turn. ▲ only closes the drawer.
+        // Orientation opens the rotation panel; a side saves the choice
+        // and asks for the turn. The one that is up only closes the drawer.
         let p = tile(&d.app, Tile::Orientation);
         tap(&mut d.app, p);
         assert!(d.app.drawer.is_some());
         assert!(d.app.drawer.as_ref().unwrap().auto_rotate_choice(AutoRotate::Off).is_none(), "no sensor, no choice");
-        let up = d.app.drawer.as_ref().unwrap().rotation_arrow(crate::platform::Edge::Top).unwrap();
+        let up = d.app.drawer.as_ref().unwrap().rotation_side(Orientation::Portrait).unwrap();
         tap(&mut d.app, up.center());
         assert!(d.app.drawer.is_none());
         assert_eq!(d.app.orientation_request, None);
         tap(&mut d.app, Point::new(300, 600));
         tap(&mut d.app, p);
-        let left = d.app.drawer.as_ref().unwrap().rotation_arrow(crate::platform::Edge::Left).unwrap();
+        let left = d.app.drawer.as_ref().unwrap().rotation_side(Orientation::Landscape).unwrap();
         tap(&mut d.app, left.center());
         assert!(d.app.drawer.is_none());
         assert_eq!(d.app.orientation_request, Some(Orientation::Landscape));
@@ -939,16 +937,15 @@ pub(super) mod tests {
 
     #[test]
     fn closes_that_stay_on_the_screen_flash_the_drawer_area() {
-        use crate::platform::Edge;
         use top_drawer::Tile;
         fn open(d: &mut DrawerApp, kind: Tile) -> Point {
             tap(&mut d.app, Point::new(300, 600));
             tile(&d.app, kind)
         }
-        fn rotation_arrow(d: &mut DrawerApp, edge: Edge) -> Point {
+        fn rotation_side(d: &mut DrawerApp, side: Orientation) -> Point {
             let p = open(d, Tile::Orientation);
             tap(&mut d.app, p);
-            d.app.drawer.as_ref().unwrap().rotation_arrow(edge).unwrap().center()
+            d.app.drawer.as_ref().unwrap().rotation_side(side).unwrap().center()
         }
         fn fail_saves(d: &DrawerApp) {
             let path = d._dir.path().join("settings.json");
@@ -964,13 +961,13 @@ pub(super) mod tests {
         /// Opens the drawer and gives the tap that closes it.
         type Prepare = fn(&mut DrawerApp) -> Point;
         let cases: [(&str, Prepare); 6] = [
-            ("the way it is, auto-rotate off", |d| rotation_arrow(d, Edge::Top)),
+            ("the way it is, auto-rotate off", |d| rotation_side(d, Orientation::Portrait)),
             ("the way it is, auto-rotate on", |d| {
                 auto_rotate_on(d);
-                rotation_arrow(d, Edge::Top)
+                rotation_side(d, Orientation::Portrait)
             }),
             ("a failed orientation save", |d| {
-                let p = rotation_arrow(d, Edge::Left);
+                let p = rotation_side(d, Orientation::Landscape);
                 fail_saves(d);
                 p
             }),

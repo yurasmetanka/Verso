@@ -309,8 +309,24 @@ fn search_starts_where_it_was_opened_and_names_the_place() -> anyhow::Result<()>
                 assert_eq!(books.books.len(), ids.len(), "{place}: back in here");
             }
             books.overlay = None;
+            // Nothing in one place says where.
+            books.search_for("Title no book has", cx);
+            assert_eq!(books.nothing_in(cx.l10n).as_deref(), here, "{place}");
             books.toggle_search(cx);
         }
+        books.navigate(Some("/books/Leckie".into()), cx);
+        books.toggle_search(cx);
+        books.search_for("Title 3", cx);
+        assert!(books.books.is_empty());
+    });
+    // Its button looks everywhere.
+    let (mut canvas, mut text, mut icons) = renderers(screen.w, screen.h);
+    books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut Vec::new()));
+    let button = books.search.as_ref().unwrap().everywhere.rect();
+    with_cx(&t, screen, |cx| {
+        tap(&mut books, button.center(), cx);
+        assert_eq!((books.nothing_in(cx.l10n), books.books.is_empty()), (None, false));
+        assert!(!books.search.as_ref().unwrap().typing());
     });
     drop(books);
     std::fs::remove_dir_all(root)?;

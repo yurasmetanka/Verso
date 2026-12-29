@@ -174,6 +174,7 @@ impl SameNamePanel {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -183,7 +184,7 @@ pub(super) fn fit_samples(
     let mut samples = Vec::new();
     for key in ["library-same-name-data", "library-same-name-folder", "library-same-name-file"] {
         let taken = l10n.t(key).into_owned();
-        let panel = SameNamePanel::new(Side::Right, page, String::new(), taken, (199, 200), t, l10n);
+        let panel = SameNamePanel::new(side, page, String::new(), taken, (199, 200), t, l10n);
         let rect = panel.panel.rect();
         let title = l10n.fmt("library-same-name-title", &[("name", "…".into())]);
         let title = text.width(&title, t.text.row_title.style).ceil() as i32;

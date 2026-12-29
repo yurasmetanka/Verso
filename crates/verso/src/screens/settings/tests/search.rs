@@ -38,7 +38,10 @@ fn every_page_and_row_is_found_by_its_name() {
         for row in id.sections(&Theme::for_dpi(300), SCREEN, &env(&store)).iter().flat_map(|s| &s.rows) {
             kinds.push(std::mem::discriminant(&row.kind));
             let Some(name) = row.search_name().filter(|_| row.opens.is_none()) else { continue };
-            assert!(found(&index, name).contains(&(id, Some(row.id))), "{id:?} {name:?}");
+            // A panel's only row is found as the panel.
+            let row = index.iter().any(|e| (e.page, e.row) == (id, Some(row.id))).then_some(row.id);
+            assert!(row.is_some() || id.shape() == Shape::Panel, "{id:?} {name:?}");
+            assert!(found(&index, name).contains(&(id, row)), "{id:?} {name:?}");
         }
     }
     let rows = [
@@ -248,12 +251,38 @@ fn names_come_before_other_words() {
         flash,
         [
             "Flashes in dark mode",
-            "Flash chapter starts in dark mode",
-            "Swipe instead of flash",
+            "Flash at the start of a chapter",
+            "Swipe instead of flash (experiment)",
             "Fast page turns",
             "Clear the page"
         ]
     );
+}
+
+/// Singular and plural find the same, and each thing is there once: a panel and
+/// its only row are one, and no two results look alike.
+#[test]
+fn both_forms_find_a_thing_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let index = entries(&store(&dir).with_page_buttons(true).with_accelerometer(true).with_page_animation(true));
+    for (one, many, name) in [
+        ("dictionary", "dictionaries", "Dictionaries"),
+        ("font", "fonts", "Interface font"),
+        ("page number", "pages numbers", "Page numbers"),
+        ("set", "sets", "Sets for languages"),
+    ] {
+        assert!(names(&index, one).contains(&name), "{one}: {:?}", names(&index, one));
+        assert_eq!(names(&index, one), names(&index, many));
+    }
+    let l10n = L10n::default();
+    let mut seen = std::collections::HashSet::new();
+    for entry in &index {
+        assert!(seen.insert((&entry.name, entry.place(l10n))), "twice: {} in {:?}", entry.name, entry.place(l10n));
+    }
+    // Their switch or choice has no name but the panel's.
+    for page in [PageId::Prelayout, PageId::Shaping, PageId::SleepShow] {
+        assert_eq!(index.iter().filter(|entry| entry.page == page).count(), 1, "{page:?}");
+    }
 }
 
 /// Under Russian, the English names and keywords still find their pages and rows,
@@ -311,7 +340,7 @@ fn results_work_where_they_are() {
     let store = store(&dir);
     let mut b = Bench::searching(&store, "fast page turns");
     let row = |b: &Bench| b.frame.list().rows().next().unwrap().clone();
-    assert_eq!((row(&b).name.as_str(), row(&b).sub.as_deref()), ("Fast page turns", Some("Reading")));
+    assert_eq!((row(&b).name.as_str(), row(&b).sub.as_deref()), ("Fast page turns", Some("Reading, Turning pages")));
     let was = store.settings().fast_page_turns;
     assert_eq!(row(&b).switch, Some(was));
     b.press("fast_turns");

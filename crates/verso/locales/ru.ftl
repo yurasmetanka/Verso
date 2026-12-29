@@ -417,7 +417,6 @@ drawer-tile-sync = Синхр.
 drawer-auto-brightness = Авто
 drawer-rotation = Поворот
 orientation-portrait = Книжный
-rotation-tap-top = Нажмите на сторону, которая должна быть сверху.
 rotation-auto-rotate = Автоповорот
 keyboard-search = Поиск
 pager-counter = { $current } из { $total }
@@ -628,7 +627,6 @@ rollback-wont-offer-again = Версия { $version } больше не буде
 
 ## Settings: Top-Level, Pages & Shared
 
-settings-title = Настройки
 settings-search-placeholder = Поиск в настройках
 settings-no-match = Ничего не найдено
 settings-save-failed = Не удалось сохранить: { $what }
@@ -1870,8 +1868,6 @@ catalog-kw-address = адрес opds, адрес сервера
 catalog-kw-login = имя пользователя, пароль
 catalog-kw-test = проверка подключения
 catalog-kw-remove = удалить каталог
-catalog-kw-folder = папка загрузок
-catalog-kw-folder-default = автоматический выбор папки
 settings-what-catalog-folder = куда сохраняются загруженные книги
 settings-what-calibre-address = адрес calibre
 settings-what-calibre-password = пароль calibre

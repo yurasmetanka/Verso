@@ -324,6 +324,14 @@ fn mixed_selection_delete_confirms_once_and_batches_updates() -> anyhow::Result<
         books.pending = Some(Snapshot { index: Arc::new(stale), ..Default::default() });
         books.apply_pending(cx);
         assert!(books.index.books.is_empty(), "older snapshots cannot restore a batch delete");
+        // The worker doesn't know the book added below: what it still sends
+        // about the delete would take it away.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !books.changes.is_empty() {
+            assert!(std::time::Instant::now() < deadline, "the worker never caught up with the delete");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            books.on_background(cx);
+        }
         let blocked = library.join("blocked.epub");
         std::fs::create_dir(&blocked).unwrap();
         let mut survivor = book(2);

@@ -9,7 +9,7 @@
 //! as usual, and a tap on nothing in it puts the keyboard away.
 use super::panels::{HeldText, Section};
 use super::*;
-use crate::screens::searched::{SearchedBefore, draw_nothing};
+use crate::screens::searched::{SearchedBefore, draw_nothing, draw_way_out, way_out};
 use crate::store::SearchedIn;
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::Tile;
@@ -29,6 +29,9 @@ pub(super) struct SearchSession {
     pub keyboard: Keyboard,
     /// The earlier searches, while they show.
     before: SearchedBefore,
+    /// "Search all books", where nothing is found in one place
+    /// (`Books::nothing_in`).
+    pub everywhere: Tile,
 }
 
 impl SearchSession {
@@ -37,8 +40,9 @@ impl SearchSession {
         self.keyboard.visible
     }
     /// What a touch can change, for `NormalVisual`.
-    pub fn visual_state(&self) -> (KeyboardState, bool, Option<usize>) {
-        (self.keyboard.visual_state(), self.field.is_pressed(), self.before.pressed())
+    pub fn visual_state(&self) -> (KeyboardState, [bool; 2], Option<usize>) {
+        let pressed = [self.field.is_pressed(), self.everywhere.is_pressed()];
+        (self.keyboard.visual_state(), pressed, self.before.pressed())
     }
     #[cfg(test)]
     pub fn rows(&self) -> &Grid {
@@ -90,6 +94,7 @@ impl Books {
             cache,
             keyboard: self.search_keyboard(),
             before: SearchedBefore::default(),
+            everywhere: way_out(cx.l10n.t("library-search-everywhere")),
         });
         self.pager.page = 0;
         self.refresh(cx.theme);
@@ -257,6 +262,19 @@ impl Books {
                 None => {}
             }
         }
+        if self.nothing_in(self.l10n).is_some()
+            && let Some(search) = &mut self.search
+            && let Some(event) = search.everywhere.on_gesture(g)
+        {
+            if matches!(event, PressEvent::Tap | PressEvent::LongPressEnd) {
+                // The books, and no keyboard over them.
+                self.set_scope(true, cx);
+                self.show_keyboard(false, cx.theme);
+            }
+            cx.redraw();
+            return true;
+        }
+        let Some(search) = &mut self.search else { return false };
         let Some((words, held)) = search.before.on_gesture(g) else { return false };
         if held {
             let tile = |key: &str| super::actions::held(Icon::Trash, &self.l10n.t(key));
@@ -316,6 +334,12 @@ impl Books {
         self.refresh_grid(cx, previous);
     }
 
+    /// The folder or group searched in, when nothing is found in it.
+    pub(super) fn nothing_in(&self, l10n: L10n) -> Option<String> {
+        let search = self.search.as_ref().filter(|search| !search.asks_nothing() && self.books.is_empty())?;
+        scope_name(&search.scope, l10n)
+    }
+
     /// The status bar, the title row, and what is on the page when that isn't
     /// books.
     pub(super) fn draw_search_page(&mut self, cx: &mut DrawCx) {
@@ -323,12 +347,21 @@ impl Books {
         self.frame.head.title = cx.l10n.t("library-search-title").into_owned();
         self.frame.head.note = String::new();
         self.frame.head.draw(cx);
-        let Some(search) = &self.search else { return };
+        let place = self.nothing_in(cx.l10n);
+        let Some(search) = &mut self.search else { return };
         if search.asks_nothing() {
             search.before.draw(cx);
         } else if self.books.is_empty() {
-            let (title, line) = (cx.l10n.t("library-search-nothing"), cx.l10n.t("library-search-nothing-line"));
-            draw_nothing(cx, library_area(self.screen, cx.theme), &title, &line);
+            let title = match &place {
+                Some(name) => cx.l10n.fmt("library-search-nothing-in", &[("place", name.as_str().into())]).into(),
+                None => cx.l10n.t("library-search-nothing"),
+            };
+            let line = cx.l10n.t("library-search-nothing-line");
+            let area = library_area(self.screen, cx.theme);
+            draw_nothing(cx, area, &title, &line);
+            if place.is_some() {
+                draw_way_out(cx, area, &line, &mut search.everywhere);
+            }
         }
     }
     /// The field and what it stands in, over the page. Not while selecting:

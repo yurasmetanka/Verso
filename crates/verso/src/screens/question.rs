@@ -15,7 +15,7 @@
 use crate::geom::Rect;
 use crate::gfx::{Icon, TextRenderer};
 use crate::i18n::L10n;
-use crate::screens::books::{cut_name, cut_where};
+use crate::screens::books::cut_where;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_SOFT, Theme};
 use crate::ui::widget::{DrawCx, PressEvent};
@@ -28,7 +28,7 @@ pub(crate) const WIDTHS_MM: [f32; 3] = [42.3, 46.1, 55.9];
 const LOW_SCREEN_MM: f32 = 84.0;
 /// The most lines its text has in a width before it takes the next one.
 const GOOD_LINES: usize = 3;
-/// The most lines a title takes, where a translation is long.
+/// The most lines a title takes, where a name or a translation is long.
 const TITLE_LINES: usize = 2;
 /// The title's row: 56 px, of which its line takes 48.
 const TITLE_BELOW_MM: f32 = 0.68;
@@ -41,8 +41,8 @@ const TEXT_BELOW_MM: f32 = 0.68;
 
 /// A question's title.
 pub(crate) enum Title {
-    /// A message with one argument, a name, which is cut where the two are too
-    /// long: what is asked about it stays whole.
+    /// A message with one argument, a name, which is cut where the two are
+    /// longer than `TITLE_LINES`: what is asked about it stays whole.
     Named {
         key: &'static str,
         arg: &'static str,
@@ -73,10 +73,16 @@ impl Title {
         match self {
             Title::Plain(title) => title.clone(),
             Title::Named { key, arg, name } => {
-                cut_name(text, t.text.row_title.style, width, name, |name| l10n.fmt(key, &[(arg, name.into())]))
+                let said = |name: &str| l10n.fmt(key, &[(arg, name.into())]);
+                cut_where(name, said, |s| title_lines(text, s, t, width) <= TITLE_LINES)
             }
         }
     }
+}
+
+/// How many lines `title` takes, `w` wide.
+fn title_lines(text: &mut TextRenderer, title: &str, t: &Theme, w: i32) -> usize {
+    text.line_starts(title, t.text.row_title.style, w).len()
 }
 
 /// The title and the text under it, as every question has them; the end of a
@@ -160,14 +166,10 @@ impl Head {
 
     /// The heights of its two rows, the title's and the text's, in content `w`
     /// wide. The text's is at least `room`.
-    pub fn heights(&self, text: &mut TextRenderer, w: i32, room: i32, t: &Theme) -> [i32; 2] {
+    pub fn heights(&self, text: &mut TextRenderer, w: i32, room: i32, t: &Theme, l10n: L10n) -> [i32; 2] {
         let w = Self::inner(w, t);
-        let title_lines = match &self.title {
-            Title::Plain(title) => {
-                text.line_starts(title, t.text.row_title.style, w).len().clamp(1, TITLE_LINES) as i32
-            }
-            Title::Named { .. } => 1,
-        };
+        let title = self.title.fitted(text, t, w, l10n);
+        let title_lines = title_lines(text, &title, t, w).clamp(1, TITLE_LINES) as i32;
         let lines: usize = self.shown_lines(text, t, w).iter().sum();
         let needed = t.mm(TEXT_ABOVE_MM) + lines as i32 * t.text.detail.line;
         let text_h = if needed <= room { room } else { needed + t.mm(TEXT_BELOW_MM) };
@@ -205,11 +207,7 @@ impl Head {
         let lines = self.shown_lines(text, t, self.text_rect.w);
         let body = |lines: usize, rect: Rect| Parts::new(name, panel, []).body(rect, lines as i32 * line);
         let mut parts = vec![body(lines[0], self.text_rect), body(lines[1], self.soft_rect)];
-        // A name in the title is cut.
-        let title = match &self.title {
-            Title::Plain(title) => title.clone(),
-            Title::Named { key, arg, .. } => l10n.fmt(key, &[(arg, "Aa".into())]),
-        };
+        let title = self.title.fitted(text, t, self.title_rect.w, l10n);
         let style = t.text.row_title;
         let lines = text.line_starts(&title, style.style, self.title_rect.w).len() as i32;
         parts.push(Parts::new(name, panel, []).body(self.title_rect, lines * style.line));
@@ -336,11 +334,11 @@ impl<T> Question<T> {
         self.head.quote(text, content(mm), t, l10n);
         let count = self.answers.len() as i32;
         let tiles = 2 * s.pad_panel + count * s.nav_h + (count + 1) * s.gap;
-        let mut heights = self.head.heights(text, content(mm), t.mm(self.room_mm), t);
+        let mut heights = self.head.heights(text, content(mm), t.mm(self.room_mm), t, l10n);
         if tiles + heights.iter().sum::<i32>() > page.h {
             // Too long for a low screen, which has room beside it.
             mm = LOW_SCREEN_MM;
-            heights = self.head.heights(text, content(mm), t.mm(self.room_mm), t);
+            heights = self.head.heights(text, content(mm), t.mm(self.room_mm), t, l10n);
         }
         let [title_h, mut text_h] = heights;
         let rest = tiles + title_h;
@@ -464,12 +462,13 @@ impl<T> Question<T> {
         name: &'static str,
         t: &Theme,
         screen: Rect,
+        side: Side,
         text: &mut TextRenderer,
         l10n: L10n,
     ) -> Vec<Parts> {
         let s = &t.sizes;
         let page = Rect { y: screen.y + s.status_h, h: screen.h - s.status_h - s.reading_bar_h, ..screen };
-        self.place(text, page, Side::Right, t, l10n);
+        self.place(text, page, side, t, l10n);
         let panel = self.rect();
         let mut parts = self.head.fit_parts(name, panel, text, l10n, t);
         for tile in &self.answers {
@@ -485,4 +484,26 @@ impl<T> Question<T> {
 pub(crate) fn page_area(cx: &DrawCx) -> Rect {
     let (screen, top) = (cx.bounds(), cx.theme.sizes.status_h);
     Rect { y: screen.y + top, h: cx.ground.bottom - screen.y - top, ..screen }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A name is cut only where the title takes more than two lines, and what
+    /// is asked stays whole.
+    #[test]
+    fn a_long_name_takes_a_second_line_of_the_title() {
+        let (t, l10n, mut text) = (Theme::for_dpi(300), L10n::default(), TextRenderer::new());
+        let w = t.mm(WIDTHS_MM[0]);
+        let mut title = |name: &str| {
+            let title = Title::named("library-delete-title", name).fitted(&mut text, &t, w, l10n);
+            (title_lines(&mut text, &title, &t, w), title)
+        };
+        assert_eq!(title("Emma"), (1, "Delete “Emma”?".into()));
+        let two = "The Memoirs of Sherlock Holmes";
+        assert_eq!(title(two), (2, format!("Delete “{two}”?")));
+        let (lines, cut) = title(&two.repeat(4));
+        assert!(lines == 2 && cut.starts_with("Delete “The Memoirs") && cut.ends_with("…”?"), "{cut}");
+    }
 }

@@ -94,6 +94,10 @@ impl Reader {
             source: None,
             target: settings.translate_language.as_deref().and_then(translate::language),
             written: translate::language(&language),
+            own: std::iter::once(settings.language.as_str())
+                .chain(settings.keyboard_layouts.iter().flat_map(|layout| layout.languages()).copied())
+                .filter_map(translate::language)
+                .collect(),
             provider: settings.translate_provider,
             deepl_api_key: settings.deepl_api_key.clone(),
         }

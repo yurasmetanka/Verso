@@ -415,6 +415,7 @@ fn fitted_place(cx: &mut DrawCx, within: &[String], style: LineStyle, room: Rect
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -433,7 +434,7 @@ pub(super) fn fit_samples(
     // Which choice a tile makes doesn't change its place.
     let tile = |name: &String| (BrowseChoice::Rescan, Tile::choice(name.clone()));
     let section = |names: &Vec<String>| Section { heading: String::new(), tiles: names.iter().map(tile).collect() };
-    let browse = BrowsePanel::new(Side::Right, page, Some(String::new()), names.iter().map(section).collect(), t);
+    let browse = BrowsePanel::new(side, page, Some(String::new()), names.iter().map(section).collect(), t);
     let held_names = [
         "library-action-details",
         "library-action-synopsis",
@@ -450,7 +451,7 @@ pub(super) fn fit_samples(
     ]
     .map(label);
     let tiles = held_names.iter().map(|name| super::actions::held(Icon::Check, name)).collect();
-    let held = HeldPanel::new(Side::Right, page, HeldText::Title(String::new()), tiles, 2, None, t);
+    let held = HeldPanel::new(side, page, HeldText::Title(String::new()), tiles, 2, None, t);
     let mut samples = Vec::new();
     let mut add = |what, panel: Rect, tile: &Tile, name: &str, style: crate::gfx::TextStyle| {
         let style = stacked_style(text, name, style, tile.rect().w, s.gap);

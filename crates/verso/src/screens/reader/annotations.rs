@@ -266,7 +266,7 @@ pub(super) struct View {
     /// The row touched.
     held: Option<usize>,
     open: Option<panel::Open>,
-    /// "Remove the bookmark?", for the entry, in the place of its panel.
+    /// "Remove the highlight?", for the entry with a note, in the place of its panel.
     confirm: Option<Question<usize>>,
     mode: Mode,
     /// The import's title bar, with its way back.
@@ -303,11 +303,12 @@ pub(super) use tests::notes_page::wide_fills;
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
-    let mut samples = panel::fit_samples(t, screen, text, l10n);
-    samples.extend(note_editor::fit_samples(t, screen, text, l10n));
+    let mut samples = panel::fit_samples(t, screen, side, text, l10n);
+    samples.extend(note_editor::fit_samples(t, screen, side, text, l10n));
     samples
 }
 #[cfg(test)]

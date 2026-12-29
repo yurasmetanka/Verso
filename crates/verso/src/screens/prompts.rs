@@ -138,6 +138,7 @@ pub(super) fn wide_fills(
 pub(super) fn fit_samples(
     t: &crate::ui::theme::Theme,
     screen: crate::geom::Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -147,5 +148,5 @@ pub(super) fn fit_samples(
     ];
     let devices = [("UsbPrompt", "Kindle"), ("UsbPrompt Tolino", "Tolino")];
     questions.extend(devices.map(|(name, device)| (name, UsbPrompt::on(device, l10n).0)));
-    questions.into_iter().flat_map(|(name, q)| q.fit_parts(name, t, screen, text, l10n)).collect()
+    questions.into_iter().flat_map(|(name, q)| q.fit_parts(name, t, screen, side, text, l10n)).collect()
 }

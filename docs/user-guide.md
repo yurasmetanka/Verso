@@ -485,7 +485,8 @@ Accents don't matter: `di tim` finds *Đi tìm*, and `елка` finds *Ёлка*
   with the sort order. If you opened Search from a folder or a group, the panel
   also has **Search in**. There you choose between that folder or group, with
   everything inside it, and **All books**. Search starts with the folder or
-  group.
+  group. If it finds nothing there, the page says where it looked, for example
+  *Nothing found in Mystery*. **Search all books** below looks everywhere.
 
 **Searched before:** while the field is empty, the page lists your last five
 searches, with the newest first. Tap one to search for it again. Verso keeps a
@@ -618,7 +619,8 @@ password**. It asks for the user name first and then for the password. Each one
 saves when you finish typing it. If you go back and the catalog has no name,
 no address and no login, Verso doesn't keep it. **Test the connection** checks
 the address and the login without downloading anything, and shows **Works** or
-what went wrong.
+what went wrong. If you leave out the start of an address, Verso adds
+`https://`. For a server without HTTPS, type `http://` yourself.
 **Remove** asks first. To change a catalog later, tap it in the list. You can
 also paste these
 details into **Catalogs** on the **Settings** tab of the Wi-Fi transfer
@@ -632,7 +634,8 @@ Wi-Fi transfer web app on a network you trust.
 Open Library's [browse panel](#browse-panel) and tap **Catalogs**. If you have
 one catalog, it opens. If you have several, choose one from the list. A
 catalog without an address isn't there until you enter one.
-**Add a catalog** under that list opens the page in Settings.
+**Add a catalog** under that list asks for the kind of the new catalog and then
+opens its page. Back brings you to the list again.
 
 A row with an arrow opens another list, and the other rows are books. Turn the
 pages of a long list with the buttons at the top right, a swipe or the page
@@ -690,8 +693,7 @@ Books must be free of DRM. A DRM-protected EPUB, MOBI or KFX shows a
 notice instead of opening. Most books bought from Amazon are protected. The
 Library doesn't list a protected AZW3 at all.
 
-- **PDFs** support **Contents**, **Search** and page **Bookmarks**. Search is in
-  the book menu, and not in the bar below Contents and Notes. You can't
+- **PDFs** support **Contents**, **Search** and page **Bookmarks**. You can't
   select text or look words up in a PDF yet. A PDF or comic that is
   password-protected or can't be read shows a notice instead of opening.
 - **Comics:** a comic is a `.cbz` (ZIP) or `.cbt` (TAR) file of page images.
@@ -914,10 +916,12 @@ Library doesn't list a protected AZW3 at all.
 ### Quick settings
 
 **Quick settings** is a panel at the side of the screen with tiles and the
-light. To open it, swipe down anywhere on Home, in Library, in Stats, in
-Settings, on a page of a book or in its Contents and Notes. If a panel is open
-there, it closes and quick settings takes its place. You can also tap the
-battery on Home, in Library or in the book menu.
+light. To open it, swipe down anywhere on Home, in Library, in Stats, in a
+catalog, in Settings, on a page of a book or in its Contents, Notes and Search.
+If a panel is open there, it closes and quick settings takes its place. You can
+also tap the battery at the top of the screen: on Home, in Library, in Stats, in
+a catalog, in the book menu, and in a book's Contents, Notes and Search. In
+Settings a tap on the battery does nothing.
 
 It opens on the right. If **Settings → General → Your hand** is **Left**, it
 opens on the left. To open it on the other side, swipe down near that edge of
@@ -941,9 +945,9 @@ the tiles of quick settings, swiping down doesn't open it either.
     take about 20 seconds to finish.
   - **Dark**, which switches dark mode. Covers, pictures and QR codes stay as
     they are, and coloured text is adjusted so it stays readable.
-  - **Rotate**, which shows four arrows in place of the tiles. Tap the side that
-    should be the top of the screen. The arrow in the bottom corner goes back to
-    the tiles. On Kindles with a motion sensor you also choose **Auto-rotate**
+  - **Rotate**, which shows four sides in place of the tiles: **Portrait**,
+    **Upside down**, **Left up** and **Right up**. The arrow in the bottom corner
+    goes back to the tiles. On Kindles with a motion sensor you also choose **Auto-rotate**
     here.
   - **Refresh**, a full-screen flash that clears ghosting
   - **Transfer**
@@ -1056,13 +1060,13 @@ Verso's Auto is separate from the automatic brightness in the Kindle's
 settings. While Verso is open, only Verso's Auto counts. The Kindle's setting
 comes back when you leave Verso.
 
-**Rotate** shows four arrows: tap the one on the side that should be the top.
-The same choice is in **Settings → Screen → Rotation**, as **Portrait**,
-**Upside down**, **Left up** and **Right up**. Oasis Kindles and the Kindle
+**Rotate** has four buttons: **Portrait**, **Upside down**, **Left up** and
+**Right up**. With **Left up**, the left side of the Kindle goes to the top. The
+same choice is in **Settings → Screen → Rotation**. Oasis Kindles and the Kindle
 Scribe 2 also have **Auto-rotate**, which turns the screen to follow the way you
 hold the Kindle. It has four choices:
 
-  - **Off** (the default) keeps the screen the way the arrows set it.
+  - **Off** (the default) keeps the screen the way those buttons set it.
   - **Portrait** keeps the screen tall and only turns it upside down. Use it
     to read lying on your side without the screen turning sideways.
   - **Landscape** keeps the screen wide and only turns it upside down.
@@ -1072,7 +1076,7 @@ Choosing Portrait while the screen is wide, or Landscape while it is tall,
 turns it at once.
 Auto-rotate turns the screen while reading and on Home, Library, Stats and
 Settings. It waits while the Kindle lies flat or while a menu, sheet or
-keyboard is open. Tapping an arrow turns Auto-rotate off. The **Rotate** tile is
+keyboard is open. Tapping one of the four sides turns Auto-rotate off. The **Rotate** tile is
 black while Auto-rotate is on.
 
 **Automatic Wi-Fi** keeps Wi-Fi off while you read. Wikipedia, Translate, Wi-Fi
@@ -1137,8 +1141,8 @@ a remote may disconnect for a moment when Wi-Fi turns off.
   as **Page 107**, takes you back to the page you were on. If you opened a result
   of a search, it takes you to the page where you began to search. This button is
   at the right. If **Settings → General → Your hand** is **Left**, it is at the
-  left. PDFs and comics have no **Search** in this bar, and a book without a table of contents
-  has no **Contents**.
+  left. Comics have no **Search** in this bar, and a book without a table of
+  contents has no **Contents**.
 - **Pages of a list:** when a list has more than one page, turn them
   with the buttons at the top right or by swiping sideways.
 - **Panels on Contents and Notes** open on the side where a panel last opened.
@@ -1501,8 +1505,9 @@ the panel goes back too.
   characters.
 - **Changing a highlight:** tap it on the page. A panel opens beside the text,
   and does not cover the highlight if there is room elsewhere. Your note is at
-  the top of the panel. **Remove** deletes the highlight, and **Add note** or
-  **Edit note** opens the note. Tap beside the panel to close it. If several
+  the top of the panel. **Remove** deletes the highlight. If it has a note,
+  Verso asks first, because the note goes with it. **Add note** or **Edit note**
+  opens the note. Tap beside the panel to close it. If several
   highlights are under your finger, the Notes page opens with only those.
 - **Deleting a note:** open it with **Edit note** and tap **Delete note** beside
   the field. The note goes at once. The highlight or bookmark stays.
@@ -1731,7 +1736,8 @@ them turns Wi-Fi on (“Connecting to Wi-Fi…”). With it off and Wi-Fi off, t
   under the translation says why. The service's name is under the translation,
   beside the languages. With a key saved it is a button that switches the
   service for every book and translates again. The first time, Translate asks
-  which language to translate into; it detects the source language itself.
+  which language to translate into; it detects the source language itself. The
+  languages of Verso and of your keyboards are at the start of that list.
   Google may refuse some shared or VPN connections, saying it's busy.
 
 ---
@@ -1943,8 +1949,12 @@ server (see *With Amazon's own reader* above).
 
 Open **Settings → Sync → A server** and tap **Server** to choose yours. The page
 has everything about it: the address and login, a test, and how it syncs.
+
 **Off**, in the same panel, turns sync off. The rest of the page is then gray,
 and keeps your choices for when you turn sync on again.
+
+Each server keeps its own address, name and password. When you change back to a
+server, they are there again.
 
 **Sync now**, at the bottom of the page, sends your place in the open book, sends
 any other places that haven't been sent yet, and checks the open book. The
@@ -1969,9 +1979,10 @@ The first rows of the page set up the server:
 - **Address**, and **Name and password:** create the account on the server itself
   (in BookOrbit's settings, in KOReader for the public server, or in the
   CrossPoint Sync app or website); Verso never creates one. Tap a row and type
-  above the keys. The name comes first, and the password after it. To change only
-  the name, leave the password empty and tap **Save**. The password is saved only
-  as a hash, never itself.
+  above the keys. If you leave out the start of the address, Verso adds
+  `https://`. For a server without HTTPS, type `http://` yourself. The name comes
+  first, and the password after it. To change only the name, leave the password
+  empty and tap **Save**. The password is saved only as a hash, never itself.
 - **Test the connection** checks the address and login without syncing, and says
   *Works* or what is wrong. A login the server refuses is also marked under
   **Name and password**, and automatic sync then waits until you change it.

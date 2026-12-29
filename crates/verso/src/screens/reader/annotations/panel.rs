@@ -215,6 +215,7 @@ fn joined(place: &str, dates: &[String], l10n: L10n) -> Vec<String> {
 pub(in crate::screens::reader) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
@@ -222,7 +223,7 @@ pub(in crate::screens::reader) fn fit_samples(
     let mut hints = Vec::new();
     let mut cx = DrawCx::new(&mut canvas, text, &mut icons, t, l10n, &mut hints);
     let page = screen.inset_xy(0, t.sizes.nav_h);
-    let frame = Frame { side: Side::Right, page, beside: None, color: false, l10n };
+    let frame = Frame { side, page, beside: None, color: false, l10n };
     let mut samples = list_panel(false, &frame, t).fit_samples("Notes list", &mut cx);
     for (kind, noted) in [(Kind::Highlight, true), (Kind::Highlight, false), (Kind::Bookmark, true)] {
         let open = vec![l10n.fmt("notes-open-page", &[("page", "1888".into())]), l10n.t("library-action-open").into()];

@@ -61,7 +61,10 @@ def main():
     for name, steps in {'preview': importing, 'imported': [*importing, '--tap', '300,1500'],
                         'imported-note': [*listing, *second],
                         'unresolved': [*listing, *lost],
-                        'removed-import': [*listing, *second, *pw6.entry_panel('remove')],
+                        # It has a note, so it asks first.
+                        'remove-asks': [*listing, *second, *pw6.entry_panel('remove')],
+                        'removed-import': [*listing, *second, *pw6.entry_panel('remove'),
+                                           *pw6.question_answer(0, width=46.1, bar=sim.NAV_BAR_MM)],
                         'duplicates-after-removal': importing,
                         # Editing the path hides the old counts; a missing file
                         # says that there are no notes, never "Retry saving".

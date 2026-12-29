@@ -142,7 +142,7 @@ struct NormalVisual {
     overlay: bool,
     selection: Option<(usize, Option<usize>)>,
     moving: Option<MoveVisual>,
-    search: Option<(KeyboardState, bool, Option<usize>)>,
+    search: Option<(KeyboardState, [bool; 2], Option<usize>)>,
     page: usize,
     grid: Option<usize>,
 }

@@ -20,20 +20,26 @@ fn every_sheet_fits_every_screen() {
         for (font, text) in [("Inter", &mut TextRenderer::new()), ("Literata", &mut serif)] {
             for (w, h, dpi) in SCREENS {
                 let (t, screen) = (Theme::for_dpi(dpi), Rect::new(0, 0, w, h));
-                let mut samples = super::books::fit_samples(&t, screen, text, loc);
-                samples.extend(super::settings::fit_samples(&t, screen, text, loc));
-                samples.extend(super::prompts::fit_samples(&t, screen, text, loc));
-                samples.extend(super::update::fit_samples(&t, screen, text, loc));
-                samples.extend(super::koreader_import::fit_samples(&t, screen, text, loc));
-                samples.extend(super::stats::fit_samples(&t, screen, text, loc));
-                samples.extend(super::footnote::fit_samples(&t, screen, text, loc));
-                samples.extend(super::reader_menu::fit_samples(&t, screen, text, loc));
-                samples.extend(super::contents::fit_samples(&t, screen, text, loc));
-                samples.extend(super::reader::fit_samples(&t, screen, text, loc));
-                samples.extend(super::dictionary::fit_samples(&t, screen, text, loc));
-                for parts in &samples {
-                    errors
-                        .extend(check(&t, screen, parts).into_iter().map(|e| format!("[{}] {font}: {e}", loc.code())));
+                for hand in [Hand::Right, Hand::Left] {
+                    let side = Side::of_hand(hand);
+                    let mut samples = super::books::fit_samples(&t, screen, side, text, loc);
+                    samples.extend(super::settings::fit_samples(&t, screen, side, text, loc));
+                    samples.extend(super::prompts::fit_samples(&t, screen, side, text, loc));
+                    samples.extend(super::update::fit_samples(&t, screen, side, text, loc));
+                    samples.extend(super::koreader_import::fit_samples(&t, screen, side, text, loc));
+                    samples.extend(super::footnote::fit_samples(&t, screen, side, text, loc));
+                    samples.extend(super::reader_menu::fit_samples(&t, screen, side, text, loc));
+                    samples.extend(super::contents::fit_samples(&t, screen, side, text, loc));
+                    samples.extend(super::reader::fit_samples(&t, screen, side, text, loc));
+                    samples.extend(super::dictionary::fit_samples(&t, screen, side, text, loc));
+                    // The same for both hands.
+                    if hand == Hand::Right {
+                        samples.extend(super::stats::fit_samples(&t, screen, text, loc));
+                    }
+                    for parts in &samples {
+                        let wrong = check(&t, screen, parts).into_iter();
+                        errors.extend(wrong.map(|e| format!("[{}] {font}, {hand:?}: {e}", loc.code())));
+                    }
                 }
             }
         }

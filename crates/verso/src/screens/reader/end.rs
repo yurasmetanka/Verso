@@ -90,7 +90,7 @@ impl EndPanel {
         Self { head, next, home, undo, panel: None, outside: false }
     }
 
-    fn place(&mut self, text: &mut TextRenderer, page: Rect, side: Side, t: &Theme) {
+    fn place(&mut self, text: &mut TextRenderer, page: Rect, side: Side, t: &Theme, l10n: L10n) {
         let s = &t.sizes;
         let content = |mm: f32| t.mm(mm).min(page.w) - 2 * s.pad_panel;
         let widest = WIDTHS_MM[WIDTHS_MM.len() - 1];
@@ -99,7 +99,7 @@ impl EndPanel {
             Some(_) => widest,
             None => WIDTHS_MM.into_iter().find(|&mm| self.head.reads_well(text, content(mm), t)).unwrap_or(widest),
         };
-        let [title_h, text_h] = self.head.heights(text, content(mm), t.mm(ROOM_MM), t);
+        let [title_h, text_h] = self.head.heights(text, content(mm), t.mm(ROOM_MM), t, l10n);
         let mut heights = vec![title_h, text_h];
         heights.extend(self.next.iter().map(|_| t.mm(NEXT_MM)));
         heights.push(s.tile_h_quick);
@@ -125,7 +125,7 @@ impl EndPanel {
     /// on `screen` puts them.
     #[cfg(test)]
     pub fn buttons(&mut self, screen: Rect, t: &Theme) -> (Rect, Rect, Option<Rect>) {
-        self.place(&mut TextRenderer::new(), screen, Side::Right, t);
+        self.place(&mut TextRenderer::new(), screen, Side::Right, t, L10n::english());
         (self.undo.rect(), self.home.rect(), self.next.as_ref().map(|next| next.tile.rect()))
     }
 
@@ -164,7 +164,7 @@ impl EndPanel {
 
     pub fn draw(&mut self, cx: &mut DrawCx) {
         let page = page_area(cx);
-        self.place(cx.text, page, cx.hand, cx.theme);
+        self.place(cx.text, page, cx.hand, cx.theme, cx.l10n);
         if let Some(panel) = &self.panel {
             panel.draw(cx);
         }
@@ -211,7 +211,13 @@ impl Next {
 /// The panel with and without the next book and the reading time, for
 /// `screens/fit_tests.rs`.
 #[cfg(test)]
-pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: L10n) -> Vec<crate::ui::fit::Parts> {
+pub(super) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    side: Side,
+    text: &mut TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::Parts;
     let dir = tempfile::tempdir().expect("a folder");
     let store = crate::store::Store::at(dir.path().to_path_buf());
@@ -223,7 +229,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
         let next = next.then(|| (&book, Covers::new(&store, crate::platform::Waker::new(|| {}))));
         let title = "The First Book, with a Subtitle that takes a line of its own";
         let mut end = EndPanel::new(title, read, next, l10n);
-        end.place(text, screen, Side::Right, t);
+        end.place(text, screen, side, t, l10n);
         let panel = end.panel.as_ref().map(SidePanel::rect).unwrap_or_default();
         samples.extend(end.head.fit_parts("EndPanel", panel, text, l10n, t));
         for tile in [&end.home, &end.undo] {

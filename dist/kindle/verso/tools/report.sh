@@ -290,10 +290,11 @@ stored_secrets() {
         if (n >= 1 && parts[1] != "" && parts[1] != v) print parts[1]
         if (n >= 2 && parts[2] != "" && parts[2] != v && parts[2] != parts[1]) print parts[2]
     }
-    # Prints every string value of key in x. A value whose closing quote
+    # Prints every string value of key in x, when it has at least min
+    # characters (all of them without min). A value whose closing quote
     # is missing (malformed JSON) ends the scan of that text: nothing
     # past it is trusted, and the scan always terminates.
-    function values_in(x, key,    rest, esc, cur, n, i, c) {
+    function values_in(x, key, min,    rest, esc, cur, n, i, c, v) {
         rest = x
         while (match(rest, "\"" key "\"[ \t\r\n]*:[ \t\r\n]*\"")) {
             rest = substr(rest, RSTART + RLENGTH)
@@ -304,7 +305,8 @@ stored_secrets() {
                 if (esc) { cur = cur "\\" c; esc = 0 }
                 else if (c == "\\") { esc = 1 }
                 else if (c == "\"") {
-                    emit(decode(cur))
+                    v = decode(cur)
+                    if (length(v) >= min + 0) emit(v)
                     rest = substr(rest, i + 1)
                     break
                 } else { cur = cur c }
@@ -392,6 +394,13 @@ stored_secrets() {
             # the rest whatever their order.
             login = object_at(settings, "\"progress_sync\"[ \t\r\n]*:[ \t\r\n]*[{]")
             if (login != "") {
+                # The other servers and their logins, first: one may be under
+                # the name "readest" too.
+                logins = object_at(login, "\"logins\"[ \t\r\n]*:[ \t\r\n]*[{]")
+                values_in(logins, "address", 4)
+                values_in(logins, "username", 4)
+                values_in(logins, "key", 4)
+                login = without_object(login, "\"logins\"[ \t\r\n]*:[ \t\r\n]*[{]")
                 readest = object_at(login, "\"readest\"[ \t\r\n]*:[ \t\r\n]*[{]")
                 if (readest != "") {
                     # "Readest" is the name of an account without one (sync.rs,

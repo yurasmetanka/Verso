@@ -41,18 +41,19 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon, StyledParagraph, TextRenderer};
+use crate::gfx::{StyledParagraph, TextRenderer};
 use crate::i18n::L10n;
 use crate::platform::Waker;
 use crate::screens::nav::{self, Place};
 use crate::screens::question::{Question, Reply, Title};
+use crate::screens::searched::draw_nothing;
 use crate::screens::{Action, EventCx, RelayoutState, Screen, unheard};
 use crate::stats::Day;
 use crate::stats::aggregate::{Filter, History, Period, Span};
 use crate::stats::store::Books;
 use crate::store::Store;
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{INK2, INK3, Theme};
+use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::page_header::{Dates, HeaderEvent, PageHeader};
 use crate::ui::widgets::side_panel::Side;
@@ -744,7 +745,8 @@ impl Screen for StatsScreen {
             return;
         }
         if self.history.is_empty() {
-            draw_empty(cx, Rect { h: self.nav.rect().y - self.body.y, ..self.body });
+            let (title, note) = (cx.l10n.t("stats-empty-title"), cx.l10n.t("stats-empty-note"));
+            draw_nothing(cx, self.body, &title, &note);
             return;
         }
         self.draw_page(cx);
@@ -1007,23 +1009,6 @@ fn read(store: &Store, today: Option<Day>) -> Loaded {
     let history = History::load(&store.root(), today);
     let marks = read_marks(store, &history);
     (history, marks)
-}
-
-/// Before anything was read or finished.
-fn draw_empty(cx: &mut DrawCx, body: Rect) {
-    let t = cx.theme;
-    let icon = t.mm(10.0);
-    let text_w = body.w.min(t.mm(66.0));
-    let heading = t.heading.line_height().round() as i32;
-    let note = cx.l10n.t("stats-empty-note");
-    let note_h = cx.text.measure(&note, t.body, Some(text_w as f32)).1.ceil() as i32;
-    let gap = t.mm(2.2);
-    let mut y = body.y + (body.h - icon - heading - note_h - 2 * gap) / 2;
-    cx.icon(Icon::BarChart, Rect::new(body.x, y, body.w, icon), icon, INK3);
-    y += icon + gap;
-    cx.line(&cx.l10n.t("stats-empty-title"), t.heading, Rect::new(body.x, y, body.w, heading), HAlign::Center);
-    y += heading + gap;
-    cx.paragraph(&note, t.body.gray(INK2), Rect::new(body.center().x - text_w / 2, y, text_w, note_h), HAlign::Center);
 }
 
 #[cfg(test)]

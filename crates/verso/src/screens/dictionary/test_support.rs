@@ -148,10 +148,16 @@ fn states(t: &Theme, screen: Rect, hand: Side, text: &mut TextRenderer, l10n: L1
 }
 
 /// The room each state has for its text, and its tiles for their names.
-pub(in crate::screens) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: L10n) -> Vec<Parts> {
+pub(in crate::screens) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
+    text: &mut TextRenderer,
+    l10n: L10n,
+) -> Vec<Parts> {
     let line = t.dictionary_body.line_height().ceil() as i32;
     let mut samples = Vec::new();
-    for (name, lookup) in states(t, screen, Side::Right, text, l10n) {
+    for (name, lookup) in states(t, screen, side, text, l10n) {
         if lookup.keyboard.visible {
             continue;
         }

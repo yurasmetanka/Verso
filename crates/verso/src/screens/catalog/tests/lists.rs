@@ -65,12 +65,14 @@ fn a_late_answer_never_lands_on_another_page() {
     // The page stays while the next is on its way, and Back stops that.
     test.tap(test.page.grid.cell_rect(0).unwrap());
     assert_eq!((test.title(), test.count(), test.names()), ("Fiction", "Loading…", vec!["Classics"]));
+    test.until(|_| server.paths().iter().any(|path| path == "/classics"));
     test.back();
     assert_eq!((test.title(), test.count()), ("Fiction", ""));
     test.back();
     assert_eq!(test.title(), "Home");
+    assert!(!test.page.service.is_idle(), "the answer is still to come");
     gate.open();
-    std::thread::sleep(Duration::from_millis(100));
+    test.until(|test| test.page.service.is_idle());
     test.background();
     assert_eq!((test.title(), test.names()), ("Home", vec!["Fiction"]));
 }
@@ -322,8 +324,8 @@ fn the_list_of_catalogs_shows_hosts_and_never_a_login() {
         event(&mut page, &t, SCREEN, |page, cx| page.on_gesture(Gesture::Down(rect.center()), cx));
         event(&mut page, &t, SCREEN, |page, cx| page.on_gesture(Gesture::Tap(rect.center()), cx)).0
     };
-    let catalogs = crate::screens::settings::PageId::Catalogs.into();
-    assert!(matches!(tap(add), Action::OpenSettings(Some(page)) if page == catalogs));
+    let kind = crate::screens::settings::SettingsScreen::CatalogKind(None);
+    assert!(matches!(tap(add), Action::OpenSettings(Some(page)) if page == kind));
     assert!(matches!(tap(back), Action::Pop));
     let Action::Push(opened) = tap(row) else { panic!("a tap opens the catalog") };
     assert_eq!(opened.name(), "Catalogue");

@@ -49,9 +49,15 @@ pub(in crate::screens) fn fills(
 }
 
 /// The labels of the panel and the bar.
-pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: crate::i18n::L10n) -> Vec<Parts> {
+pub(super) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
+    text: &mut TextRenderer,
+    l10n: crate::i18n::L10n,
+) -> Vec<Parts> {
     let mut samples = Vec::new();
-    for panel in panels(t, screen, Side::Right, l10n) {
+    for panel in panels(t, screen, side, l10n) {
         samples.push(Parts::new("Passage", panel.rect(), []));
         for tile in panel.tiles() {
             let (needed, room) = tile.label_fit(t, text);
@@ -59,7 +65,7 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
         }
     }
     for adjusting in [false, true] {
-        let bar = annotations::ExtendBar::new(t, screen, Side::Right, l10n, adjusting);
+        let bar = annotations::ExtendBar::new(t, screen, side, l10n, adjusting);
         for button in bar.buttons() {
             let needed = text.width(&button.labels[0], t.text.nav_label.style).ceil() as i32;
             let room = Rect { w: button.label_width(t), ..button.rect() };

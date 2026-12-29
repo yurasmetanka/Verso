@@ -50,8 +50,8 @@ impl Page for ScreenPage {
     }
 }
 
-/// The sides, in the panel's order.
-const SIDES: [(Orientation, &str, Icon); 4] = [
+/// The sides, in the order of the panel here and the one in quick settings.
+pub(in crate::screens) const SIDES: [(Orientation, &str, Icon); 4] = [
     (Orientation::Portrait, "orientation-portrait", Icon::Portrait),
     (Orientation::PortraitFlipped, "rotation-upside-down", Icon::PortraitFlipped),
     (Orientation::Landscape, "rotation-left-up", Icon::LandscapeFlipped),

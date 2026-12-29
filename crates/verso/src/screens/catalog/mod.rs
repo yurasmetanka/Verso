@@ -39,11 +39,11 @@ use crate::platform::wifi::Hold;
 use crate::platform::{KeyAction, TextInput, Waker};
 use crate::screens::about_book::cover_size;
 use crate::screens::books::list_grid;
-use crate::screens::searched::draw_nothing;
+use crate::screens::searched::{draw_nothing, draw_way_out, way_out};
 use crate::screens::{Action, EventCx, Screen};
 use crate::store::{Catalog as SavedCatalog, Store};
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{BAR, INK_SOFT, Theme};
+use crate::ui::theme::{INK_SOFT, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::page_header::{Dates, HeaderEvent};
 use crate::ui::widgets::{Grid, GridEvent, Keyboard, SearchField, SearchFieldEvent, Tile};
@@ -58,10 +58,6 @@ use worker::{Ask, Got, Service, Worker};
 /// The most parsed-feed bytes the levels keep: titles, entries and the links
 /// they retain.
 const STACK_BYTES: usize = 2 * 1024 * 1024;
-/// Try again under what went wrong: its place, its height, and the room beside
-/// its label.
-const RETRY_TOP_MM: f32 = 15.07;
-const RETRY_H_MM: f32 = 6.94;
 
 /// The bytes a parsed feed retains: titles, authors, summaries and every
 /// retained link's href, plus the `Vec` storage
@@ -242,8 +238,7 @@ impl Catalog {
         let name = picker::name_of(&catalog);
         let url = catalog.url.trim().to_owned();
         let worker = || Worker::new(service.clone(), waker.clone());
-        let mut retry = Tile::choice(l10n.t("common-try-again"));
-        retry.ground = BAR;
+        let retry = way_out(l10n.t("common-try-again"));
         let mut this = Self {
             screen,
             feeds: worker(),
@@ -812,20 +807,12 @@ impl Catalog {
     /// What happened, what to check, and Try again.
     fn draw_failed(&mut self, cx: &mut DrawCx, area: Rect) {
         let Some(failed) = &self.failed else { return };
-        let t = cx.theme;
         let (title, line) = failed.fail.explain(&self.name, &failed.url, cx.l10n);
         draw_nothing(cx, area, &title, &line);
         if self.typing.is_some() {
             return;
         }
-        let more = cx.text.line_starts(&line, t.text.detail.style, area.w).len().clamp(1, 3) as i32 - 1;
-        let (y, h) = (area.y + t.mm(RETRY_TOP_MM) + more * t.text.detail.line, t.mm(RETRY_H_MM));
-        let w = self.retry.choice_width(cx.text, t);
-        self.retry.place(Rect::new(area.x, y, w, h));
-        // Lower than a finger needs.
-        let out = (t.target - h).max(0) / 2;
-        self.retry.reach(Rect::new(area.x, y - out, w, h + 2 * out));
-        self.retry.draw(cx);
+        draw_way_out(cx, area, &line, &mut self.retry);
     }
 }
 

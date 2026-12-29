@@ -45,6 +45,7 @@ pub enum KeyboardLayout {
 
 impl KeyboardLayout {
     /// Every layout, in the order the Globe key cycles them.
+    #[cfg(test)]
     pub const ALL: [KeyboardLayout; 10] =
         [Self::En, Self::De, Self::Es, Self::Da, Self::No, Self::Sv, Self::Ru, Self::Uk, Self::Ar, Self::He];
 
@@ -67,6 +68,22 @@ impl KeyboardLayout {
             "uk" => Self::Uk,
             _ => return None,
         })
+    }
+
+    /// The languages written with it.
+    pub fn languages(self) -> &'static [&'static str] {
+        match self {
+            Self::En => &["en"],
+            Self::De => &["de"],
+            Self::Es => &["es"],
+            Self::Da => &["da"],
+            Self::No => &["no"],
+            Self::Sv => &["sv", "fi"],
+            Self::Ru => &["ru"],
+            Self::Uk => &["uk"],
+            Self::Ar => &["ar"],
+            Self::He => &["he"],
+        }
     }
 
     /// Its name on the Space key and in Settings.
@@ -106,7 +123,7 @@ impl KeyboardLayout {
     }
 }
 
-/// `layouts` without repeats, in `KeyboardLayout::ALL`'s order; English
+/// `layouts` without repeats, in the order `KeyboardLayout` has them; English
 /// when none is left.
 pub fn fix_keyboard_layouts(layouts: impl IntoIterator<Item = KeyboardLayout>) -> Vec<KeyboardLayout> {
     let mut fixed: Vec<_> = layouts.into_iter().collect();

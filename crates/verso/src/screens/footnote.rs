@@ -308,13 +308,14 @@ pub(super) fn samples(
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::Parts;
     let line = t.body.line_height().ceil() as i32;
     let mut parts = Vec::new();
-    for note in samples(t, screen, Side::Right, text, l10n) {
+    for note in samples(t, screen, side, text, l10n) {
         parts.push(Parts::new("Footnote", note.block, []).body(note.text.body(), line));
         for tile in [&note.go, &note.close] {
             let (needed, room) = tile.label_fit(t, text);

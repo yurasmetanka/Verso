@@ -146,8 +146,16 @@ mod tests {
             json!({"on": false, "preset": "book_orbit", "address": "", "username": "", "has_password": false, "readest_signed_in": false, "restart": false})
         );
 
-        // An address needs its scheme and holds no spaces; nothing is saved.
-        for bad in ["sync.example.lan", "http://", "https://a b", "http://x\r\nX: 1"] {
+        // An address holds no spaces and no other scheme; nothing is saved.
+        for bad in [
+            "ftp://sync.example.lan",
+            "https:/sync.example.lan",
+            "http//sync.example.lan",
+            "/sync",
+            "http://",
+            "https://a b",
+            "http://x\r\nX: 1",
+        ] {
             let (code, body) = env.put("/api/sync", json!({"address": bad, "username": "reader"}));
             assert_eq!(code, 400, "{bad}: {body}");
         }

@@ -165,15 +165,15 @@ impl TopDrawer {
 
     /// Snapshot of visible control state that `on_gesture` can change without
     /// emitting an event: the pressed tile, `+`, `−` or Auto, and the
-    /// rotation panel (open, its way back, an arrow or a mode pressed).
+    /// rotation panel (open, its way back, a side or a mode pressed).
     #[allow(clippy::type_complexity)]
     pub(crate) fn visual_state(
         &self,
-    ) -> (Option<usize>, [Option<LevelEvent>; 2], Option<(bool, Option<Edge>, Option<usize>)>) {
+    ) -> (Option<usize>, [Option<LevelEvent>; 2], Option<(bool, Option<usize>, Option<usize>)>) {
         let tile = self.tiles.iter().position(|(_, tile)| tile.is_pressed());
         let rotation = self.rotation.as_ref().map(|r| {
             let mode = r.modes.iter().position(|(_, tile)| tile.is_pressed());
-            (r.back.is_pressed(), r.picker.pressed(), mode)
+            (r.back.is_pressed(), r.sides.iter().position(|(_, tile)| tile.is_pressed()), mode)
         });
         (tile, self.light.pressed(), rotation)
     }
@@ -274,8 +274,9 @@ impl TopDrawer {
         self.settle = Settle::default();
     }
 
-    pub fn rotation_arrow(&self, edge: Edge) -> Option<Rect> {
-        self.rotation.as_ref().map(|r| r.picker.arrow_rect(edge))
+    /// The tile that puts this side up, while the rotation panel is open.
+    pub fn rotation_side(&self, side: Orientation) -> Option<Rect> {
+        self.rotation.as_ref()?.sides.iter().find(|(s, _)| *s == side).map(|(_, tile)| tile.rect())
     }
 
     pub fn rotation_back(&self) -> Option<Rect> {
