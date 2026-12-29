@@ -137,7 +137,12 @@ fn five_at_once_come_in_order_and_stay_gone() {
     with_cx(&t, screen, |cx| books.on_background(cx));
     assert!(books.news.first().is_none() && books.home_view.news.is_none());
     drop(books);
-    assert!(start(&root).0.news.first().is_none());
+    // Later is saved on a thread of its own.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while start(&root).0.news.first().is_some() {
+        assert!(std::time::Instant::now() < deadline, "it stays gone after a restart");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
     // What came while its panel was open shows as soon as that closes.
     everything(&root);
     let (mut books, t, screen) = start(&root);

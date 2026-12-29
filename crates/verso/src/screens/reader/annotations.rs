@@ -232,6 +232,8 @@ pub(super) struct ViewSetup<'a> {
     pub rtl: bool,
     /// A PDF or a comic, which has bookmarks but no highlights.
     pub fixed: bool,
+    /// A tap in the page's corner bookmarks it.
+    pub corner: bool,
 }
 /// The state that lasts while the reader looks at Contents and comes back.
 pub(super) struct Kept {
@@ -256,6 +258,7 @@ pub(super) struct View {
     color: bool,
     rtl: bool,
     fixed: bool,
+    corner: bool,
     /// The entries of a tapped overlap, by index, rather than the full list.
     subset: Option<Vec<usize>>,
     /// The passage's place on the page being read, when the view is only its

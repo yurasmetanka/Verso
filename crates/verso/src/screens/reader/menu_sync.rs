@@ -451,6 +451,9 @@ impl Reader {
         (self.settings.tap_zones, self.settings.hand) = (saved.tap_zones, saved.hand);
         self.settings.tap_turns = saved.tap_turns;
         self.settings.bookmark_corner = saved.bookmark_corner;
+        if let Overlay::Highlights(view) = &mut self.overlay {
+            view.set_corner(self.settings.corner_bookmarks());
+        }
         self.settings.reading_mark = saved.reading_mark;
         self.settings.rtl_page_turns = saved.rtl_page_turns;
         self.sync_overlay_rtl();

@@ -72,6 +72,7 @@ impl View {
             color: open.color,
             rtl: open.rtl,
             fixed: open.fixed,
+            corner: open.corner,
             subset: open.ids,
             over_page: None,
             message: Message::default(),

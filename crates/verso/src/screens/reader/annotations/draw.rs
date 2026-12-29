@@ -136,9 +136,19 @@ impl View {
         }
     }
 
+    /// The corner tap was switched while the page is open (quick settings).
+    pub fn set_corner(&mut self, on: bool) {
+        self.corner = on;
+    }
+
     /// How to make the first entry.
     pub(super) fn empty_hint(&self) -> Cow<'static, str> {
-        self.l10n.t(if self.fixed { "notes-empty-bookmark-hint" } else { "notes-empty-hint" })
+        self.l10n.t(match (self.fixed, self.corner) {
+            (false, true) => "notes-empty-hint",
+            (false, false) => "notes-empty-hint-menu",
+            (true, true) => "notes-empty-bookmark-hint",
+            (true, false) => "notes-empty-bookmark-hint-menu",
+        })
     }
 
     /// What stands in the first row's place when there is none.

@@ -590,6 +590,8 @@ impl Reader {
             }
             Overlay::None => {
                 let step = match g {
+                    // Links, highlights and a word's second tap came before.
+                    Gesture::Tap(_) if !self.settings.tap_turns => return Action::None,
                     Gesture::Tap(p) => {
                         match reader::tap_zone(
                             self.screen,
@@ -608,7 +610,6 @@ impl Reader {
                                 cx.redraw();
                                 return Action::None;
                             }
-                            Zone::Back | Zone::Forward if !self.settings.tap_turns => return Action::None,
                             Zone::Back => -1,
                             Zone::Forward => 1,
                         }
