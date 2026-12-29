@@ -313,7 +313,7 @@ impl App {
         if mark.sent.is_some() {
             self.fast_debt.retain(|d| !within(d));
             let changes = mark.target.changes(self.canvas.bounds());
-            self.marks.queue.extend(changes.into_iter().map(|rect| Update { rect, mode: RefreshMode::Ui }));
+            self.marks.queue.extend(changes.into_iter().map(|rect| Update { rect, mode: RefreshMode::Tidy }));
         }
     }
 

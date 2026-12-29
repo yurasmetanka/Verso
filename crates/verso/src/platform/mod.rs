@@ -110,6 +110,9 @@ pub enum RefreshMode {
     Fast,
     /// Clean grayscale without a flash. Menus and screen changes.
     Ui,
+    /// `Ui` where a press mark or a panel was, which may leave a shadow: as
+    /// clean as the panel does it without a flash.
+    Tidy,
     /// Tuned for text. Page turns.
     Page,
     /// Pictures: covers and image pages. The same as `Full` in light mode;

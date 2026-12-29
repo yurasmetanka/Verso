@@ -65,6 +65,9 @@ pub struct DrawCx<'a> {
     pub ground: Ground,
     /// What can be tapped, the last ones on top (`ui/press.rs`).
     pub targets: Vec<Target>,
+    /// The panels, sheets, keyboards and messages drawn over the page. Where
+    /// one is gone in the next frame, `App::frame` cleans up its shadow.
+    pub panels: Vec<Rect>,
     hints: &'a mut Vec<Update>,
 }
 
@@ -92,6 +95,7 @@ impl<'a> DrawCx<'a> {
             said: false,
             ground,
             targets: Vec::new(),
+            panels: Vec::new(),
         }
     }
 

@@ -9,6 +9,8 @@
 //!   or the screen's default if nobody hinted it.
 //! - screens can also *force* a refresh of an area even if nothing changed
 //!   there (a periodic full flash, a redraw after wake).
+//! - the app *cleans* areas that may keep a shadow (a press mark, a closed
+//!   panel): they count as changed, in the frame's one mode.
 //! - changed tiles that come out `Fast` (`WFM_DU`) are made black and white
 //!   where they changed before they are sent and remembered: on i.MX panels
 //!   `DU` leaves a pixel heading for a gray as it was while the controller
@@ -41,6 +43,15 @@ impl Tiles {
     pub fn clean(bounds: Rect) -> Self {
         let (cols, rows) = ((bounds.w + TILE - 1) / TILE, (bounds.h + TILE - 1) / TILE);
         Self { cols, rows, dirty: vec![false; (cols * rows) as usize] }
+    }
+
+    /// Counts every tile of `rect`, which is on the canvas, as changed.
+    fn mark(&mut self, rect: Rect) {
+        let columns = (rect.x / TILE) as usize..((rect.right() + TILE - 1) / TILE) as usize;
+        for row in rect.y / TILE..(rect.bottom() + TILE - 1) / TILE {
+            let start = (row * self.cols) as usize;
+            self.dirty[start + columns.start..start + columns.end].fill(true);
+        }
     }
 
     fn tile_rect(&self, col: i32, row: i32) -> Rect {
@@ -162,7 +173,7 @@ impl FrameDiff {
     /// Finds what changed in `canvas` since the last frame (outside `skip`,
     /// as in `changed_outside`), makes its `Fast` tiles black and white
     /// (`binarize_fast`), remembers the frame, and returns the screen updates
-    /// to send (`plan`). The tile map and the planner's lists are kept for
+    /// to send (`plan`). `clean` counts as changed. The tile map and the planner's lists are kept for
     /// the next frame.
     pub fn present(
         &mut self,
@@ -171,9 +182,11 @@ impl FrameDiff {
         hints: &[Update],
         default: RefreshMode,
         forced: &[Update],
+        clean: &[Rect],
     ) -> Vec<Update> {
         let mut tiles = std::mem::take(&mut self.tiles);
         self.compare(canvas, skip, &mut tiles);
+        clean.iter().filter_map(|rect| rect.intersect(&canvas.bounds())).for_each(|rect| tiles.mark(rect));
         let mut planner = std::mem::take(&mut self.planner);
         planner.tile_modes(&tiles, hints, default);
         self.binarize_fast(canvas, &mut tiles, &mut planner.modes, hints, default);
@@ -412,7 +425,7 @@ impl Planner {
         updates
     }
 
-    /// Splits a `Ui` update into strips one above the other where its box is
+    /// Splits a `Ui` or `Tidy` update into strips one above the other where its box is
     /// mostly unchanged: the book menu's panel and the bar it grows out of
     /// make an L, and the page beside the panel must not be refreshed. Two
     /// strips, or three where the panel reaches the status bar too; they have
@@ -424,7 +437,7 @@ impl Planner {
             let Update { rect: whole, mode } = updates[i];
             // The tiles don't know what is forced.
             let forced = forced.iter().any(|f| f.rect.intersect(&whole).is_some());
-            if mode != RefreshMode::Ui || forced || area(whole) <= least {
+            if !matches!(mode, RefreshMode::Ui | RefreshMode::Tidy) || forced || area(whole) <= least {
                 continue;
             }
             let columns = whole.x / TILE..(whole.right() + TILE - 1) / TILE;
@@ -694,7 +707,7 @@ mod tests {
 
             scene(&mut canvas, true);
             assert_eq!(
-                diff.present(&mut canvas, &[], &fast, Ui, &[]),
+                diff.present(&mut canvas, &[], &fast, Ui, &[], &[]),
                 vec![Update { rect: Rect::new(0, 0, 16, 16), mode: Fast }]
             );
             assert_eq!([at(&canvas, 8, 8), at(&canvas, 8, 0)], [0, 255], "{mode:?}: changed pixels are 0 or 255");
@@ -702,12 +715,12 @@ mod tests {
 
             // Redrawn under the same hint, the binarized scene is no change.
             scene(&mut canvas, true);
-            assert_eq!(diff.present(&mut canvas, &[], &fast, Ui, &[]), vec![], "{mode:?}");
+            assert_eq!(diff.present(&mut canvas, &[], &fast, Ui, &[], &[]), vec![], "{mode:?}");
 
             // Without the hint (the finger lifted), the grays come back as a change.
             scene(&mut canvas, true);
             assert_eq!(
-                diff.present(&mut canvas, &[], &[], Ui, &[]),
+                diff.present(&mut canvas, &[], &[], Ui, &[], &[]),
                 vec![Update { rect: Rect::new(0, 0, 16, 16), mode: Ui }]
             );
             assert_eq!([at(&canvas, 8, 8), at(&canvas, 8, 0)], [0x22, 0xbb], "{mode:?}");
@@ -855,6 +868,11 @@ mod tests {
         let whole = Rect::new(0, 16, W as i32, 80);
         assert_eq!(plan(&tiles, bounds(), &[], Ui, &[ui(Rect::new(0, 60, 30, 30))]), vec![ui(whole)]);
         assert_eq!(plan(&tiles, bounds(), &[], Page, &[]), vec![Update { rect: whole, mode: Page }]);
+        // Two in a frame that cleans up, here where the panel was.
+        let mut diff = synced(&canvas);
+        canvas.fill_rect(bar, 100);
+        let clean = diff.present(&mut canvas, &[], &[], Tidy, &[], &[panel.inset(1)]);
+        assert_eq!(clean, [panel, bar].map(|rect| Update { rect, mode: Tidy }));
     }
 
     #[test]
@@ -1181,7 +1199,7 @@ mod tests {
             apply_gray_scene(&mut canvas, &b);
             let b_raw: Vec<u8> = canvas.raw().to_vec();
             let scene_b = b_raw.clone();
-            let _updates = diff.present(&mut canvas, &[], &hints, default, &[]);
+            let _updates = diff.present(&mut canvas, &[], &hints, default, &[], &[]);
             // (a) baseline is exactly what was sent.
             prop_assert_eq!(&diff.prev, &canvas.raw(), "prev after present {mode:?} {}x{}", w, h);
             // (d) inside Fast tiles, changed pixels are binarized, equal ones untouched.
@@ -1245,7 +1263,7 @@ mod tests {
             }
             // (b) Re-presenting the same scene: no Fast update at all now.
             apply_gray_scene(&mut canvas, &b);
-            let again = diff.present(&mut canvas, &[], &hints, default, &[]);
+            let again = diff.present(&mut canvas, &[], &hints, default, &[], &[]);
             prop_assert!(
                 again.iter().all(|u| u.mode != Fast),
                 "re-present emitted Fast: {again:?} {mode:?} {}x{} default={default:?}",
@@ -1260,12 +1278,12 @@ mod tests {
                 apply_gray_scene(&mut canvas2, &a);
                 let mut diff2 = synced(&canvas2);
                 apply_gray_scene(&mut canvas2, &b);
-                let first = diff2.present(&mut canvas2, &[], &hints, default, &[]);
+                let first = diff2.present(&mut canvas2, &[], &hints, default, &[], &[]);
                 let _ = first;
                 prop_assert_eq!(&diff2.prev, &canvas2.raw(), "prev (fresh) {mode:?}");
                 apply_gray_scene(&mut canvas2, &b);
                 let no_fast_hints: Vec<Update> = hints.iter().filter(|u| u.mode != Fast).copied().collect();
-                let restored = diff2.present(&mut canvas2, &[], &no_fast_hints, Ui, &[]);
+                let restored = diff2.present(&mut canvas2, &[], &no_fast_hints, Ui, &[], &[]);
                 // Every restored update is at a non-Fast mode (Ui or a stronger hint).
                 prop_assert!(
                     restored.iter().all(|u| u.mode != Fast),

@@ -4,7 +4,7 @@
 //! App-wide overlays draw in fixed z-order over the active screen: `TopDrawer`,
 //! `UsbPrompt`, `ExitPrompt` (only with Confirm before exiting on) and `Toast`.
 //! `fast_debt` queues areas last refreshed with `RefreshMode::Fast` (1-bit DU)
-//! for an automatic `Ui` pass once the finger lifts, and `turn_debt` a page
+//! for an automatic `Tidy` pass once the finger lifts, and `turn_debt` a page
 //! turned with it for a `Page` pass once the reader pauses.
 //! What a finger is on is marked by `app/marks.rs`, until its result shows.
 //! Live orientation changes save screens via `prepare_orientation`, drop
@@ -65,8 +65,11 @@ pub struct App {
     /// Refreshes asked for regardless of what changed.
     forced: Vec<Update>,
     /// Areas last refreshed with `Fast` (black and white only). They get a
-    /// clean `Ui` refresh once the finger lifts, even if nothing changed.
+    /// clean `Tidy` refresh once the finger lifts, even if nothing changed.
     fast_debt: Vec<Rect>,
+    /// The panels, sheets, keyboards and messages in the frame on the panel
+    /// (`DrawCx::panels`).
+    panels: Vec<Rect>,
     /// What is tapped or about to be, on the panel (`app/marks.rs`).
     marks: marks::Marks,
     /// When a page turned with `Fast`, while the page on screen still owes its
@@ -175,6 +178,12 @@ pub struct App {
     screenshot_due: Option<Instant>,
 }
 
+/// Whether `flash` is over at least half of `rect`.
+fn covers_most(flash: &Rect, rect: &Rect) -> bool {
+    let area = |r: Rect| i64::from(r.w) * i64::from(r.h);
+    2 * area(flash.intersect(rect).unwrap_or_default()) >= area(*rect)
+}
+
 impl App {
     pub fn new(info: &DeviceInfo, theme: Theme, screen: Box<dyn Screen>) -> Self {
         let canvas = Canvas::with_mode(info.width, info.height, info.color);
@@ -192,6 +201,7 @@ impl App {
             toast_touch_countdown: None,
             forced: Vec::new(),
             fast_debt: Vec::new(),
+            panels: Vec::new(),
             marks: marks::Marks::default(),
             turn_debt: None,
             kept_dirty: false,
@@ -696,12 +706,12 @@ impl App {
         let screenshot = std::mem::take(&mut self.screenshot_pending);
 
         let mut forced = std::mem::take(&mut self.forced);
+        // Where something black or a panel was, which leaves a shadow.
+        let mut clean = Vec::new();
         if !self.touch_down {
             // Not where a mark is still to be seen.
-            let (kept, due): (Vec<_>, Vec<_>) =
-                self.fast_debt.drain(..).partition(|rect| self.marks.areas().any(|a| a.intersect(rect).is_some()));
-            self.fast_debt = kept;
-            forced.extend(due.into_iter().map(|rect| Update { rect, mode: RefreshMode::Ui }));
+            let marked = |rect: &mut Rect| self.marks.areas().any(|a| a.intersect(rect).is_some());
+            clean = self.fast_debt.extract_if(.., |rect| !marked(rect)).collect();
         }
         let bounds = self.canvas.bounds();
         self.pace_screen_flash(&mut forced, bounds);
@@ -717,6 +727,7 @@ impl App {
             if screenshot {
                 self.start_screenshot(screenshot::Shot::of(&self.canvas));
             }
+            forced.extend(clean.into_iter().map(|rect| Update { rect, mode: RefreshMode::Tidy }));
             let updates = damage::plan_forced(bounds, &forced);
             self.remember_fast_debt(&updates);
             log::trace!("frame: canvas kept, {} update(s)", updates.len());
@@ -755,7 +766,7 @@ impl App {
         let light = self.light_state();
         let hand = self.hand();
         self.text.trim_glyphs();
-        let shot;
+        let (shot, panels);
         {
             let mut cx =
                 DrawCx::new(&mut self.canvas, &mut self.text, &mut self.icons, &self.theme, self.l10n, &mut hints);
@@ -795,7 +806,11 @@ impl App {
                 self.toast_rect = toast.draw_to_tap(&mut cx);
             }
             self.marks.targets = std::mem::take(&mut cx.targets);
+            panels = std::mem::take(&mut cx.panels);
         }
+        let closed = self.closed_panels(panels, keeps, &forced);
+        // Once the finger lifts: what it drags now must show at once.
+        if self.touch_down { &mut self.fast_debt } else { &mut clean }.extend(closed);
         self.marks.draw_again(&mut self.canvas, keeps);
         // Not where a tile has something beside the mark, a gray line perhaps.
         let marked = self.marks.areas().filter_map(|area| area.whole_tiles(damage::TILE));
@@ -814,6 +829,17 @@ impl App {
             return vec![Update { rect: bounds, mode: RefreshMode::Fast }];
         }
 
+        // All that this frame changes is cleaned along: beside a refresh of
+        // another mode the panel would do one after the other where their
+        // boxes overlap.
+        clean.retain(|rect| !forced.iter().any(|f| f.mode >= RefreshMode::Clean && f.rect.contains_rect(rect)));
+        let quiet = if clean.is_empty() { RefreshMode::Ui } else { RefreshMode::Tidy };
+        for update in forced.iter_mut().chain(&mut hints).filter(|u| u.mode == RefreshMode::Ui) {
+            update.mode = quiet;
+        }
+        // Over a `Fast` hint: nothing may have changed there.
+        hints.extend(clean.iter().map(|&rect| Update { rect, mode: quiet }));
+
         let diff_started = Instant::now();
         // A known full-screen refresh already covers all changed pixels. Keep
         // its strongest mode (including wake/periodic flashes) and defer the
@@ -824,18 +850,32 @@ impl App {
             vec![Update { rect: bounds, mode: strongest }]
         } else {
             // Pixels covered by a forced refresh of Ui or stronger (a List
-            // page, a flash, `Fast` debt) go out at that mode anyway, since
+            // page, a flash) go out at that mode anyway, since
             // DrawCx::hint only emits Fast or Ui: tile diffing neither reads
             // them (most of a library frame's diff time), nor binarizes a
             // `Fast` hint's grays there that would go out at Ui, nor emits a
             // redundant Ui update along unaligned edges of the forced rect.
             let skipped: Vec<Rect> = forced.iter().filter(|u| u.mode >= RefreshMode::Ui).map(|u| u.rect).collect();
-            self.diff.present(&mut self.canvas, &skipped, &hints, RefreshMode::Ui, &forced)
+            self.diff.present(&mut self.canvas, &skipped, &hints, quiet, &forced, &clean)
         };
         let diffed = sync_time + diff_started.elapsed();
         self.remember_fast_debt(&updates);
         log::trace!("frame: drawn in {drawn:?}, diffed in {diffed:?}, {} update(s)", updates.len());
         updates
+    }
+
+    /// Where a panel was in the last frame and isn't in this one, which has
+    /// `panels`: a panel that closed, moved or changed its size. Not where a
+    /// flash of its own cleans up (`close_drawer`). A frame that `keeps` the
+    /// picture doesn't say which panels are in it.
+    fn closed_panels(&mut self, mut panels: Vec<Rect>, keeps: bool, forced: &[Update]) -> Vec<Rect> {
+        if keeps {
+            panels.append(&mut self.panels);
+        }
+        let flashes = |rect: &Rect| forced.iter().any(|f| f.mode >= RefreshMode::Clean && covers_most(&f.rect, rect));
+        let closed = self.panels.iter().filter(|rect| !panels.contains(rect) && !flashes(rect)).copied().collect();
+        self.panels = panels;
+        closed
     }
 
     /// Whether this frame is a fast page turn: `forced` asks for the whole
@@ -891,8 +931,7 @@ impl App {
         let page = self.stack.last_mut().is_some_and(|s| s.take_page_change());
         let opened = std::mem::take(&mut self.screen_changed);
         let changed = page || opened && !self.stack.last().is_some_and(|s| s.paces_flashes());
-        let area = |r: Rect| i64::from(r.w) * i64::from(r.h);
-        if forced.iter().any(|u| u.mode >= RefreshMode::Clean && 2 * area(u.rect) >= area(bounds)) {
+        if forced.iter().any(|u| u.mode >= RefreshMode::Clean && covers_most(&u.rect, &bounds)) {
             self.screen_changes = 0;
             return;
         }
@@ -913,7 +952,7 @@ impl App {
         }
     }
 
-    /// `Fast` updates leave debt that gets a `Ui` pass once the finger lifts.
+    /// `Fast` updates leave debt that gets a `Tidy` pass once the finger lifts.
     /// Overlapping debt (a dragged slider thumb) is kept as one area.
     fn remember_fast_debt(&mut self, updates: &[Update]) {
         for u in updates.iter().filter(|u| u.mode == RefreshMode::Fast) {

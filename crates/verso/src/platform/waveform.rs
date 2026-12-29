@@ -318,6 +318,12 @@ fn plan_waveform(
     dark: DarkRefresh,
 ) -> RefreshPlan {
     let kindle = caps.column == Column::Kindle;
+    if mode == RefreshMode::Tidy {
+        // `Ui` is `GC16` on i.MX Kindles, from any gray to any, with the least
+        // ghosting there is; the page's `REAGL` is from white.
+        let as_mode = if kindle && !caps.is_mtk { RefreshMode::Ui } else { RefreshMode::Page };
+        return plan_refresh(as_mode, is_dark, caps, rendering, dark);
+    }
     if is_dark && mode == RefreshMode::Clean {
         match dark.pictures {
             DarkPictures::NoFlash => return plan_refresh(RefreshMode::Page, is_dark, caps, rendering, dark),
@@ -334,7 +340,7 @@ fn plan_waveform(
             match mode {
                 RefreshMode::Fast => Waveform::Du,
                 RefreshMode::Ui => Waveform::Gl16,
-                RefreshMode::Page => Waveform::Glrc16,
+                RefreshMode::Tidy | RefreshMode::Page => Waveform::Glrc16,
                 RefreshMode::Clean | RefreshMode::Full => Waveform::Gcc16,
             }
         } else {
@@ -347,7 +353,7 @@ fn plan_waveform(
                         Waveform::Gc16
                     }
                 }
-                RefreshMode::Page => Waveform::Reagl,
+                RefreshMode::Tidy | RefreshMode::Page => Waveform::Reagl,
                 RefreshMode::Clean | RefreshMode::Full => Waveform::Gc16,
             }
         };
@@ -364,7 +370,7 @@ fn plan_waveform(
             }
         }
         RefreshMode::Ui => Waveform::Glkw16,
-        RefreshMode::Page => {
+        RefreshMode::Tidy | RefreshMode::Page => {
             if caps.has_color_panel && kindle {
                 Waveform::Glrck16
             } else {
@@ -630,6 +636,19 @@ mod tests {
             let partial = m == RefreshMode::Clean || plan.waveform == Waveform::Reagl;
             RefreshPlan { is_flashing: plan.is_flashing && !partial, ..plan }
         })
+    }
+
+    /// Without a flash, and never weaker than `Ui`: `REAGL` is, on i.MX.
+    #[test]
+    fn tidying_up_is_a_page_turn_but_the_menu_mode_on_imx_kindles() {
+        let imx = PanelCaps { is_mtk: false, ..PW6 };
+        for (caps, same) in [(PW6, RefreshMode::Page), (COLORSOFT, RefreshMode::Page), (imx, RefreshMode::Ui)] {
+            for (dark, rendering) in [(false, Light), (true, Light), (true, Eclipse)] {
+                let plan = |mode| plan_refresh(mode, dark, caps, rendering, DarkRefresh::default());
+                assert_eq!(plan(RefreshMode::Tidy), plan(same), "{caps:?}, dark {dark}, {rendering:?}");
+                assert!(!plan(RefreshMode::Tidy).is_flashing && !plan(RefreshMode::Tidy).mark_flash_fence);
+            }
+        }
     }
 
     #[test]
