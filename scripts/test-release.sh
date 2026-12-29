@@ -68,16 +68,18 @@ PY
 for f in updates-mirror.yml site.yml dictionaries.yml; do
     check "$f runs only for the original project" only_original "$f"
 done
-# tag in a copy that pushes nowhere: it must stop at the first thing that isn't
-# this fork's, and before it makes a tag.
+# tag in a copy: it must stop at the first thing that isn't this fork's, and
+# before it makes a tag. Its git never reaches the network, so a broken guard
+# fails here and pushes nothing.
 R="$W/repo"
-mkdir -p "$R/scripts" "$R/dist/release-notes" "$R/crates/verso-update/keys" "$R/crates/verso/src/update" "$W/cargo"
+mkdir -p "$R/scripts" "$R/dist/release-notes" "$R/crates/verso-update/keys" "$R/crates/verso/src/update" "$W/offline"
 cp "$ROOT/scripts/release.sh" "$R/scripts/"
 cp "$ROOT/crates/verso-update/keys/"*.pub "$R/crates/verso-update/keys/"
 cp "$ROOT/crates/verso/src/update/mod.rs" "$R/crates/verso/src/update/"
 echo notes >"$R/dist/release-notes/1.0.0.txt"
-printf '#!/bin/sh\necho "verso#1.0.0"\n' >"$W/cargo/cargo"
-chmod +x "$W/cargo/cargo"
+printf '#!/bin/sh\necho "verso#1.0.0"\n' >"$W/offline/cargo"
+printf '#!/bin/sh\ncase "$1" in push | ls-remote) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" >"$W/offline/git"
+chmod +x "$W/offline/cargo" "$W/offline/git"
 git init -q -b master "$R"
 git -C "$R" config user.name test
 git -C "$R" config user.email test@localhost
@@ -85,7 +87,7 @@ git -C "$R" config user.email test@localhost
 refuses() {
     local out
     git -C "$R" add -A && git -C "$R" commit -q --no-gpg-sign --allow-empty -m "$1"
-    out="$(PATH="$W/cargo:$PATH" "$R/scripts/release.sh" tag 2>&1)"
+    out="$(PATH="$W/offline:$PATH" "$R/scripts/release.sh" tag 2>&1)"
     check "$1" sh -c 'echo "$1" | grep -q -- "$2" && [ -z "$(git -C "$3" tag)" ]' - "$out" "$2" "$R"
 }
 git -C "$R" remote add origin https://github.com/ShaderCompilation/Verso.git
