@@ -350,8 +350,8 @@ the saved `ReadingInfo`: never open a book or ask the engine for it.
   signed with `keys/fork.pub`. `release.sh` publishes only plain versions as
   latest, so pre-releases never reach devices. The original project's mirror,
   website and dictionary workflows are skipped here.
-- **Versions:** the fork numbers its own releases from 1.0.0. Compare what the
-  original publishes (a dictionary pack's `min_app`) with `upstream_version()`,
+- **Versions:** Verso has one version, the fork's. Compare what the original
+  publishes (a dictionary pack's `min_app`) with `upstream_version()`,
   never `app_version()`.
 - **Kobo:** its components are in `dist/kobo/components.json`, its manifest is
   `kobo/latest.json` with its archives beside it, and its install root is

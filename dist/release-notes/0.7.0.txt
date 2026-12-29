@@ -1,5 +1,5 @@
-Verso 1.0.0 is the first release of this fork. It is based on Verso 0.6.8
-and has its own version numbers and updates.
+Verso 0.7.0 brings the new design. It is the first release of this fork,
+and updates now come from here.
 
 ## New
 - A new look for Home, Library, reading, Settings, Reading Stats and lookups.
@@ -12,4 +12,3 @@ and has its own version numbers and updates.
 ## Changed
 - Updates come from this fork only. Dictionaries still come from the
   original Verso.
-- About shows the Verso version this fork is based on.

@@ -943,8 +943,6 @@ settings-what-update-checks = update checks
 
 about-model = Model
 about-firmware = Firmware
-# The original Verso this fork is made from; the value is “Verso 0.6.8”.
-about-based-on = Based on
 about-running-for = Running for
 about-running-under-minute = Less than a minute
 # Two of these stand together: “1 day 17 hours”.
@@ -2157,8 +2155,7 @@ pack-panel-place = It’s number { $place } of { $count } in your list of dictio
 pack-panel-off = It’s turned off in your list of dictionaries.
 pack-panel-charge = It’s a large download. Connect the charger first.
 pack-panel-get = Get
-# $version is the original Verso’s; $based is the one this fork is made from.
-pack-sheet-needs-newer-original = It needs a Verso based on { $version } or newer. This one is based on { $based }.
+pack-sheet-needs-newer-verso = It needs a newer version of Verso.
 get-dicts-action-update = Update
 get-dicts-action-stop = Stop
 

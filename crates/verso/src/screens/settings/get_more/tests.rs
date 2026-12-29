@@ -266,10 +266,7 @@ fn every_state_fits_every_screen() {
             for (name, mut frame) in states(&t, screen, Hand::Right, l10n) {
                 errors.extend(frame.fit_errors(&mut text, &t).into_iter().map(|e| format!("{name}: {e}")));
                 // The small print may go, not what stands in the way.
-                let newer = l10n.fmt(
-                    "pack-sheet-needs-newer-original",
-                    &[("version", "99.0.0".into()), ("based", crate::update::upstream_version().to_string().into())],
-                );
+                let newer = l10n.t("pack-sheet-needs-newer-verso").into_owned();
                 let must = match name {
                     "failed" => install_error_plain(&no_space(), l10n),
                     "needs a newer Verso" => newer,

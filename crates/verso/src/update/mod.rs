@@ -53,9 +53,9 @@ use status::offered;
 /// `VERSO_UPDATE_URL` replaces it.
 pub const RELEASES_URL: &str = "https://github.com/yurasmetanka/Verso/releases/latest/download/";
 
-/// The original project's release this fork is based on. The fork numbers its
-/// own releases ([`app_version`]), so what the original publishes for its
-/// versions (the dictionary catalog's `min_app`) compares with this one.
+/// The original project's release this code last merged. Never shown: Verso has
+/// one version ([`app_version`]). Only the original's dictionary catalog is
+/// compared with it, because a pack's `min_app` counts the original's releases.
 const UPSTREAM_VERSION: &str = "0.6.8";
 
 /// A platform's manifest in a release folder: the Kindle's `latest.json`

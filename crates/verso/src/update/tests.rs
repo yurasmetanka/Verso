@@ -537,14 +537,13 @@ fn sources_and_sizes() {
     assert_eq!(app_version().to_string(), env!("CARGO_PKG_VERSION"));
 }
 
-/// The original's releases are 0.x, the fork's start at 1.0.0. Merging one of
-/// theirs brings its release notes, and `UPSTREAM_VERSION` has to follow.
+/// A merge that took the original's version, or left `UPSTREAM_VERSION` at one
+/// whose notes were never merged.
 #[test]
-fn the_upstream_version_is_the_newest_one_merged() {
-    let fork = v("1.0.0");
-    let merged = whats_new::built_in().into_iter().map(|(version, _)| version).filter(|v| *v < fork).max();
-    assert_eq!(Some(upstream_version()), merged, "set UPSTREAM_VERSION to the original's release you merged");
-    assert!(app_version() >= fork, "keep the fork's own version in Cargo.toml");
+fn the_version_is_ours_and_ahead_of_the_merged_one() {
+    assert!(whats_new::notes_for(&upstream_version()).is_some(), "UPSTREAM_VERSION has no release notes");
+    assert!(app_version() > upstream_version(), "keep the fork's version in Cargo.toml, above the one merged");
+    assert!(whats_new::notes_for(&app_version()).is_some(), "this version has no release notes");
 }
 
 impl Bench {
