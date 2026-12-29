@@ -195,43 +195,7 @@ impl<'a> DrawCx<'a> {
             self.fill(Rect::new(x, y, w.max(1), (6.0 * unit).round() as i32), gray);
         }
     }
-
-    /// Dynamic battery icon (proportional fill or charging bolt) + `"82%"`,
-    /// ending at `right` in the row `y`..`y + h`, as
-    /// wide as its label needs. Returns its left edge; None without a battery.
-    pub fn battery_indicator_right(&mut self, right: i32, y: i32, h: i32) -> Option<i32> {
-        let battery = self.battery?;
-        let t = self.theme;
-        let label = battery_label(battery);
-        let w = t.mm(BATTERY_ICON_MM) + t.mm(BATTERY_GAP_MM) + self.text.width(&label, t.small).ceil() as i32 + 2;
-        let rect = Rect::new(right - w, y, w, h);
-        self.battery_with_label(rect, battery, &label, t.mm(BATTERY_ICON_MM));
-        Some(rect.x)
-    }
-
-    fn battery_with_label(&mut self, rect: Rect, battery: crate::platform::Battery, label: &str, icon: i32) {
-        if rect.is_empty() {
-            return;
-        }
-        let t = self.theme;
-        let style = t.small.gray(crate::ui::theme::INK);
-        let icon = icon.min(rect.h).min(rect.w);
-        let square = Rect::new(rect.x, rect.y + (rect.h - icon) / 2, icon, icon);
-        self.battery_icon(square, battery, style.gray);
-        let text_x = square.right() + t.mm(BATTERY_GAP_MM);
-        // A label that cannot fit whole beside the icon is left off: a
-        // clipped "8…" reads as damage, while the bare glyph still says
-        // battery (and the percentage is a tap away in the Top Drawer).
-        let label_w = self.text.width(label, style).ceil() as i32;
-        if text_x + label_w <= rect.right() {
-            self.line(label, style, Rect::new(text_x, rect.y, rect.right() - text_x, rect.h), HAlign::Left);
-        }
-    }
 }
-
-/// The battery indicator's icon, and the gap between it and its label.
-const BATTERY_ICON_MM: f32 = 5.4;
-const BATTERY_GAP_MM: f32 = 0.8;
 
 pub(super) fn battery_label(battery: crate::platform::Battery) -> String {
     format!("{}%", battery.percent.min(100))
@@ -338,18 +302,19 @@ mod tests {
     }
 
     #[test]
-    fn battery_indicator_fills_by_level_shows_bolt_and_stays_in_bounds() {
+    fn battery_icon_fills_by_level_shows_bolt_and_stays_in_bounds() {
         use crate::platform::Battery;
         use crate::ui::theme::PAPER;
         let t = Theme::for_dpi(300);
-        let slot = Rect::new(460, 0, 170, t.top_bar);
+        let slot = Rect::new(460, 0, t.top_bar, t.top_bar);
         let render = |battery: Option<Battery>, rect: Rect| {
             let mut canvas = Canvas::new(800, t.top_bar as u32);
             canvas.fill(PAPER);
             let (mut text, mut icons, mut hits) = (TextRenderer::new(), IconRenderer::default(), vec![]);
             let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hits);
-            cx.battery = battery;
-            cx.battery_indicator_right(rect.right(), rect.y, rect.h);
+            if let Some(battery) = battery {
+                cx.battery_icon(rect, battery, 0);
+            }
             canvas.gray_data().to_vec()
         };
         let ink = |pixels: &[u8], r: Rect| {

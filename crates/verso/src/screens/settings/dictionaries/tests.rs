@@ -411,7 +411,7 @@ fn opened_from_a_lookup_back_returns_there() {
         let mut b = open(&store, PageId::Reading);
         let at = crate::screens::settings::dictionaries_of(set);
         let env = crate::screens::settings::testing::env(&store);
-        b.frame = crate::screens::settings::frame::SettingsFrame::new(&b.t, b.screen, env, &at).unwrap().alone();
+        b.frame = crate::screens::settings::frame::SettingsFrame::new(&b.t, b.screen, env, &at).alone();
         b.draw();
         assert_eq!(b.frame.name(), name);
         let back = b.frame.back_button();

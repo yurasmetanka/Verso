@@ -448,7 +448,6 @@ folder-library-already = Тази папка вече е във вашата б�
 folder-added = Добавена е { $name }
 folder-library-uses = Библиотеката вече използва { $name }
 folder-save-library-error = Папките на библиотеката не могат да се запазят
-folder-picker-title = Добавяне на папка
 folder-open-error = Тази папка не може да се отвори.
 folder-up-to = Нагоре до { $folder }
 folder-no-subfolders = Няма подпапки

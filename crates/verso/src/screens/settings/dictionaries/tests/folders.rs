@@ -2,16 +2,15 @@
 use std::path::{Path, PathBuf};
 
 use crate::i18n::L10n;
-use crate::screens::folders::{FolderPicker, FolderTarget};
+use crate::screens::Screen;
+use crate::screens::folders::FolderTarget;
 use crate::screens::settings::testing::{env, with_cx};
 use crate::screens::settings::tests::Bench;
 use crate::screens::settings::{PageId, SettingsScreen};
-use crate::screens::{Action, Screen};
 use crate::store::Store;
-use crate::ui::gesture::Gesture;
 
 use super::super::About;
-use super::super::folders::Places;
+use super::super::folders::{DictionaryTarget, Places};
 use super::open;
 
 /// KOReader's folder on a Kindle, as the preset.
@@ -64,9 +63,8 @@ fn versos_own_are_fixed_and_others_are_added_and_removed() {
     b.press(super::super::row_for("folder", "verso"));
     assert_eq!((b.frame.name(), b.ids()), ("Dictionary folder", vec!["status", "details"]));
 
-    // Added through the picker's target; the page notices when it returns.
-    let places = f.places();
-    let mut target = places.borrow().target();
+    // Added on their own page; this one notices when it returns.
+    let target = DictionaryTarget { store: f.store.clone() };
     assert!(target.check(&parent, l10n).0 && target.add(&parent, l10n).is_ok());
     assert!(target.add(&child, l10n).is_ok());
     assert_eq!(f.on_disk(), [parent.clone(), child.clone()]);
@@ -90,14 +88,13 @@ fn versos_own_are_fixed_and_others_are_added_and_removed() {
 }
 
 #[test]
-fn duplicates_point_to_the_folder_there_and_cancel_changes_nothing() {
+fn duplicates_point_to_the_folder_there() {
     let f = Fixture::new(|root| vec![root.join("real")]);
     let real = f.root.join("real");
     std::fs::create_dir_all(&real).unwrap();
     std::os::unix::fs::symlink(&real, f.root.join("alias")).unwrap();
     let l10n = L10n::default();
-    let places = f.places();
-    let mut target = places.borrow().target();
+    let target = DictionaryTarget { store: f.store.clone() };
     for same in [real.clone(), f.root.join("real/./"), f.root.join("alias")] {
         let (ok, note) = target.check(&same, l10n);
         assert!(!ok && note.contains("Already in your dictionary folders"), "{note}");
@@ -105,15 +102,6 @@ fn duplicates_point_to_the_folder_there_and_cancel_changes_nothing() {
     }
     let (ok, note) = target.check(&f.store.dictionary_dir(), l10n);
     assert!(!ok && note.contains("always included"), "{note}");
-
-    let t = &f.b.t;
-    let (root, target) = (f.root.clone(), Box::new(places.borrow().target()));
-    let mut picker = FolderPicker::at(t, f.b.screen, target, root.clone(), root, l10n);
-    let back = crate::screens::settings::testing::back(t).center();
-    f.with(|cx| {
-        picker.on_gesture(Gesture::Down(back), cx);
-        assert!(matches!(picker.on_gesture(Gesture::Tap(back), cx), Action::Pop));
-    });
     assert_eq!(f.on_disk(), [real]);
 }
 
@@ -166,7 +154,7 @@ fn failed_saves_say_so_and_keep_what_is_on_disk() {
     assert_eq!(f.with(|cx| places.add_preset(cx)).as_deref(), Some(error));
     let other = f.root.join("other");
     std::fs::create_dir_all(&other).unwrap();
-    assert_eq!(places.target().add(&other, L10n::default()), Err(error.into()));
+    assert_eq!(DictionaryTarget { store: f.store.clone() }.add(&other, L10n::default()), Err(error.into()));
     assert_eq!(f.on_disk(), std::slice::from_ref(&kept));
     assert_eq!(places.keys(), ["verso".to_owned(), "downloads".into(), kept.to_string_lossy().into_owned()]);
 }

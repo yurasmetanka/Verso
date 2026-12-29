@@ -442,7 +442,6 @@ folder-library-already = Esta pasta já faz parte da biblioteca.
 folder-added = Pasta adicionada: { $name }
 folder-library-uses = A biblioteca passou a usar { $name }
 folder-save-library-error = Não foi possível guardar as pastas da biblioteca
-folder-picker-title = Adicionar pasta
 folder-open-error = Não foi possível abrir esta pasta.
 folder-up-to = Subir para { $folder }
 folder-no-subfolders = Sem subpastas

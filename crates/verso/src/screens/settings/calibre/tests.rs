@@ -122,7 +122,20 @@ fn the_button_connects_and_leaving_hangs_up() {
 
     b.press("connect");
     let verso = accept(&calibre);
-    assert!(!b.frame.allows_top_drawer() && !b.frame.can_auto_turn(), "either would cut it");
+    let kept = |b: &Bench| {
+        assert!(!b.frame.allows_top_drawer() && !b.frame.can_auto_turn(), "either would cut it");
+        verso.set_nonblocking(true).unwrap();
+        let read = (&verso).read(&mut [0; 1]);
+        assert_eq!(read.unwrap_err().kind(), std::io::ErrorKind::WouldBlock, "the line is open");
+        verso.set_nonblocking(false).unwrap();
+    };
+    kept(&b);
+    b.press("folder");
+    assert_eq!(b.frame.name(), PageId::CalibreFolder.log_name());
+    kept(&b);
+    b.tap(b.frame.back_button());
+    kept(&b);
+    assert!(b.ids().contains(&"disconnect"));
     b.tap(b.frame.back_button());
     hung_up(verso);
     assert_eq!(b.frame.top_page().unwrap().id(), PageId::Library);

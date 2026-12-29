@@ -11,11 +11,10 @@ use crate::platform::wifi::tests::FakeRadio;
 use crate::platform::wifi::{Keeper, Radio as _};
 use crate::screens::Screen as _;
 use crate::screens::settings::SettingsScreen;
-use crate::screens::settings::testing::{draw, env, tap, with_cx};
+use crate::screens::settings::model::{End, row_for};
+use crate::screens::settings::rows::RowItem;
+use crate::screens::settings::testing::{env, with_cx};
 use crate::screens::settings::tests::Bench;
-use crate::ui::theme::Theme;
-
-const SCREEN: Rect = Rect { x: 0, y: 0, w: 1236, h: 1648 };
 
 fn sample(id: &str) -> Catalog {
     Catalog {
@@ -320,9 +319,8 @@ fn a_full_list_takes_no_more() {
 /// their subfolders with books, each checkable where chosen, and the
 /// built-in default first. The subfolders come from Books' index
 /// snapshot, never from the saved index: an empty saved index still
-/// offers the snapshot's subfolder, and a snapshot-less screen (no
-/// Books under Settings) offers the roots alone. Choosing saves
-/// `catalog_folder` and pops.
+/// offers the snapshot's subfolder, and a snapshot-less page (no Books under
+/// Settings) offers the roots alone. Choosing saves and goes back.
 #[test]
 fn save_books_to_lists_only_library_folders() {
     let dir = tempfile::tempdir().unwrap();
@@ -347,47 +345,32 @@ fn save_books_to_lists_only_library_folders() {
     // would vanish, so offering it proves the snapshot is the source.
     store.save_library(&crate::library::LibraryIndex::default()).unwrap();
 
-    let t = Theme::for_dpi(300);
-    let mut screen = CatalogFolderScreen::new(PageId::CatalogFolder, &t, SCREEN, store.clone(), Some(snapshot));
-    draw(&mut screen, &t, SCREEN);
-    assert_eq!(screen.offered_folders(), &[root.clone(), sub.clone()], "only library folders, roots first");
-    assert!(!screen.offered_folders().contains(&other));
+    let labels = |b: &Bench| b.rows().into_iter().map(|(name, ..)| name).collect::<Vec<_>>();
+    let checked = |b: &Bench| {
+        let on = |row: &&RowItem| row.end == End::Icon(crate::gfx::Icon::Check);
+        b.frame.list().rows().filter(on).map(|row| row.name.clone()).collect::<Vec<_>>()
+    };
+    let (default, row) = ("Folder with most books", row_for("folder", &sub.to_string_lossy()));
+    // No Books under Settings: the library folders alone, from the settings.
+    let b = Bench::new(&store, PageId::CatalogFolder);
+    assert_eq!((labels(&b), checked(&b)), (vec![default.to_owned(), "lib".into()], vec![default.to_owned()]));
 
-    // No Books under Settings: the roots alone, from the saved folders.
-    let mut screen = CatalogFolderScreen::new(PageId::CatalogFolder, &t, SCREEN, store.clone(), None);
-    draw(&mut screen, &t, SCREEN);
-    assert_eq!(screen.offered_folders(), std::slice::from_ref(&root), "no snapshot, no subfolders");
+    // Choosing one saves it, and goes back to the page with its row.
+    let env = crate::screens::settings::Env { library: Some(snapshot), ..env(&store) };
+    let mut b = Bench::with_env(env.clone(), PageId::Catalogs);
+    let mut choose = |id: &str, was: &str| {
+        let folder = b.frame.list().rect_of(|row| row.opens == Some(PageId::CatalogFolder)).unwrap();
+        b.tap(folder);
+        assert_eq!(b.frame.name(), "Save books to");
+        assert_eq!((labels(&b), checked(&b)), (vec![default.into(), "lib".into(), "Novels".into()], vec![was.into()]));
+        b.press(id);
+        assert_eq!(b.frame.name(), "Catalogs");
+        store.settings().catalog_folder
+    };
+    assert_eq!(choose(row, default), Some(sub.clone()));
+    assert_eq!(choose(super::folder::DEFAULT, "Novels"), None);
 
-    // Default first: choosing it clears the setting.
-    store.update_settings(|s| s.catalog_folder = Some(sub.clone())).unwrap();
-    let snapshot = Arc::new(crate::library::LibraryIndex {
-        books: {
-            let mut book = crate::library::selection_tests::book(0);
-            book.path = sub.join("a.epub");
-            vec![book]
-        },
-        ..Default::default()
-    });
-    let mut screen = CatalogFolderScreen::new(PageId::CatalogFolder, &t, SCREEN, store.clone(), Some(snapshot));
-    draw(&mut screen, &t, SCREEN);
-    let first = screen.row_rect(0);
-    let (action, _) = tap(&mut screen, &t, SCREEN, first);
-    assert!(matches!(action, Action::Pop));
-    assert_eq!(store.settings().catalog_folder, None, "the built-in default");
-
-    // A folder row saves it.
-    let snapshot = Arc::new(crate::library::LibraryIndex {
-        books: {
-            let mut book = crate::library::selection_tests::book(0);
-            book.path = sub.join("a.epub");
-            vec![book]
-        },
-        ..Default::default()
-    });
-    let mut screen = CatalogFolderScreen::new(PageId::CatalogFolder, &t, SCREEN, store.clone(), Some(snapshot));
-    draw(&mut screen, &t, SCREEN);
-    let third = screen.row_rect(2);
-    let (action, _) = tap(&mut screen, &t, SCREEN, third);
-    assert!(matches!(action, Action::Pop));
-    assert_eq!(store.settings().catalog_folder, Some(sub.clone()));
+    let mut b = Bench::with_env(env, PageId::CalibreFolder);
+    b.press(row);
+    assert_eq!((b.frame.name(), store.settings().calibre.folder), ("Calibre", Some(sub)));
 }

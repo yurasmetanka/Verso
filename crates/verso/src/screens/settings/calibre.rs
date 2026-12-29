@@ -3,11 +3,11 @@
 //!
 //! Connected, Verso is a calibre wireless device: the connection
 //! (`calibre::connection`, on `verso-calibre`) runs only while this page shows,
-//! and leaving it, Disconnect, sleep and an exit stop it. Its [`Status`] takes
-//! the place of the button's note, with what calibre sent below. Books land
-//! through the library worker, which the page keeps running meanwhile (covers
-//! paused) so the library sees them arrive. The calibre tile opens the page
-//! connecting (`SettingsScreen::ConnectCalibre`).
+//! or that of the folder over it; leaving it, Disconnect, sleep and an exit stop
+//! it. Its [`Status`] takes the place of the button's note, with what calibre
+//! sent below. Books land through the library worker, which the page keeps
+//! running meanwhile (covers paused) so the library sees them arrive. The
+//! calibre tile opens the page connecting (`SettingsScreen::ConnectCalibre`).
 
 use crate::calibre::connection::{Connection, DEFAULT_PORT, Failure, Phase, Platform, Status, parse_address};
 use crate::calibre::library::LibraryDevice;
@@ -398,9 +398,12 @@ impl Page for CalibrePage {
         }
     }
 
-    /// Exiting (also to connect USB) disconnects.
-    fn flush(&mut self, _cx: Option<&mut EventCx>) -> anyhow::Result<()> {
-        self.on_leave();
+    /// Exiting (also to connect USB) disconnects. The page of the folder books
+    /// go to, over this one, doesn't.
+    fn flush(&mut self, cx: Option<&mut EventCx>) -> anyhow::Result<()> {
+        if cx.is_none() {
+            self.on_leave();
+        }
         Ok(())
     }
 

@@ -51,12 +51,7 @@ fn move_redraws_only_when_pressed_state_changes() {
     use crate::i18n::L10n;
     use crate::platform::Waker;
     use crate::screens::{
-        developer::DeveloperScreen,
-        folders::{FolderPicker, LibraryFolders},
-        gallery::Gallery,
-        prompts::UsbPrompt,
-        setup::SetupScreen,
-        stats::StatsScreen,
+        developer::DeveloperScreen, gallery::Gallery, prompts::UsbPrompt, setup::SetupScreen, stats::StatsScreen,
         update::UpdateScreen,
     };
     use std::rc::Rc;
@@ -65,7 +60,7 @@ fn move_redraws_only_when_pressed_state_changes() {
     let store = Store::at(dir.path().join("data"));
     let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1272, 1696));
     let waker = || Waker::new(|| {});
-    let back_p = back(&t).center();
+    let back_p = super::super::testing::back(&t).center();
 
     // UpdateScreen reads a job's start from its event context.
     let version: verso_update::Version = "0.3.0".parse().unwrap();
@@ -84,18 +79,6 @@ fn move_redraws_only_when_pressed_state_changes() {
     });
     let rows: Vec<(&str, Box<dyn Screen>, Point)> = vec![
         ("Developer", Box::new(DeveloperScreen::new(&t, screen, L10n::default())), back_p),
-        (
-            "FolderPicker",
-            Box::new(FolderPicker::at(
-                &t,
-                screen,
-                Box::new(LibraryFolders { store: store.clone(), folders: Vec::new() }),
-                dir.path().to_path_buf(),
-                dir.path().to_path_buf(),
-                L10n::default(),
-            )),
-            back_p,
-        ),
         ("Settings", PageId::Reading.open(&t, screen, &env(&store)), settings_close),
         ("Get more", PageId::GetMore.open(&t, screen, &env(&store)), settings_close),
         (
