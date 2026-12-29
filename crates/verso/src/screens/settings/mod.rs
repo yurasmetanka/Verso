@@ -288,7 +288,7 @@ impl PageId {
             Self::Advanced => "Advanced",
             Self::Pages => "Page numbers",
             Self::Highlights => "Highlights and marks",
-            Self::TapZones => "Turn pages by tap",
+            Self::TapZones => "Tapping the page",
             Self::Covers => "Covers",
             Self::Home => "Home settings",
             Self::TextFiles => "Text files",
@@ -350,7 +350,7 @@ impl PageId {
             Self::Advanced => "settings-page-advanced",
             Self::Pages => "pages-numbers",
             Self::Highlights => "settings-page-highlights-marks",
-            Self::TapZones => "settings-page-by-tap",
+            Self::TapZones => "settings-page-tapping",
             Self::Covers => "settings-page-covers",
             Self::Home => "settings-page-home",
             Self::TextFiles => "settings-page-text-files",
@@ -414,7 +414,6 @@ impl PageId {
     /// Its name on the row that opens it, and in search.
     pub(super) fn row_name(self, l10n: L10n) -> Cow<'static, str> {
         match self {
-            Self::TapZones => l10n.t("settings-row-by-tap"),
             Self::PageLayout => l10n.t("reader-menu-layout"),
             Self::LibraryFolders | Self::DictionaryFolders => l10n.t("dicts-folders"),
             Self::Calibre => l10n.t("settings-row-calibre"),

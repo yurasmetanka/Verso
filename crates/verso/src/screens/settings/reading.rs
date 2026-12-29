@@ -1,5 +1,5 @@
 //! The Reading tab: the book page's looks and what turns it; and its panels
-//! Page numbers, Highlights and marks, and By tap.
+//! Page numbers, Highlights and marks, and Tapping the page.
 use std::borrow::Cow;
 
 use crate::annotations::{Color, Style};
@@ -237,9 +237,9 @@ impl Page for PagesPage {
     }
 }
 
-/// By tap: whether taps turn pages, and the areas that do. The hand is a
-/// setting of its own (Your hand), so there are two layouts here for the three
-/// values of `Settings::tap_zones`.
+/// Tapping the page: whether a tap there does something, and the areas that
+/// turn it. The hand is a setting of its own (Your hand), so there are two
+/// layouts here for the three values of `Settings::tap_zones`.
 pub(super) struct TapZonesPage {
     store: Store,
 }
@@ -253,6 +253,9 @@ impl TapZonesPage {
 /// The layouts, in the panel's order.
 const SIDE: usize = 0;
 const HALF: usize = 1;
+/// Whether a tap on the page does something, as the panel lists it.
+const ON: usize = 0;
+const OFF: usize = 1;
 
 impl Page for TapZonesPage {
     fn id(&self) -> PageId {
@@ -264,15 +267,20 @@ impl Page for TapZonesPage {
         let l10n = self.store.l10n();
         let right = s.hand() == Hand::Right;
         let layout = if s.tap_zones == TapZones::Halves { HALF } else { SIDE };
+        let on = if s.tap_turns { ON } else { OFF };
+        // Search finds it by the panel's own name.
+        let taps = Row::choice("tap_turns", "", ["switch-on", "switch-off"].map(|key| l10n.t(key)), Some(on))
+            .columns(1)
+            .search("");
+        if !s.tap_turns {
+            // The layout is kept for when taps are on again.
+            return vec![Section::new(vec![taps.note(l10n.t("zones-off-note"))])];
+        }
         vec![Section::new(vec![
-            Row::switch("tap_turns", l10n.t("switch-on"), s.tap_turns)
-                .search(l10n.t("zones-tap-turns"))
-                .keywords(l10n.keywords("zones-kw-tap-turns")),
-            // Off, the layout is kept for when taps turn pages again.
+            taps,
             Row::choice("zones", "", [l10n.t("zones-side"), l10n.t("zones-half")], Some(layout))
                 // Half is the same for both hands: the left half goes back.
                 .faces([Face::Taps { half: false, right }, Face::Taps { half: true, right: true }])
-                .enabled(s.tap_turns)
                 .search(l10n.t("zones-label"))
                 .keywords(l10n.keywords("zones-kw-label")),
             Row::text("swipes", l10n.t("zones-swipes-note")),
@@ -287,8 +295,8 @@ impl Page for TapZonesPage {
                     s.set_tap_zones(zones);
                 });
             }
-            ("tap_turns", RowEvent::Switch(on)) => {
-                save(&self.store, cx, "settings-what-tap-turns", |s| s.tap_turns = on);
+            ("tap_turns", RowEvent::Choose(i)) => {
+                save(&self.store, cx, "settings-what-page-taps", |s| s.tap_turns = i == ON);
             }
             _ => {}
         }
@@ -348,18 +356,18 @@ impl Page for HighlightsPage {
                     .keywords(l10n.keywords("highlights-kw-colour")),
             );
         }
-        vec![
-            Section::labelled(l10n.t("highlights-new"), new),
-            Section::labelled(
-                l10n.t("highlights-marks"),
-                vec![
-                    Row::switch("reading_mark", l10n.t("highlights-reading-mark"), s.reading_mark)
-                        .keywords(l10n.keywords("zones-kw-word-mark")),
-                    Row::switch("corner", l10n.t("highlights-corner"), s.bookmark_corner)
-                        .keywords(l10n.keywords("zones-kw-corner")),
-                ],
-            ),
-        ]
+        let mut marks = vec![
+            Row::switch("reading_mark", l10n.t("highlights-reading-mark"), s.reading_mark)
+                .keywords(l10n.keywords("zones-kw-word-mark")),
+        ];
+        // Off with every tap on the page.
+        if s.tap_turns {
+            marks.push(
+                Row::switch("corner", l10n.t("highlights-corner"), s.bookmark_corner)
+                    .keywords(l10n.keywords("zones-kw-corner")),
+            );
+        }
+        vec![Section::labelled(l10n.t("highlights-new"), new), Section::labelled(l10n.t("highlights-marks"), marks)]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {

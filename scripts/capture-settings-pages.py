@@ -47,7 +47,7 @@ SEVEN = ['wifi', 'dark_mode', 'tap_turns', 'refresh', 'transfer', 'exit', 'setti
 EIGHT = ['wifi', 'dark_mode', 'tap_turns', 'sleep', 'refresh', 'transfer', 'exit', 'settings']
 TILES = {1: ['settings'], 7: SEVEN, 8: EIGHT, 9: ['bluetooth', *EIGHT],
          12: ['bluetooth', 'orientation', 'calibre', 'report', *EIGHT]}
-# From Sleep to the gap between Tap turns and Refresh, on pw5: the design's drag.
+# From Sleep to the gap between Page taps and Refresh, on pw5: the design's drag.
 SLEEP_TO_TURNS = '468,1390,1050,337'
 
 # The design's screens, by number: what is different from DESIGN.

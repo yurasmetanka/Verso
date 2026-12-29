@@ -258,7 +258,7 @@ fn a_tap_outside_a_panel_only_closes_it() {
     let fast = b.frame.control("fast_turns");
     let fast = Rect { w: fast.w / 4, ..fast };
     b.press("by_tap");
-    assert_eq!(b.frame.name(), "Turn pages by tap");
+    assert_eq!(b.frame.name(), "Tapping the page");
     assert!(b.frame.panel().unwrap().rect().intersect(&fast).is_none(), "the row shows beside the panel");
     let before = store.settings_saves();
     b.tap(fast);

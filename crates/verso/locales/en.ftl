@@ -422,7 +422,9 @@ toast-auto-brightness-refused = The Kindle didn’t turn on auto brightness
 toast-save-dark-mode-failed = Couldn’t save dark mode
 toast-save-page-animation-failed = Couldn’t save page turn animation
 toast-save-page-buttons-failed = Couldn’t save the page buttons
-toast-save-tap-turns-failed = Couldn’t save tap turns
+toast-save-page-taps-failed = Couldn’t save page taps
+# Taps on the page of a book were turned off.
+toast-only-swipes = Only swipes now. Swipe up for the menu.
 toast-save-swipe-flashes-failed = Couldn’t save swiped full refreshes
 toast-save-deep-blacks-failed = Couldn’t save deeper blacks
 toast-save-orientation-failed = Couldn’t save orientation
@@ -454,7 +456,8 @@ drawer-tile-dark = Dark
 drawer-tile-rotate = Rotate
 drawer-tile-animation = Animation
 drawer-tile-swap-keys = Swap keys
-drawer-tile-tap-turns = Tap turns
+# Taps on the page of a book: they turn it and open the menu.
+drawer-tile-page-taps = Page taps
 drawer-tile-swipe-flashes = Swipe flash
 drawer-tile-deep-blacks = Deep black
 drawer-tile-sync = Sync
@@ -823,7 +826,7 @@ settings-page-screen = Screen
 settings-page-sync = Sync
 settings-page-general = General
 settings-page-highlights-marks = Highlights and marks
-settings-page-by-tap = Turn pages by tap
+settings-page-tapping = Tapping the page
 settings-page-clear = Clear the page
 settings-page-hand = Your hand
 settings-page-wi-fi = Wi-Fi
@@ -835,8 +838,7 @@ settings-head-library = Library settings
 settings-head-screen = Screen settings
 settings-head-sync = Sync settings
 settings-head-general = General settings
-# Rows of Settings. By tap is under the heading Turning pages.
-settings-row-by-tap = By tap
+# Rows of Settings.
 settings-row-calibre = calibre
 # A server under the heading Keep your place the same.
 settings-row-server = A server
@@ -865,7 +867,7 @@ settings-kw-keyboard-layouts = typing, language, keyboard, layout, keyboard layo
 settings-kw-text = font, typeface, size, weight, bold, line spacing, word spacing, contrast, alignment, justify, paragraphs, indent, hyphenation, book styles, css, typography
 settings-kw-page-layout = margins, bars, top bar, bottom bar, header, footer, progress line, chapter marks, status bar, two pages, landscape, sideways
 settings-kw-pages = page numbers, book page, publisher, real pages, numbering, footnotes, endnotes, notes, pages, characters
-settings-kw-tap-zones = touch, turn pages, left-handed, halves, bookmark, rtl, arabic, hebrew, right-to-left, tap zones, tap turns, side taps
+settings-kw-tap-zones = touch, turn pages, left-handed, halves, bookmark, rtl, arabic, hebrew, right-to-left, tap zones, tap turns, side taps, by tap, turn pages by tap, page taps, swipe only, only swipes, by accident
 settings-kw-highlights = underline, strikethrough, highlights, colour, reading mark, bookmark
 settings-kw-text-files = txt, plain text, readme
 settings-kw-interface-font = typeface, ui, menus, inter, interface, appearance, language
@@ -927,7 +929,7 @@ settings-what-sync-password = the sync password
 settings-what-sync-server = the sync server
 settings-what-sync-username = the sync username
 settings-what-tap-zones = the tap areas
-settings-what-tap-turns = tap turns
+settings-what-page-taps = page taps
 settings-what-transfer-code = the transfer code
 settings-what-text = text settings
 settings-what-text-files = text files
@@ -1285,20 +1287,20 @@ text-files-min-size = Minimum size
 text-files-kw-show = txt, plain text
 text-files-kw-min = txt, kb, small, readme, minimum size
 
-## Settings: Reading, Page Layout, Text, By Tap, Highlights
+## Settings: Reading, Page Layout, Text, Tapping the page, Highlights
 
 page-layout-top-bottom = Top & bottom bars
 page-layout-top = Top bar
 page-layout-bottom = Bottom bar
 page-layout-progress-only = Progress line only
 page-layout-none = No bars
-zones-tap-turns = Tap turns
 zones-label = Tap areas
 # Two pictures of a page: its side or its left half turns back.
 zones-side = Side
 zones-half = Half
 zones-swipes-note = Swipes always work.
-zones-kw-tap-turns = touch, turn pages, swipe only, by accident
+# Under the choice Off of Tapping the page.
+zones-off-note = Only swipes work. Sideways turns the page, up opens the menu, down opens quick settings. Links still open with a tap.
 zones-kw-label = touch, turn pages, left-handed
 zones-kw-corner = remove bookmark, bookmark, tap the top-right corner
 zones-kw-word-mark = reading mark, double-tap, where I stopped, double-tap a word, mark your place, double-tap a word to mark your place
@@ -1325,7 +1327,7 @@ reading-swap-buttons = Swap page buttons
 reading-swap-buttons-note = Each button turns the other way.
 reading-double-tap = Double-tap to turn pages
 reading-double-tap-note = Double-tap the back or the side of the Kindle to go to the next page.
-# The heading over By tap, Fast page turns and so on.
+# The heading over Tapping the page, Fast page turns and so on.
 reading-turning-pages = Turning pages
 reading-fast-turns-line = Black and white while you flip, sharp when you stop
 reading-rtl-turns = Right-to-left books turn the other way
@@ -1942,7 +1944,7 @@ setup-only-swipes = Only swipes
 setup-try = Try it
 setup-try-next = Next page
 setup-try-here = You tapped here
-setup-try-nothing = Taps don’t turn the page
+setup-try-off = A tap does nothing
 setup-corner = Bookmark by a tap on the top corner
 setup-books-intro = Verso shows the books in these folders and in the folders inside them.
 # Over Wi-Fi transfer and Catalogs, when no folder has books.
@@ -2902,8 +2904,11 @@ notes-empty-highlights = No highlights yet
 notes-empty-bookmarks = No bookmarks yet
 notes-empty-title = No notes yet
 notes-empty-hint = Hold a word and drag to highlight. Tap the top right corner of a page to bookmark it.
-# The same in a PDF or a comic, which has no highlights.
+# The same where a tap on the corner does nothing. Bookmark is the button with that name.
+notes-empty-hint-menu = Hold a word and drag to highlight. Choose Bookmark in the menu to bookmark a page.
+# The two again for a PDF or a comic, which has no highlights.
 notes-empty-bookmark-hint = Tap the top right corner of a page to bookmark it.
+notes-empty-bookmark-hint-menu = Choose Bookmark in the menu to bookmark a page.
 notes-loading = Loading notes…
 notes-load-error = Couldn’t load highlights: { $error }
 notes-saved = Saved

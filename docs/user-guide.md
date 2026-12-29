@@ -791,8 +791,8 @@ Library doesn't list a protected AZW3 at all.
 ### Turning pages and menus
 
 - **Tap areas:** a tap in the centre of the page opens the **book menu**, and
-  the rest of the screen turns pages. In **Settings → Reading → By tap**, choose
-  how:
+  the rest of the screen turns pages. In **Settings → Reading → Tapping
+  the page**, choose how:
   - **Side** (default): a strip along one side, 30% of the screen wide, goes
     back. The rest goes forward. For the right hand the strip is on the left.
     For the left hand it is on the right.
@@ -802,13 +802,17 @@ Library doesn't list a protected AZW3 at all.
   the Kindle with, **Right** (default) or **Left**. Panels open on that side,
   so you can reach them with your thumb. **Close** in Settings is there too. With
   **Side**, the tap areas follow.
-- **Turning pages by tap** (**On** in **Settings → Reading → By tap**, or the
-  **Tap turns** tile in [quick settings](#quick-settings), on by default): turn it
-  off if you turn pages by swiping and taps turn them by accident. Tapping the
-  sides of a page then does nothing. Swipes, page-turn buttons and remotes still
-  turn pages. A tap in the middle still opens the **book menu**, and links,
-  highlights and the bookmark corner still work. Verso keeps your tap areas,
-  shown in gray, for when you turn it on again.
+- **Only swipes:** if taps turn pages by accident, choose **Off** in **Settings →
+  Reading → Tapping the page**, or tap the **Page taps** tile in
+  [quick settings](#quick-settings). A tap on the page then does nothing: it
+  doesn't turn the page, open the **book menu** or add a bookmark in the corner.
+  Swipes, page-turn buttons and remotes still turn pages.
+  - **What a tap still does:** it opens links, footnotes and highlights. While the
+    **book menu** or a panel is open, a tap on the page closes it. Double-tapping
+    a word for the reading mark still works, and so does holding a word or the
+    edge of the page.
+  - **Turning taps on again:** choose **On** in the same place. Your tap areas
+    are as they were.
 - **Swipes:** swipe left for the next page and right for the previous one.
   Swipe up anywhere on the page for the **book menu**, and down for
   **quick settings**.
@@ -857,7 +861,7 @@ Library doesn't list a protected AZW3 at all.
   extension (1.6.0 or later), and map them to *Next page* and *Previous page*
   on its **Auto** tab. Mappings on its **Kindle** tab either don't reach Verso
   or follow your tap areas. Those that follow your tap areas stop turning pages
-  while **Tap turns** is off.
+  while **Page taps** is off.
 - **Fast page turns** (**Settings → Reading**, off by default): when on, a page
   of text appears at once in plain black and white, so its letters look a little
   rougher at first. When you stop on a page for about half a second, Verso
@@ -898,7 +902,9 @@ Library doesn't list a protected AZW3 at all.
   PDFs and comics are drawn as they are and don't change.
 - **Bookmark corner:** tapping the top-right corner adds or removes a bookmark
   on the page. To turn this off, open **Settings → Reading → Highlights and
-  marks** and tap **Bookmark by the top corner**.
+  marks** and tap **Bookmark by the top corner**. The corner does nothing while
+  **Tapping the page** is off, and this setting is hidden then. The **book menu**
+  has **Bookmark** too.
 - **Reading mark:** double-tap a word to mark where you stopped. The word turns
   black with white letters. Double-tap it again to remove the mark, or
   double-tap another word to move the mark there. A book has one mark, and it
@@ -967,9 +973,9 @@ the tiles of quick settings, swiping down doesn't open it either.
     here.
   - **Refresh**, a full-screen flash that clears ghosting
   - **Transfer**
-  - **Tap turns**, which switches turning pages by tap (**Settings → Reading →
-    By tap**) on or off. While it's off, only swipes, page-turn buttons and
-    remotes turn pages.
+  - **Page taps**, which switches **Settings → Reading → Tapping the page** on or
+    off. While it's off, a tap on the page of a book does nothing, and you swipe
+    up for the **book menu**.
   - **Exit**, back to the Kindle's home screen
   - **Settings**
 - Other tiles you can add:
@@ -1017,7 +1023,7 @@ settings to open:
 | Refresh, Swipe flash | **Screen → Clear the page** |
 | Deep black | **Screen** |
 | Sleep | **Screen → Show**, under *When it sleeps* |
-| Tap turns | **Reading → By tap** |
+| Page taps | **Reading → Tapping the page** |
 | Animation, Swap keys | **Reading** |
 | Sync | **Sync** |
 
@@ -1115,7 +1121,8 @@ a remote may disconnect for a moment when Wi-Fi turns off.
 
 ### Book menu, Contents, Search and Footnotes
 
-- **Book menu:** tap the middle of the page or swipe up anywhere on it. The
+- **Book menu:** tap the middle of the page or swipe up anywhere on it. With
+  **Tapping the page** off, only the swipe opens it. The
   menu is a panel at the side of the page, above a bar with your place in the
   book. Tap the page beside it to close it.
   - **Side:** the panel opens on the right. If **Settings → General → Your
@@ -1564,7 +1571,8 @@ the panel goes back too.
   marks**. On a Kindle without a colour screen, only the style is there. New
   highlights start as yellow shaded highlights until you pick something else.
 - **Bookmarks:** tap the top-right corner of the page, or **Bookmark** in the
-  book menu, to add or remove a bookmark. If the bookmark has a note, Verso
+  book menu, to add or remove a bookmark. With **Tapping the page** off, only
+  the book menu does it. If the bookmark has a note, Verso
   asks before it removes both.
 - **Notes page** (book menu → **Notes**): your highlights and bookmarks in
   reading order, under the names of their chapters. It opens near the page

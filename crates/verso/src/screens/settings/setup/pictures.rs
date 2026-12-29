@@ -51,7 +51,7 @@ impl Turn {
         }
     }
 
-    /// Only swipes keeps the areas, for when taps turn pages again.
+    /// Only swipes keeps the areas, for when taps are on again.
     pub(super) fn set(self, settings: &mut Settings) {
         settings.tap_turns = self != Turn::Swipes;
         match self {
@@ -192,13 +192,11 @@ impl Field {
         cx.canvas.fill_rounded_rect(self.rect, radius, PAPER);
         let menu = TapZones::menu(inside);
         if self.turn == Turn::Swipes {
-            let tapped = matches!(tried, Some(Zone::Back | Zone::Forward));
+            let tapped = tried.is_some();
             if tapped {
                 cx.canvas.fill_rounded_rect(self.rect, radius, INK_FILL);
             }
-            if tried != Some(Zone::Menu) {
-                self.say("setup-try-nothing", inside, tapped, cx);
-            }
+            self.say("setup-try-off", inside, tapped, cx);
         } else {
             let back = self.zones.back(inside, false);
             let left = back.x == inside.x;
@@ -227,7 +225,7 @@ impl Field {
                 self.say(name, clear, tapped, cx);
             }
         }
-        if tried == Some(Zone::Menu) {
+        if tried == Some(Zone::Menu) && self.turn != Turn::Swipes {
             cx.canvas.fill_rounded_rect(menu, radius, INK_FILL);
             self.say("tap-zone-menu", menu, true, cx);
         }

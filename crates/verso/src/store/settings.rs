@@ -51,12 +51,14 @@ pub struct Settings {
     /// `Settings::hand()`. Settings → General → Your hand.
     #[serde(default)]
     pub hand: Option<Hand>,
-    /// Taps outside the menu box turn pages, by `tap_zones`. Off, only swipes,
-    /// buttons and remotes do. Settings → Reading → By tap and the Top
-    /// Drawer's Tap turns tile.
+    /// A tap on the page turns it, by `tap_zones`, or opens the menu. Off, it
+    /// does neither: only swipes do, and buttons and remotes turn pages.
+    /// Links, highlights and the double tap stay. Settings → Reading → Tapping
+    /// the page and the Top Drawer's Page taps tile.
     pub tap_turns: bool,
-    /// A tap in the top-right corner of a page toggles its bookmark.
-    /// Settings → Reading → Highlights and marks, like the one below.
+    /// A tap in the top-right corner of a page toggles its bookmark, while
+    /// `tap_turns` is on (`corner_bookmarks`). Settings → Reading → Highlights
+    /// and marks, like the one below.
     pub bookmark_corner: bool,
     /// A double tap on a word places the reading mark.
     pub reading_mark: bool,
@@ -423,6 +425,10 @@ impl Settings {
         if let Some(layout) = KeyboardLayout::for_language(code) {
             self.keyboard_layouts = fix_keyboard_layouts(self.keyboard_layouts.iter().copied().chain([layout]));
         }
+    }
+    /// Whether a tap in the corner of the page bookmarks it.
+    pub fn corner_bookmarks(&self) -> bool {
+        self.tap_turns && self.bookmark_corner
     }
     /// The hand that holds the device.
     pub fn hand(&self) -> Hand {
