@@ -29,7 +29,7 @@ ONLY = sys.argv[1] if len(sys.argv) > 1 else ''
 OUT = sim.out_dir('news', clean=not ONLY)
 RELEASE = sim.ROOT / 'target/debug/verso-release'
 APP_VERSION = re.search(r'^version = "(.+)"', (sim.ROOT / 'Cargo.toml').read_text(), re.M).group(1)
-NEW = '0.7.0'
+NEW = '{}.{}.{}'.format(*(lambda a, b, c: (a, b, c + 1))(*map(int, APP_VERSION.split('.'))))
 TITLES = ['Moby Dick', 'The Wind in the Willows', 'Treasure Island', 'Emma', 'Dracula', 'Middlemarch']
 NOTES = '- Panels instead of pages for text and layout\n- A top drawer you can fill yourself\n- Faster page turns\n'
 POOL, RUNS = ThreadPoolExecutor(3), []

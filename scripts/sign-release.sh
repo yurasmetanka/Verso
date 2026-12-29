@@ -9,8 +9,7 @@
 #   scripts/sign-release.sh            the version in Cargo.toml
 #   scripts/sign-release.sh 0.3.0      another packaged version
 #
-# VERSO_SIGNING_KEY picks the secret key (default ~/.minisign/verso-main.key),
-# for example the backup key.
+# VERSO_SIGNING_KEY picks the secret key (default ~/.minisign/verso-fork.key).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,7 +20,7 @@ die() {
 }
 VERSION="${1:-$(cargo pkgid -p verso | sed 's/.*[#@]//')}"
 OUT="target/package/$VERSION"
-KEY="${VERSO_SIGNING_KEY:-$HOME/.minisign/verso-main.key}"
+KEY="${VERSO_SIGNING_KEY:-$HOME/.minisign/verso-fork.key}"
 [ -f "$OUT/latest.json" ] || die "no $OUT/latest.json; run scripts/package.sh first"
 DIRS=("$OUT")
 if [ -d "$OUT/kobo" ]; then
@@ -36,7 +35,7 @@ TOOL=target/release/verso-release
 # be relabelled as another release or served to the other platform.
 TODO=()
 KINDLE_COMMENT="$("$TOOL" trusted-comment --manifest "$OUT/latest.json")"
-for d in "${DIRS[@]}"; do
+for d in "${DIRS[@]}"; do # ${a[@]+...} below: macOS's bash 3.2 refuses an empty array under set -u
     # Compared as Kindle comments, which name only the version.
     [ "$("$TOOL" trusted-comment --manifest "$d/latest.json")" = "$KINDLE_COMMENT" ] ||
         die "$d/latest.json is for another version than $OUT/latest.json; package both again"
@@ -44,7 +43,7 @@ for d in "${DIRS[@]}"; do
     [ "$d" = "$OUT/kobo" ] && platform=(--kobo)
     # A release that already verifies, signature in its zip too (a publish
     # retry), keeps its signature: signing again needn't give the same bytes.
-    if "$TOOL" verify --release "$d" "${platform[@]}" >/dev/null 2>&1; then
+    if "$TOOL" verify --release "$d" ${platform[@]+"${platform[@]}"} >/dev/null 2>&1; then
         echo "$d is already signed and verifies" >&2
     else
         rm -f "$d/latest.json.minisig"
@@ -65,7 +64,7 @@ fi
 for d in "${TODO[@]}"; do
     platform=()
     [ "$d" = "$OUT/kobo" ] && platform=(--kobo)
-    comment="$("$TOOL" trusted-comment --manifest "$d/latest.json" "${platform[@]}")"
+    comment="$("$TOOL" trusted-comment --manifest "$d/latest.json" ${platform[@]+"${platform[@]}"})"
     if [ "$ENCRYPTED" = 1 ]; then
         # Its own "Password:" prompt is noise here; its errors are shown.
         if ! err="$(printf '%s\n' "$PASSWORD" | minisign -S -s "$KEY" -t "$comment" -m "$d/latest.json" 2>&1 >/dev/null)"; then
@@ -80,6 +79,6 @@ done
 for d in "${TODO[@]}"; do
     platform=()
     [ "$d" = "$OUT/kobo" ] && platform=(--kobo)
-    "$TOOL" embed-signature --release "$d" "${platform[@]}"
-    "$TOOL" verify --release "$d" "${platform[@]}"
+    "$TOOL" embed-signature --release "$d" ${platform[@]+"${platform[@]}"}
+    "$TOOL" verify --release "$d" ${platform[@]+"${platform[@]}"}
 done

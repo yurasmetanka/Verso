@@ -513,7 +513,12 @@ fn one_check_at_a_time() {
 #[test]
 fn each_platform_reads_its_own_manifest() {
     for (configured, kindle, kobo) in [
-        (None, "https://updates.verso-reader.app/latest.json", "https://updates.verso-reader.app/kobo/latest.json"),
+        // The fork's own releases. The original's would replace it with their Verso.
+        (
+            None,
+            "https://github.com/yurasmetanka/Verso/releases/latest/download/latest.json",
+            "https://github.com/yurasmetanka/Verso/releases/latest/download/kobo/latest.json",
+        ),
         (Some("http://localhost:8000/"), "http://localhost:8000/latest.json", "http://localhost:8000/kobo/latest.json"),
         (Some("http://localhost:8000/my.json"), "http://localhost:8000/my.json", "http://localhost:8000/my.json"),
     ] {
@@ -530,6 +535,16 @@ fn sources_and_sizes() {
     assert_eq!(s.signature_url(), "http://localhost:8000/latest.json.minisig");
     assert!(Source { url: RELEASES_URL.into(), keys: vec![] }.https_only());
     assert_eq!(app_version().to_string(), env!("CARGO_PKG_VERSION"));
+}
+
+/// The original's releases are 0.x, the fork's start at 1.0.0. Merging one of
+/// theirs brings its release notes, and `UPSTREAM_VERSION` has to follow.
+#[test]
+fn the_upstream_version_is_the_newest_one_merged() {
+    let fork = v("1.0.0");
+    let merged = whats_new::built_in().into_iter().map(|(version, _)| version).filter(|v| *v < fork).max();
+    assert_eq!(Some(upstream_version()), merged, "set UPSTREAM_VERSION to the original's release you merged");
+    assert!(app_version() >= fork, "keep the fork's own version in Cargo.toml");
 }
 
 impl Bench {

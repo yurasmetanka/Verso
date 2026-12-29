@@ -9,13 +9,13 @@ use minisign_verify::{PublicKey, Signature};
 // contents). Written by build.rs.
 include!(concat!(env!("OUT_DIR"), "/keys.rs"));
 
-/// The minisign public keys (the contents of `.pub` files) this build trusts:
-/// the main release key and the offline backup key.
+/// The minisign public keys (the contents of `.pub` files) this build trusts
+/// for releases: the fork's own (`keys/fork.pub`).
 pub fn release_keys() -> Vec<&'static str> {
     RELEASE_KEYS.iter().map(|(_, key)| *key).collect()
 }
 
-/// The names of the built-in keys (`main`, `backup`), for messages.
+/// The names of the built-in release keys (`fork`), for messages.
 pub fn release_key_names() -> Vec<&'static str> {
     RELEASE_KEYS.iter().map(|(name, _)| *name).collect()
 }
@@ -103,6 +103,13 @@ mod tests {
         for (name, key) in RELEASE_KEYS.iter().chain(CATALOG_KEYS) {
             assert!(PublicKey::decode(key).is_ok(), "keys/{name}.pub isn't a minisign public key");
         }
+    }
+
+    /// This is a fork: the original project's release keys, or a new one of
+    /// theirs that a merge brings, must never be trusted to replace it.
+    #[test]
+    fn only_the_forks_key_signs_releases() {
+        assert!(release_key_names().iter().all(|name| *name == "fork"), "{:?}", release_key_names());
     }
 
     #[test]

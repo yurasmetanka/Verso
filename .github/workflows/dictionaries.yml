@@ -36,6 +36,8 @@ env:
 jobs:
   publish:
     name: Build, sign and upload
+    # Only for the original project: this fork reads its catalog.
+    if: github.repository == 'ShaderCompilation/Verso'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:

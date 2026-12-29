@@ -1,22 +1,25 @@
 # Release and catalog keys
 
-The minisign public keys every Verso build trusts, built into the binary by
-`build.rs`:
+The minisign public keys every build of this fork trusts, built into the
+binary by `build.rs`:
 
-- `main.pub`: signs every release.
-- `backup.pub`: kept offline; signs a release that ships a new main key if the
-  main secret key is lost.
-- `catalog.pub`: signs the dictionary catalog, and nothing else. Its secret
-  key has no password and lives in the `DICTIONARY_CATALOG_KEY` GitHub secret,
-  so the monthly dictionaries workflow can sign. The app never trusts it for a
-  release, so a leaked catalog key can't ship code. Create it with `minisign -G
-  -W -p crates/verso-update/keys/catalog.pub -s ~/.minisign/verso-catalog.key`;
-  a new one reaches users with the next release.
+- `fork.pub`: signs every release of this fork. The original project's
+  `main.pub` and `backup.pub` are left out on purpose, so none of its releases
+  can replace this Verso. A merge that brings them, or a new key of theirs,
+  back fails a test (`src/sign.rs`): delete the file again.
+- `catalog.pub`: the original project's key for its dictionary catalog, which
+  this fork reads too, and for nothing else. The app never trusts it for a
+  release.
 
-Only public keys belong here. The release secret keys stay on the developer's
-machine, password-protected and backed up. Create each pair with `minisign -G -p
-crates/verso-update/keys/NAME.pub -s ~/.minisign/verso-NAME.key`. The backup
-key only signs a release that ships a new main key; if both secret keys are
-lost, everyone has to update by hand once.
+Only public keys belong here. The secret key stays on the owner's Mac,
+password-protected and backed up. It was made with:
 
-A build without keys can't verify any release.
+```sh
+minisign -G -E -p crates/verso-update/keys/fork.pub -s ~/.minisign/verso-fork.key
+```
+
+`-E` matters: minisign 2 otherwise makes an SLH-DSA key, which Verso can't
+read (its `.pub` starts with `U0y`, an Ed25519 one with `RW`).
+
+If the secret key is lost, make a new pair, replace `fork.pub` and install the
+next release by hand once. A build without `fork.pub` can't verify any release.

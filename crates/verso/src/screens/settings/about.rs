@@ -186,6 +186,7 @@ impl AboutPage {
             ("model", l10n.t("about-model"), self.env.store.model_name().unwrap_or_else(|| NONE.into())),
             ("firmware", l10n.t("about-firmware"), self.snap.firmware.clone().unwrap_or_else(|| NONE.into())),
             ("version", "Verso".into(), version),
+            ("based_on", l10n.t("about-based-on"), format!("Verso {}", crate::update::upstream_version())),
             ("uptime", l10n.t("about-running-for"), running),
             ("address", l10n.t("about-ip-address"), address),
         ]
@@ -753,7 +754,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let page = AboutPage::new(super::super::testing::env(&Store::at(dir.path().join("data"))));
         let device = page.device_lines(L10n::default());
-        for i in [0, 1, 3] {
+        for i in [0, 1, 4] {
             assert_eq!(device[i].2, NONE, "{}", device[i].1);
         }
         assert!(device[2].2.contains(env!("CARGO_PKG_VERSION")), "the version always reads: {:?}", device[2].2);

@@ -1,0 +1,15 @@
+Verso 1.0.0 is the first release of this fork. It is based on Verso 0.6.8
+and has its own version numbers and updates.
+
+## New
+- A new look for Home, Library, reading, Settings, Reading Stats and lookups.
+- Your hand: panels open on the side of the hand you hold the Kindle with.
+- Slide along the edge of a page to change the light.
+- Quick settings you arrange by dragging.
+- Tap turns: turn pages only by swiping.
+- A line under the cover on the sleep screen.
+
+## Changed
+- Updates come from this fork only. Dictionaries still come from the
+  original Verso.
+- About shows the Verso version this fork is based on.

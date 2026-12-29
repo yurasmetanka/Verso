@@ -945,6 +945,8 @@ settings-what-update-checks = update checks
 
 about-model = Model
 about-firmware = Firmware
+# The original Verso this fork is made from; the value is “Verso 0.6.8”.
+about-based-on = Based on
 about-running-for = Running for
 about-running-under-minute = Less than a minute
 # Two of these stand together: “1 day 17 hours”.

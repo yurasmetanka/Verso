@@ -394,7 +394,7 @@ pub enum InstallError {
     Stale(String, String),
     /// The catalog no longer lists the pack.
     NotOffered,
-    /// The pack needs at least this app version.
+    /// The pack needs at least this version of the original Verso.
     UpdateVerso(Version),
     /// Below [`MIN_BATTERY`] percent and not charging.
     LowBattery(u8),
@@ -553,7 +553,9 @@ impl Downloads {
             free_space: Box::new(crate::update::download::free_space),
         };
         let folder = Folder::new(store.dictionary_downloads_dir());
-        Arc::new(Self::with(folder, Source::configured(), crate::update::app_version(), device, Service::shared(store)))
+        // The catalog is the original project's, and so are the versions its packs need.
+        let app = crate::update::upstream_version();
+        Arc::new(Self::with(folder, Source::configured(), app, device, Service::shared(store)))
     }
 
     pub(crate) fn with(folder: Folder, source: Source, app: Version, device: Device, service: Arc<Service>) -> Self {
