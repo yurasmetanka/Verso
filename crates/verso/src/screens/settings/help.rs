@@ -1,22 +1,21 @@
 //! General → Help: the user guide as a book, the gestures, a problem report
-//! (built on its own thread; a panel says where it was saved), first-time setup
-//! again, and About this Kindle.
+//! (built on its own thread; a panel says where it was saved and where to send
+//! it), first-time setup again, and About this Kindle.
 use crate::report::Building;
-use crate::screens::question::Question;
 use crate::screens::setup::SetupScreen;
 use crate::screens::{Action, EventCx, unheard};
 use crate::ui::gesture::Gesture;
 use crate::ui::widget::DrawCx;
 
 use super::model::{Page, Row, RowEvent, RowId, Section};
-use super::report;
+use super::report::SavedReport;
 use super::{Env, PageId};
 
 pub(super) struct HelpPage {
     env: Env,
     /// The report being built.
     report: Option<Building>,
-    sheet: Option<Question<()>>,
+    sheet: Option<SavedReport>,
 }
 
 impl HelpPage {
@@ -38,6 +37,13 @@ impl Drop for HelpPage {
     }
 }
 
+#[cfg(test)]
+impl HelpPage {
+    pub(super) fn saved(&self) -> Option<&SavedReport> {
+        self.sheet.as_ref()
+    }
+}
+
 impl Page for HelpPage {
     fn id(&self) -> PageId {
         PageId::Help
@@ -54,7 +60,7 @@ impl Page for HelpPage {
                 .keywords(l10n.keywords("help-kw-guide")),
             PageId::Gestures.link("gestures", store).sub(l10n.t("help-gestures-line")),
             Row::link("report", report)
-                .sub(l10n.t("help-report-saves"))
+                .sub(l10n.t("help-report-sends"))
                 .search(l10n.t("help-report"))
                 .keywords(l10n.keywords("help-kw-report"))
                 .enabled(!creating),
@@ -94,7 +100,7 @@ impl Page for HelpPage {
     }
 
     fn overlay_gesture(&mut self, g: &Gesture, _cx: &mut EventCx) -> Action {
-        if self.sheet.as_mut().is_some_and(|s| s.on_gesture(g).is_some()) {
+        if self.sheet.as_mut().is_some_and(|sheet| sheet.on_gesture(g)) {
             self.sheet = None;
         }
         Action::None
@@ -104,7 +110,7 @@ impl Page for HelpPage {
         let Some(result) = self.report.as_ref().and_then(Building::finished) else { return };
         self.report = None;
         match result {
-            Ok(filename) => self.sheet = Some(report::saved(&filename, cx.l10n)),
+            Ok(filename) => self.sheet = Some(SavedReport::new(&filename, cx.l10n)),
             Err(e) => {
                 log::error!("creating problem report: {e:#}");
                 cx.toast_error(cx.l10n.t("report-failed"));

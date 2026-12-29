@@ -3,7 +3,8 @@
 A fast, modern e-reader for jailbroken Kindles, written in Rust. It reads
 EPUB, FB2, MOBI, KFX, PDF, CBZ/CBT comics, Markdown and plain text.
 
-**Website:** [verso-reader.app](https://verso-reader.app)
+This is a fork of [Verso](https://github.com/ShaderCompilation/Verso) by ShaderCompilation, with its own
+releases and problem reports.
 
 Verso is an alternative to [KOReader](https://koreader.rocks/) for people who
 want good typography, fast page turns and simple controls instead of endless
@@ -74,8 +75,7 @@ it with the **Universal Hotfix** (directly from the library, no KUAL needed),
 **KPM** (recommended on 5.19.4+) or **KUAL**. Older models need their last
 firmware with the **Universal Hotfix** or **KUAL**: **5.16.2.1.1** on the
 Paperwhite 3, Basic 2, Oasis 1 and Oasis 2, **5.13.6** on the Voyage, and
-**5.12.2.2** on the Paperwhite 2 and Basic (2014). The up-to-date
-supported-devices list is at [verso-reader.app/install#devices](https://verso-reader.app/install#devices).
+**5.12.2.2** on the Paperwhite 2 and Basic (2014).
 
 | Status | Models |
 | --- | --- |
@@ -93,8 +93,8 @@ model tested.
 
 ## Install and update
 
-1. Download `verso-<version>.zip` from [verso-reader.app/install](https://verso-reader.app/install)
-   or [GitHub Releases](https://github.com/ShaderCompilation/Verso/releases).
+1. Download `verso-<version>.zip` from
+   [GitHub Releases](https://github.com/yurasmetanka/Verso/releases).
 2. Connect the Kindle by USB and unpack the zip into the root of its storage so
    it adds `verso/`, `extensions/verso/` and `documents/Verso.sh`.
 3. Safely eject the Kindle and tap **Verso** in your Kindle library.
@@ -105,7 +105,7 @@ model tested.
   library, or if you prefer a package manager): the search bar drops commands
   containing `.` or `:`, so add the repository from kTerm. On Wi-Fi, type
   `;kpm install kterm` and then `;kpm launch kterm` in the search bar. In
-  kTerm, run `/var/local/kmc/bin/kpm add-repo https://updates.verso-reader.app/kpm.json`
+  kTerm, run `/var/local/kmc/bin/kpm add-repo https://github.com/yurasmetanka/Verso/releases/latest/download/kpm.json`
   and then `/var/local/kmc/bin/kpm install verso` (the same over SSH). Launch
   with `;kpm launch verso`. Without Wi-Fi, copy the release's `.kpkg` to the
   top folder of the Kindle drive over USB (next to `documents/`, with its name
@@ -147,7 +147,6 @@ device presets and verification rules.
 
 - [User guide](docs/user-guide.md) — installation, reading, library,
   dictionaries, Wi-Fi transfer, KOReader import, updates and problem reports.
-  Also online at [verso-reader.app/guide](https://verso-reader.app/guide).
 - [Architecture](docs/architecture.md) — crates, layers, threads, rendering,
   file formats and cross-module invariants.
 - [Kindle notes](docs/kindle-notes.md) — hardware, FBInk, evdev input,
@@ -160,15 +159,14 @@ device presets and verification rules.
 Verso is in public beta, after a closed beta on the Kindles above. It is used
 daily on a Kindle Paperwhite 6 (2024); other models move to Tested as reports
 come in. Known limitations are listed in the
-[user guide](docs/user-guide.md#12-known-limitations), and the
-[roadmap](https://verso-reader.app/roadmap) shows what's planned. File issues
-with a redacted problem report from `verso/reports/` when something misbehaves
-on your device.
+[user guide](docs/user-guide.md#12-known-limitations).
+[File an issue](https://github.com/yurasmetanka/Verso/issues/new) with a redacted problem
+report from `verso/reports/` when something misbehaves on your device.
 
 ## Support Verso
 
-Verso is free and open source. If you enjoy it, you can support its
-development through
+Verso is free and open source. If you enjoy it, you can support the original
+project's author through
 [GitHub Sponsors](https://github.com/sponsors/ShaderCompilation) (you'll need a free
 GitHub account). Bug reports and [translations](TRANSLATING.md) help just as
 much.

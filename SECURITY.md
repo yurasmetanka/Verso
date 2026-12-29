@@ -7,7 +7,7 @@ example, in the local Wi-Fi transfer server, update signature verification, or
 the Kindle launcher).
 
 Instead, report them privately through
-[GitHub Private Vulnerability Reporting](https://github.com/ShaderCompilation/Verso/security/advisories/new).
+[GitHub Private Vulnerability Reporting](https://github.com/yurasmetanka/Verso/security/advisories/new).
 
 Include as much detail as you can: the Verso version, Kindle model/firmware (if
 applicable), steps to reproduce, and any impact assessment.

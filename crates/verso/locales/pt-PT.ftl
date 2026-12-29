@@ -369,11 +369,6 @@ sleep-refused-kept-awake = Não é possível suspender enquanto a opção Manter
 sleep-refused-failed = Não foi possível pôr { $device } em suspensão
 report-saved = Relatório guardado: { $name }
 report-failed = Não foi possível criar o relatório de problema
-report-sheet-saved =
-    Guardado em:
-    { $path }
-
-    Copie o ficheiro em Transferência por Wi-Fi → Ficheiros → Relatórios (ou por USB) e anexe-o ao comunicar o problema. Os títulos dos livros foram removidos.
 screenshot-still-saving = A captura de ecrã anterior ainda está a ser guardada
 screenshot-save-failed = Não foi possível guardar a captura de ecrã
 screenshot-saved = Captura de ecrã guardada: { $name }

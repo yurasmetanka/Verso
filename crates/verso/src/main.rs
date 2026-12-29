@@ -45,6 +45,7 @@ mod i18n;
 #[cfg_attr(not(test), allow(dead_code))]
 mod koreader;
 mod library;
+mod links;
 mod lock;
 mod logging;
 mod markdown;

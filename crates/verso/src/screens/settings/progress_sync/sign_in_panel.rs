@@ -6,18 +6,16 @@
 //! last saw, and the page redraws it only when `SignInStep` changes.
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon, TextRenderer};
+use crate::gfx::{HAlign, Icon};
 use crate::i18n::L10n;
-use crate::screens::about_book::lines_h;
 use crate::screens::format;
 use crate::screens::question::{Question, Reply, Title, page_area};
 use crate::sync::service::SignInStep;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_SOFT, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
-use crate::ui::widgets::draw_qr;
-use crate::ui::widgets::side_panel::{From, Side, SidePanel};
-use crate::ui::widgets::tile::Tile;
+use crate::ui::theme::{INK, INK_SOFT, LineStyle, Theme};
+use crate::ui::widget::DrawCx;
+
+use super::super::qr_panel::QrPanel;
 
 /// What a touch on the panel asks the page to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,42 +24,13 @@ pub(super) enum PanelEvent {
     Retry,
 }
 
-/// The panel's width, and that of the words beside the QR code.
-const WIDTH_MM: f32 = 55.9;
-const BESIDE_MM: f32 = 46.1;
-/// The QR code, and the white around it, four of its modules.
-const QR_MM: f32 = 35.56;
-const QUIET_MM: f32 = 4.4;
-/// At the sides of the words, as in a question, and under the title.
-const TEXT_SIDE_MM: f32 = 0.68;
-const TITLE_BELOW_MM: f32 = 0.68;
-/// The most lines of a text here.
-const MOST_LINES: i32 = 8;
 /// Holds the place of the real link until it is here.
 const USUAL_LINK: &str = "web.readest.com/link";
 
-/// Where each part of the panel goes.
-#[derive(Clone, Copy, Debug, Default)]
-struct Places {
-    title: Rect,
-    /// White, under the QR code.
-    plate: Rect,
-    open: Rect,
-    code: Rect,
-    state: Rect,
-}
-
 pub(super) struct SignInPanel {
-    /// None until the first draw.
-    panel: Option<SidePanel>,
-    places: Places,
-    cancel: Tile,
+    panel: QrPanel,
     /// Asked in its place once the sign-in has failed.
     failed: Option<Question<()>>,
-    /// The touch began outside the panel.
-    outside: bool,
-    /// The encoded link and its QR code, kept while the code stays the same.
-    qr: Option<(String, qrcode::QrCode)>,
 }
 
 /// The link as someone types it: no scheme, and the code is shown apart.
@@ -88,75 +57,15 @@ fn failed_question(why: String, l10n: L10n) -> Question<()> {
     Question::new((), Title::plain(l10n.t("sync-readest-sign-in")), why, answers.into())
 }
 
+/// Where to type the code, the code and what is waited for. They have the same
+/// room before the code is here.
+fn words<'a>(open: &'a str, code: &'a str, waiting: &'a str, t: &Theme) -> [(&'a str, LineStyle); 3] {
+    [(open, t.text.detail), (code, code_style(t)), (waiting, t.text.detail)]
+}
+
 impl SignInPanel {
     pub(super) fn new(l10n: L10n) -> Self {
-        Self {
-            panel: None,
-            places: Places::default(),
-            cancel: Tile::wide(Icon::Close, l10n.t("action-cancel")),
-            failed: None,
-            outside: false,
-            qr: None,
-        }
-    }
-
-    /// Takes its place on `page`, the screen between its bars. It has the
-    /// same one before the code is here.
-    fn place(&mut self, text: &mut TextRenderer, page: Rect, side: Side, open: &str, t: &Theme, l10n: L10n) {
-        let (s, title, detail) = (&t.sizes, t.text.row_title, t.text.detail);
-        let inset = |row: Rect| row.inset_xy(t.mm(TEXT_SIDE_MM), 0);
-        let words_h = |text: &mut TextRenderer, w: i32| {
-            let w = w - 2 * t.mm(TEXT_SIDE_MM);
-            let waiting = l10n.t("sync-readest-waiting");
-            let [open_h, state_h] = [open, &waiting].map(|words| lines_h(text, words, detail, w, MOST_LINES));
-            [open_h, t.text.page_title.line, state_h]
-        };
-        let title_h = title.line + t.mm(TITLE_BELOW_MM);
-        let plate_h = t.mm(QR_MM + 2.0 * QUIET_MM);
-        let w = t.mm(WIDTH_MM).min(page.w);
-        let [open_h, code_h, state_h] = words_h(text, w - 2 * s.pad_panel);
-        let heights = [title_h, plate_h, open_h, code_h, state_h, s.nav_h];
-        let h = 2 * s.pad_panel + heights.iter().sum::<i32>() + (heights.len() as i32 - 1) * s.gap;
-        let panel = |w: i32, h: i32| SidePanel::new(side, From::Bottom, w, h, page, t).with_pad_below(s.pad_panel);
-        if h <= page.h {
-            let panel = panel(w, h);
-            let rows = panel.rows(&heights, t);
-            self.places = Places {
-                title: inset(rows[0]),
-                plate: rows[1],
-                open: inset(rows[2]),
-                code: inset(rows[3]),
-                state: inset(rows[4]),
-            };
-            self.cancel.place(rows[5]);
-            self.panel = Some(panel);
-            return;
-        }
-        // Too low for that: the words and Cancel beside the QR code, by the
-        // hand.
-        let words_w = t.mm(BESIDE_MM);
-        let [open_h, code_h, state_h] = words_h(text, words_w);
-        let side_h = plate_h.max(open_h + code_h + state_h + s.nav_h + 3 * s.gap);
-        let w = 2 * s.pad_panel + side_h + s.gap + words_w;
-        let panel = panel(w, 2 * s.pad_panel + title_h + s.gap + side_h);
-        let rows = panel.rows(&[title_h, side_h], t);
-        let (plate, words) = match side {
-            Side::Right => {
-                let (plate, rest) = rows[1].split_left(rows[1].w - words_w - s.gap);
-                (plate, Rect { x: rest.x + s.gap, w: words_w, ..rest })
-            }
-            Side::Left => {
-                let (words, rest) = rows[1].split_left(words_w);
-                (Rect { x: rest.x + s.gap, w: rest.w - s.gap, ..rest }, words)
-            }
-        };
-        let row = |y: i32, h: i32| inset(Rect { y, h, ..words });
-        let open = row(words.y, open_h);
-        let code = row(open.bottom() + s.gap, code_h);
-        let state = row(code.bottom() + s.gap, state_h);
-        self.places = Places { title: inset(rows[0]), plate, open, code, state };
-        self.cancel.place(Rect { y: words.bottom() - s.nav_h, h: s.nav_h, ..words });
-        self.panel = Some(panel);
+        Self { panel: QrPanel::new(Icon::Close, l10n.t("action-cancel")), failed: None }
     }
 
     pub(super) fn draw(&mut self, cx: &mut DrawCx, step: &SignInStep) {
@@ -173,37 +82,23 @@ impl SignInPanel {
             return;
         }
         self.failed = None;
-        let open = open_text(step, l10n);
+        let (open, waiting) = (open_text(step, l10n), l10n.t("sync-readest-waiting"));
+        let (code, link) = match step {
+            SignInStep::Code { code, link, .. } => (code.as_str(), Some(link.as_str())),
+            _ => ("", None),
+        };
         let page = page_area(cx);
-        self.place(cx.text, page, cx.hand, &open, t, l10n);
-        if let Some(panel) = &self.panel {
-            panel.draw(cx);
-        }
-        let Places { title, plate, open: open_rect, code: code_rect, state } = self.places;
-        cx.lines(&l10n.t("sync-readest-sign-in"), t.text.row_title, INK, title);
-        // A QR code is dark on light in dark mode too (`draw_qr`).
-        let lit = cx.canvas.is_dark() && matches!(step, SignInStep::Code { .. });
-        cx.canvas.fill_rounded_rect(plate, t.sizes.radius_tile as f32, if lit { INK } else { PAPER });
-        if let SignInStep::Code { code, link, .. } = step {
-            if self.qr.as_ref().is_none_or(|(encoded, _)| encoded != link) {
-                self.qr = qrcode::QrCode::with_error_correction_level(link.as_bytes(), qrcode::EcLevel::M)
-                    .ok()
-                    .map(|qr| (link.to_owned(), qr));
-            }
-            if let Some((_, qr)) = &self.qr {
-                // In dark mode it has the light around it in its own place.
-                let qr_side = if lit { t.mm(QR_MM + 2.0 * QUIET_MM) } else { t.mm(QR_MM) };
-                let center = plate.center();
-                draw_qr(cx, Rect::new(center.x - qr_side / 2, center.y - qr_side / 2, qr_side, qr_side), qr);
-            }
-            cx.lines(&open, t.text.detail, INK, open_rect);
-            cx.label(code, code_style(t), INK, code_rect, HAlign::Left);
-            cx.lines(&l10n.t("sync-readest-waiting"), t.text.detail, INK_SOFT, state);
+        self.panel.place(cx.text, page, cx.hand, &words(&open, code, &waiting, t), t);
+        self.panel.draw(cx, &l10n.t("sync-readest-sign-in"), link);
+        if link.is_some() {
+            cx.lines(&open, t.text.detail, INK, self.panel.words[0]);
+            cx.label(code, code_style(t), INK, self.panel.words[1], HAlign::Left);
+            cx.lines(&waiting, t.text.detail, INK_SOFT, self.panel.words[2]);
         } else {
-            let line = Rect { y: plate.center().y - t.text.detail.line / 2, h: t.text.detail.line, ..plate };
+            let (plate, h) = (self.panel.plate, t.text.detail.line);
+            let line = Rect { y: plate.center().y - h / 2, h, ..plate };
             cx.label(&l10n.t("sync-readest-getting-code"), t.text.detail, INK_SOFT, line, HAlign::Center);
         }
-        self.cancel.draw(cx);
     }
 
     pub(super) fn on_gesture(&mut self, g: &Gesture) -> Option<PanelEvent> {
@@ -213,23 +108,14 @@ impl SignInPanel {
                 _ => PanelEvent::Cancel,
             });
         }
-        let panel = self.panel.as_ref()?;
-        if let Gesture::Down(p) = g {
-            self.outside = !panel.contains(*p);
-        }
-        let cancels = if self.outside {
-            matches!(g, Gesture::Tap(_))
-        } else {
-            matches!(self.cancel.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd))
-        };
-        cancels.then_some(PanelEvent::Cancel)
+        self.panel.on_gesture(g).then_some(PanelEvent::Cancel)
     }
 }
 
 #[cfg(test)]
 impl SignInPanel {
     pub(super) fn cancel_rect(&self) -> Rect {
-        self.failed.as_ref().map_or(self.cancel.rect(), |question| question.answers()[1].rect())
+        self.failed.as_ref().map_or_else(|| self.panel.answer_rect(), |question| question.answers()[1].rect())
     }
 
     pub(super) fn retry_rect(&self) -> Option<Rect> {
@@ -239,14 +125,13 @@ impl SignInPanel {
     /// Its parts for `screens/fit_tests.rs`.
     pub(super) fn fit_parts(
         screen: Rect,
-        side: Side,
+        side: crate::ui::widgets::side_panel::Side,
         step: &SignInStep,
-        text: &mut TextRenderer,
+        text: &mut crate::gfx::TextRenderer,
         t: &Theme,
         l10n: L10n,
         name: &'static str,
     ) -> Vec<crate::ui::fit::Parts> {
-        use crate::ui::fit::Parts;
         if let SignInStep::Failed(error) = step {
             return failed_question(format::sign_in_error(error, l10n), l10n)
                 .fit_parts(name, t, screen, side, text, l10n);
@@ -254,23 +139,13 @@ impl SignInPanel {
         let mut this = Self::new(l10n);
         let s = &t.sizes;
         let page = Rect { y: screen.y + s.status_h, h: screen.h - s.status_h - s.reading_bar_h, ..screen };
-        let open = open_text(step, l10n);
-        this.place(text, page, side, &open, t, l10n);
-        let (places, panel) = (this.places, this.panel.as_ref().expect("placed").rect());
-        let mut parts = Vec::new();
-        let words = [
-            (l10n.t("sync-readest-sign-in").into_owned(), t.text.row_title, places.title),
-            (open, t.text.detail, places.open),
-            (l10n.t("sync-readest-waiting").into_owned(), t.text.detail, places.state),
-        ];
-        for (words, style, rect) in words {
-            let needed = lines_h(text, &words, style, rect.w, i32::MAX);
-            parts.push(Parts::new(name, panel, []).body(rect, needed));
-        }
-        let code_w = text.width("WWWW-WWWW", code_style(t).style).ceil() as i32;
-        let (label, room) = this.cancel.label_fit(t, text);
-        parts.push(Parts::new(name, panel, []).title(places.code, code_w));
-        parts.push(Parts::new(name, panel, []).title(Rect { w: room, ..this.cancel.rect() }, label));
+        let (open, waiting) = (open_text(step, l10n), l10n.t("sync-readest-waiting"));
+        let words = words(&open, "WWWW-WWWW", &waiting, t);
+        this.panel.place(text, page, side, &words, t);
+        let mut parts = this.panel.fit_parts(name, &l10n.t("sync-readest-sign-in"), &words, text, t);
+        // The code stays on one line.
+        let code_w = text.width(words[1].0, words[1].1.style).ceil() as i32;
+        parts.push(crate::ui::fit::Parts::new(name, this.panel.rect(), []).title(this.panel.words[1], code_w));
         parts
     }
 }
@@ -278,8 +153,9 @@ impl SignInPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::{Canvas, IconRenderer};
+    use crate::gfx::{Canvas, IconRenderer, TextRenderer};
     use crate::sync::service::SignInError;
+    use crate::ui::widgets::side_panel::Side;
 
     #[test]
     fn the_panel_keeps_its_place_and_stands_at_the_hand() {
@@ -296,12 +172,14 @@ mod tests {
                 let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints);
                 cx.hand = side;
                 panel.draw(&mut cx, &SignInStep::Waiting);
-                let (rect, before) = (panel.panel.as_ref().unwrap().rect(), format!("{:?}", panel.places));
+                let places = |panel: &SignInPanel| (panel.panel.rect(), panel.panel.plate, panel.panel.words.clone());
+                let before = places(&panel);
+                let rect = before.0;
                 panel.draw(&mut cx, &code);
-                assert_eq!(format!("{:?}", panel.places), before, "nothing moves when the code comes");
+                assert_eq!(places(&panel), before, "nothing moves when the code comes");
                 assert_eq!(if side == Side::Right { rect.right() } else { w - rect.x }, w, "at the hand");
                 // Cancel is by the hand too, clear of the white plate.
-                let (cancel, plate) = (panel.cancel_rect(), panel.places.plate);
+                let (cancel, plate) = (panel.cancel_rect(), panel.panel.plate);
                 let apart = (cancel.y - plate.bottom()).max(cancel.x - plate.right()).max(plate.x - cancel.right());
                 assert!(apart >= t.sizes.gap && plate.w >= plate.h, "{cancel:?} {plate:?}");
                 assert!(panel.retry_rect().is_none() && rect.contains_rect(&cancel));
@@ -317,8 +195,8 @@ mod tests {
     fn a_tap_outside_cancels() {
         let mut panel = SignInPanel::new(L10n::default());
         let (t, screen) = (Theme::for_dpi(300), Rect::new(0, 0, 1236, 1648));
-        panel.place(&mut TextRenderer::new(), screen, Side::Right, "", &t, L10n::default());
-        let inside = panel.places.plate.center();
+        panel.panel.place(&mut TextRenderer::new(), screen, Side::Right, &[], &t);
+        let inside = panel.panel.plate.center();
         let tap = |panel: &mut SignInPanel, p| {
             [Gesture::Down(p), Gesture::Tap(p)].iter().filter_map(|g| panel.on_gesture(g)).next()
         };

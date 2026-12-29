@@ -75,7 +75,7 @@ When updating a file, compare it with the current `en.ftl`:
 
 ## Sending it
 
-Open a pull request on [GitHub](https://github.com/ShaderCompilation/Verso)
+Open a pull request on [GitHub](https://github.com/yurasmetanka/Verso)
 with your `.ftl` file. You can do it all on the GitHub website. To add a
 language, open `crates/verso/locales/` and use **Add file**. To update one,
 open its file and click the pencil icon. GitHub then copies the repository to

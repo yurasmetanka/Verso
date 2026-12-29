@@ -40,6 +40,7 @@ mod panel;
 mod picker;
 mod preview;
 mod progress_sync;
+mod qr_panel;
 mod reading;
 mod refresh;
 mod report;
