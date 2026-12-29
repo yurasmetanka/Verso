@@ -131,6 +131,11 @@ room, cut a whole fact that doesn't earn its place; never shorten a sentence
 until it's hard to read. Test: would someone new to Verso understand it on the
 first read?
 
+Verso shows the same file in Help, one part at a time, so a part must make sense
+on its own: link to another part instead of saying "above" or "below". Mark what
+only some devices have with `<!-- only:… -->`. The rules for headings and marks
+are in the module comment of `guide.rs`.
+
 When a plan is done, update the public docs for what the feature added or
 changed, and move the plan to `notes/archive/` (listed in its `README.md`).
 

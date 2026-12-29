@@ -132,7 +132,7 @@ rm -rf "$STAGE"
 copy app "$BIN/verso"
 copy app LICENSE
 copy app NOTICE.md
-# The user guide, read as a book from Help (install_root/verso/guide/).
+# The user guide, which Help opens (install_root/verso/guide/).
 copy app docs/user-guide.md guide/user-guide.md
 mkdir -p "$STAGE/launcher"
 assemble_launcher "$PLATFORM" >"$STAGE/launcher/verso.sh"

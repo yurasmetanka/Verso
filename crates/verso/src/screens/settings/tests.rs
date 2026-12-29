@@ -2,7 +2,9 @@
 //! links from elsewhere, the rebuild after a turn, and the fit of every page
 //! and panel on every screen in every language. What a panel saves is in
 //! `tests/panels.rs`, search in `tests/search.rs`, both hands in
-//! `tests/hands.rs`, and typing a value in `tests/typing.rs`.
+//! `tests/hands.rs`, typing a value in `tests/typing.rs`, and the user guide in
+//! `tests/guide.rs`.
+mod guide;
 mod hands;
 mod panels;
 mod redraw;
@@ -299,8 +301,6 @@ fn every_page_opens_from_its_row() {
         assert_eq!(b.frame.name(), id.log_name());
         assert_eq!(b.frame.panel().is_some(), id.shape() == Shape::Panel, "{id:?}");
     }
-    let mut help = Bench::new(&store, PageId::Help);
-    assert!(matches!(help.press("guide"), Action::OpenUserGuide), "Help's guide row asks the app to open the guide");
 }
 
 /// A link from elsewhere (a quick settings tile's long press, a notice) opens the
@@ -357,6 +357,7 @@ fn settings_screens_turn_with_the_screen() {
         SettingsScreen::CatalogKind(Some("cat-1".into())),
         SettingsScreen::CatalogKind(None),
         SettingsScreen::DictionaryPack("en-wordnet".into()),
+        SettingsScreen::Guide("home".into()),
     ];
     stack.extend(PageId::ALL.map(SettingsScreen::Page));
     let screens = rebuild(&stack, &t, screen, &env);
@@ -376,6 +377,7 @@ fn settings_screens_turn_with_the_screen() {
     assert_eq!(simulator_stack("settings/text-shaping"), pages(&[Shaping]));
     assert_eq!(simulator_stack("settings/text"), pages(&[Text]));
     assert_eq!(simulator_stack("settings/sleep-picture"), pages(&[SleepPicture]));
+    assert_eq!(simulator_stack("settings/guide/home"), Some(vec![SettingsScreen::Guide("home".into())]));
     let search = SettingsScreen::Search { query: String::new(), tab: Reading, panel: None };
     assert_eq!(simulator_stack("settings/search"), Some(vec![search]));
     assert_eq!(simulator_stack("settings/nowhere"), None);

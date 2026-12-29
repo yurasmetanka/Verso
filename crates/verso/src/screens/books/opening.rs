@@ -95,11 +95,6 @@ impl Books {
     pub fn open_book_id(&self) -> Option<&str> {
         self.reader.as_ref().map(Reader::book_id)
     }
-    /// The open reader, for tests presenting a page without the book thread.
-    #[cfg(test)]
-    pub(crate) fn reader_mut(&mut self) -> Option<&mut Reader> {
-        self.reader.as_mut()
-    }
     /// Library (a folder and page) rather than Home, under any open book.
     pub fn is_in_library(&self) -> bool {
         !self.home_active
@@ -149,13 +144,6 @@ impl Books {
             self.reader = Some(reader);
             self.reader_path = Some(path);
             self.fill_reader_next_book();
-            return;
-        }
-        // The guide is outside the library: opened again by its path.
-        if crate::guide::is(id) {
-            if let Err(e) = self.open_guide(t) {
-                log::warn!("not reopening the guide: {e:#}");
-            }
             return;
         }
         // A book opened from search or another page isn't displayed now.
@@ -208,33 +196,6 @@ impl Books {
             t,
         )
     }
-    /// Opens the user guide, which stays out of Home, the opened order,
-    /// statistics and the sleep cover (`crate::guide`).
-    pub fn open_guide(&mut self, t: &Theme) -> anyhow::Result<()> {
-        self.open_book(crate::guide::book(), t)
-    }
-    /// The Help row's way to the guide (`Action::OpenUserGuide`): a book
-    /// open here is left through the normal leave path — its reader closes
-    /// (flushing its position and sending the worker `Close`) and
-    /// `returned` runs — then the guide opens. False when saving the book
-    /// failed: it stays open, where Settings returns to it.
-    pub fn leave_for_guide(&mut self, cx: &mut EventCx) -> bool {
-        if let Some(reader) = &mut self.reader
-            && let Err(e) = reader.close()
-        {
-            let message = e.to_string();
-            cx.toast_error(message);
-            return false;
-        }
-        if self.reader.is_some() {
-            self.returned(cx);
-        }
-        if let Err(e) = self.open_guide(cx.theme) {
-            open_failed(&e, cx);
-        }
-        cx.refresh(self.screen, RefreshMode::Clean);
-        true
-    }
     /// A catalogue book's *Open* (`Action::OpenBook`): the carried
     /// `Book` opens the normal way — `open_book` sends `Command::Open`,
     /// and the book thread's `prelayout.before_open` runs before the
@@ -269,22 +230,17 @@ impl Books {
         let id = book.id.clone();
         let path = book.path.clone();
         let annotation_book = book.clone();
-        let guide = crate::guide::is(&id);
-        if !guide {
-            self.store.select_home_book(&book);
-            // Home's synopsis is read while the book opens, so it is
-            // there on return (nothing is read on the UI thread).
-            self.start_synopsis_read(&book);
-        }
+        self.store.select_home_book(&book);
+        // Home's synopsis is read while the book opens, so it is
+        // there on return (nothing is read on the UI thread).
+        self.start_synopsis_read(&book);
         // Library's page stays as it is under the book, turned or not.
         let first = self.first_before_turn;
         self.save_navigation();
         self.first_before_turn = first;
         self.warm_seq = self.warm_seq.wrapping_add(1);
         self.warm_touched.insert(id.clone());
-        if !guide {
-            self.library.prepare_sleep_cover(book.clone());
-        }
+        self.library.prepare_sleep_cover(book.clone());
         self.library.pause(true);
         self.clear_thumbnails();
         let settings = self.store.settings();
@@ -607,22 +563,18 @@ impl Books {
         // Only the reader writes reading state while it is open, so its book
         // is the only cached state that can be stale.
         self.reader_path = None;
-        let mut guide = false;
         if let Some(r) = self.reader.take() {
             self.generation = r.generation();
             let id = r.book_id();
-            guide = crate::guide::is(id);
             self.set_book_state(id.to_owned(), self.store.book(id));
             // The book now leads the opened order, unless it already did.
-            if !guide && !self.previews.leads(id) {
+            if !self.previews.leads(id) {
                 self.previews.forget_order();
                 self.opened_touched = true;
             }
         }
         // The reader is dropped, which joined its writer: the summary is current.
-        if !guide {
-            self.reload_stats_label();
-        }
+        self.reload_stats_label();
         if !self.apply_pending(cx) {
             self.refresh(cx.theme);
         }

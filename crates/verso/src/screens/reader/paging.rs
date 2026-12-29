@@ -20,7 +20,7 @@ pub(super) enum PageStatus {
 
 impl Reader {
     /// A page turn: one part or page back, or forward, or past the last
-    /// page, which opens the end-of-book panel (but not in the user guide).
+    /// page, which opens the end-of-book panel.
     pub(super) fn step(&mut self, step: isize, cx: &mut EventCx) {
         if let LayoutState::Finalizing { pending_step } = &mut self.layout {
             // Pages are known once the layout lands; "Laying out…" shows until then.
@@ -30,10 +30,7 @@ impl Reader {
             return;
         }
         if step > 0 && self.at_end() {
-            // The user guide is never finished, so it has no end panel (`crate::guide`).
-            if !crate::guide::is(&self.id) {
-                self.open_end(cx);
-            }
+            self.open_end(cx);
         } else if let Some((page, part)) = self.neighbour(step > 0) {
             self.go_to_part(page, part, true, cx);
         }
@@ -70,8 +67,7 @@ impl Reader {
     /// Marks the book finished through the position writer, unless it
     /// already is (and isn't being re-read).
     fn mark_finished(&mut self) {
-        // The user guide is never finished (`crate::guide`).
-        if self.finished && !self.rereading || crate::guide::is(&self.id) {
+        if self.finished && !self.rereading {
             return;
         }
         self.finished = true;
