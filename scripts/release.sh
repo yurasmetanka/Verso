@@ -4,6 +4,7 @@
 #   scripts/release.sh tag                     tag & push v<Cargo.toml version> to trigger CI
 #   scripts/release.sh publish [VERSION]       download CI draft, sign locally, verify & publish
 #   scripts/release.sh publish-local [VERSION] verify local target/package/<V>/ & publish directly
+#   scripts/release.sh check                   the keys and the address are this fork's (release.yml)
 #
 # A pre-release version (0.3.0-beta.1) publishes only with --prerelease after
 # publish or publish-local: a GitHub pre-release, not "latest", where Verso
@@ -51,6 +52,7 @@ need_origin() {
 # that can tag.
 check_ours() {
     local key
+    [ -s crates/verso-update/keys/fork.pub ] || die "no crates/verso-update/keys/fork.pub: such a Verso could never verify an update"
     for key in crates/verso-update/keys/*.pub; do
         case "${key##*/}" in
         fork.pub | catalog.pub) ;;
@@ -70,7 +72,6 @@ cmd_tag() {
     [ "$branch" = "master" ] || die "switch to 'master' before tagging (on '$branch')"
     [ -z "$(git status --porcelain --ignore-submodules=none)" ] || die "uncommitted changes; commit first"
     [ -s "dist/release-notes/$version.txt" ] || die "write dist/release-notes/$version.txt first"
-    [ -s crates/verso-update/keys/fork.pub ] || die "no crates/verso-update/keys/fork.pub: such a Verso could never verify an update"
     check_ours
     git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "tag $tag already exists locally"
     git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1 && die "tag $tag already exists on origin"
@@ -162,7 +163,8 @@ pre=0
 if [ "${1:-}" = "--prerelease" ]; then pre=1; shift; fi
 case "$cmd" in
 tag) [ $# -eq 0 ] && [ "$pre" = 0 ] || die "usage: $0 tag"; cmd_tag ;;
+check) [ $# -eq 0 ] && [ "$pre" = 0 ] || die "usage: $0 check"; check_ours ;;
 publish) [ $# -le 1 ] || die "usage: $0 publish [--prerelease] [VERSION]"; cmd_publish "$pre" "${1:-}" ;;
 publish-local) [ $# -le 1 ] || die "usage: $0 publish-local [--prerelease] [VERSION]"; cmd_publish_local "$pre" "${1:-}" ;;
-*) echo "usage: $0 tag | publish [--prerelease] [VERSION] | publish-local [--prerelease] [VERSION]" >&2; exit 2 ;;
+*) echo "usage: $0 tag | check | publish [--prerelease] [VERSION] | publish-local [--prerelease] [VERSION]" >&2; exit 2 ;;
 esac

@@ -61,13 +61,46 @@ check "gh is asked about this fork, not the original" grep -q "^gh yurasmetanka/
 only_original() {
     python3 -I - "$ROOT/.github/workflows/$1" <<'PY'
 import re, sys
-jobs = re.split(r"^  (?=[\w-]+:\s*$)", open(sys.argv[1]).read().split("\njobs:\n", 1)[1], flags=re.M)[1:]
-sys.exit(not jobs or not all(re.search(r"^    if: github\.repository == 'ShaderCompilation/Verso'( &&|$)", j, re.M) for j in jobs))
+jobs = re.split(r"^  (?=[\w-]+:\s*(?:#.*)?$)", open(sys.argv[1]).read().split("\njobs:\n", 1)[1], flags=re.M)[1:]
+sys.exit(not jobs or not all(re.search(r"^    if: github\.repository == 'ShaderCompilation/Verso'( && \([^()]*\))?$", j, re.M) for j in jobs))
 PY
 }
 for f in updates-mirror.yml site.yml dictionaries.yml; do
     check "$f runs only for the original project" only_original "$f"
 done
+# tag in a copy that pushes nowhere: it must stop at the first thing that isn't
+# this fork's, and before it makes a tag.
+R="$W/repo"
+mkdir -p "$R/scripts" "$R/dist/release-notes" "$R/crates/verso-update/keys" "$R/crates/verso/src/update" "$W/cargo"
+cp "$ROOT/scripts/release.sh" "$R/scripts/"
+cp "$ROOT/crates/verso-update/keys/"*.pub "$R/crates/verso-update/keys/"
+cp "$ROOT/crates/verso/src/update/mod.rs" "$R/crates/verso/src/update/"
+echo notes >"$R/dist/release-notes/1.0.0.txt"
+printf '#!/bin/sh\necho "verso#1.0.0"\n' >"$W/cargo/cargo"
+chmod +x "$W/cargo/cargo"
+git init -q -b master "$R"
+git -C "$R" config user.name test
+git -C "$R" config user.email test@localhost
+# refuses NAME PATTERN: release.sh tag, with the copy as it is now, stops with PATTERN.
+refuses() {
+    local out
+    git -C "$R" add -A && git -C "$R" commit -q --no-gpg-sign --allow-empty -m "$1"
+    out="$(PATH="$W/cargo:$PATH" "$R/scripts/release.sh" tag 2>&1)"
+    check "$1" sh -c 'echo "$1" | grep -q -- "$2" && [ -z "$(git -C "$3" tag)" ]' - "$out" "$2" "$R"
+}
+git -C "$R" remote add origin https://github.com/ShaderCompilation/Verso.git
+refuses "tag refuses the original's repository" "origin is not yurasmetanka/Verso"
+git -C "$R" remote set-url origin https://github.com/yurasmetanka/Verso.git
+cp "$ROOT/crates/verso-update/testdata/test.pub" "$R/crates/verso-update/keys/main.pub"
+refuses "tag refuses a key a merge brought" "main.pub isn't this fork's key"
+rm "$R/crates/verso-update/keys/main.pub"
+sed 's#^pub const RELEASES_URL.*#pub const RELEASES_URL: \&str = "https://updates.verso-reader.app/";#' \
+    "$ROOT/crates/verso/src/update/mod.rs" >"$R/crates/verso/src/update/mod.rs"
+refuses "tag refuses the original's address" "RELEASES_URL in .* isn't this fork's"
+cp "$ROOT/crates/verso/src/update/mod.rs" "$R/crates/verso/src/update/mod.rs"
+rm "$R/crates/verso-update/keys/fork.pub"
+refuses "tag refuses to release without the key" "no crates/verso-update/keys/fork.pub"
+check "this checkout's keys and address are the fork's" "$ROOT/scripts/release.sh" check
 check "no other workflow uses the original's server or secrets" \
     sh -c '! grep -lE "secrets\.|verso-reader\.app" "$1"/*.yml | grep -vE "/(updates-mirror|site|dictionaries)\.yml$"' - "$ROOT/.github/workflows"
 check "release.yml packages only for the Kindle" \

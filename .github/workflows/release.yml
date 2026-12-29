@@ -66,11 +66,9 @@ jobs:
             echo "Missing or empty release notes: $NOTES" >&2
             exit 1
           fi
-          # Without it the installed Verso could never verify an update.
-          if [ ! -s crates/verso-update/keys/fork.pub ]; then
-            echo "Missing the release key: crates/verso-update/keys/fork.pub" >&2
-            exit 1
-          fi
+          # The release keys and the update address, which a merge of the
+          # original project could have changed.
+          scripts/release.sh check
 
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "released=$(date -u +%F)" >> "$GITHUB_OUTPUT"

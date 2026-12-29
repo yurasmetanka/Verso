@@ -6,6 +6,14 @@ is no other server. Verso reads
 its signature and the archives beside it. GitHub builds the draft; the
 signature is made on your Mac, and the secret key never leaves it.
 
+## Once: GitHub Actions
+
+GitHub doesn't run a fork's workflows until you allow it. Open the
+[Actions tab](https://github.com/yurasmetanka/Verso/actions) and press the
+button that enables them. A push to `master` should then start a CI run. If a
+tag was pushed before that, start the build by hand:
+`gh workflow run release.yml --repo yurasmetanka/Verso -f tag=v<version>`.
+
 ## Once: the signing key
 
 ```sh
@@ -31,8 +39,9 @@ safe. Commit only `fork.pub`. More in
    then on Verso offers it.
 
 To sign with a key in another place, set `VERSO_SIGNING_KEY`. To try the
-packaging without publishing, run `scripts/package.sh --allow-dirty` and
-`scripts/sign-release.sh`.
+packaging without publishing, run `scripts/package.sh --allow-dirty` on a
+computer that can build Verso for the Kindle ([CONTRIBUTING.md](../CONTRIBUTING.md)),
+then `scripts/sign-release.sh`.
 
 ## Merging the original project
 

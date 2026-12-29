@@ -146,8 +146,9 @@ impl Page for PackPanel {
         let mut rows = vec![self.about(&pack, &standing, l10n)];
         let gets = matches!(standing.state, RowState::Available | RowState::Update) && !standing.too_new;
         if standing.too_new {
-            let version = pack.min_app.to_string();
-            let text = l10n.fmt("pack-sheet-needs-newer-place", &[("version", version.into())]);
+            let (version, based) = (pack.min_app.to_string(), crate::update::upstream_version().to_string());
+            let text =
+                l10n.fmt("pack-sheet-needs-newer-original", &[("version", version.into()), ("based", based.into())]);
             rows.push(Row::text("needs_newer", text));
         }
         if gets && is_large(&pack) {
