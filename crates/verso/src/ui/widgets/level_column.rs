@@ -5,9 +5,12 @@
 //! (`lying`) `−` is at the left and `+` at the right, without the line.
 //!
 //! The light column can have the word Auto under its number, bold when on and
-//! gray when off. It has a place of its own, so nothing else moves with it.
-//! Tapping the icon, the number or the word switches it. Holding `+` or `−`
-//! repeats, as in every stepper.
+//! gray when off. The number is a little higher then, on or off, and so is the
+//! one in the column beside it (`raised`). Tapping the icon, the number or the
+//! word switches it. Holding `+` or `−` repeats, as in every stepper.
+//!
+//! A press is black behind what is pressed: the same size for all three, with
+//! equal space beside it, and what is on it in its middle (`press_fill`).
 
 use std::time::Instant;
 
@@ -16,7 +19,7 @@ use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle};
 use crate::platform::RefreshMode;
 use crate::ui::damage::TILE;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, TRACK, Theme};
+use crate::ui::theme::{INK, INK_OFF, INK_SOFT, LineStyle, PAPER, TRACK, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::stepper::{REPEAT, Step};
 use crate::ui::widgets::tile::{choice_lines, stacked_style};
@@ -51,6 +54,8 @@ pub struct LevelColumn {
     pub auto: Option<bool>,
     /// The word itself.
     pub auto_label: String,
+    /// The number is as high as the one with Auto in the column beside it.
+    pub raised: bool,
     rect: Rect,
     held: Option<LevelEvent>,
     repeat_at: Option<Instant>,
@@ -97,6 +102,7 @@ impl LevelColumn {
             ends: 0,
             auto: None,
             auto_label: String::new(),
+            raised: false,
             rect: Rect::default(),
             held: None,
             repeat_at: None,
@@ -161,6 +167,40 @@ impl LevelColumn {
         self.rect.rows(3, 0)[i]
     }
 
+    /// Where the line ends and the rest begins.
+    fn line_end(&self, t: &Theme) -> i32 {
+        self.rect.x + t.mm(LINE_X_MM) + t.sizes.bar_line
+    }
+
+    /// The part's cell without the line's room: what is in it is centred there.
+    fn face_cell(&self, part: LevelEvent, t: &Theme) -> Rect {
+        let cell = self.cell(part);
+        if self.lying { cell } else { cell.split_right(self.rect.right() - self.line_end(t)).0 }
+    }
+
+    /// The black of a press.
+    fn press_fill(&self, part: LevelEvent, t: &Theme) -> Rect {
+        let (cell, inset) = (self.face_cell(part, t), t.mm(PRESS_INSET_MM));
+        if self.lying {
+            // Not under the ends of a long name either.
+            return cell.inset(inset);
+        }
+        let down = if part == LevelEvent::Auto { t.mm(AUTO_UP_MM) } else { 0 };
+        cell.inset_xy(t.mm(PRESS_SIDE_MM), inset).moved(0, down)
+    }
+
+    /// What of that black refreshes fast. The line moves while `+` or `−` is
+    /// held: the fast part starts past its last refresh tile, or the line's
+    /// gray turns black or white with the button.
+    fn fast_part(&self, part: LevelEvent, t: &Theme) -> Rect {
+        let fill = self.press_fill(part, t);
+        if self.lying || part == LevelEvent::Auto {
+            return fill;
+        }
+        let clear = (self.line_end(t) + TILE - 1) / TILE * TILE;
+        fill.split_right(fill.right() - fill.x.max(clear)).0
+    }
+
     fn can(&self, part: LevelEvent) -> bool {
         let can = match part {
             LevelEvent::Step(Step::More) => self.value < self.max,
@@ -219,32 +259,17 @@ impl LevelColumn {
         let t = cx.theme;
         let s = &t.sizes;
         cx.canvas.fill_rounded_rect(self.rect, s.radius_tile as f32, PAPER);
-        let line_x = self.rect.x + t.mm(1.35);
         if !self.lying {
-            self.draw_line(cx, line_x);
+            self.draw_line(cx, self.rect.x + t.mm(LINE_X_MM));
         }
         for part in PARTS {
-            // Centred in the room beside the line; a press fills only that.
-            let cell = self.cell(part);
-            let cell = if self.lying { cell } else { cell.split_right(self.rect.w - s.gap).0 };
+            let cell = self.face_cell(part, t);
             let pressed = self.held == Some(part) && self.enabled;
-            if pressed && self.lying {
-                // Not under the end of a long name.
-                let w = cell.w - t.mm(OVER_MM);
-                let less = part == LevelEvent::Step(Step::Less);
-                let fill = if less { cell.split_left(w).0 } else { cell.split_right(w).0 };
-                cx.canvas.fill_rounded_rect(fill, s.radius_tile as f32, INK_FILL);
-                cx.hint(fill, RefreshMode::Fast);
-            } else if pressed {
-                let mut left = line_x + 2 * s.bar_line;
-                if part != LevelEvent::Auto {
-                    // The line moves meanwhile: start past its last refresh
-                    // tile, or its gray turns black or white with the button.
-                    left = left.max((line_x + s.bar_line + TILE - 1) / TILE * TILE);
-                }
-                let fill = cell.split_right(self.rect.right() - left).0;
-                cx.canvas.fill_rounded_rect(fill, s.radius_tile as f32, INK_FILL);
-                cx.hint(fill, RefreshMode::Fast);
+            if pressed {
+                // `Fast` makes it all black: so is the edge that isn't fast.
+                let fill = self.press_fill(part, t);
+                cx.canvas.fill_rounded_rect(fill, s.radius_tile as f32, INK);
+                cx.hint(self.fast_part(part, t), RefreshMode::Fast);
             }
             let ink = if pressed { PAPER } else { INK };
             match part {
@@ -277,7 +302,7 @@ impl LevelColumn {
     }
 
     fn name_room(&self, t: &Theme) -> i32 {
-        self.cell(LevelEvent::Auto).w + if self.lying { 2 * t.mm(OVER_MM) } else { -t.sizes.gap }
+        self.face_cell(LevelEvent::Auto, t).w + if self.lying { 2 * t.mm(PRESS_INSET_MM) } else { -t.sizes.gap / 2 }
     }
 
     /// The name, smaller where it has to be. In a row, which has less room
@@ -311,13 +336,24 @@ impl LevelColumn {
         }
     }
 
-    /// The icon and number, centred together, and Auto under them.
+    /// The word Auto's, bold when on: smaller where a translation is wider than
+    /// the black of a press.
+    fn auto_style(&self, text: &mut TextRenderer, on: bool, t: &Theme) -> LineStyle {
+        let look = if on { t.text.auto_on } else { t.text.auto_off };
+        let room = self.press_fill(LevelEvent::Auto, t).w;
+        LineStyle { style: stacked_style(text, &self.auto_label, look.style, room, 0), ..look }
+    }
+
+    /// The icon and number, centred together, and Auto under them. Together
+    /// with the word they are in the middle of `press_fill`.
     fn draw_value(&self, cx: &mut DrawCx, cell: Rect, ink: u8, pressed: bool) {
         let icon = match &self.face {
             Face::Icon(icon) => *icon,
             Face::Number { text, name } => return self.draw_number(cx, cell, text, name),
         };
         let t = cx.theme;
+        let up = if self.auto.is_some() || self.raised { t.mm(AUTO_UP_MM) } else { 0 };
+        let cell = Rect { y: cell.y - up, ..cell };
         let (size, gap, style) = (t.sizes.icon_small, t.mm(0.85), t.text.level);
         let number = self.value.to_string();
         let w = cx.text.width(&number, style.style).ceil() as i32;
@@ -325,18 +361,25 @@ impl LevelColumn {
         cx.icon(icon, Rect::new(x, cell.y, size, cell.h), size, ink);
         cx.label(&number, style, ink, Rect::new(x + size + gap, cell.y, w, cell.h), HAlign::Left);
         if let Some(on) = self.auto {
-            let (style, gray) = match on {
-                true => (t.text.auto_on, ink),
-                false => (t.text.auto_off, if pressed { ink } else { INK_OFF }),
-            };
+            let gray = if on || pressed { ink } else { INK_OFF };
+            let style = self.auto_style(cx.text, on, t);
             let word = Rect::new(cell.x, cell.y + t.mm(7.55), cell.w, style.line);
             cx.label(&self.auto_label, style, gray, word, HAlign::Center);
         }
     }
 }
 
-/// How far a long name in a row reaches over the ends of the buttons beside it.
-const OVER_MM: f32 = 0.85;
+/// From the tile's left edge to the line.
+const LINE_X_MM: f32 = 1.35;
+/// White around the black of a press: above and below it, and in a row on all
+/// sides. A long name in a row reaches as far over the ends of the cells
+/// beside it.
+const PRESS_INSET_MM: f32 = 0.85;
+/// The white beside it in a column, to the line and to the tile's edge.
+const PRESS_SIDE_MM: f32 = 0.75;
+/// How far the number moves up for the word under it, and the black behind
+/// the two down, so that they meet in the middle.
+const AUTO_UP_MM: f32 = 0.7;
 
 const PARTS: [LevelEvent; 3] = [LevelEvent::Step(Step::More), LevelEvent::Auto, LevelEvent::Step(Step::Less)];
 
@@ -369,6 +412,40 @@ mod tests {
         assert_eq!(tap(&mut c, MIDDLE), Some(LevelEvent::Auto));
         assert_eq!(tap(&mut column(24), MORE), None, "nowhere to go");
         assert_eq!(tap(&mut column(0), LESS), None);
+    }
+
+    /// The design's pixels: even space beside the black, one size for all three,
+    /// and room for the highest number. In every place across the refresh tiles
+    /// the fast part keeps off the line's.
+    #[test]
+    fn a_press_is_even_and_as_large_on_every_part() {
+        let (mut text, t) = (TextRenderer::new(), Theme::for_dpi(300));
+        let mut c = column(24).with_auto(true, "Auto");
+        c.place(Rect::new(886, 0, 156, 372));
+        let fills = PARTS.map(|part| c.press_fill(part, &t));
+        assert_eq!(fills, [10, 142, 258].map(|y| Rect::new(919, y, 114, 104)));
+        assert_eq!((fills[0].x - c.line_end(&t), c.rect.right() - fills[0].right()), (9, 9));
+        let face = t.sizes.icon_small + t.mm(0.85) + text.width("24", t.text.level.style).ceil() as i32;
+        assert!(face < 114, "{face}");
+        for &l10n in crate::i18n::locales() {
+            c.auto_label = l10n.t("drawer-auto-brightness").into_owned();
+            for on in [false, true] {
+                let style = c.auto_style(&mut text, on, &t).style;
+                assert!(text.width(&c.auto_label, style) <= 114.0, "[{}] {}", l10n.code(), c.auto_label);
+            }
+        }
+        for x in 0..TILE {
+            c.place(Rect::new(x, 0, 156, 372));
+            for part in [Step::More, Step::Less].map(LevelEvent::Step) {
+                let (fill, fast) = (c.press_fill(part, &t), c.fast_part(part, &t));
+                assert!(fill.contains_rect(&fast) && fast.right() == fill.right(), "at {x}: {fast:?}");
+                assert!(fast.x / TILE > (c.line_end(&t) - 1) / TILE, "at {x}: {fast:?}");
+            }
+        }
+        let row = LevelColumn::number("Contrast", 0, 9).lying();
+        let row = LevelColumn { rect: Rect::new(0, 0, 324, 106), ..row };
+        let fills = [Step::Less, Step::More].map(|step| row.press_fill(LevelEvent::Step(step), &t));
+        assert_eq!(fills, [0, 218].map(|x| Rect::new(x, 0, 106, 106).inset(10)));
     }
 
     #[test]

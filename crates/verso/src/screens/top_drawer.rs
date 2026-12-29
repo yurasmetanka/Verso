@@ -7,9 +7,8 @@
 //! (`Side::for_swipe`). It has the status bar, a grid of up to 12 tiles the
 //! reader chooses in Settings → General → Quick settings
 //! (`Settings::drawer_tiles`, read each time the drawer opens), and light and
-//! warmth under them (`LightColumns`, as in the Reader Menu; none without a
-//! light). Up to 8 tiles are in two columns and more in three; a wide screen
-//! always has three (`layout`).
+//! warmth under them (`LightColumns`; none without a light). Up to 8 tiles are
+//! in two columns and more in three; a wide screen always has three (`layout`).
 //!
 //! Some tiles show only where they do something (`TileSupport`): Bluetooth
 //! once a reading finds the device has it, Page turn animation and Swipe flash

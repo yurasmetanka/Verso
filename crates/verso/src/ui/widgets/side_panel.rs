@@ -105,7 +105,7 @@ pub struct SidePanel {
     content: Rect,
 }
 
-/// The least width of a panel with light and warmth on a wide screen.
+/// The least width of the book menu and quick settings on a wide screen.
 const WIDE_MM: f32 = 50.8;
 
 impl SidePanel {
@@ -116,9 +116,9 @@ impl SidePanel {
         2 * s.pad_panel + columns * s.tile_w + (columns - 1) * s.gap
     }
 
-    /// The width of a panel with light and warmth under its tiles. On a `wide`
-    /// screen three columns are a little wider than upright.
-    pub fn width_with_light(wide: bool, columns: i32, t: &Theme) -> i32 {
+    /// The width of the book menu and quick settings. On a `wide` screen three
+    /// columns are a little wider than upright.
+    pub fn width_of_tiles(wide: bool, columns: i32, t: &Theme) -> i32 {
         let w = Self::width(columns, t);
         if wide { w.max(t.mm(WIDE_MM)) } else { w }
     }

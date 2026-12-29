@@ -14,7 +14,7 @@ pub fn columns(wide: bool, tiles: usize) -> usize {
 
 /// The panel's width with those columns.
 pub fn width(wide: bool, columns: usize, t: &Theme) -> i32 {
-    SidePanel::width_with_light(wide, columns as i32, t)
+    SidePanel::width_of_tiles(wide, columns as i32, t)
 }
 
 impl TopDrawer {

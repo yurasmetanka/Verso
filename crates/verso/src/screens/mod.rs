@@ -100,22 +100,18 @@ pub enum Action {
     UiFont(Option<crate::store::UiFont>),
     /// The interface language changed: rebuild the screens in the new language.
     Language,
-    /// One step of the brightness or the warmth, from a screen that shows
-    /// them (`Screen::shows_light`). The app holds the levels and hands them
-    /// back in `DrawCx::light`.
-    StepLight(LightStep),
-    /// The brightness or the warmth moved `by` levels under a finger, from
-    /// such a screen. The light is saved once, when the finger is `lifted`.
+    /// The brightness or the warmth moved `by` levels under a finger, from a
+    /// screen that shows them (`Screen::shows_light`). The app holds the
+    /// levels and hands them back in `DrawCx::light`. The light is saved once,
+    /// when the finger is `lifted`.
     SlideLight {
         part: LightPart,
         by: i32,
         lifted: bool,
     },
-    /// Auto brightness switched on or off, from such a screen.
-    AutoBrightness(bool),
 }
 
-/// One step of the light (`Action::StepLight`).
+/// One step of the light (`+` or `−` in the Top Drawer).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LightStep {
     Brightness(Step),

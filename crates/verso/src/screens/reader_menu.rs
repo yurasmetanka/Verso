@@ -3,8 +3,8 @@
 //! hand; the page beside it stays as it is, and a tap there closes the menu.
 //!
 //! The panel is as wide as its columns and as high as its rows, in
-//! millimetres: two columns upright, and more where the screen is too low for
-//! that (`Grid::of`). `book_bars` has the bars above and below it, which stay
+//! millimetres: two columns upright, and three on a wide screen where there are
+//! tiles for them. `book_bars` has the bars above and below it, which stay
 //! around the Text and View panels that open in its place.
 use crate::geom::Rect;
 use crate::gfx::Icon;
@@ -12,13 +12,10 @@ use crate::gfx::Icon;
 use crate::gfx::TextRenderer;
 use crate::i18n::L10n;
 use crate::reader::bars::Lines;
-use crate::screens::LightStep;
-use crate::screens::light_columns::{LightColumns, LightEvent};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
-use crate::ui::widget::{DrawCx, LightState, PressEvent};
+use crate::ui::widget::{DrawCx, PressEvent};
 use crate::ui::widgets::Tile;
-use crate::ui::widgets::level_column::{LevelColumn, LevelEvent};
 use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
 pub use book_bars::{BarSetup, BookBars};
 use std::time::Instant;
@@ -45,9 +42,6 @@ pub enum MenuEvent {
     QuickSettings,
     Page(usize),
     Chapter(isize),
-    Light(LightStep),
-    /// The word Auto: switch auto brightness.
-    AutoBrightness(bool),
 }
 /// What the open book is, for the menu's controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,53 +86,10 @@ impl BookKind {
     }
 }
 
-/// How the panel's tiles share rows.
-struct Grid {
-    columns: usize,
-    /// How many tiles each row has.
-    rows: Vec<usize>,
-    /// The light goes under the first row.
-    light: bool,
-}
-
-impl Grid {
-    /// The fewest columns whose rows fit `height`: from two, or from three on
-    /// a wide screen where there are tiles for them. The most compact when
-    /// none do; `SidePanel::rows` then shrinks the rows.
-    fn of(tiles: usize, light: bool, wide: bool, height: i32, t: &Theme) -> Self {
-        let first = if wide && tiles > 5 { 3 } else { 2 };
-        let grids = (first..=4).map(|columns| {
-            let mut rows: Vec<usize> = (0..tiles - 1).step_by(columns).map(|i| columns.min(tiles - 1 - i)).collect();
-            match rows.last_mut() {
-                // Four columns are for the lowest screens: no row to spare.
-                Some(last) if columns == 4 && *last < columns => *last += 1,
-                _ => rows.push(1),
-            }
-            Self { columns, rows, light }
-        });
-        let grids: Vec<Self> = grids.collect();
-        let fits = grids.iter().position(|g| g.height(t) <= height);
-        let least = (0..grids.len()).min_by_key(|&i| grids[i].height(t));
-        let chosen = fits.or(least).unwrap_or(0);
-        grids.into_iter().nth(chosen).expect("at least one grid")
-    }
-
-    /// The rows' heights from the top, the light's among them.
-    fn heights(&self, t: &Theme) -> Vec<i32> {
-        let tiles = |&n: &usize| if n == 1 { t.sizes.nav_h } else { t.sizes.tile_h };
-        let mut heights: Vec<i32> = self.rows.iter().map(tiles).collect();
-        if self.light {
-            heights.insert(1, LevelColumn::height(t));
-        }
-        heights
-    }
-
-    /// The panel's height around them.
-    fn height(&self, t: &Theme) -> i32 {
-        let heights = self.heights(t);
-        let gaps = heights.len() as i32 - 1;
-        t.sizes.pad_panel + heights.iter().sum::<i32>() + gaps * t.mm(1.3) + t.mm(1.85)
-    }
+/// How many of `tiles` each row of `columns` has. The last tile has its own.
+fn rows_of(columns: usize, tiles: usize) -> Vec<usize> {
+    let shared = tiles - 1;
+    (0..shared).step_by(columns).map(|i| columns.min(shared - i)).chain([1]).collect()
 }
 
 pub struct ReaderMenu {
@@ -150,8 +101,6 @@ pub struct ReaderMenu {
     panel: SidePanel,
     tiles: Vec<(MenuEvent, Tile)>,
     bookmark: Bookmark,
-    /// None until the first draw says there's a light, and without one.
-    light: LightColumns,
     outside: bool,
     settle: Settle,
 }
@@ -175,7 +124,6 @@ impl ReaderMenu {
             panel: SidePanel::new(side, From::Bottom, 0, 0, screen, t),
             tiles: Vec::new(),
             bookmark: Bookmark { on: false, ready: true },
-            light: LightColumns::new(l10n),
             outside: false,
             settle: Settle::default(),
         };
@@ -183,22 +131,22 @@ impl ReaderMenu {
         menu
     }
 
-    /// Lays the panel out for the light it has.
     fn place(&mut self, t: &Theme) {
         let s = &t.sizes;
         let page = self.bars.page(t);
         let events = self.kind.tiles();
         let wide = self.screen.w > self.screen.h;
-        let grid = Grid::of(events.len(), self.light.is_shown(), wide, page.h, t);
-        let width = SidePanel::width_with_light(wide, grid.columns as i32, t);
-        self.panel = SidePanel::new(self.side, From::Bottom, width, grid.height(t), page, t);
-        let mut rows = self.panel.rows(&grid.heights(t), t);
-        if self.light.is_shown() {
-            self.light.place(rows.remove(1), t);
-        }
+        let columns = if wide && events.len() > 5 { 3 } else { 2 };
+        let counts = rows_of(columns, events.len());
+        let heights: Vec<i32> = counts.iter().map(|&n| if n == 1 { s.nav_h } else { s.tile_h }).collect();
+        let gaps = (heights.len() as i32 - 1) * t.mm(1.3);
+        let height = s.pad_panel + heights.iter().sum::<i32>() + gaps + t.mm(1.85);
+        let width = SidePanel::width_of_tiles(wide, columns as i32, t);
+        self.panel = SidePanel::new(self.side, From::Bottom, width, height, page, t);
+        let rows = self.panel.rows(&heights, t);
         let mut events = events.iter();
         self.tiles.clear();
-        for (row, &count) in rows.into_iter().zip(&grid.rows) {
+        for (row, count) in rows.into_iter().zip(counts) {
             for (cell, &event) in row.columns(count, s.gap).into_iter().zip(events.by_ref().take(count)) {
                 let (icon, label) = self.kind.tile(event);
                 let label = self.l10n.t(label);
@@ -236,38 +184,27 @@ impl ReaderMenu {
         }
     }
 
-    /// Takes in the light as the app has it now. The first reading, or one
-    /// that shows a device has no warmth, moves the tiles.
-    fn set_light(&mut self, state: Option<LightState>, t: &Theme) {
-        if self.light.set(state) {
-            self.place(t);
-        }
-    }
-
-    /// The next minute, or the next step of a held `+` or `−`.
+    /// The next minute, for the clock.
     pub fn deadline(&self) -> Instant {
-        self.light.deadline().into_iter().fold(self.bars.deadline(), Instant::min)
+        self.bars.deadline()
     }
-    /// True when the clock moved on; the event is a held button's.
-    pub fn on_tick(&mut self, now: Instant) -> (bool, Option<MenuEvent>) {
-        (self.bars.on_tick(now), self.light.on_tick(now).map(light_event))
+    /// True when the clock moved on.
+    pub fn on_tick(&mut self, now: Instant) -> bool {
+        self.bars.on_tick(now)
     }
 
     pub fn draw(&mut self, cx: &mut DrawCx, book: &MenuBook) {
-        let t = cx.theme;
-        self.set_light(cx.light, t);
         self.bars.draw(cx, book);
         self.panel.draw(cx);
         self.tiles.iter().for_each(|(_, tile)| tile.draw(cx));
-        self.light.draw(cx);
     }
 
     /// Snapshot of visible control state that `on_gesture` can change without
     /// returning an event: what is pressed, and where the knob is.
     #[allow(clippy::type_complexity)]
-    pub fn visual_state(&self) -> (Option<usize>, [Option<LevelEvent>; 2], ([bool; 2], (u32, bool))) {
+    pub fn visual_state(&self) -> (Option<usize>, ([bool; 2], (u32, bool))) {
         let tile = self.tiles.iter().position(|(_, tile)| tile.is_pressed());
-        (tile, self.light.pressed(), self.bars.bar.visual_state())
+        (tile, self.bars.bar.visual_state())
     }
 
     pub fn on_gesture(&mut self, g: &Gesture, pages_ready: bool) -> Option<MenuEvent> {
@@ -282,9 +219,6 @@ impl ReaderMenu {
                 return Some(*event);
             }
         }
-        if let Some(event) = self.light.on_gesture(g) {
-            return Some(light_event(event));
-        }
         self.bars.on_gesture(g, pages_ready)
     }
 
@@ -296,18 +230,6 @@ impl ReaderMenu {
     #[cfg(test)]
     pub fn tile(&self, event: MenuEvent) -> Option<&Tile> {
         self.tiles.iter().find(|(e, _)| *e == event).map(|(_, tile)| tile)
-    }
-    /// The light's and the warmth's column.
-    #[cfg(test)]
-    pub fn columns(&self) -> [Option<&LevelColumn>; 2] {
-        self.light.columns()
-    }
-}
-
-fn light_event(event: LightEvent) -> MenuEvent {
-    match event {
-        LightEvent::Step(step) => MenuEvent::Light(step),
-        LightEvent::Auto(on) => MenuEvent::AutoBrightness(on),
     }
 }
 
@@ -375,17 +297,11 @@ pub(super) fn fit_samples(
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::Parts;
-    use crate::ui::widgets::tile::stacked_style;
     let mut samples = Vec::new();
     for kind in [BookKind::Text, BookKind::Pdf] {
         let menu = ReaderMenu::new(t, screen, side, BarSetup::sample(), kind, l10n, Instant::now());
-        for (event, tile) in &menu.tiles {
-            let label = l10n.t(kind.tile(*event).1);
-            let style = match event {
-                MenuEvent::Library => t.text.tile_wide.style,
-                _ => stacked_style(text, &label, t.text.tile_label.style, tile.rect().w, t.sizes.gap),
-            };
-            let needed = text.width(&label, style).ceil() as i32;
+        for (_, tile) in &menu.tiles {
+            let (needed, _) = tile.label_fit(t, text);
             samples.push(Parts::new("ReaderMenu tile", menu.panel(), []).title(tile.rect(), needed));
         }
     }

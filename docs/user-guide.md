@@ -859,9 +859,6 @@ close it.
 - **Bookmark** adds a bookmark to the page or removes it. The button is black
   while the page has one.
 - **Library** closes the book and shows the Library.
-- **Light and warmth:** `+` and `−` change the light, and the warmth on
-  Kindles that have it. Hold one to keep going. The word **Auto** switches
-  automatic brightness, on Kindles with a light sensor.
 - **The bar at the bottom** shows the chapter, how much of the book you have
   read, and the pages and time left. `‹` and `›` go to the chapter before and
   after. Swiping sideways on the bar, above the line with the knob, does the
@@ -2156,14 +2153,14 @@ Things to know:
 
 ### Automatic brightness
 
-**Auto**, the word under the sun in [quick settings](#opening-quick-settings) and in
-the [book menu](#book-menu), sets the brightness from the light around you. It is
-experimental and off by default. Only Kindles with a light sensor have it, such as
-the Paperwhite Signature Edition, the Colorsoft, the Oasis, the Voyage and the
-Scribe. Auto uses the Kindle's own automatic brightness, so the light behaves as it
-does in Amazon's reader. The brightness changes when the light around you changes:
-the light goes down in the dark, and off in very bright light. The level under
-**Light** follows within a few seconds. Warmth stays where you set it.
+**Auto**, the word under the sun in [quick settings](#opening-quick-settings), sets
+the brightness from the light around you. It is experimental and off by default. Only
+Kindles with a light sensor have it, such as the Paperwhite Signature Edition, the
+Colorsoft, the Oasis, the Voyage and the Scribe. Auto uses the Kindle's own
+automatic brightness, so the light behaves as it does in Amazon's reader. The
+brightness changes when the light around you changes: the light goes down in the
+dark, and off in very bright light. The level under **Light** follows within a few
+seconds. Warmth stays where you set it.
 
 Auto starts from the Kindle's own level, so the brightness may change when you
 turn it on. If it's too bright or too dim, tap `+` or `−`. Auto stays on and
