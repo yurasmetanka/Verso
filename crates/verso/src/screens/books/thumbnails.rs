@@ -7,6 +7,7 @@ use crate::library::{
     Book, Cover,
     covers::{self, CoverImage},
 };
+use crate::platform::Waker;
 use crate::store::Store;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex};
@@ -152,11 +153,26 @@ struct PrefetchShared {
     queue: VecDeque<CoverSpec>,
     ready: Vec<(ThumbnailKey, CachedCover, bool)>,
     in_flight: Option<ThumbnailKey>,
+    /// Woken once, when nothing is left to decode.
+    waker: Option<Waker>,
+}
+
+impl PrefetchShared {
+    fn is_idle(&self) -> bool {
+        self.queue.is_empty() && self.in_flight.is_none()
+    }
+
+    /// `key` is waiting or being decoded.
+    fn holds(&self, key: &ThumbnailKey) -> bool {
+        let same = |spec: &CoverSpec| spec.key == key.0 && (spec.w, spec.h, spec.fit) == (key.1, key.2, key.3);
+        self.in_flight.as_ref() == Some(key) || self.queue.iter().any(same)
+    }
 }
 
 /// Low-overhead background decoder for neighbouring library pages.
-/// Never wakes the UI thread: decoded thumbnails sit in `ready` and are
-/// absorbed by `Thumbnails` on the next page turn or draw.
+/// Decoded thumbnails sit in `ready` and are absorbed by `Thumbnails` on the
+/// next page turn or draw. Only a page drawn without them has the UI thread
+/// woken (`Thumbnails::wake_when_idle`).
 struct Prefetcher {
     store: Store,
     shared: Arc<(Mutex<PrefetchShared>, Condvar)>,
@@ -201,7 +217,12 @@ impl Prefetcher {
                         {
                             s.ready.push((key, cover, exact));
                         }
+                        let waker = if s.queue.is_empty() { s.waker.take() } else { None };
                         shared.1.notify_all();
+                        drop(s);
+                        if let Some(waker) = waker {
+                            waker.wake();
+                        }
                     }
                 })
                 .expect("start thumbnail prefetcher"),
@@ -393,7 +414,15 @@ impl Thumbnails {
     }
 
     pub(super) fn repaired(&mut self, ids: &[String]) {
-        self.failed.retain(|(id, _)| !ids.contains(id));
+        let prefetching = &mut self.prefetching;
+        self.failed.retain(|(id, cover)| {
+            let repaired = ids.contains(id);
+            if repaired {
+                // The prefetcher is through with it, and has to try it again.
+                prefetching.retain(|key| key.0 != *cover);
+            }
+            !repaired
+        });
     }
 
     /// Evicts any upscaled fallback entries whose crisp hero PNG has finished
@@ -451,6 +480,28 @@ impl Thumbnails {
         if let Some(p) = &mut self.prefetcher {
             p.schedule(wanted);
         }
+    }
+
+    /// Wakes the UI thread when the prefetcher is through with its list; not
+    /// when it is already.
+    pub(super) fn wake_when_idle(&self, waker: Waker) {
+        if let Some(p) = &self.prefetcher {
+            let mut s = p.shared.0.lock().unwrap();
+            s.waker = (!s.is_idle()).then_some(waker);
+        }
+    }
+
+    /// The prefetcher has nothing to decode.
+    pub(super) fn is_idle(&self) -> bool {
+        self.prefetcher.as_ref().is_none_or(|p| p.shared.0.lock().unwrap().is_idle())
+    }
+
+    /// The cover of `book` for `rect` is still to come from the prefetcher:
+    /// `load` would wait for it, or decode it here.
+    pub(super) fn is_decoding(&self, book: &Book, rect: Rect) -> bool {
+        let (Cover::Ready(key), Some(p)) = (&book.cover, &self.prefetcher) else { return false };
+        let key = (key.clone(), rect.w, rect.h, Fit::Cover);
+        !self.images.contains_key(&key) && p.shared.0.lock().unwrap().holds(&key)
     }
 
     /// The decoded cover of `book` sized `w` × `h`, loaded on first use. None
@@ -836,6 +887,14 @@ mod tests {
         assert!(cache.failed.is_empty());
         assert!(cache.load(&store, &book("missing"), w, h, Fit::Cover).is_none());
         assert_eq!(cache.requests, ["missing"]);
+        // Once repaired, it is decoded in the background too.
+        image::GrayImage::from_pixel(covers::WIDTH, covers::HEIGHT, image::Luma([136]))
+            .save(crate::library::covers::in_shard(store.cover_path("missing")))
+            .unwrap();
+        cache.repaired(&["missing".into()]);
+        cache.prefetch(vec![spec("missing", Fit::Cover)]);
+        cache.wait_prefetch();
+        assert!(cache.images.contains_key(&("missing".to_owned(), w, h, Fit::Cover)));
         // Cleared covers aren't brought back by work already queued.
         cache.clear();
         cache.wait_prefetch();

@@ -262,6 +262,11 @@ impl Screen for Books {
         if !self.is_home() {
             self.draw_headings(cx);
         }
+        let later = self.asks_nothing();
+        self.covers_due = false;
+        if later {
+            self.decode_later(t);
+        }
         for (i, cell) in cells {
             if self.list() {
                 self.draw_row(cx, i, cell);
@@ -312,7 +317,12 @@ impl Screen for Books {
             let Some(book) = self.books.get(&self.index.books, i - self.lead()) else { continue };
             let cover = self.cover_rect(cell, t);
             let tag = format_tag(book).filter(|_| self.format_tags);
-            draw_cover(cx, book, cover, &self.store, &mut self.thumbnails, tag);
+            if later && self.thumbnails.is_decoding(book, cover) {
+                cx.canvas.stroke_rounded_rect(cover, 0.0, cover_outline(t) as f32, INK);
+                self.covers_due = true;
+            } else {
+                draw_cover(cx, book, cover, &self.store, &mut self.thumbnails, tag);
+            }
             if self.grid.pressed() == Some(i) {
                 cx.canvas.stroke_rounded_rect(cover, 0.0, (2 * t.border) as f32, INK);
                 cx.hint(cover, RefreshMode::Fast);
@@ -444,7 +454,8 @@ impl Screen for Books {
         self.apply_pending(cx);
         true
     }
-    /// Scripted screenshots also wait for a running update check or search debounce.
+    /// Scripted screenshots also wait for a running update check, search
+    /// debounce or covers being decoded.
     fn busy(&self) -> bool {
         self.reader.as_ref().map_or(
             self.working
@@ -452,6 +463,7 @@ impl Screen for Books {
                 || !self.pending_deletes.is_empty()
                 || self.stats_reset.borrow().running()
                 || self.updates.checking()
+                || self.covers_due
                 || self.search.as_ref().is_some_and(|s| s.debounce_at.is_some()),
             Screen::busy,
         )
@@ -663,6 +675,9 @@ impl Screen for Books {
             if self.reader.is_none() {
                 cx.redraw();
             }
+        }
+        if self.reader.is_none() {
+            self.show_decoded(cx);
         }
         let heroes = self.library.take_hero_ready();
         if !heroes.is_empty() {

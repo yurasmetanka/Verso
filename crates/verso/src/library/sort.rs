@@ -288,6 +288,22 @@ fn compare(books: &[Book]) -> impl Fn(&(Key, usize), &(Key, usize)) -> Ordering 
     |(a, i), (b, j)| a.cmp(b).then_with(|| books[*i].path.cmp(&books[*j].path))
 }
 
+/// The first `most` of `indices` (positions in `books`) in Recently added.
+/// Builds keys only for the newest ones, not for a whole library.
+pub fn newest(books: &[Book], mut indices: Vec<usize>, most: usize) -> Vec<usize> {
+    let added = |&i: &usize| Reverse((books[i].stamp.modified_secs, books[i].stamp.modified_nanos));
+    if let Some(last) = most.checked_sub(1).filter(|&last| last < indices.len()) {
+        // Books copied together can have one time: all with the last one's
+        // are in the running.
+        let (_, last, _) = indices.select_nth_unstable_by_key(last, added);
+        let last = added(last);
+        indices.retain(|i| added(i) <= last);
+    }
+    order(books, &mut indices, Sort::RecentlyAdded, &Ranks::default());
+    indices.truncate(most);
+    indices
+}
+
 /// Orders `indices` (positions in `books`) by `sort`, building keys for
 /// them alone.
 pub fn order(books: &[Book], indices: &mut [usize], sort: Sort, ranks: &Ranks) {
@@ -506,6 +522,13 @@ mod tests {
         let ranks = Ranks::from([("3".into(), 0)]);
         assert_eq!(ordered(&recent_books, Sort::RecentlyAdded, &ranks), ["2", "0", "1", "3"]);
         assert_eq!(ordered(&recent_books, Sort::RecentlyRead, &ranks), ["3", "2", "0", "1"]);
+        // The newest ones are the first of Recently added, also where the cut
+        // is between books of one time.
+        for most in 0..=5 {
+            let all = ordered(&recent_books, Sort::RecentlyAdded, &ranks);
+            let newest = newest(&recent_books, vec![3, 1, 0, 2], most);
+            assert_eq!(ids(&recent_books, &newest), all[..most.min(4)], "{most}");
+        }
     }
 
     #[test]

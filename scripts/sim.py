@@ -228,10 +228,10 @@ class Screen:
         x = self.w - self.mm(6.0) if end else self.w / 2
         return self.tap(x, self.h - self.mm(23.4) + self.mm(1.2) + self.mm(9.5) / 2)
 
-    def searched_before(self, row, hold=False):
-        """An earlier search, on Search's empty page: the library's or a
-        book's."""
-        y = self.mm(18.8) + (row + 0.5) * self.mm(9.5)
+    def searched_before(self, row, hold=False, covers=False):
+        """An earlier search, on Search's empty page: a book's, or the
+        library's, there with `covers` of the newest books over them."""
+        y = self.mm(55.4 if covers else 18.8) + (row + 0.5) * self.mm(9.5)
         return (self.long_press if hold else self.tap)(self.w / 4, y)
 
     def menu_battery(self):

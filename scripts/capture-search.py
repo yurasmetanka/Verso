@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The library's Search and the keyboard, on a Paperwhite 5: with and without
-earlier searches, as you type, the keyboard away, the panel, nothing found, a
-book's menu, Ukrainian keys and the globe's list. Then landscape and a 6" Basic,
-every language's keys, a search opened in a folder, and Search's keyboard on
-Settings' pages.
+"""The library's Search and the keyboard, on a Paperwhite 5: the newest books
+with and without earlier searches, as you type, the keyboard away, the panel,
+nothing found, a book's menu, Ukrainian keys and the globe's list. Then
+landscape and a 6" Basic, every language's keys, a search opened in a folder,
+and Search's keyboard on Settings' pages.
 
 Also writes a 10,000-entry cached index for timing on a Kindle (large-state).
 Run cargo build first. Outputs and isolated state remain in screenshots/search.
@@ -68,8 +68,11 @@ find = ["--text", "journey"]
 
 state = capture("searched-before")
 capture("none-before", typed=None)
-capture("searched-again", PW5.searched_before(1))
-capture("searched-before-held", PW5.searched_before(1, hold=True))
+capture("searched-again", PW5.searched_before(1, covers=True))
+capture("lately-in-folder", folder=root / "Fiction")
+capture("lately-book-menu", sim.hold((PW5.w / 2 + PW5.mm(5), PW5.mm(30))))
+capture("before-keyboard-away", hide)
+capture("searched-before-held", PW5.searched_before(1, hold=True, covers=True))
 capture("as-you-type", find)
 capture("keyboard-away", [*find, *hide])
 capture("page-2", [*find, *hide, *PW5.swipe(1100, 800, 200, 800)])
@@ -93,6 +96,8 @@ for code in LAYOUTS:
 for name, screen, device in [("landscape", LAND, "pw5"), ("small", SMALL, "basic-167"),
                              ("small-landscape", sim.Screen(SMALL.h, SMALL.w, SMALL.dpi), "basic-167")]:
     capture(f"{name}-before", screen=screen, device=device)
+    capture(f"{name}-none-before", typed=None, screen=screen, device=device)
+    capture(f"{name}-before-away", hide, screen=screen, device=device)
     capture(f"{name}-typing", find, screen=screen, device=device)
     capture(f"{name}-away", [*find, *hide], screen=screen, device=device)
     capture(f"{name}-globe-list", [*find, *screen.key("globe", hold=True)], screen=screen, device=device)

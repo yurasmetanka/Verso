@@ -1,6 +1,6 @@
 //! Search: its field above the keyboard, or in the bottom bar while that is
-//! away, the books found as Library's list rows, and what was searched before
-//! while the field is empty.
+//! away, and the books found as Library's list rows. While the field is empty,
+//! the newest books (`lately`) and what was searched before.
 //!
 //! It is a state on top of Library or Home (`Books::search`). The results are
 //! `Books::books` in `Books::grid`, as in Library, so opening a book and coming
@@ -9,7 +9,7 @@
 //! as usual, and a tap on nothing in it puts the keyboard away.
 use super::panels::{HeldText, Section};
 use super::*;
-use crate::screens::searched::{SearchedBefore, draw_nothing, draw_way_out, way_out};
+use crate::screens::searched::{self, SearchedBefore, draw_nothing, draw_way_out, way_out};
 use crate::store::SearchedIn;
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::Tile;
@@ -17,7 +17,8 @@ use crate::ui::widgets::{KeyboardState, SearchField, SearchFieldEvent};
 
 pub(super) struct SearchSession {
     pub field: SearchField,
-    /// What the books shown were matched with. Empty shows the earlier searches.
+    /// What the books shown were matched with. Empty shows the newest ones and
+    /// the earlier searches.
     pub folded: String,
     pub debounce_at: Option<std::time::Instant>,
     pub scope: Scope,
@@ -48,8 +49,9 @@ impl SearchSession {
     pub fn rows(&self) -> &Grid {
         self.before.rows()
     }
-    /// Nothing is asked for: the page is for the earlier searches.
-    fn asks_nothing(&self) -> bool {
+    /// Nothing is asked for: the page is for the newest books and the earlier
+    /// searches.
+    pub fn asks_nothing(&self) -> bool {
         self.folded.is_empty()
     }
 }
@@ -134,7 +136,9 @@ impl Books {
         self.save_navigation();
         self.prioritize();
     }
-    /// Lays out the page for the books found, `self.books`.
+    /// Lays out the page for the books found, or the newest ones, `self.books`.
+    /// Where those and an earlier search don't both fit, over the keyboard of a
+    /// low screen, the searches have the page.
     pub(super) fn place_search(&mut self, t: &Theme) {
         self.status.place(self.screen, t);
         self.frame.head.place(self.screen, t);
@@ -152,9 +156,20 @@ impl Books {
         } else {
             search.field.place(self.frame.strip);
         }
-        let before = if search.asks_nothing() { searches } else { Vec::new() };
-        search.before.place(before, self.screen, area, t);
-        self.grid = rows::list_grid(self.screen, area, self.books.len(), t.sizes.list_row_h, t);
+        if search.asks_nothing() {
+            let least = if searches.is_empty() { 0 } else { searched::least_h(t) };
+            let lately = lately::place(self.screen, area, self.books.len(), least, t);
+            let (grid, rest) = lately.unwrap_or_else(|| {
+                let mut none = Grid::new(0, 1, 1);
+                none.place(Rect { h: 0, ..area }, 0, 0);
+                (none, area)
+            });
+            self.grid = grid;
+            search.before.place(searches, self.screen, rest, t);
+        } else {
+            search.before.place(Vec::new(), self.screen, area, t);
+            self.grid = rows::list_grid(self.screen, area, self.books.len(), t.sizes.list_row_h, t);
+        }
         self.pager.set(self.pager.page, self.grid.paging().pages());
         self.grid.page = self.pager.page;
         self.home_view.ways.clear();
@@ -163,8 +178,9 @@ impl Books {
     /// What changes when a selection starts or ends.
     pub(super) fn place_search_controls(&mut self, t: &Theme) {
         let Some(search) = &self.search else { return };
-        // From a folder where nothing is found, All books is in the panel.
-        let offers = !self.books.is_empty() || search.here.is_some();
+        // The newest books have their own order. From a folder where nothing
+        // is found, All books is in the panel.
+        let offers = !(search.asks_nothing() || self.books.is_empty()) || search.here.is_some();
         self.frame.head.menu = offers && self.selection.is_none();
         self.sync_pages();
         self.place_selection(t);
@@ -350,6 +366,10 @@ impl Books {
         let place = self.nothing_in(cx.l10n);
         let Some(search) = &mut self.search else { return };
         if search.asks_nothing() {
+            if self.grid.count > 0 {
+                let heading = cx.l10n.t("library-search-lately");
+                searched::draw_heading(cx, library_area(self.screen, cx.theme), &heading);
+            }
             search.before.draw(cx);
         } else if self.books.is_empty() {
             let title = match &place {
