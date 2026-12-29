@@ -108,7 +108,7 @@ pub fn reading_status_name(status: ReadingStatus, l10n: L10n) -> Cow<'static, st
         ReadingStatus::Reading => "status-reading",
         ReadingStatus::Unread => "status-not-started",
         ReadingStatus::Finished => "status-finished",
-        ReadingStatus::DidNotFinish => "library-gave-up",
+        ReadingStatus::DidNotFinish => "status-gave-up",
     };
     l10n.t(key)
 }
@@ -270,7 +270,15 @@ pub fn date(dt: LocalDateTime, l10n: L10n) -> String {
     date_ymd(dt.year, dt.month, dt.day, l10n)
 }
 
-/// Relative timestamp (`today at 14:02`, `yesterday at 23:59`, `on 27 Feb`, `on 3 Nov 2025`).
+/// `parts` with commas between them: file names, or the values of a row
+/// ("time left, pages left").
+pub fn comma_list(parts: impl IntoIterator<Item = String>, l10n: L10n) -> String {
+    let joined =
+        |first: String, next: String| l10n.fmt("list-comma", &[("first", first.into()), ("next", next.into())]);
+    parts.into_iter().reduce(joined).unwrap_or_default()
+}
+
+/// Relative timestamp, to stand after a colon (`today at 14:02`, `yesterday at 23:59`, `27 Feb`, `3 Nov 2025`).
 pub fn since(dt: LocalDateTime, now: LocalDateTime, l10n: L10n) -> String {
     let time = dt.time.h24();
     match now.days() - dt.days() {
@@ -513,29 +521,16 @@ pub fn download_error_plain(error: &DownloadError, l10n: L10n) -> String {
         DownloadError::Damaged(_) => l10n.t("update-dl-err-damaged").into_owned(),
         DownloadError::PartDamaged(file) => l10n.fmt("update-dl-err-part-damaged", &[("file", file.as_str().into())]),
         DownloadError::FilesChanged => l10n.fmt("update-dl-err-files-changed", &[("device", device.into())]),
-        DownloadError::Blocked(files) => l10n.fmt("update-dl-err-blocked", &[("files", files.join(", ").into())]),
+        DownloadError::Blocked(files) => {
+            l10n.fmt("update-dl-err-blocked", &[("files", comma_list(files.iter().cloned(), l10n).into())])
+        }
         DownloadError::Storage(_) => l10n.fmt("update-dl-err-storage", &[("device", device.into())]),
         DownloadError::Cancelled => l10n.t("update-dl-err-cancelled").into_owned(),
     }
 }
 
-/// Why `version`, as it opens a sentence, was given up for an older one.
-pub fn rollback_why(reason: &Reason, version: &str, l10n: L10n) -> String {
-    let version = ("version", FluentValue::from(version));
-    match reason {
-        Reason::Exit(code) => l10n.fmt("rollback-why-exit", &[version, ("code", (*code).into())]),
-        // An abort: a Rust panic, or a failed check in a library.
-        Reason::Signal(6) => l10n.fmt("rollback-why-abort", &[version]),
-        Reason::Signal(signal) => l10n.fmt("rollback-why-signal", &[version, ("signal", (*signal).into())]),
-        Reason::Hang => l10n.fmt("rollback-why-hang", &[version]),
-        Reason::Interrupted => l10n.fmt("rollback-why-interrupted", &[version]),
-        Reason::Install => l10n.fmt("rollback-why-install", &[version]),
-        Reason::Other(other) => l10n.fmt("rollback-why-other", &[version, ("reason", other.as_str().into())]),
-        Reason::Requested => String::new(),
-    }
-}
-
-/// Why the launcher undid a download; None when the person asked.
+/// Why the launcher gave a version up or undid a download; None when the
+/// person asked.
 pub fn rollback_reason(reason: &Reason, l10n: L10n) -> Option<String> {
     Some(match reason {
         Reason::Requested => return None,

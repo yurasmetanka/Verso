@@ -529,15 +529,15 @@ fn hunspell_languages_have_rows_with_their_files_and_errors() {
     ];
     assert_eq!(rows, expected);
     for (language, name, words) in [
-        ("en", "Where they are from", "Built into Verso."),
-        ("en", "Not used", "en_US.aff. English has its own word forms."),
+        ("en", "Where they are from", "Built into the app."),
+        ("en", "Not used", "en_US.aff. This language has its own word forms."),
         ("fr", "The Hunspell dictionary fr_FR uses the KOI8-R encoding", ""),
         ("fr", "Files in the hunspell folder", "fr_FR.aff, fr_FR.dic"),
         ("de", "Where they are from", "The Hunspell dictionary de_DE (UTF-8)."),
         ("de", "Files in the hunspell folder", "de/de_DE.aff, de/de_DE.dic"),
         ("de", "Not used", "de_DE_frami.aff. Only the first one by name is used."),
         ("it", "Couldn’t be read", "doesn't start with a word count"),
-        ("it", "Italian words get no base forms until it can be read.", ""),
+        ("it", "Words in this language get no base forms until it can be read.", ""),
     ] {
         let rows = open(&store, SettingsScreen::DictionaryDetails(About::WordForms(language.into()))).rows();
         let has = rows.iter().any(|row| row.0.starts_with(name) && row.1.contains(words));

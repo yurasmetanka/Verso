@@ -88,12 +88,21 @@ impl Source {
             Source::Server(r, _) => r.percent,
         }
     }
-    /// The name the card shows.
-    pub fn device(&self, l10n: L10n) -> Cow<'_, str> {
+    /// What the card asks about: whose place is `ahead` of this one, or behind.
+    fn title(&self, ahead: bool, l10n: L10n) -> Title {
+        let pick = |[ahead_key, behind_key]: [&'static str; 2]| if ahead { ahead_key } else { behind_key };
+        let named = |name: &str| Title::Named {
+            key: pick(["offer-is-ahead", "offer-is-behind"]),
+            arg: "device",
+            name: name.to_owned(),
+        };
         match self {
-            Source::Koreader(_) => Cow::Borrowed("KOReader"),
-            Source::Amazon(_) => l10n.t("offer-amazon-reader"),
-            Source::Server(r, _) => device_name(r, l10n),
+            Source::Koreader(_) => named("KOReader"),
+            Source::Amazon(_) => Title::plain(l10n.t(pick(["offer-amazon-ahead", "offer-amazon-behind"]))),
+            Source::Server(r, _) if r.device.is_empty() => {
+                Title::plain(l10n.t(pick(["offer-other-ahead", "offer-other-behind"])))
+            }
+            Source::Server(r, _) => named(&r.device),
         }
     }
     /// For the log, which never names the user's devices.
@@ -115,7 +124,7 @@ pub(super) enum Lookup {
     Percent,
 }
 
-/// The name a server record's device goes by on the card and the pill.
+/// The name a server record's device goes by on the pill.
 pub(super) fn device_name(remote: &Remote, l10n: L10n) -> Cow<'_, str> {
     if remote.device.is_empty() { l10n.t("offer-another-device") } else { Cow::Borrowed(&remote.device) }
 }
@@ -376,8 +385,7 @@ impl Card {
         now: Option<LocalDateTime>,
         l10n: L10n,
     ) -> Self {
-        let key = if page > here.1 { "offer-is-ahead" } else { "offer-is-behind" };
-        let title = Title::Named { key, arg: "device", name: source.device(l10n).into_owned() };
+        let title = source.title(page > here.1, l10n);
         let place = l10n.fmt("offer-page", &[("page", label.into()), ("percent", percent.into())]);
         let when = now.zip(source.shown_at()).map(|(now, at)| since_line(at, now, l10n));
         let answers = [(Icon::ChevronRight, "offer-go-there"), (Icon::Close, "offer-stay-here")];

@@ -133,7 +133,7 @@ impl DrawerPage {
 
     fn save(&mut self, tiles: Option<Vec<Tile>>, cx: &mut EventCx) {
         if let Some(tiles) = tiles {
-            save(&self.store, cx, "settings-what-quick-settings", |s| s.drawer_tiles = fix_drawer_tiles(tiles));
+            save(&self.store, cx, |s| s.drawer_tiles = fix_drawer_tiles(tiles));
             self.reload(cx);
         }
     }

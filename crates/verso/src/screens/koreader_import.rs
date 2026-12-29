@@ -14,6 +14,7 @@ use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::koreader::bulk::{Event, ImportPhase, Imported, Job, Origin, Preview, Scan, UNREADABLE_SHOWN};
 use crate::platform::Waker;
+use crate::screens::format::comma_list;
 use crate::screens::progress::ProgressPanel;
 use crate::screens::question::{Question, Title, WIDTHS_MM};
 use crate::store::Store;
@@ -448,8 +449,8 @@ fn highlight_kinds(p: &Preview, l10n: L10n) -> Vec<String> {
     count_lines(kinds, l10n)
 }
 
-/// What a finished import says: "Brought over KOReader progress for 3 books
-/// and highlights for 2".
+/// What a finished import says: "Brought over from KOReader: progress for 3
+/// books, highlights for 2 books".
 fn imported_text(origin: Origin, i: &Imported, l10n: L10n) -> String {
     if origin == Origin::Amazon {
         return match i.written {
@@ -484,20 +485,13 @@ fn failed_text(origin: Origin, i: &Imported, l10n: L10n) -> String {
     )
 }
 
-/// "Couldn't read 5 books: a.epub, b.epub and 3 more".
+/// "Couldn't read 5 books. Among them: a.epub, b.epub".
 fn unreadable_line(p: &Preview, l10n: L10n) -> String {
-    let names: Vec<_> =
-        p.unreadable_books.iter().map(|b| b.file_name().unwrap_or_default().to_string_lossy()).collect();
-    let more = p.unreadable - names.len().min(UNREADABLE_SHOWN);
-    let names_joined = names.join(", ");
-    if more > 0 {
-        l10n.fmt(
-            "ko-import-unreadable-more",
-            &[("count", p.unreadable.into()), ("names", names_joined.into()), ("more", more.into())],
-        )
-    } else {
-        l10n.fmt("ko-import-unreadable", &[("count", p.unreadable.into()), ("names", names_joined.into())])
-    }
+    let shown = p.unreadable_books.len().min(UNREADABLE_SHOWN);
+    let names = p.unreadable_books.iter().map(|b| b.file_name().unwrap_or_default().to_string_lossy().into_owned());
+    let names = comma_list(names, l10n);
+    let key = if p.unreadable > shown { "ko-import-unreadable-some" } else { "ko-import-unreadable" };
+    l10n.fmt(key, &[("count", p.unreadable.into()), ("names", names.into())])
 }
 
 #[cfg(test)]
@@ -586,7 +580,10 @@ mod tests {
         let mut full = fullest_preview();
         let (text, note) = found_text(Origin::Koreader, &full, l10n);
         assert!(text.starts_with("133 books with a newer place\n23 finished books\n4 books given up\n"), "{text}");
-        assert!(text.contains("A long book title 2.epub and 2 more"), "{text}");
+        assert!(
+            text.contains("Couldn’t read 5 books. Among them: ") && text.ends_with("A long book title 2.epub"),
+            "{text}"
+        );
         assert!(text.contains("412 highlights, 58 notes and 20 bookmarks\n"), "{text}");
         assert_eq!(note, "KOReader’s own files don’t change.");
         full.changes = 0;
@@ -678,7 +675,7 @@ mod tests {
             l10n,
         );
         assert!(!flow.importing());
-        assert_eq!(done.as_deref(), Some("Brought over KOReader progress for 26 books and highlights for 22"));
+        assert_eq!(done.as_deref(), Some("Brought over from KOReader: progress for 26 books, highlights for 22 books"));
 
         // Highlights-only preview starts directly in the highlights phase.
         let mut hl_scan = Scan::default();
@@ -737,7 +734,7 @@ mod tests {
             ),
             (found(Preview::default()), "No KOReader progress or highlights found.", &["OK"]),
             (Stage::Importing(ImportPhase::Progress, 2, 5), "2 of 5 books", &[]),
-            (Stage::Importing(ImportPhase::Highlights, 0, 1), "Highlights: 0 of 1 books", &[]),
+            (Stage::Importing(ImportPhase::Highlights, 0, 1), "Highlights: 0 of 1 book", &[]),
             (Stage::Failed(FlowError::Read), "Couldn’t read KOReader data.", &["OK"]),
             (Stage::Failed(FlowError::Import), "Couldn’t bring anything over from KOReader.", &["OK"]),
             (Stage::Failed(save), "No space left", &["OK"]),

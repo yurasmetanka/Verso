@@ -197,7 +197,7 @@ fn a_failed_save_says_so() {
     let fewer = b.frame.panel().unwrap().tile("preset", 0).unwrap().rect();
     let (action, toast) = b.tap(fewer);
     assert!(matches!(action, Action::None));
-    assert_eq!(toast.as_deref(), Some("Couldn’t save dark mode"));
+    assert_eq!(toast.as_deref(), Some("Couldn’t save this setting"));
     assert_eq!(b.chosen("preset"), Some(1));
 }
 

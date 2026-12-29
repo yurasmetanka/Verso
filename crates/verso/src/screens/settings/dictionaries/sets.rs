@@ -30,7 +30,7 @@ pub(super) fn languages(set: &Set, l10n: L10n) -> String {
     let mut codes = set.languages.iter();
     let Some(first) = codes.next() else { return l10n.t("dicts-set-no-languages").into_owned() };
     let rest = codes.map(|code| language_name(code, l10n));
-    std::iter::once(language_label(first, l10n)).chain(rest).collect::<Vec<_>>().join(", ")
+    crate::screens::format::comma_list(std::iter::once(language_label(first, l10n)).chain(rest).map(Into::into), l10n)
 }
 
 pub(in crate::screens::settings) struct SetsPage {

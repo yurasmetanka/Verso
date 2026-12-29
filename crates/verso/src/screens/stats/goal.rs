@@ -162,7 +162,7 @@ fn max_goal(kind: GoalKind) -> u32 {
 /// `Off`, `45 min`, `1 h`, `1 h 15 min`, or `50 pages`, `1,000 pages`.
 pub(super) fn goal_label(kind: GoalKind, goal: u32, l10n: L10n) -> String {
     if goal == 0 {
-        return l10n.t("switch-off").into_owned();
+        return l10n.t("stats-goal-off").into_owned();
     }
     match kind {
         GoalKind::Time => duration(u64::from(goal) * 60, l10n),

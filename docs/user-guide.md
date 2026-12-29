@@ -203,13 +203,13 @@ Verso never opens a message over your book or over Home when it starts. If it
 starts in a book, you see the news the next time you're on Home. These are the
 things it tells you:
 
-- **Verso closed by itself:** Verso crashed and saved a report. The panel says
+- **The app closed by itself:** Verso crashed and saved a report. The panel says
   where the report is. **Wi-Fi transfer** opens the page to copy it to your
   computer.
 - **Back to an older version:** the new version didn't start, or you asked to go
   back. The panel says why. **Details** shows what the new version wrote before
   it stopped.
-- **Verso is now** a newer version: the row opens **What's new**.
+- **Updated to version** and its number: the row opens **What's new**.
 - **Not tested on this Kindle yet:** nobody has tried Verso on your Kindle model.
   The panel says what to do if something looks wrong.
 - **An update is ready:** the row opens the page **Updates**.
@@ -787,7 +787,7 @@ and Finnish), **Русский**, **Українська**, **العربية** (
     *6*, *12* or *Never* (default). Chapter starts always flash, and so do
     pictures unless the page turn animation is on. When you flip pages quickly,
     the regular flashes wait until you stop.
-  - **In lists and menus, after this many** counts each screen you open or
+  - **In lists and menus, after this many pages** counts each screen you open or
     close, such as a page of Settings, and each page of a list. The lists in a
     book, such as Contents, Notes and Search, count too. It has the same
     choices, and *Never* is the default. Library covers already flash when their
@@ -2213,7 +2213,7 @@ while dark mode is off.
   *Cleaner* gives cleaner page updates, with more flicker, on screens that
   support it. Each one sets the three choices below it. If you change one of
   those yourself, none of the three is black.
-- **Clear the page after:** *Same as light mode*, *6*,
+- **Clear the page after this many pages:** *Same as light mode*, *6*,
   *12*, *24* pages or *Never*.
 - **Pictures and covers:** *No flash*, *Only the picture* (default), which flashes
   only the part of the screen with the picture, or *Whole screen*.
@@ -2673,13 +2673,13 @@ until you delete them.
 Verso ignores a file it can't use. **Settings → General → Updates** names up to
 three of them, each with a reason:
 
-- *is for an older Verso*: the release is older than the one you have.
-- *isn’t a Verso release zip from 0.6.0 or later*: the zip is from an older release,
+- *is for an older version*: the release is older than the one you have.
+- *isn’t a release zip from 0.6.0 or later*: the zip is from an older release,
   or someone unpacked it and zipped it again. Copy the zip from the release page
   without changing it.
-- *needs a newer Verso*: the release uses a format your Verso can't read yet. Update
-  Verso online, or by hand, first.
-- *isn’t one of this Verso’s own releases, so it was ignored*: the file is a release
+- *needs a newer version first*: the release uses a format your Verso can't read
+  yet. Update Verso online, or by hand, first.
+- *isn’t one of this app’s own releases, so it was ignored*: the file is a release
   of the original project, or it was changed after it was signed. Copy the zip from
   [this fork's releases](https://github.com/yurasmetanka/Verso/releases).
 - *is damaged*: the copy is incomplete or broken. Copy it again.
@@ -2765,7 +2765,7 @@ It shows no firmware version there yet.<!-- end -->
   **IP address** is the Kindle's address on your Wi-Fi network, or
   **Not connected** when Wi-Fi is off or hasn't joined a network.
 - **Memory and storage:** **Free memory** is what is still available to apps, of
-  all the Kindle has. **Used by Verso** is how much of it Verso itself holds.
+  all the Kindle has. **Used by this app** is how much of it Verso itself holds.
   **Free storage** is the space left for your books and files. The processor
   lines show how busy it is and how much of it Verso is using. Where the kernel is too old to report available memory (the
   Paperwhite 2, Basic 1 and Voyage), Verso works out the free figure itself and

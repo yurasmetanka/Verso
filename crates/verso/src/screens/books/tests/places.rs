@@ -213,7 +213,7 @@ fn series_rows_fill_in_how_many_books_are_finished() -> anyhow::Result<()> {
         &mut books.states_loaded,
         ids.iter().map(String::as_str),
     );
-    assert_eq!(lines(&books), expected("1 of 4 finished"));
+    assert_eq!(lines(&books), expected("Finished: 1 of 4"));
     assert_eq!(books.tiles[2].name, "Not in a series");
     assert_eq!(books.library_subtitle(), "2 series", "the books in none aren't one");
     std::fs::remove_dir_all(root)?;

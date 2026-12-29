@@ -72,7 +72,7 @@ impl Selection {
         let action = |action, icon, key: &str| (action, icon, l10n.t(key).into_owned());
         let actions = vec![
             action(SelectAction::All, Icon::SquareCheck, "library-action-all"),
-            action(SelectAction::Finished, Icon::Check, "book-status-finished"),
+            action(SelectAction::Finished, Icon::Check, "library-action-finished"),
             action(SelectAction::Move, Icon::FolderInput, "library-action-move"),
             action(SelectAction::Delete, Icon::Trash, "library-action-delete"),
         ];

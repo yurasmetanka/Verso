@@ -36,7 +36,8 @@ pub fn markdown(export: &Export, exported: &str) -> String {
         counts.push(count(bookmarks, "bookmark", "bookmarks"));
     }
     counts.push(count(notes, "note", "notes"));
-    out.push_str(&format!("*{} · exported from Verso on {exported}*\n", counts.join(" · ")));
+    let app = crate::i18n::APP_NAME;
+    out.push_str(&format!("*{} · exported from {app} on {exported}*\n", counts.join(" · ")));
     let mut chapter: Option<String> = None;
     for (i, a) in export.records.iter().enumerate() {
         let c = one_line(&a.chapter);

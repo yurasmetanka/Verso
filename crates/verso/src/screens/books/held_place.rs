@@ -35,7 +35,7 @@ impl Books {
     /// whether as finished. Black when all are, once their states are known.
     fn mark_all_tile(&mut self, ids: &[String]) -> (bool, HeldTile) {
         let all = !ids.is_empty() && self.all_finished(ids);
-        (!all, HeldTile { on: all, off: ids.is_empty(), ..held(Icon::Check, &self.l10n.t("book-status-finished")) })
+        (!all, HeldTile { on: all, off: ids.is_empty(), ..held(Icon::Check, &self.l10n.t("library-action-finished")) })
     }
     /// Whether all of `ids` are finished, once their states are known.
     pub(super) fn all_finished(&mut self, ids: &[String]) -> bool {
@@ -233,9 +233,9 @@ impl Books {
             (false, None) => l10n.t("library-unfinish-body-uncounted").into_owned(),
         };
         let (key, answer) = if finished {
-            ("library-finish-title", (Icon::Check, l10n.t("book-status-finished").into_owned()))
+            ("library-finish-title", (Icon::Check, l10n.t("library-finish-answer").into_owned()))
         } else {
-            ("library-unfinish-title", (Icon::Close, l10n.t("library-not-finished").into_owned()))
+            ("library-unfinish-title", (Icon::Close, l10n.t("library-unfinish-answer").into_owned()))
         };
         let title = match &marked {
             &Marked::Several(count) if finished => Title::Plain(l10n.count("library-finish-several-title", count)),

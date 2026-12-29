@@ -337,7 +337,7 @@ impl Books {
         let state = state.as_deref();
         // How far it is read, or how it ended; nothing while unopened.
         let status = match state {
-            Some(s) if s.done() => Some(cx.l10n.t("status-finished").into_owned()),
+            Some(s) if s.done() => Some(cx.l10n.t("library-row-finished").into_owned()),
             Some(s) if s.did_not_finish => Some(cx.l10n.t("library-gave-up").into_owned()),
             Some(s) if !s.position.0.is_empty() => Some(format!("{}%", s.progress.min(10000) / 100)),
             _ => None,

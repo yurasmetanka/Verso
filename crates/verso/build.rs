@@ -119,6 +119,8 @@ fn check_locale(code: &str, path: &Path) -> String {
             Entry::Term(t) => format!("-{}", t.id.name),
             _ => continue,
         };
+        // `i18n::names` gives every language these.
+        assert!(!["-app-name", "-original-name"].contains(&id.as_str()), "{file}: {id} is set in src/i18n.rs");
         assert!(seen.insert(id.clone()), "{file}: {id} is defined twice");
     }
     name.unwrap_or_else(|| panic!("{file}: locale-name is missing"))

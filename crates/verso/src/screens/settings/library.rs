@@ -30,19 +30,25 @@ pub(super) fn covers_summary(s: &Settings, l10n: L10n) -> String {
         FolderPreview::Latest => "covers-value-latest",
         FolderPreview::Icon => "covers-value-icons",
     };
-    listed([
-        Some(l10n.t(previews).into_owned()),
-        s.series_badges.then(|| l10n.t("library-covers-series").into_owned()),
-        s.format_tags.then(|| l10n.t("library-covers-formats").into_owned()),
-    ])
+    listed(
+        [
+            Some(l10n.t(previews).into_owned()),
+            s.series_badges.then(|| l10n.t("library-covers-series").into_owned()),
+            s.format_tags.then(|| l10n.t("library-covers-formats").into_owned()),
+        ],
+        l10n,
+    )
 }
 
 /// "Recent books, stats", one of them, or "Current book only".
 pub(super) fn home_summary(s: &Settings, l10n: L10n) -> String {
-    let shown = listed([
-        s.home_recent_books.then(|| l10n.t("home-recent-books-summary").into_owned()),
-        s.home_reading_stats.then(|| l10n.t("home-value-stats").into_owned()),
-    ]);
+    let shown = listed(
+        [
+            s.home_recent_books.then(|| l10n.t("home-recent-books-summary").into_owned()),
+            s.home_reading_stats.then(|| l10n.t("home-value-stats").into_owned()),
+        ],
+        l10n,
+    );
     if shown.is_empty() { l10n.t("home-current-only").into_owned() } else { shown }
 }
 
@@ -115,13 +121,13 @@ impl Page for LibraryPage {
         let store = &self.env.store;
         match (id, event) {
             ("store_books", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-store-books", |s| s.show_store_books = on);
+                save(store, cx, |s| s.show_store_books = on);
             }
             ("amazon_books", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-amazon-books", |s| s.amazon_books = on);
+                save(store, cx, |s| s.amazon_books = on);
             }
             ("text_files", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-text-files", |s| s.text_files = on);
+                save(store, cx, |s| s.text_files = on);
             }
             _ => {}
         }
@@ -214,10 +220,10 @@ impl Page for HomePage {
         let store = &self.env.store;
         match (id, event) {
             ("home_recent_books", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-home", |s| s.home_recent_books = on);
+                save(store, cx, |s| s.home_recent_books = on);
             }
             ("home_reading_stats", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-home", |s| s.home_reading_stats = on);
+                save(store, cx, |s| s.home_reading_stats = on);
             }
             ("daily_goal", RowEvent::Tap) => self.goal_open = !self.goal_open,
             ("goal_kind", RowEvent::Choose(i)) => {
@@ -350,7 +356,7 @@ impl Page for CoversPage {
             Section::labelled(
                 l10n.t("covers-on"),
                 vec![
-                    Row::switch("series", l10n.t("browse-series"), s.series_badges)
+                    Row::switch("series", l10n.t("covers-series"), s.series_badges)
                         .half()
                         .search(l10n.t("covers-series-badges"))
                         .keywords(l10n.keywords("covers-kw-series")),
@@ -383,22 +389,22 @@ impl Page for CoversPage {
         let store = &self.store;
         match (id, event) {
             ("previews", RowEvent::Choose(i)) => {
-                save(store, cx, "settings-what-folder-previews", |s| s.folder_preview = PREVIEWS[i]);
+                save(store, cx, |s| s.folder_preview = PREVIEWS[i]);
             }
             ("stretch_covers", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-stretch-covers", |s| s.stretch_covers = on);
+                save(store, cx, |s| s.stretch_covers = on);
             }
             ("series", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-series-numbers", |s| s.series_badges = on);
+                save(store, cx, |s| s.series_badges = on);
             }
             ("formats", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-format-tags", |s| s.format_tags = on);
+                save(store, cx, |s| s.format_tags = on);
             }
             ("progress_style", RowEvent::Choose(i)) => {
-                save(store, cx, "settings-what-progress-bars", |s| s.library_progress_style = PROGRESS_STYLES[i]);
+                save(store, cx, |s| s.library_progress_style = PROGRESS_STYLES[i]);
             }
             ("progress_length", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-progress-bars", |s| s.library_progress_by_length = on);
+                save(store, cx, |s| s.library_progress_by_length = on);
             }
             _ => {}
         }

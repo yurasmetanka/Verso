@@ -40,7 +40,6 @@ use crate::{
         EventCx,
         book_page::{PanelTouch, Place, Setup, Shell, ShellEvent},
         dictionary::style_icon,
-        format::color_name,
         question::Question,
     },
     store::Store,

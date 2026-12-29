@@ -31,7 +31,7 @@ pub(super) fn smart_counts(folders: usize, books: usize, l10n: L10n) -> String {
         (0, 0) => String::new(),
         (f, 0) => counted(f, CountNoun::Folder, l10n),
         (0, b) => counted(b, CountNoun::Book, l10n),
-        (f, b) => format!("{}, {}", counted(f, CountNoun::Folder, l10n), counted(b, CountNoun::Book, l10n)),
+        (f, b) => format::comma_list([counted(f, CountNoun::Folder, l10n), counted(b, CountNoun::Book, l10n)], l10n),
     }
 }
 /// The status text for Details: `Not started`, `34%`, `Finished · 23 Nov 2026`,
@@ -145,7 +145,7 @@ pub(in crate::screens) fn listed(mut parts: Vec<String>, l10n: L10n) -> String {
     if parts.is_empty() {
         return last;
     }
-    l10n.fmt("library-list-and", &[("first", parts.join(", ").into()), ("last", last.into())])
+    l10n.fmt("library-list-and", &[("first", format::comma_list(parts, l10n).into()), ("last", last.into())])
 }
 /// What `said` makes of `name`, with as much of the name as fits `width`: the
 /// words around it stay whole.

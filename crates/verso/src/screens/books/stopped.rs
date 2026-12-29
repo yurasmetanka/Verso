@@ -166,19 +166,14 @@ mod tests {
                 Work::Move,
                 &["Moby Dick", "Treasure Island"][..],
                 "Moved 1 of 6",
-                "“Moby Dick” couldn’t be moved, so Verso stopped. It and “Treasure Island” are still where they were.",
+                "“Moby Dick” couldn’t be moved, so moving stopped. It and “Treasure Island” are still where they were.",
             ),
-            (
-                Work::Move,
-                &["Moby Dick"],
-                "Moved 1 of 6",
-                "“Moby Dick” couldn’t be moved, so Verso stopped. It is still where it was.",
-            ),
+            (Work::Move, &["Moby Dick"], "Moved 1 of 6", "“Moby Dick” couldn’t be moved. It is still where it was."),
             (
                 Work::Move,
                 &["Moby Dick", "a", "b", "c", "d"],
                 "Moved 1 of 6",
-                "“Moby Dick” couldn’t be moved, so Verso stopped. It and 4 more are still where they were.",
+                "“Moby Dick” couldn’t be moved, so moving stopped. It and 4 more are still where they were.",
             ),
             (
                 Work::Delete,
@@ -190,7 +185,7 @@ mod tests {
                 Work::Mark { finished: true },
                 &["Moby Dick"],
                 "Marked 1 of 6 as finished",
-                "“Moby Dick” couldn’t be marked, so Verso stopped. It stays as it was.",
+                "“Moby Dick” couldn’t be marked. It stays as it was.",
             ),
         ] {
             assert_eq!(said(work, left), (title.to_owned(), text.to_owned()));
@@ -207,7 +202,7 @@ mod tests {
         };
         assert_eq!(
             went.text(l10n),
-            "“Moby Dick” is in “Sea” now, but not all of its KOReader data could follow, so Verso stopped. \
+            "“Moby Dick” is in “Sea” now, but not all of its KOReader data could follow, so moving stopped. \
              1 more is still where it was."
         );
     }

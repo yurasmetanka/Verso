@@ -196,7 +196,7 @@ fn cover_page<R: Read + Seek>(zip: &mut ZipArchive<R>, path: &str) -> Option<Str
 /// reads; any other algorithm in `META-INF/encryption.xml` is DRM.
 const FONT_OBFUSCATION: [&str; 2] = ["http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"];
 
-pub const DRM_MESSAGE: &str = "This book is DRM-protected, so Verso can't open it. Verso opens DRM-free books only.";
+pub const DRM_MESSAGE: &str = "This book is DRM-protected, so it can't be opened. Only DRM-free books can.";
 
 /// The opening bytes of each spine item inspected for Kobo's DRM, which
 /// scrambles entries while leaving the OPF readable.

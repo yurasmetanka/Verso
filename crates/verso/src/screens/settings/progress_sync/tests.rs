@@ -238,7 +238,7 @@ fn a_test_and_sync_now_answer_on_the_page() {
     b.press("sync_now");
     b.settle();
     assert_eq!(sync.fake.requests(), ["check"]);
-    assert_eq!(said(&b).as_deref(), Some("Synced just now"));
+    assert_eq!(said(&b).as_deref(), Some("Synced: just now"));
 
     // The reader's open book is checked too.
     sync.service.set_open(sync.book.clone(), 3);
@@ -246,7 +246,7 @@ fn a_test_and_sync_now_answer_on_the_page() {
     b.settle();
     assert_eq!(sync.fake.requests(), ["check", "GET a.epub"]);
     assert!(matches!(&sync.service.take_pulls()[..], [Reply::Pulled { generation: 3, .. }]));
-    assert_eq!(said(&b).as_deref(), Some("Synced just now"));
+    assert_eq!(said(&b).as_deref(), Some("Synced: just now"));
     // "just now" moves on with the clock: the page ticks within a minute.
     let due = |b: &Bench| b.frame.top_page().unwrap().deadline();
     let first = due(&b).expect("the page ticks while it shows when it synced");
@@ -274,7 +274,7 @@ fn sync_now_without_wifi_says_so() {
     b.press("sync_now");
     b.settle();
     assert_eq!(sync.fake.requests(), Vec::<String>::new());
-    assert_eq!(top_row(&b, "sync_now").note.as_deref(), Some("Couldn’t reach the server. Tried just now."));
+    assert_eq!(top_row(&b, "sync_now").note.as_deref(), Some("Couldn’t reach the server. Last try: just now."));
 }
 
 /// A wrong login shows under Name and password, whether the test or a sync
@@ -368,7 +368,7 @@ fn the_stopped_note_shows_while_either_direction_is_automatic() {
     let sync = Config { on: true, ..login };
     assert_eq!(
         status_note(Some(&net_status), net_status.last_for(&sync), &sync, 110, L10n::default()),
-        "Couldn’t reach the server. Tried just now."
+        "Couldn’t reach the server. Last try: just now."
     );
 }
 

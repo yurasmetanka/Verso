@@ -81,10 +81,10 @@ impl Page for SyncPage {
         let store = &self.env.store;
         match (id, event) {
             ("amazon", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-amazon", |s| s.amazon_progress = on);
+                save(store, cx, |s| s.amazon_progress = on);
             }
             ("koreader", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-koreader", |s| s.koreader_progress = on);
+                save(store, cx, |s| s.koreader_progress = on);
             }
             ("import_koreader", RowEvent::Tap) => self.open_import(Origin::Koreader, cx),
             ("import_amazon", RowEvent::Tap) => self.open_import(Origin::Amazon, cx),

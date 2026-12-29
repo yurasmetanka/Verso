@@ -309,7 +309,7 @@ fn a_row_and_its_panel_say_where_a_pack_stands() {
         ("la-en", word("Installed"), &["dictionaries", "remove"]),
         ("de", word("Waiting"), &["stop"]),
         ("en-thesaurus", word("Failed"), &["error", "again"]),
-        ("it-en", word("Needs a newer Verso"), &["needs_newer"]),
+        ("it-en", word("Needs a newer version of the app"), &["needs_newer"]),
     ] {
         b.settle();
         assert_eq!(row_end(&b, id), end, "{id}");

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
-<title>Verso</title>
+<title>{{APP}}</title>
 <style>
 :root {
   --ink: #1d1d1b; --ink2: #6b6964; --line: #dcd9d2; --paper: #fbfaf7; --wash: #f1efe9; --accent: #1d1d1b;
@@ -405,7 +405,7 @@ footer a { color: inherit; }
 </head>
 <body>
 <section id="signin" class="card" hidden>
-  <h2>Verso</h2>
+  <h2>{{APP}}</h2>
   <p data-i18n="web-signin-prompt">Enter the code shown on your {{DEVICE}}.</p>
   <form id="form" class="signin-form">
     <input id="code" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code"
@@ -423,7 +423,7 @@ footer a { color: inherit; }
 
 <div id="app" hidden>
   <header>
-    <h1>Verso <span id="name"></span></h1>
+    <h1>{{APP}} <span id="name"></span></h1>
     <div id="facts"></div>
   </header>
   <nav role="tablist">
@@ -573,7 +573,7 @@ footer a { color: inherit; }
       <div id="files-shortcuts" class="shortcuts"></div>
       <div id="files-crumbs" class="crumbs"></div>
       <p id="files-readonly" class="readonly-note" hidden></p>
-      <p id="files-live" class="readonly-note" hidden data-i18n="web-files-live-note-back">Verso uses changes here after it restarts: tap Back on the {{DEVICE}}, then Restart. Until then the Books tab is read-only.</p>
+      <p id="files-live" class="readonly-note" hidden data-i18n="web-files-live-note-back"></p>
       <div id="files-drop" class="drop">
         <div class="drop-main">
           <span data-i18n="web-files-drop">Drop files here, or</span>
@@ -711,7 +711,7 @@ footer a { color: inherit; }
     </section>
   </main>
 </div>
-<footer><a href="{{ORIGINAL}}" target="_blank" rel="noopener noreferrer" data-i18n="web-footer-fork">A fork of Verso</a> ·
+<footer><a href="{{ORIGINAL}}" target="_blank" rel="noopener noreferrer" data-i18n="web-footer-fork"></a> ·
   <a href="{{SOURCE}}" target="_blank" rel="noopener noreferrer" data-i18n="web-footer-source">Source code (AGPLv3)</a></footer>
 
 <div id="confirm-backdrop" class="modal-backdrop" hidden>
@@ -1676,7 +1676,7 @@ function renderAllHighlights() {
     wrap.className = "hl-more-wrap";
     const more = document.createElement("button");
     more.type = "button";
-    more.textContent = tr("web-hl-show-more", { count: shown.length - hlAllLimit });
+    more.textContent = trCount("web-hl-show-more", shown.length - hlAllLimit);
     more.addEventListener("click", () => {
       hlAllLimit += HL_ALL_PAGE;
       renderAllHighlights();

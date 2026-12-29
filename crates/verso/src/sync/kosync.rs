@@ -28,7 +28,7 @@ pub const CROSSPOINT_SERVER: &str = "https://sync.crosspointreader.com";
 /// Readest's CrossPoint Server, kosync under this root.
 pub const READEST_SERVER: &str = "https://web.readest.com/api/crosspoint";
 /// The `device` our records carry.
-const DEVICE: &str = "Verso";
+const DEVICE: &str = crate::i18n::APP_NAME;
 /// What KOReader's client asks for.
 const ACCEPT: &str = "application/vnd.koreader.v1+json";
 const CONNECT: Duration = Duration::from_secs(10);

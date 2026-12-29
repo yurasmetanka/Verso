@@ -45,7 +45,7 @@ impl Page for ScreenPage {
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         if let ("deep_blacks", RowEvent::Switch(on)) = (id, event) {
-            save(&self.store, cx, "settings-what-deep-blacks", |s| s.deep_blacks = on);
+            save(&self.store, cx, |s| s.deep_blacks = on);
         }
         Action::None
     }
@@ -136,7 +136,7 @@ impl Page for RotationPage {
                 if orientation == store.orientation() && !self.turns_itself() {
                     return Action::None;
                 }
-                let saved = save(store, cx, "settings-what-orientation", |s| {
+                let saved = save(store, cx, |s| {
                     s.orientation = orientation;
                     s.auto_rotate = AutoRotate::Off;
                 });
@@ -145,7 +145,7 @@ impl Page for RotationPage {
             ("auto_rotate", RowEvent::Choose(i)) => {
                 // Off locks the screen where it is now.
                 let (mode, shown) = (AutoRotate::ALL[i], store.orientation());
-                let saved = save(store, cx, "settings-what-auto-rotate", |s| {
+                let saved = save(store, cx, |s| {
                     s.auto_rotate = mode;
                     if !mode.is_on() {
                         s.orientation = shown;

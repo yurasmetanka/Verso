@@ -39,28 +39,58 @@ type.
    fractional part of a number. It is `,` in German, so 6.1 MB shows as
    6,1 MB.
 4. Translate the text after each `=`. Keep the message IDs exactly as they
-   are. Keep every variable, such as `{ $title }`, exactly as it is too. You
-   can move a variable to wherever it fits in your sentence.
-5. Keep each translation about as long as the English text. Kindle screens are
-   small, and buttons, menu rows and titles have no room to spare. A slightly
-   longer text is usually fine; a much longer one may not fit.
-6. For text that depends on a number, use Fluent's plural selectors with the
-   categories your language needs (`one`, `few`, `many`, `other`, …). Keep
-   the `*` in front of the default category:
-
-   ```
-   browse-count-books =
-       { $count ->
-           [one] { $count } Buch
-          *[other] { $count } Bücher
-       }
-   ```
-
-   The [Fluent syntax guide](https://projectfluent.org/fluent/guide/) explains
-   selectors and the rest of the format.
+   are. The rules below say what to do with everything between `{` and `}`.
 
 You don't have to translate everything at once. Any message missing from your
 file shows in English, so a partial translation is fine to send.
+
+## Rules for a good translation
+
+- **Read the comment above a message.** It says where the text stands, whether
+  it is a command or a name, and how much room there is. A comment with "here
+  and below" or "here and to `some-id`" is about the messages after it too. A
+  comment in quotes shows what a finished text looks like.
+- **Write a sentence of your own.** Say it the way your language says it, in the
+  order it needs. You can move `{ $title }` and other variables anywhere in the
+  sentence, but keep each one exactly as it is.
+- **The app's name is never typed.** Where a text needs it, write
+  `{ -app-name }`. The name is set in one place for every language, and it will
+  change. Leave it out wherever the sentence works without it, as the English
+  text does. A check fails if the name is written in a text. Names of files and
+  folders, such as `verso/sleep`, stay as they are.
+- **What a variable holds is never bent to fit.** A language's name, a time or
+  "3 books" arrives in its plain form. That is why many texts have it after a
+  colon: `Last checked: { $checked }.` Keep the colon, unless your sentence is
+  right with every value in its plain form.
+- **`{ $device }` is "Kindle" or "Kobo".** Don't add an ending to it. If your
+  language needs one, put a word such as "device" in front of it.
+- **Use the plural forms of your language** for text that depends on a number.
+  Write the whole text once for each category your language has (`one`, `few`,
+  `many`, `other`, …), even where English has the same text twice. Keep the `*`
+  in front of the default category:
+
+  ```
+  browse-count-books =
+      { $count ->
+          [one] { $count } Buch
+         *[other] { $count } Bücher
+      }
+  ```
+
+  The [Fluent syntax guide](https://projectfluent.org/fluent/guide/) explains
+  selectors and the rest of the format.
+- **One English word can be several messages.** "Off", "Finished" and "Never"
+  each have a message for every place they stand in, because your language may
+  need another word or ending there. The comment says what the word describes.
+- **Lists are joined for you.** Their parts are messages of their own, joined by
+  `list-comma` and `library-list-and`. Start the parts with a small letter if
+  English does: the first letter of the whole list is made large.
+- **Messages with `-kw-` in their ID** are words that Settings can be searched
+  with, separated by commas. Write the words people in your language would type.
+  They don't have to match the English ones, and there can be more or fewer.
+- **Mind the room.** Kindle screens are small, and buttons, tiles, menu rows and
+  titles have little to spare. Up to a third longer than English usually fits.
+  If a text doesn't, find a shorter way to say it instead of an abbreviation.
 
 ## Updating a translation
 
@@ -96,3 +126,24 @@ Before merging, a maintainer reviews the file. The review adds the messages
 that English gained since your copy, fixes plural forms and terms, and
 shortens text that doesn't fit. Corrections after that are welcome as an
 issue or a pull request.
+
+## Writing the English text
+
+These rules are for changes to `en.ftl`. They keep the text easy to translate.
+
+- Every sentence is one whole message. Never put one together from pieces in the
+  code, and never insert a word that would need another ending. If a text says
+  "this" or "that" depending on something, it is two messages.
+- A time, a counted thing, a list or a language's name goes after a colon.
+- A text with a number has plural forms, also where English doesn't need them.
+  Pass the number to the message as a number, not as text.
+- One message for each place. Don't reuse a short word somewhere else because
+  the English is the same.
+- A label is complete by itself. It doesn't go on in the control beside it, and
+  a number stands with its unit.
+- Leave the app's name out if the sentence works without it. Otherwise it is
+  `{ -app-name }`; code uses `i18n::APP_NAME`.
+- A comment says where a short or unclear text stands, whether it is a command
+  or a name, and how much room it has.
+- A message that means something else, or takes other variables, gets a new ID.
+  Delete the old one from every language's file.

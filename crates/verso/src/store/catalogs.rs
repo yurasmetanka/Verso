@@ -263,7 +263,7 @@ fn load(path: &Path) -> Result<Recorded> {
         Ok(version) => version.version,
         Err(_) => return Ok(Recorded::Damaged),
     };
-    ensure!(version == VERSION, "{} is from a newer Verso (format {version})", path.display());
+    ensure!(version == VERSION, "{} is from a newer version (format {version})", path.display());
     Ok(match serde_json::from_slice::<Record>(&bytes) {
         Ok(record) if validate(&record.catalogs).is_ok() => Recorded::Found(record.catalogs),
         _ => Recorded::Damaged,

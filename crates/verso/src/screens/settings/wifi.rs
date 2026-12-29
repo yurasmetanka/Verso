@@ -40,8 +40,8 @@ impl Mode {
 
     fn name(self) -> &'static str {
         match self {
-            Self::Off => "switch-off",
-            Self::On => "switch-on",
+            Self::Off => "wifi-off",
+            Self::On => "wifi-on",
             Self::Automatic => "wifi-automatic",
         }
     }
@@ -189,7 +189,7 @@ impl WifiPage {
         let store = &self.net.env.store;
         // The setting, not the keeper: a launcher too old for Automatic mode
         // leaves it saved, and it would come back with the next one.
-        if store.settings().wifi_auto != auto && !save(store, cx, "settings-what-auto-wifi", |s| s.wifi_auto = auto) {
+        if store.settings().wifi_auto != auto && !save(store, cx, |s| s.wifi_auto = auto) {
             return;
         }
         let keeper = store.wifi();

@@ -138,7 +138,7 @@ pub fn is_large(pack: &Pack) -> bool {
 }
 
 /// `German → English`, `German` for a monolingual dictionary,
-/// `English thesaurus`.
+/// `Thesaurus: English`.
 pub fn languages(pack: &Pack, l10n: L10n) -> String {
     let (from, to) = (&pack.languages.from, &pack.languages.to);
     match (from == to, pack.kind == "thesaurus") {

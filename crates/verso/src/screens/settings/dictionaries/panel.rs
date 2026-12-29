@@ -108,7 +108,8 @@ impl Page for DictionaryPanel {
         let still = shelf.can_change(item);
         let on = item.is_on();
         let mut rows = Vec::new();
-        let switch = Row::switch("on", l10n.t(if on { "switch-on" } else { "switch-off" }), on).enabled(still);
+        let switch = Row::switch("on", l10n.t(if on { "dicts-dictionary-on" } else { "dicts-dictionary-off" }), on)
+            .enabled(still);
         match item {
             Item::Found(d) => {
                 rows.push(switch.note(self.about(&shelf, d, l10n)));

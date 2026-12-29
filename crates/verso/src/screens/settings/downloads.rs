@@ -242,8 +242,8 @@ mod tests {
         let mut behind = status;
         behind.state.available = Some(offer());
         let sections = sections(behind, ModuleState::UpdateFirst);
-        assert_eq!(sections[0].label.as_deref(), Some("Update Verso first"));
-        assert_eq!(button(&sections[1..]), (None, "4.2 MB, update Verso first".into()));
+        assert_eq!(sections[0].label.as_deref(), Some("Update the app first"));
+        assert_eq!(button(&sections[1..]), (None, "4.2 MB, update the app first".into()));
     }
 
     #[test]

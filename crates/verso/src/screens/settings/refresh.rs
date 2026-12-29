@@ -17,7 +17,7 @@ const FLASH_CHOICES: [u32; 5] = [1, 3, 6, 12, 0];
 /// `choices` as their tiles say them.
 pub(super) fn flash_names(choices: &[u32], l10n: L10n) -> Vec<Cow<'static, str>> {
     let name = |&every: &u32| match every {
-        0 => l10n.t("dark-refresh-never"),
+        0 => l10n.t("refresh-never"),
         n => n.to_string().into(),
     };
     choices.iter().map(name).collect()
@@ -26,7 +26,7 @@ pub(super) fn flash_names(choices: &[u32], l10n: L10n) -> Vec<Cow<'static, str>>
 /// The row's value: "Every 6 pages", whatever number is saved.
 pub(super) fn summary(s: &Settings, l10n: L10n) -> String {
     match s.page_flash {
-        0 => l10n.t("dark-refresh-never").into_owned(),
+        0 => l10n.t("refresh-never").into_owned(),
         1 => l10n.t("display-refresh-every-page").into_owned(),
         n => l10n.count("refresh-every-pages", n as usize),
     }
@@ -83,13 +83,13 @@ impl Page for RefreshPage {
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         match (id, event) {
             ("pages", RowEvent::Choose(i)) => {
-                save(&self.store, cx, "settings-what-page-refresh", |s| s.page_flash = FLASH_CHOICES[i]);
+                save(&self.store, cx, |s| s.page_flash = FLASH_CHOICES[i]);
             }
             ("swipe_flashes", RowEvent::Switch(on)) => {
-                save(&self.store, cx, "settings-what-swipe-flashes", |s| s.swipe_flashes = on);
+                save(&self.store, cx, |s| s.swipe_flashes = on);
             }
             ("screens", RowEvent::Choose(i)) => {
-                save(&self.store, cx, "settings-what-screen-refresh", |s| s.screen_flash = FLASH_CHOICES[i]);
+                save(&self.store, cx, |s| s.screen_flash = FLASH_CHOICES[i]);
             }
             _ => {}
         }

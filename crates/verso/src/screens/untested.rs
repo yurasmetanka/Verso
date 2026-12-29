@@ -66,7 +66,7 @@ mod tests {
     fn message_names_the_model_and_the_report() {
         assert_eq!(
             message(&model(true), L10n::default()),
-            "Verso hasn’t been tested on Kindle Basic 4 (2022) yet. If something looks wrong, Settings → General → Help → Report a problem."
+            "Kindle Basic 4 (2022) hasn’t been tested yet. If something looks wrong, Settings → General → Help → Report a problem."
         );
     }
 }

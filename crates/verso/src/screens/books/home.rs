@@ -488,7 +488,7 @@ impl Reading {
     /// None for a book that isn't started.
     pub(super) fn of(book: &Book, status: &Status, l10n: L10n) -> Option<Self> {
         if status.finished && !status.rereading {
-            let place = (l10n.t("status-finished").into_owned(), String::new());
+            let place = (l10n.t("home-book-finished").into_owned(), String::new());
             return Some(Self { place, left: String::new(), progress: 10_000, marks: Vec::new() });
         }
         if !status.has_position {
@@ -545,7 +545,7 @@ fn author_line(book: &Book, l10n: L10n) -> Option<String> {
     (!number.is_empty()).then(|| l10n.fmt("home-volume", &[("number", number.into())]))
 }
 
-/// "Added today", by the file's date as Recently added sorts. None without one.
+/// "Added: today", by the file's date as Recently added sorts. None without one.
 fn added_text(book: &Book, l10n: L10n) -> Option<String> {
     let added = Some(book.stamp.modified_secs).filter(|&s| s > 0).and_then(LocalDateTime::at)?;
     let when = format::ago(added, LocalDateTime::now()?, l10n);

@@ -183,7 +183,7 @@ impl UpdatesPage {
             Some(offer) => l10n.fmt("updates-ready", &[("version", offer.version.to_string().into())]),
             // The installed release, which a data-only release moves past the
             // app's own version.
-            None => format!("Verso {}", self.status.current),
+            None => format!("{} {}", crate::i18n::APP_NAME, self.status.current),
         };
         let mut lines = Vec::new();
         let mut y = t.mm(HEAD_TOP_MM);
@@ -267,7 +267,7 @@ impl UpdatesPage {
         self.version_taps.0 = 0;
         let store = &self.env.store;
         let developer = !store.settings().developer;
-        if !save(store, cx, "settings-what-settings", |s| s.developer = developer) {
+        if !save(store, cx, |s| s.developer = developer) {
             return;
         }
         let text = cx.l10n.t(if developer { "updates-dev-on" } else { "updates-dev-off" });
@@ -446,7 +446,7 @@ impl Page for UpdatesPage {
                 self.next = Some(NotesPage::new(this, &self.env, cx.theme));
             }
             ("auto_check", RowEvent::Switch(on)) => {
-                save(&self.env.store, cx, "settings-what-update-checks", |s| s.check_updates = on);
+                save(&self.env.store, cx, |s| s.check_updates = on);
             }
             ("go_back", RowEvent::Tap) => {
                 if let Some((current, previous)) = &self.go_back {
@@ -778,11 +778,11 @@ mod tests {
         };
         assert_eq!(
             notes(&page),
-            "a.zip is for an older Verso.\nb.zip isn’t a Verso release zip from 0.6.0 or later.\nc.zip needs a newer Verso."
+            "a.zip is for an older version.\nb.zip isn’t a release zip from 0.6.0 or later.\nc.zip needs a newer version first."
         );
         let more = [("d.zip", NotSigned), ("e.zip", Damaged)];
         page.status.file = Some(sample_file(&[], &[], &more));
-        assert_eq!(notes(&page), "d.zip isn’t one of this Verso’s own releases, so it was ignored.\ne.zip is damaged.");
+        assert_eq!(notes(&page), "d.zip isn’t one of this app’s own releases, so it was ignored.\ne.zip is damaged.");
         // A part file still to copy: the update isn't ready.
         status.file = Some(sample_file(&[], &[("fonts", "fonts.tar.gz")], &[]));
         page.set_status(status.clone(), None);

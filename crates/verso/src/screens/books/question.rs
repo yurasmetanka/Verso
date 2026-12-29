@@ -49,9 +49,9 @@ pub(super) fn fit_samples(
     let delete = "library-action-delete";
     let leave = "library-leave-as-is";
     for (title, body, answer, leave) in [
-        (named("library-finish-title"), l10n.count("library-finish-body", 1234), "book-status-finished", leave),
-        (named("library-unfinish-title"), l10n.count("library-unfinish-body", 1234), "library-not-finished", leave),
-        (several("library-finish-several-title"), String::new(), "book-status-finished", leave),
+        (named("library-finish-title"), l10n.count("library-finish-body", 1234), "library-finish-answer", leave),
+        (named("library-unfinish-title"), l10n.count("library-unfinish-body", 1234), "library-unfinish-answer", leave),
+        (several("library-finish-several-title"), String::new(), "library-finish-answer", leave),
         (named("library-delete-title"), folder_delete_message(&everything, l10n), delete, "library-keep"),
         (
             several("library-delete-several-title"),

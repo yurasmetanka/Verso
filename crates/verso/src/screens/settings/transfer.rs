@@ -274,7 +274,7 @@ fn received(activity: &Activity, i: usize, l10n: L10n) -> Row {
         Activity::Received { name, folder, format, size } => {
             let size = file_size(*size, l10n);
             let value = match format {
-                Some(format) => format!("{format}, {size}"),
+                Some(format) => crate::screens::format::comma_list([format.to_string(), size], l10n),
                 None => size,
             };
             let row = row(name.clone()).value(value);
@@ -349,7 +349,7 @@ impl TransferPage {
         // Over a settings.json edited by hand it isn't saved, and holds for
         // this transfer only.
         let edited = self.live.as_ref().is_some_and(|live| live.store.live_data_edited());
-        if !edited && !save(&self.env.store, cx, "settings-what-transfer-code", |s| s.transfer_code = on) {
+        if !edited && !save(&self.env.store, cx, |s| s.transfer_code = on) {
             return;
         }
         let Some(live) = &mut self.live else { return };

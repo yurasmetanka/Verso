@@ -1221,7 +1221,7 @@ impl Store {
         let started = std::time::Instant::now();
         let path = self.root.join("library.json");
         let newer =
-            |version: u32| anyhow::anyhow!("{} is from a newer Verso (index version {version})", path.display());
+            |version: u32| anyhow::anyhow!("{} is from a newer version (index version {version})", path.display());
         let bytes = match std::fs::read(&path) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(LibraryIndex::default()),

@@ -424,10 +424,13 @@ fn delete_messages_and_folder_subtitles_name_what_is_inside() {
              Also in it: 2 folders and 3 other files.",
         ),
         (folder(0, 1, 1), "The folder and everything in it go from this Kindle: 1 folder and 1 other file."),
-        (several(3, 0, 0), "3 books go from this Kindle, with your place in each book."),
-        (several(0, 2, 0), "2 folders go from this Kindle."),
-        (several(4, 1, 0), "1 folder and 4 books go from this Kindle, with your place in each book."),
-        (several(1, 1, 3), "1 folder, 1 book and 3 other files go from this Kindle, with your place in the book."),
+        (several(3, 0, 0), "These go from this Kindle, with your place in each book: 3 books."),
+        (several(0, 2, 0), "These go from this Kindle: 2 folders."),
+        (several(4, 1, 0), "These go from this Kindle, with your place in each book: 1 folder and 4 books."),
+        (
+            several(1, 1, 3),
+            "These go from this Kindle, with your place in the book: 1 folder, 1 book and 3 other files.",
+        ),
     ] {
         assert_eq!(message, expected);
     }
@@ -796,7 +799,7 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         assert_eq!(crate::store::book_edit_reads(), reads, "dispatch performs no record reads on the UI thread");
         wait_marking(&mut books, cx);
         assert!(books.ask().is_none(), "the panel closes once the reply lands");
-        assert_eq!(cx.toast.as_ref().map(|t| t.text.as_str()), Some("Marked 19 books in “Fiction” finished"));
+        assert_eq!(cx.toast.as_ref().map(|t| t.text.as_str()), Some("Marked 19 books in “Fiction” as finished"));
         assert!(books.folder_book_ids("/books/Fiction".as_ref()).iter().all(|id| store.book(id).finished));
         assert!(!store.book("20").finished, "a book outside the folder is untouched");
         assert!(ids.iter().all(|id| store.book(id).status_at > 0), "Mark all finished dates every book");
@@ -836,7 +839,7 @@ fn finishing_and_unfinishing_books_and_folders() -> anyhow::Result<()> {
         wait_marking(&mut books, cx);
         let (title, text) = books.stopped().unwrap();
         assert_eq!(title, "Marked 1 of 20 as finished");
-        assert!(text.contains("couldn’t be marked, so Verso stopped. It and 18 more stay as they were."), "{text}");
+        assert!(text.contains("couldn’t be marked, so marking stopped. It and 18 more stay as they were."), "{text}");
         assert!(store.book(&ids[0]).finished && books.is_finished(&ids[0]));
         assert!(ids[2..].iter().all(|id| !store.book(id).finished));
         assert!(!books.is_finished(&ids[1]), "the failed record keeps its last UI state");
