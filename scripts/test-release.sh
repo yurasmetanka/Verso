@@ -57,6 +57,10 @@ check() {
 }
 PATH="$W/bin:$PATH" "$ROOT/scripts/release.sh" publish 1.0.0 >/dev/null 2>&1
 check "gh is asked about this fork, not the original" grep -q "^gh yurasmetanka/Verso " "$W/gh.log"
+rm "$W/gh.log"
+PATH="$W/bin:$PATH" "$ROOT/scripts/release-all.sh" >/dev/null 2>&1
+check "and by release-all.sh" grep -q "^gh yurasmetanka/Verso " "$W/gh.log"
+check "no script signs with the original's key" sh -c '! grep -l "verso-main\.key" "$1"/*.sh | grep -v "/test-release\.sh$"' - "$ROOT/scripts"
 # only_original WORKFLOW: every job in it is skipped outside the original project.
 only_original() {
     python3 -I - "$ROOT/.github/workflows/$1" <<'PY'

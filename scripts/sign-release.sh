@@ -10,6 +10,8 @@
 #   scripts/sign-release.sh 0.3.0      another packaged version
 #
 # VERSO_SIGNING_KEY picks the secret key (default ~/.minisign/verso-fork.key).
+# The default key's password comes from the Mac's Keychain, the item "Verso
+# signing key"; without it, or with another key, the terminal asks.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -58,8 +60,13 @@ PASSWORD=""
 ENCRYPTED=0
 if [ "$(sed -n 2p "$KEY" | base64 -d 2>/dev/null | head -c 4 | tail -c 2 | tr -cd A-Za-z)" = Sc ]; then
     ENCRYPTED=1
-    read -rsp "Password for $KEY: " PASSWORD </dev/tty
-    echo >&2
+    if [ -z "${VERSO_SIGNING_KEY:-}" ] && command -v security >/dev/null 2>&1; then
+        PASSWORD="$(security find-generic-password -s "Verso signing key" -w 2>/dev/null || true)"
+    fi
+    if [ -z "$PASSWORD" ]; then
+        read -rsp "Password for $KEY: " PASSWORD </dev/tty
+        echo >&2
+    fi
 fi
 for d in "${TODO[@]}"; do
     platform=()

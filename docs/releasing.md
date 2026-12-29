@@ -6,14 +6,6 @@ is no other server. Verso reads
 its signature and the archives beside it. GitHub builds the draft; the
 signature is made on your Mac, and the secret key never leaves it.
 
-## Once: GitHub Actions
-
-GitHub doesn't run a fork's workflows until you allow it. Open the
-[Actions tab](https://github.com/yurasmetanka/Verso/actions) and press the
-button that enables them. A push to `master` should then start a CI run. If a
-tag was pushed before that, start the build by hand:
-`gh workflow run release.yml --repo yurasmetanka/Verso -f tag=v<version>`.
-
 ## Once: the signing key
 
 ```sh
@@ -21,8 +13,9 @@ brew install minisign
 minisign -G -E -p crates/verso-update/keys/fork.pub -s ~/.minisign/verso-fork.key
 ```
 
-Choose a password, and keep a copy of `~/.minisign/verso-fork.key` somewhere
-safe. Commit only `fork.pub`. More in
+Choose a password and save it in the Mac's Keychain as "Verso signing key": the
+scripts read it there, and ask for it otherwise. Keep a copy of
+`~/.minisign/verso-fork.key` somewhere safe. Commit only `fork.pub`. More in
 [the keys folder](../crates/verso-update/keys/README.md).
 
 ## Each release
@@ -33,10 +26,14 @@ safe. Commit only `fork.pub`. More in
 2. Commit to `master`, with the tests passing (`cargo test` and
    `scripts/test-release.sh`).
 3. `scripts/release.sh tag` pushes `master` and the tag `v<version>`. The
-   Release workflow then builds a draft, which nobody else sees.
-4. `scripts/release.sh publish` downloads the draft, asks for the key's
-   password, signs and checks it, uploads the signature and publishes. From
-   then on Verso offers it.
+   Release workflow then builds a draft, which nobody else sees. If it doesn't
+   start, start it by hand:
+   `gh workflow run release.yml --repo yurasmetanka/Verso -f tag=v<version>`.
+4. `scripts/release.sh publish` downloads the draft, signs and checks it,
+   uploads the signature and publishes. From then on Verso offers it.
+
+`scripts/release-all.sh` does steps 3 and 4 in one go and waits for the build in
+between.
 
 To sign with a key in another place, set `VERSO_SIGNING_KEY`. To try the
 packaging without publishing, run `scripts/package.sh --allow-dirty` on a
