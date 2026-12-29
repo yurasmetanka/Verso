@@ -479,6 +479,27 @@ fn what_a_closed_page_started_is_told_of() {
     assert!(!unheard::any());
 }
 
+/// A saved report says which file to send, where, and that it is public there,
+/// until OK.
+#[test]
+fn a_saved_report_says_where_to_send_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut b = Bench::new(&store(&dir), PageId::Help);
+    b.press("report");
+    crate::report::platform_logged();
+    assert_eq!(b.settle(), None, "no toast");
+    let saved = |b: &Bench| {
+        let page: &dyn std::any::Any = b.frame.top_page().expect("a page");
+        page.downcast_ref::<help::HelpPage>().expect("Help").saved().map(|saved| (saved.words().clone(), saved.ok()))
+    };
+    let ([_, address, attach], ok) = saved(&b).expect("the panel");
+    assert_eq!(address, "github.com/yurasmetanka/Verso/issues/new");
+    assert!(attach.contains("verso/reports/report-"), "{attach}");
+    assert!(attach.contains("anyone can read"), "it is public: {attach}");
+    b.tap(ok);
+    assert!(saved(&b).is_none());
+}
+
 /// A gray button is only as wide as its words, and so is what takes its taps.
 #[test]
 fn a_gray_button_takes_taps_only_where_it_is_drawn() {

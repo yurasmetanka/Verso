@@ -384,11 +384,6 @@ sleep-refused-kept-awake = No pot entrar en repòs amb «Mantén el dispositiu a
 sleep-refused-failed = No s’ha pogut posar el { $device } en repòs
 report-saved = Informe desat: { $name }
 report-failed = No s’ha pogut crear l’informe de problemes
-report-sheet-saved =
-    S’ha desat a:
-    { $path }
-
-    Copia’l des de Transferència per Wi-Fi → Fitxers → Informes (o per USB) i adjunta’l a un informe d’error. S’han eliminat els títols dels llibres.
 screenshot-still-saving = Encara s’està desant l’última captura
 screenshot-save-failed = No s’ha pogut desar la captura
 screenshot-saved = Captura desada: { $name }

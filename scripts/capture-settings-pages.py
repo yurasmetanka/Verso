@@ -7,9 +7,10 @@ with what it finds; a page and panels in dark mode, on a colour screen, on the
 tile is dragged and after it, with 1 to 12 tiles, for both hands and sideways.
 The sync server's page with each kind of server and off; typing a value on every
 page and panel that has one, a long one, one that can't be saved, for both hands
-and sideways; and About this Kindle with fixed readings. The pages behind Reading and Library
-have scripts of their own (`capture-settings-library.py`, `-dictionaries.py`,
-`capture-transfer.py`, `capture-calibre.py`).
+and sideways; a saved report and where to send it; and About this Kindle with
+fixed readings. The pages behind Reading and Library have scripts of their own
+(`capture-settings-library.py`, `-dictionaries.py`, `capture-transfer.py`,
+`capture-calibre.py`).
 
 Run `cargo build` first. Output and disposable state stay under
 screenshots/settings-pages.
@@ -154,6 +155,15 @@ if __name__ == '__main__':
         shoot(framed, '41-typing', 'server-settings', steps=address)
         # The name is saved, and the password's field takes its place.
         shoot(framed, 'typing-password', 'server-settings', steps=[*login, '--edit', 'submit', '--text', 'secret'])
+        # Its third row, for both hands, in dark mode and beside the QR code.
+        for name, settings, device, orientation in (
+                ('report', {}, 'pw5', 'portrait'), ('report-left', {'hand': 'left'}, 'pw5', 'portrait'),
+                ('report-dark', {'dark_mode': True}, 'pw5', 'portrait'), ('report-landscape', {}, 'pw5', 'landscape'),
+                ('report-basic-167-landscape', {}, 'basic-167', 'landscape')):
+            w, h, dpi = sim.DEVICES[device]
+            size = (w, h) if orientation == 'portrait' else (h, w)
+            shoot(framed, name, 'help', settings, device, orientation,
+                  [*sim.tap(sim.settings_row(size, dpi, ('note',) * 2, noted=True)), '--settle'])
         for field in FIELDS:
             shoot(typing, field, field)
             shoot(typing, f'{field}-landscape', field, orientation='landscape')

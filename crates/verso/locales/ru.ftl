@@ -375,9 +375,6 @@ sleep-refused-kept-awake = Нельзя уснуть при включённом
 sleep-refused-failed = Не удалось перевести { $device } в сон
 report-saved = Отчёт сохранён: { $name }
 report-failed = Не удалось создать отчёт
-report-sheet-saved =
-    Сохранено в:
-    { $path }
 screenshot-still-saving = Предыдущий снимок ещё сохраняется
 screenshot-save-failed = Не удалось сохранить снимок
 screenshot-saved = Снимок сохранён: { $name }

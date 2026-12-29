@@ -3,6 +3,7 @@
 //! call needs the session cookie, and every write X-Verso-Request too.
 
 use crate::i18n::L10n;
+use crate::links;
 use crate::lock::MutexExt;
 use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
@@ -24,8 +25,8 @@ use super::server::Handler;
 use super::translate::Translate;
 use super::upload::{err, read_json};
 
-/// The page as written: `{{LANG}}`, `{{DEVICE}}`, and `{{WEB_I18N}}` are
-/// substituted when served.
+/// The page as written: `{{LANG}}`, `{{DEVICE}}`, `{{SOURCE}}`, `{{ORIGINAL}}`
+/// and `{{WEB_I18N}}` are substituted when served.
 const PAGE_SOURCE: &str = include_str!("page.html");
 
 /// Escapes characters that could break out of an inline `<script>` block or
@@ -42,7 +43,12 @@ fn escape_script_json(json: &str) -> String {
 fn page_html(l10n: L10n) -> String {
     let device = crate::platform::device_name();
     let web_i18n = escape_script_json(&l10n.web_json(device));
-    PAGE_SOURCE.replace("{{LANG}}", l10n.code()).replace("{{DEVICE}}", device).replace("{{WEB_I18N}}", &web_i18n)
+    PAGE_SOURCE
+        .replace("{{LANG}}", l10n.code())
+        .replace("{{DEVICE}}", device)
+        .replace("{{SOURCE}}", links::SOURCE)
+        .replace("{{ORIGINAL}}", links::ORIGINAL)
+        .replace("{{WEB_I18N}}", &web_i18n)
 }
 
 /// What the API needs from the rest of Verso; set up by the session.
@@ -369,7 +375,7 @@ mod tests {
 
     #[test]
     fn the_page_makes_no_requests_elsewhere() {
-        let source = "href=\"https://github.com/ShaderCompilation/Verso\"";
+        let [source, original] = [links::SOURCE, links::ORIGINAL].map(|link| format!("href=\"{link}\""));
         for &l10n in crate::i18n::locales() {
             let html = page_html(l10n);
             let policy = page_policy(&html);
@@ -378,13 +384,14 @@ mod tests {
             // Only the screenshots' thumbnails (`/api/screenshots/file`) load from here.
             assert!(policy.contains("img-src 'self' data:;"), "{policy}");
             assert!(html.contains(&format!("<html lang=\"{}\">", l10n.code())));
-            for placeholder in ["{{LANG}}", "{{DEVICE}}", "{{WEB_I18N}}"] {
+            for placeholder in ["{{LANG}}", "{{DEVICE}}", "{{SOURCE}}", "{{ORIGINAL}}", "{{WEB_I18N}}"] {
                 assert!(!html.contains(placeholder), "unreplaced {placeholder} for {}", l10n.code());
             }
-            // The footer's links to the website and the source (AGPLv3 §13) are
-            // navigation, not requests.
-            assert!(html.contains(source), "the page offers its source");
-            let page = html.replace("href=\"https://verso-reader.app\"", "").replace(source, "");
+            // The footer's links to the original project and the source (AGPLv3
+            // §13) are navigation, not requests.
+            assert!(html.contains(&source), "the page offers its source");
+            assert!(html.contains(&original), "the page says what it is a fork of");
+            let page = html.replace(&original, "").replace(&source, "");
             for outside in ["http://", "https://", "//fonts", "src=\"/", "@import", "url("] {
                 assert!(!page.contains(outside), "the page refers to {outside}");
             }

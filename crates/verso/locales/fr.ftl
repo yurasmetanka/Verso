@@ -383,11 +383,6 @@ sleep-refused-kept-awake = Impossible de mettre l’appareil en veille tant que 
 sleep-refused-failed = Impossible de mettre { $device } en veille
 report-saved = Rapport enregistré : { $name }
 report-failed = Impossible de créer un rapport de problème
-report-sheet-saved =
-    Enregistré dans :
-    { $path }
-
-    Copiez le rapport via Transfert Wi-Fi → Fichiers → Rapports (ou par USB), puis joignez-le à un signalement de bug. Les titres des livres ont été retirés.
 screenshot-still-saving = La dernière capture d’écran est encore en cours d’enregistrement
 screenshot-save-failed = Impossible d’enregistrer la capture d’écran
 screenshot-saved = Capture d’écran enregistrée : { $name }

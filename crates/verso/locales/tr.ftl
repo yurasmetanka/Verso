@@ -375,11 +375,6 @@ sleep-refused-kept-awake = Uyanık tut açıkken uyku moduna geçilemez
 sleep-refused-failed = { $device } uyku moduna geçirilemedi
 report-saved = Rapor kaydedildi: { $name }
 report-failed = Sorun raporu oluşturulamadı
-report-sheet-saved =
-    Kaydedildi:
-    { $path }
-
-    Bunu Wi-Fi aktarımı → Dosyalar → Raporlar yoluyla (ya da USB ile) kopyalayıp bir hata raporuna ekleyin. Kitap adları kaldırıldı.
 screenshot-still-saving = Son ekran görüntüsü hâlâ kaydediliyor
 screenshot-save-failed = Ekran görüntüsü kaydedilemedi
 screenshot-saved = Ekran görüntüsü kaydedildi: { $name }

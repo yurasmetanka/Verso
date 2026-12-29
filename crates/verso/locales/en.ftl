@@ -402,11 +402,10 @@ sleep-refused-failed = Couldn’t put the { $device } to sleep
 report-saved = Report saved: { $name }
 report-failed = Couldn’t create the report
 report-saved-title = Report saved
-report-sheet-saved =
-    Saved to:
-    { $path }
-
-    Copy it with Wi-Fi transfer → Files → Reports (or over USB) and attach it to a bug report. Book names have been removed.
+# Above the address of the page to send a problem report on, which is also the QR code over it.
+report-send-open = To send it, scan this or open:
+# $path is the report’s file.
+report-send-attach = Attach { $path } there. Copy it with Wi-Fi transfer → Files → Reports, or over USB. Book names have been removed, but anyone can read what you post there.
 screenshot-in =
     { $count ->
         [one] Screenshot in { $count } second
@@ -1076,7 +1075,7 @@ drawer-edit-how = The others move along. Drag it down to take it out. Or tap a t
 drawer-edit-full = 12 is the most. Take one out first.
 drawer-edit-out = Not in the panel
 help-report = Report a problem
-help-report-saves = Saves a report and shows how to copy it
+help-report-sends = Saves a report and shows where to send it
 help-creating-report = Creating report…
 help-open-guide = User guide
 help-guide-line = How everything works, as a book
@@ -2501,6 +2500,7 @@ web-folder-holds-more = This folder holds more than { $files } and { $folders } 
 web-folder-name-placeholder = Folder name
 web-folder-open-failed = Couldn’t open that folder.
 web-folder-readonly = This folder is read-only.
+web-footer-fork = A fork of Verso
 web-footer-source = Source code (AGPLv3)
 web-gone-body = Open Wi-Fi transfer on the { $device } again, then reload this page.
 web-gone-title = Wi-Fi transfer has stopped
