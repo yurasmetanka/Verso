@@ -34,10 +34,10 @@ impl Reader {
                     stable_pages(&self.bars, self.settings.page_chars(), self.pdf.is_some()),
                     cx.l10n,
                 );
-                let mut ticks = None;
-                if layout.chapter_marks && self.bars.ticks.is_none() {
-                    ticks = Some(data.chapter_starts());
-                    data.ticks = ticks.as_deref();
+                let mut starts = None;
+                if layout.chapter_marks && self.bars.chapter_starts.is_none() {
+                    starts = Some(data.chapter_starts());
+                    data.chapter_starts = starts.as_deref();
                 }
                 let own = match self.whole_covers(cx) {
                     _ if tiled => LayoutPanel::takes(layout, geometry),
@@ -46,8 +46,8 @@ impl Reader {
                     None => geometry,
                 };
                 bars::draw(cx, layout, &own, &data, self.is_rtl());
-                if let Some(ticks) = ticks {
-                    self.bars.ticks = Some(ticks);
+                if let Some(starts) = starts {
+                    self.bars.chapter_starts = Some(starts);
                 }
                 log::debug!("bars drawn in {} us", started.elapsed().as_micros());
             }
@@ -241,7 +241,7 @@ pub(super) fn bar_data<'a>(
         label_anchor: bars.anchor_offset(),
         text: bars.text.as_deref(),
         hidden: Some(&bars.hidden),
-        ticks: bars.ticks.as_deref(),
+        chapter_starts: bars.chapter_starts.as_deref(),
         marks: bars.marks.as_deref(),
         // The book's own speed, else the one carried over from other books
         // (a book with a few samples of its own has started from neither),

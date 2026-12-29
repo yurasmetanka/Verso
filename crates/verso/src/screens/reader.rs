@@ -24,6 +24,7 @@ mod menu_sync;
 mod offer;
 mod paging;
 pub(in crate::screens) mod panels;
+mod progress_line;
 mod reading_mark;
 mod replies;
 pub(crate) mod sample;
@@ -300,7 +301,7 @@ struct BarState {
     /// The place whose generated number survives reflow until navigation.
     /// A reopened page may still be waiting for its offset in the text map.
     label_anchor: Option<(Position, Option<u64>)>,
-    /// Active hidden character ranges for main progress, ticks and time left,
+    /// Active hidden character ranges for main progress, chapter starts and time left,
     /// and hidden pages for main page numbers.
     hidden: reader::hidden::Hidden,
     /// Each page's flow in the current layout (`Reply::Opened`); empty when
@@ -309,9 +310,9 @@ struct BarState {
     /// Where each page starts in the current layout (`Reply::Opened`), for
     /// where left-out Contents entries begin and end mid-page.
     starts: Vec<u16>,
-    /// The progress line's chapter ticks, worked out at a draw from the
+    /// Where the progress line's pieces start, worked out at a draw from the
     /// contents, page count and `text`; None again when one of those changes.
-    ticks: Option<Vec<f32>>,
+    chapter_starts: Option<Vec<crate::ui::widgets::progress::Mark>>,
     /// Home's chapter marks, kept the same way between saves.
     marks: Option<Vec<crate::reader::reading_info::ChapterMark>>,
     speed: ReadingSpeed,
@@ -682,7 +683,7 @@ impl Reader {
     }
     /// Recomputes `bars.hidden` from the active switch, text map, page flows
     /// and left-out Contents entries, dropping entries that no longer
-    /// resolve. When it changes: clears cached chapter ticks, renumbers an
+    /// resolve. When it changes: clears cached chapter starts, renumbers an
     /// open Contents, updates the menu's knob, and asks for the pages
     /// turns now land on. Returns whether `bars.hidden` changed.
     pub(super) fn rebuild_hidden(&mut self) -> bool {
@@ -721,7 +722,7 @@ impl Reader {
         let changed = self.bars.hidden != hidden;
         if changed {
             self.bars.hidden = hidden;
-            self.bars.ticks = None;
+            self.bars.chapter_starts = None;
             self.bars.marks = None;
             // Skipping turns land elsewhere now.
             self.prefetch_settled();
