@@ -2363,18 +2363,18 @@ settings to open:
 
 | Tile | What it opens |
 |---|---|
-| Wi-Fi | **General → Wi-Fi** |
-| SSH | **General → Advanced** |
-| Transfer | **Library → Wi-Fi transfer** |
-| Calibre | **Library → calibre** |
-| Dark | **Screen → Dark mode** |
-| Rotate | **Screen → Rotation** |
-| Refresh, Swipe flash | **Screen → Clear the page** |
-| Deep black | **Screen** |
-| Sleep | **Screen → Show**, under *When it sleeps* |
-| Tap turns | **Reading → By tap** |
-| Animation<!-- only:page-buttons -->, Swap keys<!-- end --> | **Reading** |
-| Sync | **Sync** |
+| Wi-Fi | General → Wi-Fi |
+| SSH | General → Advanced |
+| Transfer | Library → Wi-Fi transfer |
+| Calibre | Library → calibre |
+| Dark | Screen → Dark mode |
+| Rotate | Screen → Rotation |
+| Refresh, Swipe flash | Screen → Clear the page |
+| Deep black | Screen |
+| Sleep | Screen → Show, under *When it sleeps* |
+| Tap turns | Reading → By tap |
+| Animation<!-- only:page-buttons -->, Swap keys<!-- end --> | Reading |
+| Sync | Sync |
 
 The settings open over the screen you are on, so **Close** or **Back** returns you
 to it. You can lift your finger anywhere, and nothing in Settings changes. The other
