@@ -1,5 +1,5 @@
-//! The light's two columns in a side panel, brightness and warmth beside each
-//! other: the same in the Reader Menu and the Top Drawer.
+//! The light's two columns in the Top Drawer, brightness and warmth beside each
+//! other.
 //!
 //! The app holds the levels. They come in with every drawing
 //! (`DrawCx::light`), and `+`, `−` and the word Auto go out as a
@@ -58,6 +58,9 @@ impl LightColumns {
             light.auto = state.and_then(|s| s.auto);
             if light.auto.is_some() && light.auto_label.is_empty() {
                 light.auto_label = self.l10n.t("drawer-auto-brightness").into_owned();
+            }
+            if let Some(warmth) = &mut self.warmth {
+                warmth.raised = light.auto.is_some();
             }
         }
         (self.light.is_some(), self.warmth.is_some()) != before

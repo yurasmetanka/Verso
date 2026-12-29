@@ -184,9 +184,10 @@ fn a_drawer_opened_before_the_startup_reading_gets_the_light_and_the_apps_auto()
     assert_eq!(brightness(&d.app), (12, Some(true)));
 }
 
-/// A screen with the light's levels on it, as the Reader Menu has: a tap in
-/// the top half is `+`, one in the bottom half the word Auto.
+/// A screen with one of the light's levels on it, as the pop-up at the page's
+/// edge has: a finger that moves to `y` slides it by `y` levels.
 struct Levels {
+    part: LightPart,
     shown: Rc<Cell<bool>>,
     drawn: Rc<Cell<Option<crate::ui::widget::LightState>>>,
     sliding: bool,
@@ -204,55 +205,45 @@ impl Screen for Levels {
     fn on_gesture(&mut self, g: Gesture, _: &mut EventCx) -> Action {
         self.sliding = !g.ends_touch();
         match g {
-            Gesture::Tap(p) if p.y < 400 => Action::StepLight(LightStep::Brightness(Step::More)),
-            Gesture::Move(p) => Action::SlideLight { part: LightPart::Warmth, by: p.y, lifted: false },
-            Gesture::End(p) => Action::SlideLight { part: LightPart::Warmth, by: p.y, lifted: true },
-            Gesture::Tap(_) => Action::AutoBrightness(!self.drawn.get().unwrap().auto.unwrap()),
+            Gesture::Move(p) => Action::SlideLight { part: self.part, by: p.y, lifted: false },
+            Gesture::End(p) => Action::SlideLight { part: self.part, by: p.y, lifted: true },
             _ => Action::None,
         }
     }
 }
 
 #[test]
-fn a_screen_with_the_levels_steps_them_follows_the_kindle_and_saves_once_closed() {
+fn a_screen_with_the_level_follows_the_kindle_and_saves_a_slide_cut_short() {
     let mut d = ambient_app();
     let services = d.app.services.as_mut().unwrap();
     services.store = services.store.clone().with_keeps_light(true);
     let (shown, drawn) = (Rc::new(Cell::new(true)), Rc::new(Cell::new(None)));
-    d.app.push_screen(Box::new(Levels { shown: shown.clone(), drawn: drawn.clone(), sliding: false }));
+    let part = LightPart::Brightness;
+    d.app.push_screen(Box::new(Levels { part, shown: shown.clone(), drawn: drawn.clone(), sliding: false }));
     let level = |app: &mut App| {
         app.frame();
         drawn.get().unwrap().light.brightness
     };
     assert_eq!(level(&mut d.app), 12);
     assert!(d.app.auto_light_shown(), "the platform follows the level closely");
-    tap(&mut d.app, Point::new(300, 100));
-    assert_eq!(level(&mut d.app), 13);
-    assert_eq!(d.app.light_request().map(|l| (l.brightness, l.warmth)), Some((13, Some(4))));
-    assert_eq!(d.app.auto_level_request(), Some(13), "a level for the Kindle to work from");
-    assert!(d.app.auto_brightness(), "which leaves auto on");
-
-    settle(&mut d);
     d.app.on_auto_light(at(8));
     assert!(d.app.needs_redraw);
     assert_eq!(level(&mut d.app), 8);
     assert_eq!(d.app.light_request(), None);
 
-    tap(&mut d.app, Point::new(300, 700));
-    d.app.frame();
-    assert_eq!(drawn.get().unwrap().auto, Some(false));
-    assert!(!d.store.settings().auto_brightness && !d.app.auto_brightness());
-
-    // Up to the top step and no further; saved when the levels go.
-    for _ in 0..30 {
-        tap(&mut d.app, Point::new(300, 100));
-    }
-    assert_eq!(level(&mut d.app), 24);
+    d.app.on_gesture(Gesture::Down(Point::new(5, 5)));
+    d.app.on_gesture(Gesture::Move(Point::new(5, 1)));
+    assert_eq!(level(&mut d.app), 9);
+    assert_eq!(d.app.light_request().map(|l| (l.brightness, l.warmth)), Some((9, Some(4))));
+    assert_eq!(d.app.auto_level_request(), Some(9), "a level for the Kindle to work from");
+    assert!(d.app.auto_brightness(), "which leaves auto on");
     assert_eq!(d.store.settings().light, None, "not on every step");
+
+    // The level goes away before the finger lifts.
     shown.set(false);
-    tap(&mut d.app, Point::new(300, 700));
+    d.app.needs_redraw = true;
     d.app.frame();
-    assert_eq!(d.store.settings().light.map(|l| l.brightness), Some(24));
+    assert_eq!(d.store.settings().light.map(|l| l.brightness), Some(9));
 }
 
 #[test]
@@ -260,7 +251,12 @@ fn a_slide_moves_a_level_as_far_as_it_goes_and_saves_as_the_finger_lifts() {
     let mut d = ambient_app();
     let services = d.app.services.as_mut().unwrap();
     services.store = services.store.clone().with_keeps_light(true);
-    d.app.push_screen(Box::new(Levels { shown: Rc::new(Cell::new(true)), drawn: Rc::default(), sliding: false }));
+    d.app.push_screen(Box::new(Levels {
+        part: LightPart::Warmth,
+        shown: Rc::new(Cell::new(true)),
+        drawn: Rc::default(),
+        sliding: false,
+    }));
     let mut slide = |g| {
         d.app.on_gesture(g);
         d.app.frame();
@@ -277,7 +273,12 @@ fn a_slide_moves_a_level_as_far_as_it_goes_and_saves_as_the_finger_lifts() {
 #[test]
 fn the_kindles_level_waits_while_a_finger_slides_the_light() {
     let mut d = ambient_app();
-    d.app.push_screen(Box::new(Levels { shown: Rc::new(Cell::new(true)), drawn: Rc::default(), sliding: false }));
+    d.app.push_screen(Box::new(Levels {
+        part: LightPart::Warmth,
+        shown: Rc::new(Cell::new(true)),
+        drawn: Rc::default(),
+        sliding: false,
+    }));
     let level = |app: &App| app.frontlight.map(|l| l.brightness);
     // Held still: no step just before that would skip the sample.
     d.app.on_gesture(Gesture::Down(Point::new(5, 5)));

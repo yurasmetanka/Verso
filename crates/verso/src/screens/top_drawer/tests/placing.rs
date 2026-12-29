@@ -149,13 +149,13 @@ fn tile_labels_fit_across_devices() {
     let mut text = TextRenderer::new();
     for dpi in [167, 300] {
         let t = Theme::for_dpi(dpi);
-        let (room, style) = (t.sizes.tile_w, t.text.tile_label.style);
+        let room = t.sizes.tile_w;
         for &l10n in crate::i18n::locales() {
             for tile in Tile::ALL {
-                let label = tile.label(l10n);
-                let fitted = stacked_style(&mut text, &label, style, room, t.sizes.gap);
-                let w = text.width(&label, fitted);
-                assert!(w <= room as f32, "{dpi} dpi [{}]: {label:?} is {w} of {room} wide", l10n.code());
+                let mut button = TileButton::new(tile.icon(), tile.label(l10n));
+                button.place(Rect::new(0, 0, room, t.sizes.tile_h_quick));
+                let (w, _) = button.label_fit(&t, &mut text);
+                assert!(w <= room, "{dpi} dpi [{}]: {:?} is {w} of {room} wide", l10n.code(), button.label());
             }
             for mode in AutoRotate::ALL {
                 let label = format::auto_rotate_label(mode, l10n);
