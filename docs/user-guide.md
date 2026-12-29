@@ -859,9 +859,6 @@ close it.
 - **Bookmark** adds a bookmark to the page or removes it. The button is black
   while the page has one.
 - **Library** closes the book and shows the Library.
-- **Light and warmth:** `+` and `−` change the light, and the warmth on
-  Kindles that have it. Hold one to keep going. The word **Auto** switches
-  automatic brightness, on Kindles with a light sensor.
 - **The bar at the bottom** shows the chapter, how much of the book you have
   read, and the pages and time left. `‹` and `›` go to the chapter before and
   after. Swiping sideways on the bar, above the line with the knob, does the
@@ -1692,7 +1689,7 @@ bookmarked, takes you back to where you were.
   highlight and note in every book. You can filter it to notes<!-- only:color -->,
   one colour<!-- end --> or bookmarks, and each result names its book and opens that book's
   preview.
-- **Screenshots:** the pictures taken with the Screenshot tile. **Newest**
+- **Screenshots:** the pictures taken with the Screen shot tile. **Newest**
   shows them newest first and **Oldest** reverses the order. You can download
   or delete each one, or download them all as one zip. Opening one shows it
   full-screen, with **Download** and **Delete** buttons and buttons to step
@@ -2151,14 +2148,14 @@ Things to know:
 
 ### Automatic brightness
 
-**Auto**, the word under the sun in [quick settings](#opening-quick-settings) and in
-the [book menu](#book-menu), sets the brightness from the light around you. It is
-experimental and off by default. Only Kindles with a light sensor have it, such as
-the Paperwhite Signature Edition, the Colorsoft, the Oasis, the Voyage and the
-Scribe. Auto uses the Kindle's own automatic brightness, so the light behaves as it
-does in Amazon's reader. The brightness changes when the light around you changes:
-the light goes down in the dark, and off in very bright light. The level under
-**Light** follows within a few seconds. Warmth stays where you set it.
+**Auto**, the word under the sun in [quick settings](#opening-quick-settings), sets
+the brightness from the light around you. It is experimental and off by default. Only
+Kindles with a light sensor have it, such as the Paperwhite Signature Edition, the
+Colorsoft, the Oasis, the Voyage and the Scribe. Auto uses the Kindle's own
+automatic brightness, so the light behaves as it does in Amazon's reader. The
+brightness changes when the light around you changes: the light goes down in the
+dark, and off in very bright light. The level under **Light** follows within a few
+seconds. Warmth stays where you set it.
 
 Auto starts from the Kindle's own level, so the brightness may change when you
 turn it on. If it's too bright or too dim, tap `+` or `−`. Auto stays on and
@@ -2365,7 +2362,7 @@ Other tiles you can add:
 - **About**, which opens [About this Kindle](#about-this-kindle) over the
   screen you are on: the device details, memory, storage and processor
   use. Back returns you to that screen.
-- **Screenshot**, which saves a picture of the screen five seconds after
+- **Screen shot**, which saves a picture of the screen five seconds after
   you tap it. See [Screenshots](#screenshots).
 - **Calibre**, which connects to calibre on your computer (see [Books from
   calibre](#books-from-calibre)).
@@ -2428,7 +2425,7 @@ it stays out.
 
 ### Screenshots
 
-The **Screenshot** tile isn't in the panel on a new install. [Add
+The **Screen shot** tile isn't in the panel on a new install. [Add
 it](#choosing-the-tiles) first. Tapping it closes quick settings and shows
 "Screenshot in 5 seconds". Tap that message to cancel. The five seconds give you
 time to open what you want in the picture, such as a lookup, a menu or quick

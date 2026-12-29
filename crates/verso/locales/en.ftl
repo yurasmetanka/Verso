@@ -449,7 +449,7 @@ tile-settings = Settings
 tile-sleep = Sleep
 tile-exit = Exit
 tile-report = Report
-tile-screenshot = Screenshot
+tile-screenshot = Screen shot
 tile-about = About
 drawer-checking = Checking…
 drawer-tile-dark = Dark
@@ -2622,7 +2622,7 @@ web-shots-count =
         [one] { $count } screenshot
        *[other] { $count } screenshots
     }
-web-shots-none = No screenshots yet. On the { $device }, tap the Screenshot tile in quick settings. The picture is taken 5 seconds later.
+web-shots-none = No screenshots yet. On the { $device }, tap the Screen shot tile in quick settings. The picture is taken 5 seconds later.
 web-shots-newest = Newest
 web-shots-oldest = Oldest
 web-shots-sort-label = Sort screenshots

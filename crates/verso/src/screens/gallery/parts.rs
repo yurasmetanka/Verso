@@ -281,6 +281,7 @@ fn light_columns(row: Rect, light: i32, warmth: i32, auto: bool, t: &Theme) -> V
         LevelColumn::new(Icon::Sun, light, LEVELS).with_auto(auto, "Auto"),
         LevelColumn::new(Icon::Flame, warmth, LEVELS),
     ];
+    columns[1].raised = true;
     for (column, rect) in columns.iter_mut().zip(row.columns(2, t.sizes.gap)) {
         column.place(rect);
     }
@@ -291,8 +292,8 @@ fn light_columns(row: Rect, light: i32, warmth: i32, auto: bool, t: &Theme) -> V
 fn book_menu(t: &Theme, screen: Rect, side: Side) -> Page {
     let s = &t.sizes;
     let page = between_bars(t, screen, s.reading_bar_h);
-    let panel = SidePanel::new(side, From::Bottom, SidePanel::width(2, t), t.mm(87.7), page, t);
-    let rows = panel.rows(&[s.tile_h, LevelColumn::height(t), s.tile_h, s.tile_h, s.nav_h], t);
+    let panel = SidePanel::new(side, From::Bottom, SidePanel::width(2, t), t.mm(54.95), page, t);
+    let rows = panel.rows(&[s.tile_h, s.tile_h, s.tile_h, s.nav_h], t);
     let mut tiles = vec![
         Tile::new(Icon::TextSize, "Text"),
         Tile::new(Icon::Layout, "Layout"),
@@ -302,14 +303,13 @@ fn book_menu(t: &Theme, screen: Rect, side: Side) -> Page {
         Tile::new(Icon::Bookmark, "Bookmark"),
         Tile::wide(Icon::Library, "Library"),
     ];
-    place_rows(&mut tiles, 2, &[rows[0], rows[2], rows[3], rows[4]], t);
+    place_rows(&mut tiles, 2, &rows, t);
     let bar = screen.split_bottom(s.reading_bar_h).0;
     let seek = bar.inset_xy(s.pad_reading_bar, 0).split_bottom(t.target + t.mm(1.2)).0.split_top(t.target).0;
     let look = BarLook { on_bar: true, knob: true, ..BarLook::default() };
     Page {
         text: true,
         reading_bar: Some(bar),
-        columns: light_columns(rows[1], 12, 4, true, t),
         panel: Some(panel),
         tiles,
         bars: vec![SampleBar { rect: seek, marks: marks(&CHAPTERS, 1), at: AT, look }],
@@ -329,7 +329,7 @@ const QUICK: [(Icon, &str); 12] = [
     (Icon::Transfer, "Transfer"),
     (Icon::Contrast, "Deep black"),
     (Icon::Library, "Calibre"),
-    (Icon::Camera, "Screenshot"),
+    (Icon::Camera, "Screen shot"),
 ];
 
 /// Quick settings with the first `count` tiles, hanging from the status bar:

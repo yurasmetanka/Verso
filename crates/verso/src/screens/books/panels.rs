@@ -453,15 +453,14 @@ pub(super) fn fit_samples(
     let tiles = held_names.iter().map(|name| super::actions::held(Icon::Check, name)).collect();
     let held = HeldPanel::new(side, page, HeldText::Title(String::new()), tiles, 2, None, t);
     let mut samples = Vec::new();
-    let mut add = |what, panel: Rect, tile: &Tile, name: &str, style: crate::gfx::TextStyle| {
-        let style = stacked_style(text, name, style, tile.rect().w, s.gap);
-        samples.push(Parts::new(what, panel, []).title(tile.rect(), text.width(name, style).ceil() as i32));
-    };
     for ((_, tile), name) in browse.tiles.iter().zip(names.iter().flatten()) {
-        add("BrowsePanel tile", browse.rect(), tile, name, t.text.option.style);
+        let style = stacked_style(text, name, t.text.option.style, tile.rect().w, s.gap);
+        let needed = text.width(name, style).ceil() as i32;
+        samples.push(Parts::new("BrowsePanel tile", browse.rect(), []).title(tile.rect(), needed));
     }
-    for (tile, name) in held.tiles.iter().zip(&held_names) {
-        add("HeldPanel tile", held.panel.rect(), tile, name, t.text.tile_label.style);
+    for tile in &held.tiles {
+        let (needed, _) = tile.label_fit(t, text);
+        samples.push(Parts::new("HeldPanel tile", held.panel.rect(), []).title(tile.rect(), needed));
     }
     samples
 }

@@ -172,13 +172,13 @@ pub struct Settings {
     /// the reader chooses one, and nothing is translated before.
     pub translate_language: Option<String>,
     /// The light's levels where the hardware can't report them (Kobo,
-    /// `Store::keeps_light`), saved when the Top Drawer or the Reader Menu
-    /// closes; unset until the light is first changed.
+    /// `Store::keeps_light`), saved when the Top Drawer closes or a slide
+    /// along the page's edge ends; unset until the light is first changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub light: Option<KeptLight>,
     /// Follow the ambient light sensor (`Platform::set_auto_brightness`),
     /// on Kindles that have one; the word Auto under the light's sun, in the
-    /// Top Drawer and the Reader Menu, switches it. Off by default; older
+    /// Top Drawer, switches it. Off by default; older
     /// files read as off, and an older Verso drops the key.
     pub auto_brightness: bool,
     /// Translation service: Google Translate (default) or DeepL.

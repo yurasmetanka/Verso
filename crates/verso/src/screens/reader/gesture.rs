@@ -406,9 +406,6 @@ impl Reader {
                     }
                     Some(MenuEvent::Page(index)) => self.pick_page(index, cx),
                     Some(MenuEvent::Chapter(delta)) => self.pick_chapter(delta, cx),
-                    // The app changes the light; the next draw shows it.
-                    Some(MenuEvent::Light(step)) => return Action::StepLight(step),
-                    Some(MenuEvent::AutoBrightness(on)) => return Action::AutoBrightness(on),
                     None => {}
                 }
             }

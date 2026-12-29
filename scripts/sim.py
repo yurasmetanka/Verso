@@ -101,36 +101,20 @@ class Screen:
     def menu_tile(self, name, kind='text', side='right'):
         """A tile of the Reader Menu's panel: 'text' (View in a PDF or a
         comic), 'layout', 'contents', 'notes', 'search', 'bookmark' or
-        'library', for a book of `kind` 'text', 'pdf' or 'comic'. The panel
-        has the light under its first row, as on every simulated device."""
+        'library', for a book of `kind` 'text', 'pdf' or 'comic'."""
         names = ['text', 'layout', 'contents', 'notes', 'search', 'bookmark', 'library']
         if kind == 'comic':
             names = [n for n in names if n not in ('contents', 'search')]
-        gap, pad, below = self.mm(1.0), self.mm(2.2), self.mm(1.85)
-        room = self.h - self.mm(4.0) - self.mm(23.4)
-        grids = []
-        for columns in range(3 if self.w > self.h and len(names) > 5 else 2, 5):
-            counts = [min(columns, len(names) - 1 - i) for i in range(0, len(names) - 1, columns)]
-            if columns == 4 and counts[-1] < columns:
-                counts[-1] += 1
-            else:
-                counts.append(1)
-            heights = [self.mm(10.5 if n == 1 else 12.2) for n in counts]
-            heights.insert(1, 3 * self.mm(10.5))
-            height = pad + sum(heights) + (len(heights) - 1) * self.mm(1.3) + below
-            grids.append((height, columns, counts, heights))
-        height, columns, counts, heights = next((g for g in grids if g[0] <= room), min(grids))
-        height = min(height, room)
-        gaps = len(heights) - 1
-        inner = height - pad - below
-        scale = min(1.0, (inner - gaps * gap) / sum(heights))
-        heights = [h * scale for h in heights]
-        between = (inner - sum(heights)) / gaps
+        gap, pad, below, between = self.mm(1.0), self.mm(2.2), self.mm(1.85), self.mm(1.3)
+        columns = 3 if self.w > self.h and len(names) > 5 else 2
+        # The last tile has a row of its own.
+        counts = [*(min(columns, len(names) - 1 - i) for i in range(0, len(names) - 1, columns)), 1]
+        heights = [self.mm(10.5 if n == 1 else 12.2) for n in counts]
         index, row = names.index(name), 0
         while index >= counts[row]:
             index, row = index - counts[row], row + 1
-        line = row + (row > 0)  # past the light
-        y = self.h - self.mm(23.4) - height + pad + sum(heights[:line]) + line * between + heights[line] / 2
+        under = sum(heights[row + 1:]) + (len(counts) - 1 - row) * between
+        y = self.h - self.mm(23.4) - below - under - heights[row] / 2
         width = columns * self.mm(13.2) + (columns - 1) * gap
         if self.w > self.h:
             width = max(width, self.mm(50.8) - 2 * pad)
