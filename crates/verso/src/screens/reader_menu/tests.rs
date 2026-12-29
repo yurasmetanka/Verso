@@ -2,6 +2,7 @@ use super::*;
 use crate::geom::Point;
 use crate::gfx::{Canvas, IconRenderer};
 use crate::platform::{Frontlight, LightRange};
+use crate::ui::gesture::Direction;
 use crate::ui::widgets::Step;
 use crate::ui::widgets::progress::{Mark, Pieces};
 
@@ -143,6 +144,18 @@ fn the_arrows_go_by_chapter_and_the_knob_by_page() {
     menu.bars.bar.set_ways(true, true);
     assert_eq!([tap(&mut menu, left), tap(&mut menu, right)], [-1, 1].map(|way| Some(MenuEvent::Chapter(way))));
     assert_eq!(tap(&mut menu, quarter), Some(MenuEvent::Page(25)));
+    // A swipe above the chapter bar is an arrow too; on it, it drags the knob.
+    let swipe = |menu: &mut ReaderMenu, from: Point, dir| {
+        menu.on_gesture(&Gesture::Down(from), true);
+        menu.on_gesture(&Gesture::Swipe { dir, from, to: Point::new(quarter.x, from.y) }, true)
+    };
+    let title = Point::new(300, left.y);
+    let both = [Direction::Right, Direction::Left];
+    assert_eq!(both.map(|dir| swipe(&mut menu, title, dir)), [-1, 1].map(|way| Some(MenuEvent::Chapter(way))));
+    assert_eq!(swipe(&mut menu, Point::new(900, quarter.y), Direction::Right), Some(MenuEvent::Page(25)));
+    assert_eq!(swipe(&mut menu, right, Direction::Right), Some(MenuEvent::Chapter(-1)));
+    assert_eq!(menu.bars.bar.visual_state().0, [false, false], "and the arrow under the finger lets go");
+    assert_eq!(swipe(&mut menu, Point::new(seek.x - 8, quarter.y), Direction::Right), None, "a drag beside the knob");
     // An arrow that runs out of chapters lets go of a finger on it.
     menu.on_gesture(&Gesture::Down(right), true);
     menu.bars.bar.set_ways(true, false);
@@ -152,6 +165,7 @@ fn the_arrows_go_by_chapter_and_the_knob_by_page() {
     menu.bars.bar.set_ways(true, false);
     assert_eq!(tap(&mut menu, left), None, "nothing after the last chapter");
     assert_eq!(tap(&mut menu, right), Some(MenuEvent::Chapter(-1)));
+    assert_eq!(both.map(|dir| swipe(&mut menu, title, dir)), [None, Some(MenuEvent::Chapter(-1))]);
     assert_eq!(tap(&mut menu, quarter), Some(MenuEvent::Page(74)));
     // Both ends of the bar are its first and last page.
     menu.bars.bar.progress.rtl = false;
@@ -163,6 +177,8 @@ fn the_arrows_go_by_chapter_and_the_knob_by_page() {
     assert_eq!(menu.bars.bar.pieces(), Pieces::None);
     assert!(menu.bars.bar.arrow_rects().iter().all(Rect::is_empty));
     assert_eq!(tap(&mut menu, right), None);
+    menu.bars.bar.set_ways(true, true);
+    assert_eq!(both.map(|dir| swipe(&mut menu, title, dir)), [None, None]);
 }
 
 /// `Fast` sends only black and white, so a dragged bar has no gray to lose.

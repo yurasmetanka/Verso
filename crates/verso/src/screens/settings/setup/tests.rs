@@ -142,6 +142,44 @@ fn choices_save_at_once_and_only_skip_and_start_end_setup() {
     }
 }
 
+/// A swipe goes to the page Back or Next would, through a page's parts first,
+/// and never ends setup.
+#[test]
+fn swipes_go_from_page_to_page_and_never_end_setup() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store_in(&dir);
+    let t = Theme::for_dpi(300);
+    // Upright every page is whole; on the low screen some have parts.
+    for (screen, parts) in [(SCREEN, false), (Rect { h: 700, ..SCREEN }, true)] {
+        let mut setup = SetupScreen::resume(&t, screen, store.clone(), Waker::new(|| {}), &SetupResume::default());
+        let mut swipe = |dir| {
+            draw(&mut setup, &t, screen);
+            let from = screen.center();
+            with_cx(&t, screen, &mut false, |cx| {
+                setup.on_gesture(Gesture::Down(from), cx);
+                assert!(matches!(setup.on_gesture(Gesture::Swipe { dir, from, to: from }, cx), Action::None));
+            });
+            draw(&mut setup, &t, screen);
+            (setup.current(), setup.header.page, setup.header.pages)
+        };
+        let mut on = vec![swipe(Direction::Right)];
+        assert_eq!((on[0].0, on[0].1), (Page::Welcome, 0), "nothing before the first page");
+        while on.len() < 2 || on[on.len() - 1] != on[on.len() - 2] {
+            on.push(swipe(Direction::Left));
+        }
+        on.pop();
+        let whole: Vec<_> = on.iter().filter(|(_, part, _)| *part == 0).map(|(page, ..)| *page).collect();
+        assert_eq!(whole, [Page::Welcome, Page::Turning, Page::Books, Page::Ready]);
+        assert_eq!(on.len(), whole.iter().map(|page| on.iter().find(|(at, ..)| at == page).unwrap().2).sum::<usize>());
+        assert_eq!(on.len() > whole.len(), parts, "{on:?}");
+        assert!(due(&store.settings()), "only Start ends it");
+        for _ in 0..on[on.len() - 1].1 {
+            assert_eq!(swipe(Direction::Right).0, Page::Ready);
+        }
+        assert_eq!(swipe(Direction::Right).0, Page::Books);
+    }
+}
+
 /// The hand changes the bar and the sides at once, and where a panel stands;
 /// halves are the same for both.
 #[test]
