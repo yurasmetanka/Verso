@@ -414,7 +414,15 @@ impl Thumbnails {
     }
 
     pub(super) fn repaired(&mut self, ids: &[String]) {
-        self.failed.retain(|(id, _)| !ids.contains(id));
+        let prefetching = &mut self.prefetching;
+        self.failed.retain(|(id, cover)| {
+            let repaired = ids.contains(id);
+            if repaired {
+                // The prefetcher is through with it, and has to try it again.
+                prefetching.retain(|key| key.0 != *cover);
+            }
+            !repaired
+        });
     }
 
     /// Evicts any upscaled fallback entries whose crisp hero PNG has finished
@@ -879,6 +887,14 @@ mod tests {
         assert!(cache.failed.is_empty());
         assert!(cache.load(&store, &book("missing"), w, h, Fit::Cover).is_none());
         assert_eq!(cache.requests, ["missing"]);
+        // Once repaired, it is decoded in the background too.
+        image::GrayImage::from_pixel(covers::WIDTH, covers::HEIGHT, image::Luma([136]))
+            .save(crate::library::covers::in_shard(store.cover_path("missing")))
+            .unwrap();
+        cache.repaired(&["missing".into()]);
+        cache.prefetch(vec![spec("missing", Fit::Cover)]);
+        cache.wait_prefetch();
+        assert!(cache.images.contains_key(&("missing".to_owned(), w, h, Fit::Cover)));
         // Cleared covers aren't brought back by work already queued.
         cache.clear();
         cache.wait_prefetch();
