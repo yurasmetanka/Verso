@@ -53,8 +53,8 @@ don't link paths inside it from public files.
 | `scripts/kindle-awake.sh on\|off\|status` | Keep the Kindle from sleeping during device work |
 | `scripts/kindle-screenshot.sh [out]` | PNG of the Kindle's screen (read-only) |
 | `scripts/test-launcher.sh` | Launcher update and rollback tests with fake Kindle commands |
-| `scripts/test-package.sh`, `scripts/test-release.sh` | Package from existing Kindle and Kobo builds (licenses, ELF guard); `release.sh`'s pre-release guard and the release asset names |
-| `scripts/package.sh [--kobo]` / `scripts/sign-release.sh` | Build a release / sign it, Kobo's too if packaged (the user signs: the key has a password) |
+| `scripts/test-package.sh`, `scripts/test-release.sh` | Package from existing Kindle and Kobo builds (licenses, ELF guard); `release.sh`'s pre-release guard, the release asset names, and that the original's workflows stay off |
+| `scripts/package.sh [--kobo]` / `scripts/sign-release.sh` | Build a release / sign it, Kobo's too if packaged (the user signs: the key has a password). Steps, and merging the original project: `docs/releasing.md` |
 
 ## Rules that break things
 

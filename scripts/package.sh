@@ -48,7 +48,7 @@ VERSION="$(cargo pkgid -p verso | sed 's/.*[#@]//')"
 OUT="${OUT:-target/package/$VERSION}"
 [ "$KOBO" = 0 ] || OUT="$OUT/kobo"
 # OUT is deleted below: never the checkout, target/, or the staged files.
-out_abs="$(realpath -m "$OUT")"
+out_abs="$(python3 -Ic 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$OUT")" # no realpath -m on macOS
 for staged in "$ROOT/target/package/stage/" "$ROOT/target/package/stage-kobo/"; do
     case "$staged" in
     "$out_abs"/*) die "refusing to replace $OUT: it holds the checkout or the staged files" ;;

@@ -183,7 +183,14 @@ Keep verification focused and fast:
 
 ---
 
-## 5. Commit style
+## 5. Releases
+
+How this fork is released, and what to keep when merging the original
+project, is in [docs/releasing.md](docs/releasing.md).
+
+---
+
+## 6. Commit style
 
 - Keep each commit a self-contained logical unit (one completed feature phase,
   one bug fix or one standalone docs update). Keep unrelated changes out.

@@ -33,7 +33,8 @@ jobs:
   mirror:
     name: Upload to R2
     # Pre-releases (scripts/release.sh --prerelease) stay on GitHub only.
-    if: github.event_name != 'release' || !github.event.release.prerelease
+    # And only for the original project: this fork's releases stay on GitHub too.
+    if: github.repository == 'ShaderCompilation/Verso' && (github.event_name != 'release' || !github.event.release.prerelease)
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.tag || github.event.release.tag_name }}

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Releases the version in Cargo.toml in one go: scripts/release.sh tag, wait for
-# the Release workflow, then scripts/release.sh publish (asks for the signing
-# key's password).
+# the Release workflow, then scripts/release.sh publish (signs on this computer).
 #
 # Safe to rerun after a failed build, a wrong password or Ctrl-C: a tag that is
 # already on origin isn't pushed again.
@@ -9,13 +8,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 trap 'exit 130' INT # gh may swallow Ctrl-C; don't go on to the next step
 
+# As in release.sh: gh's own choice in a fork's clone can be the original project.
+REPO=yurasmetanka/Verso
+export GH_REPO="$REPO"
+
 die() { echo "release-all.sh: $*" >&2; exit 1; }
 
 # Fail now rather than after the build.
 command -v gh >/dev/null || die "gh CLI is required (https://cli.github.com/)"
 gh auth status >/dev/null 2>&1 || die "gh is not logged in; run 'gh auth login'"
 command -v minisign >/dev/null || die "minisign is required to sign the release"
-key="${VERSO_SIGNING_KEY:-$HOME/.minisign/verso-main.key}"
+key="${VERSO_SIGNING_KEY:-$HOME/.minisign/verso-fork.key}"
 [ -f "$key" ] || die "no secret key at $key"
 
 version="$(cargo pkgid -p verso | sed 's/.*[#@]//')"
@@ -43,7 +46,7 @@ for _ in {1..24}; do
     [ -z "$run" ] || break
     sleep 5
 done
-[ -n "$run" ] || die "no Release run appeared for $tag (check: gh run list --workflow=release.yml)"
+[ -n "$run" ] || die "no Release run appeared for $tag (check: gh run list --repo $REPO --workflow=release.yml)"
 
 # gh run watch can also stop on a network error, so ask for the result itself.
 echo "==> waiting for build $run"
@@ -55,14 +58,14 @@ while :; do
     "completed success") break ;;
     "completed "*)
         gh run view "$run" --log-failed | tail -n 40 || true
-        die "build ended with '${result#completed }'; to retry it: gh run rerun $run --failed, then $0" ;;
+        die "build ended with '${result#completed }'; to retry it: gh run rerun $run --repo $REPO --failed, then $0" ;;
     "") [ $((++unreadable)) -lt 30 ] || die "cannot read the state of build $run from gh; once it works again, rerun $0" ;;
     *) unreadable=0 ;;
     esac
     sleep 10
 done
 
-printf '\a' # the password prompt is next
+printf '\a' # a password prompt may be next
 echo "==> build finished; publishing $tag (commit ${commit:0:7})"
 [ "$commit" = "$(git rev-parse HEAD)" ] ||
     echo "    note: HEAD is not the tagged commit; Ctrl-C if you meant to release newer work"

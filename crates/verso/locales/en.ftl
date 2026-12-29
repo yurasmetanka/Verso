@@ -2153,7 +2153,7 @@ pack-panel-place = It’s number { $place } of { $count } in your list of dictio
 pack-panel-off = It’s turned off in your list of dictionaries.
 pack-panel-charge = It’s a large download. Connect the charger first.
 pack-panel-get = Get
-pack-sheet-needs-newer-place = It needs Verso { $version } or newer. Update Verso in Settings → General → Updates.
+pack-sheet-needs-newer-verso = It needs a newer version of Verso.
 get-dicts-action-update = Update
 get-dicts-action-stop = Stop
 

@@ -513,7 +513,12 @@ fn one_check_at_a_time() {
 #[test]
 fn each_platform_reads_its_own_manifest() {
     for (configured, kindle, kobo) in [
-        (None, "https://updates.verso-reader.app/latest.json", "https://updates.verso-reader.app/kobo/latest.json"),
+        // The fork's own releases. The original's would replace it with their Verso.
+        (
+            None,
+            "https://github.com/yurasmetanka/Verso/releases/latest/download/latest.json",
+            "https://github.com/yurasmetanka/Verso/releases/latest/download/kobo/latest.json",
+        ),
         (Some("http://localhost:8000/"), "http://localhost:8000/latest.json", "http://localhost:8000/kobo/latest.json"),
         (Some("http://localhost:8000/my.json"), "http://localhost:8000/my.json", "http://localhost:8000/my.json"),
     ] {
@@ -530,6 +535,15 @@ fn sources_and_sizes() {
     assert_eq!(s.signature_url(), "http://localhost:8000/latest.json.minisig");
     assert!(Source { url: RELEASES_URL.into(), keys: vec![] }.https_only());
     assert_eq!(app_version().to_string(), env!("CARGO_PKG_VERSION"));
+}
+
+/// A merge that took the original's version, or left `UPSTREAM_VERSION` at one
+/// whose notes were never merged.
+#[test]
+fn the_version_is_ours_and_ahead_of_the_merged_one() {
+    assert!(whats_new::notes_for(&upstream_version()).is_some(), "UPSTREAM_VERSION has no release notes");
+    assert!(app_version() > upstream_version(), "keep the fork's version in Cargo.toml, above the one merged");
+    assert!(whats_new::notes_for(&app_version()).is_some(), "this version has no release notes");
 }
 
 impl Bench {

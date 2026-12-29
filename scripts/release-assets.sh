@@ -22,8 +22,8 @@
 #                                                 never shown on a device),
 #                                                 a Kobo line when DIR
 #                                                 (either layout) has a Kobo
-#                                                 release, the install guide
-#                                                 and the sponsors link
+#                                                 release, how to install and
+#                                                 a line about the original
 set -euo pipefail
 
 die() {
@@ -86,9 +86,8 @@ body() {
         printf '\nKobo (experimental): %s\n' "${zip##*/}"
         break
     done
-    printf '\nInstall guide: https://verso-reader.app/install\n'
-    # The website's release notes drop this line and the one above by their labels.
-    printf '\nSupport Verso: https://github.com/sponsors/ShaderCompilation\n'
+    printf '\nTo install: unpack the verso-*.zip into the top folder of the Kindle drive.\n'
+    printf '\nA personal fork of [Verso](https://verso-reader.app), not its official release.\n'
 }
 
 case "${1:-}" in

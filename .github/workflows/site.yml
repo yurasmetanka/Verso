@@ -12,6 +12,8 @@ permissions: {}
 jobs:
   deploy-hook:
     name: Rebuild verso-reader.app
+    # Only for the original project: this fork has no website.
+    if: github.repository == 'ShaderCompilation/Verso'
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Cloudflare Pages build

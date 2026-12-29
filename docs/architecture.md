@@ -13,7 +13,7 @@ Kindle hardware and firmware specifics live in [kindle-notes.md](kindle-notes.md
 | `crates/verso` | Main e-reader binary (`desktop`, `kindle` or `kobo` feature; compile error unless exactly one is enabled). |
 | `crates/verso-mdns` | Minimal RFC 6762 IPv4 mDNS responder (`verso-mdns` binary + helper lib, `libc`-only). Separate binary because BusyBox `pidof`/`killall` match by executable name and would confuse a second `verso` process with the main app. Keeps its own crate version so app releases don't churn `tools`. |
 | `crates/verso-titlebar` | `std`-only X11 client the launcher runs below firmware 5.12.4 to shrink the framework's title bar to 1 px and back (kindle-notes.md §4). Own binary and crate version like `verso-mdns`. |
-| `crates/verso-update` | Release manifests (`latest.json`), Ed25519 minisign verification (`keys/main.pub`, `keys/backup.pub`), component SHA-256 hashing, `installed.json`, staging plans, launcher exit codes/rollback types and the `verso-release` packaging CLI. |
+| `crates/verso-update` | Release manifests (`latest.json`), Ed25519 minisign verification (`keys/fork.pub`), component SHA-256 hashing, `installed.json`, staging plans, launcher exit codes/rollback types and the `verso-release` packaging CLI. |
 | `crates/verso-dict` | The StarDict disk index (hashed `fold` keys), `.ifo` metadata, and prebuilt indexes from dictionary packs: `build_prebuilt` writes one with `INDEX_FORMAT` in the signature slot, `adopt` stamps the device's fingerprint and renames it into the cache. Bump `INDEX_FORMAT` when the layout or `fold` changes. |
 | `crates/verso-wordforms` | Memory-mapped `.vwf` (`memmap2` + `fst`) form→lemma packs for dictionary base-form lookup, shared Unicode folding (case, Cyrillic stress/ё, Arabic/Hebrew marks, ي/ك) and the `vwf-build` OpenCorpora builder. |
 | `crates/fbink-sys` | Builds `third_party/FBInk` from source via `cc` for the platform its `kindle` or `kobo` feature names (Kobo adds i2c-tools' `smbus.c`), with one pre-generated ARM bindings file for both. `FBINK_FIXES` in `build.rs` adds Kindles the submodule doesn't know to a copy of its model table. |
@@ -344,14 +344,15 @@ the saved `ReadingInfo`: never open a book or ask the engine for it.
 
 ### Updates and modules (`verso-update`, `update/`)
 
-- **Hosting:** `.github/workflows/updates-mirror.yml` copies each published
-  GitHub Release to a public R2 bucket, `updates.verso-reader.app`: the
-  Kindle's files at its root and the Kobo's under `kobo/`, archives first and
-  manifests last, so a manifest never names a missing file. Manifests,
-  catalogs and the KPM repository `kpm.json` are `no-cache`, archives immutable.
-  Every build keeps the address it shipped with, so it can't move. The host isn't trusted (the manifest is signed), and the app has no
-  GitHub fallback. `release.sh` publishes only plain versions as latest;
-  pre-releases (`--prerelease`) never reach the mirror or devices.
+- **Hosting:** the fork's own GitHub Releases, `releases/latest/download/`
+  (`RELEASES_URL`; steps in `docs/releasing.md`). Every build keeps the address
+  it shipped with, so it can't move. The host isn't trusted: the manifest is
+  signed with `keys/fork.pub`. `release.sh` publishes only plain versions as
+  latest, so pre-releases never reach devices. The original project's mirror,
+  website and dictionary workflows are skipped here.
+- **Versions:** Verso has one version, the fork's. Compare what the original
+  publishes (a dictionary pack's `min_app`) with `upstream_version()`,
+  never `app_version()`.
 - **Kobo:** its components are in `dist/kobo/components.json`, its manifest is
   `kobo/latest.json` with its archives beside it, and its install root is
   `.adds`, so `verso/` components land in `.adds/verso`. Starting files
@@ -389,8 +390,8 @@ the saved `ReadingInfo`: never open a book or ask the engine for it.
 
 ### Dictionary catalog and installer (`verso-update`, `dictionary/downloads.rs`, `verso-dict`)
 
-- **Catalog & key:** `dictionaries/catalog.json` sits on the same R2 bucket,
-  signed by `keys/catalog.pub` (`CATALOG_KEYS`, trusted comment
+- **Catalog & key:** `dictionaries/catalog.json` sits on the original
+  project's server, signed by `keys/catalog.pub` (`CATALOG_KEYS`, trusted comment
   `verso-dictionaries <date>`). Release keys never verify the catalog and
   `catalog.pub` never verifies app releases, so a leaked catalog key can't ship
   code.

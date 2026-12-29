@@ -46,7 +46,8 @@ KPM v2 repository with the one package `verso` and this release's `.kpkg`
 as its only artifact, under a relative URL. KPM resolves a relative URL
 against the repository's own, so the file must sit beside the `.kpkg`.
 
-`.github/workflows/updates-mirror.yml` uploads it, uncached, to
+This fork has no KPM repository: install its `.kpkg` from a `file://` path. In
+the original project, `.github/workflows/updates-mirror.yml` uploads it, uncached, to
 `https://updates.verso-reader.app/kpm.json` after the archives. Users add it
 once and install by name, from kTerm or SSH (the search bar's `;kpm`
 silently drops arguments containing `.` or `:`, so it can't add the

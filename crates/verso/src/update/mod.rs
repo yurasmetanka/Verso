@@ -48,11 +48,15 @@ pub use launch::{can_install, mark_started, mark_started_soon, rollback_details}
 #[cfg(test)]
 use status::offered;
 
-/// The newest release, on the R2 bucket that
-/// `.github/workflows/updates-mirror.yml` fills from each published GitHub
-/// Release: each platform's manifest ([`manifest_path`]) under this folder.
-/// Archive URLs resolve against the manifest. `VERSO_UPDATE_URL` replaces it.
-pub const RELEASES_URL: &str = "https://updates.verso-reader.app/";
+/// The fork's newest GitHub Release: the manifest ([`manifest_path`]) and its
+/// archives, by name. Archive URLs resolve against the manifest.
+/// `VERSO_UPDATE_URL` replaces it.
+pub const RELEASES_URL: &str = "https://github.com/yurasmetanka/Verso/releases/latest/download/";
+
+/// The original project's release this code last merged. Never shown: Verso has
+/// one version ([`app_version`]). Only the original's dictionary catalog is
+/// compared with it, because a pack's `min_app` counts the original's releases.
+const UPSTREAM_VERSION: &str = "0.6.8";
 
 /// A platform's manifest in a release folder: the Kindle's `latest.json`
 /// at its root, the Kobo's in `kobo/` with the Kobo's archives beside it.
@@ -90,6 +94,11 @@ pub const DAILY_CHECK: u64 = 24 * 60 * 60;
 /// This build's version.
 pub fn app_version() -> Version {
     env!("CARGO_PKG_VERSION").parse().expect("the crate version is a release version")
+}
+
+/// The original project's version this build is based on.
+pub fn upstream_version() -> Version {
+    UPSTREAM_VERSION.parse().expect("the original's version is a release version")
 }
 
 /// Where release files live: the storage root that component install

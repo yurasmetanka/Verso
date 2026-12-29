@@ -95,7 +95,7 @@ impl<'a> Standing<'a> {
         let failure = status.failed.iter().find(|(id, _)| *id == pack.id).map(|(_, error)| error);
         Self {
             too_new: matches!(state, RowState::Available | RowState::Update)
-                && pack.min_app > crate::update::app_version(),
+                && pack.min_app > crate::update::upstream_version(),
             failure: failure.filter(|_| resting),
             state,
         }

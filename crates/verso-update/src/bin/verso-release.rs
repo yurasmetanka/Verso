@@ -218,7 +218,7 @@ fn run() -> Result<()> {
 fn release_keys_or(files: &[String]) -> Result<(Vec<&str>, String)> {
     if files.is_empty() {
         let names = release_key_names();
-        ensure!(!names.is_empty(), "no release keys are built in: add crates/verso-update/keys/main.pub");
+        ensure!(!names.is_empty(), "no release keys are built in: add crates/verso-update/keys/fork.pub");
         Ok((release_keys(), format!("built-in keys ({})", names.join(", "))))
     } else {
         Ok((files.iter().map(String::as_str).collect(), "the given keys".into()))

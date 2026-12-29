@@ -1,0 +1,14 @@
+Verso 0.7.0 brings the new design. It is the first release of this fork,
+and updates now come from here.
+
+## New
+- A new look for Home, Library, reading, Settings, Reading Stats and lookups.
+- Your hand: panels open on the side of the hand you hold the Kindle with.
+- Slide along the edge of a page to change the light.
+- Quick settings you arrange by dragging.
+- Tap turns: turn pages only by swiping.
+- A line under the cover on the sleep screen.
+
+## Changed
+- Updates come from this fork only. Dictionaries still come from the
+  original Verso.

@@ -52,8 +52,6 @@ jobs:
 
       - name: Verify tag matches Cargo.toml and release notes exist
         id: verify
-        env:
-          RELEASE_KOBO: ${{ vars.RELEASE_KOBO }}
         if: steps.check.outputs.skip != 'true'
         run: |
           VERSION="$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
@@ -68,14 +66,14 @@ jobs:
             echo "Missing or empty release notes: $NOTES" >&2
             exit 1
           fi
+          # The release keys and the update address, which a merge of the
+          # original project could have changed.
+          scripts/release.sh check
 
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "released=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-          if [ "$RELEASE_KOBO" = true ]; then
-            echo 'platforms=["kindle","kobo"]' >> "$GITHUB_OUTPUT"
-          else
-            echo 'platforms=["kindle"]' >> "$GITHUB_OUTPUT"
-          fi
+          # This fork is for the Kindle only.
+          echo 'platforms=["kindle"]' >> "$GITHUB_OUTPUT"
 
   package:
     name: Package ${{ matrix.platform }}
