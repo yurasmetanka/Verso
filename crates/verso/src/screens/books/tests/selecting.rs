@@ -366,6 +366,8 @@ fn finishing_several_counts_the_books_in_folders_and_ends_the_selection() -> any
     let t = Theme::for_dpi(300);
     let screen = Rect::new(0, 0, 1272, 1696);
     let mut books = browsing_books_live(&t, screen, Rc::new(Worker::stub()), store.clone());
+    // The first scan says /books isn't there, over any other toast.
+    wait_while(&mut books, &t, screen, |b| b.missing_roots.is_empty());
     with_cx(&t, screen, |cx| {
         books.navigate(Some("/books".into()), cx);
         for (title, text, done, toast) in [
