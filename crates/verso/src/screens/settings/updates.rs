@@ -578,11 +578,11 @@ impl Page for UpdatesPage {
         self.go_back_sheet = None;
     }
 
-    /// Scripted screenshots wait for a running check.
     fn tap_pending(&self) -> bool {
         self.asked && self.status.checking
     }
 
+    /// Scripted screenshots wait for a running check.
     fn busy(&self) -> bool {
         self.status.checking
     }

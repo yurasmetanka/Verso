@@ -104,6 +104,12 @@ impl Target {
         self.hits.iter().map(|r| r.distance_squared(p)).min().unwrap_or(i64::MAX)
     }
 
+    /// What lies over it, drawn after it (`DrawCx::cover_touches`).
+    pub fn covers<'a>(&self, targets: &'a [Self]) -> impl Iterator<Item = Rect> + use<'a> {
+        let above = targets.iter().rposition(|t| t.hits == self.hits).map_or(targets.len(), |i| i + 1);
+        targets[above..].iter().filter(|t| t.parts.is_empty()).flat_map(|t| t.hits.iter().copied())
+    }
+
     /// Where a finger is still on it.
     pub fn touch_areas(&self) -> Vec<Rect> {
         self.hits.iter().map(|r| r.inset(-self.reach)).collect()

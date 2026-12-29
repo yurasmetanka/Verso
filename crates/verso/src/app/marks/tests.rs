@@ -19,6 +19,8 @@ const ROW: Rect = Rect::new(16, 160, 160, 64);
 const SLOW: Rect = Rect::new(16, 320, 160, 64);
 /// Does nothing.
 const DEAD: Rect = Rect::new(16, 480, 160, 64);
+/// Something over one end of it, as a message is.
+const OVER: Rect = Rect::new(136, 480, 80, 64);
 /// Where the screen says that it is busy.
 const BUSY: Rect = Rect::new(320, 480, 64, 64);
 
@@ -40,6 +42,7 @@ impl Screen for Buttons {
         for rect in [TILE, ROW, SLOW, DEAD] {
             cx.tap(rect, Look::Inverted, rect, 0);
         }
+        cx.cover_touches(OVER);
     }
 
     fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
@@ -166,6 +169,8 @@ fn a_finger_that_goes_away_and_a_tap_without_a_result_take_the_mark_back() {
 
     b.tap(DEAD);
     assert_eq!(b.app.frame(), mark(DEAD));
+    let end = DEAD.intersect(&OVER).unwrap();
+    assert_eq!((b.gray(DEAD), b.gray(end)), (INK, PAPER), "what lies over it stays as it is");
     assert_eq!(b.app.frame(), unmark(DEAD));
     assert!(b.gray(DEAD) == PAPER && !b.app.busy());
 }

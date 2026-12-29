@@ -80,13 +80,17 @@ struct Mark {
 }
 
 impl Mark {
-    fn new(target: Target, canvas: &mut Canvas) -> Option<Self> {
+    /// Marks `target`, one of `targets`, but not what lies over it.
+    fn new(target: Target, targets: &[Target], canvas: &mut Canvas) -> Option<Self> {
         let area = target.area(canvas.bounds());
         if area.is_empty() {
             return None;
         }
         let under = canvas.take_copy(area);
+        let over = target.covers(targets).filter_map(|rect| rect.intersect(&area));
+        let over: Vec<_> = over.map(|rect| (rect, canvas.take_copy(rect))).collect();
         target.mark(canvas);
+        over.iter().for_each(|(rect, pixels)| canvas.put_back(*rect, pixels));
         Some(Self { target, area, under, sent: None, pending: None, passed: false, held_long: false, said: false })
     }
 }
@@ -144,7 +148,7 @@ impl Marks {
         let targets = &self.targets;
         let mut again = |old: Mark| match targets.iter().rev().find(|t| t.hits == old.target.hits) {
             Some(target) => {
-                let Mark { target, area, under, .. } = Mark::new(target.clone(), canvas)?;
+                let Mark { target, area, under, .. } = Mark::new(target.clone(), targets, canvas)?;
                 Some(Mark { target, area, under, ..old })
             }
             None => kept.then_some(old),
@@ -290,7 +294,7 @@ impl App {
         for under in self.marks.tapped.extract_if(.., |m| m.area.intersect(&area).is_some()).collect::<Vec<_>>() {
             self.lift(under);
         }
-        if let Some(mark) = Mark::new(target, &mut self.canvas) {
+        if let Some(mark) = Mark::new(target, &self.marks.targets, &mut self.canvas) {
             self.diff.commit_area(&self.canvas, mark.area);
             let changes = mark.target.changes(self.canvas.bounds());
             self.marks.queue.extend(changes.into_iter().map(|rect| Update { rect, mode: RefreshMode::Fast }));
