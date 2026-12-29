@@ -174,6 +174,19 @@ impl Toast {
         self.place(cx).panel.rect()
     }
 
+    /// `draw`, for a message that a tap takes away or stops.
+    pub fn draw_to_tap(&self, cx: &mut DrawCx) -> Rect {
+        let placed = self.place(cx);
+        let rect = self.draw(cx);
+        // All of it takes a tap, and its cross shows it if it has one.
+        let radius = cx.theme.sizes.radius_tile;
+        match placed.stop {
+            Some(stop) => cx.tap(rect, Look::Inverted, stop, radius),
+            None => cx.tap(rect, Look::Inverted, rect.inset(radius / 2), radius),
+        }
+        rect
+    }
+
     /// Draws the message; returns where it is.
     pub fn draw(&self, cx: &mut DrawCx) -> Rect {
         let t = cx.theme;
@@ -192,12 +205,6 @@ impl Toast {
             cx.canvas.fill_rounded_rect(stop, t.sizes.radius_tile as f32, PAPER);
             cx.icon(Icon::Close, stop, t.sizes.icon, INK);
         }
-        // All of it takes a tap, and its cross shows it if it has one.
-        let (rect, radius) = (placed.panel.rect(), t.sizes.radius_tile);
-        match placed.stop {
-            Some(stop) => cx.tap(rect, Look::Inverted, stop, radius),
-            None => cx.tap(rect, Look::Inverted, rect.inset(radius / 2), radius),
-        }
-        rect
+        placed.panel.rect()
     }
 }

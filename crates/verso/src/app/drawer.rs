@@ -1695,7 +1695,7 @@ pub(super) mod tests {
             }
             assert!(d.app.drawer.is_none(), "{kind:?}");
             settle(&mut d.app);
-            d.app.frame();
+            d.app.answer_frame();
             (d.app.stack.len(), d.app.stack.last().unwrap().name())
         };
         assert_eq!(open(&mut d, Tile::Settings, false), (2, PageId::Reading.log_name()));

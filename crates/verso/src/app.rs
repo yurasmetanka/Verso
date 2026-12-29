@@ -641,7 +641,8 @@ impl App {
     }
 
     fn show_exit_prompt(&mut self, ssh: bool) {
-        self.on_gesture(Gesture::Cancel(crate::geom::Point::default()));
+        // Not `on_gesture`: what was tapped for it stays marked until it shows.
+        self.route_gesture(Gesture::Cancel(crate::geom::Point::default()));
         self.toast = None;
         self.toast_touch = false;
         self.exit_prompt = Some(ExitPrompt::new(ssh, None, self.l10n));
@@ -791,7 +792,7 @@ impl App {
             // A kept canvas under an overlay can still hold an earlier toast.
             shot = screenshot.then(|| screenshot::Shot::of(cx.canvas));
             if let Some(toast) = &self.toast {
-                self.toast_rect = toast.draw(&mut cx);
+                self.toast_rect = toast.draw_to_tap(&mut cx);
             }
             self.marks.targets = std::mem::take(&mut cx.targets);
         }
@@ -948,8 +949,17 @@ impl App {
         }
         let before =
             marks::Before { redraw: self.needs_redraw, pending: self.tap_pending(), toast: self.toast.is_some() };
+        let layers = self.layers();
         self.route_gesture(g);
+        self.marks.outdated |= self.layers() != layers;
         self.mark_after(&g, &before);
+    }
+
+    /// Which screen is on top, and what is over it.
+    fn layers(&self) -> (usize, Option<*const ()>, [bool; 3]) {
+        let top = self.stack.last().map(|s| std::ptr::from_ref(&**s).cast());
+        let over = [self.drawer.is_some(), self.exit_prompt.is_some(), self.usb_prompt.is_some()];
+        (self.stack.len(), top, over)
     }
 
     fn route_gesture(&mut self, g: Gesture) {
@@ -1086,7 +1096,8 @@ impl App {
         let drawer = self.drawer.as_ref().map(TopDrawer::deadline);
         let dark = self.dark_pending.map(|(_, due)| due);
         let toast = self.toast.as_ref().and_then(|t| t.until);
-        let turn = self.turn_clean_up_due();
+        // Paid by a frame, which would have to wait.
+        let turn = self.turn_clean_up_due().filter(|_| held.is_none());
         [screen, idle, drawer, toast, self.wake_cleanup, dark, self.screenshot_due, turn, held]
             .into_iter()
             .flatten()
@@ -1253,8 +1264,9 @@ impl App {
     /// every frame, so it never outlives it. A turn that became a flash on the
     /// way swipes only if flashes are to (`Settings::swipe_flashes`).
     pub fn take_swipe(&mut self, updates: &[Update]) -> Option<TurnDirection> {
-        // Not for a mark, which goes out before the page.
-        let swipe = self.swipe.take_if(|_| !self.marks.alone)?;
+        // Not for a mark, which goes out before the page, nor while the page
+        // waits for one.
+        let swipe = self.swipe.take_if(|_| !self.marks.alone && !self.needs_redraw)?;
         let flashes = updates.iter().any(|u| u.mode >= RefreshMode::Clean);
         let may = !flashes || self.services.as_ref().is_some_and(|s| s.store.settings().swipe_flashes);
         may.then_some(swipe)
@@ -1514,7 +1526,8 @@ impl App {
     pub fn on_sleep(&mut self) {
         // Cancel captures before dropping raw touch state, including overlays.
         self.on_gesture(Gesture::Cancel(crate::geom::Point::default()));
-        self.marks.clear();
+        // A transparent sleep picture shows the page around it.
+        self.marks.wipe(&mut self.canvas);
         self.drop_drawer();
         self.sleep_drawer = None;
         // The requested frame never drew; the wake frame is a different screen.

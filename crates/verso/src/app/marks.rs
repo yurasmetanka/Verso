@@ -11,7 +11,8 @@
 //! A slow action (`Screen::tap_pending`) keeps its mark. For `BUSY_AFTER` the
 //! picture stays as it was too, so nothing shows between the mark and the
 //! result; then the screen may say that it is busy, and the mark is drawn
-//! again on whatever still has the button.
+//! again on whatever still has the button. A touch on something else shows at
+//! once all the same, and what comes of it doesn't wait for the slow one.
 
 use std::time::{Duration, Instant};
 
@@ -42,10 +43,10 @@ pub(super) struct Marks {
     pub targets: Vec<Target>,
     /// Under the finger.
     finger: Option<Mark>,
-    /// Tapped, and the result isn't on the panel yet.
-    tapped: Option<Mark>,
-    /// Answered, and the next frame draws over it.
-    leaving: Option<Mark>,
+    /// Tapped, and the result isn't on the panel yet. Never one over another.
+    tapped: Vec<Mark>,
+    /// Answered, and the next frame draws over them.
+    leaving: Vec<Mark>,
     /// Changes of marks, to go out before any other frame.
     queue: Vec<Update>,
     /// How long a mark stands at least. Zero until `App::set_mark_time`.
@@ -54,8 +55,11 @@ pub(super) struct Marks {
     pub alone: bool,
     /// The frame just made replaces a mark.
     answered: bool,
-    /// This touch is a second tap on what still waits: nobody gets it.
+    /// This touch is a second tap on what still waits, or falls on a screen
+    /// that isn't on the panel yet: nobody gets it, unless it is a swipe.
     pub swallowed: bool,
+    /// The picture is of what was there before the screen on top.
+    pub outdated: bool,
 }
 
 struct Mark {
@@ -67,6 +71,10 @@ struct Mark {
     sent: Option<Instant>,
     /// When it was tapped, while its action is still to be done.
     pending: Option<Instant>,
+    /// Something else was touched since: the picture no longer waits for it.
+    passed: bool,
+    /// Held long, which did nothing: the finger may move about on it.
+    held_long: bool,
     /// A message was up before the tap, so it isn't the answer.
     said: bool,
 }
@@ -79,7 +87,7 @@ impl Mark {
         }
         let under = canvas.take_copy(area);
         target.mark(canvas);
-        Some(Self { target, area, under, sent: None, pending: None, said: false })
+        Some(Self { target, area, under, sent: None, pending: None, passed: false, held_long: false, said: false })
     }
 }
 
@@ -89,6 +97,14 @@ impl Marks {
         *self = Self { time: self.time, swallowed: self.swallowed, ..Self::default() };
     }
 
+    /// `clear`, and `canvas` is as if nothing had been marked.
+    pub fn wipe(&mut self, canvas: &mut Canvas) {
+        for mark in self.finger.iter().chain(&self.tapped).chain(&self.leaving) {
+            canvas.put_back(mark.area, &mark.under);
+        }
+        self.clear();
+    }
+
     /// Where marks are.
     pub fn areas(&self) -> impl Iterator<Item = Rect> {
         self.finger.iter().chain(&self.tapped).map(|m| m.area)
@@ -96,13 +112,13 @@ impl Marks {
 
     /// When the frame that waits for a mark to be seen may go out.
     pub fn holds_until(&self) -> Option<Instant> {
-        let mark = self.tapped.as_ref()?;
-        let until = mark.sent.map_or_else(Instant::now, |sent| sent + self.time);
-        (!self.queue.is_empty() || Instant::now() < until).then_some(until)
+        let now = Instant::now();
+        let until = self.tapped.iter().map(|m| m.sent.map_or(now, |sent| sent + self.time)).max()?;
+        (!self.queue.is_empty() || now < until).then_some(until)
     }
 
     pub fn is_waiting(&self) -> bool {
-        self.tapped.is_some() || !self.queue.is_empty()
+        !self.tapped.is_empty() || !self.queue.is_empty()
     }
 
     /// The marks went to the panel.
@@ -115,7 +131,7 @@ impl Marks {
     /// After drawing on a canvas that kept what was on it: what was answered
     /// goes, as nothing else draws there.
     pub fn uncover(&mut self, canvas: &mut Canvas) {
-        if let Some(mark) = self.leaving.take() {
+        for mark in self.leaving.drain(..) {
             canvas.put_back(mark.area, &mark.under);
         }
     }
@@ -123,22 +139,23 @@ impl Marks {
     /// Marks again what a new frame drew unmarked. What the frame no longer
     /// has loses its mark, unless the frame `kept` the picture it is on.
     pub fn draw_again(&mut self, canvas: &mut Canvas, kept: bool) {
-        self.leaving = None;
-        for finger in [false, true] {
-            let slot = if finger { &mut self.finger } else { &mut self.tapped };
-            let Some(old) = slot.take() else { continue };
-            let new = self.targets.iter().rev().find(|t| t.hits == old.target.hits).cloned();
-            let mark = match new {
-                Some(target) => Mark::new(target, canvas).map(|new| Mark {
-                    target: new.target,
-                    area: new.area,
-                    under: new.under,
-                    ..old
-                }),
-                None => kept.then_some(old),
-            };
-            *(if finger { &mut self.finger } else { &mut self.tapped }) = mark;
-        }
+        self.leaving.clear();
+        self.outdated = false;
+        let targets = &self.targets;
+        let mut again = |old: Mark| match targets.iter().rev().find(|t| t.hits == old.target.hits) {
+            Some(target) => {
+                let Mark { target, area, under, .. } = Mark::new(target.clone(), canvas)?;
+                Some(Mark { target, area, under, ..old })
+            }
+            None => kept.then_some(old),
+        };
+        self.tapped = std::mem::take(&mut self.tapped).into_iter().filter_map(&mut again).collect();
+        self.finger = self.finger.take().and_then(again);
+    }
+
+    /// Something else is touched: the picture waits for no slow action now.
+    fn pass(&mut self) {
+        self.tapped.iter_mut().for_each(|m| m.passed = true);
     }
 }
 
@@ -190,7 +207,10 @@ impl App {
     pub(super) fn mark_before(&mut self, g: &Gesture) -> bool {
         if self.marks.swallowed && !matches!(g, Gesture::Down(_)) {
             self.marks.swallowed = !g.ends_touch();
-            return true;
+            // One over a row that waits still turns the page.
+            if !matches!(g, Gesture::Swipe { .. }) {
+                return true;
+            }
         }
         match *g {
             Gesture::Down(p) => {
@@ -198,7 +218,9 @@ impl App {
                 self.press(p)
             }
             Gesture::Move(_) | Gesture::Swipe { .. } | Gesture::Cancel(_) => {
-                if let Some(mark) = self.marks.finger.take() {
+                self.marks.pass();
+                let stays = |m: &Mark| matches!(*g, Gesture::Move(p) if m.held_long && m.target.is_hit(p));
+                if let Some(mark) = self.marks.finger.take_if(|m| !stays(m)) {
                     self.lift(mark);
                 }
                 false
@@ -213,50 +235,60 @@ impl App {
         let pending = (!before.pending && self.tap_pending()).then(Instant::now);
         // While something is, the touch may show what came of it.
         let quiet = !before.redraw && !before.pending;
-        let Some(mark) = &self.marks.finger else { return };
+        let Some(mark) = &mut self.marks.finger else { return };
         let held = mark.target.held;
         match g {
             // The mark is all that a touch changes: no need to draw the rest.
             Gesture::Down(_) if quiet && held == Held::Once && self.forced.is_empty() => self.needs_redraw = false,
             // A hold that did something ends like a tap, before the finger lifts.
-            Gesture::LongPress(_) if held == Held::Repeats || !self.needs_redraw => {}
+            Gesture::LongPress(_) if held == Held::Repeats || !self.needs_redraw => {
+                mark.held_long = held != Held::Drags;
+            }
             Gesture::Tap(_) | Gesture::End(_) | Gesture::LongPress(_) => {
-                if let Some(old) = self.marks.tapped.take() {
-                    self.lift(old);
-                }
-                self.marks.tapped = self.marks.finger.take().map(|m| Mark { pending, said: before.toast, ..m });
+                self.marks.pass();
+                let mark = self.marks.finger.take();
+                let tapped =
+                    mark.map(|m| Mark { pending: m.pending.or(pending), passed: false, said: before.toast, ..m });
+                self.marks.tapped.extend(tapped);
             }
             _ => {}
         }
     }
 
-    /// A finger came down at `p`: true for a second tap on what still waits.
+    /// A finger came down at `p`: true if nobody is to get this touch.
     fn press(&mut self, p: Point) -> bool {
         if let Some(mark) = self.marks.finger.take() {
             self.lift(mark);
         }
-        let is_done = self.is_answered();
-        if let Some(waiting) = &mut self.marks.tapped {
-            if waiting.target.is_hit(p) {
-                self.marks.swallowed = !is_done;
-                if is_done {
-                    self.marks.finger = self.marks.tapped.take();
-                }
-                return !is_done;
+        if self.marks.outdated && !self.marks.tapped.is_empty() && self.dark_pending.is_none() && !self.keeps_picture()
+        {
+            // It would do something on a screen that nobody has seen yet.
+            self.marks.pass();
+            self.marks.swallowed = true;
+            return true;
+        }
+        if let Some(i) = self.marks.tapped.iter().position(|m| m.target.is_hit(p)) {
+            let mark = &self.marks.tapped[i];
+            let counts = mark.target.held == Held::Repeats && self.is_answered(mark)
+                || self.stack.last().is_some_and(|s| s.awaits_second_tap());
+            if counts {
+                self.marks.finger = Some(self.marks.tapped.remove(i));
             }
-            // The picture is no longer what a touch elsewhere is for.
-            if self.needs_redraw && waiting.pending.take().is_some() {
-                return false;
-            }
+            self.marks.swallowed = !counts;
+            return !counts;
         }
         // The screen on top isn't the one in the picture.
         if self.keeps_picture() {
             return false;
         }
-        let Some(target) = Target::at(&self.marks.targets, p).cloned() else { return false };
+        let Some(target) = Target::at(&self.marks.targets, p).cloned() else {
+            // It can be a slider, which moves at once.
+            self.marks.pass();
+            return false;
+        };
         let area = target.area(self.canvas.bounds());
-        if let Some(waiting) = self.marks.tapped.take_if(|m| m.area.intersect(&area).is_some()) {
-            self.lift(waiting);
+        for under in self.marks.tapped.extract_if(.., |m| m.area.intersect(&area).is_some()).collect::<Vec<_>>() {
+            self.lift(under);
         }
         if let Some(mark) = Mark::new(target, &mut self.canvas) {
             self.diff.commit_area(&self.canvas, mark.area);
@@ -293,19 +325,20 @@ impl App {
             || self.stack.last().is_some_and(|s| s.keeps_canvas() || s.turning() || s.tap_pending())
     }
 
-    /// Whether the next frame shows what came of the tap: the result, a
-    /// message about it, or something else over the screen.
-    fn is_answered(&self) -> bool {
+    /// Whether the next frame shows what came of the tap on `mark`: the
+    /// result, a message about it, or something else over the screen.
+    fn is_answered(&self, mark: &Mark) -> bool {
         let covered = self.drawer.is_some() || self.exit_prompt.is_some() || self.usb_prompt.is_some();
-        let told = |m: &Mark| self.toast.is_some() && !m.said;
-        let waits = self.marks.tapped.as_ref().is_some_and(|m| m.pending.is_some() && !told(m));
-        self.dark_pending.is_none() && (!waits || covered || !self.tap_pending())
+        let told = self.toast.is_some() && !mark.said;
+        self.dark_pending.is_none() && (mark.pending.is_none() || told || covered || !self.tap_pending())
     }
 
     /// Until when no frame goes out, as the result is still on its way.
     pub(super) fn holds_frame(&self) -> Option<Instant> {
-        let until = self.marks.tapped.as_ref()?.pending? + BUSY_AFTER;
-        (self.needs_redraw && !self.is_answered() && Instant::now() < until).then_some(until)
+        let waits = |m: &Mark| m.pending.filter(|_| !m.passed && !self.is_answered(m));
+        // One that is answered doesn't wait for the others.
+        let until = self.marks.tapped.iter().map(waits).min()?? + BUSY_AFTER;
+        (self.needs_redraw && Instant::now() < until).then_some(until)
     }
 
     /// The marks' own frame if there is one: `None` when the app draws its
@@ -318,17 +351,19 @@ impl App {
             if self.marks.holds_until().is_some() {
                 return Some(Vec::new());
             }
-            if self.marks.tapped.is_none() || !self.is_answered() {
+            let tapped = std::mem::take(&mut self.marks.tapped);
+            let (answered, waiting): (Vec<_>, Vec<_>) = tapped.into_iter().partition(|m| self.is_answered(m));
+            self.marks.tapped = waiting;
+            if answered.is_empty() {
                 return None;
             }
-            let mark = self.marks.tapped.take()?;
             self.marks.answered = true;
             if self.needs_redraw && !self.keeps_picture() {
-                self.marks.leaving = Some(mark);
+                self.marks.leaving = answered;
                 return None;
             }
-            // Nothing came of it.
-            self.lift(mark);
+            // Nothing came of them.
+            answered.into_iter().for_each(|mark| self.lift(mark));
         }
         let updates = std::mem::take(&mut self.marks.queue);
         self.remember_fast_debt(&updates);

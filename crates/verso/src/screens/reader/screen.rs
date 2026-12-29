@@ -321,6 +321,9 @@ impl Screen for Reader {
             || self.adjust_pending
             || self.jump != 0
     }
+    fn awaits_second_tap(&self) -> bool {
+        self.reading_mark.waiting()
+    }
     fn deadline(&self) -> Option<Instant> {
         let step = match &self.overlay {
             Overlay::Menu(menu) => Some(menu.deadline()),

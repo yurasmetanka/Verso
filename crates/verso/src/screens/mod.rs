@@ -371,6 +371,11 @@ pub trait Screen {
     fn tap_pending(&self) -> bool {
         false
     }
+    /// A second tap on what was tapped last means something else than the
+    /// first, which still waits for it.
+    fn awaits_second_tap(&self) -> bool {
+        false
+    }
     /// True once after a frame that showed a page turn (for the exit
     /// performance line).
     fn take_page_turn(&mut self) -> bool {

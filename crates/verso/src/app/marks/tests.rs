@@ -28,6 +28,9 @@ struct Buttons {
     /// Taps on `SLOW`, and whether what it asked for is still on its way.
     asked: Rc<Cell<usize>>,
     pending: Rc<Cell<bool>>,
+    /// A second tap on `SLOW` counts too, as on a word in a book.
+    twice: bool,
+    swiped: Rc<Cell<bool>>,
 }
 
 impl Screen for Buttons {
@@ -40,6 +43,7 @@ impl Screen for Buttons {
     }
 
     fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
+        self.swiped.set(self.swiped.get() || matches!(g, Gesture::Swipe { .. }));
         let Gesture::Tap(p) = g else { return Action::None };
         if TILE.contains(p) {
             self.on = !self.on;
@@ -56,6 +60,10 @@ impl Screen for Buttons {
 
     fn tap_pending(&self) -> bool {
         self.pending.get()
+    }
+
+    fn awaits_second_tap(&self) -> bool {
+        self.twice && self.pending.get()
     }
 
     fn on_background(&mut self, cx: &mut EventCx) {
@@ -76,17 +84,21 @@ impl Screen for Page {
 struct Bench {
     app: App,
     asked: Rc<Cell<usize>>,
+    swiped: Rc<Cell<bool>>,
 }
 
 impl Bench {
     fn new() -> Self {
+        Self::of(Buttons::default())
+    }
+
+    fn of(screen: Buttons) -> Self {
         let info =
             DeviceInfo { name: "test".into(), width: 600, height: 800, dpi: 150, color: crate::gfx::ColorMode::Gray8 };
-        let screen = Buttons::default();
-        let asked = Rc::clone(&screen.asked);
+        let (asked, swiped) = (Rc::clone(&screen.asked), Rc::clone(&screen.swiped));
         let mut app = App::new(&info, Theme::for_dpi(150), Box::new(screen));
         app.frame();
-        Self { app, asked }
+        Self { app, asked, swiped }
     }
 
     fn down(&mut self, rect: Rect) {
@@ -106,7 +118,7 @@ impl Bench {
 
     /// `BUSY_AFTER` passes.
     fn wait(&mut self) {
-        let pending = self.app.marks.tapped.as_mut().and_then(|m| m.pending.as_mut());
+        let pending = self.app.marks.tapped.first_mut().and_then(|m| m.pending.as_mut());
         *pending.expect("something on its way") -= BUSY_AFTER;
     }
 }
@@ -165,10 +177,23 @@ fn the_screen_a_row_opens_has_no_mark() {
     assert_eq!(b.app.frame(), mark(ROW));
     assert!(!b.app.frame().is_empty() && !b.app.only_marked());
     assert_eq!((b.gray(ROW), b.app.stack.len()), (PAPER, 2));
-    // Nor does the picture after a sleep that came in between.
+    // Before it is on the panel, a tap would fall on what nobody has seen.
     let mut b = Bench::new();
+    b.app.set_mark_time(Duration::from_secs(60));
+    b.tap(ROW);
+    b.app.frame();
+    b.tap(TILE);
+    assert!(b.app.frame().is_empty() && b.gray(TILE) == PAPER && b.app.marks.outdated);
+}
+
+#[test]
+fn sleep_takes_marks_off_the_picture() {
+    let mut b = Bench::new();
+    b.tap(SLOW);
+    b.app.frame();
     b.down(DEAD);
     b.app.on_sleep();
+    assert_eq!((b.gray(SLOW), b.gray(DEAD)), (PAPER, PAPER));
     b.app.on_wake();
     b.app.answer_frame();
     assert!(b.gray(DEAD) == PAPER && !b.app.busy());
@@ -195,16 +220,38 @@ fn a_slow_one_stays_marked_until_its_result() {
     assert_eq!((b.gray(SLOW), b.gray(BUSY)), (PAPER, PAPER));
     b.tap(SLOW);
     assert_eq!(b.asked.get(), 2, "answered, it can be tapped again");
+    // A swipe that begins on it is no second tap.
+    b.down(SLOW);
+    b.app.on_gesture(Gesture::Swipe {
+        dir: crate::ui::gesture::Direction::Left,
+        from: SLOW.center(),
+        to: BUSY.center(),
+    });
+    assert!(b.swiped.get());
+
+    let mut b = Bench::of(Buttons { twice: true, ..Buttons::default() });
+    b.tap(SLOW);
+    b.tap(SLOW);
+    assert_eq!(b.asked.get(), 2, "the first waits for a second one");
 }
 
 #[test]
 fn other_buttons_work_while_one_waits_and_an_error_answers_it() {
     let mut b = Bench::new();
     b.tap(SLOW);
+    b.app.frame();
+    // Within the second in which the picture waits.
+    b.down(TILE);
+    assert_eq!(b.app.frame(), mark(TILE));
+    b.app.on_gesture(Gesture::Tap(TILE.center()));
+    assert!(!b.app.frame().is_empty() && !b.app.only_marked());
+    assert_eq!((b.gray(TILE), b.gray(SLOW), b.gray(BUSY)), (INK, INK, INK), "on, still marked, busy");
+    b.tap(DEAD);
     b.app.answer_frame();
-    b.tap(TILE);
+    assert_eq!((b.gray(DEAD), b.gray(SLOW)), (PAPER, INK));
+    b.app.on_background();
     b.app.answer_frame();
-    assert_eq!((b.gray(TILE), b.gray(SLOW)), (INK, PAPER), "the last one tapped has the mark");
+    assert_eq!(b.gray(SLOW), PAPER);
 
     let mut b = Bench::new();
     b.tap(SLOW);

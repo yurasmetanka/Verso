@@ -776,6 +776,9 @@ impl Screen for Books {
     fn tap_pending(&self) -> bool {
         self.reader.as_ref().is_some_and(Screen::tap_pending)
     }
+    fn awaits_second_tap(&self) -> bool {
+        self.reader.as_ref().is_some_and(Screen::awaits_second_tap)
+    }
     fn take_page_turn(&mut self) -> bool {
         self.reader.as_mut().is_some_and(|r| r.take_page_turn())
     }
