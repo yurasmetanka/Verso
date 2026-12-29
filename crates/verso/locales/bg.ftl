@@ -375,11 +375,6 @@ sleep-refused-kept-awake = Не може да заспи, докато „Без
 sleep-refused-failed = { $device } не може да премине в режим на заспиване
 report-saved = Отчетът е запазен: { $name }
 report-failed = Отчетът за проблем не може да се създаде
-report-sheet-saved =
-    Запазен в:
-    { $path }
-
-    Копирайте го през Wi-Fi пренос → Файлове → Отчети (или през USB) и го приложете към доклад за грешка. Имената на книгите са премахнати.
 screenshot-still-saving = Предишната екранна снимка още се запазва
 screenshot-save-failed = Екранната снимка не може да се запази
 screenshot-saved = Екранната снимка е запазена: { $name }
@@ -453,7 +448,6 @@ folder-library-already = Тази папка вече е във вашата б�
 folder-added = Добавена е { $name }
 folder-library-uses = Библиотеката вече използва { $name }
 folder-save-library-error = Папките на библиотеката не могат да се запазят
-folder-picker-title = Добавяне на папка
 folder-open-error = Тази папка не може да се отвори.
 folder-up-to = Нагоре до { $folder }
 folder-no-subfolders = Няма подпапки

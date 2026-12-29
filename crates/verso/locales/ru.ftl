@@ -375,9 +375,6 @@ sleep-refused-kept-awake = Нельзя уснуть при включённом
 sleep-refused-failed = Не удалось перевести { $device } в сон
 report-saved = Отчёт сохранён: { $name }
 report-failed = Не удалось создать отчёт
-report-sheet-saved =
-    Сохранено в:
-    { $path }
 screenshot-still-saving = Предыдущий снимок ещё сохраняется
 screenshot-save-failed = Не удалось сохранить снимок
 screenshot-saved = Снимок сохранён: { $name }
@@ -450,7 +447,6 @@ folder-library-already = Эта папка уже есть в библиотек
 folder-added = Добавлено: { $name }
 folder-library-uses = Библиотека теперь использует «{ $name }»
 folder-save-library-error = Не удалось сохранить папки библиотеки
-folder-picker-title = Добавить папку
 folder-open-error = Не удалось открыть эту папку.
 folder-up-to = Наверх: { $folder }
 folder-no-subfolders = Нет подпапок

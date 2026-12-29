@@ -384,11 +384,6 @@ sleep-refused-kept-awake = No pot entrar en repòs amb «Mantén el dispositiu a
 sleep-refused-failed = No s’ha pogut posar el { $device } en repòs
 report-saved = Informe desat: { $name }
 report-failed = No s’ha pogut crear l’informe de problemes
-report-sheet-saved =
-    S’ha desat a:
-    { $path }
-
-    Copia’l des de Transferència per Wi-Fi → Fitxers → Informes (o per USB) i adjunta’l a un informe d’error. S’han eliminat els títols dels llibres.
 screenshot-still-saving = Encara s’està desant l’última captura
 screenshot-save-failed = No s’ha pogut desar la captura
 screenshot-saved = Captura desada: { $name }
@@ -464,7 +459,6 @@ folder-library-already = Aquesta carpeta ja és a la biblioteca.
 folder-added = S’ha afegit { $name }
 folder-library-uses = Ara la biblioteca fa servir { $name }
 folder-save-library-error = No s’han pogut desar les carpetes de la biblioteca
-folder-picker-title = Afegeix una carpeta
 folder-open-error = No s’ha pogut obrir aquesta carpeta.
 folder-up-to = Puja a { $folder }
 folder-no-subfolders = No hi ha subcarpetes

@@ -384,11 +384,6 @@ sleep-refused-kept-awake = No se puede suspender con «Mantener activo»
 sleep-refused-failed = No se pudo suspender el { $device }
 report-saved = Informe guardado: { $name }
 report-failed = No se pudo crear el informe de problemas
-report-sheet-saved =
-    Guardado en:
-    { $path }
-
-    Cópialo con Transferencia Wi-Fi → Archivos → Informes (o por USB) y adjúntalo al reporte de fallo. Se han omitido los nombres de los libros.
 screenshot-still-saving = Aún guardando la última captura
 screenshot-save-failed = No se pudo guardar la captura
 screenshot-saved = Captura guardada: { $name }
@@ -464,7 +459,6 @@ folder-library-already = Esta carpeta ya está en tu biblioteca.
 folder-added = Añadida { $name }
 folder-library-uses = La biblioteca ahora usa { $name }
 folder-save-library-error = Error al guardar carpetas de biblioteca
-folder-picker-title = Añadir carpeta
 folder-open-error = No se pudo abrir esta carpeta.
 folder-up-to = Subir a { $folder }
 folder-no-subfolders = Sin subcarpetas

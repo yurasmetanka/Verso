@@ -35,7 +35,6 @@ use crate::koreader::bulk::Origin;
 use crate::platform::{DeviceModel, KeyAction, Waker};
 use crate::reader::Zone;
 use crate::screens::folder_choice::FolderChoice;
-use crate::screens::folders::FolderPicker;
 use crate::screens::koreader_import::{ImportPanel, Outcome};
 use crate::screens::top_drawer::{DeviceNet, DrawerWorker};
 use crate::screens::{Action, EventCx, RelayoutState, Screen, nav, untested};
@@ -47,11 +46,12 @@ use crate::ui::widgets::page_header::HeaderEvent;
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{PageHeader, StatusBar};
 
+use super::add_folder::AddTo;
 use super::general::LanguagePage;
 use super::library_folders::switch_folder;
 use super::panel::{PanelEvent, PanelView};
 use super::rows::{Columns, ListEvent, RowItem, RowList, items};
-use super::{Env, PageId, save};
+use super::{Env, PageId, SettingsScreen, save};
 use bar::{Bar, Go};
 use pages::{Column, Shown, Target};
 pub use readers::Imports;
@@ -406,10 +406,7 @@ impl SetupScreen {
                 self.tried = field.map(|field| field.zone(g.pos(), cx.theme));
             }
             Target::AddFolder => {
-                self.folders.save(cx);
-                let folders = self.folders.folders().to_vec();
-                let picker = FolderPicker::new(cx.theme, self.screen, self.store.clone(), folders, cx.l10n);
-                return Action::Push(Box::new(picker));
+                return self.open(&SettingsScreen::AddFolder { to: AddTo::Library, at: None }, cx);
             }
             Target::BringOver(origin) => self.bring_over(origin),
         }
@@ -446,8 +443,8 @@ impl SetupScreen {
                 save(store, cx, "settings-what-update-checks", |s| s.check_updates = on);
             }
             "bring-amazon" => self.bring_over(Origin::Amazon),
-            "transfer" => return self.open(PageId::Transfer, cx),
-            "catalogs" => return self.open(PageId::Catalogs, cx),
+            "transfer" => return self.open(&PageId::Transfer.into(), cx),
+            "catalogs" => return self.open(&PageId::Catalogs.into(), cx),
             _ => {
                 switch_folder(&mut self.folders, id, cx);
             }
@@ -456,7 +453,7 @@ impl SetupScreen {
     }
 
     /// A page of Settings, with only Back in its bar.
-    fn open(&mut self, page: PageId, cx: &mut EventCx) -> Action {
+    fn open(&mut self, page: &SettingsScreen, cx: &mut EventCx) -> Action {
         self.folders.save(cx);
         let (store, waker) = (self.store.clone(), self.waker.clone());
         let net = Arc::new(DrawerWorker::new(Arc::new(DeviceNet), store.wifi(), waker.clone()));

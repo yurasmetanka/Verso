@@ -247,7 +247,8 @@ fn a_clear_hit_opens_its_article() {
     assert_eq!(article.param("titles").as_deref(), Some("United States"));
     for request in [search, article] {
         assert!(request.path.starts_with("/no/api?"), "{}", request.path);
-        assert!(request.user_agent.ends_with("(https://github.com/ShaderCompilation/Verso)"), "{}", request.user_agent);
+        let contact = format!("({})", crate::links::SOURCE);
+        assert!(request.user_agent.ends_with(&contact), "{}", request.user_agent);
     }
 }
 

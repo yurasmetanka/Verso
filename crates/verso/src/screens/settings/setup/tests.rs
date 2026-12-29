@@ -252,7 +252,8 @@ fn your_books_says_when_there_are_none() {
     assert_eq!(b.headings(), ["More books"]);
     assert!(matches!(b.row("transfer"), Action::Push(_)));
     assert!(matches!(b.row("catalogs"), Action::Push(_)));
-    assert!(matches!(b.choose(Target::AddFolder), Action::Push(_)));
+    let Action::Push(page) = b.choose(Target::AddFolder) else { panic!("a page opens") };
+    assert_eq!(page.name(), "Add folder");
     // A folder's switch, saved at once.
     let id = b.setup.lists[0].rows().find(|row| row.name == "Books").and_then(|row| row.id).unwrap();
     b.row(id);

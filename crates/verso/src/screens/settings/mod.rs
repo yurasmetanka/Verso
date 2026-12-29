@@ -1,9 +1,8 @@
 //! Settings: five pages under tabs in the bottom bar (`frame`), each a list of
 //! rows (`rows`). A row switches something, opens a panel with its choices
-//! (`panel`), or opens a page one step deeper in the same frame. The quick
-//! settings editor and the choice of a folder are screens of their own. All the
-//! others are data (`model`): sections of rows built from the stored settings,
-//! so a panel is the same rows in another shape. 🔍 opens `search` in the same
+//! (`panel`), or opens a page one step deeper in the same frame. Pages are data
+//! (`model`): sections of rows built from the stored settings, so a panel is the
+//! same rows in another shape. 🔍 opens `search` in the same
 //! frame; it indexes the pages by building them, so every row is found with no
 //! list of settings to keep in step.
 //!
@@ -14,6 +13,7 @@
 //! not one that a link or Search led to. Links from elsewhere (a long press on a quick settings tile, a notice) open the page or
 //! panel they are about: `PageId::open` finds its tab.
 mod about;
+mod add_folder;
 mod advanced;
 mod calibre;
 mod catalogs;
@@ -37,9 +37,9 @@ mod notes;
 mod overlay;
 mod page_panels;
 mod panel;
-mod picker;
 mod preview;
 mod progress_sync;
+mod qr_panel;
 mod reading;
 mod refresh;
 mod report;
@@ -60,6 +60,7 @@ mod updates;
 mod wifi;
 
 use std::borrow::Cow;
+use std::path::PathBuf;
 
 use verso_update::Version;
 
@@ -71,6 +72,7 @@ use crate::screens::{EventCx, Screen};
 use crate::store::{Settings, Store};
 use crate::ui::theme::Theme;
 
+use add_folder::{AddFolderPage, AddTo};
 pub(super) use dictionaries::set_display_name;
 pub(super) use display::SIDES;
 pub(super) use layout::switch_row;
@@ -79,7 +81,7 @@ use notes::{NotesPage, Subject};
 pub use rows::TopRow;
 
 /// Every settings page and panel: the five tabs, the pages behind their rows,
-/// the panels, then the screens of their own.
+/// and the panels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PageId {
     Reading,
@@ -146,8 +148,6 @@ enum Shape {
     Deeper,
     /// A panel over the page its row is on.
     Panel,
-    /// A screen of its own.
-    Page,
 }
 
 impl PageId {
@@ -226,7 +226,9 @@ impl PageId {
             | Self::LibraryFolders
             | Self::Transfer
             | Self::Calibre
+            | Self::CalibreFolder
             | Self::Catalogs
+            | Self::CatalogFolder
             | Self::Text
             | Self::PageLayout
             | Self::SleepPicture
@@ -262,13 +264,7 @@ impl PageId {
             | Self::SyncWhen
             | Self::SyncSend
             | Self::SyncMatch => Shape::Panel,
-            _ => Shape::Page,
         }
-    }
-
-    /// Whether it shows in the frame, not as a screen of its own.
-    fn in_frame(self) -> bool {
-        self.shape() != Shape::Page
     }
 
     /// The tab it is under.
@@ -694,27 +690,16 @@ impl PageId {
         }
     }
 
-    /// The page as a screen to push: in the frame, under its tab, or by
-    /// itself.
+    /// The page as a screen to push, in the frame.
     pub fn open(self, t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
-        if let Some(frame) = frame::SettingsFrame::new(t, screen, env.clone(), &SettingsScreen::Page(self)) {
-            return Box::new(frame);
-        }
-        let store = env.store.clone();
-        match self {
-            Self::CatalogFolder | Self::CalibreFolder => {
-                Box::new(catalogs::CatalogFolderScreen::new(self, t, screen, store, env.library.clone()))
-            }
-            _ => unreachable!("{self:?} is a page of the frame"),
-        }
+        open(&self.into(), t, screen, env)
     }
 
-    /// A page of the frame; None for one that is a screen of its own.
-    /// `opened`: it shows, and may start reading what it needs (Wi-Fi's
-    /// state); search only builds its rows.
-    fn frame_page(self, t: &Theme, screen: Rect, env: &Env, opened: bool) -> Option<Box<dyn Page>> {
+    /// The page itself, for the frame. `opened`: it shows, and may start reading
+    /// what it needs (Wi-Fi's state); search only builds its rows.
+    fn frame_page(self, t: &Theme, screen: Rect, env: &Env, opened: bool) -> Box<dyn Page> {
         let store = env.store.clone();
-        Some(match self {
+        match self {
             Self::Reading => Box::new(reading::ReadingPage::new(env.clone(), opened)),
             Self::Library => Box::new(library::LibraryPage::new(env.clone())),
             Self::Screen => Box::new(display::ScreenPage::new(store)),
@@ -729,6 +714,9 @@ impl PageId {
             Self::Transfer => Box::new(transfer::TransferPage::new(env.clone(), opened)),
             Self::Calibre => Box::new(calibre::CalibrePage::new(env.clone(), opened)),
             Self::Catalogs => Box::new(catalogs::CatalogsPage::new(env.clone())),
+            Self::CatalogFolder | Self::CalibreFolder => {
+                Box::new(catalogs::CatalogFolderPage::new(self, env.clone(), opened))
+            }
             Self::Covers => Box::new(library::CoversPage::new(store)),
             Self::Home => Box::new(library::HomePage::new(env.clone())),
             Self::TextFiles => Box::new(text_files::TextFilesPage::new(store)),
@@ -767,15 +755,14 @@ impl PageId {
             Self::About if opened => Box::new(about::AboutPage::new(env.clone()).opened()),
             Self::About => Box::new(about::AboutPage::new(env.clone())),
             Self::TopDrawer => Box::new(drawer::DrawerPage::new(&store)),
-            _ => return None,
-        })
+        }
     }
 
     /// The page's rows as it would show them now, for search. Builds the
     /// page without opening it; the Top Drawer page is a list, not settings,
     /// and has none.
     fn sections(self, t: &Theme, screen: Rect, env: &Env) -> Vec<Section> {
-        self.frame_page(t, screen, env, false).map(|page| page.sections()).unwrap_or_default()
+        self.frame_page(t, screen, env, false).sections()
     }
 }
 
@@ -828,6 +815,11 @@ pub enum SettingsScreen {
     DictionaryPack(String),
     /// The panel of a folder with dictionaries.
     DictionaryFolder(String),
+    /// The choice of a folder to add, in this one.
+    AddFolder {
+        to: AddTo,
+        at: Option<PathBuf>,
+    },
     /// The details of a dictionary, a folder or word forms.
     DictionaryDetails(dictionaries::About),
     /// calibre's page, connecting as it opens.
@@ -863,11 +855,10 @@ impl From<PageId> for SettingsScreen {
 }
 
 impl SettingsScreen {
-    /// It as a page of the frame, on its own or in a panel; None for a screen
-    /// of its own.
+    /// It as a page of the frame, on its own or in a panel; None for Search.
     fn frame_page(&self, t: &Theme, screen: Rect, env: &Env, opened: bool) -> Option<Box<dyn Page>> {
         match self {
-            Self::Page(id) => id.frame_page(t, screen, env, opened),
+            Self::Page(id) => Some(id.frame_page(t, screen, env, opened)),
             Self::Alone(at) | Self::Found { at, .. } | Self::From { at, .. } => at.frame_page(t, screen, env, opened),
             Self::WhatsNew(versions) => Some(Self::notes_page(Subject::WhatsNew(versions.clone()), env, t)),
             Self::AllChanges => Some(Self::notes_page(Subject::AllChanges, env, t)),
@@ -880,6 +871,7 @@ impl SettingsScreen {
             Self::DictionaryPack(pack) => Some(Box::new(get_more::PackPanel::new(env.clone(), pack, opened))),
             Self::ConnectCalibre => Some(Box::new(calibre::CalibrePage::connecting(env.clone()))),
             Self::DictionaryFolder(key) => Some(Box::new(dictionaries::FolderPanel::alone(env.clone(), key, opened))),
+            Self::AddFolder { to, at } => Some(Box::new(AddFolderPage::new(env.clone(), *to, at.as_deref()))),
             Self::DictionaryDetails(about) => {
                 Some(Box::new(dictionaries::DetailsPage::alone(env.clone(), about, opened)))
             }
@@ -918,6 +910,7 @@ impl SettingsScreen {
             Self::Dictionary { .. } => "Dictionary".into(),
             Self::DictionaryPack(_) => "DictionaryPack".into(),
             Self::DictionaryFolder(_) => "DictionaryFolder".into(),
+            Self::AddFolder { .. } => "AddFolder".into(),
             Self::DictionaryDetails(_) => "DictionaryDetails".into(),
             Self::ConnectCalibre => "ConnectCalibre".into(),
             Self::Catalog(_) => "Catalog".into(),
@@ -950,11 +943,8 @@ pub fn open_alone(at: &SettingsScreen, t: &Theme, screen: Rect, env: &Env) -> Bo
 }
 
 /// `at` during first-time setup: with Back and no other settings to go to.
-pub fn open_in_setup(at: PageId, t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
-    match frame::SettingsFrame::new(t, screen, env.clone(), &at.into()) {
-        Some(frame) => Box::new(frame.only_back(t)),
-        None => at.open(t, screen, env),
-    }
+pub fn open_in_setup(at: &SettingsScreen, t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
+    Box::new(frame::SettingsFrame::new(t, screen, env.clone(), at).only_back(t))
 }
 
 /// The dictionaries of the set with this id, or of the Default one.
@@ -971,12 +961,7 @@ pub fn rebuild(stack: &[SettingsScreen], t: &Theme, screen: Rect, env: &Env) -> 
 }
 
 fn open(at: &SettingsScreen, t: &Theme, screen: Rect, env: &Env) -> Box<dyn Screen> {
-    match (frame::SettingsFrame::new(t, screen, env.clone(), at), at) {
-        (Some(frame), _) => Box::new(frame),
-        (None, SettingsScreen::Alone(at)) => open(at, t, screen, env),
-        (None, SettingsScreen::Page(id)) => id.open(t, screen, env),
-        (None, at) => unreachable!("{} is a page of the frame", at.log_name()),
-    }
+    Box::new(frame::SettingsFrame::new(t, screen, env.clone(), at))
 }
 
 /// The simulator's `--screen settings` (the Reading tab), `settings/<page>`
@@ -991,10 +976,7 @@ pub fn simulator_stack(name: &str) -> Option<Vec<SettingsScreen>> {
         "/catalog-kind" => vec![SettingsScreen::CatalogKind(None)],
         slug => {
             let slug = slug.strip_prefix('/')?;
-            let path = PageId::ALL.into_iter().find(|id| id.slug() == slug)?.path();
-            // The frame shows the deepest of its own pages; the rest stand on it.
-            let frame = path.iter().rposition(|id| id.in_frame()).unwrap_or(0);
-            path[frame..].iter().copied().map(SettingsScreen::Page).collect()
+            vec![SettingsScreen::Page(PageId::ALL.into_iter().find(|id| id.slug() == slug)?)]
         }
     })
 }

@@ -12,7 +12,6 @@ pub struct TopBar {
     /// Literata title (screen titles) or Inter SemiBold (book titles in menus).
     pub serif: bool,
     pub border: bool,
-    pub show_battery: bool,
     /// Width kept clear at the right end for the caller's own controls.
     pub trailing: i32,
     back: Option<IconButton>,
@@ -25,7 +24,6 @@ impl TopBar {
             title: title.into(),
             serif: true,
             border: true,
-            show_battery: false,
             trailing: 0,
             back: back.then(|| IconButton::new(Icon::ArrowLeft)),
             rect: Rect::default(),
@@ -62,12 +60,8 @@ impl TopBar {
             None => self.rect.x + t.margin,
         };
         let style = if self.serif { t.title } else { t.button };
-        let battery_w = if self.show_battery && cx.battery.is_some() { t.mm(32.0) } else { 0 }.max(self.trailing);
-        let title = Rect::new(x, self.rect.y, self.rect.right() - t.margin - x - battery_w, self.rect.h);
+        let title = Rect::new(x, self.rect.y, self.rect.right() - t.margin - x - self.trailing, self.rect.h);
         cx.line(&self.title, style, title, HAlign::Left);
-        if self.show_battery {
-            cx.battery_indicator_right(self.rect.right() - t.margin, self.rect.y, self.rect.h);
-        }
         if self.border {
             cx.hline(self.rect.bottom(), self.rect.x, self.rect.right(), t.border, INK);
         }

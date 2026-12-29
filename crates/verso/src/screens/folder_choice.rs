@@ -181,7 +181,7 @@ impl FolderChoice {
         self.folders.iter().any(|f| path.starts_with(f))
     }
 
-    /// The ticked folders, for the folder picker.
+    /// The ticked folders.
     pub fn folders(&self) -> &[PathBuf] {
         &self.folders
     }

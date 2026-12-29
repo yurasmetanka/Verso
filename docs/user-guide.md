@@ -3,9 +3,9 @@
 Verso is a fast, modern e-reader for jailbroken Kindles. This guide covers
 installing it, reading, organising your library, looking words up,
 transferring books over Wi-Fi, importing from KOReader, updating and
-reporting problems. The latest version lives online at
-[verso-reader.app/guide](https://verso-reader.app/guide), alongside the
-[roadmap](https://verso-reader.app/roadmap).
+reporting problems. This version of Verso is a fork of
+[the original project](https://github.com/ShaderCompilation/Verso). The latest
+guide is [on GitHub](https://github.com/yurasmetanka/Verso/blob/master/docs/user-guide.md).
 
 ---
 
@@ -25,10 +25,10 @@ starting Verso from the Kindle library (with the Universal Hotfix) or from
 KUAL: **5.16.2.1.1** on the Paperwhite 3, Basic 2, Oasis 1 and Oasis 2,
 **5.13.6** on the Voyage, and **5.12.2.2** on the Paperwhite 2 and Basic
 (2014). The full list of supported devices is at
-[verso-reader.app/install#devices](https://verso-reader.app/install#devices).
+[github.com/yurasmetanka/Verso](https://github.com/yurasmetanka/Verso#supported-kindles).
 
 1. Plug the Kindle into your computer over USB, download `verso-<version>.zip`
-   from [verso-reader.app/install](https://verso-reader.app/install), and
+   from [GitHub Releases](https://github.com/yurasmetanka/Verso/releases), and
    unpack it into the top folder of the Kindle drive (`/mnt/us/` on the
    Kindle). This adds `verso/`, `extensions/verso/` and `documents/Verso.sh`.
 2. Eject the Kindle and tap **Verso** in your Kindle library (with the
@@ -49,7 +49,7 @@ instead.
   `.` or `:` in it, so you add Verso's repository from kTerm, a terminal app.
   Connect the Kindle to Wi-Fi. Type `;kpm install kterm` in the search bar,
   and then `;kpm launch kterm` to open kTerm. In kTerm, type
-  `/var/local/kmc/bin/kpm add-repo https://updates.verso-reader.app/kpm.json`
+  `/var/local/kmc/bin/kpm add-repo https://github.com/yurasmetanka/Verso/releases/latest/download/kpm.json`
   and then `/var/local/kmc/bin/kpm install verso`. Close kTerm and start Verso
   with `;kpm launch verso` in the search bar. You only need to add the
   repository once. Over SSH, run the same two commands. If KPM reports a
@@ -296,8 +296,8 @@ switch. When two folders have the same name, each also shows where it is.
 hides its books without deleting any files or reading progress. When a
 switched-on folder holds other listed folders, as the whole Kindle storage does,
 they show as on too. Switching one of them off switches the wider folder off and
-keeps the others on. To add another folder,
-tap **Add a folder** and open the folder you want. You can also open a folder
+keeps the others on. To add another folder, tap **Add a folder**, open the
+folder you want, and tap **Add this folder**. You can also open a folder
 inside one of your library folders and tap **Use this folder instead**. The
 library then shows only that folder's books. This is how you narrow a library
 that was set to the whole Kindle storage. Books sitting loose at the top of the
@@ -2531,13 +2531,22 @@ problem**, or **KUAL → Verso → Create problem report** if Verso can't start.
 writes `report-<date>-<time>.txt` to `/mnt/us/verso/reports/`. When Verso exits
 unexpectedly, it saves a `crash-*.txt` there too, keeping the newest five.
 
+Verso never sends a report itself. When it is saved from **Help**, a panel
+shows a QR code and the address
+[github.com/yurasmetanka/Verso/issues/new](https://github.com/yurasmetanka/Verso/issues/new).
+Scan the code with your phone, or open the address on a computer, and sign in
+to GitHub. Describe what went wrong there and attach the report. To get the
+file, open **Wi-Fi transfer → Files → Reports**, or connect the Kindle over
+USB.
+
 A report includes a summary of recent sessions, the version, the update state,
 settings that don't identify you, up to 10,000 lines of log and hardware
 diagnostics. Book paths, library folders, API keys and the device's name are
 left out or replaced with `<book N>` or `<redacted>`. Local network (LAN) IP
 addresses are kept. Dictionary names, the names of connected remotes, and
 names inside a faulty book (such as chapter files and fonts) may remain, so
-read through the text file before sharing it publicly.
+read through the text file before you attach it: anyone can read an issue on
+GitHub.
 
 ---
 

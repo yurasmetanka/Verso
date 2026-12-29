@@ -88,10 +88,6 @@ impl Button {
         self.hit = rect.at_least(theme.target, theme.target);
     }
 
-    pub fn rect(&self) -> Rect {
-        self.rect
-    }
-
     pub fn is_pressed(&self) -> bool {
         self.press.is_down()
     }

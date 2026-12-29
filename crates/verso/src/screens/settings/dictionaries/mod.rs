@@ -31,7 +31,7 @@ use super::{Env, PageId, SettingsScreen};
 
 pub use details::About;
 pub(super) use details::DetailsPage;
-pub(super) use folders::{FolderPanel, FoldersPage};
+pub(super) use folders::{DictionaryTarget, FolderPanel, FoldersPage};
 pub(super) use forms::FormsPage;
 pub(super) use panel::DictionaryPanel;
 pub(super) use places::{Place, Places};

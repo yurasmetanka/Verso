@@ -100,7 +100,7 @@ impl Endpoints {
 
 /// Wikimedia blocks clients that don't say how to reach their authors.
 fn wikipedia_user_agent() -> String {
-    format!("{} ({})", net::user_agent(), env!("CARGO_PKG_REPOSITORY"))
+    format!("{} ({})", net::user_agent(), crate::links::SOURCE)
 }
 
 type ReadLink = dyn Fn() -> anyhow::Result<Link> + Send + Sync;

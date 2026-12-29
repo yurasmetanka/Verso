@@ -1,23 +1,24 @@
 //! Folders, behind Library: the folders with books as switches, those chosen
 //! and those a walk of the storage finds ([`FolderChoice`], which setup shows
-//! too), with how many books each holds; then Add a folder, which opens the
-//! picker.
+//! too), with how many books each holds; then Add a folder (`add_folder`).
 use std::path::Path;
 
 use crate::i18n::L10n;
 use crate::library::discovery::COUNT_CAP;
 use crate::screens::folder_choice::{FolderChoice, Listed, chosen_folders};
-use crate::screens::folders::{FolderPicker, display_folder};
+use crate::screens::folders::display_folder;
 use crate::screens::{Action, EventCx};
 use crate::store::Store;
 
-use super::model::{Page, Row, RowEvent, RowId, Section, row_for, row_key};
+use super::add_folder::{AddFolderPage, AddTo};
+use super::model::{Next, Page, Row, RowEvent, RowId, Section, row_for, row_key};
 use super::{Env, PageId};
 
 /// The kind of the folders' row ids (`row_for`).
 const FOLDER: &str = "folder";
 
-fn name(path: &Path, l10n: L10n) -> String {
+/// A folder's own name, without where it is.
+pub(super) fn name(path: &Path, l10n: L10n) -> String {
     // The storage itself has a name of its own.
     if crate::store::storage_root().is_some_and(|root| root == path) {
         return display_folder(path, l10n);
@@ -76,13 +77,14 @@ pub(super) struct LibraryFoldersPage {
     choice: Option<FolderChoice>,
     /// `Store::settings_saves` when the folders were read.
     settings_seen: u64,
+    next: Option<Next>,
 }
 
 impl LibraryFoldersPage {
     pub(super) fn new(env: Env, opened: bool) -> Self {
         let l10n = env.store.l10n();
         let choice = opened.then(|| FolderChoice::new(env.store.clone(), env.waker.clone(), false, l10n));
-        Self { settings_seen: env.store.settings_saves(), env, choice }
+        Self { settings_seen: env.store.settings_saves(), env, choice, next: None }
     }
 }
 
@@ -107,15 +109,17 @@ impl Page for LibraryFoldersPage {
         vec![Section::new(rows)]
     }
 
+    fn next(&mut self) -> Option<Next> {
+        self.next.take()
+    }
+
     fn on_row(&mut self, id: RowId, _event: RowEvent, cx: &mut EventCx) -> Action {
         let Some(choice) = &mut self.choice else { return Action::None };
         if switch_folder(choice, id, cx) {
             return Action::None;
         }
         if id == "add" {
-            let folders = choice.folders().to_vec();
-            let picker = FolderPicker::new(cx.theme, cx.screen, self.env.store.clone(), folders, cx.l10n);
-            return Action::Push(Box::new(picker));
+            self.next = Some(Next::Page(Box::new(AddFolderPage::new(self.env.clone(), AddTo::Library, None))));
         }
         Action::None
     }
@@ -133,7 +137,7 @@ impl Page for LibraryFoldersPage {
         }
     }
 
-    /// The folder picker may have added one: count again.
+    /// A folder may have been added: count again.
     fn on_return(&mut self, _cx: &mut EventCx) {
         self.settings_seen = self.env.store.settings_saves();
         if let Some(choice) = &mut self.choice {
@@ -153,6 +157,7 @@ mod tests {
     use super::super::tests::Bench;
     use super::*;
     use crate::geom::Rect;
+    use crate::screens::Screen as _;
 
     impl Bench {
         fn folder(&self, path: &Path) -> Rect {
@@ -201,10 +206,12 @@ mod tests {
         assert_eq!(store.library_folders(), std::slice::from_ref(&backup));
 
         let add = b.frame.control("add");
-        let (Action::Push(picker), _) = b.tap(add) else { panic!("the picker opens") };
-        assert_eq!(picker.name(), "FolderPicker");
-        // The picker saved one: it shows on the way back.
+        b.tap(add);
+        assert_eq!(b.frame.name(), "Add folder");
+        // One was saved there: it shows on the way back.
         save(&[&backup, &docs]);
+        let back = b.frame.back_button();
+        b.tap(back);
         b.settle();
         assert!(b.frame.list().rows().any(|row| row.name == "documents" && row.switch == Some(true)));
     }

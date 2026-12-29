@@ -1058,6 +1058,8 @@ pub(super) mod tests {
         tap(&mut d.app, exit);
         assert!(d.app.wants_exit() && !d.app.stop_ssh_on_exit);
         d.app.exit = false;
+        // The drawers above asked the network's worker, which is busy too.
+        settle(&mut d.app);
         // A finished report says where it went.
         d.app.report = Some(crate::report::Building::done(Ok("report-20261201-120000.txt".into())));
         assert!(d.app.busy());
