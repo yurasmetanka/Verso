@@ -2,7 +2,8 @@
 //! `‹ ›` by chapter beside them, and the chapter bar with its knob below.
 //!
 //! The arrows are on the menu's side, near the hand. A book without chapters
-//! has none, and the lines take the whole width.
+//! has none, and the lines take the whole width. A swipe to the side above the
+//! chapter bar does the same as they do.
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
 use crate::platform::RefreshMode;
@@ -130,13 +131,27 @@ impl ReadingBar {
         ([self.arrows[0].is_pressed(), self.arrows[1].is_pressed()], self.progress.visual_state())
     }
 
+    /// The arrow that a swipe to the side stands for, unless it is gray or not
+    /// there. Only above the slider: beside it, a swipe is a drag that missed
+    /// the knob.
+    fn swiped(&self, g: &Gesture) -> Option<usize> {
+        let (by, from) = g.sideways()?;
+        let on_lines = self.rect.contains(from) && from.y < self.progress.bounds().y;
+        let arrow = usize::from(by > 0);
+        (on_lines && self.bar.kind != Pieces::None && !self.arrows[arrow].dimmed).then_some(arrow)
+    }
+
     pub fn on_gesture(&mut self, g: &Gesture, pages_ready: bool) -> Option<BarEvent> {
+        let mut way = self.swiped(g);
         for (i, arrow) in self.arrows.iter_mut().enumerate() {
             // An arrow with nowhere to go is no button.
             if !arrow.dimmed && matches!(arrow.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
-                let forward = (i == 1) != self.progress.rtl;
-                return Some(BarEvent::Chapter(if forward { 1 } else { -1 }));
+                way = Some(i);
             }
+        }
+        if let Some(i) = way {
+            let forward = (i == 1) != self.progress.rtl;
+            return Some(BarEvent::Chapter(if forward { 1 } else { -1 }));
         }
         if !pages_ready {
             // Pages began to change under the finger.

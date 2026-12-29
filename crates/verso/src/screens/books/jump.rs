@@ -1,8 +1,9 @@
 //! Go to a letter, and Go to a page: the panel a tap on "3 of 9" opens in
 //! Library and in Search. A letter goes to the page it starts on and closes
-//! the panel; `−` and `+` turn the page behind it and leave it open. While
-//! one is held only the number changes, and the page turns on release: an
-//! e-ink page takes longer to draw than the next step.
+//! the panel; `−` and `+`, or a swipe to the side on the panel, turn the page
+//! behind it and leave it open. While a button is held only the number
+//! changes, and the page turns on release: an e-ink page takes longer to draw
+//! than the next step.
 //!
 //! Letters are only there for an alphabetical listing (`letters`), and then
 //! all of them, whatever pages they start on.
@@ -177,7 +178,15 @@ impl JumpPanel {
             return turned(self.page);
         }
         let letters = self.letters.iter_mut().map(|(page, tile)| (*page, tile));
-        tapped(letters, g).map(|page| PanelEvent::Chosen(JumpEvent::Go(page)))
+        if let Some(page) = tapped(letters, g) {
+            return Some(PanelEvent::Chosen(JumpEvent::Go(page)));
+        }
+        let which = usize::from(g.sideways()?.0 > 0);
+        if self.steps[which].dimmed {
+            return None;
+        }
+        self.step(which);
+        turned(self.page)
     }
 
     /// When `on_tick` wants to be called, while a step is held.

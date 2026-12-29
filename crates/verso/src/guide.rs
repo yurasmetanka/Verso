@@ -38,7 +38,8 @@ fn path() -> PathBuf {
 /// Removes what earlier versions left of the guide as a book: where it was
 /// read, and its layouts in `cache`. For the start, before the book engine
 /// lists its cache. The state goes last, as it says that there is something to
-/// remove.
+/// remove. Notes made in the guide stay in `annotations/`: they are the
+/// reader's own.
 pub fn forget_book(store: &Store, cache: Option<&Path>) {
     if !store.has_book(BOOK) {
         return;

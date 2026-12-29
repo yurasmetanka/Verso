@@ -115,6 +115,23 @@ fn a_passage_is_selected_over_three_pages_and_marked() {
     }
     draw_reader(&mut r, &theme);
     assert_eq!(r.held_lift, 0, "no end on this page");
+    // A swipe on the bar is Page back or Page on.
+    let bar = r.extension.as_mut().unwrap();
+    let from = bar.button(Extend::Cancel).0.center();
+    for (page, dir, way) in [
+        (3, Direction::Right, Some(Extend::PageBack)),
+        (3, Direction::Left, Some(Extend::PageOn)),
+        (4, Direction::Left, None),
+        (0, Direction::Right, None),
+    ] {
+        bar.follow(page, 5, false);
+        bar.gesture(&Gesture::Down(from), false);
+        assert_eq!(
+            bar.gesture(&Gesture::Swipe { dir, from, to: from }, false),
+            (true, way),
+            "{dir:?} on page {page} of 0 to 4"
+        );
+    }
     tap_at(&mut r, &theme, line(2).center());
     let (request, query) = asked(&commands);
     let SelectionQuery::Extend { anchor, .. } = query else { panic!("the last page's words are taken in") };

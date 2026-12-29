@@ -5,6 +5,8 @@
 //! bar and never covers text. With that bar off only the line is left, on the
 //! edge of the screen.
 //!
+//! A swipe to the side on the bar, large or small, does the same as ‹ and ›.
+//!
 //! It never goes small by itself, except when it opens over the word it is
 //! about (`settle`).
 
@@ -219,19 +221,27 @@ impl SearchBar {
         if g.ends_touch() {
             self.owns = false;
         }
-        (true, if self.folded { self.touch_small(g) } else { self.touch_large(g) })
+        let event = if self.folded { self.touch_small(g) } else { self.touch_large(g) };
+        (true, event.or_else(|| self.swiped(g)))
     }
 
     /// Whether this touch is the page's after all: a hold or a swipe to the
-    /// side, where the bar's touch areas are over the page. The bar has no use
-    /// for either.
+    /// side, where the bar's touch areas are over the page. The small bar has
+    /// no use for a hold anywhere.
     fn lets_go(&self, g: &Gesture) -> bool {
-        let from = match *g {
-            Gesture::LongPress(p) => p,
-            Gesture::Swipe { dir: Direction::Left | Direction::Right, from, .. } => from,
-            _ => return false,
-        };
-        self.folded || !self.rect.contains(from)
+        if let Gesture::LongPress(p) = *g {
+            return self.folded || !self.rect.contains(p);
+        }
+        let drawn = if self.folded { self.small } else { Some(self.rect) };
+        g.sideways().is_some_and(|(_, from)| !drawn.is_some_and(|bar| bar.contains(from)))
+    }
+
+    /// The arrow that a swipe to the side stands for, unless it is gray.
+    fn swiped(&self, g: &Gesture) -> Option<BarEvent> {
+        let (by, _) = g.sideways()?;
+        let (arrow, event) =
+            if by < 0 { (&self.arrows[0], BarEvent::Previous) } else { (&self.arrows[1], BarEvent::Next) };
+        (!arrow.dimmed).then_some(event)
     }
 
     fn touch_small(&mut self, g: &Gesture) -> Option<BarEvent> {

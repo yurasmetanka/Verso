@@ -117,10 +117,13 @@ five pages.
   Amazon's reader. It shows only the readers that are on the device.
 - **Ready** shows the gestures to use while reading.
 
-Every choice is saved right away. **Skip setup** and **Start** end setup. If
-you close Verso before that, setup starts at Welcome the next time, with your
-choices kept. To go through it again, use **Settings → General → Help → Run
-setup again**. It shows what is set now, and changes only what you change.
+**Back** and **Next** go from page to page, and so does swiping sideways.
+**Skip setup** and **Start** end setup.
+
+Every choice is saved right away. If you close Verso before setup ends, it starts at
+Welcome the next time, with your choices kept. To go through it again, use
+**Settings → General → Help → Run setup again**. It shows what is set now, and
+changes only what you change.
 
 ### Starting and leaving Verso
 
@@ -239,13 +242,13 @@ one column.
 - **Counts:** beside the page number, Library says how many folders and books
   the list has on all its pages. Books inside those folders aren't counted.
 - **Going to a letter or a page:** tap the page number. When the list is in
-  alphabetical order, such as sorted by title or author, **Go to a letter** has
-  a button for every letter a name starts with. Tap one to go to the page where
-  it starts. Accented letters count as plain ones, and every digit is under
-  `#`. In a folder with both folders and books, the letters are those of
-  whichever there are more of. Under **Go to a page**, **−** and **+** turn the
-  page behind the panel. Hold one to count through the pages quickly; the page
-  turns when you let go. Tap outside the panel to close it.
+  alphabetical order, such as sorted by title or author, **Go to a letter** has a
+  button for every letter a name starts with. Tap one to go to the page where it
+  starts. Accented letters count as plain ones, and every digit is under `#`. In a
+  folder with both folders and books, the letters are those of whichever there are
+  more of. Under **Go to a page**, **−** and **+** turn the page behind the panel,
+  and so does swiping sideways on the panel. Hold a button to count through the
+  pages quickly; the page turns when you let go. Tap outside the panel to close it.
 - **Full location:** inside a folder, tap the title to see which folders it is
   in. Holding a folder shows that too.
 
@@ -470,8 +473,8 @@ Tap outside the panel to close it.
   - **Details** opens a page with the cover, author, series, language, format,
     status and file of the book, and your reading stats for it. **Synopsis**
     opens a page with the book's synopsis, and is there when the book has one.
-    On either page, turn a long text with the arrows under it, and tap **Back**
-    to return to where you were.
+    On either page, turn a long text with the arrows under it or by swiping
+    sideways, and tap **Back** to return to where you were.
   - **Finished** marks the book as finished, and **Gave up** as one you won't
     finish. **Gave up** is offered once you've started the book. The button is
     black while the mark is on. Tap it again to take the mark off.
@@ -843,7 +846,8 @@ close it.
   automatic brightness, on Kindles with a light sensor.
 - **The bar at the bottom** shows the chapter, how much of the book you have
   read, and the pages and time left. `‹` and `›` go to the chapter before and
-  after. Drag the knob to go anywhere in the book. The way back then takes
+  after. Swiping sideways on the bar, above the line with the knob, does the
+  same. Drag the knob to go anywhere in the book. The way back then takes
   you to where you were. The bar is divided into chapters, or into parts
   when the book has too many chapters to show. A book without chapters has a
   plain bar, and no `‹` and `›`.
@@ -895,7 +899,8 @@ most.
   searches in this book. Each book has its own. Tap one to search for it
   again, or hold it to remove it.
 - **Opening a result:** tap it. The page opens with the match in black and a
-  bar below it. `‹` and `›` go to the result before and after. **Results**
+  bar below it. `‹` and `›` go to the result before and after. Swiping sideways
+  on the bar does the same, also when the bar is small. **Results**
   opens the list again, at the result you opened last.
 - **Leaving the search:** the button with a page number, such as **Page 95**,
   takes you back to the page where you began to search, and ends the search.
@@ -1234,11 +1239,11 @@ read. Verso can leave them out.
   below the passage, or above it when there is no room below. You can still drag
   the two ends of the selection while it is open. Tap the page to give the
   selection up.
-- **Selecting more than one page:** tap **Select more** in the panel. Four
-  buttons at the bottom take its place. Turn pages with **Page back** and
-  **Page on**. Then drag an end, or tap where the passage should end. If an end
-  would be behind the buttons, the page moves up. **Done** brings the panel
-  back, and **Cancel** gives the selection up.
+- **Selecting more than one page:** tap **Select more** in the panel. Four buttons
+  at the bottom take its place. Turn pages with **Page back** and **Page on**, or by
+  swiping sideways on the bar with the buttons. Then drag an end, or tap where the
+  passage should end. If an end would be behind the buttons, the page moves up.
+  **Done** brings the panel back, and **Cancel** gives the selection up.
 
 ### Notes
 
@@ -1307,7 +1312,8 @@ read. Verso can leave them out.
   right counts every page, also those left out of progress.
   - **Tap an entry** to open its panel. It has the same buttons as a highlight on
     the page, and **Open page** to go there. It also shows the whole text when
-    the list has room for only part of it. A bookmark has **Remove**,
+    the list has room for only part of it. Turn a long text with the arrows below
+    it or by swiping sideways on the panel. A bookmark has **Remove**,
     **Add note** and **Open page**.
   - **Tap the title or swipe up** to choose what the page shows: **All**,
     **Highlights** or **Bookmarks**. **Import** and **Export** are there too.
@@ -1328,10 +1334,9 @@ read. Verso can leave them out.
 **Export** writes a Markdown file to `/mnt/us/verso/data/exports/<Title> (<id>).md`,
 grouped by chapter. Each entry includes its page number in the current layout (*p.
 57 of 412*), plus the publisher's page when the book has them. When a highlight
-isn't a plain shaded one, its line starts with its style, for example *Underline ·
-p. 57 of 412*.<!-- only:color --> If it isn't yellow, its colour follows the
-style.<!-- end --> You can also download highlights from the Wi-Fi transfer web app,
-for one book or for all books as a zip, without page numbers.
+isn't a yellow shaded one, its line starts with its style and colour, for example
+*Underline · Yellow · p. 57 of 412*. You can also download highlights from the Wi-Fi
+transfer web app, for one book or for all books as a zip, without page numbers.
 
 ### Highlights from KOReader
 
@@ -1659,14 +1664,14 @@ bookmarked, takes you back to where you were.
 - **Highlights:** the books you highlighted in, with a search of their own.
   Tap a book's title or its eye button to preview its highlights, notes and
   bookmarks on the page, grouped by chapter and shown in each highlight's
-  style and colour. The preview has no page numbers, and you can search
+  style<!-- only:color --> and colour<!-- end -->. The preview has no page numbers, and you can search
   inside it. Chapters appear in the order you first highlighted in them,
   which can differ from the book's order. **Copy** on a highlight card copies
   its text, its note when it has one, and the book's title and author.
   Download one book's highlights as Markdown, or all of them with **Download
   all (.zip)**. The **All highlights** view searches the text of every
-  highlight and note in every book. You can filter it to notes, bookmarks or
-  one colour at a time, and each result names its book and opens that book's
+  highlight and note in every book. You can filter it to notes<!-- only:color -->,
+  one colour<!-- end --> or bookmarks, and each result names its book and opens that book's
   preview.
 - **Screenshots:** the pictures taken with the Screenshot tile. **Newest**
   shows them newest first and **Oldest** reverses the order. You can download
@@ -1802,11 +1807,12 @@ can't be searched, the button isn't there.
 If the catalog doesn't answer, the page says what happened and what to check.
 Tap **Try again** when you have checked it.
 
-Tap a book to see its cover, what the catalog says about it, and the files it
-has. **Download** gets the best file for reading, which is EPUB if there is one.
-**Other files** lists the rest with their sizes. Tap one to download it. **The
-first chapters** is only a sample. It goes into your library like a book. Verso
-can download freely available files. It cannot buy or borrow books for you.
+Tap a book to see its cover, what the catalog says about it, and the files it has.
+**Download** gets the best file for reading, which is EPUB if there is one. **Other
+files** lists the rest with their sizes. Tap one to download it. If they don't all
+fit, turn the list with the arrows below it or by swiping sideways on it. **The
+first chapters** is only a sample. It goes into your library like a book. Verso can
+download freely available files. It cannot buy or borrow books for you.
 
 Downloads run one at a time, and the others wait. **Stop** ends a download. You
 can look around the catalog or read while a book downloads. A stopped or
@@ -1993,9 +1999,9 @@ Things to know:
   three pages behind yours. A place just behind the one Verso sent last counts
   as yours too, so it doesn't stop Verso from sending your place.
 - With **Highlights and notes** on, your highlights appear in Readest in yellow.
-  Verso doesn't send their notes and colours, because Readest doesn't keep them.
-  Removing a highlight in Verso removes it in Readest too, but a change to one
-  that was already sent doesn't reach it.
+  Verso doesn't send their notes<!-- only:color --> and colours<!-- end -->, because
+  Readest doesn't keep them. Removing a highlight in Verso removes it in Readest
+  too, but a change to one that was already sent doesn't reach it.
 - Highlights in a book that Readest can't match to one in your library don't
   show there.
 
@@ -2126,14 +2132,14 @@ Things to know:
 
 ### Automatic brightness
 
-**Auto** sets the brightness from the light around you. It is experimental and
-off by default. Only Kindles with a light sensor have it, such as the
-Paperwhite Signature Edition, the Colorsoft, the Oasis, the Voyage and the
-Scribe. Auto uses the Kindle's own automatic brightness, so the light behaves
-as it does in Amazon's reader. The brightness changes when the light around you
-changes: the light goes down in the dark, and off in very bright light. The
-level under **Light** follows within a few seconds. Warmth stays where you set
-it.
+**Auto**, the word under the sun in [quick settings](#opening-quick-settings) and in
+the [book menu](#book-menu), sets the brightness from the light around you. It is
+experimental and off by default. Only Kindles with a light sensor have it, such as
+the Paperwhite Signature Edition, the Colorsoft, the Oasis, the Voyage and the
+Scribe. Auto uses the Kindle's own automatic brightness, so the light behaves as it
+does in Amazon's reader. The brightness changes when the light around you changes:
+the light goes down in the dark, and off in very bright light. The level under
+**Light** follows within a few seconds. Warmth stays where you set it.
 
 Auto starts from the Kindle's own level, so the brightness may change when you
 turn it on. If it's too bright or too dim, tap `+` or `−`. Auto stays on and
@@ -2146,9 +2152,10 @@ comes back when you leave Verso.
 
 ### Turning the screen
 
-**Rotate** has four buttons: **Portrait**, **Upside down**, **Left up** and
-**Right up**. With **Left up**, the left side of the Kindle goes to the top. The
-same choice is in **Settings → Screen → Rotation**.
+The **Rotate** tile in [quick settings](#opening-quick-settings) has four buttons:
+**Portrait**, **Upside down**, **Left up** and **Right up**. With **Left up**, the
+left side of the Kindle goes to the top. The same choice is in **Settings → Screen →
+Rotation**.
 
 <!-- only:auto-rotate -->
 Oasis Kindles and the Kindle Scribe 2 also have **Auto-rotate**, which turns the
@@ -2578,11 +2585,11 @@ day, and not below 20% battery unless the Kindle is charging.
 - **Go back:** **Settings → General → Updates → Go back to** the version before
   undoes the last update. After you install or remove a download, Go back is hidden
   until the next update.
-- **Highlight styles after going back:** if you go back to a version from
-  before highlight styles and colours, its books show underlines,
-  strikethroughs and coloured highlights as plain highlights. In a book
-  with such a highlight, that version can't save new highlights, notes or
-  bookmarks until you update again.
+- **Highlight styles after going back:** if you go back to a version from before
+  highlight styles<!-- only:color --> and colours<!-- end -->, its books show
+  underlines and strikethroughs<!-- only:color -->, and coloured
+  highlights,<!-- end --> as plain highlights. In a book with such a highlight, that
+  version can't save new highlights, notes or bookmarks until you update again.
 
 ### Updating without Wi-Fi
 
