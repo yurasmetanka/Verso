@@ -292,8 +292,15 @@ fn a_swipe_goes_on_to_the_next_tab() {
     back.reverse();
     assert_eq!(back, every, "and all of them back");
 
-    // Not beside a panel, on a page behind a row, or on a tab that Search found.
+    // A quick one has no move before it: the row it began on lets go.
     let mut b = Bench::new(&store, PageId::Reading);
+    let still = b.frame.list().pressed();
+    b.gesture(Gesture::Down(b.frame.control("by_tap").center()));
+    assert!(b.frame.list().pressed() != still);
+    swipe(&mut b, Direction::Right);
+    assert!(b.frame.list().pressed() == still, "stopped at the first tab");
+
+    // Not beside a panel, on a page behind a row, or on a tab that Search found.
     b.press("by_tap");
     swipe(&mut b, Direction::Left);
     assert_eq!((b.frame.name(), b.frame.tab()), (PageId::TapZones.log_name(), PageId::Reading));
