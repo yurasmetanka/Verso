@@ -572,19 +572,6 @@ impl Session {
         }
         release(&self.device, &self.shared);
     }
-
-    /// Adds a line to the activity list (newest first) and redraws.
-    #[allow(dead_code)] // Dictionaries tab (Phase 3)
-    pub fn push_activity(&self, activity: Activity) {
-        let mut state = self.shared.lock();
-        state.next_activity_id += 1;
-        let id = state.next_activity_id;
-        state.activity.insert(0, (id, activity));
-        state.activity.truncate(50);
-        state.revision += 1;
-        drop(state);
-        self.waker.wake();
-    }
 }
 
 impl Drop for Session {

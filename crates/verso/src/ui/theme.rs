@@ -21,8 +21,6 @@ pub const INK3: u8 = 0x99;
 pub const LINE: u8 = 0xbb;
 /// Background.
 pub const PAPER: u8 = 0xff;
-/// The flat offset behind pop-up menus.
-pub const SHADOW: u8 = 0x88;
 
 // The redesign's grays (shared parts in `widgets`: status bar, bottom bar,
 // side panels and what sits on them). Pages that haven't moved to it keep the
@@ -413,7 +411,7 @@ mod tests {
 
     #[test]
     fn grays_are_on_the_16_level_scale() {
-        for g in [INK, INK2, INK3, LINE, PAPER, SHADOW, BAR, INK_SOFT, INK_OFF, TRACK, TRACK_ON_BAR] {
+        for g in [INK, INK2, INK3, LINE, PAPER, BAR, INK_SOFT, INK_OFF, TRACK, TRACK_ON_BAR] {
             assert_eq!(g % 0x11, 0, "{g:#x}");
         }
     }

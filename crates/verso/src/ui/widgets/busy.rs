@@ -51,12 +51,8 @@ impl BusyDots {
         self.phase = None;
     }
 
-    /// Whether a busy wait is currently being tracked.
-    pub fn is_active(&self) -> bool {
-        self.started.is_some()
-    }
-
     /// Current animated phase: `None` before `ANIMATE_AFTER`, or `Some(1..=3)`.
+    #[cfg(test)]
     pub fn phase(&self) -> Option<u8> {
         self.phase
     }
@@ -147,13 +143,11 @@ mod tests {
     fn phase_and_deadline_across_delay_and_cycles() {
         let t0 = Instant::now();
         let mut busy = BusyDots::default();
-        assert!(!busy.is_active());
         assert_eq!(busy.deadline(), None);
         assert_eq!(busy.dots(), "…");
         assert!(!busy.on_tick(t0 + Duration::from_secs(10)));
 
         busy.ensure_started(t0);
-        assert!(busy.is_active());
         assert_eq!(busy.phase(), None);
         assert_eq!(busy.dots(), "…");
         assert_eq!(busy.deadline(), Some(t0 + Duration::from_secs(5)));
@@ -180,7 +174,6 @@ mod tests {
         }
 
         busy.stop();
-        assert!(!busy.is_active());
         assert_eq!(busy.phase(), None);
         assert_eq!(busy.deadline(), None);
         assert!(!busy.on_tick(t0 + Duration::from_secs(20)));

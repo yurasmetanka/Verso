@@ -797,7 +797,6 @@ stopped-sidecars =
 
 ## Settings: Top-Level, Pages & Shared
 
-settings-title = Settings
 settings-search-placeholder = Search settings
 settings-no-match = No settings match
 settings-save-failed = Couldn’t save { $what }
@@ -1180,8 +1179,6 @@ catalog-kw-address = opds url, server address
 catalog-kw-login = username, password
 catalog-kw-test = check connection
 catalog-kw-remove = delete catalogue
-catalog-kw-folder = downloads folder
-catalog-kw-folder-default = automatic folder
 settings-what-catalog-folder = where downloaded books go
 settings-what-calibre-address = calibre’s address
 settings-what-calibre-password = calibre’s password

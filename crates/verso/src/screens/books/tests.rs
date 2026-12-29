@@ -445,18 +445,19 @@ fn browse_fixture(label: &str) -> anyhow::Result<(Store, PathBuf)> {
 pub(in crate::screens) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     let mut samples = about::fit_samples(t, screen, text, l10n);
     samples.extend(name_field::fit_samples(t, screen, text, l10n));
-    samples.extend(selection::fit_samples(t, screen, text, l10n));
-    samples.extend(move_page::fit_samples(t, screen, text, l10n));
-    samples.extend(same_name::fit_samples(t, screen, text, l10n));
-    samples.extend(panels::fit_samples(t, screen, text, l10n));
-    samples.extend(question::fit_samples(t, screen, text, l10n));
-    samples.extend(super::news::fit_samples(t, screen, text, l10n));
-    samples.extend(stopped::fit_samples(t, screen, text, l10n));
+    samples.extend(selection::fit_samples(t, screen, side, text, l10n));
+    samples.extend(move_page::fit_samples(t, screen, side, text, l10n));
+    samples.extend(same_name::fit_samples(t, screen, side, text, l10n));
+    samples.extend(panels::fit_samples(t, screen, side, text, l10n));
+    samples.extend(question::fit_samples(t, screen, side, text, l10n));
+    samples.extend(super::news::fit_samples(t, screen, side, text, l10n));
+    samples.extend(stopped::fit_samples(t, screen, side, text, l10n));
     samples
 }
 

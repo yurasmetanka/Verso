@@ -462,12 +462,13 @@ impl<T> Question<T> {
         name: &'static str,
         t: &Theme,
         screen: Rect,
+        side: Side,
         text: &mut TextRenderer,
         l10n: L10n,
     ) -> Vec<Parts> {
         let s = &t.sizes;
         let page = Rect { y: screen.y + s.status_h, h: screen.h - s.status_h - s.reading_bar_h, ..screen };
-        self.place(text, page, Side::Right, t, l10n);
+        self.place(text, page, side, t, l10n);
         let panel = self.rect();
         let mut parts = self.head.fit_parts(name, panel, text, l10n, t);
         for tile in &self.answers {

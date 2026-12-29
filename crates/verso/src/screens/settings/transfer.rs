@@ -586,7 +586,13 @@ impl Page for TransferPage {
 
 /// The questions it asks, for `screens/fit_tests.rs`.
 #[cfg(test)]
-pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n: L10n) -> Vec<crate::ui::fit::Parts> {
+pub(super) fn fit_samples(
+    t: &Theme,
+    screen: Rect,
+    side: crate::ui::widgets::side_panel::Side,
+    text: &mut TextRenderer,
+    l10n: L10n,
+) -> Vec<crate::ui::fit::Parts> {
     [
         ("Stop the transfer", Asking::Stop, true),
         ("Start it again", Asking::Switch(true), true),
@@ -594,7 +600,9 @@ pub(super) fn fit_samples(t: &Theme, screen: Rect, text: &mut TextRenderer, l10n
         ("Restart by hand", Asking::Restart, false),
     ]
     .into_iter()
-    .flat_map(|(name, asking, can_restart)| asking.question(can_restart, l10n).fit_parts(name, t, screen, text, l10n))
+    .flat_map(|(name, asking, can_restart)| {
+        asking.question(can_restart, l10n).fit_parts(name, t, screen, side, text, l10n)
+    })
     .collect()
 }
 

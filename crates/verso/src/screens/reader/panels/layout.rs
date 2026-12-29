@@ -533,11 +533,12 @@ fn item_name(item: Option<BarItem>) -> &'static str {
 pub(super) fn fit_samples(
     t: &Theme,
     screen: Rect,
+    side: Side,
     text: &mut crate::gfx::TextRenderer,
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::ui::fit::Parts;
-    let mut panel = LayoutPanel::new(t, screen, Side::Right, false, Way::Menu, &PageLayout::default(), l10n);
+    let mut panel = LayoutPanel::new(t, screen, side, false, Way::Menu, &PageLayout::default(), l10n);
     let mut samples = super::fit_parts("Layout panel", panel.rect(), &panel.controls, t, text);
     for (_, column) in &panel.margins {
         let (needed, room) = column.name_fit(t, text);

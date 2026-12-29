@@ -791,15 +791,10 @@ impl SettingsFrame {
         }
     }
 
-    /// Opens page `id`, a screen of its own, over those it is under.
+    /// Opens page `id`, a screen of its own.
     fn open_screen(&mut self, id: PageId, cx: &mut EventCx) -> Action {
         self.put_keyboard_away(cx.theme);
-        let path: Vec<_> = id.path().into_iter().filter(|id| !id.in_frame()).collect();
-        let open = |id: PageId| id.open(cx.theme, cx.screen, &self.env);
-        if path.len() == 1 || self.page_id().is_some() {
-            return Action::Push(open(id));
-        }
-        Action::PushAll(path.iter().map(|&id| open(id)).collect())
+        Action::Push(id.open(cx.theme, cx.screen, &self.env))
     }
 
     /// A row was tapped, switched or moved.
@@ -823,9 +818,6 @@ impl SettingsFrame {
             let action = self.go(row.page, cx);
             self.reveal = Some(Reveal::Row(id));
             return action;
-        }
-        if !row.page.in_frame() {
-            return self.open_screen(row.page, cx);
         }
         match &mut self.view {
             View::Page(page) => page.on_row(id, event, cx),
