@@ -103,7 +103,7 @@ pub enum Tile {
     Report,
     PageAnimation,
     SwapPageButtons,
-    /// Taps turn pages (`Settings::tap_turns`).
+    /// Taps on a book's page (`Settings::tap_turns`).
     TapTurns,
     /// Swipe full refreshes (`Settings::swipe_flashes`).
     SwipeFlashes,
@@ -168,7 +168,7 @@ pub enum DrawerEvent {
     PageAnimation(bool),
     /// Swap the page buttons or put them back.
     SwapPageButtons(bool),
-    /// Switch page turns by tapping on or off.
+    /// Switch taps on the page of a book on or off.
     TapTurns(bool),
     /// Switch swiped full refreshes on or off.
     SwipeFlashes(bool),
@@ -315,7 +315,7 @@ pub struct TopDrawer {
     page_animation: Option<bool>,
     /// Swap page buttons on or off; `None` without page buttons.
     swap_page_buttons: Option<bool>,
-    /// Taps turn pages or don't.
+    /// Taps on the page of a book do something.
     tap_turns: bool,
     /// Swipe full refreshes on or off; `None` where the display can't.
     swipe_flashes: Option<bool>,

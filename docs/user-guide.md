@@ -90,7 +90,7 @@ installed with KPM, you can run `;kpm uninstall verso` instead; it keeps
   book.
 - **Turn pages:** swipe left for the next page and right for the one before, or tap
   the sides of the page.
-- **Open the book menu:** tap the middle of the page. The menu has the contents, your
+- **Open the book menu:** tap the middle of the page, or swipe up. The menu has the contents, your
   notes, the search, and how the text and the page look. See [Book
   menu](#book-menu).
 - **Look a word up:** hold a finger on it. See [Looking up a
@@ -679,8 +679,8 @@ and Finnish), **Русский**, **Українська**, **العربية** (
 ### Turning pages
 
 - **Tap areas:** a tap in the centre of the page opens the **book menu**, and
-  the rest of the screen turns pages. In **Settings → Reading → By tap**, choose
-  how:
+  the rest of the screen turns pages. In **Settings → Reading → Tapping
+  the page**, choose how:
   - **Side** (default): a strip along one side, 30% of the screen wide, goes
     back. The rest goes forward. For the right hand the strip is on the left.
     For the left hand it is on the right.
@@ -690,13 +690,18 @@ and Finnish), **Русский**, **Українська**, **العربية** (
   the Kindle with, **Right** (default) or **Left**. Panels open on that side,
   so you can reach them with your thumb. **Close** in Settings is there too. With
   **Side**, the tap areas follow.
-- **Turning pages by tap** (**On** in **Settings → Reading → By tap**, or the **Tap
-  turns** tile in [quick settings](#opening-quick-settings), on by default): turn it
-  off if you turn pages by swiping and taps turn them by accident. Tapping the sides
-  of a page then does nothing. Swipes and remotes<!-- only:page-buttons -->, and
-  page-turn buttons,<!-- end --> still turn pages. A tap in the middle still opens
-  the **book menu**, and links, highlights and the bookmark corner still work. Verso
-  keeps your tap areas, shown in gray, for when you turn it on again.
+- **Only swipes:** if taps turn pages by accident, choose **Off** in **Settings →
+  Reading → Tapping the page**, or tap the **Page taps** tile in
+  [quick settings](#opening-quick-settings). A tap on the page then does nothing: it
+  doesn't turn the page, open the **book menu** or add a bookmark in the corner.
+  Swipes and remotes<!-- only:page-buttons -->, and page-turn buttons,<!-- end -->
+  still turn pages.
+  - **What a tap still does:** it opens links, footnotes and highlights. While the
+    **book menu** or a panel is open, a tap on the page closes it. Double-tapping
+    a word for the reading mark still works, and so does holding a word or the
+    edge of the page.
+  - **Turning taps on again:** choose **On** in the same place. Your tap areas
+    are as they were.
 - **Swipes:** swipe left for the next page and right for the previous one.
   Swipe up anywhere on the page for the **book menu**, and down for
   **quick settings**.
@@ -738,7 +743,7 @@ and Finnish), **Русский**, **Українська**, **العربية** (
   extension (1.6.0 or later), and map them to *Next page* and *Previous page*
   on its **Auto** tab. Mappings on its **Kindle** tab either don't reach Verso
   or follow your tap areas. Those that follow your tap areas stop turning pages
-  while **Tap turns** is off.
+  while **Page taps** is off.
 
 ### Speed and flashes
 
@@ -810,7 +815,9 @@ lift your finger, or when you touch the page.
 
 - **Bookmark corner:** tapping the top-right corner adds or removes a bookmark
   on the page. To turn this off, open **Settings → Reading → Highlights and
-  marks** and tap **Bookmark by the top corner**.
+  marks** and tap **Bookmark by the top corner**. The corner does nothing while
+  **Tapping the page** is off, and this setting is hidden then. The **book menu**
+  has **Bookmark** too.
 - **Reading mark:** double-tap a word to mark where you stopped. The word turns
   black with white letters. Double-tap it again to remove the mark, or double-tap
   another word to move the mark there. A book has one mark, and it doesn't appear in
@@ -838,7 +845,8 @@ lift your finger, or when you touch the page.
 
 ### Book menu
 
-Tap the middle of the page or swipe up anywhere on it. The menu is a panel at the
+Tap the middle of the page or swipe up anywhere on it. With **Tapping the page**
+off, only the swipe opens it. The menu is a panel at the
 side of the page, above a bar with your place in the book. Tap the page beside it to
 close it.
 
@@ -1313,7 +1321,8 @@ read. Verso can leave them out.
 ### Bookmarks and Notes
 
 - **Bookmarks:** tap the top-right corner of the page, or **Bookmark** in the
-  book menu, to add or remove a bookmark. If the bookmark has a note, Verso
+  book menu, to add or remove a bookmark. With
+  **Tapping the page** off, only the book menu does it. If the bookmark has a note, Verso
   asks before it removes both.
 - **Notes page** (book menu → **Notes**): your highlights and bookmarks in
   reading order, under the names of their chapters. It opens near the page
@@ -2326,9 +2335,9 @@ on **Settings** means that a Verso update is waiting. A new install has:
   too.<!-- end -->
 - **Refresh**, a full-screen flash that clears ghosting
 - **Transfer**
-- **Tap turns**, which switches turning pages by tap (**Settings → Reading → By
-  tap**) on or off. While it's off, only swipes and
-  remotes<!-- only:page-buttons -->, and page-turn buttons,<!-- end --> turn pages.
+- **Page taps**, which switches **Settings → Reading → Tapping the page** on or
+  off. While it's off, a tap on the page of a book does nothing, and you swipe up
+  for the **book menu**.
 - **Exit**, back to the Kindle's home screen
 - **Settings**
 
@@ -2384,7 +2393,7 @@ settings to open:
 | Refresh, Swipe flash | Screen → Clear the page |
 | Deep black | Screen |
 | Sleep | Screen → Show, under *When it sleeps* |
-| Tap turns | Reading → By tap |
+| Page taps | Reading → Tapping the page |
 | Animation<!-- only:page-buttons -->, Swap keys<!-- end --> | Reading |
 | Sync | Sync |
 

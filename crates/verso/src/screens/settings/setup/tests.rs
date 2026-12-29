@@ -235,6 +235,14 @@ fn the_field_says_what_a_tap_does_there() {
     assert_eq!(store.settings_saves(), saves);
     b.choose(Target::Turn(pictures::Turn::Half));
     assert_eq!(b.setup.tried, None, "another choice, nothing tapped yet");
+    // No tap does anything, on the corner either.
+    let corner_on =
+        |b: &Bench| b.setup.lists.iter().flat_map(|l| l.rows()).any(|r| r.id == Some("corner") && r.enabled);
+    assert!(corner_on(&b));
+    b.choose(Target::Turn(pictures::Turn::Swipes));
+    assert!(!corner_on(&b));
+    b.tap(corner);
+    assert_ne!(b.setup.tried, Some(Zone::Bookmark));
 }
 
 /// A page only for the readers that are there, and each part only with its

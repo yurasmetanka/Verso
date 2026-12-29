@@ -304,11 +304,21 @@ impl App {
                 |s| s.swap_page_buttons = on,
                 |d| d.set_swap_page_buttons(!on),
             ),
-            DrawerEvent::TapTurns(on) => self.save_drawer_switch(
-                self.l10n.t("toast-save-tap-turns-failed"),
-                |s| s.tap_turns = on,
-                |d| d.set_tap_turns(!on),
-            ),
+            DrawerEvent::TapTurns(on) => {
+                self.save_drawer_switch(
+                    self.l10n.t("toast-save-page-taps-failed"),
+                    |s| s.tap_turns = on,
+                    |d| d.set_tap_turns(!on),
+                );
+                // How to reach the menu now. A failed save has said so itself.
+                let only_swipes = self.l10n.t("toast-only-swipes");
+                let off = self.services.as_ref().is_some_and(|s| !s.store.settings().tap_turns);
+                if off && !on {
+                    self.toast = Some(Toast::new(only_swipes, None, Instant::now()));
+                } else if !off && self.toast.as_ref().is_some_and(|toast| toast.text == only_swipes) {
+                    self.toast = None;
+                }
+            }
             DrawerEvent::SwipeFlashes(on) => self.save_drawer_switch(
                 self.l10n.t("toast-save-swipe-flashes-failed"),
                 |s| s.swipe_flashes = on,
@@ -1263,6 +1273,14 @@ pub(super) mod tests {
         let p = tile(&d.app, Tile::TapTurns);
         tap(&mut d.app, p);
         assert!(turns(&d.app) == top_drawer::TileState::On && store.settings().tap_turns);
+        // Off, it says how to reach the menu, and not once it is on again.
+        assert!(d.app.toast.is_none());
+        tap(&mut d.app, p);
+        let says = |app: &App| app.toast.as_ref().map(|t| t.text.clone());
+        assert_eq!(says(&d.app).as_deref(), Some("Only swipes now. Swipe up for the menu."));
+        assert!(d.app.drawer.is_some() && !store.settings().tap_turns);
+        tap(&mut d.app, p);
+        assert_eq!((says(&d.app), store.settings().tap_turns), (None, true));
         let p = tile(&d.app, Tile::SwipeFlashes);
         tap(&mut d.app, p);
         assert!(d.app.drawer.is_some() && store.settings().swipe_flashes);

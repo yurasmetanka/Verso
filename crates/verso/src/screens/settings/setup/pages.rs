@@ -359,9 +359,10 @@ impl Content<'_> {
         let below = if self.columns.len() > 1 { 2.5 } else { 0.0 };
         self.first().block("turns", (0.0, below), Part::Turns(turn, hand));
         let corner = self.settings.bookmark_corner;
-        let field = Field { rect: Rect::default(), turn, zones: self.settings.tap_zones, corner };
+        let zones = self.settings.tap_zones;
+        let field = Field { rect: Rect::default(), turn, zones, corner: self.settings.corner_bookmarks() };
         self.second().block("try", (5.08, 3.9), Part::Try(field));
-        self.first().row(Row::switch("corner", l10n.t("setup-corner"), corner).joined());
+        self.first().row(Row::switch("corner", l10n.t("setup-corner"), corner).enabled(turn != Turn::Swipes).joined());
         self.columns
     }
 

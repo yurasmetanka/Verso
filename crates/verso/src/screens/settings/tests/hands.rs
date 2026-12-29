@@ -7,6 +7,8 @@ const LEFT: usize = 0;
 const RIGHT: usize = 1;
 const SIDE: usize = 0;
 const HALF: usize = 1;
+const ON: usize = 0;
+const OFF: usize = 1;
 
 /// The panel stands at the edge of the hand, on the bottom bar, and Close is
 /// there too, at once. The tabs keep their order.
@@ -66,19 +68,20 @@ fn both_layouts_keep_their_meaning_for_both_hands() {
     }
 }
 
-/// With tap turns off the layouts are gray, and keep the choice.
+/// With taps off the layouts aren't shown, and keep the choice; nor is the
+/// bookmark corner, which is a tap too.
 #[test]
-fn tap_turns_off_keeps_the_layout() {
+fn taps_off_keep_the_layout() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let mut b = Bench::new(&store, PageId::TapZones);
     b.choose("zones", HALF);
-    b.press("tap_turns");
-    assert!(!store.settings().tap_turns);
+    let corner = || Bench::new(&store, PageId::Highlights).ids().contains(&"corner");
+    assert!(corner());
+    b.choose("tap_turns", OFF);
+    assert!(!store.settings().tap_turns && !b.ids().contains(&"zones") && !corner());
     assert_eq!(b.value("by_tap").as_deref(), Some("Off"), "the row behind changes at once");
-    b.choose("zones", SIDE);
+    b.choose("tap_turns", ON);
     assert_eq!((store.settings().tap_zones, b.chosen("zones")), (TapZones::Halves, Some(HALF)));
-    b.press("tap_turns");
-    b.choose("zones", SIDE);
-    assert_eq!(store.settings().tap_zones, TapZones::Standard);
+    assert!(store.settings().corner_bookmarks() && corner());
 }
