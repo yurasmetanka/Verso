@@ -10,6 +10,7 @@ use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon};
 use crate::platform::{LightRange, RefreshMode};
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Look;
 use crate::ui::theme::{BAR, INK, INK_FILL, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, LightState, Press, PressEvent};
 use crate::ui::widgets::side_panel::Side;
@@ -149,6 +150,7 @@ impl LightPopup {
     pub fn draw(&self, cx: &mut DrawCx) {
         let Some(state) = cx.light else { return };
         let t = cx.theme;
+        cx.cover_touches(self.outer);
         let (radius, tile) = (t.sizes.radius_panel, t.sizes.radius_tile as f32);
         cx.canvas.fill_rounded_rect(self.outer, (radius + t.mm(EDGE_MM)) as f32, PAPER);
         cx.canvas.fill_rounded_rect(self.rect, radius as f32, BAR);
@@ -164,14 +166,11 @@ impl LightPopup {
         }
 
         if let Some(rect) = self.other {
-            let (fill, ink) = if self.press.is_down() { (INK_FILL, PAPER) } else { (PAPER, INK) };
-            cx.canvas.fill_rounded_rect(rect, tile, fill);
+            cx.canvas.fill_rounded_rect(rect, tile, PAPER);
+            cx.tap(rect, Look::Inverted, rect, t.sizes.radius_tile);
             let part = self.part.other();
             let look = (t.sizes.icon_small, t.mm(OTHER_GAP_MM), t.text.level_small);
-            draw_level(cx, part, part.level(&state), None, rect, look, ink);
-            if self.press.is_down() {
-                cx.hint(rect, RefreshMode::Fast);
-            }
+            draw_level(cx, part, part.level(&state), None, rect, look, INK);
         }
     }
 
@@ -238,6 +237,25 @@ mod tests {
             assert!(SCREEN.contains_rect(&p.outer), "{y}: {:?}", p.outer);
             assert_eq!(p.other.is_some(), warmth);
         }
+    }
+
+    #[test]
+    fn only_its_button_shows_a_press_not_what_is_under_it() {
+        use crate::ui::press::Target;
+        let t = Theme::for_dpi(300);
+        let p = LightPopup::new(&t, SCREEN, Side::Right, 823, true);
+        let mut canvas = crate::gfx::Canvas::new(SCREEN.w as u32, SCREEN.h as u32);
+        let (mut text, mut icons) = (crate::gfx::TextRenderer::new(), crate::gfx::IconRenderer::default());
+        let mut hints = vec![];
+        let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints);
+        let range = LightRange { brightness: 24, warmth: 24 };
+        let light = crate::platform::Frontlight { brightness: 10, warmth: Some(5) };
+        cx.light = Some(LightState { light, range, auto: None });
+        cx.tap(SCREEN, Look::Inverted, SCREEN, 0);
+        p.draw(&mut cx);
+        let shows = |at| Target::at(&cx.targets, at).map(|t| t.parts.iter().map(|&(rect, _)| rect).collect::<Vec<_>>());
+        assert_eq!(shows(p.bar.center()), Some(vec![]));
+        assert_eq!(shows(p.other.unwrap().center()), Some(vec![p.other.unwrap()]));
     }
 
     #[test]

@@ -155,6 +155,8 @@ impl NoteEditor {
         if cx.bare {
             return;
         }
+        // A tap above it closes it.
+        cx.take_touches();
         self.keyboard.draw(cx);
         self.note.draw(cx);
         if let Some(delete) = &self.delete {

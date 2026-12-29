@@ -9,9 +9,10 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::text_field;
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextStyle, Weight};
-use crate::platform::{RefreshMode, TextInput};
+use crate::platform::TextInput;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{INK, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 
 /// The height that shows `LINES` lines: 206 px at 300 dpi.
@@ -116,14 +117,8 @@ impl TextArea {
         let t = cx.theme;
         cx.canvas.fill_rounded_rect(self.rect, t.sizes.radius_tile as f32, PAPER);
         if let Some(clear) = self.clear_rect(t) {
-            let ink = if self.clear.is_down() {
-                cx.canvas.fill_rounded_rect(clear, t.sizes.radius_tile as f32, INK_FILL);
-                cx.hint(clear, RefreshMode::Fast);
-                PAPER
-            } else {
-                INK
-            };
-            cx.icon(Icon::Close, clear, t.sizes.icon_small, ink);
+            cx.tap(clear, Look::Inverted, clear, t.sizes.radius_tile);
+            cx.icon(Icon::Close, clear, t.sizes.icon_small, INK);
         }
         self.draw_words(cx, true);
     }

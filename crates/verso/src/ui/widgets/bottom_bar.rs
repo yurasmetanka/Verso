@@ -8,9 +8,9 @@
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
-use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, LineStyle, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{BAR, INK, INK_OFF, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::tile::{draw_stacked, first_fitting, stacked_style};
 
@@ -63,19 +63,16 @@ impl NavButton {
     /// `open`: white, for the page that is on.
     pub fn draw(&self, cx: &mut DrawCx, open: bool) {
         let t = cx.theme;
-        let pressed = self.press.is_down();
-        let fill = if pressed { Some(INK_FILL) } else { (open || self.on).then_some(PAPER) };
-        if let Some(fill) = fill {
-            cx.canvas.fill_rounded_rect(self.rect, t.sizes.radius_tile as f32, fill);
+        let white = open || self.on;
+        if white {
+            cx.canvas.fill_rounded_rect(self.rect, t.sizes.radius_tile as f32, PAPER);
         }
-        if pressed {
-            cx.hint(self.rect, RefreshMode::Fast);
+        if !self.off {
+            // White like the open one, which itself turns black.
+            let look = if white { Look::Inverted } else { Look::White };
+            cx.tap(self.rect, look, self.rect, t.sizes.radius_tile);
         }
-        let ink = match (pressed, self.off) {
-            (true, _) => PAPER,
-            (false, true) => INK_OFF,
-            (false, false) => INK,
-        };
+        let ink = if self.off { INK_OFF } else { INK };
         let room = self.label_width(t);
         let icon = self.value.is_none().then_some(self.icon);
         let (name, gap) = (t.text.nav_label, t.mm(0.7));

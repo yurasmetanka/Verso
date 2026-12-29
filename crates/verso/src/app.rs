@@ -6,6 +6,7 @@
 //! `fast_debt` queues areas last refreshed with `RefreshMode::Fast` (1-bit DU)
 //! for an automatic `Ui` pass once the finger lifts, and `turn_debt` a page
 //! turned with it for a `Page` pass once the reader pauses.
+//! What a finger is on is marked by `app/marks.rs`, until its result shows.
 //! Live orientation changes save screens via `prepare_orientation`, drop
 //! the old stack so workers stop cleanly, and rebuild from `RelayoutState`.
 
@@ -31,8 +32,10 @@ use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{LightPart, Step, Toast};
 
 mod drawer;
+mod marks;
 mod screenshot;
 pub use drawer::Services;
+pub use marks::{BUSY_AFTER, MARK_TIME};
 
 const DARK_SWITCH_WAIT: Duration = Duration::from_millis(500);
 
@@ -64,6 +67,8 @@ pub struct App {
     /// Areas last refreshed with `Fast` (black and white only). They get a
     /// clean `Ui` refresh once the finger lifts, even if nothing changed.
     fast_debt: Vec<Rect>,
+    /// What is tapped or about to be, on the panel (`app/marks.rs`).
+    marks: marks::Marks,
     /// When a page turned with `Fast`, while the page on screen still owes its
     /// clean-up: one full-screen `Page` refresh. The next frame that isn't
     /// another fast turn pays it, whatever it is for (a menu, a closed book);
@@ -187,6 +192,7 @@ impl App {
             toast_touch_countdown: None,
             forced: Vec::new(),
             fast_debt: Vec::new(),
+            marks: marks::Marks::default(),
             turn_debt: None,
             kept_dirty: false,
             screen_changed: false,
@@ -560,6 +566,7 @@ impl App {
         // Its screen is gone, and with it who would say that it is done.
         self.end_working_toast();
         self.ground = None;
+        self.marks.clear();
         self.toast_touch = false;
         self.touch_down = false;
         // It can have ended before, and won't wake the app again.
@@ -634,7 +641,8 @@ impl App {
     }
 
     fn show_exit_prompt(&mut self, ssh: bool) {
-        self.on_gesture(Gesture::Cancel(crate::geom::Point::default()));
+        // Not `on_gesture`: what was tapped for it stays marked until it shows.
+        self.route_gesture(Gesture::Cancel(crate::geom::Point::default()));
         self.toast = None;
         self.toast_touch = false;
         self.exit_prompt = Some(ExitPrompt::new(ssh, None, self.l10n));
@@ -659,9 +667,26 @@ impl App {
         self.stack.iter().rposition(|s| !s.over()).unwrap_or(0)
     }
 
+    /// Whether something stands on the screen at `page`.
+    fn has_overlays(&self, page: usize) -> bool {
+        page + 1 < self.stack.len()
+            || self.drawer.is_some()
+            || self.usb_prompt.is_some()
+            || self.exit_prompt.is_some()
+            || self.toast.is_some()
+    }
+
     /// Draws a new frame if anything changed, and returns the display updates.
     pub fn frame(&mut self) -> Vec<Update> {
-        if self.asleep || self.dark_pending.is_some() || !self.needs_redraw {
+        if self.asleep {
+            return Vec::new();
+        }
+        // A mark is a frame of its own, and what follows waits until it can
+        // be seen (`app/marks.rs`).
+        if let Some(alone) = self.mark_frame() {
+            return alone;
+        }
+        if self.dark_pending.is_some() || !self.needs_redraw || self.holds_frame().is_some() {
             return Vec::new();
         }
         self.needs_redraw = false;
@@ -672,7 +697,11 @@ impl App {
 
         let mut forced = std::mem::take(&mut self.forced);
         if !self.touch_down {
-            forced.extend(self.fast_debt.drain(..).map(|rect| Update { rect, mode: RefreshMode::Ui }));
+            // Not where a mark is still to be seen.
+            let (kept, due): (Vec<_>, Vec<_>) =
+                self.fast_debt.drain(..).partition(|rect| self.marks.areas().any(|a| a.intersect(rect).is_some()));
+            self.fast_debt = kept;
+            forced.extend(due.into_iter().map(|rect| Update { rect, mode: RefreshMode::Ui }));
         }
         let bounds = self.canvas.bounds();
         self.pace_screen_flash(&mut forced, bounds);
@@ -680,11 +709,7 @@ impl App {
         // A panel of its own (`Screen::over`) stands on the screen below it.
         let page = self.page_index();
         let keeps = self.stack.get(page).is_some_and(|s| s.keeps_canvas());
-        let overlays = page + 1 < self.stack.len()
-            || self.drawer.is_some()
-            || self.usb_prompt.is_some()
-            || self.exit_prompt.is_some()
-            || self.toast.is_some();
+        let overlays = self.has_overlays(page);
         // Nothing draws over a kept canvas, so diffing it would find nothing:
         // only forced refreshes (a pressed cover's cleanup) go out.
         if keeps && !overlays && !self.kept_dirty {
@@ -723,6 +748,9 @@ impl App {
             self.canvas.fill(PAPER);
         }
         self.kept_dirty = keeps && overlays;
+        if keeps {
+            self.marks.uncover(&mut self.canvas);
+        }
         let mut hints = Vec::new();
         let light = self.light_state();
         let hand = self.hand();
@@ -745,9 +773,14 @@ impl App {
                 Some(ground) if keeps => cx.ground = ground,
                 _ => self.ground = Some(cx.ground),
             }
-            screens.for_each(|panel| panel.draw(&mut cx));
+            for panel in screens {
+                cx.take_touches();
+                panel.draw(&mut cx);
+            }
             if !std::mem::take(&mut cx.bare) {
                 if let Some(drawer) = &mut self.drawer {
+                    // A tap beside it closes it.
+                    cx.take_touches();
                     drawer.draw(&mut cx);
                 }
             } else if let Some(prompt) = &mut self.exit_prompt {
@@ -759,9 +792,14 @@ impl App {
             // A kept canvas under an overlay can still hold an earlier toast.
             shot = screenshot.then(|| screenshot::Shot::of(cx.canvas));
             if let Some(toast) = &self.toast {
-                self.toast_rect = toast.draw(&mut cx);
+                self.toast_rect = toast.draw_to_tap(&mut cx);
             }
+            self.marks.targets = std::mem::take(&mut cx.targets);
         }
+        self.marks.draw_again(&mut self.canvas, keeps);
+        // Not where a tile has something beside the mark, a gray line perhaps.
+        let marked = self.marks.areas().filter_map(|area| area.whole_tiles(damage::TILE));
+        hints.extend(marked.map(|rect| Update { rect, mode: RefreshMode::Fast }));
         if let Some(shot) = shot {
             self.start_screenshot(shot);
         }
@@ -906,9 +944,25 @@ impl App {
     }
 
     pub fn on_gesture(&mut self, g: Gesture) {
-        if self.asleep {
+        if self.asleep || self.mark_before(&g) {
             return;
         }
+        let before =
+            marks::Before { redraw: self.needs_redraw, pending: self.tap_pending(), toast: self.toast.is_some() };
+        let layers = self.layers();
+        self.route_gesture(g);
+        self.marks.outdated |= self.layers() != layers;
+        self.mark_after(&g, &before);
+    }
+
+    /// Which screen is on top, and what is over it.
+    fn layers(&self) -> (usize, Option<*const ()>, [bool; 3]) {
+        let top = self.stack.last().map(|s| std::ptr::from_ref(&**s).cast());
+        let over = [self.drawer.is_some(), self.exit_prompt.is_some(), self.usb_prompt.is_some()];
+        (self.stack.len(), top, over)
+    }
+
+    fn route_gesture(&mut self, g: Gesture) {
         if matches!(g, Gesture::Down(_)) {
             self.touch_down = true;
             self.toast_touch = self.toast.is_some() && self.toast_rect.contains(g.pos());
@@ -1032,13 +1086,22 @@ impl App {
         if self.asleep {
             return None;
         }
+        // The next frame waits until a mark can be seen.
+        if let Some(until) = self.marks.holds_until() {
+            return Some(until);
+        }
         let screen = self.stack.last().and_then(|s| s.deadline());
-        let idle = self.stack.last().filter(|s| s.has_idle_work()).map(|_| Instant::now());
+        let held = self.holds_frame();
+        let idle = self.stack.last().filter(|s| held.is_none() && s.has_idle_work()).map(|_| Instant::now());
         let drawer = self.drawer.as_ref().map(TopDrawer::deadline);
         let dark = self.dark_pending.map(|(_, due)| due);
         let toast = self.toast.as_ref().and_then(|t| t.until);
-        let turn = self.turn_clean_up_due();
-        [screen, idle, drawer, toast, self.wake_cleanup, dark, self.screenshot_due, turn].into_iter().flatten().min()
+        // Paid by a frame, which would have to wait.
+        let turn = self.turn_clean_up_due().filter(|_| held.is_none());
+        [screen, idle, drawer, toast, self.wake_cleanup, dark, self.screenshot_due, turn, held]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     pub fn on_tick(&mut self, now: Instant) {
@@ -1085,6 +1148,7 @@ impl App {
 
     pub fn busy(&self) -> bool {
         self.dark_pending.is_some()
+            || self.marks.is_waiting()
             || self.report.is_some()
             || unheard::any()
             || self.screenshot.is_some()
@@ -1094,7 +1158,9 @@ impl App {
     }
 
     pub fn has_pending_work(&self) -> bool {
-        !self.asleep && self.stack.last().is_some_and(|s| s.has_pending_work())
+        // Once the frame that says so is on the panel.
+        let shown = self.marks.holds_until().is_none();
+        !self.asleep && shown && self.stack.last().is_some_and(|s| s.has_pending_work())
     }
 
     pub fn run_pending_work(&mut self) {
@@ -1126,6 +1192,9 @@ impl App {
     }
 
     pub fn after_present(&mut self) {
+        if self.marks.alone {
+            return;
+        }
         let covered = self.drawer.is_some() || self.exit_prompt.is_some() || self.usb_prompt.is_some();
         if let Some(s) = self.stack.last_mut() {
             s.set_covered(covered);
@@ -1195,7 +1264,9 @@ impl App {
     /// every frame, so it never outlives it. A turn that became a flash on the
     /// way swipes only if flashes are to (`Settings::swipe_flashes`).
     pub fn take_swipe(&mut self, updates: &[Update]) -> Option<TurnDirection> {
-        let swipe = self.swipe.take()?;
+        // Not for a mark, which goes out before the page, nor while the page
+        // waits for one.
+        let swipe = self.swipe.take_if(|_| !self.marks.alone && !self.needs_redraw)?;
         let flashes = updates.iter().any(|u| u.mode >= RefreshMode::Clean);
         let may = !flashes || self.services.as_ref().is_some_and(|s| s.store.settings().swipe_flashes);
         may.then_some(swipe)
@@ -1411,7 +1482,7 @@ impl App {
     /// True once after the Sleep tile: the platform should put the device
     /// to sleep (`Platform::request_sleep`).
     pub fn take_sleep_request(&mut self) -> bool {
-        std::mem::take(&mut self.sleep_request)
+        self.marks.holds_until().is_none() && std::mem::take(&mut self.sleep_request)
     }
 
     /// The device didn't go to sleep when the Sleep tile asked.
@@ -1455,6 +1526,8 @@ impl App {
     pub fn on_sleep(&mut self) {
         // Cancel captures before dropping raw touch state, including overlays.
         self.on_gesture(Gesture::Cancel(crate::geom::Point::default()));
+        // A transparent sleep picture shows the page around it.
+        self.marks.wipe(&mut self.canvas);
         self.drop_drawer();
         self.sleep_drawer = None;
         // The requested frame never drew; the wake frame is a different screen.

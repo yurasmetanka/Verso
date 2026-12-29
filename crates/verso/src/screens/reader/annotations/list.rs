@@ -5,6 +5,7 @@
 //! underlined or struck out, line by line.
 
 use super::*;
+use crate::ui::press::Look;
 use crate::{
     gfx::{TextRenderer, Wrapped, starts_rtl},
     screens::book_page::{draw_ring, mirrored},
@@ -166,6 +167,7 @@ impl Layout {
             let rect = self.pages.rect(spot);
             self.pages.draw_head(cx, spot, &row.chapter, self.rtl);
             self.draw_row(cx, row, &self.lines[spot.row], rect);
+            cx.tap(rect, Look::Inverted, rect.inset_xy(t.mm(1.85), t.mm(0.5)), t.sizes.radius_tile);
             if picked == Some(spot.row) {
                 draw_ring(cx, rect.inset_xy(t.mm(1.85), t.mm(0.5)));
             }

@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 
 use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, TextStyle};
-use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK3, LINE, PAPER};
+use crate::ui::press::{Held, Look, Target};
+use crate::ui::theme::{INK, INK3, LINE, PAPER};
 use crate::ui::widget::DrawCx;
 
 /// Time between repeats while a side is held.
@@ -168,15 +168,9 @@ impl Stepper {
         cx.canvas.fill_rounded_rect(self.rect, radius, PAPER);
         let (less, middle, more) = self.sides();
         let inset = t.mm(PILL_INSET_MM);
-        for (side, step, label, enabled) in
-            [(less, Step::Less, &self.less, self.can_less), (more, Step::More, &self.more, self.can_more)]
-        {
-            let fg = if self.pressed() == Some(step) {
-                let pill = side.inset(inset);
-                cx.canvas.fill_rounded_rect(pill, pill.h as f32 / 2.0, INK_FILL);
-                cx.hint(side, RefreshMode::Fast);
-                PAPER
-            } else if enabled && self.enabled {
+        for (side, label, enabled) in [(less, &self.less, self.can_less), (more, &self.more, self.can_more)] {
+            let fg = if enabled && self.enabled {
+                cx.targets.push(press(side, inset));
                 INK
             } else {
                 INK3
@@ -192,6 +186,12 @@ impl Stepper {
         cx.line(&self.value, value, middle, HAlign::Center);
         cx.canvas.stroke_rounded_rect(self.rect, radius, t.border as f32, outline);
     }
+}
+
+/// How a side shows a press, `inset` from its edges, for as long as it steps.
+pub fn press(side: Rect, inset: i32) -> Target {
+    let pill = side.inset(inset);
+    Target::new(side, Look::Inverted, pill, pill.h / 2).held(Held::Repeats)
 }
 
 #[cfg(test)]
@@ -266,37 +266,19 @@ mod tests {
     }
 
     #[test]
-    fn pressed_side_draws_inset_pill_with_fast_hint() {
+    fn each_side_is_pressed_as_an_inset_pill_and_goes_on_while_held() {
         let t = crate::ui::theme::Theme::for_dpi(300);
         let (mut canvas, mut text, mut icons) =
             (crate::gfx::Canvas::new(600, 200), crate::gfx::TextRenderer::new(), crate::gfx::IconRenderer::default());
-        let mut s = Stepper::new(
-            SideLabel { text: "−".into(), style: t.button },
-            SideLabel { text: "+".into(), style: t.button },
-            "10 pt",
-        );
-        let rect = Rect::new(20, 20, 500, t.button_h);
-        s.place(rect, t.mm(12.0));
-        let (less, _, more) = s.parts();
-
-        s.on_gesture(&Gesture::Down(less.center()));
-        assert_eq!(s.pressed(), Some(Step::Less));
+        let mut s = stepper();
+        s.place(Rect::new(20, 20, 500, t.button_h), t.mm(12.0));
+        s.can_more = false;
+        let (less, ..) = s.parts();
         let mut hints = Vec::new();
-        s.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints));
-        assert!(hints.iter().any(|u| u.rect == less && u.mode == RefreshMode::Fast));
-
-        let at = |c: &crate::gfx::Canvas, x: i32, y: i32| c.gray_data()[y as usize * 600 + x as usize];
-        let inset = t.mm(PILL_INSET_MM);
-        assert_eq!(at(&canvas, less.center().x, less.y + t.border + 1), PAPER);
-        assert_eq!(at(&canvas, less.center().x, less.y + inset + 4), INK_FILL);
-        assert_eq!(at(&canvas, less.right(), rect.center().y), LINE);
-        assert_eq!(at(&canvas, more.x, rect.center().y), LINE);
-        assert_eq!(at(&canvas, more.x, rect.y + rect.h / 4 - 2), PAPER);
-
-        s.on_gesture(&Gesture::End(less.center()));
-        assert_eq!(s.pressed(), None);
-        hints.clear();
-        s.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints));
-        assert!(hints.is_empty());
+        let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints);
+        s.draw(&mut cx);
+        let [target] = &cx.targets[..] else { panic!("only what can be tapped: {:?}", cx.targets) };
+        assert_eq!((&target.hits[..], target.held), (&[less][..], Held::Repeats));
+        assert_eq!(target.parts[0].0, less.inset(t.mm(PILL_INSET_MM)));
     }
 }

@@ -353,8 +353,7 @@ impl SearchView {
         } else if session.catching_up() {
             // Only the field says how far it is.
         } else if !results.is_empty() {
-            let pressed = self.pressed.filter(|_| self.press.is_down());
-            results.draw(cx, session, page, pressed, numbers);
+            results.draw(cx, session, page, numbers);
         } else if shown && let Some(error) = &session.error {
             draw_nothing(cx, area, &cx.l10n.t("search-failed"), error);
         } else if shown && session.status == Some(SearchStatus::Finished) {

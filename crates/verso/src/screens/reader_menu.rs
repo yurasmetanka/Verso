@@ -180,7 +180,7 @@ impl ReaderMenu {
     fn mark_bookmark(&mut self) {
         if let Some((_, tile)) = self.tiles.iter_mut().find(|(event, _)| *event == MenuEvent::Bookmark) {
             tile.on = self.bookmark.on;
-            tile.dimmed = !self.bookmark.ready;
+            (tile.dimmed, tile.says_why) = (!self.bookmark.ready, true);
         }
     }
 

@@ -89,6 +89,11 @@ pub fn targets(t: &Theme, v: &View, page: usize) -> Vec<(Rect, Hit)> {
     l.rows.iter().zip(books).map(|(&row, b)| (row, Hit::Book(b.id.clone()))).collect()
 }
 
+/// The covers in those rows.
+pub fn covers(t: &Theme, v: &View) -> Vec<Rect> {
+    Layout::new(t, v.body).rows.iter().map(|&row| Row::new(row, t).cover).collect()
+}
+
 pub fn draw(cx: &mut DrawCx, v: &View, covers: &mut Covers, page: usize) {
     let (t, l10n) = (cx.theme, cx.l10n);
     let l = Layout::new(t, v.body);

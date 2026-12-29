@@ -10,7 +10,7 @@
 //! each (`headings`, `Books::draw_headings`).
 use super::cover_draw::{draw_cover, format_tag, labels_h};
 use super::folder_tile;
-use super::home::{draw_divider, draw_press};
+use super::home::draw_divider;
 use super::progress::{self, Fill};
 use super::selection::{book_protected, row_circle};
 use super::text::{CountNoun, counted, folder_name, folder_subtitle, path_tail};
@@ -22,7 +22,8 @@ use crate::library::{self, Book, collections};
 use crate::platform::RefreshMode;
 use crate::store::LibraryView;
 use crate::ui::layout::list_columns;
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_SOFT, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{BAR, INK, INK_SOFT, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::{Grid, Headings};
 
@@ -226,16 +227,14 @@ impl Books {
     }
 
     /// Item `i` as a row in `cell`, with a line above it, but not above the
-    /// first ones or under a heading. A pressed book's cover gets an outline,
-    /// as in the grid; so does a folder's picture.
+    /// first ones or under a heading. Pressed, it keeps its picture.
     pub(super) fn draw_row(&mut self, cx: &mut DrawCx, i: usize, cell: Rect) {
         let t = cx.theme;
         let under_heading = self.grid.headings().iter().any(|(_, room)| (room.x, room.bottom()) == (cell.x, cell.y));
         if cell.y > self.grid.rect().y && !under_heading {
             draw_divider(cx, cell);
         }
-        let pressed = self.grid.pressed() == Some(i);
-        let opens = self.selection.is_none();
+        let (row, opens) = (cell, self.selection.is_none());
         // Rows that can't be selected keep the room, so all start alike.
         let (circle, cell) = if opens { (Rect::default(), cell) } else { row_circle(cell, t) };
         let cover = row_cover(cell, t);
@@ -258,18 +257,27 @@ impl Books {
             let name = folder_name(&path, cx.l10n);
             draw_named_row(cx, NamedRow { name: &name, line: &line, end: "", opens }, text);
             let picks = self.previews.get(&path).unwrap_or_default().to_vec();
-            self.draw_row_picture(cx, &picks, cell, pressed);
+            let picture = self.draw_row_picture(cx, &picks, cell);
+            if opens || !self.folder_protected(&path) {
+                cx.tap_row_with(row, picture);
+            }
             Target::Folder(path)
         } else if let Some(tile) = self.tile(i) {
             // Groups aren't selected.
             let (line, end) = self.group_line(tile, cx.l10n);
             draw_named_row(cx, NamedRow { name: &tile.name, line: &line, end: &end, opens: true }, text);
             let picks = self.previews.get_group(&tile.place).unwrap_or_default().to_vec();
-            self.draw_row_picture(cx, &picks, cell, pressed);
+            let picture = self.draw_row_picture(cx, &picks, cell);
+            if opens {
+                cx.tap_row_with(row, picture);
+            }
             return;
         } else if let Some(book) = i.checked_sub(self.lead()).and_then(|i| self.books.get(&self.index.books, i)) {
             draw_cover(cx, book, cover, &self.store, &mut self.thumbnails, None);
-            draw_press(cx, cover, pressed);
+            cx.hint(cover, RefreshMode::Ui);
+            if opens || !book_protected(book) {
+                cx.tap_row_with(row, cover);
+            }
             self.draw_book_row(cx, book, text);
             if book_protected(book) {
                 return;
@@ -284,23 +292,20 @@ impl Books {
     }
 
     /// The picture of a folder or group whose books to show are `picks`, or
-    /// its icon: black while pressed.
-    fn draw_row_picture(&mut self, cx: &mut DrawCx, picks: &[usize], cell: Rect, pressed: bool) {
+    /// its icon. Returns the picture's place, empty for the icon.
+    fn draw_row_picture(&mut self, cx: &mut DrawCx, picks: &[usize], cell: Rect) -> Rect {
         let t = cx.theme;
         let mode = self.folder_preview;
         let books: Vec<&Book> = picks.iter().take(mode.slots()).filter_map(|&i| self.index.books.get(i)).collect();
         let place = row_stack(cell, t);
         if let Some(bounds) = folder_tile::draw(cx, mode, &books, None, place, &self.store, &mut self.thumbnails) {
-            draw_press(cx, bounds, pressed);
-            return;
+            cx.hint(bounds, RefreshMode::Ui);
+            return bounds;
         }
         let square = row_icon(cell, t);
-        let (fill, ink) = if pressed { (INK_FILL, PAPER) } else { (BAR, INK) };
-        cx.canvas.fill_rounded_rect(square, t.sizes.radius_tile as f32, fill);
-        if pressed {
-            cx.hint(square, RefreshMode::Fast);
-        }
-        cx.icon(Icon::FolderTile, square, t.sizes.icon_small, ink);
+        cx.canvas.fill_rounded_rect(square, t.sizes.radius_tile as f32, BAR);
+        cx.icon(Icon::FolderTile, square, t.sizes.icon_small, INK);
+        Rect::default()
     }
 
     /// The headings of the series on the page: each one's name and how many
@@ -313,6 +318,9 @@ impl Books {
             let count = counted(part.books, CountNoun::Book, cx.l10n);
             let (title, detail) = (t.text.bar_title, t.text.detail);
             let line = heading_line(room, t);
+            if self.selection.is_none() {
+                cx.tap(room, Look::Inverted, line.inset_xy(-t.mm(1.2), 0), t.sizes.radius_tile);
+            }
             let count_w = cx.text.width(&count, detail.style).ceil() as i32 + 1;
             let gap = t.mm(HEADING_COUNT_MM);
             let w = (cx.text.width(&name, title.style).ceil() as i32 + 1).min((line.w - gap - count_w).max(0));

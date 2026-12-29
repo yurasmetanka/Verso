@@ -9,11 +9,11 @@ mod parts;
 use crate::document::thread::Worker;
 use crate::geom::{Point, Rect};
 use crate::gfx::{Family, HAlign, Icon, TextStyle, Weight};
-use crate::platform::RefreshMode;
 use crate::screens::books::Books;
 use crate::screens::{Action, EventCx, Screen};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK2, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{INK, INK2, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::{
     Button, ButtonKind, Grid, GridEvent, IconButton, List, ListEvent, Pager, Row, Sheet, SideLabel, Slider,
@@ -278,22 +278,19 @@ impl Gallery {
         self.stepper.can_more = self.size_pt < 20;
     }
 
-    fn draw_cover(cx: &mut DrawCx, index: usize, cell: Rect, pressed: bool) {
+    fn draw_cover(cx: &mut DrawCx, index: usize, cell: Rect) {
         let t = cx.theme;
         let (title, author, gray) = BOOKS[index];
         let cover = Rect::new(cell.x, cell.y, cell.w, (cell.w as f32 * 1.5) as i32);
-        let (bg, fg) = match (pressed, gray) {
-            (true, _) => (INK_FILL, PAPER),
-            (false, Some(g)) => (g, if g < 0x80 { PAPER } else { INK }),
-            (false, None) => (PAPER, INK),
+        let (bg, fg) = match gray {
+            Some(g) => (g, if g < 0x80 { PAPER } else { INK }),
+            None => (PAPER, INK),
         };
+        cx.tap_cover(cell, cover);
         let radius = t.mm(0.6) as f32;
         cx.canvas.fill_rounded_rect(cover, radius, bg);
-        if gray.is_none() && !pressed {
+        if gray.is_none() {
             cx.canvas.stroke_rounded_rect(cover, radius, t.hairline as f32, INK);
-        }
-        if pressed {
-            cx.hint(cell, RefreshMode::Fast);
         }
         // Title in the upper part, a short rule, the author below.
         let pad = (cover.w as f32 * 0.12) as i32;
@@ -558,14 +555,9 @@ impl TextSheet {
             cx.line(name, t.body.gray(INK2), *r, HAlign::Left);
         }
         // The font field: the current font, in itself, and a chevron.
-        let (fg, fg2) = if self.font_press.is_down() {
-            cx.canvas.fill_rounded_rect(self.font, t.radius, INK_FILL);
-            cx.hint(self.font, RefreshMode::Fast);
-            (PAPER, PAPER)
-        } else {
-            cx.canvas.stroke_rounded_rect(self.font, t.radius, t.border as f32, INK);
-            (INK, INK2)
-        };
+        let (fg, fg2) = (INK, INK2);
+        cx.canvas.stroke_rounded_rect(self.font, t.radius, t.border as f32, INK);
+        cx.tap(self.font, Look::Inverted, self.font, t.radius as i32);
         let inner = self.font.inset_xy(t.mm(4.0), 0);
         let style = TextStyle::new((t.body.size * 1.15).round(), Weight::Regular, Family::Serif).gray(fg);
         cx.line("Literata", style, inner, HAlign::Left);

@@ -281,11 +281,11 @@ impl Grid {
         event
     }
 
-    /// Calls `cell(cx, index, rect, pressed)` for each cell on the page.
-    pub fn draw(&self, cx: &mut DrawCx, mut cell: impl FnMut(&mut DrawCx, usize, Rect, bool)) {
-        let pressed = self.pressed();
+    /// Calls `cell(cx, index, rect)` for each cell on the page, which also
+    /// says how it shows a press.
+    pub fn draw(&self, cx: &mut DrawCx, mut cell: impl FnMut(&mut DrawCx, usize, Rect)) {
         for (i, r) in self.page_cells(self.page) {
-            cell(cx, i, r, pressed == Some(i));
+            cell(cx, i, r);
         }
     }
 }

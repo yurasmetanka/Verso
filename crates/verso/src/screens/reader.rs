@@ -453,15 +453,15 @@ const LONGEST_WORD: usize = 120;
 /// How long after a book's first page the dictionaries' indexes open in the
 /// background: past the first page's neighbours and the chapter offsets.
 const DICTIONARY_PREPARE_DELAY: std::time::Duration = std::time::Duration::from_secs(2);
-/// Delay before showing `"Opening book…"` so cached books land directly on
-/// their first page without an intermediate white screen.
-const OPENING_NOTICE_DELAY: std::time::Duration = std::time::Duration::from_millis(150);
+/// Delay before showing `"Opening book…"`: until then the tapped cover stays
+/// pressed, and most books land directly on their page.
+const OPENING_NOTICE_DELAY: std::time::Duration = crate::app::BUSY_AFTER;
 /// How long text and layout changes wait to be saved: each save is a synced
 /// write (up to most of a second on the Kindle), and steppers repeat.
 const TEXT_SAVE_DELAY: std::time::Duration = std::time::Duration::from_secs(1);
 /// How long a layout over the Text panel runs before "Laying out…" shows:
-/// partial previews (55-145 ms on the Kindle) never show it, full layouts do.
-const LAYOUT_NOTICE_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
+/// partial previews (55-145 ms on the Kindle) never show it, long ones do.
+const LAYOUT_NOTICE_DELAY: std::time::Duration = crate::app::BUSY_AFTER;
 enum Overlay {
     None,
     Menu(Box<ReaderMenu>),

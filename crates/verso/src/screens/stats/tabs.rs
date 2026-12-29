@@ -7,9 +7,9 @@ use std::borrow::Cow;
 use crate::geom::Rect;
 use crate::gfx::{HAlign, TextRenderer, Weight};
 use crate::i18n::L10n;
-use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, LINE, LineStyle, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{INK, INK_SOFT, LINE, LineStyle, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to;
 
@@ -93,17 +93,9 @@ impl Tabs {
         cx.fill(Rect { h: line, ..self.rect }, LINE);
         let bold = name_style(cx.text, self.rect.w / Tab::ALL.len() as i32, t, cx.l10n);
         for (tab, rect) in Tab::ALL.into_iter().zip(self.rect.columns(Tab::ALL.len(), 0)) {
-            let (open, pressed) = (tab == self.open, self.presses[tab as usize].is_down());
-            if pressed {
-                let fill = rect.inset_xy(t.sizes.gap / 2, t.mm(0.9));
-                cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
-                cx.hint(fill, RefreshMode::Fast);
-            }
-            let ink = match (pressed, open) {
-                (true, _) => PAPER,
-                (_, true) => INK,
-                _ => INK_SOFT,
-            };
+            let open = tab == self.open;
+            cx.tap(rect, Look::Inverted, rect.inset_xy(t.sizes.gap / 2, t.mm(0.9)), t.sizes.radius_tile);
+            let ink = if open { INK } else { INK_SOFT };
             let mut style = bold;
             if !open {
                 style.style = style.style.weight(t.text.option.style.weight);

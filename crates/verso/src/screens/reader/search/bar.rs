@@ -15,10 +15,10 @@ use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, isolate_bidi};
 use crate::i18n::L10n;
 use crate::page_layout::PageGeometry;
-use crate::platform::RefreshMode;
 use crate::screens::book_page::back_labels;
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{BAR, INK, INK_OFF, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::first_fitting;
@@ -289,6 +289,8 @@ impl SearchBar {
         self.buttons[0].labels = back_labels(way_back, cx.l10n);
         cx.fill(self.rect, BAR);
         cx.page_ends(self.rect.y);
+        cx.cover_touches(self.rect);
+        cx.tap(self.line_touch, Look::Inverted, self.line.inset(-t.mm(0.35)), t.mm(0.35));
         draw_line(cx, self.line);
         self.buttons.iter().for_each(|button| button.draw(cx, false));
         self.arrows.iter().for_each(|arrow| arrow.draw(cx));
@@ -298,11 +300,17 @@ impl SearchBar {
         cx.label(label, style, INK, self.counter, HAlign::Center);
     }
 
+    /// Where a touch opens the small bar.
+    fn middle(&self) -> Rect {
+        self.parts.iter().find(|(part, ..)| matches!(part, Part::Middle)).map_or(Rect::default(), |(_, area, _)| *area)
+    }
+
     fn draw_small(&self, cx: &mut DrawCx, session: &Session) {
         let t = cx.theme;
         let Some(bar) = self.small else {
             // Rises from the edge of the screen: only its top corners are round.
             let line = line_at(self.screen, self.screen.h - t.mm(LINE_H_MM), t);
+            cx.tap(self.middle(), Look::Inverted, line.inset(-t.mm(0.35)), t.mm(0.35));
             draw_line(cx, line);
             let foot = Rect { y: line.y + line.h / 2, h: line.h - line.h / 2, ..line };
             return cx.fill(foot, INK_OFF);
@@ -311,6 +319,7 @@ impl SearchBar {
         cx.page_ends(bar.y);
         // The gap over the line is less in a lower bar.
         let line = line_at(bar, t.mm(LINE_TOP_MM) * bar.h / t.mm(SMALL_H_MM), t);
+        cx.tap(self.middle(), Look::Inverted, line.inset(-t.mm(0.35)), t.mm(0.35));
         draw_line(cx, line);
         let style = t.text.status;
         let under = Rect { y: line.bottom(), h: bar.bottom() - line.bottom(), ..bar };
@@ -318,7 +327,7 @@ impl SearchBar {
         let has_words = under.h >= style.line;
         let row = if has_words { under } else { bar }.inset_xy(t.sizes.margin_page, 0);
         let icon = t.sizes.icon_small.min(row.h);
-        for (part, _, press) in &self.parts {
+        for (part, touch, _) in &self.parts {
             let (at, icon_name, arrow) = match part {
                 Part::Previous => (row.split_left(icon).0, Icon::ChevronLeft, &self.arrows[0]),
                 Part::Next => (row.split_right(icon).0, Icon::ChevronRight, &self.arrows[1]),
@@ -326,12 +335,9 @@ impl SearchBar {
             };
             let ink = if arrow.dimmed {
                 INK_OFF
-            } else if press.is_down() {
-                let fill = Rect::new(at.x - t.sizes.gap, bar.y, icon + 2 * t.sizes.gap, bar.h);
-                cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
-                cx.hint(fill, RefreshMode::Fast);
-                PAPER
             } else {
+                let fill = Rect::new(at.x - t.sizes.gap, bar.y, icon + 2 * t.sizes.gap, bar.h);
+                cx.tap(*touch, Look::White, fill, t.sizes.radius_tile);
                 INK
             };
             cx.icon(icon_name, at, icon, ink);

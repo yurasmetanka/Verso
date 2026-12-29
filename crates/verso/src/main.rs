@@ -535,6 +535,7 @@ fn run() -> Result<i32> {
         "startup stage: init platform_us={platform_us} screen_us={screen_us} app_us={app_us} setup_us={setup_us}"
     );
     let mut gestures = GestureDetector::new(GestureConfig::for_dpi(info.dpi));
+    app.set_mark_time(app::MARK_TIME);
     app.refresh_all(RefreshMode::Full);
     let mut first_frame = true;
     let mut quit = false;
@@ -578,6 +579,9 @@ fn run() -> Result<i32> {
         // Taken every frame, so a swipe never outlives the frame that asked.
         let swipe = app.take_swipe(&updates);
         if !updates.is_empty() {
+            if app.take_answered() {
+                platform.wait_for_mark();
+            }
             platform.set_next_swipe(swipe);
             let t = Instant::now();
             platform.present(app.canvas(), &updates)?;
@@ -585,6 +589,12 @@ fn run() -> Result<i32> {
             let save_started = Instant::now();
             app.after_present();
             watch.presented(&updates, t);
+            if app.only_marked() {
+                platform.note_mark();
+                if let Some(after) = timeline.marked(Instant::now()) {
+                    log::debug!("mark: sent {:.1} ms after the touch", after.as_secs_f32() * 1000.0);
+                }
+            }
             let screen = app.screen_name();
             if screen != shown_screen {
                 log::info!("screen: {screen}");
@@ -592,8 +602,10 @@ fn run() -> Result<i32> {
             }
             log::debug!("after_present: {:?}", save_started.elapsed());
             log::debug!("presented {} update(s) in {:?}: {updates:?}", updates.len(), t.elapsed());
-            let turned = app.take_page_turn();
-            timeline.presented(turned, Instant::now());
+            let turned = !app.only_marked() && app.take_page_turn();
+            if !app.only_marked() {
+                timeline.presented(turned, Instant::now());
+            }
             if turned && let Some(released) = last_release.take() {
                 let after = released.elapsed();
                 log::debug!(
@@ -613,6 +625,7 @@ fn run() -> Result<i32> {
                     started.elapsed()
                 );
                 first_frame = false;
+                timeline.trace("start", Instant::now());
                 // The Kindle's touchscreen opened while this frame drew.
                 if let Err(e) = platform.finish_startup() {
                     return unsupported(e);
@@ -772,6 +785,14 @@ fn run() -> Result<i32> {
                         {
                             app.on_gesture(ui::gesture::Gesture::End(t.pos));
                         }
+                        if matches!(g, ui::gesture::Gesture::Down(_)) {
+                            gestures.hold_on(app.button_under_finger());
+                            if app.has_new_mark() {
+                                timeline.pressed(t.time.min(input_seen));
+                                // Its own frame, before the finger lifts.
+                                break;
+                            }
+                        }
                     }
                 }
                 Some(Event::Sleep) => {
@@ -805,7 +826,7 @@ fn run() -> Result<i32> {
                     app.set_battery(platform.battery_snapshot("wake"));
                     app.on_wake();
                     watch.wake();
-                    timeline.wake(Instant::now());
+                    timeline.trace("wake", Instant::now());
                     if let Some(connected) = platform.usb_connected() {
                         app.on_usb(connected);
                     }

@@ -175,6 +175,7 @@ fn a_touch_that_starts_on_a_message_never_reaches_the_page() {
             d.app.on_gesture(g);
         }
         assert_eq!(touches.get(), 0);
+        d.app.answer_frame();
     }
     // Beside it, the page has its touches.
     d.app.on_gesture(Gesture::Down(far));

@@ -13,8 +13,8 @@
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle, Tint};
-use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::{Held, Look, Target};
 use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to;
@@ -43,9 +43,13 @@ pub struct Tile {
     pub on: bool,
     /// Switching: touches do nothing.
     pub waiting: bool,
-    /// Drawn gray: it has nowhere to go, or not yet. It still takes touches,
-    /// for tiles that say why.
+    /// Drawn gray: it has nowhere to go, or not yet. A press doesn't show on
+    /// it, unless it `says_why`.
     pub dimmed: bool,
+    /// A tap says why it is gray.
+    pub says_why: bool,
+    /// Holding it goes on doing what a tap does.
+    pub repeats: bool,
     /// What it is for is off: gray, but still marked when chosen, for when it
     /// is on again.
     pub idle: bool,
@@ -117,6 +121,8 @@ impl Tile {
             on: false,
             waiting: false,
             dimmed: false,
+            says_why: false,
+            repeats: false,
             idle: false,
             dot: false,
             ground: PAPER,
@@ -210,7 +216,7 @@ impl Tile {
     }
 
     fn is_dark(&self) -> bool {
-        !self.waiting && self.on != self.is_pressed()
+        !self.waiting && self.on
     }
 
     /// The gray of what is on it, for a screen that draws that itself on a
@@ -226,9 +232,8 @@ impl Tile {
     pub fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
         let radius = t.sizes.radius_tile as f32;
-        let pressed = self.is_pressed();
         let fill = match self.is_dark() {
-            true if self.idle && !pressed => INK_OFF,
+            true if self.idle => INK_OFF,
             true => INK_FILL,
             false => self.ground,
         };
@@ -237,8 +242,10 @@ impl Tile {
         if self.waiting {
             cx.canvas.stroke_dashed_rounded_rect(self.rect, radius, t.border as f32, t.mm(1.2) as f32, INK_SOFT);
         }
-        if pressed {
-            cx.hint(self.rect, RefreshMode::Fast);
+        if !self.waiting && (!self.dimmed || self.says_why || self.repeats && self.press.is_down()) {
+            let held = if self.repeats { Held::Repeats } else { Held::Once };
+            let hit = self.reach.unwrap_or(self.rect);
+            cx.targets.push(Target::new(hit, Look::Inverted, self.rect, t.sizes.radius_tile).held(held));
         }
         match self.shape {
             Shape::Stacked(icon) => {

@@ -19,6 +19,7 @@ use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, TextRenderer, Weight, WrappedLine};
 use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::{Held, Look, Target};
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, TRACK, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::search_field::quiet_words;
@@ -590,9 +591,11 @@ impl RowList {
                 }
                 Item::Row(row) => match row.form {
                     Form::Row => {
-                        let held = self.down() == Some(at.item) && !self.on_switch;
                         let dragged = self.drag.is_some_and(|drag| drag.item == at.item);
-                        draw_row(cx, row, at.rect, self.two_columns(), held || dragged);
+                        if row.enabled && !dragged {
+                            add_targets(cx, row, at.rect);
+                        }
+                        draw_row(cx, row, at.rect, self.two_columns(), dragged);
                     }
                     Form::Note => {
                         let rect = Rect { y: at.rect.y + self.around(at.item, t).0, ..at.rect };
@@ -772,15 +775,54 @@ fn dot_w(t: &Theme) -> i32 {
     t.mm(1.35) + t.mm(1.5)
 }
 
-fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, cut: bool, pressed: bool) {
+/// Where a row takes touches: all of it, and by themselves a switch that has
+/// its own, the button at its end, and the lines it is dragged by.
+fn add_targets(cx: &mut DrawCx, row: &RowItem, rect: Rect) {
+    let (t, radius) = (cx.theme, cx.theme.sizes.radius_tile);
+    if row.end == End::Button && row.switch.is_none() {
+        let button = end_button(row, rect, cx.text, t);
+        return cx.tap(rect, Look::Inverted, button, radius);
+    }
+    let fill = pressed_rect(row, rect, t);
+    if row.split && row.switch.is_some() {
+        let hit = rect.split_right(t.mm(SWITCH_W_MM) + t.mm(GAP_MM)).0;
+        cx.tap(rect, Look::Inverted, fill, radius);
+        cx.tap(hit, Look::Inverted, switch_track(below_divider(rect, t), t), t.mm(SWITCH_RADIUS_MM));
+    } else {
+        cx.tap(rect, Look::Inverted, fill, radius);
+    }
+    if row.grip {
+        let grip = rect.split_left(grip_w(t)).0;
+        cx.targets.push(Target::new(grip, Look::Inverted, fill, radius).held(Held::Drags));
+    }
+}
+
+/// What is black of a row that is pressed or dragged.
+fn pressed_rect(row: &RowItem, rect: Rect, t: &Theme) -> Rect {
+    let pad = t.mm(PRESS_PAD_MM);
+    let split = row.split && row.switch.is_some();
+    let w = if split { rect.w - t.mm(SWITCH_W_MM) - t.mm(GAP_MM) } else { rect.w + pad };
+    Rect::new(rect.x - pad, rect.y + t.sizes.divider, w + pad, rect.h - t.sizes.divider)
+}
+
+/// A row without the line above it.
+fn below_divider(rect: Rect, t: &Theme) -> Rect {
+    rect.split_top(t.sizes.divider).1
+}
+
+/// The button at the end of a row.
+fn end_button(row: &RowItem, rect: Rect, text: &mut TextRenderer, t: &Theme) -> Rect {
+    let middle = below_divider(rect, t);
+    let (w, h) = (end_button_w(row, rect.w, text, t), t.mm(END_BUTTON_MM));
+    Rect::new(rect.right() - w, middle.y + (middle.h - h) / 2, w, h)
+}
+
+/// `inverted`: it is being dragged.
+fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, cut: bool, inverted: bool) {
     let t = cx.theme;
     let parts = parts(row, rect.w, cut, cx.text, t);
-    // A switch answers by switching; what opens something shows the press.
-    let inverted = pressed && (row.switch.is_none() || row.split) && row.end != End::Button;
     if inverted {
-        let pad = t.mm(PRESS_PAD_MM);
-        let w = if row.switch.is_some() { rect.w - t.mm(SWITCH_W_MM) - t.mm(GAP_MM) } else { rect.w + pad };
-        let fill = Rect::new(rect.x - pad, rect.y + t.sizes.divider, w + pad, rect.h - t.sizes.divider);
+        let fill = pressed_rect(row, rect, t);
         cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
         cx.hint(fill, RefreshMode::Fast);
     }
@@ -818,7 +860,7 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, cut: bool, pressed: bool
         cx.label(&line.text, detail, soft, Rect::new(left, y, parts.words, detail.line), line.align());
         y += detail.line;
     }
-    let middle = Rect { y: rect.y + t.sizes.divider, h: rect.h - t.sizes.divider, ..rect };
+    let middle = below_divider(rect, t);
     let Some(on) = row.switch else {
         let right = match row.end {
             End::Arrow => {
@@ -835,9 +877,8 @@ fn draw_row(cx: &mut DrawCx, row: &RowItem, rect: Rect, cut: bool, pressed: bool
             }
             End::Nothing => rect.right() + t.mm(VALUE_GAP_MM),
             End::Button => {
-                let (w, h) = (end_button_w(row, rect.w, cx.text, t), t.mm(END_BUTTON_MM));
-                let button = Rect::new(rect.right() - w, middle.y + (middle.h - h) / 2, w, h);
-                draw_gray_button(cx, row.value.as_deref().unwrap_or(""), button, pressed, !row.gray);
+                let button = end_button(row, rect, cx.text, t);
+                draw_gray_button(cx, row.value.as_deref().unwrap_or(""), button, !row.gray);
                 return;
             }
             End::Progress(percent) => {
@@ -867,18 +908,10 @@ fn draw_progress(cx: &mut DrawCx, value: &str, percent: u8, area: Rect, inverted
 }
 
 /// A gray button that fills `rect`.
-pub(super) fn draw_gray_button(cx: &mut DrawCx, label: &str, rect: Rect, pressed: bool, on: bool) {
+pub(super) fn draw_gray_button(cx: &mut DrawCx, label: &str, rect: Rect, on: bool) {
     let t = cx.theme;
-    let (fill, ink) = match (pressed, on) {
-        (true, _) => (INK_FILL, PAPER),
-        (_, true) => (BAR, INK),
-        _ => (BAR, INK_OFF),
-    };
-    cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, fill);
-    if pressed {
-        cx.hint(rect, RefreshMode::Fast);
-    }
-    cx.label(label, t.text.tile_wide, ink, rect, HAlign::Center);
+    cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, BAR);
+    cx.label(label, t.text.tile_wide, if on { INK } else { INK_OFF }, rect, HAlign::Center);
 }
 
 /// The button at the end of a row, at most half of it.
@@ -907,11 +940,15 @@ fn draw_fact(cx: &mut DrawCx, row: &RowItem, rect: Rect) {
     cx.label(row.value.as_deref().unwrap_or(""), t.text.author, INK_SOFT, at, HAlign::Right);
 }
 
-/// A switch at the right of `area`.
+/// A switch's place at the right of `area`.
+fn switch_track(area: Rect, t: &Theme) -> Rect {
+    let (w, h) = (t.mm(SWITCH_W_MM), t.mm(SWITCH_H_MM));
+    Rect::new(area.right() - w, area.y + (area.h - h) / 2, w, h)
+}
+
 fn draw_switch(cx: &mut DrawCx, on: bool, enabled: bool, area: Rect) {
     let t = cx.theme;
-    let (w, h) = (t.mm(SWITCH_W_MM), t.mm(SWITCH_H_MM));
-    let track = Rect::new(area.right() - w, area.y + (area.h - h) / 2, w, h);
+    let track = switch_track(area, t);
     let fill = match (on, enabled) {
         (true, true) => INK_FILL,
         (true, false) => INK_OFF,
@@ -920,7 +957,7 @@ fn draw_switch(cx: &mut DrawCx, on: bool, enabled: bool, area: Rect) {
     cx.canvas.fill_rounded_rect(track, t.mm(SWITCH_RADIUS_MM) as f32, fill);
     let (knob_w, inset) = (t.mm(KNOB_W_MM), t.mm(KNOB_INSET_MM));
     let x = if on { track.right() - inset - knob_w } else { track.x + inset };
-    let knob = Rect::new(x, track.y + inset, knob_w, h - 2 * inset);
+    let knob = Rect::new(x, track.y + inset, knob_w, track.h - 2 * inset);
     cx.canvas.fill_rounded_rect(knob, t.mm(KNOB_RADIUS_MM) as f32, PAPER);
 }
 

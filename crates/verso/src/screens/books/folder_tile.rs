@@ -114,14 +114,10 @@ pub(super) struct Tile<'a> {
     pub name: &'a str,
     /// Under the folder icon when there is no preview.
     pub subtitle: String,
-    pub pressed: bool,
-    /// The preview takes the `Ui` refresh hint (not while pressed, so the
-    /// outline keeps its fast mode).
-    pub ui_hint: bool,
 }
 
 /// Draws `tile`: its preview, or the folder icon over its subtitle, its
-/// name, and an outline while pressed. Returns the picture's whole place,
+/// name. Returns the picture's whole place,
 /// in whose corner the selection's circle is.
 pub(super) fn draw_tile(cx: &mut DrawCx, tile: Tile, store: &Store, cache: &mut Thumbnails) -> Rect {
     let t = cx.theme;
@@ -129,9 +125,7 @@ pub(super) fn draw_tile(cx: &mut DrawCx, tile: Tile, store: &Store, cache: &mut 
     let count = (tile.mode != FolderPreview::Stack).then_some(tile.count);
     let picture = match draw(cx, tile.mode, tile.books, count, r, store, cache) {
         Some(bounds) => {
-            if tile.ui_hint {
-                cx.hint(bounds, RefreshMode::Ui);
-            }
+            cx.hint(bounds, RefreshMode::Ui);
             bounds
         }
         None => {
@@ -148,10 +142,6 @@ pub(super) fn draw_tile(cx: &mut DrawCx, tile: Tile, store: &Store, cache: &mut 
     let style = LineStyle { style: detail.style.weight(Weight::SemiBold), ..detail };
     let place = Rect { x: tile.cell.x, w: tile.cell.w, ..cover_labels(r, t).1 };
     cx.label(tile.name, style, INK, place, HAlign::Left);
-    if tile.pressed {
-        cx.canvas.stroke_rounded_rect(r, t.radius, (2 * t.border) as f32, INK);
-        cx.hint(r, RefreshMode::Fast);
-    }
     picture
 }
 

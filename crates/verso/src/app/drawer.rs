@@ -995,7 +995,8 @@ pub(super) mod tests {
                 open(d, Tile::Exit)
             }),
         ];
-        let flashes = |d: &mut DrawerApp, area| d.app.frame().contains(&Update { rect: area, mode: RefreshMode::Full });
+        let flashes =
+            |d: &mut DrawerApp, area| d.app.answer_frame().contains(&Update { rect: area, mode: RefreshMode::Full });
         for (case, prepare) in cases {
             let mut d = drawer_app(true, true);
             d.store
@@ -1081,6 +1082,7 @@ pub(super) mod tests {
         assert!(d.app.busy());
         d.app.on_background();
         assert_eq!(d.app.toast.take().unwrap().text, "Report saved: report-20261201-120030.txt");
+        d.app.answer_frame();
         assert!(!d.app.busy());
         // One that finishes during sleep waits for the wake, so its toast is seen.
         d.app.report = Some(crate::report::Building::done(Ok("report-20261201-120100.txt".into())));
@@ -1450,7 +1452,7 @@ pub(super) mod tests {
         tap(&mut d.app, p);
         assert!(d.app.toast.is_none() && d.app.screenshot_due.is_none());
         d.app.on_tick(due + Duration::from_secs(10));
-        d.app.frame();
+        d.app.answer_frame();
         assert!(!d.app.screenshot_pending && d.app.screenshot.is_none());
         assert_eq!(d.app.deadline(), None);
         // Drain the net probe so `busy()` shows only the countdown.
@@ -1662,14 +1664,12 @@ pub(super) mod tests {
         d.app.on_gesture(Gesture::Down(Point::new(300, 780)));
         assert!(!d.app.needs_redraw);
         assert!(d.app.frame().is_empty());
-        // Down on a tile shows immediate Fast pressed feedback; Cancel clears it.
-        let p = tile(&d.app, Tile::Refresh);
+        // Down on a tile marks only that at once; Cancel clears it.
+        let (p, area) = (tile(&d.app, Tile::Refresh), d.app.drawer.as_ref().unwrap().tile(Tile::Refresh).rect());
         d.app.on_gesture(Gesture::Down(p));
-        assert!(d.app.needs_redraw);
-        assert!(d.app.frame().iter().any(|u| u.mode == RefreshMode::Fast));
+        assert_eq!(d.app.frame(), [Update { rect: area, mode: RefreshMode::Fast }]);
         d.app.on_gesture(Gesture::Cancel(p));
-        assert!(d.app.needs_redraw);
-        assert!(d.app.frame().iter().any(|u| u.mode == RefreshMode::Ui));
+        assert!(d.app.frame().contains(&Update { rect: area, mode: RefreshMode::Ui }));
     }
 
     /// With Settings open, a tile goes to its page there: no second Settings
@@ -1695,7 +1695,7 @@ pub(super) mod tests {
             }
             assert!(d.app.drawer.is_none(), "{kind:?}");
             settle(&mut d.app);
-            d.app.frame();
+            d.app.answer_frame();
             (d.app.stack.len(), d.app.stack.last().unwrap().name())
         };
         assert_eq!(open(&mut d, Tile::Settings, false), (2, PageId::Reading.log_name()));

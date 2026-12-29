@@ -262,6 +262,8 @@ pub(crate) struct Question<T> {
     /// Around the held item it is about, behind the panel.
     ring: Option<Rect>,
     outside: bool,
+    /// What it stands over still takes touches.
+    pub leaves_page: bool,
 }
 
 impl<T> Question<T> {
@@ -278,6 +280,7 @@ impl<T> Question<T> {
             panel: None,
             ring: None,
             outside: false,
+            leaves_page: false,
         }
     }
 
@@ -413,6 +416,9 @@ impl<T> Question<T> {
             return;
         }
         let t = cx.theme;
+        if !self.leaves_page {
+            cx.take_touches();
+        }
         // A question that is being carried out keeps its place and its size.
         if self.stage != Stage::Working || self.panel.is_none() {
             let page = page_area(cx);

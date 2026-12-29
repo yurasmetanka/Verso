@@ -7,10 +7,11 @@
 //! The grid never moves with that row: `rows::library_area` leaves its room
 //! whether it is there or not.
 use super::cover_draw::draw_cover_fit;
-use super::home::{Reading, draw_divider, draw_name, draw_press};
+use super::home::{Reading, draw_divider, draw_name};
 use super::panels::draw_strip_tile;
 use super::*;
 use crate::screens::nav::{self, Place};
+use crate::ui::press::{Look, Target};
 use crate::ui::theme::INK_SOFT;
 use crate::ui::widgets::page_header::PageHeader;
 use crate::ui::widgets::side_panel::Side;
@@ -250,7 +251,7 @@ impl Books {
         let pad = t.mm(STRIP_PAD_MM);
         let cover = Rect::new(strip.x + pad, strip.y + (strip.h - h) / 2, h * 2 / 3, h);
         draw_cover_fit(cx, &book, cover, Fit::Cover, &self.store, &mut self.thumbnails);
-        draw_press(cx, cover, self.frame.press.is_down());
+        cx.targets.push(Target::new(strip, Look::Inverted, strip, t.sizes.radius_tile).keeping(cover));
 
         let reading = Reading::of(&book, &status, cx.l10n);
         let arrow = t.sizes.icon_small;

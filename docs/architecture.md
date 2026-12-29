@@ -239,7 +239,18 @@ against the previous frame in **16×16 tiles**:
   leaves a pixel heading for a gray as it was while the EPDC records the gray,
   so a later `Ui` pass saw no change. Now the next normal frame differs wherever
   grays belong. Gray-only marks (a `LINE` slider track) vanish under `Fast`, so
-  widgets draw them black while pressed.
+  widgets draw them black while dragged.
+- **Presses (`ui/press.rs`, `app/marks.rs`):** no widget draws itself pressed.
+  While drawing, everything that takes a tap registers a `Target` (`DrawCx::tap`,
+  `tap_row`, `tap_cover`), the topmost last; without one a tap shows nothing and
+  gets no extra slack in `GestureDetector`. What is drawn over others and takes
+  their touches calls `take_touches` or `cover_touches` first. `App` marks the
+  target under the finger on the canvas as it is, in a `Fast` frame of its own.
+  The mark stays until the frame with the result, which waits `MARK_TIME` for it
+  (the action doesn't). A screen whose tap is answered later by a worker says so
+  in `Screen::tap_pending`: the old picture then stays for up to `BUSY_AFTER`
+  (1 s) before a busy sign may show, and a second tap on the same target is
+  dropped.
 - **Solid dark fills use `INK_FILL`, never `INK`:** i.MX partial refreshes skip
   pixels whose value is unchanged, so text under a pure-black fill ghosts
   through it on open and looks eroded on close. Text, icons and outlines stay `INK`.

@@ -99,6 +99,12 @@ impl Open {
             (tile.on, tile.dimmed) = (on, dimmed);
         }
     }
+    /// Whether a tap on a gray tile says why it is.
+    pub fn says_why(&mut self, tap: Tap, says: bool) {
+        if let Some(tile) = self.panel.as_mut().and_then(|panel| panel.tile_mut(tap)) {
+            tile.says_why = says;
+        }
+    }
 }
 
 fn entry_panel(text: &EntryText, frame: &Frame, t: &Theme) -> ActionPanel<Tap> {

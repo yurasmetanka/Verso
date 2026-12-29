@@ -272,6 +272,8 @@ impl<E: Copy + PartialEq> ActionPanel<E> {
             self.lay_out(cx);
         }
         let t = cx.theme;
+        // A tap beside it only closes it.
+        cx.cover_touches(self.page);
         if let Some(panel) = &self.panel {
             panel.draw(cx);
         }

@@ -72,7 +72,8 @@ impl ExtendBar {
         self.bar.draw(cx);
         // The app's own message has the same place.
         if !cx.said {
-            self.hint.draw(cx);
+            let hint = self.hint.draw(cx);
+            cx.cover_touches(hint);
         }
     }
     /// Returns whether the bar, or its line, owns this touch. Ownership is decided by where

@@ -765,6 +765,14 @@ impl Platform for Kobo {
         self.display.present(canvas, updates)
     }
 
+    fn note_mark(&mut self) {
+        self.display.note_mark();
+    }
+
+    fn wait_for_mark(&mut self) {
+        self.display.wait_for_mark();
+    }
+
     fn wait_for_complete(&mut self) -> Result<()> {
         self.display.wait_for_complete();
         Ok(())

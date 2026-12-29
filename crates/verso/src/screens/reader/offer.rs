@@ -390,9 +390,10 @@ impl Card {
         let when = now.zip(source.shown_at()).map(|(now, at)| since_line(at, now, l10n));
         let answers = [(Icon::ChevronRight, "offer-go-there"), (Icon::Close, "offer-stay-here")];
         let answers = answers.map(|(icon, key)| (icon, l10n.t(key).into_owned()));
-        let question = Question::new((), title, place, answers.into())
+        let mut question = Question::new((), title, place, answers.into())
             .with_soft(when.unwrap_or_default())
             .sized(&WIDTHS_MM, ROOM_MM);
+        question.leaves_page = true;
         let jump = if by_progress { None } else { source.position() };
         Self { source, page, jump, here, question, touch: false }
     }

@@ -4,6 +4,8 @@
 //! (`bar_data`) and whether a page draws as the one shown (`same_pixels`).
 use super::selection::HANDLE_REACH_MM;
 use super::*;
+use crate::geom::Point;
+use crate::ui::press::{Held, Look, Target};
 use crate::ui::theme::{BAR, PAPER};
 
 impl Reader {
@@ -86,6 +88,7 @@ impl Reader {
         if self.extension.is_some() {
             return self.draw_extending(cx, matching_page);
         }
+        self.page_targets(cx, mark);
         // A lookup says first how much of the page it hides (`draw_lookup`).
         if matching_page && !matches!(self.overlay, Overlay::Lookup(_)) {
             self.selection.draw(cx, &self.handle_covers(t));
@@ -103,6 +106,45 @@ impl Reader {
         // Where a lookup left the page, for the handle taken there.
         if matching_page && matches!(self.overlay, Overlay::None) {
             cx.canvas.shift_up(self.page_lift(t), PAPER);
+        }
+    }
+    /// What a tap on the page does something with: links, highlights and the
+    /// bookmark corner, where the ribbon `mark` is. `gesture` has the same
+    /// order: a link, a highlight, the nearest link beside the finger.
+    fn page_targets(&self, cx: &mut DrawCx, mark: Rect) {
+        let free = matches!(self.overlay, Overlay::None)
+            && self.selection.selected.is_none()
+            && !self.selection.active()
+            && !self.adjust_pending;
+        let Some(page) = self.shown.as_ref().filter(|page| free && page.dark == self.dark) else { return };
+        let (t, radius) = (cx.theme, cx.theme.mm(0.35));
+        // A finger that slides from the page's edge changes the light.
+        let on_edge = |r: &Rect| {
+            let ends = [Point::new(r.x, r.y), Point::new(r.right() - 1, r.y)];
+            self.edge_light.light.is_some() && ends.into_iter().any(|p| self.page_edge(p, t).is_some())
+        };
+        let mut add = |lines: Vec<Rect>, reach| {
+            let held = if lines.iter().any(on_edge) { Held::Drags } else { Held::Once };
+            let lines = lines.into_iter().map(|r| r.inset_xy(-radius, 0)).collect();
+            cx.targets.push(Target::text(lines, reach, radius).held(held));
+        };
+        if self.annotations.paints_current(page.annotation_revision) {
+            for (number, lines) in &page.annotations {
+                if self.annotations.highlight(*number).is_some() {
+                    add(lines.clone(), 0);
+                }
+            }
+        }
+        if page.generation == self.cache.generation && !self.layout.busy() {
+            let mut links = page.links.clone();
+            links.sort_by_key(|(link, _)| *link);
+            for lines in links.chunk_by(|a, b| a.0 == b.0) {
+                add(lines.iter().map(|(_, r)| *r).collect(), t.mm(super::gesture::NEAR_LINK_MM));
+            }
+        }
+        if let Some(size) = self.bookmark_corner(t) {
+            let corner = reader::bookmark_corner(self.screen, size);
+            cx.tap(corner, Look::Inverted, mark.inset(-t.mm(0.7)), t.sizes.radius_tile);
         }
     }
     /// The page's own bars, which go whole where the page is cut, each with

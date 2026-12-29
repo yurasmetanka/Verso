@@ -631,6 +631,11 @@ pub trait Platform {
 
     /// Copies the given areas of `canvas` to the screen and refreshes them.
     fn present(&mut self, canvas: &Canvas, updates: &[Update]) -> Result<()>;
+    /// The frame just presented marks a button (`app/marks.rs`).
+    fn note_mark(&mut self) {}
+    /// Waits until the panel shows the last mark, before the frame that
+    /// replaces it.
+    fn wait_for_mark(&mut self) {}
 
     /// Blocks until every refresh sent so far has finished on the panel.
     fn wait_for_complete(&mut self) -> Result<()>;

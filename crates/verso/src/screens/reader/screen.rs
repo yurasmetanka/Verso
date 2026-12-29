@@ -147,6 +147,10 @@ impl Screen for Reader {
             self.ways.hide();
             return;
         }
+        if !matches!(self.overlay, Overlay::None) {
+            // A tap beside it closes it.
+            cx.take_touches();
+        }
         self.draw_ways(cx);
         if self.card_visible()
             && let Some(card) = self.offer.card_mut()
@@ -308,6 +312,17 @@ impl Screen for Reader {
     }
     fn turning(&self) -> bool {
         !self.layout.busy() && self.awaits_page()
+    }
+    fn tap_pending(&self) -> bool {
+        self.link_pending.is_some()
+            || self.image_pending.is_some()
+            || self.panel_pending.is_some()
+            || self.reading_mark.waiting()
+            || self.adjust_pending
+            || self.jump != 0
+    }
+    fn awaits_second_tap(&self) -> bool {
+        self.reading_mark.waiting()
     }
     fn deadline(&self) -> Option<Instant> {
         let step = match &self.overlay {

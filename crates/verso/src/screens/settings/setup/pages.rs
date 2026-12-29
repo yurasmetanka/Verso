@@ -10,6 +10,7 @@ use crate::gfx::{HAlign, TextRenderer};
 use crate::i18n::L10n;
 use crate::koreader::bulk::Origin;
 use crate::store::{Hand, Settings, Store};
+use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_SOFT, LineStyle, Theme};
 use crate::ui::widget::DrawCx;
 
@@ -19,7 +20,7 @@ use super::super::gestures::{self, Touch};
 use super::super::library_folders::folder_row;
 use super::super::model::{End, Row, RowId, Section};
 use super::super::rows::{END_BUTTON_MM, END_BUTTON_PAD_MM, draw_gray_button};
-use super::pictures::{self, BETWEEN_MM, Field, Look, Turn};
+use super::pictures::{self, BETWEEN_MM, Field, Turn};
 use super::{Page, SetupScreen};
 
 /// The lines of a text that says more than one thing.
@@ -101,7 +102,6 @@ impl Column {
 pub(super) struct Shown<'a> {
     pub(super) store: &'a Store,
     pub(super) scale: f32,
-    pub(super) held: Option<Target>,
     pub(super) tried: Option<crate::reader::Zone>,
 }
 
@@ -178,7 +178,10 @@ impl Block {
         let t = cx.theme;
         let inside = self.inside(shown, rect, t);
         let targets = self.targets(shown, rect, cx.text, t);
-        let look = |target: Target, chosen: bool| Look { chosen, held: shown.held == Some(target) };
+        let radius = t.sizes.radius_tile;
+        if let Part::Hands(_) | Part::Turns(..) = &self.part {
+            targets.iter().for_each(|(_, rect)| cx.tap(*rect, Look::Inverted, *rect, radius));
+        }
         match &self.part {
             Part::Words(words) => {
                 let mut y = inside.y;
@@ -194,13 +197,13 @@ impl Block {
             Part::Hands(chosen) => {
                 for (target, rect) in targets {
                     let Target::Hand(hand) = target else { continue };
-                    pictures::draw_hand(cx, rect, hand, look(target, hand == *chosen));
+                    pictures::draw_hand(cx, rect, hand, hand == *chosen);
                 }
             }
             Part::Turns(chosen, hand) => {
                 for (target, rect) in targets {
                     let Target::Turn(turn) = target else { continue };
-                    pictures::draw_turn(cx, rect, turn, *hand, look(target, turn == *chosen));
+                    pictures::draw_turn(cx, rect, turn, *hand, turn == *chosen);
                 }
             }
             Part::Try(_) => {
@@ -210,12 +213,15 @@ impl Block {
                     field.draw(shown.tried, cx);
                 }
             }
-            Part::Button { target, label, on } => {
+            Part::Button { label, on, .. } => {
                 let rect =
                     targets.first().map_or_else(|| Rect { w: self.off_width(label, cx.text, t), ..inside }, |at| at.1);
                 let h = t.mm(END_BUTTON_MM);
                 let button = Rect { y: rect.y + (rect.h - h) / 2, h, ..rect };
-                draw_gray_button(cx, label, button, shown.held == Some(*target), *on);
+                draw_gray_button(cx, label, button, *on);
+                if *on {
+                    cx.tap(rect, Look::Inverted, button, radius);
+                }
             }
             Part::Gesture { touch, first } => {
                 gestures::draw(gestures::Rows { store: shown.store, scale: shown.scale }, *touch, *first, inside, cx);

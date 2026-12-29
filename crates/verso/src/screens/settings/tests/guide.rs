@@ -1,10 +1,12 @@
 //! The user guide's pages: from its chapters to a text and through its links,
 //! and back.
+use super::super::testing::targets;
 use super::*;
 
 use crate::geom::Point;
 use crate::guide::{Device, Guide};
 use crate::ui::gesture::Direction;
+use crate::ui::press::Target;
 
 /// Each chapter of the guide, and each part, as `device` shows it.
 fn headings(device: Device) -> Vec<String> {
@@ -41,12 +43,11 @@ fn a_chapter_opens_from_the_list_and_back_returns_to_the_link() {
     let (slug, link) = links(&b).remove(0);
     assert_eq!(slug, "book-menu");
 
-    // It shows the press, and a finger that moves away takes it back.
-    let plain = b.shown();
+    // It shows a press, and a finger that moved away does nothing.
+    let targets = targets(&mut b.frame, &b.t, b.screen);
+    assert!(Target::at(&targets, link.center()).is_some_and(|target| target.is_hit(link.center())));
     b.gesture(Gesture::Down(link.center()));
-    assert_ne!(b.shown().gray_data(), plain.gray_data());
     b.gesture(Gesture::Move(link.center()));
-    assert_eq!(b.shown().gray_data(), plain.gray_data());
     b.gesture(Gesture::Tap(link.center()));
     assert_eq!(title(&b), "The first things to know", "nothing is pressed any more");
 

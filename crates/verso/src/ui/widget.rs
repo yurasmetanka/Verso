@@ -10,6 +10,7 @@ use crate::geom::Rect;
 use crate::gfx::{Canvas, HAlign, Icon, IconRenderer, TextRenderer, TextStyle};
 use crate::platform::{RefreshMode, Update};
 use crate::ui::gesture::Gesture;
+use crate::ui::press::{Look, Target};
 use crate::ui::theme::{LineStyle, Theme};
 use crate::ui::widgets::side_panel::Side;
 
@@ -37,6 +38,11 @@ pub struct Ground {
     pub sheet: Option<i32>,
 }
 
+/// How far a pressed row goes beyond its text.
+const ROW_PRESS_PAD_MM: f32 = 1.2;
+/// How thick the frame of a pressed cover is.
+const COVER_PRESS_MM: f32 = 1.2;
+
 /// Everything needed to draw a frame.
 pub struct DrawCx<'a> {
     pub canvas: &'a mut Canvas,
@@ -57,6 +63,8 @@ pub struct DrawCx<'a> {
     /// put one.
     pub said: bool,
     pub ground: Ground,
+    /// What can be tapped, the last ones on top (`ui/press.rs`).
+    pub targets: Vec<Target>,
     hints: &'a mut Vec<Update>,
 }
 
@@ -83,6 +91,7 @@ impl<'a> DrawCx<'a> {
             bare: false,
             said: false,
             ground,
+            targets: Vec::new(),
         }
     }
 
@@ -105,6 +114,45 @@ impl<'a> DrawCx<'a> {
     pub fn hint(&mut self, rect: Rect, mode: RefreshMode) {
         debug_assert!(mode <= RefreshMode::Ui, "DrawCx::hint only supports Fast or Ui; got {mode:?}");
         self.hints.push(Update { rect, mode });
+    }
+
+    /// Something that can be tapped: in `hit`, and `rect` with corners of
+    /// `radius` shows the press.
+    pub fn tap(&mut self, hit: Rect, look: Look, rect: Rect, radius: i32) {
+        self.targets.push(Target::new(hit, look, rect, radius));
+    }
+
+    /// A row on paper: pressed, it is black a little beyond its text.
+    pub fn tap_row(&mut self, row: Rect) {
+        self.targets.push(self.row_target(row));
+    }
+
+    /// `tap_row` with a picture that stays as it is.
+    pub fn tap_row_with(&mut self, row: Rect, picture: Rect) {
+        self.targets.push(self.row_target(row).keeping(picture));
+    }
+
+    /// `tap_row`, for a row with something more to say.
+    pub fn row_target(&self, row: Rect) -> Target {
+        let (s, pad) = (&self.theme.sizes, self.theme.mm(ROW_PRESS_PAD_MM));
+        let shown = Rect::new(row.x - pad, row.y + s.divider, row.w + 2 * pad, row.h - s.divider);
+        Target::new(row, Look::Inverted, shown, s.radius_tile)
+    }
+
+    /// A cover: pressed, it has a thick frame.
+    pub fn tap_cover(&mut self, hit: Rect, cover: Rect) {
+        self.tap(hit, Look::Framed(self.theme.mm(COVER_PRESS_MM)), cover, 0);
+    }
+
+    /// What is drawn from here on takes every touch: nothing drawn before it
+    /// can be tapped now.
+    pub fn take_touches(&mut self) {
+        self.targets.clear();
+    }
+
+    /// Nothing drawn before in `area` can be tapped: something covers it.
+    pub fn cover_touches(&mut self, area: Rect) {
+        self.targets.push(Target { parts: Vec::new(), ..Target::new(area, Look::Inverted, area, 0) });
     }
 
     /// The page ends at `y`: a bar or the keyboard starts there.

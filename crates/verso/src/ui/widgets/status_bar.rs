@@ -5,6 +5,7 @@
 use crate::geom::Rect;
 use crate::gfx::HAlign;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Look;
 use crate::ui::theme::{BAR, INK, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent, battery_label};
 
@@ -52,6 +53,9 @@ impl StatusBar {
             let icon = t.mm(3.05);
             let square = Rect::new(text.x - t.mm(0.7) - icon, row.y + (row.h - icon) / 2, icon, icon);
             cx.battery_icon(square, battery, INK);
+            // White like the buttons in the bars.
+            let shown = Rect::new(square.x, row.y, row.right() - square.x, row.h).inset_xy(-t.mm(1.2), t.border);
+            cx.tap(self.battery, Look::White, shown, t.sizes.radius_tile);
             left = Rect { w: (square.x - t.sizes.gap - rest.x).max(0), ..rest };
         }
         if let Some(time) = &self.time {

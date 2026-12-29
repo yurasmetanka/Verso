@@ -817,6 +817,11 @@ pub(super) trait Page: Any {
         false
     }
 
+    /// As `Screen::tap_pending`.
+    fn tap_pending(&self) -> bool {
+        false
+    }
+
     /// Whether turning the screen may rebuild the page now, besides an
     /// open overlay or pending work (which always hold it): something
     /// running that a rebuilt page would lose.

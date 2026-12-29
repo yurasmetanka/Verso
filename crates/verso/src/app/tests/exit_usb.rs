@@ -91,7 +91,7 @@ fn ssh_exit_dialog_captures_input_and_dismissal_cancels_exit() {
         assert!(app.exit_prompt.is_none());
         assert!(!app.wants_exit());
         app.show_exit_prompt(true);
-        app.frame();
+        app.answer_frame();
     }
     // Sleep leaves the question open, and it is there again on wake.
     app.on_sleep();
@@ -132,6 +132,7 @@ fn stop_ssh_exit_saves_first_and_keeps_the_dialog_on_save_failure() {
     assert!(!app.wants_exit() && !app.stop_ssh_on_exit);
     assert!(app.exit_prompt.is_some());
     // Retrying the same choice is enabled after a failed save.
+    app.answer_frame();
     tap(&mut app, stop);
     assert!(app.wants_exit() && app.stop_ssh_on_exit);
     assert!(app.on_quit());

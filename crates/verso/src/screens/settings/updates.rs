@@ -20,6 +20,7 @@ use crate::screens::update::{GoBackSheet, OfferQuestion, UpdateScreen, release_d
 use crate::screens::{Action, EventCx, release_notes};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_SOFT, LineStyle, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::update::{self, OfferSource, Updates, whats_new};
@@ -69,6 +70,8 @@ pub(super) struct UpdatesPage {
     go_back: Option<(Version, Version)>,
     /// This build has this version's notes.
     has_notes: bool,
+    /// "Check now" was tapped here.
+    asked: bool,
     /// The head's buttons, in the order of `HeadButton::ALL`.
     buttons: [Press; 3],
     /// Where the head's buttons, and how tall its version, were drawn last.
@@ -101,6 +104,7 @@ impl UpdatesPage {
             updates,
             env,
             has_notes: whats_new::notes_for(&update::app_version()).is_some(),
+            asked: false,
             buttons: Default::default(),
             placed: Vec::new(),
             version_h: 0,
@@ -433,6 +437,7 @@ impl Page for UpdatesPage {
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         match (id, event) {
             ("check", RowEvent::Tap) => {
+                self.asked = true;
                 self.updates.check_now(&self.env.waker);
                 self.refresh();
             }
@@ -465,9 +470,14 @@ impl Page for UpdatesPage {
         self.version_h = head.version_h;
         self.unanswered = self.status.notice().filter(|_| !self.updating).map(|(offer, _)| offer.version.clone());
         self.placed.clear();
-        for ((label, at), (button, press)) in head.buttons.iter().zip(HeadButton::ALL.iter().zip(&self.buttons)) {
+        let (version, radius) = (Rect { h: head.version_h, ..rect }, cx.theme.sizes.radius_tile);
+        cx.tap(version, Look::Inverted, version.inset_xy(-cx.theme.mm(1.2), 0), radius);
+        for ((label, at), button) in head.buttons.iter().zip(&HeadButton::ALL) {
             let at = at.moved(rect.x, rect.y);
-            draw_gray_button(cx, label, at, press.is_down(), self.takes(*button));
+            draw_gray_button(cx, label, at, self.takes(*button));
+            if self.takes(*button) {
+                cx.tap(at, Look::Inverted, at, radius);
+            }
             self.placed.push((*button, at));
         }
     }
@@ -566,6 +576,10 @@ impl Page for UpdatesPage {
 
     fn exit_refused(&mut self) {
         self.go_back_sheet = None;
+    }
+
+    fn tap_pending(&self) -> bool {
+        self.asked && self.status.checking
     }
 
     /// Scripted screenshots wait for a running check.

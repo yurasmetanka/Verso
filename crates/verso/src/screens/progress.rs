@@ -138,6 +138,7 @@ impl ProgressPanel {
         }
         let t = cx.theme;
         self.place(cx.text, page_area(cx), cx.hand, t, cx.l10n);
+        cx.take_touches();
         if let Some(panel) = &self.panel {
             panel.draw(cx);
         }

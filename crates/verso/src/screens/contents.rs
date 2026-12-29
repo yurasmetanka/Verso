@@ -18,14 +18,14 @@ use crate::document::{PageNumbering, Position, TocEntry};
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, Weight, starts_rtl};
 use crate::i18n::L10n;
-use crate::platform::RefreshMode;
 use crate::reader::TextMap;
 use crate::reader::bars::BarData;
 use crate::screens::book_page::{PanelTouch, Place, Setup, Shell, ShellEvent, draw_ring, mirrored};
 use crate::store::HiddenSection;
 use crate::ui::gesture::Gesture;
 use crate::ui::layout::column_at;
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, INK2, INK3, LINE, LineStyle, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{INK, INK_SOFT, INK2, INK3, LINE, LineStyle, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::{ActionPanel, PanelRow, Tile};
 use std::sync::Arc;
@@ -378,38 +378,24 @@ impl Contents {
     /// `current` is the book's numbers, for the row with the mark.
     fn draw_row(&self, cx: &mut DrawCx, parts: &RowParts, i: usize, current: Option<&BarData>) {
         let t = cx.theme;
-        let held = self.held.filter(|&(h, _)| h == i && self.press.is_down()).map(|(_, arrow)| arrow);
-        let radius = t.sizes.radius_tile as f32;
         let line = parts.row.inset_xy(t.sizes.margin_page, 0);
         cx.fill(Rect { y: line.bottom() - t.sizes.divider, h: t.sizes.divider, ..line }, LINE);
-        if held == Some(false) {
-            let fill = parts.row.inset_xy(t.mm(1.2), t.mm(0.4));
-            cx.canvas.fill_rounded_rect(fill, radius, INK_FILL);
-            cx.hint(fill, RefreshMode::Fast);
-        }
+        cx.tap(parts.row, Look::Inverted, parts.row.inset_xy(t.mm(1.2), t.mm(0.4)), t.sizes.radius_tile);
         if let Some(arrow) = parts.arrow {
-            let (icon, ink) = match (self.open[i], parts.rtl) {
-                (true, _) => (Icon::ChevronDown, INK),
-                (false, false) => (Icon::ChevronRight, INK),
-                (false, true) => (Icon::ChevronLeft, INK),
+            let icon = match (self.open[i], parts.rtl) {
+                (true, _) => Icon::ChevronDown,
+                (false, false) => Icon::ChevronRight,
+                (false, true) => Icon::ChevronLeft,
             };
             // At the title's side of its area.
             let size = t.sizes.icon_small;
             let place = Rect::new(arrow.right() - t.mm(5.1), arrow.y, size, arrow.h);
             let place = if parts.rtl { Rect { x: arrow.x + t.mm(5.1) - size, ..place } } else { place };
-            if held == Some(true) {
-                let fill = place.inset_xy(-t.mm(0.7), t.mm(1.2));
-                cx.canvas.fill_rounded_rect(fill, radius, INK_FILL);
-                cx.hint(fill, RefreshMode::Fast);
-            }
-            cx.icon(icon, place, size, if held.is_some() { PAPER } else { ink });
+            cx.tap(arrow, Look::Inverted, place.inset_xy(-t.mm(0.7), t.mm(1.2)), t.sizes.radius_tile);
+            cx.icon(icon, place, size, INK);
         }
         let dim = self.is_left_out(i);
-        let inks = match (held, dim) {
-            (Some(false), _) => (PAPER, PAPER, PAPER),
-            (_, true) => (INK2, INK2, INK3),
-            (_, false) => (INK, INK_SOFT, INK_SOFT),
-        };
+        let inks = if dim { (INK2, INK2, INK3) } else { (INK, INK_SOFT, INK_SOFT) };
         let align = if parts.rtl { (HAlign::Right, HAlign::Left) } else { (HAlign::Left, HAlign::Right) };
         let style = title_style(t, current.is_some());
         let left = current.and_then(|book| {

@@ -365,6 +365,17 @@ pub trait Screen {
     fn turning(&self) -> bool {
         false
     }
+    /// What was tapped last is still being worked on: its button stays
+    /// pressed, and the picture as it was for a second (`app/marks.rs`). A
+    /// screen that keeps the canvas or waits for a page needn't say.
+    fn tap_pending(&self) -> bool {
+        false
+    }
+    /// A second tap on what was tapped last means something else than the
+    /// first, which still waits for it.
+    fn awaits_second_tap(&self) -> bool {
+        false
+    }
     /// True once after a frame that showed a page turn (for the exit
     /// performance line).
     fn take_page_turn(&mut self) -> bool {

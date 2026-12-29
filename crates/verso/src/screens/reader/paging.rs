@@ -241,12 +241,8 @@ impl Reader {
     pub(super) fn link_at(&self, p: crate::geom::Point, slop: i32) -> Option<(usize, Rect)> {
         let page =
             self.shown.as_ref().filter(|page| page.generation == self.cache.generation && !self.layout.busy())?;
-        let distance = |r: &Rect| {
-            let dx = i64::from((r.x - p.x).max(p.x - (r.right() - 1)).max(0));
-            let dy = i64::from((r.y - p.y).max(p.y - (r.bottom() - 1)).max(0));
-            dx * dx + dy * dy
-        };
         let slop = i64::from(slop);
+        let distance = |r: &Rect| r.distance_squared(p);
         page.links.iter().filter(|(_, r)| distance(r) <= slop * slop).min_by_key(|(_, r)| distance(r)).copied()
     }
     /// A footnote opens over the page it's marked on; any other link jumps,

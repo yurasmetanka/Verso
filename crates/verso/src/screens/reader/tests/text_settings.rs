@@ -375,7 +375,7 @@ fn text_previews_keep_the_anchor_refresh_calmly_and_save_nothing() {
     refreshes(&theme, |cx| r.receive(Reply::Preview(test_page(2, 9)), cx));
     assert_eq!(r.shown.as_ref().unwrap().number, 3);
     assert!(r.target != 3 && !r.turning(), "a preview's number is no page to wait for");
-    // "Laying out…" waits 400 ms over the panel.
+    // "Laying out…" waits a second over the panel.
     let sent = Instant::now();
     step_size(&mut r, &theme, &commands);
     let at_tick = |r: &mut Reader, ms: u64| {
@@ -383,9 +383,9 @@ fn text_previews_keep_the_anchor_refresh_calmly_and_save_nothing() {
             r.on_tick(cx);
         })
     };
-    at_tick(&mut r, 300);
+    at_tick(&mut r, 900);
     assert!(!r.layout_notice());
-    at_tick(&mut r, 600);
+    at_tick(&mut r, 2100);
     assert!(r.layout_notice());
     // A book that can't preview lays out in full, still calmly, still anchored.
     let opened = Reply::Opened {

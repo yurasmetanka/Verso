@@ -106,6 +106,9 @@ impl View {
             cx.l10n.t(if ready_to_confirm { "notes-import-confirm" } else { "notes-import-preview" }).into_owned();
         self.primary.enabled = !state.importing && !state.pending && !state.resolving;
         self.primary.draw(cx);
+        if self.keyboard.visible {
+            cx.take_touches();
+        }
         self.keyboard.draw(cx);
     }
 
@@ -119,7 +122,7 @@ impl View {
                 About::Entry(index) => self.rows.iter().position(|row| row.index == index),
                 About::List => None,
             },
-            None => self.held.filter(|_| self.press.is_down()),
+            None => None,
         };
         if let Some(laid) = &self.laid {
             laid.draw(cx, &self.rows, self.shell.header.page, picked);
@@ -215,6 +218,7 @@ impl View {
             }
             open.mark(Tap::Export, false, !state.can_export());
             open.mark(Tap::Import, false, !state.can_import());
+            open.says_why(Tap::Import, true);
             return;
         };
         open.sync_entry(text, &frame, t);
@@ -230,6 +234,7 @@ impl View {
         let lost = !state.checking() && state.pages_of(index).is_none();
         open.mark(Tap::Adjust, false, lost || layout_busy);
         open.mark(Tap::Open, false, lost);
+        open.says_why(Tap::Adjust, !lost);
     }
 
     /// What the panel about entry `index` says. None once it is gone.

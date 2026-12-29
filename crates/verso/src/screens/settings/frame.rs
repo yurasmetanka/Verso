@@ -1321,9 +1321,9 @@ impl Screen for SettingsFrame {
             self.header.draw(cx);
         }
         if self.at_tab() {
-            draw_page_button(cx, self.find_rect(t), Icon::Search, self.find.is_down(), true);
+            draw_page_button(cx, self.find_rect(t), Icon::Search, true);
         } else if let Some(icon) = self.page_icon() {
-            draw_page_button(cx, self.find_rect(t), icon, self.page_button.is_down(), true);
+            draw_page_button(cx, self.find_rect(t), icon, true);
         }
         let mut covered = false;
         if fills.is_none() {
@@ -1359,6 +1359,7 @@ impl Screen for SettingsFrame {
         if let Some(panel) = &mut self.panel {
             panel.draw(cx);
         } else if let Some(page) = self.dialog() {
+            cx.take_touches();
             page.draw_overlay(cx);
         }
     }
@@ -1523,6 +1524,10 @@ impl Screen for SettingsFrame {
             None => Action::None,
         };
         self.settle(action, cx)
+    }
+
+    fn tap_pending(&self) -> bool {
+        self.each_page().next().is_some_and(|page| page.tap_pending())
     }
 
     /// Scripted screenshots wait for the results, too.

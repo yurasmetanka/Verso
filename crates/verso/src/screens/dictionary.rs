@@ -52,7 +52,7 @@ use crate::{
     store::Store,
     ui::{
         gesture::Gesture,
-        theme::{INK, INK_FILL, INK_OFF, INK_SOFT, INK2, LINE, PAPER, Theme},
+        theme::{INK, INK_OFF, INK_SOFT, INK2, LINE, PAPER, Theme},
         widget::{DrawCx, Press, PressEvent},
         widgets::{
             BottomBar, Keyboard, List, ListEvent, NavButton, Pager, Row, SearchField, SearchFieldEvent, Tile,

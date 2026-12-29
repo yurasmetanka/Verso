@@ -53,6 +53,7 @@ use crate::stats::aggregate::{Filter, History, Period, Span};
 use crate::stats::store::Books;
 use crate::store::Store;
 use crate::ui::gesture::{Direction, Gesture};
+use crate::ui::press::{Look, Target};
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::page_header::{Dates, HeaderEvent, PageHeader};
@@ -645,6 +646,7 @@ impl StatsScreen {
             book: book.as_deref(),
         };
         covers.begin();
+        let at = At { week: self.week, month: self.month, year: self.year, page: self.page };
         match self.tabs.open {
             Tab::Week => {
                 let said = self.said.as_ref().and_then(|(_, said)| said.as_ref());
@@ -655,14 +657,63 @@ impl StatsScreen {
             Tab::AllTime => all_time::draw(cx, &view),
             Tab::Books => books::draw(cx, &view, covers, self.page),
         }
+        add_targets(cx, &view, self.tabs.open, at);
         self.tabs.draw(cx);
         if let Some(panel) = self.panel.as_mut().filter(|_| self.confirm.is_none() && !cx.bare) {
             let top = self.status.rect().bottom();
             let nav = self.nav.rect();
             let page = Rect::new(nav.x, top, nav.w, nav.y - top);
+            // A tap beside it only closes it.
+            cx.cover_touches(Rect { y: 0, h: nav.y, ..page });
             panel.draw(cx, &view, covers, &mut self.goal, page);
         }
         covers.finish();
+    }
+}
+
+/// What each tab shows.
+#[derive(Clone, Copy)]
+struct At {
+    week: Period,
+    month: Period,
+    year: Period,
+    page: usize,
+}
+
+/// What can be tapped on a tab's page, the first one on top.
+fn targets(t: &Theme, view: &View, tab: Tab, at: At) -> Vec<(Rect, Hit)> {
+    match tab {
+        Tab::Week => week::targets(t, view, at.week),
+        Tab::Month => month::targets(t, view, at.month),
+        Tab::Year => year::targets(t, view, at.year),
+        Tab::AllTime => all_time::targets(t, view),
+        Tab::Books => books::targets(t, view, at.page),
+    }
+}
+
+/// How each of them shows a press: a cover gets a frame, all else turns black
+/// but for the covers in it.
+fn add_targets(cx: &mut DrawCx, view: &View, tab: Tab, at: At) {
+    let t = cx.theme;
+    let targets = targets(t, view, tab, at);
+    let kept = match tab {
+        Tab::Week => week::bars(t, view, at.week),
+        Tab::Books => books::covers(t, view),
+        _ => Vec::new(),
+    };
+    for (i, (rect, hit)) in targets.iter().enumerate().rev() {
+        // The row itself, where a touch beside it counts too.
+        let shown = targets.iter().find(|(_, other)| other == hit).map_or(*rect, |(shown, _)| *shown);
+        match (tab, hit) {
+            (Tab::Month, _) | (Tab::Year, Hit::Book(_)) => cx.tap_cover(*rect, shown),
+            _ => {
+                let target = match tab {
+                    Tab::Books => cx.row_target(*rect),
+                    _ => Target::new(*rect, Look::Inverted, shown, t.sizes.radius_tile),
+                };
+                cx.targets.push(kept.iter().skip(i).take(1).fold(target, |target, &cover| target.keeping(cover)));
+            }
+        }
     }
 }
 
@@ -930,14 +981,7 @@ impl StatsScreen {
             Gesture::Swipe { dir: Direction::Left, .. } => self.step(true),
             Gesture::Swipe { dir: Direction::Right, .. } => self.step(false),
             Gesture::Tap(p) => {
-                let view = self.view();
-                let targets = match self.tabs.open {
-                    Tab::Week => week::targets(cx.theme, &view, self.week),
-                    Tab::Month => month::targets(cx.theme, &view, self.month),
-                    Tab::Year => year::targets(cx.theme, &view, self.year),
-                    Tab::AllTime => all_time::targets(cx.theme, &view),
-                    Tab::Books => books::targets(cx.theme, &view, self.page),
-                };
+                let targets = targets(cx.theme, &self.view(), self.tabs.open, self.at());
                 if let Some(hit) = page::hit(targets, p) {
                     self.hit(hit);
                 }
@@ -945,6 +989,10 @@ impl StatsScreen {
             _ => {}
         }
         Action::None
+    }
+
+    fn at(&self) -> At {
+        At { week: self.week, month: self.month, year: self.year, page: self.page }
     }
 
     /// Opens what was tapped on a page.

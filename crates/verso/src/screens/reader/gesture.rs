@@ -6,7 +6,7 @@ use super::*;
 use crate::screens::question::Reply;
 
 /// How far beside a link a tap still follows it: footnote markers are small.
-const NEAR_LINK_MM: f32 = 2.0;
+pub(super) const NEAR_LINK_MM: f32 = 2.0;
 
 impl Reader {
     pub(super) fn gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {

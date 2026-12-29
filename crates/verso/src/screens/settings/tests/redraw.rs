@@ -12,7 +12,8 @@ fn redraws(s: &mut dyn Screen, t: &Theme, screen: Rect, g: Gesture) -> bool {
     redraw
 }
 
-/// A press and its release redraw; touches that change nothing don't.
+/// A press and its release may redraw, but `App` marks the row itself
+/// (`app/marks.rs`); touches that change nothing don't.
 #[test]
 fn only_touches_that_change_something_redraw() {
     let dir = tempfile::tempdir().unwrap();
@@ -20,10 +21,9 @@ fn only_touches_that_change_something_redraw() {
     let (t, screen) = (b.t.clone(), b.screen);
     let plain = draw(&mut b.frame, &t, screen);
     let row = b.frame.control("folders").center();
-    assert!(redraws(&mut b.frame, &t, screen, Gesture::Down(row)));
-    assert_ne!(draw(&mut b.frame, &t, screen).gray_data(), plain.gray_data(), "drawn pressed");
-    assert!(redraws(&mut b.frame, &t, screen, Gesture::Move(row)));
-    assert_eq!(draw(&mut b.frame, &t, screen).gray_data(), plain.gray_data(), "drawn released");
+    redraws(&mut b.frame, &t, screen, Gesture::Down(row));
+    assert_eq!(draw(&mut b.frame, &t, screen).gray_data(), plain.gray_data(), "its picture has no press in it");
+    redraws(&mut b.frame, &t, screen, Gesture::Move(row));
     assert!(!redraws(&mut b.frame, &t, screen, Gesture::Move(row)));
     assert!(!redraws(&mut b.frame, &t, screen, Gesture::Cancel(row)));
 }

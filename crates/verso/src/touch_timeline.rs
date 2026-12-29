@@ -1,7 +1,8 @@
-//! What Verso did with each touch from a wake to the next sleep, for
-//! problem reports: one line per wake with each gesture, when it came, where,
+//! What Verso did with each touch from the start or a wake to the next sleep,
+//! for problem reports: one line with each gesture, when it came, where, how
+//! soon after the touch the button's mark went out ("mark", `app/marks.rs`),
 //! and what followed it (a page turn, another frame, or nothing) and how
-//! soon the frame went out. Next to the panel's own trace (`WakeTrace` in
+//! soon that frame went out. Next to the panel's own trace (`WakeTrace` in
 //! `platform/touch.rs`) it tells a tap Verso never got from one it got and
 //! did nothing with. A PW6 with an `fts_ts` panel stalled after wakes and
 //! the log couldn't tell which.
@@ -21,16 +22,21 @@ const KEEP: usize = 40;
 
 #[derive(Default)]
 pub struct TouchTimeline {
-    /// The wake, while one is traced.
-    since: Option<Instant>,
+    /// The start or wake it is traced from, and which.
+    since: Option<(&'static str, Instant)>,
     entries: Vec<Entry>,
     more: u32,
+    /// When the finger now on a button came down, until its mark goes out.
+    down: Option<Instant>,
+    marked: Option<Duration>,
 }
 
 struct Entry {
     at: Instant,
     kind: &'static str,
     pos: Point,
+    /// How soon after the touch its mark was sent.
+    marked: Option<Duration>,
     answer: Option<Answer>,
 }
 
@@ -41,11 +47,12 @@ enum Answer {
 }
 
 impl TouchTimeline {
-    pub fn wake(&mut self, now: Instant) {
-        *self = Self { since: Some(now), ..Self::default() };
+    /// Traces from now: `from` the "start" or a "wake".
+    pub fn trace(&mut self, from: &'static str, now: Instant) {
+        *self = Self { since: Some((from, now)), ..Self::default() };
     }
 
-    /// The line so far, and stops; `None` when no wake was traced.
+    /// The line so far, and stops; `None` when nothing was traced.
     pub fn end(&mut self, why: &str, now: Instant) -> Option<String> {
         let line = self.summary(why, now);
         self.since = None;
@@ -56,6 +63,9 @@ impl TouchTimeline {
     pub fn gesture(&mut self, g: &Gesture, now: Instant) {
         if self.since.is_none() {
             return;
+        }
+        if let Gesture::Down(_) = g {
+            (self.down, self.marked) = (None, None);
         }
         let (kind, pos) = match *g {
             Gesture::Tap(p) => ("tap", p),
@@ -68,7 +78,19 @@ impl TouchTimeline {
             self.more += 1;
             return;
         }
-        self.entries.push(Entry { at: now, kind, pos, answer: None });
+        self.entries.push(Entry { at: now, kind, pos, marked: self.marked.take(), answer: None });
+    }
+
+    /// A finger came down at `at` on something that shows it.
+    pub fn pressed(&mut self, at: Instant) {
+        self.down = Some(at);
+    }
+
+    /// The mark went to the display: how long after the touch.
+    pub fn marked(&mut self, now: Instant) -> Option<Duration> {
+        let after = now.saturating_duration_since(self.down.take()?);
+        self.marked = Some(after);
+        self.marked
     }
 
     /// A frame went to the display; `turned`: it turned the page.
@@ -80,16 +102,20 @@ impl TouchTimeline {
 
     /// The log line: `why` it was written.
     pub fn summary(&self, why: &str, now: Instant) -> Option<String> {
-        let since = self.since?;
+        let (from, since) = self.since?;
         let mut line = format!(
-            "touches after wake ({why}, {:.1} s): {} gestures",
+            "touches after {from} ({why}, {:.1} s): {} gestures",
             now.saturating_duration_since(since).as_secs_f32(),
             self.entries.len() + self.more as usize
         );
-        let mut slowest = Duration::ZERO;
+        let (mut slowest, mut slowest_mark) = (Duration::ZERO, None);
         for (i, e) in self.entries.iter().enumerate() {
             let at = e.at.saturating_duration_since(since).as_secs_f32();
             let _ = write!(line, "{} +{at:.1} {} {},{} ", if i == 0 { ":" } else { "," }, e.kind, e.pos.x, e.pos.y);
+            if let Some(d) = e.marked {
+                slowest_mark = slowest_mark.max(Some(d));
+                let _ = write!(line, "mark {} ms ", d.as_millis());
+            }
             match e.answer {
                 Some(Answer::Turn(d)) => {
                     slowest = slowest.max(d);
@@ -108,6 +134,9 @@ impl TouchTimeline {
         if !self.entries.is_empty() {
             let _ = write!(line, "; slowest frame {} ms", slowest.as_millis());
         }
+        if let Some(d) = slowest_mark {
+            let _ = write!(line, ", mark {} ms", d.as_millis());
+        }
         Some(line)
     }
 }
@@ -123,11 +152,16 @@ mod tests {
         let ms = |n| wake + Duration::from_millis(n);
         let mut timeline = TouchTimeline::default();
         timeline.gesture(&Gesture::Tap(Point::new(1, 1)), ms(0)); // before any wake: not traced
-        timeline.wake(wake);
+        timeline.trace("wake", wake);
         timeline.gesture(&Gesture::Down(Point::new(1100, 800)), ms(3_400));
         timeline.gesture(&Gesture::Tap(Point::new(1100, 800)), ms(3_500));
         timeline.presented(true, ms(3_540));
         timeline.presented(false, ms(3_900)); // a later frame answers nothing new
+        // On a button: the mark isn't the answer.
+        timeline.gesture(&Gesture::Down(Point::new(1100, 800)), ms(4_900));
+        timeline.pressed(ms(4_890));
+        assert_eq!(timeline.marked(ms(4_902)), Some(Duration::from_millis(12)));
+        assert_eq!(timeline.marked(ms(4_950)), None, "once per touch");
         timeline.gesture(&Gesture::Tap(Point::new(1100, 800)), ms(5_000));
         let swipe = Gesture::Swipe { dir: Direction::Up, from: Point::new(600, 1600), to: Point::new(600, 900) };
         timeline.gesture(&swipe, ms(9_000));
@@ -135,7 +169,7 @@ mod tests {
         assert_eq!(
             timeline.end("sleep", ms(12_000)).as_deref(),
             Some(
-                "touches after wake (sleep, 12.0 s): 3 gestures: +3.5 tap 1100,800 turn 40 ms, +5.0 tap 1100,800 nothing, +9.0 swipe 600,1600 drawn 120 ms; slowest frame 120 ms"
+                "touches after wake (sleep, 12.0 s): 3 gestures: +3.5 tap 1100,800 turn 40 ms, +5.0 tap 1100,800 mark 12 ms nothing, +9.0 swipe 600,1600 drawn 120 ms; slowest frame 120 ms, mark 12 ms"
             )
         );
         assert_eq!(timeline.summary("report", ms(13_000)), None);

@@ -18,9 +18,10 @@ use serde::{Deserialize, Serialize};
 use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle};
 use crate::i18n::L10n;
-use crate::platform::{RefreshMode, TextInput};
+use crate::platform::TextInput;
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::{Held, Look, Target};
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to_fit;
@@ -223,7 +224,7 @@ impl Key {
         }
     }
 
-    /// Draws the key: white, black while pressed or for Shift while on. The
+    /// Draws the key: white, or black for Shift while on. The
     /// submit key shows `submit` (`Keyboard::submit_label`).
     fn draw(&self, cx: &mut DrawCx, shift: Shift, submit: &str) {
         let t = cx.theme;
@@ -231,11 +232,8 @@ impl Key {
         // Shift shows its state; letters show their case at draw time, so
         // Shift taps don't lay the keys out again.
         let shift_key = self.action == KeyAction::Shift;
-        let pressed = self.press.is_down();
-        if pressed {
-            cx.hint(r, RefreshMode::Fast);
-        }
-        let dark = (shift_key && shift != Shift::Off) != pressed;
+        cx.targets.push(Target::new(self.hit, Look::Inverted, r, t.mm(KEY_RADIUS_MM)).held(Held::Repeats));
+        let dark = shift_key && shift != Shift::Off;
         let (fill, ink) = if dark { (INK_FILL, PAPER) } else { (PAPER, INK) };
         cx.canvas.fill_rounded_rect(r, t.mm(KEY_RADIUS_MM) as f32, fill);
         let mut buf = [0; 4];
@@ -707,6 +705,7 @@ impl Keyboard {
             return;
         }
         cx.fill(self.rect, BAR);
+        cx.cover_touches(self.rect);
         cx.page_ends(self.rect.y);
         let submit = self.submit_label(cx.text, cx.l10n, cx.theme);
         for key in &self.keys {
