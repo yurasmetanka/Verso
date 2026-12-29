@@ -1,10 +1,10 @@
 //! Buttons with a label (and optional icon), and icon-only buttons.
-//! Pressed means inverted, refreshed with `Fast`; it acts when the finger lifts.
+//! Pressed means inverted (`ui/press.rs`); it acts when the finger lifts.
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle};
-use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_FILL, INK3, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 
@@ -105,35 +105,24 @@ impl Button {
     pub fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
         let (r, radius, border) = (self.rect, t.radius, t.border as f32);
-        let pressed = self.press.is_down();
-        let fg = if !self.enabled {
-            cx.canvas.stroke_rounded_rect(r, radius, border, LINE);
-            INK3
-        } else if pressed {
-            // Inverted: a primary button turns white with an outline.
-            cx.hint(r, RefreshMode::Fast);
-            match self.kind {
-                ButtonKind::Primary => {
-                    cx.canvas.stroke_rounded_rect(r, radius, border, INK);
-                    INK
-                }
-                ButtonKind::Secondary => {
-                    cx.canvas.fill_rounded_rect(r, radius, INK_FILL);
-                    PAPER
-                }
+        let fg = match self.kind {
+            _ if !self.enabled => {
+                cx.canvas.stroke_rounded_rect(r, radius, border, LINE);
+                INK3
             }
-        } else {
-            match self.kind {
-                ButtonKind::Primary => {
-                    cx.canvas.fill_rounded_rect(r, radius, INK_FILL);
-                    PAPER
-                }
-                ButtonKind::Secondary => {
-                    cx.canvas.stroke_rounded_rect(r, radius, border, INK);
-                    INK
-                }
+            ButtonKind::Primary => {
+                cx.canvas.fill_rounded_rect(r, radius, INK_FILL);
+                PAPER
+            }
+            ButtonKind::Secondary => {
+                cx.canvas.stroke_rounded_rect(r, radius, border, INK);
+                INK
             }
         };
+        if self.enabled {
+            let look = if self.kind == ButtonKind::Primary { Look::Outlined(t.border) } else { Look::Inverted };
+            cx.tap(self.hit, look, r, radius as i32);
+        }
         let style = t.button.gray(fg);
         let Some(icon) = self.icon else {
             let (style, pad) = fit_label(cx.text, &self.label, style, r.w, t);
@@ -202,16 +191,11 @@ impl IconButton {
 
     pub fn draw(&self, cx: &mut DrawCx) {
         let size = self.size.unwrap_or(cx.theme.icon);
-        let fg = if !self.enabled || self.dimmed && !self.press.is_down() {
-            INK3
-        } else if self.press.is_down() {
-            let radius = if self.round { self.rect.h as f32 / 2.0 } else { cx.theme.radius };
-            cx.canvas.fill_rounded_rect(self.rect, radius, INK_FILL);
-            cx.hint(self.rect, RefreshMode::Fast);
-            PAPER
-        } else {
-            INK
-        };
+        if self.enabled {
+            let radius = if self.round { self.rect.h / 2 } else { cx.theme.radius as i32 };
+            cx.tap(self.rect, Look::Inverted, self.rect, radius);
+        }
+        let fg = if self.enabled && !self.dimmed { INK } else { INK3 };
         cx.icon(self.icon, self.rect, size, fg);
     }
 }

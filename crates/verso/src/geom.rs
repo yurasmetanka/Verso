@@ -55,6 +55,22 @@ impl Rect {
         Point::new(self.x + self.w / 2, self.y + self.h / 2)
     }
 
+    /// The part of it made of whole tiles of `size`, if any.
+    pub fn whole_tiles(&self, size: i32) -> Option<Rect> {
+        let up = |v: i32| (v + size - 1).div_euclid(size) * size;
+        let down = |v: i32| v.div_euclid(size) * size;
+        let (x, y) = (up(self.x), up(self.y));
+        let tiles = Rect::new(x, y, down(self.right()) - x, down(self.bottom()) - y);
+        (tiles.w > 0 && tiles.h > 0).then_some(tiles)
+    }
+
+    /// How far `p` is from it, squared; 0 on it.
+    pub fn distance_squared(&self, p: Point) -> i64 {
+        let dx = i64::from((self.x - p.x).max(p.x - (self.right() - 1)).max(0));
+        let dy = i64::from((self.y - p.y).max(p.y - (self.bottom() - 1)).max(0));
+        dx * dx + dy * dy
+    }
+
     pub const fn contains(&self, p: Point) -> bool {
         p.x >= self.x && p.x < self.right() && p.y >= self.y && p.y < self.bottom()
     }
@@ -78,9 +94,23 @@ impl Rect {
     }
 }
 
+/// The four sides, `w` wide, of a frame along the inside of `rect`.
+pub fn frame_sides(rect: Rect, w: i32) -> [Rect; 4] {
+    let (top, rest) = rect.split_top(w);
+    let (bottom, rest) = rest.split_bottom(w);
+    let (left, rest) = rest.split_left(w);
+    [top, bottom, left, rest.split_right(w).0]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whole_tiles_leave_out_the_ones_a_rectangle_shares() {
+        assert_eq!(Rect::new(16, 15, 32, 34).whole_tiles(16), Some(Rect::new(16, 16, 32, 32)));
+        assert_eq!(Rect::new(17, 0, 30, 64).whole_tiles(16), None);
+    }
 
     #[test]
     fn contains_is_half_open() {

@@ -293,7 +293,7 @@ impl SetupScreen {
     }
 
     fn shown(&self) -> Shown<'_> {
-        Shown { store: &self.store, scale: self.scale, held: self.held, tried: self.tried }
+        Shown { store: &self.store, scale: self.scale, tried: self.tried }
     }
 
     // ---- What shows ----
@@ -348,7 +348,7 @@ impl SetupScreen {
         let bottom = self.bar.rect().y - t.sizes.gap;
         let row = self.screen.inset_xy(t.sizes.margin_page, 0);
         let area = Rect { y: top, h: bottom - top, ..row };
-        let shown = Shown { store: &self.store, scale, held: None, tried: None };
+        let shown = Shown { store: &self.store, scale, tried: None };
         let places = area.columns(self.lists.len(), t.mm(COLUMNS_MM));
         for ((list, column), place) in self.lists.iter_mut().zip(&self.columns).zip(places) {
             list.place(place, Columns::One);
@@ -649,11 +649,14 @@ impl Screen for SetupScreen {
         self.status.draw(cx);
         self.header.draw(cx);
         self.lists.iter().for_each(|list| list.draw(cx));
-        let shown = Shown { held: self.held.filter(|_| self.press.is_down()), ..self.shown() };
+        let shown = self.shown();
         self.blocks().for_each(|(block, rect)| block.draw(shown, rect, cx));
         self.bar.draw(cx);
         if cx.bare {
             return;
+        }
+        if self.over.is_some() {
+            cx.take_touches();
         }
         match &mut self.over {
             Some(Over::Language(panel)) => panel.draw(cx),

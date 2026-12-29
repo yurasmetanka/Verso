@@ -5,11 +5,15 @@
 //! produces `Move` (for dragging a slider). The touch then ends with exactly
 //! one of `Tap`, `Swipe` or `Cancel`, or with `LongPress` while the finger is
 //! still down followed by `End` when it lifts.
+//!
+//! On a button (`hold_on`) a finger may slide further than a tap allows, as
+//! long as it stays on it and short of a swipe: that is no `Move`, and lifting
+//! there is a `Tap`.
 //! Only one finger is tracked; extra fingers are ignored until pinch is added.
 
 use std::time::{Duration, Instant};
 
-use crate::geom::Point;
+use crate::geom::{Point, Rect};
 use crate::platform::{Touch, TouchPhase};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,6 +118,17 @@ struct Contact {
     start_time: Instant,
     /// Moved further than `slop` at some point.
     wandered: bool,
+    /// Where the button is that it came down on (`hold_on`).
+    button: Vec<Rect>,
+    /// Left the button, or went as far as a swipe.
+    away: bool,
+}
+
+impl Contact {
+    /// Whether a finger now at `p` never left its button.
+    fn is_on_button(&self, p: Point, swipe_min: f32) -> bool {
+        !self.away && self.start.distance(p) < swipe_min && self.button.iter().any(|r| r.contains(p))
+    }
 }
 
 pub struct GestureDetector {
@@ -134,13 +149,27 @@ impl GestureDetector {
         self.held = None;
     }
 
+    /// The finger that just came down is on a button that covers `button`.
+    pub fn hold_on(&mut self, button: Vec<Rect>) {
+        if let Some(c) = &mut self.contact {
+            c.button = button;
+        }
+    }
+
     pub fn on_touch(&mut self, t: &Touch) -> Option<Gesture> {
         match t.phase {
             TouchPhase::Down => {
                 if self.contact.is_some() || self.held.is_some() {
                     return None; // a second finger
                 }
-                self.contact = Some(Contact { id: t.id, start: t.pos, start_time: t.time, wandered: false });
+                self.contact = Some(Contact {
+                    id: t.id,
+                    start: t.pos,
+                    start_time: t.time,
+                    wandered: false,
+                    button: Vec::new(),
+                    away: false,
+                });
                 Some(Gesture::Down(t.pos))
             }
             TouchPhase::Move => {
@@ -151,7 +180,11 @@ impl GestureDetector {
                 if c.start.distance(t.pos) > self.cfg.slop {
                     c.wandered = true;
                 }
-                c.wandered.then_some(Gesture::Move(t.pos))
+                if !c.wandered || c.is_on_button(t.pos, self.cfg.swipe_min) {
+                    return None;
+                }
+                c.away = true;
+                Some(Gesture::Move(t.pos))
             }
             TouchPhase::Up => {
                 if self.held == Some(t.id) {
@@ -185,6 +218,9 @@ impl GestureDetector {
         if !c.wandered && c.start.distance(end) <= self.cfg.slop {
             // A late release still counts as a long-press if the tick was missed.
             return if elapsed >= self.cfg.long_press { Gesture::LongPress(c.start) } else { Gesture::Tap(c.start) };
+        }
+        if c.is_on_button(end, self.cfg.swipe_min) {
+            return Gesture::Tap(c.start);
         }
         if c.start.distance(end) >= self.cfg.swipe_min && elapsed <= self.cfg.swipe_max_time {
             let (dx, dy) = (end.x - c.start.x, end.y - c.start.y);
@@ -289,6 +325,39 @@ mod tests {
         let end = s.touch(1, Up, 300, 100, 2000);
         assert_eq!(end, Some(Gesture::Cancel(Point::new(300, 100))));
         assert!(end.unwrap().ends_touch());
+    }
+
+    #[test]
+    fn a_tap_that_slides_on_its_button_still_counts() {
+        const BUTTON: Rect = Rect::new(60, 60, 200, 80);
+        // Where the finger goes and lifts, from (100, 100), and what comes of
+        // it: movements reported on the way, and the end.
+        let tap = Gesture::Tap(Point::new(100, 100));
+        let cancel = |x, y| Gesture::Cancel(Point::new(x, y));
+        for (what, path, moves, ends) in [
+            ("a little further", vec![(131, 100)], 0, tap),
+            ("just short of a swipe", vec![(150, 100), (199, 100)], 0, tap),
+            ("off the button", vec![(100, 139), (100, 140)], 1, cancel(100, 140)),
+            ("off and back on", vec![(100, 145), (100, 110)], 2, cancel(100, 110)),
+            ("far along it and back", vec![(200, 100), (140, 100)], 2, cancel(140, 100)),
+        ] {
+            let mut s = Script::new();
+            s.touch(1, Down, 100, 100, 0);
+            s.g.hold_on(vec![BUTTON]);
+            // Slower than a swipe can be.
+            let seen: Vec<_> = path.iter().filter_map(|&(x, y)| s.touch(1, Move, x, y, 1500)).collect();
+            let (x, y) = path[path.len() - 1];
+            assert_eq!(s.touch(1, Up, x, y, 1600), Some(ends), "{what}");
+            assert_eq!(seen.len(), moves, "{what}");
+        }
+        // As fast as a swipe, it is one.
+        let mut s = Script::new();
+        s.touch(1, Down, 100, 100, 0);
+        s.g.hold_on(vec![BUTTON]);
+        assert!(matches!(s.touch(1, Up, 200, 100, 100), Some(Gesture::Swipe { .. })));
+        // The next touch is on nothing until it is told.
+        s.touch(1, Down, 100, 100, 200);
+        assert_eq!(s.touch(1, Up, 140, 100, 250), Some(cancel(140, 100)));
     }
 
     #[test]

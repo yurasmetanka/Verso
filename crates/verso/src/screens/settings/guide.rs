@@ -9,11 +9,11 @@ use crate::geom::{Point, Rect};
 use crate::gfx::{StyledBlock, TextRenderer};
 use crate::guide::{Device, Guide, Section as Chapter};
 use crate::i18n::L10n;
-use crate::platform::RefreshMode;
 use crate::screens::paged_text::PagedText;
 use crate::screens::release_notes::NotesLook;
 use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Target;
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 
@@ -254,10 +254,7 @@ impl Text {
     /// The link nearest to `p`, of those that are close enough.
     fn link_at(&self, p: Point, t: &Theme) -> Option<usize> {
         let slop = t.mm(SLOP_MM);
-        let away = |r: &Rect| {
-            let (dx, dy) = ((r.x - p.x).max(p.x - r.right()).max(0), (r.y - p.y).max(p.y - r.bottom()).max(0));
-            (dx <= slop && dy <= slop).then_some(dx * dx + dy * dy)
-        };
+        let away = |r: &Rect| Some(r.distance_squared(p)).filter(|&far| far <= i64::from(slop).pow(2));
         let (_, links) = self.shown.as_ref()?;
         let near = links.iter().filter_map(|(i, rects)| Some((rects.iter().filter_map(away).min()?, *i)));
         near.min().map(|(_, i)| i)
@@ -283,12 +280,9 @@ impl Text {
         self.pages.draw(cx);
         let Some((_, links)) = &self.shown else { return };
         let pad = cx.theme.mm(PRESS_PAD_MM);
-        for (_, rects) in links.iter().filter(|(i, _)| Some(*i) == self.pressed) {
-            for rect in rects {
-                let rect = rect.inset_xy(-pad, 0);
-                cx.canvas.invert_rect(rect);
-                cx.hint(rect, RefreshMode::Fast);
-            }
+        for (_, rects) in links {
+            let shown = Target::text(rects.iter().map(|r| r.inset_xy(-pad, 0)).collect(), 0, pad);
+            cx.targets.push(Target { hits: rects.clone(), reach: cx.theme.mm(SLOP_MM), ..shown });
         }
     }
 }

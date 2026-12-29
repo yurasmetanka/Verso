@@ -317,6 +317,8 @@ impl BookPage {
         self.draw_text(cx, end, frame.area(self.screen, cx.theme).bottom());
         // A question over everything takes the panel's place.
         if let Some(panel) = self.panel.as_ref().filter(|_| !cx.bare) {
+            // A tap beside it closes it.
+            cx.cover_touches(frame.page(self.screen));
             panel.draw(cx);
         }
         frame.draw_bar(cx);

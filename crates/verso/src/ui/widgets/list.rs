@@ -3,10 +3,10 @@
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
-use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
 use crate::ui::layout::Paging;
-use crate::ui::theme::{INK, INK_FILL, INK2, INK3, LINE, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{INK, INK2, INK3, LINE, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::toggle::{Toggle, draw_pill};
 
@@ -133,16 +133,10 @@ impl List {
         let t = cx.theme;
         for (i, r) in self.visible() {
             let row = &self.rows[i];
-            let pressed = self.pressed == Some(i) && self.press.is_down();
-            let (fg, fg2) = if pressed {
-                cx.fill(r, INK_FILL);
-                cx.hint(r, RefreshMode::Fast);
-                (PAPER, PAPER)
-            } else if !row.enabled {
-                (INK3, INK3)
-            } else {
-                (INK, INK2)
-            };
+            let (fg, fg2) = if row.enabled { (INK, INK2) } else { (INK3, INK3) };
+            if row.enabled {
+                cx.tap(r, Look::Inverted, r, 0);
+            }
             let inner = r.inset_xy(self.pad, 0);
             let mut right = inner.right();
             match row.accessory {
@@ -155,9 +149,6 @@ impl List {
                 Accessory::Toggle(on) => {
                     let (w, h) = Toggle::size(t);
                     let pill = Rect::new(right - w, r.center().y - h / 2, w, h);
-                    if pressed {
-                        cx.canvas.fill_rounded_rect(pill.inset(-2), h as f32 / 2.0 + 2.0, PAPER);
-                    }
                     draw_pill(cx, pill, on, row.enabled);
                     right -= w + t.mm(2.0);
                 }
@@ -179,9 +170,7 @@ impl List {
                 }
             };
             cx.line(&row.label, t.body.gray(fg), label, HAlign::Left);
-            if !pressed {
-                cx.hline(r.bottom() - t.hairline / 2 - 1, inner.x, inner.right(), t.hairline, LINE);
-            }
+            cx.hline(r.bottom() - t.hairline / 2 - 1, inner.x, inner.right(), t.hairline, LINE);
         }
     }
 }

@@ -99,6 +99,13 @@ installed with KPM, you can run `;kpm uninstall verso` instead; it keeps
   settings](#opening-quick-settings), where Wi-Fi, dark mode and **Exit** are too.
 - **Change how Verso works:** tap **Settings** in quick settings. The magnifying
   glass there finds a setting by its name.
+- **See that a tap counted:** what you touch changes at once. A button or a row turns
+  black, a button in a gray bar turns white, and a cover gets a thick frame. It
+  stays that way until the result is on the screen, and another tap on it does
+  nothing until then. If the result takes longer than about a second, a message or
+  dots show that Verso is working. A finger that slides a little still counts as a
+  tap if it lifts on the same button. To change your mind, slide off the button
+  before you lift your finger.
 
 ### First setup
 

@@ -11,7 +11,8 @@ use crate::screens::Action;
 use crate::screens::nav::{self, Place};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{INK, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::page_header::PageHeader;
 use crate::ui::widgets::side_panel::Side;
@@ -210,15 +211,11 @@ impl SearchTile {
 
     pub(in crate::screens) fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
-        let down = self.press.is_down();
-        let (fill, ink, soft) = if down { (INK_FILL, PAPER, PAPER) } else { (PAPER, INK, INK_SOFT) };
-        cx.canvas.fill_rounded_rect(self.rect, t.sizes.radius_tile as f32, fill);
-        if down {
-            cx.hint(self.rect, crate::platform::RefreshMode::Fast);
-        }
+        cx.canvas.fill_rounded_rect(self.rect, t.sizes.radius_tile as f32, PAPER);
+        cx.tap(self.rect, Look::Inverted, self.rect, t.sizes.radius_tile);
         let (r, icon, pad) = (self.rect, t.sizes.icon_small, t.mm(SEARCH_PAD_MM));
-        cx.icon(Icon::Search, Rect::new(r.x + pad, r.y, icon, r.h), icon, ink);
+        cx.icon(Icon::Search, Rect::new(r.x + pad, r.y, icon, r.h), icon, INK);
         let x = r.x + pad + icon + t.mm(SEARCH_GAP_MM);
-        cx.label(&self.label, t.text.author, soft, Rect { x, w: r.right() - pad - x, ..r }, HAlign::Left);
+        cx.label(&self.label, t.text.author, INK_SOFT, Rect { x, w: r.right() - pad - x, ..r }, HAlign::Left);
     }
 }

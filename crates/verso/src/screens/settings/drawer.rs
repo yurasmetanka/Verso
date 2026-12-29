@@ -19,6 +19,7 @@ use crate::screens::top_drawer::Tile;
 use crate::screens::{Action, EventCx};
 use crate::store::{Store, fix_drawer_tiles};
 use crate::ui::gesture::Gesture;
+use crate::ui::press::{self, Look, Target};
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_SOFT, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::side_panel::Side;
@@ -41,6 +42,9 @@ enum Place {
     Panel(usize),
     Out,
 }
+
+/// How wide the frame of a pressed tile is.
+const PRESS_FRAME_MM: f32 = 0.7;
 
 /// The black tile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -274,8 +278,8 @@ impl DrawerPage {
         cx.label(&label, t.text.status, INK_SOFT, layout.block_label, HAlign::Left);
     }
 
-    /// Only the picked or dragged tile is black. A press doesn't show, unlike on
-    /// other tiles: black says that the hold is long enough to drag.
+    /// Only the picked or dragged tile is black. A press shows as a frame, unlike
+    /// on other tiles: black says that the hold is long enough to drag.
     fn mark_tiles(&mut self) {
         let held = self.held.map(Held::tile);
         for (tile, button) in &mut self.tiles {
@@ -334,6 +338,13 @@ impl Page for DrawerPage {
         Self::draw_block(cx, layout);
         for (_, button) in &self.tiles {
             button.draw(cx);
+        }
+        cx.take_touches();
+        let (t, line) = (cx.theme, cx.theme.mm(PRESS_FRAME_MM));
+        for (_, button) in self.tiles.iter().filter(|(_, button)| !button.dimmed) {
+            let rect = button.rect();
+            let target = Target::new(rect, Look::Framed(line), rect.inset(line), t.sizes.radius_tile - line);
+            cx.targets.push(target.held(press::Held::Drags));
         }
         self.draw_drag(cx);
     }

@@ -52,7 +52,7 @@ impl TopDrawer {
         for ((kind, tile), state) in self.tiles.iter_mut().zip(states) {
             tile.on = state == TileState::On;
             tile.waiting = state == TileState::Pending;
-            tile.dimmed = state == TileState::Unknown;
+            (tile.dimmed, tile.says_why) = (state == TileState::Unknown, true);
             tile.dot = *kind == Tile::Settings && self.update_ready;
         }
         if let Some(rotation) = &mut self.rotation {

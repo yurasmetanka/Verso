@@ -6,8 +6,8 @@ use crate::gfx::{HAlign, Icon, TextStyle, Weight};
 use crate::i18n::L10n;
 use crate::library::format::BookFormat;
 use crate::opds::feed::{Access, Acquisition, Entry};
-use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_FILL, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::Tile;
@@ -212,22 +212,20 @@ impl FilesPanel {
     pub(super) fn draw(&self, cx: &mut DrawCx) {
         let Some(panel) = &self.panel else { return };
         panel.draw(cx);
-        for (file, rect, press) in &self.rows {
-            // The best one is black, and a press inverts it like any button.
-            self.draw_row(cx, &self.files[*file], *rect, (*file == 0) != press.is_down(), press.is_down());
+        for (file, rect, _) in &self.rows {
+            // The best one is black.
+            self.draw_row(cx, &self.files[*file], *rect, *file == 0);
         }
         for arrow in self.arrows.iter().flatten() {
             arrow.draw(cx);
         }
     }
 
-    fn draw_row(&self, cx: &mut DrawCx, file: &File, rect: Rect, dark: bool, pressed: bool) {
+    fn draw_row(&self, cx: &mut DrawCx, file: &File, rect: Rect, dark: bool) {
         let t = cx.theme;
         let (fill, ink, soft) = if dark { (INK_FILL, PAPER, PAPER) } else { (PAPER, INK, INK_SOFT) };
         cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, fill);
-        if pressed {
-            cx.hint(rect, RefreshMode::Fast);
-        }
+        cx.tap(rect, Look::Inverted, rect, t.sizes.radius_tile);
         let (name, line) = (name_style(t), t.text.detail);
         let line_h = if file.line.is_empty() { 0 } else { line.line };
         let text = rect.inset_xy(t.mm(PAD_MM), 0);

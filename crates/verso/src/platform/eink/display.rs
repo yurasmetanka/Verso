@@ -214,6 +214,8 @@ pub struct Display {
     pub touch_mirror_y: bool,
     /// Tracks an unawaited flashing refresh so the next write or handoff waits for it.
     flash_fence: FlashFence,
+    /// The refresh of the last marked button, until it is waited for.
+    mark: Option<u32>,
     /// Dark-mode waveform settings (`Settings::dark_refresh`).
     dark_refresh: DarkRefresh,
     /// How dark mode draws on this panel (`DarkRendering::for_panel`).
@@ -561,6 +563,7 @@ impl Display {
                 touch_mirror_x: st.touch_mirror_x,
                 touch_mirror_y: st.touch_mirror_y,
                 flash_fence: FlashFence::default(),
+                mark: None,
                 dark_refresh: DarkRefresh::default(),
                 rendering,
                 grayscale,
@@ -961,6 +964,20 @@ impl Display {
         };
         // SAFETY: a valid fb fd and a struct with the driver's layout (size asserted).
         unsafe { libc::ioctl(self.fd, MXCFB_SEND_UPDATE_MTK as _, &update as *const MtkUpdate) }
+    }
+
+    /// The refresh just sent marks a button (`app/marks.rs`).
+    pub fn note_mark(&mut self) {
+        // SAFETY: reads FBInk's marker for the refresh just sent.
+        self.mark = Some(unsafe { fb::fbink_get_last_marker() });
+    }
+
+    /// Waits until the last mark is on the panel, or its button would change
+    /// without ever showing it.
+    pub fn wait_for_mark(&mut self) {
+        if let Some(marker) = self.mark.take() {
+            self.wait_for_marker(marker, "mark");
+        }
     }
 
     fn wait_for_pending_flash(&mut self, path: &str) {

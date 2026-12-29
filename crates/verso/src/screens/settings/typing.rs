@@ -104,6 +104,8 @@ impl Typing {
             // A question over everything has its place, as the keyboard's.
             return;
         }
+        // A tap beside it closes it.
+        cx.take_touches();
         self.keyboard.draw(cx);
         self.field.draw(cx, true, "");
     }

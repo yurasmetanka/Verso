@@ -5,6 +5,7 @@
 //! (`draw_heading`), `resolve_word`, the idle pagination `on_idle`, `busy`,
 //! `paginating`, and a dictionary's `title`.
 use super::*;
+use crate::ui::press::Look;
 use content::{Shown, headword, said};
 
 /// From the title to its pencil, and how far that is below the middle.
@@ -148,20 +149,13 @@ impl Lookup {
         let room = self.title_room(&side, cx.text, t).max(0);
         let w = (cx.text.width(&label, style.style).ceil() as i32 + 1).min(room);
         let gap = t.mm(PENCIL_GAP_MM);
-        let ink = if self.heading_press.is_down() {
-            let after = if self.has_pencil() { gap + t.sizes.icon_small } else { 0 };
-            let pill = Rect { w: w + after, ..r }.inset_xy(-t.sizes.gap, 0);
-            cx.canvas.fill_rounded_rect(pill, t.sizes.radius_tile as f32, INK_FILL);
-            cx.hint(pill, RefreshMode::Fast);
-            PAPER
-        } else {
-            INK
-        };
-        cx.label(&label, style, ink, Rect { w, ..r }, HAlign::Left);
+        cx.label(&label, style, INK, Rect { w, ..r }, HAlign::Left);
         if self.has_pencil() {
             let icon = t.sizes.icon_small;
             let beside = Rect::new(r.x + w + gap, r.y + t.mm(PENCIL_DOWN_MM), icon, r.h);
-            cx.icon(Icon::Pencil, beside, icon, ink);
+            cx.icon(Icon::Pencil, beside, icon, INK);
+            let pill = Rect { w: w + gap + icon, ..r }.inset_xy(-t.sizes.gap, 0);
+            cx.tap(r, Look::Inverted, pill, t.sizes.radius_tile);
         }
         cx.label(&side, t.text.author, INK_SOFT, r, HAlign::Right);
     }

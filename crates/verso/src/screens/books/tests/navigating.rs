@@ -453,7 +453,7 @@ fn paging_sorting_and_folder_navigation_flash_only_the_grid() -> anyhow::Result<
     app.on_gesture(Gesture::Down(next_pos));
     app.frame();
     app.on_gesture(Gesture::Tap(next_pos));
-    let updates = app.frame();
+    let updates = app.answer_frame();
     assert!(!updates.is_empty());
     assert_eq!(updates.last(), Some(&crate::platform::Update { rect: grid_rect, mode: RefreshMode::Clean }));
     assert!(
@@ -469,10 +469,10 @@ fn paging_sorting_and_folder_navigation_flash_only_the_grid() -> anyhow::Result<
     // page buttons.
     app.on_gesture(Gesture::Down(title_pos));
     app.on_gesture(Gesture::Tap(title_pos));
-    app.frame();
+    app.answer_frame();
     app.on_gesture(Gesture::Down(author_pos));
     app.on_gesture(Gesture::Tap(author_pos));
-    let updates = app.frame();
+    let updates = app.answer_frame();
     let beside = Rect { w: panel.x - grid_rect.x, ..grid_rect };
     assert_eq!(updates.last(), Some(&crate::platform::Update { rect: beside, mode: RefreshMode::Clean }));
     assert!(updates[..updates.len() - 1].iter().all(|u| u.mode < RefreshMode::Clean), "one Clean: {updates:?}");
@@ -482,14 +482,14 @@ fn paging_sorting_and_folder_navigation_flash_only_the_grid() -> anyhow::Result<
     // A tap outside only closes it: the covers under it come back.
     app.on_gesture(Gesture::Down(child_pos));
     app.on_gesture(Gesture::Tap(child_pos));
-    let updates = app.frame();
+    let updates = app.answer_frame();
     assert!(updates.iter().all(|u| u.rect.x >= panel.x - t.sizes.radius_join - 16), "only the panel: {updates:?}");
 
     // Back to the folder around it: the status bar stays, Clean is confined to the grid.
     app.on_gesture(Gesture::Down(back_pos));
     app.frame();
     app.on_gesture(Gesture::Tap(back_pos));
-    let updates = app.frame();
+    let updates = app.answer_frame();
     let cleans: Vec<_> = updates.iter().filter(|u| u.mode == RefreshMode::Clean).collect();
     assert_eq!(cleans.len(), 1);
     assert_eq!(updates.last().map(|u| u.mode), Some(RefreshMode::Clean));
@@ -499,13 +499,13 @@ fn paging_sorting_and_folder_navigation_flash_only_the_grid() -> anyhow::Result<
     // List flashes its covers like the grid's, once a page.
     app.on_gesture(Gesture::Down(child_pos));
     app.on_gesture(Gesture::Tap(child_pos));
-    app.frame();
+    app.answer_frame();
     app.on_gesture(Gesture::Down(title_pos));
     app.on_gesture(Gesture::Tap(title_pos));
-    app.frame();
+    app.answer_frame();
     app.on_gesture(Gesture::Down(list_pos));
     app.on_gesture(Gesture::Tap(list_pos));
-    let updates = app.frame();
+    let updates = app.answer_frame();
     let cleans: Vec<_> = updates.iter().filter(|u| u.mode == RefreshMode::Clean).collect();
     assert!(
         cleans.len() == 1 && cleans[0].rect.right() <= panel.x,

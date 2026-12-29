@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextRenderer};
+use crate::ui::press::Look;
 use crate::ui::theme::{INK, LineStyle, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
@@ -191,6 +192,12 @@ impl Toast {
             cx.canvas.fill_rounded_rect(stop, t.sizes.radius_tile as f32, PAPER);
             cx.icon(Icon::Close, stop, t.sizes.icon, INK);
         }
-        placed.panel.rect()
+        // All of it takes a tap, and its cross shows it if it has one.
+        let (rect, radius) = (placed.panel.rect(), t.sizes.radius_tile);
+        match placed.stop {
+            Some(stop) => cx.tap(rect, Look::Inverted, stop, radius),
+            None => cx.tap(rect, Look::Inverted, rect.inset(radius / 2), radius),
+        }
+        rect
     }
 }

@@ -79,7 +79,7 @@ impl EdgeLight {
 }
 
 impl Reader {
-    fn page_edge(&self, p: Point, t: &Theme) -> Option<Side> {
+    pub(super) fn page_edge(&self, p: Point, t: &Theme) -> Option<Side> {
         let edge = t.mm(EDGE_MM);
         let side = match p.x {
             x if x < self.screen.x + edge => Side::Left,

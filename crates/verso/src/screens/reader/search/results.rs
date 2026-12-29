@@ -10,11 +10,11 @@ use super::snippet::{Piece, Room, snippet_lines};
 use crate::document::{PageNumbering, SearchHit, TocEntry};
 use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, TextRenderer, TextStyle, Weight};
-use crate::platform::RefreshMode;
 use crate::reader;
 use crate::screens::book_page::mirrored;
 use crate::screens::reader::grouped::{Pages, number_column};
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, LineStyle, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{INK, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
@@ -161,14 +161,7 @@ impl Results {
 
     /// The results of `page`. `numbers`: None while a new layout of the book
     /// is on its way, which moves its pages.
-    pub fn draw(
-        &self,
-        cx: &mut DrawCx,
-        session: &Session,
-        page: usize,
-        pressed: Option<usize>,
-        numbers: Option<PageNumbering<'_>>,
-    ) {
+    pub fn draw(&self, cx: &mut DrawCx, session: &Session, page: usize, numbers: Option<PageNumbering<'_>>) {
         let (Some(pages), Some(of)) = (&self.pages, &self.of) else { return };
         let t = cx.theme;
         let room = self.room(self.columns[0].w, cx.text, t);
@@ -180,32 +173,26 @@ impl Results {
                 let chapter = chapter.unwrap_or_else(|| cx.l10n.t("reader-book-fallback"));
                 pages.draw_head(cx, spot, &chapter, self.rtl);
             }
-            let pressed = pressed == Some(spot.row);
-            if pressed {
-                let fill = rect.inset_xy(t.mm(1.85), t.mm(0.35));
-                cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
-                cx.hint(fill, RefreshMode::Fast);
-            }
+            cx.tap(rect, Look::Inverted, rect.inset_xy(t.mm(1.85), t.mm(0.35)), t.sizes.radius_tile);
             let lines = lay_out(hit, &room, cx.text, t);
             // Text that starts at the right has its number at the left.
             let rtl = self.rtl || lines.iter().flatten().all(|p| crate::gfx::starts_rtl(&p.text));
             let place = |r: Rect| mirrored(r, rect, rtl);
             let inner = rect.inset_xy(t.sizes.margin_page, t.mm(PAD_MM));
             let (number, gap) = number_column(t);
-            let (ink, soft) = if pressed { (PAPER, PAPER) } else { (INK, INK_SOFT) };
             if let Some(label) = numbers.as_ref().and_then(|n| n.point_label(hit.page, hit.offset)) {
                 // A long number of the publisher's goes on into the gap.
                 let w = number + gap / 2;
                 let at = Rect::new(inner.right() - w, inner.y, w, passage(t).line);
                 let align = if rtl { HAlign::Left } else { HAlign::Right };
-                cx.label(&label, t.text.author, soft, place(at), align);
+                cx.label(&label, t.text.author, INK_SOFT, place(at), align);
             }
-            if session.current == Some(spot.row) && !pressed {
+            if session.current == Some(spot.row) {
                 // The one opened last.
                 let mark = Rect::new(inner.x - t.mm(2.5), inner.y, t.mm(0.8), inner.h);
                 cx.fill(place(mark), INK);
             }
-            draw_lines(cx, &lines, place(Rect { w: room.width, ..inner }), ink, !pressed);
+            draw_lines(cx, &lines, place(Rect { w: room.width, ..inner }));
         }
     }
 }
@@ -224,8 +211,8 @@ fn lay_out(hit: &SearchHit, room: &Room, text: &mut TextRenderer, t: &Theme) -> 
     snippet_lines(hit, room, &mut measure)
 }
 
-/// `invert`: the match is white on black. In a pressed row all is.
-fn draw_lines(cx: &mut DrawCx, lines: &[Vec<Piece>], area: Rect, ink: u8, invert: bool) {
+/// The match is white on black.
+fn draw_lines(cx: &mut DrawCx, lines: &[Vec<Piece>], area: Rect) {
     let t = cx.theme;
     let (style, [_, bold]) = (passage(t), styles(t));
     let (pad, over) = (t.mm(MATCH_PAD_MM), t.mm(0.15));
@@ -233,7 +220,7 @@ fn draw_lines(cx: &mut DrawCx, lines: &[Vec<Piece>], area: Rect, ink: u8, invert
         let y = area.y + n as i32 * style.line;
         // The words of a phrase are in one fill. It goes under them all, so it
         // covers none.
-        for phrase in line.chunk_by(|a, b| a.matched && b.matched).filter(|p| invert && p[0].matched) {
+        for phrase in line.chunk_by(|a, b| a.matched && b.matched).filter(|p| p[0].matched) {
             let (first, last) = (&phrase[0], &phrase[phrase.len() - 1]);
             let (x, right) = (first.x - pad, last.x + last.w + pad);
             let fill = Rect::new(area.x + x, y - over, right - x, style.line + 2 * over);
@@ -242,8 +229,8 @@ fn draw_lines(cx: &mut DrawCx, lines: &[Vec<Piece>], area: Rect, ink: u8, invert
         for piece in line {
             let at = Rect::new(area.x + piece.x, y, piece.w + pad, style.line);
             let (style, ink) = match piece.matched {
-                true => (LineStyle { style: bold, ..style }, if invert { PAPER } else { ink }),
-                false => (style, ink),
+                true => (LineStyle { style: bold, ..style }, PAPER),
+                false => (style, INK),
             };
             cx.label(&piece.text, style, ink, at, HAlign::Left);
         }

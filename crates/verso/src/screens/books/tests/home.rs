@@ -4,6 +4,7 @@
 use super::super::home::{LeadText, home_row_cover};
 use super::*;
 use crate::screens::nav::Place;
+use crate::ui::press::{Look, Target};
 
 /// Home on the screen the design is drawn for, over a stubbed scan.
 fn paperwhite_home(store: &Store) -> (Books, Theme, Rect) {
@@ -113,13 +114,15 @@ fn home_puts_the_large_book_the_rows_and_the_news_where_the_design_has_them() ->
     books.refresh(&t);
     assert_eq!((books.books.len(), books.home_view.news), (1, Some(rows[1])));
 
-    // A row marks its cover at once when pressed, and holding it opens its menu.
+    // A pressed row keeps its cover as it is, and holding it opens its menu.
     let point = rows[0].center();
     with_cx(&t, screen, |cx| _ = books.on_gesture(Gesture::Down(point), cx));
     let (mut canvas, mut text, mut icons) = renderers(screen.w, screen.h);
     let mut hints = Vec::new();
-    books.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints));
-    assert!(hints.iter().any(|h| h.rect == home_row_cover(rows[0], &t) && h.mode == RefreshMode::Fast));
+    let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints);
+    books.draw(&mut cx);
+    let pressed = Target::at(&cx.targets, point).expect("the row");
+    assert_eq!((pressed.look, &pressed.pictures[..]), (Look::Inverted, &[home_row_cover(rows[0], &t)][..]));
     with_cx(&t, screen, |cx| _ = books.on_gesture(Gesture::LongPress(point), cx));
     assert!(books.menu().is_some());
     drop(books);

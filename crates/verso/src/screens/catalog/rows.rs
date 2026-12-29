@@ -4,17 +4,14 @@
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
 use crate::opds::feed::{Entry, EntryKind};
-use crate::platform::RefreshMode;
 use crate::screens::books::draw_divider;
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, PAPER};
+use crate::ui::theme::{INK, INK_SOFT};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Grid;
 use crate::ui::widgets::search_field::quiet_words;
 
 /// Between a row's text and what stands at its right.
 const END_GAP_MM: f32 = 2.71;
-/// Around a pressed row's text.
-const PRESS_PAD_MM: f32 = 1.2;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Row {
@@ -47,45 +44,37 @@ fn plain(html: &str) -> String {
 /// The rows on the grid's page. `end` says how far the book in a row is.
 pub(super) fn draw(cx: &mut DrawCx, grid: &Grid, rows: &[Row], end: impl Fn(usize) -> String) {
     let top = grid.rect().y;
-    grid.draw(cx, |cx, i, cell, pressed| {
+    grid.draw(cx, |cx, i, cell| {
         let Some(row) = rows.get(i) else { return };
         if cell.y > top {
             draw_divider(cx, cell);
         }
-        draw_row(cx, row, &end(i), cell, pressed);
+        draw_row(cx, row, &end(i), cell);
     });
 }
 
-fn draw_row(cx: &mut DrawCx, row: &Row, end: &str, cell: Rect, pressed: bool) {
+fn draw_row(cx: &mut DrawCx, row: &Row, end: &str, cell: Rect) {
     let t = cx.theme;
-    let (ink, soft) = if pressed {
-        let pad = t.mm(PRESS_PAD_MM);
-        let fill = cell.inset(-pad).inset_xy(0, 2 * pad);
-        cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
-        cx.hint(fill, RefreshMode::Fast);
-        (PAPER, PAPER)
-    } else {
-        (INK, INK_SOFT)
-    };
+    cx.tap_row(cell);
     let mut text = cell;
     if row.opens {
         let icon = t.sizes.icon_small;
         let (at, rest) = cell.split_right(icon);
-        cx.icon(Icon::ChevronRight, at, icon, ink);
+        cx.icon(Icon::ChevronRight, at, icon, INK);
         text.w = rest.w - t.mm(END_GAP_MM);
     } else if !end.is_empty() {
         let style = t.text.detail;
         // A long name is cut, not this.
         let w = (cx.text.width(end, style.style).ceil() as i32 + 1).min(cell.w / 2);
         let (at, rest) = cell.split_right(w);
-        cx.label(end, style, soft, at, HAlign::Right);
+        cx.label(end, style, INK_SOFT, at, HAlign::Right);
         text.w = rest.w - t.mm(END_GAP_MM);
     }
     let (name, detail) = (quiet_words(t), t.text.detail);
     let line_h = if row.line.is_empty() { 0 } else { detail.line };
     let first = Rect { y: text.y + (text.h - name.line - line_h) / 2, h: name.line, ..text };
-    cx.label(&row.name, name, ink, first, HAlign::Left);
+    cx.label(&row.name, name, INK, first, HAlign::Left);
     if line_h > 0 {
-        cx.label(&row.line, detail, soft, Rect { y: first.bottom(), h: line_h, ..text }, HAlign::Left);
+        cx.label(&row.line, detail, INK_SOFT, Rect { y: first.bottom(), h: line_h, ..text }, HAlign::Left);
     }
 }

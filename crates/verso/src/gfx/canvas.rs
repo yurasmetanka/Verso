@@ -518,6 +518,64 @@ impl Canvas {
         gray_differs || rgba_differs
     }
 
+    /// Turns what is light inside `rect`, with corners of `radius`, into
+    /// `light` and the rest into `dark`: how something shows a press
+    /// (`ui/press.rs`). Every gray of text and icons counts as dark, the bars'
+    /// as light. `keep` stays as it is.
+    pub fn two_tone(&mut self, rect: Rect, radius: i32, dark: u8, light: u8, keep: &[Rect]) {
+        /// Between the lightest ink (`INK3`) and the bars.
+        const SPLIT: u8 = 0xb0;
+        let inside = rounded(rect, radius);
+        let on = |x: i32, y: i32| inside(x, y) && !keep.iter().any(|k| k.contains(crate::geom::Point::new(x, y)));
+        self.retone(rect, on, |v| if v < SPLIT { dark } else { light });
+    }
+
+    /// A line `w` wide along the inside of `rect`, with corners of `radius`.
+    pub fn outline(&mut self, rect: Rect, radius: i32, w: i32, gray: u8) {
+        let (outside, inside) = (rounded(rect, radius), rounded(rect.inset(w), radius - w));
+        self.retone(rect, |x, y| outside(x, y) && !inside(x, y), |_| gray);
+    }
+
+    /// Changes the grays of the pixels of `rect` that are `on` it.
+    fn retone(&mut self, rect: Rect, on: impl Fn(i32, i32) -> bool, tone: impl Fn(u8) -> u8) {
+        let Some(r) = rect.intersect(&self.bounds()) else { return };
+        self.rows_mut(
+            r,
+            |i, row| {
+                for (_, px) in (r.x..).zip(row).filter(|(x, _)| on(*x, r.y + i as i32)) {
+                    *px = tone(*px);
+                }
+            },
+            |i, row| {
+                for (_, px) in (r.x..).zip(row).filter(|(x, _)| on(*x, r.y + i as i32)) {
+                    let v = tone(luma(px[0], px[1], px[2]));
+                    *px = [v, v, v, 255];
+                }
+            },
+        );
+    }
+
+    /// The pixels of `rect` (inside the canvas) as stored, for `put_back`.
+    pub fn take_copy(&self, rect: Rect) -> Vec<u8> {
+        let (bpp, stride) = (self.bytes_per_pixel(), self.width as usize * self.bytes_per_pixel());
+        let row =
+            |y: i32| y as usize * stride + rect.x as usize * bpp..y as usize * stride + rect.right() as usize * bpp;
+        (rect.y..rect.bottom()).flat_map(|y| &self.raw()[row(y)]).copied().collect()
+    }
+
+    /// Puts back what `take_copy` took from `rect`.
+    pub fn put_back(&mut self, rect: Rect, pixels: &[u8]) {
+        if rect.is_empty() {
+            return;
+        }
+        let w = rect.w as usize;
+        self.rows_mut(
+            rect,
+            |i, row| row.copy_from_slice(&pixels[i * w..][..w]),
+            |i, row| row.copy_from_slice(&pixels.as_chunks::<4>().0[i * w..][..w]),
+        );
+    }
+
     /// Turns the whole canvas black and white, split as `binarize_changed`
     /// does: a page shown with `RefreshMode::Fast`.
     pub fn binarize(&mut self) {
@@ -1379,6 +1437,17 @@ impl Canvas {
                 }
             }
         }
+    }
+}
+
+/// Whether a pixel is in `rect`, whose corners are rounded by `radius`.
+fn rounded(rect: Rect, radius: i32) -> impl Fn(i32, i32) -> bool {
+    let radius = radius.min(rect.w / 2).min(rect.h / 2).max(0);
+    // How far a pixel is into a corner, one way.
+    let past = move |at: i32, from: i32, to: i32| (from + radius - at).max(at - (to - 1 - radius)).max(0);
+    move |x, y| {
+        let (dx, dy) = (past(x, rect.x, rect.right()), past(y, rect.y, rect.bottom()));
+        rect.contains(crate::geom::Point::new(x, y)) && dx * dx + dy * dy <= radius * radius
     }
 }
 

@@ -10,6 +10,7 @@ use crate::platform::TextInput;
 use crate::screens::{Action, EventCx, Screen};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Target;
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 
@@ -57,6 +58,17 @@ pub(super) fn draw(s: &mut dyn Screen, t: &Theme, screen: Rect) -> crate::gfx::C
         (Canvas::new(screen.w as u32, screen.h as u32), TextRenderer::new(), IconRenderer::default());
     s.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, t, &mut vec![]));
     canvas
+}
+
+/// What can be tapped on `s` as it is drawn.
+pub(super) fn targets(s: &mut dyn Screen, t: &Theme, screen: Rect) -> Vec<Target> {
+    use crate::gfx::{Canvas, IconRenderer};
+    let (mut canvas, mut text, mut icons) =
+        (Canvas::new(screen.w as u32, screen.h as u32), TextRenderer::new(), IconRenderer::default());
+    let mut hints = vec![];
+    let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, t, &mut hints);
+    s.draw(&mut cx);
+    cx.targets
 }
 
 /// Runs `f` with an event context; the toast it left.

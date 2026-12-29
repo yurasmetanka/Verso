@@ -36,6 +36,9 @@ impl Books {
         if cx.bare {
             return;
         }
+        if self.overlay.is_some() {
+            cx.take_touches();
+        }
         match &mut self.overlay {
             Some(Overlay::Menu(_, panel)) => panel.draw(cx),
             Some(Overlay::Browse(panel)) => panel.draw(cx),
@@ -288,7 +291,6 @@ impl Screen for Books {
                     .take(self.folder_preview.slots())
                     .filter_map(|&i| self.index.books.get(i))
                     .collect();
-                let pressed = self.grid.pressed() == Some(i);
                 let tile = folder_tile::Tile {
                     mode: self.folder_preview,
                     books: &picks,
@@ -297,10 +299,11 @@ impl Screen for Books {
                     cell,
                     name: &name,
                     subtitle: folder_subtitle(folder, cx.l10n),
-                    pressed,
-                    ui_hint: !pressed,
                 };
                 let picture = folder_tile::draw_tile(cx, tile, &self.store, &mut self.thumbnails);
+                if self.selection.is_none() || !self.folder_protected(path) {
+                    cx.tap_cover(cell, picture);
+                }
                 if parent_line {
                     let context = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
                     let context = path_tail(cx.text, &context, t.caption, cell.w);
@@ -323,11 +326,9 @@ impl Screen for Books {
             } else {
                 draw_cover(cx, book, cover, &self.store, &mut self.thumbnails, tag);
             }
-            if self.grid.pressed() == Some(i) {
-                cx.canvas.stroke_rounded_rect(cover, 0.0, (2 * t.border) as f32, INK);
-                cx.hint(cover, RefreshMode::Fast);
-            } else {
-                cx.hint(cover, RefreshMode::Ui);
+            cx.hint(cover, RefreshMode::Ui);
+            if self.selection.is_none() || !selection::book_protected(book) {
+                cx.tap_cover(cell, cover);
             }
             let state = self.shown_state(book);
             let state = state.as_deref();
@@ -771,6 +772,9 @@ impl Screen for Books {
     }
     fn turning(&self) -> bool {
         self.reader.as_ref().is_some_and(Screen::turning)
+    }
+    fn tap_pending(&self) -> bool {
+        self.reader.as_ref().is_some_and(Screen::tap_pending)
     }
     fn take_page_turn(&mut self) -> bool {
         self.reader.as_mut().is_some_and(|r| r.take_page_turn())

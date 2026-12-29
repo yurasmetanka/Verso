@@ -2,8 +2,8 @@
 //! closing, the light and drawing.
 
 use super::*;
-use crate::platform::RefreshMode;
 use crate::screens::settings::PageId;
+use crate::ui::press::Target;
 use crate::ui::theme::{INK_FILL, PAPER};
 use crate::ui::widgets::stepper::Step;
 
@@ -294,18 +294,21 @@ fn the_light_steps_and_auto_switches_without_moving_anything() {
 }
 
 #[test]
-fn drawing_shows_on_waiting_and_pressed_tiles() {
+fn drawing_shows_on_and_waiting_tiles_and_what_can_be_pressed() {
     let (t, d) = drawer(net(Some(true), true));
     let mut d = d.with_update(true);
     d.set_net(&t, NetState { ssh_pending: Some(false), ..net(Some(true), true) }, Instant::now());
     let mut canvas = Canvas::new(1272, 1696);
     canvas.fill(0x77);
     let (mut text, mut icons, mut hints) = (TextRenderer::new(), IconRenderer::default(), Vec::new());
-    let refresh = tile_at(&d, Tile::Refresh);
-    touch(&mut d, Gesture::Down(refresh));
     let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints);
     cx.light = Some(LIGHT);
     d.draw(&mut cx);
+    let pressed = |tile: Tile| {
+        Target::at(&cx.targets, d.tile(tile).rect().center()).is_some_and(|target| !target.parts.is_empty())
+    };
+    assert!(pressed(Tile::Refresh));
+    assert!(!pressed(Tile::Ssh), "nothing to tap while it switches");
     let px = |x: i32, y: i32| canvas.gray_data()[y as usize * 1272 + x as usize];
     let inside = |tile: Tile| {
         let r = d.tile(tile).rect();
@@ -314,11 +317,9 @@ fn drawing_shows_on_waiting_and_pressed_tiles() {
     assert_eq!(inside(Tile::Wifi), INK_FILL, "on: dark gray, never 0 (i.MX skips unchanged pixels)");
     assert_eq!(inside(Tile::Ssh), PAPER, "switching: white in a dashed outline");
     assert_eq!(inside(Tile::Orientation), PAPER, "off");
-    assert_eq!(inside(Tile::Refresh), INK_FILL, "pressed: inverted");
     assert!(d.tile(Tile::Ssh).waiting && !d.tile(Tile::Wifi).waiting);
     assert_eq!(d.tiles.iter().filter(|(_, tile)| tile.dot).count(), 1, "the update's dot");
     assert!(d.tile(Tile::Settings).dot);
-    assert!(hints.iter().any(|h| h.mode == RefreshMode::Fast && h.rect.contains(refresh)));
     // It draws on its own area and the status bar only.
     let covers = d.rect();
     for (x, y) in [(covers.x - 1, 60), (300, 900), (covers.center().x, covers.bottom())] {

@@ -4,8 +4,8 @@
 //! frame with the previous one in small tiles, groups the changed tiles into
 //! rectangles (an L-shaped menu into strips, `split_corners`), and gives each
 //! rectangle a refresh mode:
-//! - widgets *hint* modes for areas they know about (a pressed button says
-//!   "this rect, `Fast`"); a changed tile takes the strongest hint it overlaps,
+//! - widgets *hint* modes for areas they know about (a slider being
+//!   dragged says "this rect, `Fast`"); a changed tile takes the strongest hint it overlaps,
 //!   or the screen's default if nobody hinted it.
 //! - screens can also *force* a refresh of an area even if nothing changed
 //!   there (a periodic full flash, a redraw after wake).
@@ -119,6 +119,15 @@ impl FrameDiff {
     pub fn sync_baseline(&mut self, canvas: &Canvas) {
         if self.canvas_is_baseline {
             self.commit_full(canvas);
+        }
+    }
+
+    /// Remembers `area` of `canvas`, drawn on and sent by itself outside
+    /// `present`. The rest of the canvas is as last sent.
+    pub fn commit_area(&mut self, canvas: &Canvas, area: Rect) {
+        // Else the canvas itself is what was last sent.
+        if !self.canvas_is_baseline {
+            canvas.copy_raw(area, &mut self.prev);
         }
     }
 

@@ -9,6 +9,7 @@ use super::text::cut_name;
 use super::*;
 use crate::gfx::TextRenderer;
 use crate::ui::gesture::Direction;
+use crate::ui::press::Look;
 use crate::ui::theme::{INK_OFF, INK_SOFT};
 use crate::ui::widgets::page_header::HeaderEvent;
 use crate::ui::widgets::search_field::quiet_words;
@@ -136,16 +137,16 @@ impl Moving {
         let t = cx.theme;
         self.head.title = cx.l10n.t("library-move-to").into_owned();
         self.head.draw(cx);
-        let (top, pressed) = (self.grid.rect().y, self.pressed_row());
+        let top = self.grid.rect().y;
         for (i, cell) in self.grid.cells().into_iter().filter(|(_, cell)| cell.bottom() <= above) {
             let Some(row) = self.rows.get(i) else { continue };
-            let dark = pressed == Some(i) || self.chosen.as_ref() == Some(&row.path);
+            let dark = self.chosen.as_ref() == Some(&row.path);
+            let fill = cell.inset_xy(-t.mm(ROW_OUT_MM), 0);
+            if !row.is_off() {
+                cx.tap(cell, Look::Inverted, fill, t.sizes.radius_tile);
+            }
             if dark {
-                let fill = cell.inset_xy(-t.mm(ROW_OUT_MM), 0);
                 cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
-                if pressed == Some(i) {
-                    cx.hint(fill, RefreshMode::Fast);
-                }
             } else if cell.y > top {
                 draw_divider(cx, cell);
             }

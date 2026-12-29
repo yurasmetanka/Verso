@@ -16,9 +16,8 @@ use std::time::Instant;
 
 use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle};
-use crate::platform::RefreshMode;
-use crate::ui::damage::TILE;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::{Held, Look, Target};
 use crate::ui::theme::{INK, INK_OFF, INK_SOFT, LineStyle, PAPER, TRACK, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::stepper::{REPEAT, Step};
@@ -189,18 +188,6 @@ impl LevelColumn {
         cell.inset_xy(t.mm(PRESS_SIDE_MM), inset).moved(0, down)
     }
 
-    /// What of that black refreshes fast. The line moves while `+` or `−` is
-    /// held: the fast part starts past its last refresh tile, or the line's
-    /// gray turns black or white with the button.
-    fn fast_part(&self, part: LevelEvent, t: &Theme) -> Rect {
-        let fill = self.press_fill(part, t);
-        if self.lying || part == LevelEvent::Auto {
-            return fill;
-        }
-        let clear = (self.line_end(t) + TILE - 1) / TILE * TILE;
-        fill.split_right(fill.right() - fill.x.max(clear)).0
-    }
-
     fn can(&self, part: LevelEvent) -> bool {
         let can = match part {
             LevelEvent::Step(Step::More) => self.value < self.max,
@@ -264,20 +251,17 @@ impl LevelColumn {
         }
         for part in PARTS {
             let cell = self.face_cell(part, t);
-            let pressed = self.held == Some(part) && self.enabled;
-            if pressed {
-                // `Fast` makes it all black: so is the edge that isn't fast.
+            if self.can(part) {
+                let held = if part == LevelEvent::Auto { Held::Once } else { Held::Repeats };
                 let fill = self.press_fill(part, t);
-                cx.canvas.fill_rounded_rect(fill, s.radius_tile as f32, INK);
-                cx.hint(self.fast_part(part, t), RefreshMode::Fast);
+                cx.targets.push(Target::new(self.cell(part), Look::Inverted, fill, s.radius_tile).held(held));
             }
-            let ink = if pressed { PAPER } else { INK };
             match part {
                 LevelEvent::Step(step) => {
                     let icon = if step == Step::More { Icon::ZoomIn } else { Icon::ZoomOut };
-                    cx.icon(icon, cell, s.icon, if self.can(part) { ink } else { INK_OFF });
+                    cx.icon(icon, cell, s.icon, if self.can(part) { INK } else { INK_OFF });
                 }
-                LevelEvent::Auto => self.draw_value(cx, cell, ink, pressed),
+                LevelEvent::Auto => self.draw_value(cx, cell),
             }
         }
     }
@@ -346,7 +330,7 @@ impl LevelColumn {
 
     /// The icon and number, centred together, and Auto under them. Together
     /// with the word they are in the middle of `press_fill`.
-    fn draw_value(&self, cx: &mut DrawCx, cell: Rect, ink: u8, pressed: bool) {
+    fn draw_value(&self, cx: &mut DrawCx, cell: Rect) {
         let icon = match &self.face {
             Face::Icon(icon) => *icon,
             Face::Number { text, name } => return self.draw_number(cx, cell, text, name),
@@ -358,10 +342,10 @@ impl LevelColumn {
         let number = self.value.to_string();
         let w = cx.text.width(&number, style.style).ceil() as i32;
         let x = cell.x + (cell.w - size - gap - w) / 2;
-        cx.icon(icon, Rect::new(x, cell.y, size, cell.h), size, ink);
-        cx.label(&number, style, ink, Rect::new(x + size + gap, cell.y, w, cell.h), HAlign::Left);
+        cx.icon(icon, Rect::new(x, cell.y, size, cell.h), size, INK);
+        cx.label(&number, style, INK, Rect::new(x + size + gap, cell.y, w, cell.h), HAlign::Left);
         if let Some(on) = self.auto {
-            let gray = if on || pressed { ink } else { INK_OFF };
+            let gray = if on { INK } else { INK_OFF };
             let style = self.auto_style(cx.text, on, t);
             let word = Rect::new(cell.x, cell.y + t.mm(7.55), cell.w, style.line);
             cx.label(&self.auto_label, style, gray, word, HAlign::Center);
@@ -432,14 +416,6 @@ mod tests {
             for on in [false, true] {
                 let style = c.auto_style(&mut text, on, &t).style;
                 assert!(text.width(&c.auto_label, style) <= 114.0, "[{}] {}", l10n.code(), c.auto_label);
-            }
-        }
-        for x in 0..TILE {
-            c.place(Rect::new(x, 0, 156, 372));
-            for part in [Step::More, Step::Less].map(LevelEvent::Step) {
-                let (fill, fast) = (c.press_fill(part, &t), c.fast_part(part, &t));
-                assert!(fill.contains_rect(&fast) && fast.right() == fill.right(), "at {x}: {fast:?}");
-                assert!(fast.x / TILE > (c.line_end(&t) - 1) / TILE, "at {x}: {fast:?}");
             }
         }
         let row = LevelColumn::number("Contrast", 0, 9).lying();

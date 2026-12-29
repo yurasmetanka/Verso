@@ -15,10 +15,10 @@ use std::borrow::Cow;
 
 use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle, Weight, WrappedLine};
-use crate::platform::RefreshMode;
 use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme};
+use crate::ui::press::{Held, Look, Target};
+use crate::ui::theme::{BAR, INK, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
@@ -275,10 +275,13 @@ impl PanelView {
         let Some(panel) = &self.frame else { return };
         if self.page.asks() {
             let hand = std::mem::replace(&mut cx.hand, panel.side());
+            cx.take_touches();
             self.page.draw_overlay(cx);
             cx.hand = hand;
             return;
         }
+        // A tap beside it closes it.
+        cx.take_touches();
         panel.draw(cx);
         for shown in &self.shown {
             match shown {
@@ -287,8 +290,11 @@ impl PanelView {
                         cx.label(&line.text, *style, *gray, Rect { y, h: style.line, ..*rect }, line.align());
                     }
                 }
-                Shown::Tile { tile, label, face, .. } => {
+                Shown::Tile { tile, label, face, enabled, .. } => {
                     tile.draw(cx);
+                    if !enabled {
+                        cx.cover_touches(tile.rect());
+                    }
                     match face {
                         Face::Taps { half, right } => draw_taps(cx, tile, label, *half, *right),
                         Face::Font(file) => draw_font(cx, tile, label, file.as_deref()),
@@ -296,11 +302,12 @@ impl PanelView {
                         _ => {}
                     }
                 }
-                Shown::Stepper { steps, value, types, .. } => draw_stepper(cx, steps, value.is_down() && *types),
+                Shown::Stepper { steps, types, .. } => draw_stepper(cx, steps, *types),
                 Shown::Picture { row, rect } => self.page.draw_custom(row, *rect, cx),
             }
         }
         if self.page.has_overlay() {
+            cx.take_touches();
             self.page.draw_overlay(cx);
         }
     }
@@ -709,22 +716,17 @@ fn keep_touch(new: &mut Shown, old: &mut Shown) {
     }
 }
 
-/// − value +.
-fn draw_stepper(cx: &mut DrawCx, steps: &Stepper, value_down: bool) {
+/// − value +. A value that can be typed takes a tap.
+fn draw_stepper(cx: &mut DrawCx, steps: &Stepper, types: bool) {
     let t = cx.theme;
     let radius = t.sizes.radius_tile as f32;
     let (less, value, more) = steps.parts();
-    let pressed = steps.pressed();
     for (rect, step, on) in [(less, Step::Less, steps.can_less), (more, Step::More, steps.can_more)] {
-        let down = pressed == Some(step);
-        let ink = match (down, on && steps.enabled) {
-            (true, _) => PAPER,
-            (_, true) => INK,
-            _ => INK_OFF,
-        };
-        cx.canvas.fill_rounded_rect(rect, radius, if down { INK_FILL } else { PAPER });
-        if down {
-            cx.hint(rect, RefreshMode::Fast);
+        let on = on && steps.enabled;
+        let ink = if on { INK } else { INK_OFF };
+        cx.canvas.fill_rounded_rect(rect, radius, PAPER);
+        if on {
+            cx.targets.push(Target::new(rect, Look::Inverted, rect, t.sizes.radius_tile).held(Held::Repeats));
         }
         let (long, thick) = (t.mm(SIGN_LONG_MM), t.mm(SIGN_THICK_MM).max(1));
         cx.fill(Rect::centered(rect.center(), long, thick), ink);
@@ -732,16 +734,12 @@ fn draw_stepper(cx: &mut DrawCx, steps: &Stepper, value_down: bool) {
             cx.fill(Rect::centered(rect.center(), thick, long), ink);
         }
     }
+    let hit = value;
     let value = value.inset_xy(t.sizes.gap, 0);
-    if value_down {
-        cx.canvas.fill_rounded_rect(value, radius, INK_FILL);
-        cx.hint(value, RefreshMode::Fast);
+    if types && steps.enabled {
+        cx.tap(hit, Look::Inverted, value, t.sizes.radius_tile);
     }
-    let ink = match (value_down, steps.enabled) {
-        (true, _) => PAPER,
-        (_, true) => INK,
-        _ => INK_OFF,
-    };
+    let ink = if steps.enabled { INK } else { INK_OFF };
     let line = t.text.bar_title;
     let style = shrink_to(cx.text, &steps.value, line.style, value.w - 2 * t.mm(0.3), 0.7);
     cx.label(&steps.value, LineStyle { style, ..line }, ink, value, HAlign::Center);

@@ -109,6 +109,7 @@ impl JumpPanel {
         let (less, rest) = row.split_left(step_w);
         let (more, number) = rest.split_right(step_w);
         let mut steps = [Icon::ZoomOut, Icon::ZoomIn].map(Tile::icon);
+        steps.iter_mut().for_each(|tile| tile.repeats = true);
         steps.iter_mut().zip([less, more]).for_each(|(tile, place)| tile.place(place));
         let mut this = Self {
             side,

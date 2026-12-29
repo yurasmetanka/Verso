@@ -2,13 +2,13 @@
 //! it is from, and the arrows that turn its pages, with the page between
 //! them. What doesn't fit beside the rest gets a row of its own: the buttons
 //! never come closer than the theme's gap.
+use crate::ui::press::Look;
 use crate::{
     geom::Rect,
     gfx::{HAlign, Icon, TextRenderer},
-    platform::RefreshMode,
     ui::{
         gesture::Gesture,
-        theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, PAPER, Theme},
+        theme::{BAR, INK, INK_OFF, INK_SOFT, Theme},
         widget::{DrawCx, Press, PressEvent},
     },
 };
@@ -99,24 +99,18 @@ impl Chip {
     fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
         let fill = fill(self.rect, t);
-        let ink = if self.press.is_down() {
-            cx.hint(fill, RefreshMode::Fast);
-            PAPER
-        } else {
-            INK
-        };
-        let ground = if self.press.is_down() { INK_FILL } else { BAR };
-        cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, ground);
+        cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, BAR);
+        cx.tap(self.rect, Look::Inverted, fill, t.sizes.radius_tile);
         let mut room = fill.inset_xy(t.mm(PAD_MM), 0);
         if self.chevron {
             let icon = t.sizes.icon_small;
             let (chevron, rest) = room.split_right(icon);
-            cx.icon(Icon::ChevronDown, chevron, icon, ink);
+            cx.icon(Icon::ChevronDown, chevron, icon, INK);
             room = Rect { w: rest.w - t.mm(CHEVRON_GAP_MM), ..rest };
         }
         // Rounded up, so a label with just enough room isn't cut.
         let room = Rect { w: room.w + 1, ..room };
-        cx.label(&self.labels[self.form.min(self.labels.len() - 1)], t.text.option, ink, room, HAlign::Left);
+        cx.label(&self.labels[self.form.min(self.labels.len() - 1)], t.text.option, INK, room, HAlign::Left);
     }
 }
 
@@ -302,14 +296,13 @@ impl Foot {
         }
         let Some(turns) = &self.turns else { return };
         let arrows = [(Icon::ChevronLeft, turns.back), (Icon::ChevronRight, turns.on)];
-        for (((icon, open), area), press) in arrows.into_iter().zip(self.arrows).zip(&self.presses) {
-            let (fill, down) = (fill(area, t), press.is_down());
-            cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, if down { INK_FILL } else { BAR });
-            if down {
-                cx.hint(fill, RefreshMode::Fast);
+        for ((icon, open), area) in arrows.into_iter().zip(self.arrows) {
+            let fill = fill(area, t);
+            cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, BAR);
+            if open {
+                cx.tap(area, Look::Inverted, fill, t.sizes.radius_tile);
             }
-            let ink = if down { PAPER } else { [INK_OFF, INK][usize::from(open)] };
-            cx.icon(icon, fill, t.sizes.icon_small, ink);
+            cx.icon(icon, fill, t.sizes.icon_small, [INK_OFF, INK][usize::from(open)]);
         }
         if counted {
             cx.label(&turns.count, t.text.detail, INK, self.count, HAlign::Center);

@@ -2,6 +2,7 @@
 
 use crate::geom::Rect;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_FILL, INK3, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 
@@ -52,6 +53,9 @@ impl Toggle {
 
     pub fn draw(&self, cx: &mut DrawCx) {
         draw_pill(cx, self.rect, self.on, self.enabled);
+        if self.enabled {
+            cx.tap(self.hit, Look::Inverted, self.rect, self.rect.h / 2);
+        }
     }
 }
 

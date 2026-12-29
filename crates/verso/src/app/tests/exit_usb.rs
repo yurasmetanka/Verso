@@ -91,7 +91,7 @@ fn ssh_exit_dialog_captures_input_and_dismissal_cancels_exit() {
         assert!(app.exit_prompt.is_none());
         assert!(!app.wants_exit());
         app.show_exit_prompt(true);
-        app.frame();
+        app.answer_frame();
     }
     // Sleep leaves the question open, and it is there again on wake.
     app.on_sleep();

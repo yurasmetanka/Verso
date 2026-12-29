@@ -2,10 +2,10 @@
 //! the bottom bar, on the side away from the hand, with the one in use black.
 //! Its owner builds the rows; this lays them out, in pages when they are too
 //! many, and says which was tapped.
+use crate::ui::press::Look;
 use crate::{
     geom::Rect,
     gfx::{HAlign, Icon, Weight},
-    platform::RefreshMode,
     ui::{
         gesture::Gesture,
         theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme},
@@ -219,6 +219,8 @@ impl Choices {
     pub fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
         let Some(panel) = &self.panel else { return };
+        // A tap beside it closes it.
+        cx.take_touches();
         panel.draw(cx);
         for (i, rect) in self.shown().zip(&self.rects) {
             self.draw_row(cx, i, *rect);
@@ -242,13 +244,11 @@ impl Choices {
             }
             Choice::Row { title, sub, on, off } => (title, sub, *on, *off),
         };
-        let down = self.presses[index].is_down();
-        let dark = on != down;
-        cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, if dark { INK_FILL } else { PAPER });
-        if down {
-            cx.hint(rect, RefreshMode::Fast);
+        cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, if on { INK_FILL } else { PAPER });
+        if !off {
+            cx.tap(rect, Look::Inverted, rect, t.sizes.radius_tile);
         }
-        let ink = if dark {
+        let ink = if on {
             PAPER
         } else if off {
             INK_OFF
@@ -263,7 +263,7 @@ impl Choices {
         let detail = t.text.detail;
         let top = inner.y + (inner.h - name.line - detail.line) / 2;
         cx.label(title, name, ink, Rect { y: top, h: name.line, ..inner }, HAlign::Left);
-        let soft = if dark { PAPER } else { INK_SOFT };
+        let soft = if on { PAPER } else { INK_SOFT };
         cx.label(sub, detail, soft, Rect { y: top + name.line, h: detail.line, ..inner }, HAlign::Left);
     }
 }

@@ -20,12 +20,12 @@ use crate::clock::civil_from_days;
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextRenderer, Weight};
 use crate::i18n::L10n;
-use crate::platform::RefreshMode;
 use crate::stats::Day;
 use crate::stats::aggregate::{BookLine, DayBook, Filter};
 use crate::store::GoalKind;
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, Theme};
+use crate::ui::press::{Held, Look, Target};
+use crate::ui::theme::{INK, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to_fit;
 use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
@@ -338,8 +338,7 @@ impl Panel {
                 Part::Head => self.draw_head(cx, v, row),
                 Part::Book(i) => {
                     let Some(book) = books.get(i) else { continue };
-                    let down = self.row_press == Some(self.rows.len()) && self.press.is_down();
-                    draw_day_book(cx, v, covers, book, row, down);
+                    draw_day_book(cx, v, covers, book, row);
                     self.rows.push((book.book.id.to_owned(), row));
                 }
                 Part::Stats => draw_stats(cx, v, self.book(), row),
@@ -507,15 +506,12 @@ fn semibold(style: LineStyle) -> LineStyle {
     LineStyle { style: style.style.weight(Weight::SemiBold), ..style }
 }
 
-fn draw_day_book(cx: &mut DrawCx, v: &View, covers: &mut Covers, book: &DayBook, row: Rect, down: bool) {
+fn draw_day_book(cx: &mut DrawCx, v: &View, covers: &mut Covers, book: &DayBook, row: Rect) {
     let t = cx.theme;
-    let (fill, ink, soft) = if down { (INK_FILL, PAPER, PAPER) } else { (PAPER, INK, INK_SOFT) };
-    cx.canvas.fill_rounded_rect(row, t.sizes.radius_tile as f32, fill);
-    if down {
-        cx.hint(row, RefreshMode::Fast);
-    }
+    cx.canvas.fill_rounded_rect(row, t.sizes.radius_tile as f32, PAPER);
     let cover_h = px(t, 120).min(row.h - px(t, 16));
     let cover = Rect::new(row.x + px(t, 16), row.y + (row.h - cover_h) / 2, cover_h * 2 / 3, cover_h);
+    cx.targets.push(Target::new(row, Look::Inverted, row, t.sizes.radius_tile).keeping(cover));
     let authors = v.history.book(book.book.id).map_or("", |b| b.authors.as_str());
     draw_cover(cx, v.shelf, covers, Named { id: book.book.id, title: book.book.title, authors }, cover);
     let x = cover.right() + px(t, 22);
@@ -524,12 +520,12 @@ fn draw_day_book(cx: &mut DrawCx, v: &View, covers: &mut Covers, book: &DayBook,
     let (style, line) = (semibold(t.text.detail), t.text.detail.line);
     let n = lines(cx.text, &name, style, w) as i32;
     let text = Rect::new(x, row.y + (row.h - wrapped_h(n, style) - line) / 2, w, line);
-    draw_wrapped(cx, &name, style, ink, text);
+    draw_wrapped(cx, &name, style, INK, text);
     let time = duration(book.book.totals.secs, cx.l10n);
     let args = [("time", time.clone().into()), ("from", book.from.h24().into()), ("to", book.to.h24().into())];
     let forms = [cx.l10n.fmt("stats-time-range", &args), time];
     let form = first_fitting(cx.text, &forms, t.text.detail.style, w);
-    cx.label(form, t.text.detail, soft, text.moved(0, wrapped_h(n, style)), HAlign::Left);
+    cx.label(form, t.text.detail, INK_SOFT, text.moved(0, wrapped_h(n, style)), HAlign::Left);
 }
 
 /// A book's time, days, pages and, when it is known, pace.
@@ -585,17 +581,11 @@ fn draw_steps(cx: &mut DrawCx, goal: &mut GoalControl, row: Rect) {
     let t = cx.theme;
     goal.steps.place(row, px(t, 130));
     let (less, value, more) = goal.steps.parts();
-    let pressed = goal.steps.pressed();
     for (rect, step, on) in [(less, Step::Less, goal.steps.can_less), (more, Step::More, goal.steps.can_more)] {
-        let down = pressed == Some(step);
-        let (fill, ink) = match (down, on) {
-            (true, _) => (INK_FILL, PAPER),
-            (_, true) => (PAPER, INK),
-            _ => (PAPER, INK_OFF),
-        };
-        cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, fill);
-        if down {
-            cx.hint(rect, RefreshMode::Fast);
+        let ink = if on { INK } else { INK_OFF };
+        cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, PAPER);
+        if on {
+            cx.targets.push(Target::new(rect, Look::Inverted, rect, t.sizes.radius_tile).held(Held::Repeats));
         }
         let (long, thick) = (px(t, 34), px(t, 4));
         cx.fill(Rect::centered(rect.center(), long, thick), ink);

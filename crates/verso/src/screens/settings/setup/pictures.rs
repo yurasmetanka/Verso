@@ -4,9 +4,9 @@
 use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon, TextRenderer};
 use crate::i18n::L10n;
-use crate::platform::RefreshMode;
 use crate::reader::{BOOKMARK_CORNER_MM, Zone, bookmark_corner, tap_zone};
 use crate::store::{Hand, Settings, TapZones};
+use crate::ui::press::Look;
 use crate::ui::theme::{BAR, INK, INK_FILL, LINE, LineStyle, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::tile::choice_lines;
@@ -70,28 +70,18 @@ impl Turn {
     }
 }
 
-/// How a choice looks: chosen or held down it is black.
-#[derive(Clone, Copy)]
-pub(super) struct Look {
-    pub(super) chosen: bool,
-    pub(super) held: bool,
-}
-
-/// A choice with a picture `mm` high over its name.
+/// A choice with a picture `mm` high over its name, black when it is `chosen`.
 fn draw_choice(
     cx: &mut DrawCx,
     rect: Rect,
     name: &str,
-    look: Look,
+    chosen: bool,
     (page, mm): (&Page, f32),
     draw: impl FnOnce(&mut Sketch),
 ) {
     let t = cx.theme;
-    let (fill, ink) = if look.chosen || look.held { (INK_FILL, PAPER) } else { (BAR, INK) };
+    let (fill, ink) = if chosen { (INK_FILL, PAPER) } else { (BAR, INK) };
     cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, fill);
-    if look.held {
-        cx.hint(rect, RefreshMode::Fast);
-    }
     let (style, lines) = name_lines(name, rect.w, cx.text, t);
     let (gap, pad, words) = (t.mm(BETWEEN_MM), t.mm(PAD_MM), lines.len() as i32 * style.line);
     let widest = (rect.w - 2 * pad) as f32 * page.h / page.w;
@@ -121,9 +111,9 @@ pub(super) fn hand_name(hand: Hand, l10n: L10n) -> String {
 }
 
 /// A page with a menu open where that thumb reaches it.
-pub(super) fn draw_hand(cx: &mut DrawCx, rect: Rect, hand: Hand, look: Look) {
+pub(super) fn draw_hand(cx: &mut DrawCx, rect: Rect, hand: Hand, chosen: bool) {
     let name = hand_name(hand, cx.l10n);
-    draw_choice(cx, rect, &name, look, (&HAND_PAGE, HAND_H_MM), |sketch| {
+    draw_choice(cx, rect, &name, chosen, (&HAND_PAGE, HAND_H_MM), |sketch| {
         sketch.lines(&HAND_TEXT);
         let x = if hand == Hand::Left { 6.0 } else { 108.0 };
         sketch.fill((x, 128.0), 108.0, 162.0, PANEL);
@@ -139,9 +129,9 @@ pub(super) fn turn_name(turn: Turn, l10n: L10n) -> String {
 
 /// A page with the areas a tap turns it by. For the left hand the sides change
 /// places; the halves are the same for both.
-pub(super) fn draw_turn(cx: &mut DrawCx, rect: Rect, turn: Turn, hand: Hand, look: Look) {
+pub(super) fn draw_turn(cx: &mut DrawCx, rect: Rect, turn: Turn, hand: Hand, chosen: bool) {
     let name = turn_name(turn, cx.l10n);
-    draw_choice(cx, rect, &name, look, (&TURN_PAGE, TURN_H_MM), |sketch| {
+    draw_choice(cx, rect, &name, chosen, (&TURN_PAGE, TURN_H_MM), |sketch| {
         // Back's area, then the middle of each arrow.
         let (x, w, back, forward) = match (turn, hand) {
             (Turn::Swipes, _) => return sketch.lines(&TURN_TEXT),
@@ -191,7 +181,10 @@ impl Field {
         let under_edge = (t.sizes.radius_tile - 2 * edge).max(0) as f32;
         cx.canvas.fill_rounded_rect(self.rect, radius, PAPER);
         let menu = TapZones::menu(inside);
+        // As `tap_zone` finds them: the topmost last.
+        let press = |cx: &mut DrawCx, area: Rect| cx.tap(area, Look::Inverted, area, t.sizes.radius_tile);
         if self.turn == Turn::Swipes {
+            press(cx, self.rect);
             let tapped = tried.is_some();
             if tapped {
                 cx.canvas.fill_rounded_rect(self.rect, radius, INK_FILL);
@@ -203,6 +196,7 @@ impl Field {
             let forward = if left { inside.split_left(back.w).1 } else { inside.split_right(back.w).1 };
             for (zone, area, name) in [(Zone::Back, back, "tap-zone-back"), (Zone::Forward, forward, "setup-try-next")]
             {
+                press(cx, area);
                 let tapped = tried == Some(zone);
                 let fill = match zone {
                     _ if tapped => INK_FILL,
@@ -224,6 +218,10 @@ impl Field {
                 };
                 self.say(name, clear, tapped, cx);
             }
+        }
+        if self.turn != Turn::Swipes {
+            press(cx, menu);
+            self.corner(t).into_iter().for_each(|size| press(cx, bookmark_corner(inside, size)));
         }
         if tried == Some(Zone::Menu) && self.turn != Turn::Swipes {
             cx.canvas.fill_rounded_rect(menu, radius, INK_FILL);

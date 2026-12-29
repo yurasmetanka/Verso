@@ -869,6 +869,8 @@ impl Screen for Catalog {
         }
         match &self.typing {
             Some(typing) => {
+                // A tap above it closes it.
+                cx.take_touches();
                 typing.keyboard.draw(cx);
                 typing.field.draw(cx, true, "");
             }
@@ -918,6 +920,10 @@ impl Screen for Catalog {
         if changed {
             cx.redraw();
         }
+    }
+
+    fn tap_pending(&self) -> bool {
+        self.is_loading()
     }
 
     fn busy(&self) -> bool {

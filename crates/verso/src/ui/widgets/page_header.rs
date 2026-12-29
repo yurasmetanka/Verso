@@ -11,9 +11,10 @@
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextRenderer};
-use crate::platform::{KeyAction, RefreshMode};
+use crate::platform::KeyAction;
 use crate::ui::gesture::{Direction, Gesture};
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{BAR, INK, INK_OFF, INK_SOFT, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::button::shrink_to;
 use crate::ui::widgets::tile::first_fitting;
@@ -278,25 +279,18 @@ impl PageHeader {
         let w = (cx.text.width(&self.title, style.style).ceil() as i32).min(room);
         let text = Rect::new(self.rect.x, self.rect.y, w, self.rect.h);
         self.title_hit = Rect::new(text.x - pad, text.y, w + gap + icon + 2 * pad, text.h);
-        let ink = if self.title_press.is_down() {
-            cx.canvas.fill_rounded_rect(self.title_hit, t.sizes.radius_tile as f32, INK_FILL);
-            cx.hint(self.title_hit, RefreshMode::Fast);
-            PAPER
-        } else {
-            INK
-        };
-        cx.label(&self.title, style, ink, text, HAlign::Left);
+        cx.label(&self.title, style, INK, text, HAlign::Left);
         if self.menu {
-            cx.icon(Icon::ChevronDown, Rect::new(text.right() + gap, text.y, icon, text.h), icon, ink);
+            cx.tap(self.title_hit, Look::Inverted, self.title_hit, t.sizes.radius_tile);
+            cx.icon(Icon::ChevronDown, Rect::new(text.right() + gap, text.y, icon, text.h), icon, INK);
         }
     }
 
     fn draw_buttons(&self, cx: &mut DrawCx, b: &Buttons) {
         let t = cx.theme;
-        let radius = t.sizes.radius_tile as f32;
         let (back, on) = self.ends();
-        draw_page_button(cx, b.prev, Icon::ChevronLeft, self.prev.is_down(), back);
-        draw_page_button(cx, b.next, Icon::ChevronRight, self.next.is_down(), on);
+        draw_page_button(cx, b.prev, Icon::ChevronLeft, back);
+        draw_page_button(cx, b.next, Icon::ChevronRight, on);
         if let Some(dates) = &self.dates {
             let mut style = t.text.detail;
             if dates.narrow {
@@ -311,15 +305,10 @@ impl PageHeader {
         let forms = [full, format!("{page}/{pages}")];
         let style = t.text.detail;
         let label = first_fitting(cx.text, &forms, style.style, b.count.w);
-        let ink = if self.count.is_down() {
-            let fill = b.count.inset_xy(0, t.mm(1.0));
-            cx.canvas.fill_rounded_rect(fill, radius, INK_FILL);
-            cx.hint(fill, RefreshMode::Fast);
-            PAPER
-        } else {
-            INK
-        };
-        cx.label(label, style, ink, b.count, HAlign::Center);
+        cx.label(label, style, INK, b.count, HAlign::Center);
+        if self.jumps {
+            cx.tap(b.count, Look::Inverted, page_button_fill(b.count, t), t.sizes.radius_tile);
+        }
     }
 }
 
@@ -331,18 +320,14 @@ pub fn page_button_fill(area: Rect, t: &Theme) -> Rect {
 
 /// A gray button in the header's row, `area` being what a finger can hit; gray
 /// too in its picture when it has nowhere to go.
-pub fn draw_page_button(cx: &mut DrawCx, area: Rect, icon: Icon, down: bool, on: bool) {
+pub fn draw_page_button(cx: &mut DrawCx, area: Rect, icon: Icon, on: bool) {
     let t = cx.theme;
     let fill = page_button_fill(area, t);
-    cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, if down { INK_FILL } else { BAR });
-    let ink = match (down, on) {
-        (true, _) => PAPER,
-        (false, true) => INK,
-        (false, false) => INK_OFF,
-    };
-    if down {
-        cx.hint(fill, RefreshMode::Fast);
+    cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, BAR);
+    if on {
+        cx.tap(area, Look::Inverted, fill, t.sizes.radius_tile);
     }
+    let ink = if on { INK } else { INK_OFF };
     cx.icon(icon, fill, t.sizes.icon_small, ink);
 }
 

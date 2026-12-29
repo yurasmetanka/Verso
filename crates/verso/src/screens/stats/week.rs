@@ -120,6 +120,13 @@ pub fn targets(t: &Theme, v: &View, week: Period) -> Vec<(Rect, Hit)> {
     (0..7).filter(|&i| read[i] > 0).map(day).collect()
 }
 
+/// The bars of those days, in their order.
+pub fn bars(t: &Theme, v: &View, week: Period) -> Vec<Rect> {
+    let l = Layout::new(t, v.body);
+    let read = heights(v, week, l.bar_h).into_iter().enumerate();
+    read.filter(|&(_, h)| h > 0).map(|(i, h)| l.bar(i, h)).collect()
+}
+
 /// The sentence about a week with reading.
 pub fn sentence(text: &mut TextRenderer, t: &Theme, v: &View, week: Period, l10n: L10n) -> Option<StyledParagraph> {
     let secs = v.history.summary(week).totals.secs;

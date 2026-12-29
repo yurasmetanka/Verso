@@ -7,9 +7,10 @@
 
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon, TextStyle, Weight};
-use crate::platform::{RefreshMode, TextInput};
+use crate::platform::TextInput;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, LineStyle, PAPER, Theme};
+use crate::ui::press::Look;
+use crate::ui::theme::{INK, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 use crate::ui::widgets::TextField;
 
@@ -157,6 +158,10 @@ impl SearchField {
         let t = cx.theme;
         let (r, gap, icon) = (self.rect, t.mm(GAP_MM), t.sizes.icon_small);
         cx.canvas.fill_rounded_rect(r, t.sizes.radius_tile as f32, PAPER);
+        if !typing {
+            let clear = self.clear_rect(t).unwrap_or_default();
+            cx.tap(Rect { w: r.w - clear.w, ..r }, Look::Inverted, r, t.sizes.radius_tile);
+        }
         let start = Rect::new(r.x + t.mm(PAD_MM), r.y, icon, r.h);
         let x = if self.name.is_empty() {
             cx.icon(self.icon, start, icon, INK);
@@ -169,14 +174,8 @@ impl SearchField {
         };
         let mut right = r.right() - gap;
         if let Some(clear) = self.clear_rect(t) {
-            let ink = if self.clear.is_down() {
-                cx.canvas.fill_rounded_rect(clear, t.sizes.radius_tile as f32, INK_FILL);
-                cx.hint(clear, RefreshMode::Fast);
-                PAPER
-            } else {
-                INK
-            };
-            cx.icon(Icon::Close, clear, icon, ink);
+            cx.tap(clear, Look::Inverted, clear, t.sizes.radius_tile);
+            cx.icon(Icon::Close, clear, icon, INK);
             right = clear.x - gap;
             if !count.is_empty() {
                 let style = t.text.detail;

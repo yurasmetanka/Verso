@@ -7,6 +7,7 @@ use crate::geom::Rect;
 use crate::gfx::{HAlign, TextRenderer, TextStyle, starts_rtl};
 use crate::platform::TextInput;
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK2};
 use crate::ui::widget::{DrawCx, Press, PressEvent};
 
@@ -75,6 +76,9 @@ impl TextField {
     pub fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
         cx.canvas.stroke_rounded_rect(self.rect, t.radius, t.border as f32, INK);
+        if !self.focused {
+            cx.tap(self.rect, Look::Inverted, self.rect, t.radius as i32);
+        }
         let inner = self.rect.inset_xy(t.mm(2.0), 0);
         if self.value.is_empty() && !self.focused {
             cx.line(&self.placeholder, t.body.gray(INK2), inner, HAlign::Left);

@@ -4,10 +4,9 @@
 
 use crate::geom::Rect;
 use crate::gfx::HAlign;
-use crate::platform::RefreshMode;
 use crate::screens::books::{draw_divider, list_grid};
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{BAR, INK, INK_FILL, INK_SOFT, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_SOFT, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::search_field::quiet_words;
 use crate::ui::widgets::tile::Tile;
@@ -20,8 +19,6 @@ const HEADING_TOP_MM: f32 = 0.5;
 const HEADING_GAP_MM: f32 = 1.0;
 /// Above "Nothing found".
 const NOTHING_TOP_MM: f32 = 2.7;
-/// Around a pressed row's words.
-const PRESS_PAD_MM: f32 = 1.2;
 /// The most lines under "Nothing found".
 const NOTHING_LINES: i32 = 3;
 /// From the top of the page to a button under one line of that text.
@@ -97,19 +94,12 @@ impl SearchedBefore {
         draw_heading(cx, self.area, &cx.l10n.t("library-search-before"));
         let words = quiet_words(t);
         let top = self.rows.rect().y;
-        self.rows.draw(cx, |cx, i, row, pressed| {
+        self.rows.draw(cx, |cx, i, row| {
             if row.y > top {
                 draw_divider(cx, row);
             }
-            let ink = if pressed {
-                let fill = row.inset(-t.mm(PRESS_PAD_MM)).inset_xy(0, 2 * t.mm(PRESS_PAD_MM));
-                cx.canvas.fill_rounded_rect(fill, t.sizes.radius_tile as f32, INK_FILL);
-                cx.hint(fill, RefreshMode::Fast);
-                PAPER
-            } else {
-                INK
-            };
-            cx.label(&self.words[i], words, ink, row, HAlign::Left);
+            cx.tap_row(row);
+            cx.label(&self.words[i], words, INK, row, HAlign::Left);
         });
     }
 

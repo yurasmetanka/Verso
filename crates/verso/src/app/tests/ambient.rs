@@ -123,7 +123,7 @@ fn the_word_auto_saves_and_requests_the_platform() {
     let [[more, auto, _], _] = light_buttons(&d.app);
     let tap_drawn = |app: &mut App, p| {
         tap(app, p);
-        app.frame();
+        app.answer_frame();
     };
     d.app.frame();
     assert_eq!(brightness(&d.app), (12, Some(false)));

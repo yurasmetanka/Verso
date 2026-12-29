@@ -331,7 +331,7 @@ impl Books {
                 draw_divider(cx, rect);
             }
             let look = IconRow { icon: news.icon, titles: &news.titles, line: &news.line, on: true, opens: true };
-            look.draw(cx, rect, self.home_view.news_press.is_down());
+            look.draw(cx, rect);
         }
     }
 
@@ -347,7 +347,7 @@ impl Books {
             let on = row.way != Way::Folders || !Store::library_folders_overridden();
             let line = cx.l10n.fmt(line, &[("device", crate::platform::device_name().into())]);
             let look = IconRow { icon, titles: &[cx.l10n.t(title).into_owned()], line: &line, on, opens: false };
-            look.draw(cx, row.rect, row.press.is_down());
+            look.draw(cx, row.rect);
         }
     }
 
@@ -360,7 +360,8 @@ impl Books {
         let t = cx.theme;
         let cover = self.home_view.lead_cover;
         draw_cover_fit(cx, &book, cover, lead_cover_fit(cover), &self.store, &mut self.thumbnails);
-        draw_press(cx, cover, self.home_view.lead_press.is_down());
+        cx.hint(cover, RefreshMode::Ui);
+        cx.tap_cover(self.home_view.lead, cover);
         if pinned {
             draw_pinned_badge(cx, cover);
         }
@@ -402,7 +403,8 @@ impl Books {
         }
         let cover = home_row_cover(cell, t);
         draw_cover(cx, book, cover, &self.store, &mut self.thumbnails, None);
-        draw_press(cx, cover, self.grid.pressed() == Some(i));
+        cx.hint(cover, RefreshMode::Ui);
+        cx.tap_row_with(cell, cover);
         if entry.status.finished {
             draw_finished_badge(cx, cover);
         }
@@ -629,16 +631,6 @@ pub(in crate::screens) fn draw_divider(cx: &mut DrawCx, cell: Rect) {
     cx.fill(Rect { h: cx.theme.sizes.divider, ..cell }, LINE);
 }
 
-/// A pressed book: its cover's outline, thicker.
-pub(super) fn draw_press(cx: &mut DrawCx, cover: Rect, pressed: bool) {
-    if pressed {
-        cx.canvas.stroke_rounded_rect(cover, 0.0, (2 * cx.theme.border) as f32, INK);
-        cx.hint(cover, RefreshMode::Fast);
-    } else {
-        cx.hint(cover, RefreshMode::Ui);
-    }
-}
-
 /// A row that isn't a book: an icon on a square, a title and a line.
 struct IconRow<'a> {
     icon: Icon,
@@ -650,16 +642,15 @@ struct IconRow<'a> {
     opens: bool,
 }
 impl IconRow<'_> {
-    fn draw(&self, cx: &mut DrawCx, cell: Rect, pressed: bool) {
+    fn draw(&self, cx: &mut DrawCx, cell: Rect) {
         let t = cx.theme;
+        if self.on {
+            cx.tap_row(cell);
+        }
         let place = home_row_cover(cell, t);
         let square = place.center_box(place.w, place.w);
-        let (fill, ink) = if pressed { (INK_FILL, PAPER) } else { (BAR, if self.on { INK } else { INK_OFF }) };
-        cx.canvas.fill_rounded_rect(square, t.sizes.radius_tile as f32, fill);
-        if pressed {
-            cx.hint(square, RefreshMode::Fast);
-        }
-        cx.icon(self.icon, square, t.sizes.icon, ink);
+        cx.canvas.fill_rounded_rect(square, t.sizes.radius_tile as f32, BAR);
+        cx.icon(self.icon, square, t.sizes.icon, if self.on { INK } else { INK_OFF });
         let [mut first, mut second, _] = row_lines(cell, false, t);
         if self.opens {
             let arrow = t.sizes.icon_small;

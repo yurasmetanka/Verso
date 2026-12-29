@@ -122,15 +122,7 @@ impl SleepPicturePage {
     /// thumbnail over it, its name centred under it. A missing or
     /// unloadable thumb leaves the outline and the name. The saved
     /// picture's area is outlined and badged.
-    fn draw_cell(
-        &mut self,
-        cx: &mut DrawCx,
-        i: usize,
-        cell: Rect,
-        pressed: bool,
-        background: SleepBackground,
-        saved: &str,
-    ) {
+    fn draw_cell(&mut self, cx: &mut DrawCx, i: usize, cell: Rect, background: SleepBackground, saved: &str) {
         let t = cx.theme;
         let name = self.pictures.ready[i].name.clone();
         let thumb = self.pictures.ready[i].thumb.clone();
@@ -152,12 +144,8 @@ impl SleepPicturePage {
             cx.canvas.stroke_rounded_rect(area, 0.0, picker_outline(t) as f32, INK);
             draw_check_badge(cx, area);
         }
-        if pressed {
-            cx.canvas.stroke_rounded_rect(area, 0.0, (2 * t.border) as f32, INK);
-            cx.hint(area, RefreshMode::Fast);
-        } else {
-            cx.hint(area, RefreshMode::Ui);
-        }
+        cx.hint(area, RefreshMode::Ui);
+        cx.tap_cover(cell, area);
         cx.line(&crate::gfx::isolate_bidi(&name), t.small.weight(Weight::SemiBold), name_rect, HAlign::Center);
     }
 }
@@ -211,11 +199,10 @@ impl Page for SleepPicturePage {
             cx.paragraph(&note, style, rect, HAlign::Center);
             return;
         }
-        let pressed = self.grid.pressed();
         let settings = self.store().settings();
         let saved = settings.sleep_picture.as_deref().unwrap_or("");
         for (i, cell) in self.grid.cells() {
-            self.draw_cell(cx, i, cell, pressed == Some(i), settings.sleep_background, saved);
+            self.draw_cell(cx, i, cell, settings.sleep_background, saved);
         }
     }
 

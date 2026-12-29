@@ -10,6 +10,7 @@ use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon};
 use crate::platform::{LightRange, RefreshMode};
 use crate::ui::gesture::Gesture;
+use crate::ui::press::Look;
 use crate::ui::theme::{BAR, INK, INK_FILL, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, LightState, Press, PressEvent};
 use crate::ui::widgets::side_panel::Side;
@@ -164,14 +165,11 @@ impl LightPopup {
         }
 
         if let Some(rect) = self.other {
-            let (fill, ink) = if self.press.is_down() { (INK_FILL, PAPER) } else { (PAPER, INK) };
-            cx.canvas.fill_rounded_rect(rect, tile, fill);
+            cx.canvas.fill_rounded_rect(rect, tile, PAPER);
+            cx.tap(rect, Look::Inverted, rect, t.sizes.radius_tile);
             let part = self.part.other();
             let look = (t.sizes.icon_small, t.mm(OTHER_GAP_MM), t.text.level_small);
-            draw_level(cx, part, part.level(&state), None, rect, look, ink);
-            if self.press.is_down() {
-                cx.hint(rect, RefreshMode::Fast);
-            }
+            draw_level(cx, part, part.level(&state), None, rect, look, INK);
         }
     }
 
