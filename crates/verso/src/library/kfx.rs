@@ -32,7 +32,7 @@ use std::path::Path;
 use translate::{field, list, string, text_of};
 
 // The reader shows these in a toast, which cuts off after about 50 characters.
-pub const KIND_MESSAGE: &str = "This file isn't a KFX book Verso can open.";
+pub const KIND_MESSAGE: &str = "This file isn't a KFX book that can be opened.";
 pub const DAMAGED_MESSAGE: &str = "This KFX book is damaged or incomplete.";
 pub const INCOMPLETE_MESSAGE: &str = "Part of this KFX book's text is missing.";
 pub const COMPRESSED_MESSAGE: &str = "Can't open this kind of compressed KFX book.";

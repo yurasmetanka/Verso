@@ -69,11 +69,7 @@ impl InterfaceFontPage {
             return Action::None;
         }
         let saved = chosen.clone();
-        if save(store, cx, "settings-what-interface-font", |s| s.ui_font = saved) {
-            Action::UiFont(chosen)
-        } else {
-            Action::None
-        }
+        if save(store, cx, |s| s.ui_font = saved) { Action::UiFont(chosen) } else { Action::None }
     }
 }
 

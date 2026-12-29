@@ -14,7 +14,7 @@ use crate::dictionary::{Dictionary, WordFormsSource, WordFormsStatus};
 use crate::gfx::isolate_bidi;
 use crate::i18n::L10n;
 use crate::screens::folders::display_folder;
-use crate::screens::format::language_name;
+use crate::screens::format::{comma_list, language_name};
 use crate::screens::settings::get_more::credits;
 use crate::screens::settings::model::{End, Next, Page, Row, RowEvent, RowId, Section, row_for};
 use crate::screens::settings::{Env, PageId, SettingsScreen};
@@ -113,12 +113,10 @@ fn of_dictionary(shelf: &Shelf, d: &Dictionary, l10n: L10n) -> Vec<Row> {
 /// Where a language's word forms are from or why there are none, its Hunspell
 /// files, and the Hunspell dictionaries it doesn't use.
 fn of_word_forms(forms: &WordFormsStatus, l10n: L10n) -> Vec<Row> {
-    let name = language_name(&forms.language, l10n);
-    let language = || ("language", name.as_ref().into());
     let from = |words: String| line("from", l10n.t("dicts-details-forms-from"), words);
     let mut rows = match &forms.source {
         WordFormsSource::NotInstalled => {
-            vec![Row::text("missing", l10n.fmt("dicts-wordforms-not-installed-detail-place", &[language()]))]
+            vec![Row::text("missing", l10n.t("dicts-wordforms-not-installed-note"))]
         }
         WordFormsSource::BuiltIn => vec![from(l10n.t("dicts-wordforms-builtin-detail").into_owned())],
         WordFormsSource::Pack(source) => vec![from(source.clone())],
@@ -127,23 +125,21 @@ fn of_word_forms(forms: &WordFormsStatus, l10n: L10n) -> Vec<Row> {
             &[("dictionary", dictionary.as_str().into()), ("encoding", encoding.as_str().into())],
         ))],
         WordFormsSource::Unsupported { name: dictionary, encoding } => {
-            let args = [("dictionary", dictionary.as_str().into()), ("encoding", encoding.as_str().into()), language()];
-            vec![Row::text("unsupported", l10n.fmt("dicts-wordforms-unsupported-look-again", &args))]
+            let args = [("dictionary", dictionary.as_str().into()), ("encoding", encoding.as_str().into())];
+            vec![Row::text("unsupported", l10n.fmt("dicts-wordforms-unsupported-note", &args))]
         }
         WordFormsSource::Error(error) => vec![
             line("error", l10n.t("dicts-details-not-read"), error.as_str()),
-            Row::text("until_read", l10n.fmt("dicts-details-no-base-forms", &[language()])),
+            Row::text("until_read", l10n.t("dicts-details-forms-unread")),
         ],
     };
     if !forms.files.is_empty() {
-        rows.push(line("files", l10n.t("dicts-details-hunspell-files"), forms.files.join(", ")));
+        rows.push(line("files", l10n.t("dicts-details-hunspell-files"), comma_list(forms.files.iter().cloned(), l10n)));
     }
     if !forms.unused.is_empty() {
-        let files = ("files", forms.unused.join(", ").into());
+        let files = ("files", comma_list(forms.unused.iter().cloned(), l10n).into());
         let words = match forms.source {
-            WordFormsSource::BuiltIn | WordFormsSource::Pack(_) => {
-                l10n.fmt("dicts-details-unused-own", &[files, language()])
-            }
+            WordFormsSource::BuiltIn | WordFormsSource::Pack(_) => l10n.fmt("dicts-details-unused-installed", &[files]),
             _ => l10n.fmt("dicts-details-unused-first", &[files]),
         };
         rows.push(line("unused", l10n.t("dicts-details-unused"), words));

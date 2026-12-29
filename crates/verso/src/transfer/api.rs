@@ -25,7 +25,7 @@ use super::server::Handler;
 use super::translate::Translate;
 use super::upload::{err, read_json};
 
-/// The page as written: `{{LANG}}`, `{{DEVICE}}`, `{{SOURCE}}`, `{{ORIGINAL}}`
+/// The page as written: `{{APP}}`, `{{LANG}}`, `{{DEVICE}}`, `{{SOURCE}}`, `{{ORIGINAL}}`
 /// and `{{WEB_I18N}}` are substituted when served.
 const PAGE_SOURCE: &str = include_str!("page.html");
 
@@ -44,6 +44,7 @@ fn page_html(l10n: L10n) -> String {
     let device = crate::platform::device_name();
     let web_i18n = escape_script_json(&l10n.web_json(device));
     PAGE_SOURCE
+        .replace("{{APP}}", crate::i18n::APP_NAME)
         .replace("{{LANG}}", l10n.code())
         .replace("{{DEVICE}}", device)
         .replace("{{SOURCE}}", links::SOURCE)
@@ -384,7 +385,7 @@ mod tests {
             // Only the screenshots' thumbnails (`/api/screenshots/file`) load from here.
             assert!(policy.contains("img-src 'self' data:;"), "{policy}");
             assert!(html.contains(&format!("<html lang=\"{}\">", l10n.code())));
-            for placeholder in ["{{LANG}}", "{{DEVICE}}", "{{SOURCE}}", "{{ORIGINAL}}", "{{WEB_I18N}}"] {
+            for placeholder in ["{{APP}}", "{{LANG}}", "{{DEVICE}}", "{{SOURCE}}", "{{ORIGINAL}}", "{{WEB_I18N}}"] {
                 assert!(!html.contains(placeholder), "unreplaced {placeholder} for {}", l10n.code());
             }
             // The footer's links to the original project and the source (AGPLv3

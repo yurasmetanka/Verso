@@ -606,7 +606,7 @@ impl StatsScreen {
         }
         let pages = self.book_pages();
         self.page = self.page.min(pages - 1);
-        let title = if self.filter == Filter::All { "browse-all-books" } else { "stats-filter-finished" };
+        let title = if self.filter == Filter::All { "browse-all-books" } else { "stats-books-finished-title" };
         let header = &mut self.header;
         (header.title, header.menu) = (l10n.t(title).into_owned(), true);
         (header.page, header.pages) = (self.page, pages);

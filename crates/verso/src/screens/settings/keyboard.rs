@@ -1,5 +1,6 @@
 //! The Keyboard languages panel: a tile per layout, as the keyboard's own globe
 //! key shows them. The last one on can't be switched off.
+use crate::i18n::L10n;
 use crate::screens::{Action, EventCx};
 use crate::store::{Settings, Store};
 use crate::ui::widgets::{KeyboardLayout, with_layout};
@@ -8,8 +9,8 @@ use super::model::{Page, Row, RowEvent, RowId, Section};
 use super::{PageId, save};
 
 /// The layouts' names, in the keyboard's order.
-pub(super) fn summary(s: &Settings) -> String {
-    s.keyboard_layouts.iter().map(|l| l.name()).collect::<Vec<_>>().join(", ")
+pub(super) fn summary(s: &Settings, l10n: L10n) -> String {
+    crate::screens::format::comma_list(s.keyboard_layouts.iter().map(|l| l.name().to_owned()), l10n)
 }
 
 pub(super) struct KeyboardLayoutsPage {
@@ -61,7 +62,7 @@ impl Page for KeyboardLayoutsPage {
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         let layout = KeyboardLayout::LISTED.into_iter().find(|&layout| layout_row(layout) == id);
         if let (Some(layout), RowEvent::Switch(on)) = (layout, event) {
-            save(&self.store, cx, "settings-what-keyboard-layouts", |s| {
+            save(&self.store, cx, |s| {
                 s.keyboard_layouts = with_layout(&s.keyboard_layouts, layout, on);
             });
         }

@@ -373,7 +373,7 @@ fn imported_bookmarks_take_their_opening_words_and_unresolved_ones_are_left_out(
     assert_eq!(counts, expected);
     let l10n = L10n::default();
     let summary = import_summary(&counts, l10n);
-    assert!(summary.starts_with("New: 1 highlight, 1 bookmark · 4 already imported · 2 unresolved · 1 unsupported"));
+    assert!(summary.starts_with("New: 1 highlight, 1 bookmark · Already imported: 4 · Unresolved: 2 · Unsupported: 1"));
     assert!(summary.contains("imported without a page") && summary.contains("are left out"));
     assert!(!import_summary(&ImportCounts { bookmarks: 1, ..Default::default() }, l10n).contains("left out"));
     state.confirm_with(1, &mut |c| sent.push(c));

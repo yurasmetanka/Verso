@@ -142,7 +142,7 @@ impl NotesLook {
     /// One version's notes under its name; another's may stand above it.
     pub fn version(&self, version: &Version, notes: &str, l10n: L10n) -> Vec<StyledBlock> {
         let name = StyledBlock::Paragraph(StyledParagraph {
-            text: format!("Verso {version}"),
+            text: format!("{} {version}", crate::i18n::APP_NAME),
             spans: Vec::new(),
             base: self.title.style,
             muted: INK2,

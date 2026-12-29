@@ -168,7 +168,7 @@ impl Building {
 pub fn create_report(data: &Path) -> Result<String> {
     let storage_root = Paths::for_device(data).root;
     let (script, collector) = report_script(&storage_root)
-        .context("report.sh not found; reinstall Verso to restore verso/tools/report.sh")?;
+        .context("report.sh not found; install the app again to restore verso/tools/report.sh")?;
     let mut cmd = Command::new("sh");
     cmd.arg(&script).arg("report").env("VERSO_STORAGE_ROOT", &storage_root).env("VERSO_DATA", data);
     if let Some(c) = collector {

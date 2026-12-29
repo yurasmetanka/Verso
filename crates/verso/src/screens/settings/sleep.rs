@@ -34,7 +34,7 @@ const COVER_SIDES: [(SleepBackground, &str); 2] =
 /// Without the one picture, which has a tile of its own.
 const ORDERS: [(SleepOrder, &str); 2] =
     [(SleepOrder::Shuffle, "sleep-order-shuffled"), (SleepOrder::InOrder, "sleep-order-in-order")];
-const FITS: [(SleepFit, &str); 2] = [(SleepFit::Fill, "sleep-fit-fill"), (SleepFit::Fit, "sleep-size-whole")];
+const FITS: [(SleepFit, &str); 2] = [(SleepFit::Fill, "sleep-picture-fill"), (SleepFit::Fit, "sleep-picture-whole")];
 const BACKGROUNDS: [(SleepBackground, &str); 3] = [
     (SleepBackground::White, "sleep-bg-white"),
     (SleepBackground::Black, "sleep-bg-black"),
@@ -65,15 +65,12 @@ pub(super) fn show_summary(s: &Settings, l10n: L10n) -> String {
 
 /// "Whole, black sides"; a cover that fills the screen has none.
 pub(super) fn cover_summary(s: &Settings, l10n: L10n) -> String {
-    let whole = s.sleep_cover_fit == SleepFit::Fit;
-    let sides = match s.sleep_cover_background {
-        SleepBackground::White => "sleep-summary-sides-white",
-        _ => "sleep-summary-sides-black",
+    let key = match (s.sleep_cover_fit, s.sleep_cover_background) {
+        (SleepFit::Fill, _) => "sleep-fit-fill",
+        (SleepFit::Fit, SleepBackground::White) => "sleep-cover-value-white",
+        (SleepFit::Fit, _) => "sleep-cover-value-black",
     };
-    listed([
-        name_of(&COVER_FITS, s.sleep_cover_fit, l10n).map(Cow::into_owned),
-        whole.then(|| l10n.t(sides).into_owned()),
-    ])
+    l10n.t(key).into_owned()
 }
 
 /// The order, or the name of the one picture. A name no picture has now stays
@@ -132,7 +129,7 @@ fn pictures_note(pictures: &sleep::Pictures, used: bool, l10n: L10n) -> String {
 /// Saves `change` and has the library worker prepare what shows now: the cover,
 /// or the pictures.
 fn save_sleep(store: &Store, cx: &mut EventCx, cover: bool, change: impl FnOnce(&mut Settings)) {
-    if save(store, cx, "settings-what-sleep-screen", change)
+    if save(store, cx, change)
         && let Some(worker) = store.running_library_worker()
     {
         if cover {

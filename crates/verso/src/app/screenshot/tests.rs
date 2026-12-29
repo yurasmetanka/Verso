@@ -215,7 +215,7 @@ fn every_outcome_is_toasted_and_redrawn() {
     let cases = [
         (Ok("a.png".to_owned()), "Screenshot saved: a.png"),
         (Err(Failure::NoSpace), "Not enough space for a screenshot"),
-        (Err(Failure::Frozen), "Can’t save while Verso restarts"),
+        (Err(Failure::Frozen), "Can’t save during a restart"),
         (Err(anyhow::anyhow!("disk on fire").into()), "Couldn’t save the screenshot"),
     ];
     let mut f = fixture(ColorMode::Gray8);

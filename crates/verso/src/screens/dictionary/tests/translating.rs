@@ -70,7 +70,7 @@ fn translate_waits_for_a_language_and_translates_between_the_chosen_ones() {
     answered(&mut lookup, &t, screen);
     draw_hints(&mut lookup, &t, screen, &mut text);
     between("auto", "fr");
-    assert!(online_text(&lookup, &t).starts_with("This is already French\n"));
+    assert!(online_text(&lookup, &t).starts_with("Already in this language: French\n"));
     tap_foot(&mut lookup, Act::Language, &t, screen);
     assert_eq!(choices(&lookup)[..2], [choice("French", "This book", true), choice("English", "", false)]);
     tap_choice(&mut lookup, 1, &t, screen);
@@ -193,7 +193,7 @@ fn the_service_switches_in_the_block_once_a_deepl_key_is_saved() {
         // Its row says beforehand when Google answers instead.
         lookup.tabs.set_target("hy");
         tap_foot(&mut lookup, Act::Service, &t, screen);
-        assert_eq!(choices(&lookup)[1].1, "Doesn’t translate into Armenian, so Google answers");
+        assert_eq!(choices(&lookup)[1].1, "Google answers. DeepL doesn’t translate into: Armenian");
     }
 }
 

@@ -236,9 +236,9 @@ pub fn refusal(id: u16, sunxi: bool) -> Option<String> {
     let board = board(id);
     let name = device_name(id);
     if sunxi || SUNXI.contains(&board) {
-        Some(format!("its Allwinner display needs a driver Verso doesn't have (device id {id})."))
+        Some(format!("its Allwinner display needs a driver that is missing (device id {id})."))
     } else if PRE_2018.contains(&board) {
-        Some(format!("Verso needs a {name} from 2018 or later (device id {id})."))
+        Some(format!("{} needs a {name} from 2018 or later (device id {id}).", crate::i18n::APP_NAME))
     } else {
         None
     }

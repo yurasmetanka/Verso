@@ -183,9 +183,9 @@ impl Page for CatalogFolderPage {
         };
         let store = &self.env.store;
         let saved = if self.page == PageId::CalibreFolder {
-            save(store, cx, "settings-what-calibre-folder", |s| s.calibre.folder = folder)
+            save(store, cx, |s| s.calibre.folder = folder)
         } else {
-            save(store, cx, "settings-what-catalog-folder", |s| s.catalog_folder = folder)
+            save(store, cx, |s| s.catalog_folder = folder)
         };
         if saved {
             self.next = Some(Next::Back);

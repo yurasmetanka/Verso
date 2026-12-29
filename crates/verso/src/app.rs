@@ -1572,7 +1572,7 @@ impl App {
             }
             None => {
                 self.canvas.fill(PAPER);
-                self.draw_sleep_title("Verso", "");
+                self.draw_sleep_title(crate::i18n::APP_NAME, "");
             }
         }
         self.diff.mark_canvas_as_baseline();

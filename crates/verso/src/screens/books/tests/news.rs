@@ -85,11 +85,11 @@ fn five_at_once_come_in_order_and_stay_gone() {
     everything(&root);
     let app = env!("CARGO_PKG_VERSION");
     let expected = [
-        (Kind::Crash, "Verso closed by itself".to_owned(), "A report was saved"),
-        (Kind::Back, "Back to Verso 0.6.8".to_owned(), "Verso 99.0.1 didn’t start"),
-        (Kind::WhatsNew, format!("Verso is now {app}"), "See what’s new"),
+        (Kind::Crash, "The app closed by itself".to_owned(), "A report was saved"),
+        (Kind::Back, "Back to Verso 0.6.8".to_owned(), "Version 99.0.1 didn’t start"),
+        (Kind::WhatsNew, format!("Updated to version {app}"), "See what’s new"),
         (Kind::Untested, "Not tested on this Kindle yet".to_owned(), "What to do if something looks wrong"),
-        (Kind::Update, "Verso 99.0.0 is ready".to_owned(), "What’s new, and the update"),
+        (Kind::Update, "Version 99.0.0 is ready".to_owned(), "What’s new, and the update"),
     ];
     for (kind, title, line) in expected {
         // Started anew for each: what was ended stays so.

@@ -438,8 +438,8 @@ pub(super) fn fit_samples(
     let held_names = [
         "library-action-details",
         "library-action-synopsis",
-        "book-status-finished",
-        "library-gave-up",
+        "library-action-finished",
+        "library-action-gave-up",
         "library-pin",
         "library-action-select",
         "library-action-move",

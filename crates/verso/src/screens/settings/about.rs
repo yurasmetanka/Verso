@@ -184,7 +184,7 @@ impl AboutPage {
         vec![
             ("model", l10n.t("about-model"), self.env.store.model_name().unwrap_or_else(|| NONE.into())),
             ("firmware", l10n.t("about-firmware"), self.snap.firmware.clone().unwrap_or_else(|| NONE.into())),
-            ("version", "Verso".into(), version),
+            ("version", crate::i18n::APP_NAME.into(), version),
             ("uptime", l10n.t("about-running-for"), running),
             ("address", l10n.t("about-ip-address"), address),
         ]
@@ -514,7 +514,7 @@ mod tests {
             held,
             [
                 ("Free memory", "511 of 512 MB (est.)"),
-                ("Used by Verso", "1024 MB"),
+                ("Used by this app", "1024 MB"),
                 ("Free storage", "31.7 of 32.0 GB"),
             ]
         );

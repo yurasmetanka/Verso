@@ -38,12 +38,12 @@ impl Books {
         if !amazon {
             // Black when it is so; another tap takes the mark back.
             let done = if state.finished { BookAction::MarkUnfinished } else { BookAction::MarkFinished };
-            push(done, Icon::Check, "book-status-finished", state.finished);
+            push(done, Icon::Check, "library-action-finished", state.finished);
             let started = !state.position.0.is_empty() || state.last_opened > 0;
             if state.did_not_finish {
-                push(BookAction::MarkUnfinished, Icon::Close, "library-gave-up", true);
+                push(BookAction::MarkUnfinished, Icon::Close, "library-action-gave-up", true);
             } else if !state.finished && started {
-                push(BookAction::MarkDidNotFinish, Icon::Close, "library-gave-up", false);
+                push(BookAction::MarkDidNotFinish, Icon::Close, "library-action-gave-up", false);
             }
         }
         // Pinning never changes a reading status: books given up can't be
@@ -349,17 +349,16 @@ impl Books {
                 self.end_selection(cx);
             }
         }
-        let books = counted(count, CountNoun::Book, cx.l10n);
         let msg = match error {
             // Several things have no name.
             None if name.is_empty() => {
-                let key =
-                    if finished { "library-marked-several-finished" } else { "library-marked-several-unfinished" };
-                cx.l10n.fmt(key, &[("books", books.as_str().into())])
+                let key = if finished { "library-marked-books-finished" } else { "library-marked-books-unfinished" };
+                cx.l10n.count(key, count)
             }
             None => {
-                let key = if finished { "library-marked-group-finished" } else { "library-marked-group-unfinished" };
-                cx.l10n.fmt(key, &[("books", books.as_str().into()), ("name", name.as_str().into())])
+                let key =
+                    if finished { "library-marked-books-finished-in" } else { "library-marked-books-unfinished-in" };
+                cx.l10n.fmt(key, &[("count", count.into()), ("name", name.as_str().into())])
             }
             Some((e, left)) => {
                 log::warn!("marking books: {e:#}");

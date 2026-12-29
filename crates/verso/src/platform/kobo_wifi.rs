@@ -71,7 +71,7 @@ impl Setup {
     /// module isn't known: loading the wrong one can hang the Kobo.
     pub fn script(&self, on: bool, tools: &Path, onboard: &Path, verso: &Path) -> Result<Script, &'static str> {
         let Some(module) = &self.module else {
-            return Err("Kobo didn't say which Wi-Fi module it has (start Verso from Kobo's home screen)");
+            return Err("Kobo didn't say which Wi-Fi module it has (start the app from Kobo's home screen)");
         };
         if self.platform.is_empty() {
             return Err("Kobo didn't say which platform it is");

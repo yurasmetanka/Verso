@@ -60,7 +60,7 @@ impl Source {
     /// standard folder, otherwise the configured path.
     pub fn label(&self) -> String {
         if self.native {
-            "Verso".into()
+            crate::i18n::APP_NAME.into()
         } else if self.downloads {
             "Downloads".into()
         } else if crate::store::koreader_dictionary_folder().is_some_and(|k| k == self.root) {

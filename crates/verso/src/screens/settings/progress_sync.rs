@@ -464,19 +464,19 @@ impl Page for ServerSettingsPage {
         let store = &self.env.store;
         let saved = match field {
             Field::Address => match parse_address(&typed) {
-                Ok(address) => save(store, cx, "settings-what-sync-address", |s| s.progress_sync.address = address),
+                Ok(address) => save(store, cx, |s| s.progress_sync.address = address),
                 Err(why) => return cx.toast_error(format::sync_address_error(why, cx.l10n)),
             },
             Field::Username => {
                 let username = typed.trim().to_owned();
-                save(store, cx, "settings-what-sync-username", |s| s.progress_sync.username = username)
+                save(store, cx, |s| s.progress_sync.username = username)
             }
             // The saved one stays.
             Field::Password if typed.is_empty() && !self.sync().key.is_empty() => true,
             Field::Password if typed.is_empty() => return cx.toast(cx.l10n.t("sync-enter-password"), None),
             Field::Password => {
                 let key = password_key(&typed);
-                save(store, cx, "settings-what-sync-password", |s| s.progress_sync.key = key)
+                save(store, cx, |s| s.progress_sync.key = key)
             }
         };
         if !saved {

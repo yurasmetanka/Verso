@@ -50,9 +50,9 @@ pub(in super::super) fn line_summary(s: &Settings, l10n: L10n) -> String {
     words.dedup();
     words.extend((s.sleep_line_progress != SleepProgress::None).then_some("sleep-line-summary-progress"));
     if !s.sleep_line || words.is_empty() {
-        return l10n.t("switch-off").into_owned();
+        return l10n.t("sleep-line-off").into_owned();
     }
-    listed(words.into_iter().map(|word| Some(l10n.t(word).into_owned())))
+    listed(words.into_iter().map(|word| Some(l10n.t(word).into_owned())), l10n)
 }
 
 pub(in super::super) struct SleepLinePage {

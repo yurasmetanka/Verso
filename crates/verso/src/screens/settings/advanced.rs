@@ -29,7 +29,7 @@ pub(super) fn prelayout_label(mode: PrelayoutMode, l10n: L10n) -> Cow<'static, s
     l10n.t(match mode {
         PrelayoutMode::Automatic => "advanced-prelayout-auto",
         PrelayoutMode::ChargingOnly => "advanced-prelayout-charging",
-        PrelayoutMode::Off => "switch-off",
+        PrelayoutMode::Off => "advanced-prelayout-off",
     })
 }
 
@@ -99,15 +99,13 @@ impl Page for AdvancedPage {
         let store = &self.env.store;
         match (id, event) {
             ("hinting", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-sharper", |s| {
-                    s.font_hinting = if on { FontHinting::FontsOwn } else { FontHinting::Automatic }
-                });
+                save(store, cx, |s| s.font_hinting = if on { FontHinting::FontsOwn } else { FontHinting::Automatic });
             }
             ("hanging", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-hanging", |s| s.hanging_punctuation = on);
+                save(store, cx, |s| s.hanging_punctuation = on);
             }
             ("stop_kindle_store", RowEvent::Switch(on)) => {
-                save(store, cx, "settings-what-kindle-store", |s| s.stop_kindle_store = on);
+                save(store, cx, |s| s.stop_kindle_store = on);
             }
             ("ssh", RowEvent::Switch(on)) => self.net.set_ssh(on, cx),
             ("developer", RowEvent::Tap) => {
@@ -183,7 +181,7 @@ impl Page for ShapingPage {
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         if let ("shaping", RowEvent::Choose(i)) = (id, event) {
-            save(&self.store, cx, "settings-what-letters", |s| s.text_shaping = TextShaping::ALL[i]);
+            save(&self.store, cx, |s| s.text_shaping = TextShaping::ALL[i]);
         }
         Action::None
     }
@@ -221,9 +219,7 @@ impl Page for PrelayoutPage {
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         match (id, event) {
-            ("prelayout", RowEvent::Choose(i))
-                if save(&self.store, cx, "settings-what-prelayout", |s| s.prelayout = PRELAYOUT_MODES[i]) =>
-            {
+            ("prelayout", RowEvent::Choose(i)) if save(&self.store, cx, |s| s.prelayout = PRELAYOUT_MODES[i]) => {
                 Action::PrelayoutChanged
             }
             _ => Action::None,

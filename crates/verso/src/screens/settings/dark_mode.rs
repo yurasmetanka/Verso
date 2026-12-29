@@ -153,7 +153,7 @@ impl Page for DarkModePage {
                 ],
             ),
             Section::labelled(
-                l10n.t("dark-clear-after"),
+                l10n.t("dark-clear-label"),
                 vec![
                     // A number from a settings file edited by hand has no tile.
                     Row::choice(
@@ -193,7 +193,7 @@ impl Page for DarkModePage {
     /// reads the cadence from the settings.
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         if let ("dark_mode", RowEvent::Switch(on)) = (id, event) {
-            let saved = super::save(&self.store, cx, "settings-what-dark-mode", |s| s.dark_mode = on);
+            let saved = super::save(&self.store, cx, |s| s.dark_mode = on);
             return if saved { Action::DarkMode(on) } else { Action::None };
         }
         let before = self.store.settings();
@@ -205,7 +205,7 @@ impl Page for DarkModePage {
             ("pictures", RowEvent::Choose(i)) => dark.pictures = DARK_PICTURES[i],
             _ => return Action::None,
         }
-        let saved = super::save(&self.store, cx, "settings-what-dark-mode", |s| dark.apply(s));
+        let saved = super::save(&self.store, cx, |s| dark.apply(s));
         let after = self.store.settings().dark_refresh();
         if saved && after != before.dark_refresh() { Action::DarkRefresh(after) } else { Action::None }
     }

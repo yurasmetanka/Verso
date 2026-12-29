@@ -174,7 +174,7 @@ impl Places {
 
     pub(super) fn label(&self, key: &str, l10n: L10n) -> String {
         match key {
-            VERSO => "Verso".into(),
+            VERSO => crate::i18n::APP_NAME.into(),
             DOWNLOADS => l10n.t("dict-folders-downloads").into_owned(),
             _ => folder_label(Path::new(key), self.preset.as_deref(), l10n),
         }

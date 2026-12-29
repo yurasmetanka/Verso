@@ -201,7 +201,7 @@ impl SleepLine {
             return None;
         }
         if status.finished && !status.rereading {
-            let finished = || Text::plain(l10n.t("status-finished").into_owned());
+            let finished = || Text::plain(l10n.t("sleep-line-finished").into_owned());
             return Some(Self {
                 texts: chosen.first().map(|_| finished()).into_iter().collect(),
                 bar: (progress != SleepProgress::None).then(|| Bar { marks: Vec::new(), at: 1.0 }),

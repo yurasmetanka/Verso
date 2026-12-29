@@ -48,7 +48,7 @@ impl Page for GeneralPage {
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         if let ("confirm_exit", RowEvent::Switch(on)) = (id, event) {
-            save(&self.store, cx, "settings-what-exit-confirm", |s| s.confirm_exit = on);
+            save(&self.store, cx, |s| s.confirm_exit = on);
         }
         Action::None
     }
@@ -92,7 +92,7 @@ impl Page for HandPage {
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         if let ("hand", RowEvent::Choose(i)) = (id, event) {
-            save(&self.store, cx, "settings-what-hand", |s| s.set_hand(HANDS[i]));
+            save(&self.store, cx, |s| s.set_hand(HANDS[i]));
         }
         Action::None
     }
@@ -150,7 +150,7 @@ impl Page for LanguagePage {
         if let ("language", RowEvent::Choose(i)) = (id, event)
             && let Some(&language) = languages().get(i)
             && language != self.store.l10n()
-            && save(&self.store, cx, "settings-what-language", |s| s.set_language(language.code()))
+            && save(&self.store, cx, |s| s.set_language(language.code()))
         {
             return Action::Language;
         }

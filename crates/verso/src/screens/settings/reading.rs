@@ -101,11 +101,11 @@ impl Page for ReadingPage {
         let RowEvent::Switch(on) = event else { return Action::None };
         let store = &self.env.store;
         match id {
-            "fast_turns" => save(store, cx, "settings-what-fast-turns", |s| s.fast_page_turns = on),
-            "animation" => save(store, cx, "settings-what-page-animation", |s| s.page_animation = on),
-            "rtl_page_turns" => save(store, cx, "settings-what-rtl-turns", |s| s.rtl_page_turns = on),
-            "swap" => save(store, cx, "settings-what-page-buttons", |s| s.swap_page_buttons = on),
-            "double_tap" => save(store, cx, "settings-what-double-tap", |s| s.double_tap_turn = on),
+            "fast_turns" => save(store, cx, |s| s.fast_page_turns = on),
+            "animation" => save(store, cx, |s| s.page_animation = on),
+            "rtl_page_turns" => save(store, cx, |s| s.rtl_page_turns = on),
+            "swap" => save(store, cx, |s| s.swap_page_buttons = on),
+            "double_tap" => save(store, cx, |s| s.double_tap_turn = on),
             _ => false,
         };
         Action::None
@@ -198,13 +198,13 @@ impl Page for PagesPage {
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         match (id, event) {
             ("page_numbers", RowEvent::Choose(i)) => {
-                save(&self.store, cx, "settings-what-page-numbers", |s| s.page_numbers = Some(PageNumbers::ALL[i]));
+                save(&self.store, cx, |s| s.page_numbers = Some(PageNumbers::ALL[i]));
             }
             ("hide_notes", RowEvent::Switch(on)) => {
-                save(&self.store, cx, "settings-what-notes-progress", |s| s.hide_notes = on);
+                save(&self.store, cx, |s| s.hide_notes = on);
             }
             ("skip_hidden", RowEvent::Switch(on)) => {
-                save(&self.store, cx, "settings-what-skip-hidden", |s| s.skip_hidden = on);
+                save(&self.store, cx, |s| s.skip_hidden = on);
             }
             ("page_chars", RowEvent::Step(step)) => {
                 let chars = self.displayed_chars();
@@ -214,7 +214,7 @@ impl Page for PagesPage {
                 });
             }
             ("page_chars", RowEvent::Release) => {
-                self.chars.flush(&self.store, cx, "settings-what-page-chars", save_chars);
+                self.chars.flush(&self.store, cx, save_chars);
             }
             _ => {}
         }
@@ -228,7 +228,7 @@ impl Page for PagesPage {
     fn flush(&mut self, cx: Option<&mut EventCx>) -> anyhow::Result<()> {
         match cx {
             Some(cx) => {
-                self.chars.flush(&self.store, cx, "settings-what-page-chars", save_chars);
+                self.chars.flush(&self.store, cx, save_chars);
                 Ok(())
             }
             None => self.chars.flush_on_quit(&self.store, save_chars),
@@ -272,7 +272,7 @@ impl Page for TapZonesPage {
         let layout = if s.tap_zones == TapZones::Halves { HALF } else { SIDE };
         let on = if s.tap_turns { ON } else { OFF };
         // Search finds it by the panel's own name.
-        let taps = Row::choice("tap_turns", "", ["switch-on", "switch-off"].map(|key| l10n.t(key)), Some(on))
+        let taps = Row::choice("tap_turns", "", ["tap-turns-on", "tap-turns-off"].map(|key| l10n.t(key)), Some(on))
             .columns(1)
             .search("");
         if !s.tap_turns {
@@ -298,13 +298,13 @@ impl Page for TapZonesPage {
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         match (id, event) {
             ("zones", RowEvent::Choose(i)) => {
-                save(&self.store, cx, "settings-what-tap-zones", |s| {
+                save(&self.store, cx, |s| {
                     let zones = if i == HALF { TapZones::Halves } else { s.hand().side_zones() };
                     s.set_tap_zones(zones);
                 });
             }
             ("tap_turns", RowEvent::Choose(i)) => {
-                save(&self.store, cx, "settings-what-page-taps", |s| s.tap_turns = i == ON);
+                save(&self.store, cx, |s| s.tap_turns = i == ON);
             }
             _ => {}
         }
@@ -380,18 +380,10 @@ impl Page for HighlightsPage {
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         match (id, event) {
-            ("style", RowEvent::Choose(i)) => {
-                save(&self.store, cx, "settings-what-highlight-style", |s| s.highlight.style = Style::ALL[i])
-            }
-            ("color", RowEvent::Choose(i)) => {
-                save(&self.store, cx, "settings-what-highlight-colour", |s| s.highlight.color = Color::ALL[i])
-            }
-            ("corner", RowEvent::Switch(on)) => {
-                save(&self.store, cx, "settings-what-corner-tap", |s| s.bookmark_corner = on)
-            }
-            ("reading_mark", RowEvent::Switch(on)) => {
-                save(&self.store, cx, "settings-what-reading-mark", |s| s.reading_mark = on)
-            }
+            ("style", RowEvent::Choose(i)) => save(&self.store, cx, |s| s.highlight.style = Style::ALL[i]),
+            ("color", RowEvent::Choose(i)) => save(&self.store, cx, |s| s.highlight.color = Color::ALL[i]),
+            ("corner", RowEvent::Switch(on)) => save(&self.store, cx, |s| s.bookmark_corner = on),
+            ("reading_mark", RowEvent::Switch(on)) => save(&self.store, cx, |s| s.reading_mark = on),
             _ => false,
         };
         Action::None

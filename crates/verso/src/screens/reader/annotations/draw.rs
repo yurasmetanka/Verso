@@ -164,9 +164,8 @@ impl View {
             return;
         } else if !state.ready {
             (l10n.t("notes-loading"), None)
-        } else if let Some(color) = self.chip {
-            let color = color_name(color, l10n).to_lowercase();
-            (Cow::Owned(l10n.fmt("notes-no-color-highlights", &[("color", color.into())])), None)
+        } else if self.chip.is_some() {
+            (l10n.t("notes-no-highlights-in-color"), None)
         } else {
             match self.show {
                 Show::Highlights => (l10n.t("notes-empty-highlights"), None),
@@ -264,7 +263,7 @@ impl View {
         let mut title = one_line(&a.chapter);
         if title.is_empty() {
             let bookmark = a.kind == Kind::Bookmark;
-            title = l10n.t(if bookmark { "notes-bookmark-label" } else { "annotation-style-highlight" }).into_owned();
+            title = l10n.t(if bookmark { "notes-bookmark-label" } else { "notes-highlight-label" }).into_owned();
         }
         let label = row.and_then(|row| self.rows[row].label.as_deref());
         let short = l10n.t("library-action-open").into_owned();

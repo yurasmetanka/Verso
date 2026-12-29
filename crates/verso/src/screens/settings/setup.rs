@@ -281,7 +281,7 @@ impl SetupScreen {
     fn finish(&mut self, cx: &mut EventCx) -> Action {
         self.folders.save(cx);
         if !self.store.settings().setup_done {
-            save(&self.store, cx, "settings-what-settings", |s| s.setup_done = true);
+            save(&self.store, cx, |s| s.setup_done = true);
         }
         Action::Pop
     }
@@ -392,13 +392,11 @@ impl SetupScreen {
         self.stale = true;
         match target {
             Target::Hand(hand) => {
-                save(&self.store, cx, "settings-what-hand", |s| s.set_hand(hand));
+                save(&self.store, cx, |s| s.set_hand(hand));
                 self.place_bar(cx.theme);
             }
             Target::Turn(turn) => {
-                let what =
-                    if turn == pictures::Turn::Swipes { "settings-what-page-taps" } else { "settings-what-tap-zones" };
-                save(&self.store, cx, what, |s| turn.set(s));
+                save(&self.store, cx, |s| turn.set(s));
                 self.tried = None;
             }
             Target::Try => {
@@ -431,17 +429,17 @@ impl SetupScreen {
                 self.over = Some(Over::Language(PanelView::new(Box::new(LanguagePage::new(store.clone())))));
             }
             "corner" => {
-                save(store, cx, "settings-what-corner-tap", |s| s.bookmark_corner = on);
+                save(store, cx, |s| s.bookmark_corner = on);
                 self.tried = None;
             }
             "amazon" => {
-                save(store, cx, "settings-what-amazon", |s| s.amazon_progress = on);
+                save(store, cx, |s| s.amazon_progress = on);
             }
             "amazon_books" => {
-                save(store, cx, "settings-what-amazon-books", |s| s.amazon_books = on);
+                save(store, cx, |s| s.amazon_books = on);
             }
             "updates" => {
-                save(store, cx, "settings-what-update-checks", |s| s.check_updates = on);
+                save(store, cx, |s| s.check_updates = on);
             }
             "bring-amazon" => self.bring_over(Origin::Amazon),
             "transfer" => return self.open(&PageId::Transfer.into(), cx),

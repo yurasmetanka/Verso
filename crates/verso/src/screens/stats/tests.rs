@@ -543,9 +543,9 @@ fn a_finish_date_is_never_cut_by_the_author() {
         book.authors = author.into();
         super::panels::book_note(&mut x.text, &x.s.view(), &book, L10n::default(), 512, &x.t)
     };
-    assert_eq!(note(""), ["Finished 24 Oct"]);
-    assert_eq!(note("Rudyard Kipling"), ["Rudyard Kipling, Finished 24 Oct"]);
-    assert_eq!(note("Robert Louis Stevenson"), ["Robert Louis Stevenson", "Finished 24 Oct"]);
+    assert_eq!(note(""), ["Finished: 24 Oct"]);
+    assert_eq!(note("Rudyard Kipling"), ["Rudyard Kipling, Finished: 24 Oct"]);
+    assert_eq!(note("Robert Louis Stevenson"), ["Robert Louis Stevenson", "Finished: 24 Oct"]);
 }
 
 #[test]

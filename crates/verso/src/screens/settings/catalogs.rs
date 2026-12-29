@@ -31,7 +31,6 @@ pub(super) fn catalogs_summary(store: &Store) -> String {
     let l10n = store.l10n();
     match store.catalogs().len() {
         0 => l10n.t("catalog-none").into_owned(),
-        1 => l10n.t("catalog-count-one").into_owned(),
         count => l10n.count("catalog-count", count),
     }
 }

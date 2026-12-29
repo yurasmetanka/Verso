@@ -284,10 +284,10 @@ fn mixed_selection_delete_confirms_once_and_batches_updates() -> anyhow::Result<
         assert!(!books.has_pending_work() && folder.exists(), "counting does not delete or redispatch");
         wait_deleting(&mut books, cx);
         let question = books.ask().unwrap();
-        assert_eq!(question.title(cx.l10n), "Delete these 2?");
+        assert_eq!(question.title(cx.l10n), "Delete 2 items?");
         assert_eq!(
             question.text(),
-            "2 folders, 2 books and 1 other file go from this Kindle, with your place in each book."
+            "These go from this Kindle, with your place in each book: 2 folders, 2 books and 1 other file."
         );
         books.answer(false, cx);
         assert!(folder.exists() && books.selection.is_some());
@@ -372,10 +372,10 @@ fn finishing_several_counts_the_books_in_folders_and_ends_the_selection() -> any
         books.navigate(Some("/books".into()), cx);
         for (title, text, done, toast) in [
             (
-                "Finish these 2?",
+                "Finish 2 items?",
                 "The 20 books not finished yet will be marked as finished. Your place in each stays.",
                 true,
-                "Marked 20 books finished",
+                "Marked 20 books as finished",
             ),
             (
                 "Not finished any more?",

@@ -230,7 +230,7 @@ impl Page for SleepPicturePage {
         }
         if let Some(GridEvent::Tapped(i)) = event {
             let name = self.pictures.ready[i].name.clone();
-            let saved = save(self.store(), cx, "settings-what-sleep-screen", |s| {
+            let saved = save(self.store(), cx, |s| {
                 s.sleep_picture = Some(name);
                 s.sleep_order = SleepOrder::Selected;
             });

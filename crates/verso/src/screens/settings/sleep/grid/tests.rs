@@ -66,7 +66,7 @@ fn a_failed_save_keeps_the_grid_open() {
         page.fill_gesture(&Gesture::Down(dog), cx);
         page.fill_gesture(&Gesture::Tap(dog), cx);
     });
-    assert_eq!(toast.as_deref(), Some("Couldn’t save sleep screen"));
+    assert_eq!(toast.as_deref(), Some("Couldn’t save this setting"));
     assert!(page.next().is_none(), "it stays open");
     assert_eq!(store.settings().sleep_picture.as_deref(), Some("cat.png"));
 }

@@ -191,7 +191,7 @@ impl Installed {
             Ok(f) => f.format,
             Err(e) => return Ok(Recorded::Damaged(e.into())),
         };
-        anyhow::ensure!(format == INSTALLED_FORMAT, "format {format}, from a newer Verso");
+        anyhow::ensure!(format == INSTALLED_FORMAT, "format {format}, from a newer version");
         Ok(match serde_json::from_slice::<Self>(&bytes) {
             Ok(mut installed) => {
                 // Verso only records catalog ids; anything else was edited
