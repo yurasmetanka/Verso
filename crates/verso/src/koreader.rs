@@ -68,8 +68,7 @@ const FLOWING: [&str; 6] = ["epub", "fb2", "fbz", "txt", "mobi", "prc"];
 /// only: `Book.fb2.zip` keeps `Book.fb2.sdr/metadata.zip.lua`. Each format
 /// keeps its own file there, so a sidecar shared by `Book.epub` and
 /// `Book.pdf` works too. None for other books: KFX, which KOReader doesn't
-/// open, and Markdown (which also keeps the user guide, `crate::guide`, out
-/// of KOReader's positions).
+/// open, and Markdown.
 pub fn metadata_path(book: &Path) -> Option<PathBuf> {
     let ext = book.extension()?.to_str()?;
     let known = FLOWING.iter().chain(&PAGED).any(|p| ext.eq_ignore_ascii_case(p))

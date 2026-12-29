@@ -1,4 +1,4 @@
-//! General → Help: the user guide as a book, the gestures, a problem report
+//! General → Help: the user guide (`guide`), the gestures, a problem report
 //! (built on its own thread; a panel says where it was saved and where to send
 //! it), first-time setup again, and About this Kindle.
 use crate::report::Building;
@@ -55,9 +55,7 @@ impl Page for HelpPage {
         let creating = self.report.is_some();
         let report = l10n.t(if creating { "help-creating-report" } else { "help-report" });
         vec![Section::new(vec![
-            Row::link("guide", l10n.t("help-open-guide"))
-                .sub(l10n.t("help-guide-line"))
-                .keywords(l10n.keywords("help-kw-guide")),
+            PageId::UserGuide.link("guide", store).sub(l10n.t("help-guide-chapters")),
             PageId::Gestures.link("gestures", store).sub(l10n.t("help-gestures-line")),
             Row::link("report", report)
                 .sub(l10n.t("help-report-sends"))
@@ -73,7 +71,6 @@ impl Page for HelpPage {
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
         match (id, event) {
-            ("guide", RowEvent::Tap) => return Action::OpenUserGuide,
             ("setup", RowEvent::Tap) => {
                 let (store, waker) = (self.env.store.clone(), self.env.waker.clone());
                 let setup = SetupScreen::new(cx.theme, cx.screen, store, waker, false);

@@ -785,8 +785,6 @@ help-kw-guide = manual, guia, instruccions
 help-run-setup = Torna a fer la configuració inicial
 help-kw-setup = primer ús, benvinguda
 help-kw-report = error, registre, comentaris, assistència
-# The user guide's title in the reader. The guide is in English, so this one is never translated.
-user-guide-title = Verso User Guide
 library-preview-stack = Pila
 library-preview-icon = Icona
 library-covers-series = números de la sèrie

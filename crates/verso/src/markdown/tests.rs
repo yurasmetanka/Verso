@@ -368,17 +368,6 @@ fn huge_heading_reads_ahead_only_its_start() {
 }
 
 #[test]
-fn user_guide_links_reach_its_headings() {
-    let html = to_xhtml(include_str!("../../../../docs/user-guide.md"), "guide").xhtml;
-    let targets: Vec<&str> =
-        html.match_indices("href=\"#").map(|(i, _)| html[i + 7..].split('"').next().unwrap()).collect();
-    assert!(!targets.is_empty());
-    for target in targets {
-        assert!(html.contains(&format!(" id=\"{target}\"")), "no heading for #{target}");
-    }
-}
-
-#[test]
 fn synopsis_reads_bounded_prefix_on_large_files() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let pad_len = MAX_FRONTMATTER_BYTES + 4096;

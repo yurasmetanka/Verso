@@ -556,9 +556,6 @@ impl Screen for Books {
         }
         Action::None
     }
-    fn open_user_guide(&mut self, cx: &mut EventCx) -> bool {
-        self.leave_for_guide(cx)
-    }
     fn open_place(&mut self, place: crate::screens::nav::Place, cx: &mut EventCx) -> Action {
         self.go_to(place, cx)
     }
