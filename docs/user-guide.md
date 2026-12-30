@@ -790,7 +790,7 @@ and Finnish), **Русский**, **Українська**, **العربية** (
   - **In lists and menus, after this many pages** counts each screen you open or
     close, such as a page of Settings, and each page of a list. The lists in a
     book, such as Contents, Notes and Search, count too. It has the same
-    choices, and *6* is the default. Library covers already flash when their
+    choices, and *Never* is the default. Library covers already flash when their
     page changes.
   - Dark mode has its own choices for books: see [Dark mode](#dark-mode).
 - **Deeper blacks in pictures** (**Settings → Screen**, on by default): makes

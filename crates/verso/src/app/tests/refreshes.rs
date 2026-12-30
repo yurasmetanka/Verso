@@ -373,6 +373,10 @@ fn screen_changes_flash_every_screen_flash() {
         app.apply(action);
         full(app)
     };
+    // Off by default.
+    assert!(!change(&mut d.app, Action::Push(screen(200, false))));
+    assert!(!change(&mut d.app, Action::Pop));
+
     d.store.update_settings(|s| s.screen_flash = 3).unwrap();
     assert!(!change(&mut d.app, Action::Push(screen(200, false))));
     page.set(true);

@@ -330,7 +330,7 @@ impl Default for Settings {
             library_folders: None,
             catalog_folder: None,
             page_flash: DEFAULT_PAGE_FLASH,
-            screen_flash: DEFAULT_SCREEN_FLASH,
+            screen_flash: 0,
             tap_zones: TapZones::Standard,
             hand: Some(Hand::Right),
             tap_turns: true,
@@ -572,9 +572,6 @@ pub enum GoalKind {
     Pages,
 }
 pub const DEFAULT_PAGE_FLASH: u32 = 0;
-/// The clean-up of press marks and closed panels has no flash, so what it
-/// leaves goes with this one.
-pub const DEFAULT_SCREEN_FLASH: u32 = 6;
 /// The Top Drawer's tiles on a new install.
 pub const DRAWER_TILES: [Tile; 9] = [
     Tile::Wifi,
@@ -1767,7 +1764,6 @@ mod tests {
             (settings.page_flash, settings.tap_zones, settings.bookmark_corner, settings.rtl_page_turns),
             (0, TapZones::Standard, true, true)
         );
-        assert_eq!(settings.screen_flash, 6, "a file from before it was a setting");
         assert!(settings.reading_mark);
         assert_eq!((settings.home_recent_books, settings.home_reading_stats), (true, true));
         settings.page_flash = 6;
