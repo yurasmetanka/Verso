@@ -173,8 +173,8 @@ impl FrameDiff {
     /// Finds what changed in `canvas` since the last frame (outside `skip`,
     /// as in `changed_outside`), makes its `Fast` tiles black and white
     /// (`binarize_fast`), remembers the frame, and returns the screen updates
-    /// to send (`plan`). `clean` counts as changed. The tile map and the planner's lists are kept for
-    /// the next frame.
+    /// to send (`plan`). `clean` counts as changed. The tile map and the
+    /// planner's lists are kept for the next frame.
     pub fn present(
         &mut self,
         canvas: &mut Canvas,
@@ -425,9 +425,9 @@ impl Planner {
         updates
     }
 
-    /// Splits a `Ui` or `Tidy` update into strips one above the other where its box is
-    /// mostly unchanged: the book menu's panel and the bar it grows out of
-    /// make an L, and the page beside the panel must not be refreshed. Two
+    /// Splits a `Ui` or `Tidy` update into strips one above the other where its
+    /// box is mostly unchanged: the book menu's panel and the bar it grows out
+    /// of make an L, and the page beside the panel must not be refreshed. Two
     /// strips, or three where the panel reaches the status bar too; they have
     /// to save a quarter of the screen to be worth another refresh.
     fn split_corners(&self, updates: &mut Vec<Update>, tiles: &Tiles, bounds: Rect, forced: &[Update]) {

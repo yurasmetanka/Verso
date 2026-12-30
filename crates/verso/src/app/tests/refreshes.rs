@@ -231,6 +231,7 @@ fn touch_release_cleans_fast_debt_without_a_screen_change() {
     assert_eq!(app.frame(), vec![Update { rect, mode: RefreshMode::Tidy }]);
     assert!(app.fast_debt.is_empty());
 }
+
 /// Where a panel was is tidied up, and all else in that frame with
 /// it, so that no refresh waits for another.
 #[test]
