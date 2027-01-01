@@ -38,6 +38,9 @@ pub enum Held {
     Repeats,
     /// It can be dragged from here: a finger that slides isn't tapping it.
     Drags,
+    /// As `Drags`, and it follows the finger at once, without a hold
+    /// (`GestureDetector::drag_soon`).
+    Follows,
 }
 
 /// Something that can be tapped, as it is on the panel.

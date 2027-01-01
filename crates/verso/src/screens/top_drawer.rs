@@ -11,7 +11,7 @@
 //! in two columns and more in three; a wide screen always has three (`layout`).
 //!
 //! Some tiles show only where they do something (`TileSupport`): Bluetooth
-//! once a reading finds the device has it, Page turn animation and Swipe flash
+//! once a reading finds the device has it, Page turn animation and Slide flash
 //! where the display can animate, Swap page buttons with page buttons, Deep
 //! black on black and white screens, and Sync while progress sync isn't Off.
 //! A tile is black while what it switches is on, dashed while it switches and
@@ -117,7 +117,7 @@ pub enum Tile {
 }
 
 /// The tiles only some Kindles can show: Bluetooth once a reading finds
-/// it, Page turn animation and Swipe flash where the display can (`Store::has_page_animation`),
+/// it, Page turn animation and Slide flash where the display can (`Store::has_page_animation`),
 /// Swap page buttons where there are some (`Store::has_page_buttons`),
 /// Deep black on black and white screens (`Store::color_mode`),
 /// and Sync while progress sync isn't Off.

@@ -1,4 +1,4 @@
-//! Moving tiles: by dragging, by tapping, and what neither changes. That the
+//! Moving tiles: with the button, by dragging, and what neither changes. That the
 //! page fits every screen is in `settings/tests.rs`, with `fit_errors` here for
 //! every number of tiles.
 use super::super::frame::SettingsFrame;
@@ -6,11 +6,10 @@ use super::super::testing::{env, with_cx};
 use super::super::tests::Bench;
 use super::*;
 use crate::gfx::ColorMode;
-use crate::platform::Update;
 use crate::screens::Screen;
 use crate::store::{Hand, MAX_DRAWER_TILES};
 use crate::ui::fit::SCREENS;
-use crate::ui::theme::PAPER;
+use crate::ui::theme::INK_FILL;
 use Tile::*;
 
 /// Seven tiles in two columns, as in the design.
@@ -27,59 +26,54 @@ fn set(store: &Store, tiles: &[Tile]) {
     store.update_settings(|s| s.drawer_tiles = tiles.to_vec()).unwrap();
 }
 
-/// Where the tiles and the lines are when `store`'s tiles show.
-struct Spots {
-    page: DrawerPage,
+fn page(b: &Bench) -> &DrawerPage {
+    b.frame.page().expect("quick settings")
 }
 
-impl Spots {
-    fn new(b: &Bench, store: &Store) -> Self {
-        let mut page = DrawerPage::new(store);
-        page.place_fill(b.screen, b.frame.panel_area(), &b.t);
-        Self { page }
-    }
-
-    fn layout(&self) -> &Layout {
-        self.page.layout.as_ref().unwrap()
-    }
-
-    fn tile(&self, tile: Tile) -> Point {
-        self.page.tiles.iter().find(|(k, _)| *k == tile).expect("shown").1.rect().center()
-    }
-
-    /// Near the left or the right edge of `tile`.
-    fn beside(&self, tile: Tile, after: bool) -> Point {
-        let r = self.page.tiles.iter().find(|(k, _)| *k == tile).expect("shown").1.rect();
-        Point::new(if after { r.right() - 5 } else { r.x + 5 }, r.center().y)
-    }
-
-    /// On the block's name, where no tile is.
-    fn block(&self) -> Point {
-        self.layout().block_label.center()
-    }
-
-    /// Right of the last tile, at the edge of the panel.
-    fn empty(&self) -> Point {
-        let last = self.layout().cells.last().unwrap();
-        Point::new(self.layout().panel.rect().right() - 10, last.center().y)
-    }
-
-    /// Neither in the panel nor in the block.
-    fn nowhere(&self) -> Point {
-        self.layout().title.center()
-    }
+fn layout(b: &Bench) -> &Layout {
+    page(b).layout.as_ref().expect("drawn")
 }
 
+/// The middle of `tile` where it shows now.
+fn on(b: &Bench, tile: Tile) -> Point {
+    page(b).tiles.iter().find(|(k, _)| *k == tile).expect("shown").1.rect().center()
+}
+
+/// On the block's name, where no tile is.
+fn on_block(b: &Bench) -> Point {
+    layout(b).block_label.center()
+}
+
+/// Neither in the panel nor in the block.
+fn nowhere(b: &Bench) -> Point {
+    layout(b).title.center()
+}
+
+/// The panel's tiles as they show.
+fn shows(b: &Bench) -> Vec<Tile> {
+    let n = layout(b).cells.len();
+    page(b).tiles[..n].iter().map(|(tile, _)| *tile).collect()
+}
+
+/// The finger goes from `from` to `to` and is still down.
+fn hold(b: &mut Bench, from: Point, to: Point) {
+    b.gesture(Gesture::Down(from));
+    b.gesture(Gesture::Move(to));
+}
+
+/// Without drawing what came of it: whether that is asked for.
+fn undrawn(b: &mut Bench, g: Gesture) -> bool {
+    let mut redraws = false;
+    with_cx(&b.t, b.screen, &mut redraws, |cx| {
+        b.frame.on_gesture(g, cx);
+    });
+    redraws
+}
+
+/// A slow drag, which the detector ends like this.
 fn drag(b: &mut Bench, from: Point, to: Point) {
     hold(b, from, to);
-    b.gesture(Gesture::End(to));
-}
-
-/// The finger is still down at `to`.
-fn hold(b: &mut Bench, from: Point, to: Point) {
-    for g in [Gesture::Down(from), Gesture::LongPress(from), Gesture::Move(to)] {
-        b.gesture(g);
-    }
+    b.gesture(Gesture::Cancel(to));
 }
 
 fn tap(b: &mut Bench, p: Point) {
@@ -87,106 +81,186 @@ fn tap(b: &mut Bench, p: Point) {
     b.gesture(Gesture::Tap(p));
 }
 
-/// A dragged tile goes into the gap the finger is nearest to, and the others
-/// move along: from the block and within the panel, both ways, before the first
-/// tile and after the last. Settings moves too. The other hand and a device on
-/// its side only change where the tiles are.
+/// A tap picks a tile, of the panel or the block, and its button puts it in
+/// after the last one or takes it out. The tile stays picked. Another tap on it
+/// lets go of it, one beside the tiles does nothing, and no tap moves a tile.
 #[test]
-fn a_dragged_tile_is_put_where_the_line_is() {
+fn the_button_puts_the_picked_tile_in_and_takes_it_out() {
     let dir = tempfile::tempdir().unwrap();
     let store = store_with(&dir, &SEVEN);
-    for hand in [Hand::Right, Hand::Left] {
+    let mut b = Bench::new(&store, PageId::TopDrawer);
+    let saves = store.settings_saves();
+    for (tile, button) in [(Sleep, true), (Settings, false), (Wifi, true), (About, true), (Sleep, true)] {
+        let p = on(&b, tile);
+        tap(&mut b, p);
+        assert_eq!((page(&b).picked, page(&b).button.is_some()), (Some(tile), button));
+    }
+    let p = on_block(&b);
+    tap(&mut b, p);
+    assert_eq!((page(&b).picked, store.settings_saves()), (Some(Sleep), saves), "only picked so far");
+
+    let p = page(&b).button.unwrap().center();
+    tap(&mut b, p);
+    assert_eq!(store.settings().drawer_tiles, [&SEVEN[..], &[Sleep]].concat());
+    assert_eq!(page(&b).picked, Some(Sleep));
+    // The block may be lower now, and the button with it.
+    let p = page(&b).button.unwrap().center();
+    tap(&mut b, p);
+    assert_eq!((store.settings().drawer_tiles, page(&b).picked), (SEVEN.to_vec(), Some(Sleep)));
+
+    let p = on(&b, Sleep);
+    b.gesture(Gesture::Down(p));
+    b.gesture(Gesture::LongPress(p));
+    b.gesture(Gesture::End(p));
+    assert_eq!((page(&b).picked, page(&b).button), (None, None), "a hold is a slow tap");
+}
+
+/// A dragged tile takes the place of the tile the finger is on, and the others
+/// move along, for both hands. The page shows it before the finger lifts, and
+/// the tile is the picked one. Settings moves too.
+#[test]
+fn a_dragged_tile_takes_the_place_under_the_finger() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store_with(&dir, &SEVEN);
+    for (hand, tile, place, expected) in [
+        (Hand::Right, Sleep, Wifi, vec![Sleep, Wifi, DarkMode, TapTurns, Refresh, Transfer, Exit, Settings]),
+        (Hand::Left, Sleep, Refresh, vec![Wifi, DarkMode, TapTurns, Sleep, Refresh, Transfer, Exit, Settings]),
+        (Hand::Right, Wifi, Refresh, vec![DarkMode, TapTurns, Refresh, Wifi, Transfer, Exit, Settings]),
+        (Hand::Left, Exit, DarkMode, vec![Wifi, Exit, DarkMode, TapTurns, Refresh, Transfer, Settings]),
+        (Hand::Right, Wifi, Settings, vec![DarkMode, TapTurns, Refresh, Transfer, Exit, Settings, Wifi]),
+        (Hand::Left, Settings, Wifi, vec![Settings, Wifi, DarkMode, TapTurns, Refresh, Transfer, Exit]),
+    ] {
         store.update_settings(|s| s.set_hand(hand)).unwrap();
-        for (tile, next_to, after, expected) in [
-            (Sleep, Wifi, false, vec![Sleep, Wifi, DarkMode, TapTurns, Refresh, Transfer, Exit, Settings]),
-            (Sleep, TapTurns, true, vec![Wifi, DarkMode, TapTurns, Sleep, Refresh, Transfer, Exit, Settings]),
-            (Sleep, Refresh, false, vec![Wifi, DarkMode, TapTurns, Sleep, Refresh, Transfer, Exit, Settings]),
-            (Sleep, Settings, true, vec![Wifi, DarkMode, TapTurns, Refresh, Transfer, Exit, Settings, Sleep]),
-            (Wifi, Refresh, true, vec![DarkMode, TapTurns, Refresh, Wifi, Transfer, Exit, Settings]),
-            (Exit, DarkMode, false, vec![Wifi, Exit, DarkMode, TapTurns, Refresh, Transfer, Settings]),
-            (Settings, Wifi, false, vec![Settings, Wifi, DarkMode, TapTurns, Refresh, Transfer, Exit]),
-        ] {
-            set(&store, &SEVEN);
-            let mut b = Bench::new(&store, PageId::TopDrawer);
-            let spots = Spots::new(&b, &store);
-            drag(&mut b, spots.tile(tile), spots.beside(next_to, after));
-            assert_eq!(store.settings().drawer_tiles, expected, "{tile:?} by {next_to:?}, {hand:?}");
+        set(&store, &SEVEN);
+        let mut b = Bench::new(&store, PageId::TopDrawer);
+        let saves = store.settings_saves();
+        let (from, to) = (on(&b, tile), on(&b, place));
+        hold(&mut b, from, to);
+        assert_eq!((shows(&b), page(&b).picked), (expected.clone(), Some(tile)), "{tile:?} on {place:?}");
+        assert_eq!(store.settings_saves(), saves, "not before the finger lifts");
+        b.gesture(Gesture::Cancel(to));
+        assert_eq!((shows(&b), store.settings().drawer_tiles), (expected.clone(), expected));
+    }
+}
+
+/// So quick that only the end of it was seen: still a drag, also where quick
+/// settings opens elsewhere.
+#[test]
+fn a_flick_on_a_tile_drags_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store_with(&dir, &SEVEN);
+    let mut b = Bench::new(&store, PageId::TopDrawer);
+    let (from, to) = (on(&b, Wifi), on_block(&b));
+    b.gesture(Gesture::Down(from));
+    b.gesture(Gesture::Swipe { dir: crate::ui::gesture::Direction::Down, from, to });
+    assert_eq!(store.settings().drawer_tiles, SEVEN[1..]);
+    assert!(!b.frame.allows_top_drawer(), "a swipe down here opens nothing");
+}
+
+/// Wherever the finger is, its tile is under it when that is a place for it,
+/// and a finger that stays there changes nothing more, though the panel and the
+/// block have changed their size: with a ninth tile the panel gets a third
+/// column and loses a row. Lifting keeps what shows.
+#[test]
+fn a_still_finger_never_moves_a_tile() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store_with(&dir, &[]);
+    for n in [1, 2, 7, 8, 9, 10, 11, 12] {
+        let tiles: Vec<Tile> = Tile::ALL.into_iter().filter(|&k| k != Settings).take(n - 1).chain([Settings]).collect();
+        set(&store, &tiles);
+        let mut b = Bench::new(&store, PageId::TopDrawer);
+        for tile in [Some(tiles[0]), (n < MAX_DRAWER_TILES).then_some(Ssh)].into_iter().flatten() {
+            let from = on(&b, tile);
+            let all =
+                (0..b.screen.h).step_by(41).flat_map(|y| (0..b.screen.w).step_by(67).map(move |x| Point::new(x, y)));
+            for p in all.collect::<Vec<_>>() {
+                undrawn(&mut b, Gesture::Down(from));
+                undrawn(&mut b, Gesture::Move(p));
+                let (now, spot) = (shows(&b), layout(&b).cells.iter().position(|cell| cell.contains(p)));
+                if let Some(i) = spot {
+                    assert_eq!(now[i], tile, "{n} tiles, at {p:?}");
+                }
+                for _ in 0..2 {
+                    undrawn(&mut b, Gesture::Move(p));
+                    assert_eq!(shows(&b), now, "{n} tiles, {tile:?} at {p:?}");
+                }
+                undrawn(&mut b, Gesture::Cancel(Point::default()));
+            }
         }
     }
 }
 
-/// Dragged to the block a tile leaves the panel, but Settings doesn't. A drag
-/// that ends elsewhere, in its own place, without moving, or that sleep or a
-/// second touch cuts short changes nothing, nor does a swipe that was no hold.
+/// The two cases above that are easy to get wrong, one by one: a ninth tile
+/// dropped on the row that goes away when it comes, and the ninth leaving to a
+/// block that is lower without it.
 #[test]
-fn a_tile_leaves_through_the_block_and_nothing_else_changes_it() {
+fn the_panel_changes_its_columns_under_the_finger() {
+    let dir = tempfile::tempdir().unwrap();
+    let eight = [Wifi, DarkMode, TapTurns, Refresh, Transfer, Exit, Sleep, Settings];
+    let store = store_with(&dir, &eight);
+    let mut b = Bench::new(&store, PageId::TopDrawer);
+    let fourth_row = on(&b, Settings);
+    let from = on(&b, About);
+    hold(&mut b, from, fourth_row);
+    let last_row = layout(&b).cells[6].y;
+    assert!(layout(&b).cells.len() == 9 && fourth_row.y > last_row, "three rows now");
+    assert!(shows(&b)[6..].contains(&About), "in the row nearest to the finger");
+    let now = shows(&b);
+    b.gesture(Gesture::Cancel(fourth_row));
+    assert_eq!(store.settings().drawer_tiles, now);
+
+    // And out again: the block grows upward under the finger, or shrinks.
+    let (from, to) = (on(&b, About), on_block(&b));
+    hold(&mut b, from, to);
+    b.gesture(Gesture::Move(to));
+    assert_eq!((shows(&b).len(), layout(&b).cells[7].y > last_row), (8, true));
+    b.gesture(Gesture::Cancel(to));
+    assert_eq!(store.settings().drawer_tiles.len(), 8);
+}
+
+/// Taken out and back, a tile is where it was, and nothing is saved. Nor does a
+/// drag that ends beside both blocks or is cut short by the app, by sleep or by
+/// another touch, or Settings on the block. The tile stays picked.
+#[test]
+fn a_drag_that_comes_to_nothing_puts_all_back() {
     let dir = tempfile::tempdir().unwrap();
     let store = store_with(&dir, &SEVEN);
     let mut b = Bench::new(&store, PageId::TopDrawer);
-    let spots = Spots::new(&b, &store);
     let saves = store.settings_saves();
-    let (wifi, sleep) = (spots.tile(Wifi), spots.tile(Sleep));
-    drag(&mut b, wifi, spots.nowhere());
-    drag(&mut b, wifi, spots.beside(Wifi, true));
-    drag(&mut b, sleep, spots.block());
-    drag(&mut b, spots.tile(Settings), spots.block());
-    b.gesture(Gesture::Down(wifi));
-    b.gesture(Gesture::LongPress(wifi));
-    b.gesture(Gesture::End(wifi));
-    hold(&mut b, wifi, spots.tile(Exit));
-    b.frame.on_sleep();
-    b.gesture(Gesture::End(spots.tile(Exit)));
-    hold(&mut b, wifi, spots.tile(Exit));
-    b.gesture(Gesture::Cancel(spots.tile(Exit)));
-    // From the panel's top down, as quick settings opens elsewhere.
-    b.gesture(Gesture::Down(wifi));
-    b.gesture(Gesture::Move(spots.block()));
-    b.gesture(Gesture::Swipe { dir: crate::ui::gesture::Direction::Down, from: wifi, to: spots.block() });
-    assert_eq!((store.settings_saves(), store.settings().drawer_tiles), (saves, SEVEN.to_vec()));
-    assert!(!b.frame.allows_top_drawer(), "a swipe down here opens nothing");
+    let (wifi, exit) = (on(&b, Wifi), on(&b, Exit));
+    let (block, nowhere) = (on_block(&b), nowhere(&b));
 
-    drag(&mut b, wifi, spots.block());
-    assert_eq!(store.settings().drawer_tiles, SEVEN[1..]);
-    // It is where it always is among the others.
-    let others = Order::read(&store).others();
+    hold(&mut b, wifi, block);
+    assert_eq!(shows(&b), SEVEN[1..]);
+    let others = Order::read(&store).without(Wifi).unwrap().others();
     assert!(others.iter().map(|&k| Tile::ALL.iter().position(|&a| a == k)).is_sorted() && others.contains(&Wifi));
+    b.gesture(Gesture::Move(nowhere));
+    assert_eq!(shows(&b), SEVEN);
+    b.gesture(Gesture::Move(wifi));
+    b.gesture(Gesture::Cancel(wifi));
+    drag(&mut b, wifi, nowhere);
+
+    let settings = on(&b, Settings);
+    drag(&mut b, settings, block);
+    assert_eq!(page(&b).picked, Some(Settings));
+
+    hold(&mut b, wifi, exit);
+    b.gesture(Gesture::Cancel(Point::default()));
+    assert_eq!((shows(&b), page(&b).picked), (SEVEN.to_vec(), Some(Wifi)));
+    hold(&mut b, wifi, exit);
+    b.frame.on_sleep();
+    b.draw();
+    assert_eq!(shows(&b), SEVEN);
+    b.gesture(Gesture::Cancel(exit));
+    hold(&mut b, wifi, exit);
+    b.gesture(Gesture::Down(nowhere));
+    b.gesture(Gesture::Tap(nowhere));
+    assert_eq!((shows(&b), store.settings_saves()), (SEVEN.to_vec(), saves));
 }
 
-/// A tap picks a tile. The next goes before the tapped tile, to the end on an
-/// empty place, or out on the block. The black tile again, a tap elsewhere, and
-/// Settings on the block change nothing; another tile of the block is picked
-/// instead.
-#[test]
-fn tapping_moves_a_tile_as_dragging_does() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = store_with(&dir, &SEVEN);
-    let run = |taps: &dyn Fn(&Spots) -> Vec<Point>| {
-        set(&store, &SEVEN);
-        let mut b = Bench::new(&store, PageId::TopDrawer);
-        let spots = Spots::new(&b, &store);
-        taps(&spots).into_iter().for_each(|p| tap(&mut b, p));
-        store.settings().drawer_tiles
-    };
-    let same = SEVEN.to_vec();
-    let before_refresh = vec![Wifi, DarkMode, TapTurns, Sleep, Refresh, Transfer, Exit, Settings];
-    // Anywhere on the tile, also right of its middle.
-    assert_eq!(run(&|s| vec![s.tile(Sleep), s.beside(Refresh, true)]), before_refresh);
-    let at_end = vec![DarkMode, TapTurns, Refresh, Transfer, Exit, Settings, Wifi];
-    assert_eq!(run(&|s| vec![s.tile(Wifi), s.empty()]), at_end);
-    let under = |s: &Spots| Point { y: s.layout().panel.rect().bottom() - 5, ..s.beside(Settings, false) };
-    assert_eq!(run(&|s| vec![s.tile(Wifi), under(s)]), at_end);
-    assert_eq!(run(&|s| vec![s.tile(Wifi), s.block()]), SEVEN[1..]);
-    assert_eq!(run(&|s| vec![s.tile(Wifi), s.tile(Sleep)]), SEVEN[1..], "a tile there counts as the block");
-    assert_eq!(run(&|s| vec![s.tile(About), s.tile(Sleep), s.tile(Refresh)]), before_refresh);
-    assert_eq!(run(&|s| vec![s.tile(Settings), s.block()]), same);
-    for let_be in [Spots::nowhere, |s: &Spots| s.tile(Sleep)] {
-        // Nothing is picked after it: the next tap only picks.
-        assert_eq!(run(&|s| vec![s.tile(Sleep), let_be(s), s.tile(Refresh)]), same);
-    }
-}
-
-/// With twelve in the panel the others are gray and can't come in, and the page
-/// says so; the twelve still move, and one that leaves makes room.
+/// With twelve in the panel the others can still be picked, but have no button
+/// and don't come in, and the page says so. The twelve still move, and one that
+/// leaves makes room.
 #[test]
 fn a_full_panel_takes_no_more() {
     let dir = tempfile::tempdir().unwrap();
@@ -194,23 +268,26 @@ fn a_full_panel_takes_no_more() {
         [Wifi, Bluetooth, DarkMode, Orientation, Refresh, Transfer, Calibre, TapTurns, Sleep, Exit, Report, Settings];
     let store = store_with(&dir, &twelve);
     let mut b = Bench::new(&store, PageId::TopDrawer);
-    let spots = Spots::new(&b, &store);
-    let l10n = store.l10n();
-    assert_eq!(spots.page.words(l10n)[0].0, "12 is the most. Take one out first.");
-    assert!(spots.page.tiles[MAX_DRAWER_TILES..].iter().all(|(_, button)| button.dimmed));
-    drag(&mut b, spots.tile(About), spots.tile(Wifi));
-    tap(&mut b, spots.tile(About));
-    tap(&mut b, spots.tile(Wifi));
-    assert_eq!(store.settings().drawer_tiles, twelve, "Wi-Fi was only picked");
-    tap(&mut b, spots.empty());
+    let (about, wifi) = (on(&b, About), on(&b, Wifi));
+    hold(&mut b, about, wifi);
+    assert_eq!((shows(&b), page(&b).picked), (twelve.to_vec(), Some(About)));
+    let says = |b: &Bench| {
+        let (_, about) = page(b).words(page(b).picked, &mut TextRenderer::new(), &b.t, layout(b));
+        about.unwrap().words().join(" ")
+    };
+    assert!(says(&b).contains("12 is the most. Take one out first."));
+    b.gesture(Gesture::Cancel(wifi));
+    assert_eq!((page(&b).button, store.settings().drawer_tiles), (None, twelve.to_vec()));
+
+    let to = on(&b, Settings);
+    drag(&mut b, wifi, to);
     assert_eq!(store.settings().drawer_tiles, [&twelve[1..], &twelve[..1]].concat());
-    let spots = Spots::new(&b, &store);
-    drag(&mut b, spots.tile(Report), spots.block());
-    let spots = Spots::new(&b, &store);
-    assert!(!spots.page.order.is_full());
-    drag(&mut b, spots.tile(About), spots.beside(Wifi, false));
-    assert_eq!(store.settings().drawer_tiles.len(), MAX_DRAWER_TILES);
-    assert!(store.settings().drawer_tiles.contains(&About));
+    let p = page(&b).button.expect("Take it out").center();
+    tap(&mut b, p);
+    assert_eq!(store.settings().drawer_tiles, twelve[1..]);
+    let (from, to) = (on(&b, About), on(&b, Bluetooth));
+    drag(&mut b, from, to);
+    assert_eq!(store.settings().drawer_tiles, [&[About], &twelve[1..]].concat());
 }
 
 /// Tiles this device can't use aren't listed or counted and keep their place in
@@ -234,19 +311,22 @@ fn hidden_tiles_keep_their_place() {
     assert!(more.shown().contains(&SwapPageButtons));
 
     // Within the panel, in from the block at the end, and out.
-    assert_eq!(order.placed(Wifi, 2).unwrap(), [Bluetooth, Sync, DarkMode, SwapPageButtons, Wifi, Settings]);
-    assert_eq!(order.placed(Sleep, 1).unwrap(), [Bluetooth, Wifi, Sync, Sleep, DarkMode, SwapPageButtons, Settings]);
+    assert_eq!(order.placed(Wifi, 1).unwrap().saved(), [Bluetooth, Sync, DarkMode, SwapPageButtons, Wifi, Settings]);
+    assert_eq!(
+        order.placed(Sleep, 1).unwrap().saved(),
+        [Bluetooth, Wifi, Sync, Sleep, DarkMode, SwapPageButtons, Settings]
+    );
     let at_end = [Bluetooth, Wifi, Sync, DarkMode, SwapPageButtons, Settings, Sleep];
-    assert_eq!(order.placed(Sleep, 3).unwrap(), at_end);
-    assert_eq!(order.without(DarkMode).unwrap(), [Bluetooth, Wifi, Sync, SwapPageButtons, Settings]);
+    assert_eq!(order.placed(Sleep, 3).unwrap().saved(), at_end);
+    assert_eq!(order.without(DarkMode).unwrap().saved(), [Bluetooth, Wifi, Sync, SwapPageButtons, Settings]);
 
     let mut b = Bench::new(&store, PageId::TopDrawer);
-    let spots = Spots::new(&b, &store);
-    hold(&mut b, spots.tile(Wifi), spots.beside(Settings, true));
+    let (from, to) = (on(&b, Wifi), on(&b, Settings));
+    hold(&mut b, from, to);
     store.set_has_bluetooth();
     with_cx(&b.t, b.screen, &mut false, |cx| b.frame.on_background(cx));
     let saves = store.settings_saves();
-    b.gesture(Gesture::End(spots.beside(Settings, true)));
+    b.gesture(Gesture::Cancel(to));
     assert_eq!(store.settings_saves(), saves);
     assert_eq!(Order::read(&store).shown(), [Bluetooth, Wifi, DarkMode, Settings]);
 }
@@ -261,53 +341,33 @@ fn a_tile_without_room_does_not_turn_up_later() {
     let store = store_with(&dir, &tiles);
     let order = Order::read(&store);
     assert_eq!(order.shown(), tiles[..MAX_DRAWER_TILES]);
-    assert_eq!(order.without(Wifi).unwrap(), [&tiles[..1], &tiles[2..MAX_DRAWER_TILES]].concat());
+    assert_eq!(order.without(Wifi).unwrap().saved(), [&tiles[..1], &tiles[2..MAX_DRAWER_TILES]].concat());
 }
 
-/// A tile turns black when it can be dragged, not before, and then the line
-/// follows the finger. Both are refreshed in `Fast`, but not the gray the line
-/// has left: `Fast` would make it white. When the tile lands nothing asks for
-/// `Fast`, so the blocks get their one clean refresh.
+/// The picked tile is black, and so is a dragged one. Only a move that changes
+/// its place is drawn, and nothing asks for `Fast`, which would make the gray
+/// around the tiles white. Where it was black on the way is cleaned up after.
 #[test]
-fn a_drag_shows_the_tile_and_the_line_in_fast() {
-    use crate::gfx::{Canvas, IconRenderer};
+fn a_drag_is_drawn_only_when_the_tile_changes_its_place() {
     let dir = tempfile::tempdir().unwrap();
     let store = store_with(&dir, &SEVEN);
     let mut b = Bench::new(&store, PageId::TopDrawer);
-    let spots = Spots::new(&b, &store);
-    let width = b.screen.w;
-    let at = |canvas: &Canvas, p: Point| canvas.gray_data()[(p.y * width + p.x) as usize];
-    let shot = |b: &mut Bench| {
-        let (mut canvas, mut text, mut icons) =
-            (Canvas::new(b.screen.w as u32, b.screen.h as u32), TextRenderer::new(), IconRenderer::default());
-        let mut hints = Vec::new();
-        b.frame.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &b.t, &mut hints));
-        (canvas, hints)
-    };
-    let sleep = spots.beside(Sleep, true);
-    b.gesture(Gesture::Down(sleep));
-    let (canvas, hints) = shot(&mut b);
-    assert!(at(&canvas, sleep) == PAPER && hints.is_empty(), "only touched");
-    b.gesture(Gesture::LongPress(sleep));
-    assert_eq!(at(&shot(&mut b).0, sleep), INK_FILL, "held");
-    b.gesture(Gesture::Move(spots.beside(Wifi, true)));
-    let (canvas, dragging) = shot(&mut b);
-    let line = spots.layout().gap_at(spots.beside(Wifi, true)).unwrap().1;
-    let mode = |hints: &[Update], p: Point| hints.iter().filter(|h| h.rect.contains(p)).map(|h| h.mode).max();
-    assert_eq!([line.center(), sleep].map(|p| mode(&dragging, p)), [Some(RefreshMode::Fast); 2]);
-    assert_eq!(at(&canvas, line.center()), INK_FILL);
-    let (on, off) = ((INK_FILL, Some(RefreshMode::Fast)), (BAR, Some(RefreshMode::Ui)));
-    for (to, shows) in [(spots.nowhere(), off), (spots.beside(Wifi, true), on), (spots.beside(Wifi, false), off)] {
-        // Not `Bench::gesture`: the first draw after the move is the one that asks.
-        with_cx(&b.t, b.screen, &mut false, |cx| {
-            b.frame.on_gesture(Gesture::Move(to), cx);
-        });
-        let (canvas, dragging) = shot(&mut b);
-        assert_eq!((at(&canvas, line.center()), mode(&dragging, line.center())), shows, "{to:?}");
-    }
-    b.gesture(Gesture::Move(spots.beside(Wifi, true)));
-    b.gesture(Gesture::End(spots.beside(Wifi, true)));
-    assert!(shot(&mut b).1.is_empty());
+    let corner = |r: Rect| Point::new(r.x + r.w / 2, r.y + 8);
+    let gray = |b: &mut Bench, p: Point| b.shown().gray_data()[(p.y * 1236 + p.x) as usize];
+    let (sleep, wifi) = (on(&b, Sleep), on(&b, Wifi));
+    undrawn(&mut b, Gesture::Down(sleep));
+    assert!(undrawn(&mut b, Gesture::Move(Point { x: sleep.x + 30, ..sleep })), "it is black");
+    assert!(!undrawn(&mut b, Gesture::Move(Point { x: sleep.x + 60, ..sleep })));
+    assert!(undrawn(&mut b, Gesture::Move(wifi)));
+    let first = layout(&b).cells[0];
+    assert_eq!(gray(&mut b, corner(first)), INK_FILL);
+    assert!(!undrawn(&mut b, Gesture::Move(Point { x: wifi.x + 30, ..wifi })));
+    let block = on_block(&b);
+    assert!(undrawn(&mut b, Gesture::Move(block)));
+    assert_ne!(gray(&mut b, corner(first)), INK_FILL);
+    assert_eq!(page(&b).stains.len(), 2, "black in the block and in the panel");
+    undrawn(&mut b, Gesture::Cancel(block));
+    assert!(page(&b).stains.is_empty());
 }
 
 impl DrawerPage {
@@ -338,15 +398,34 @@ impl DrawerPage {
         check(title <= layout.title.w as f32, format!("the title needs {title} of {}", layout.title.w));
         let label = text.width(&l10n.t("drawer-edit-out"), t.text.status.style);
         check(label <= layout.block_label.w as f32, format!("the block's name needs {label}"));
-        let grays: Vec<u8> = self.text_lines(text, t, l10n, layout).iter().map(|line| line.1).collect();
-        // Only a low screen on its side has no room for all it says; that the
-        // panel is full it always says.
         let upright = self.screen.h > self.screen.w;
-        check(grays.contains(&INK_SOFT) || !upright, "how to move them is left out".into());
-        check(grays.contains(&INK) || !(upright || self.order.is_full()), "what it says is left out".into());
         for part in [layout.title, layout.text] {
             check(part.is_empty() || part.intersect(&panel).is_none(), format!("{part:?} is under the panel"));
             check(part.is_empty() || part.intersect(&block).is_none(), format!("{part:?} is under the block"));
+        }
+        // With no tile picked, and with each.
+        for picked in [None].into_iter().chain(self.tiles.iter().map(|&(tile, _)| Some(tile))) {
+            let (lines, about) = self.words(picked, text, t, layout);
+            // Only a low screen on its side has no room for all it says.
+            check(
+                picked.is_some() || !upright || lines.iter().any(|line| line.1 == INK_SOFT),
+                "the text is cut".into(),
+            );
+            let Some(about) = about else { continue };
+            let what = format!("what {:?} does", picked.unwrap());
+            let r = about.rect;
+            let room = Rect { y: layout.title.bottom(), h: self.area.bottom() - layout.title.bottom(), ..self.area };
+            check(room.contains_rect(&r), format!("{what} leaves the page: {r:?}"));
+            for other in [panel, block].into_iter().chain(lines.iter().map(|line| line.2)) {
+                check(r.intersect(&other).is_none(), format!("{what} meets {other:?}: {r:?}"));
+            }
+            if let Some(button) = about.button() {
+                let apart = button.inset(-t.sizes.gap);
+                check(apart.intersect(&panel).is_none(), format!("the button for {picked:?} touches the panel"));
+                check(apart.intersect(&block).is_none(), format!("the button for {picked:?} touches the block"));
+            }
+            let cut = about.cut(text, t, l10n);
+            check(cut.is_empty(), format!("{what} is cut: {cut:?}"));
         }
         errors
     }
