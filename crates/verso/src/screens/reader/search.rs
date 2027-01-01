@@ -211,7 +211,7 @@ impl Reader {
         self.selection.clear();
         let open = page::Open {
             screen: self.screen,
-            setup: self.page_setup(cx.now),
+            setup: self.page_setup(),
             store: &self.store,
             book: &self.id,
             rtl: self.book_rtl(),
@@ -555,8 +555,7 @@ mod tests {
         let mut all = Vec::new();
         for (mut session, typing) in [(found, false), (Session::default(), false), (Session::default(), true)] {
             let places = crate::screens::book_page::places(crate::screens::reader_menu::BookKind::Text, true, hand);
-            let setup =
-                crate::screens::book_page::Setup { places, twelve_hours: false, hand, side: hand, now: Instant::now() };
+            let setup = crate::screens::book_page::Setup { places, twelve_hours: false, hand, side: hand };
             let open = page::Open { screen, setup, store: &store, book: "book", rtl: false, l10n: L10n::default() };
             let mut view = SearchView::new(t, open, &mut session, typing);
             let toc: Arc<[TocEntry]> = Arc::from([]);

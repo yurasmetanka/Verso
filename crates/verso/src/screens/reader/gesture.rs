@@ -389,7 +389,7 @@ impl Reader {
                     Some(MenuEvent::Close) => self.overlay = Overlay::None,
                     Some(MenuEvent::Contents) => {
                         (self.kept_contents, self.kept_notes) = (None, None);
-                        self.open_contents(cx.theme, cx.now);
+                        self.open_contents(cx.theme);
                     }
                     Some(MenuEvent::Search) => self.open_search(None, cx),
                     Some(MenuEvent::Bookmark) => self.toggle_bookmark(false, true, cx),
@@ -397,8 +397,8 @@ impl Reader {
                         (self.kept_contents, self.kept_notes) = (None, None);
                         self.open_highlights(None, cx);
                     }
-                    Some(MenuEvent::Text) if self.pdf.is_some() => self.page_view(cx.theme, cx.now),
-                    Some(MenuEvent::Text) => self.text(cx.theme, cx.now),
+                    Some(MenuEvent::Text) if self.pdf.is_some() => self.page_view(cx.theme),
+                    Some(MenuEvent::Text) => self.text(cx.theme),
                     Some(MenuEvent::Layout) => self.open_layout(true, cx.theme, cx.l10n),
                     Some(MenuEvent::QuickSettings) => {
                         self.overlay = Overlay::None;

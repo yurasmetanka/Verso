@@ -10,7 +10,6 @@ use crate::geom::Rect;
 use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::platform::KeyAction;
-use crate::screens::nav;
 use crate::screens::reader_menu::BookKind;
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::layout::row_columns;
@@ -46,7 +45,6 @@ pub struct Setup {
     pub hand: Side,
     /// The side panels were last on, for one a tap or a hold opens.
     pub side: Side,
-    pub now: Instant,
 }
 
 /// The bar's buttons for a book: only what it has. `contents` is true while
@@ -125,7 +123,6 @@ pub struct Shell {
     open: Place,
     l10n: L10n,
     status: StatusBar,
-    clock_due: Instant,
     pub header: PageHeader,
     bar: BottomBar,
     /// The bar has room for a search field over its buttons (`with_strip`).
@@ -147,14 +144,12 @@ impl Shell {
         let mut header = PageHeader::new(title).without_jump();
         header.place(screen, t);
         let bar = book_bar(&setup.places, open, false, screen, t, l10n);
-        let clock_due = setup.now;
-        let mut shell = Self {
+        Self {
             screen,
             setup,
             open,
             l10n,
             status,
-            clock_due,
             header,
             bar,
             strip: false,
@@ -163,9 +158,7 @@ impl Shell {
             outside: false,
             settled_at: None,
             ignoring: false,
-        };
-        shell.read_clock(clock_due);
-        shell
+        }
     }
 
     /// With room in the bar for a search field.
@@ -259,28 +252,20 @@ impl Shell {
     pub fn draw(&mut self, cx: &mut DrawCx, page_label: Option<&str>) {
         self.name_page(page_label);
         cx.canvas.fill(PAPER);
-        self.status.draw(cx);
+        self.status.draw(cx, self.setup.twelve_hours);
         self.header.draw(cx);
         if self.keyboard.is_none() {
             self.bar.draw(cx);
         }
     }
 
-    fn read_clock(&mut self, now: Instant) {
-        self.status.time = nav::clock_in(self.setup.twelve_hours, self.l10n);
-        self.clock_due = nav::next_minute(now);
-    }
     /// The next minute.
-    pub fn deadline(&self) -> Instant {
-        self.clock_due
+    pub fn deadline(&self) -> Option<Instant> {
+        self.status.deadline()
     }
     /// True when the clock moved on.
     pub fn on_tick(&mut self, now: Instant) -> bool {
-        let ticked = now >= self.clock_due;
-        if ticked {
-            self.read_clock(now);
-        }
-        ticked
+        self.status.take_due(now)
     }
 
     pub fn visual_state(&self) -> (usize, usize, [bool; 4], Option<usize>) {

@@ -43,7 +43,7 @@ impl Reader {
             fixed: self.pdf.is_some(),
             corner: self.settings.corner_bookmarks(),
         };
-        annotations::View::new(cx.theme, self.page_setup(cx.now), open, &self.annotations, self.notes_numbering())
+        annotations::View::new(cx.theme, self.page_setup(), open, &self.annotations, self.notes_numbering())
     }
     /// The highlights drawn under `p` on the page shown, and where each is.
     pub(super) fn highlights_at(&self, p: crate::geom::Point) -> Vec<(usize, Vec<Rect>)> {

@@ -326,12 +326,12 @@ impl Screen for Reader {
     }
     fn deadline(&self) -> Option<Instant> {
         let step = match &self.overlay {
-            Overlay::Menu(menu) => Some(menu.deadline()),
-            Overlay::Contents(contents) => Some(contents.deadline()),
+            Overlay::Menu(menu) => menu.deadline(),
+            Overlay::Contents(contents) => contents.deadline(),
             Overlay::Highlights(view) => view.deadline(),
-            Overlay::Search(view) => Some(view.deadline()),
+            Overlay::Search(view) => view.deadline(),
             Overlay::Text(panel) => panel.deadline(),
-            Overlay::View(panel) => Some(panel.deadline()),
+            Overlay::View(panel) => panel.deadline(),
             Overlay::Layout(panel) => panel.deadline(),
             _ => None,
         };

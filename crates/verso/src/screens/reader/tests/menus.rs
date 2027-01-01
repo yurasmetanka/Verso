@@ -141,7 +141,7 @@ fn page_buttons_turn_pages_in_plain_reading_and_page_open_lists() {
         })
         .collect();
     r.toc = toc.into();
-    r.open_contents(&theme, Instant::now());
+    r.open_contents(&theme);
     let contents_page = |r: &Reader| match &r.overlay {
         Overlay::Contents(contents) => contents.shell().header.page,
         _ => panic!("Contents closed"),
@@ -418,7 +418,7 @@ fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
         r.menu(Side::Right, cx);
         for panel in [false, true] {
             if panel {
-                r.text(&theme, Instant::now());
+                r.text(&theme);
             }
             let bar = r.overlay.book_bars().expect("the reading bar").bar.progress.rect();
             let knob = crate::geom::Point::new(bar.x + 60, bar.center().y);
@@ -436,7 +436,7 @@ fn menu_opens_quick_settings_and_the_drawer_only_in_plain_reading() {
     assert!(matches!(r.overlay, Overlay::None), "nothing else is closed");
     // Over a panel too: it closes, with what was tried laid out in full.
     r.layout = LayoutState::Idle { trying: true };
-    r.text(&theme, Instant::now());
+    r.text(&theme);
     assert!(r.allows_top_drawer(), "the drawer replaces a panel");
     test_cx(&theme, |cx| r.top_drawer_opened(cx));
     assert!(matches!(r.overlay, Overlay::None) && matches!(r.layout, LayoutState::Finalizing { .. }));
@@ -617,7 +617,7 @@ fn settings_saved_over_the_book_apply_without_reopening_it() -> anyhow::Result<(
             crate::document::PageMapEntry { page: 20, label: "340".into() },
         ],
     };
-    r.open_contents(&theme, Instant::now());
+    r.open_contents(&theme);
     let Overlay::Contents(contents) = &r.overlay else { unreachable!() };
     assert_eq!((contents.labels(), r.way_back().as_deref()), (vec![Some("1"), Some("8")], Some("8")));
     settings.typography.size_pt = 18.0;
@@ -801,7 +801,7 @@ fn auto_rotate_waits_for_plain_reading() {
     r.layout = LayoutState::Idle { trying: false };
     assert!(r.can_auto_turn());
     // An overlay would close, and a note being typed would be lost.
-    r.text(&Theme::for_dpi(150), Instant::now());
+    r.text(&Theme::for_dpi(150));
     assert!(!r.can_auto_turn());
 }
 

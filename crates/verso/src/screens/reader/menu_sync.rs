@@ -52,7 +52,7 @@ impl Reader {
     }
     /// Opens Contents: as the reader left it for Notes, or at the current
     /// chapter.
-    pub(super) fn open_contents(&mut self, theme: &Theme, now: Instant) {
+    pub(super) fn open_contents(&mut self, theme: &Theme) {
         let hide_notes =
             self.bars.text.as_ref().is_some_and(|t| t.has_non_linear_flows).then(|| self.effective_hide_notes());
         // PDFs have no text offsets to leave an entry out by.
@@ -72,17 +72,17 @@ impl Reader {
             left_out,
             rtl: self.book_rtl(),
         };
-        let mut contents = Contents::new(theme, self.screen, self.page_setup(now), book, self.store.l10n());
+        let mut contents = Contents::new(theme, self.screen, self.page_setup(), book, self.store.l10n());
         if let Some(kept) = self.kept_contents.take() {
             contents.restore(&kept);
         }
         self.overlay = Overlay::Contents(Box::new(contents));
     }
     /// Opens Contents again, for a table or a book that changed under it.
-    pub(super) fn reopen_contents(&mut self, theme: &Theme, now: Instant) {
+    pub(super) fn reopen_contents(&mut self, theme: &Theme) {
         if let Overlay::Contents(contents) = &self.overlay {
             self.kept_contents = Some(contents.kept()).filter(contents::Kept::touched);
-            self.open_contents(theme, now);
+            self.open_contents(theme);
         }
     }
     /// The buttons of the bar on Contents, Notes and Search.
@@ -93,13 +93,12 @@ impl Reader {
         book_page::places(kind, !self.toc.is_empty() || coming, self.hand())
     }
     /// The bars and panel side of Contents, Notes and Search.
-    pub(super) fn page_setup(&self, now: Instant) -> book_page::Setup {
+    pub(super) fn page_setup(&self) -> book_page::Setup {
         book_page::Setup {
             places: self.bar_places(),
             twelve_hours: crate::screens::nav::twelve_hours(&self.settings.page_layout),
             hand: self.hand(),
             side: self.last_side(),
-            now,
         }
     }
     /// The number of the page being read, for the way back to it. None while
@@ -128,7 +127,7 @@ impl Reader {
         }
         match place {
             Place::Page => self.overlay = Overlay::None,
-            Place::Contents => self.open_contents(cx.theme, cx.now),
+            Place::Contents => self.open_contents(cx.theme),
             Place::Notes => self.open_highlights(None, cx),
             Place::Search => self.show_search(None, cx),
         }
@@ -168,7 +167,7 @@ impl Reader {
     pub(super) fn menu(&mut self, side: Side, cx: &EventCx) {
         self.menu_side = Some(side);
         let setup = self.bar_setup();
-        let menu = ReaderMenu::new(cx.theme, self.screen, side, setup, self.kind(), cx.l10n, cx.now);
+        let menu = ReaderMenu::new(cx.theme, self.screen, side, setup, self.kind(), cx.l10n);
         self.overlay = Overlay::Menu(Box::new(menu));
     }
     /// What the bars around the menu, Text and View start from.
@@ -228,7 +227,7 @@ impl Reader {
         }
     }
     /// Opens Text in the place of the menu.
-    pub(super) fn text(&mut self, t: &Theme, now: Instant) {
+    pub(super) fn text(&mut self, t: &Theme) {
         let (side, l10n) = (self.last_side(), self.store.l10n());
         let book = panels::text::BookFonts {
             fonts: self.fonts.clone(),
@@ -236,7 +235,7 @@ impl Reader {
             language: self.book_language(),
             more: more_fonts(&self.store.updates().offers()),
         };
-        let bars = BookBars::new(t, self.screen, side, self.bar_setup(), l10n, now);
+        let bars = BookBars::new(t, self.screen, side, self.bar_setup());
         let part = panels::text::Part::at(self.store.text_part());
         let panel = TextPanel::new(
             t,
@@ -271,12 +270,12 @@ impl Reader {
         !self.panels_on() && self.pdf.as_ref().is_some_and(|v| v.view == pdf::View::Grid)
     }
     /// Opens View, a PDF's or comic's, in the place of the menu.
-    pub(super) fn page_view(&mut self, t: &Theme, now: Instant) {
+    pub(super) fn page_view(&mut self, t: &Theme) {
         let view = self.pdf.clone().unwrap_or_default();
         let comic = self.kind() == BookKind::Comic;
         let declared_rtl = self.comic_progression == Some(crate::library::PageProgression::Rtl);
         let (side, l10n) = (self.last_side(), self.store.l10n());
-        let bars = BookBars::new(t, self.screen, side, self.bar_setup(), l10n, now);
+        let bars = BookBars::new(t, self.screen, side, self.bar_setup());
         self.overlay = Overlay::View(Box::new(ViewPanel::new(t, side, bars, &view, comic, declared_rtl, l10n)));
     }
     /// The view saved for this book, which it opens in.

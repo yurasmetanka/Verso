@@ -368,7 +368,7 @@ impl TextPanel {
     }
 
     pub fn deadline(&self) -> Option<Instant> {
-        let clock = self.bars.as_ref().map(BookBars::deadline);
+        let clock = self.bars.as_ref().and_then(BookBars::deadline);
         self.numbers.iter().filter_map(|(_, c)| c.deadline()).chain(clock).min()
     }
 
@@ -533,7 +533,7 @@ pub(super) fn fit_samples(
     use crate::screens::reader_menu::BarSetup;
     use crate::ui::fit::Parts;
     let typography = Typography::default();
-    let bars = BookBars::new(t, screen, side, BarSetup::sample(), l10n, Instant::now());
+    let bars = BookBars::new(t, screen, side, BarSetup::sample());
     let book = BookFonts { fonts: Vec::new(), publisher: true, language: String::new(), more: true };
     let mut panel = TextPanel::new(t, side, Around::Book(Box::new(bars)), book, Part::Size, &typography, l10n);
     let mut samples = Vec::new();
@@ -560,7 +560,7 @@ mod tests {
 
     fn panel(screen: Rect, side: Side, fonts: usize, typography: &Typography) -> (Theme, TextPanel) {
         let (t, l10n) = (Theme::for_dpi(300), L10n::default());
-        let bars = BookBars::new(&t, screen, side, BarSetup::sample(), l10n, Instant::now());
+        let bars = BookBars::new(&t, screen, side, BarSetup::sample());
         let fonts = (0..fonts).map(|i| FontFace { name: format!("Font {i:02}"), file: None }).collect();
         let book = BookFonts { fonts, publisher: true, language: "en".into(), more: true };
         let panel = TextPanel::new(&t, side, Around::Book(Box::new(bars)), book, Part::Size, typography, l10n);

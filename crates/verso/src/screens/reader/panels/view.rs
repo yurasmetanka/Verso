@@ -115,8 +115,8 @@ impl ViewPanel {
         true
     }
 
-    pub fn deadline(&self) -> Instant {
-        self.contrast.deadline().map_or(self.bars.deadline(), |at| at.min(self.bars.deadline()))
+    pub fn deadline(&self) -> Option<Instant> {
+        self.contrast.deadline().into_iter().chain(self.bars.deadline()).min()
     }
 
     /// Whether the clock moved on, and whether a held button stepped.
@@ -204,7 +204,7 @@ pub(super) fn fit_samples(
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::screens::reader_menu::BarSetup;
     use crate::ui::fit::Parts;
-    let bars = BookBars::new(t, screen, side, BarSetup::sample(), l10n, Instant::now());
+    let bars = BookBars::new(t, screen, side, BarSetup::sample());
     let panel = ViewPanel::new(t, side, bars, &PdfView::default(), true, true, l10n);
     let mut samples = super::fit_parts("View panel", panel.rect(), &panel.controls, t, text);
     let (needed, room) = panel.contrast.name_fit(t, text);
@@ -224,7 +224,7 @@ mod tests {
     fn panel_on(side: Side, view: &PdfView, comic: bool, declared_rtl: bool) -> ViewPanel {
         let (t, l10n) = (Theme::for_dpi(300), L10n::default());
         let screen = Rect::new(0, 0, 1236, 1648);
-        let bars = BookBars::new(&t, screen, side, BarSetup::sample(), l10n, Instant::now());
+        let bars = BookBars::new(&t, screen, side, BarSetup::sample());
         ViewPanel::new(&t, side, bars, view, comic, declared_rtl, l10n)
     }
     fn tap(p: &mut ViewPanel, view: &mut PdfView, at: Point) -> bool {

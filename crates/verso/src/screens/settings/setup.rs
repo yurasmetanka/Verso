@@ -150,7 +150,6 @@ pub struct SetupScreen {
     page: usize,
     untested: bool,
     status: StatusBar,
-    clock_due: Option<Instant>,
     header: PageHeader,
     bar: Bar,
     folders: FolderChoice,
@@ -204,7 +203,6 @@ impl SetupScreen {
             page: 0,
             untested: state.untested,
             status: StatusBar::default(),
-            clock_due: None,
             header: PageHeader::new("").without_jump(),
             bar: Bar::default(),
             folders: FolderChoice::new(store.clone(), waker.clone(), true, l10n),
@@ -618,12 +616,11 @@ impl Screen for SetupScreen {
     }
 
     fn deadline(&self) -> Option<Instant> {
-        self.clock_due
+        self.status.deadline()
     }
 
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
-        if self.clock_due.is_some_and(|at| cx.now >= at) {
-            self.clock_due = None;
+        if self.status.take_due(cx.now) {
             cx.redraw();
         }
         Action::None
@@ -637,14 +634,12 @@ impl Screen for SetupScreen {
     }
 
     fn on_wake(&mut self, now: Instant) {
-        self.clock_due = Some(now);
+        self.status.outdated(now);
     }
 
     fn draw(&mut self, cx: &mut DrawCx) {
         self.lay_out(cx.text, cx.theme);
-        self.status.time = nav::clock(&self.store);
-        self.clock_due = Some(nav::next_minute(Instant::now()));
-        self.status.draw(cx);
+        self.status.draw(cx, nav::twelve_hour_clock(&self.store));
         self.header.draw(cx);
         self.lists.iter().for_each(|list| list.draw(cx));
         let shown = self.shown();

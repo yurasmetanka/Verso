@@ -75,7 +75,6 @@ pub struct Parts {
 impl Parts {
     pub fn new(t: &Theme, screen: Rect) -> Self {
         let mut status = StatusBar::default();
-        status.time = Some("21:47".into());
         status.place(screen, t);
         let pages = vec![
             book_menu(t, screen, Side::Right),
@@ -95,7 +94,7 @@ impl Parts {
         let screen = cx.bounds();
         cx.fill(screen, PAPER);
         self.pages[page].draw(cx);
-        self.status.draw(cx);
+        self.status.draw(cx, false);
     }
 
     /// What shows pressed, switched or counted on `page`.

@@ -348,8 +348,6 @@ pub struct Books {
     navigation_error: Option<(std::time::Instant, String)>,
     /// The status bar.
     status: StatusBar,
-    /// When the time in it is due to change.
-    clock_due: Option<std::time::Instant>,
     /// The title row of Library and Search, the current book's strip and Back.
     frame: Frame,
     states: HashMap<String, BookState>,
@@ -556,7 +554,6 @@ impl Books {
             navigation_writer,
             navigation_error: None,
             status: StatusBar::default(),
-            clock_due: None,
             frame: Frame::default(),
             states: HashMap::new(),
             states_loaded: false,

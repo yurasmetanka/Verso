@@ -46,7 +46,7 @@ impl Page {
         let t = Theme::for_dpi(dpi);
         let now = Instant::now();
         let places = crate::screens::book_page::places(BookKind::Text, true, Side::Right);
-        let setup = Setup { places, twelve_hours: false, hand: Side::Right, side: Side::Right, now };
+        let setup = Setup { places, twelve_hours: false, hand: Side::Right, side: Side::Right };
         let store = crate::store::Store::at(std::env::temp_dir().join("verso-no-store"));
         let open = ViewSetup {
             screen: Rect::new(0, 0, w, h),
@@ -119,7 +119,7 @@ pub(in crate::screens::reader) fn wide_fills(t: &Theme, screen: Rect, hand: Side
     let map = PageMap::default();
     let pages = || numbering(&map, PageNumbers::Screen, GeneratedPages::Screen);
     let places = crate::screens::book_page::places(BookKind::Text, true, hand);
-    let setup = Setup { places, twelve_hours: false, hand, side: hand, now: Instant::now() };
+    let setup = Setup { places, twelve_hours: false, hand, side: hand };
     let store = crate::store::Store::at(std::env::temp_dir().join("verso-no-store"));
     let open = ViewSetup {
         screen,

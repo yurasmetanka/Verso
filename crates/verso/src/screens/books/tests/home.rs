@@ -232,7 +232,7 @@ fn the_stats_button_follows_a_book_a_goal_a_wake_and_the_clock() -> anyhow::Resu
     // With the clock too: after midnight what was read is yesterday's.
     read_on(Day(today.0 - 1), 50)?;
     with_cx(&t, screen, |cx| {
-        books.clock_due = Some(cx.now);
+        books.status.outdated(cx.now);
         books.on_tick(cx);
         assert!(*cx.needs_redraw);
     });

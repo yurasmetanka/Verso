@@ -205,7 +205,7 @@ fn detected_rtl_language_relayouts_in_full_and_defers_while_trying_text() {
     let (mut r, commands) = test_reader("rtl-relayout-trying");
     r.layout = LayoutState::Idle { trying: false };
     r.book_path = Some(epub_path);
-    r.text(&theme, Instant::now());
+    r.text(&theme);
     assert!(r.trying_text());
     r.start_language_detection();
     wait(&mut r);

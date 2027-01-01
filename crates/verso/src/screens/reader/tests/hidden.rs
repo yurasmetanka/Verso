@@ -198,7 +198,7 @@ fn contents_offers_the_choice_about_notes_only_where_they_are_marked() {
             cx,
         );
     });
-    r.open_contents(&t, Instant::now());
+    r.open_contents(&t);
     match &r.overlay {
         Overlay::Contents(c) => assert!(!c.shell().header.menu),
         _ => panic!("expected Contents overlay"),
@@ -208,7 +208,7 @@ fn contents_offers_the_choice_about_notes_only_where_they_are_marked() {
     test_cx(&t, |cx| {
         r.receive(Reply::TextMap { generation: 1, map: notes_text_map() }, cx);
     });
-    r.open_contents(&t, Instant::now());
+    r.open_contents(&t);
     match &r.overlay {
         Overlay::Contents(c) => assert!(c.shell().header.menu),
         _ => panic!("expected Contents overlay"),
@@ -245,7 +245,7 @@ fn toggling_in_contents_changes_percentage_and_saves_per_book_value() {
     );
 
     // Toggling on in Contents recounts immediately and marks save_pending.
-    r.open_contents(&t, Instant::now());
+    r.open_contents(&t);
     let title = crate::geom::Point::new(t.sizes.margin_page * 2, t.mm(8.0));
     tap_at(&mut r, &t, title);
     draw_reader(&mut r, &t);
@@ -533,7 +533,7 @@ fn contents_the_way_back_and_the_koreader_card_show_main_page_numbers() {
         |title: &str, page| TocEntry { title: title.into(), level: 1, page, position: Position(title.into()), y: None };
     r.toc = vec![entry("One", 0), entry("Notes", 1), entry("Two", 3)].into();
     place(&mut r, 4);
-    r.open_contents(&t, Instant::now());
+    r.open_contents(&t);
     let contents = |r: &Reader| match &r.overlay {
         Overlay::Contents(c) => (c.labels().into_iter().flatten().collect::<Vec<_>>().join(" "), r.way_back()),
         _ => panic!("Contents closed"),
@@ -773,12 +773,12 @@ fn the_contents_panel_leaves_an_entry_out_and_counts_it_in_again_except_in_pdfs(
     let name = "hidden-sections-menu";
     let t = Theme::for_dpi(150);
     let mut r = sections_reader(name, BookState::default());
-    r.open_contents(&t, Instant::now());
+    r.open_contents(&t);
     choose_on_entry(&mut r, &t, "appendix", "Leave out of progress");
     assert_eq!(counts(&r), (50, "5 / 8".into(), Some(4_000)));
     assert!(open_contents(&r).dimmed("appendix") && !open_contents(&r).dimmed("two"));
     // Reopened, the mark comes from the book's list.
-    r.open_contents(&t, Instant::now());
+    r.open_contents(&t);
     assert!(open_contents(&r).dimmed("appendix"));
     choose_on_entry(&mut r, &t, "appendix", "Count in progress");
     assert_eq!(counts(&r), (40, "5 / 10".into(), Some(6_000)));
@@ -790,7 +790,7 @@ fn the_contents_panel_leaves_an_entry_out_and_counts_it_in_again_except_in_pdfs(
     r.rebuild_hidden();
     assert_eq!(r.bars.hidden.label(4, 10), "5 / 10");
     assert_eq!(r.hidden_sections, [section("appendix")], "kept for the book");
-    r.open_contents(&t, Instant::now());
+    r.open_contents(&t);
     let p = open_contents(&r).entry_rect("appendix").unwrap().center();
     test_cx(&t, |cx| {
         for g in [Gesture::Down(p), Gesture::LongPress(p), Gesture::End(p)] {

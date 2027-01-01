@@ -127,8 +127,6 @@ pub struct StatsScreen {
     /// The day it is now, by the clock; tests give their own.
     day_now: DayNow,
     status: StatusBar,
-    /// When the time in the status bar is due to change.
-    clock_due: Option<Instant>,
     header: PageHeader,
     tabs: Tabs,
     nav: BottomBar,
@@ -323,7 +321,6 @@ impl StatsScreen {
             today,
             day_now: Box::new(move || today),
             status: StatusBar::default(),
-            clock_due: None,
             // Books are few enough to turn through: the count isn't a button.
             header: PageHeader::new("").without_jump(),
             tabs: Tabs::default(),
@@ -785,9 +782,7 @@ impl Screen for StatsScreen {
             return;
         }
         self.sync_header();
-        self.status.time = nav::clock(&self.store);
-        self.clock_due = Some(nav::next_minute(Instant::now()));
-        self.status.draw(cx);
+        self.status.draw(cx, nav::twelve_hour_clock(&self.store));
         self.measure_dates(cx.text, cx.theme);
         self.header.draw(cx);
         self.nav.draw(cx);
@@ -838,7 +833,7 @@ impl Screen for StatsScreen {
 
     fn deadline(&self) -> Option<Instant> {
         let held = self.held_until.filter(|_| self.opening());
-        self.goal.deadline().into_iter().chain(self.clock_due).chain(held).min()
+        self.goal.deadline().into_iter().chain(self.status.deadline()).chain(held).min()
     }
 
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
@@ -849,8 +844,7 @@ impl Screen for StatsScreen {
             self.held_until = None;
             cx.redraw();
         }
-        if self.clock_due.is_some_and(|at| cx.now >= at) {
-            self.clock_due = None;
+        if self.status.take_due(cx.now) {
             self.follow_day();
             cx.redraw();
         }
@@ -882,7 +876,7 @@ impl Screen for StatsScreen {
 
     fn on_wake(&mut self, _now: Instant) {
         nav::reload_stats(&mut self.nav, &self.store);
-        self.clock_due = Some(Instant::now());
+        self.status.outdated(Instant::now());
         self.follow_day();
     }
 

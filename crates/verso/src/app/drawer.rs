@@ -497,7 +497,7 @@ impl App {
     /// and a held `+` or `−`.
     pub(super) fn drawer_tick(&mut self, now: Instant) {
         let (Some(drawer), Some(net)) = (&mut self.drawer, &self.net) else { return };
-        if now < drawer.deadline() {
+        if drawer.deadline().is_none_or(|due| now < due) {
             return;
         }
         let (changed, event) = drawer.on_tick(now, net);
@@ -737,7 +737,7 @@ pub(super) mod tests {
         let level = |app: &App| app.frontlight.unwrap().brightness;
         let before = level(&d.app);
         for _ in 0..2 {
-            let due = d.app.drawer.as_ref().unwrap().deadline();
+            let due = d.app.drawer.as_ref().unwrap().deadline().unwrap();
             d.app.on_tick(due);
         }
         assert_eq!(level(&d.app), before + 2);

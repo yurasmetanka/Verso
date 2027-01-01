@@ -69,7 +69,7 @@ impl TopDrawer {
 
     pub fn draw(&mut self, cx: &mut DrawCx) {
         self.set_light(cx.light, cx.theme);
-        self.status.draw(cx);
+        self.status.draw(cx, self.twelve_hours);
         self.panel.draw(cx);
         self.tiles.iter().for_each(|(_, tile)| tile.draw(cx));
         if let Some(rotation) = &self.rotation {

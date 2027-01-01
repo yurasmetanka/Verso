@@ -169,7 +169,7 @@ impl View {
         self.shell.header.take_turned()
     }
     pub fn deadline(&self) -> Option<Instant> {
-        self.on_list().then(|| self.shell.deadline())
+        self.on_list().then(|| self.shell.deadline()).flatten()
     }
     pub fn on_tick(&mut self, now: Instant) -> bool {
         self.on_list() && self.shell.on_tick(now)
