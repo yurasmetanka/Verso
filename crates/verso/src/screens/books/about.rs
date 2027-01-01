@@ -151,7 +151,7 @@ impl About {
             Body::Synopsis(text) => {
                 text.place(area, t);
                 text.lay_out(cx.text);
-                (text.pager.rect(), text.pager.pages)
+                (text.turns(), text.pager.pages)
             }
         };
         self.turns.place_row(row);

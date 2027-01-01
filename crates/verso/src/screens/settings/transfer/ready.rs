@@ -7,12 +7,12 @@ use crate::gfx::{TextRenderer, WrappedLine};
 use crate::i18n::L10n;
 use crate::ui::theme::{INK, INK_SOFT, LineStyle, Theme};
 use crate::ui::widget::DrawCx;
+use crate::ui::widgets::qr::QR_MM;
 
 use super::Live;
 
-/// The whole block, and the QR code in it (464 and 420 on a Paperwhite 5).
+/// The whole block around the QR code (464 on a Paperwhite 5).
 const BLOCK_MM: f32 = 39.3;
-const QR_MM: f32 = 35.56;
 /// Between the QR code and the words.
 const GAP_MM: f32 = 4.75;
 const TOP_MM: f32 = 1.0;

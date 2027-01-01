@@ -9,10 +9,8 @@
 use super::*;
 use crate::ui::theme::{INK_SOFT, LineStyle, PAPER};
 use crate::ui::widgets::page_header::page_button_fill;
-use crate::ui::widgets::side_panel::tapped_outside;
-use crate::ui::widgets::side_panel::{From, Side, SidePanel};
-use crate::ui::widgets::tile::Tile;
-use crate::ui::widgets::tile::tapped_tile;
+use crate::ui::widgets::side_panel::{From, Side, SidePanel, tapped_outside};
+use crate::ui::widgets::tile::{Tile, tapped_tile};
 
 /// The browse panel's width with two columns of tiles.
 const BROWSE_W_MM: f32 = 42.3;
@@ -24,7 +22,7 @@ const BROWSE_BELOW_MM: f32 = 1.02;
 /// Under the last tile of a panel with one column.
 const COLUMN_BELOW_MM: f32 = 1.85;
 /// A heading is set in from the tiles' edge, a held book's title too.
-const TEXT_INSET_MM: f32 = 0.5;
+pub(super) const TEXT_INSET_MM: f32 = 0.5;
 /// Between the held panel's title and its rows of tiles.
 const HELD_GAP_MM: f32 = 1.2;
 /// Around a held place's name and lines, and its tiles' height.

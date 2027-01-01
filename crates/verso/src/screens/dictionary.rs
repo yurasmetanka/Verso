@@ -14,6 +14,7 @@
 mod choices;
 mod content;
 mod draw;
+mod field_rows;
 mod foot;
 mod input;
 mod lines;
@@ -54,14 +55,12 @@ use crate::{
         gesture::Gesture,
         theme::{INK, INK_OFF, INK_SOFT, INK2, LINE, PAPER, Theme},
         widget::{DrawCx, Press},
-        widgets::{
-            BottomBar, Keyboard, List, ListEvent, NavButton, Pager, Row, SearchField, SearchFieldEvent, Tile,
-            side_panel::Side,
-        },
+        widgets::{BottomBar, Keyboard, NavButton, Pager, SearchField, SearchFieldEvent, Tile, side_panel::Side},
     },
 };
 use choices::{Choice, Choices, Chosen};
 use content::{Choosing, Snapshot, Visit, WordPress, one_line};
+use field_rows::{FieldRow, FieldRows};
 use foot::{Act, Chip};
 use placing::Size;
 use std::rc::Rc;
@@ -126,7 +125,7 @@ pub struct Lookup {
     choices: Option<(Choosing, Choices)>,
     /// What the body lists instead of text, paged by `pager`: Wikipedia's
     /// matches, or the languages to translate into while none is chosen.
-    list: Option<List>,
+    list: Option<FieldRows>,
     /// Earlier lookups of a chain, newest last. Depth 0 (empty) is the
     /// word from the book.
     history: Vec<Visit>,
@@ -266,7 +265,7 @@ impl Lookup {
             foot_heights: [None; 2],
             forms_offer: None,
             has_language: false,
-            typed: SearchField::new("").with_limit(QUERY_LIMIT).closing(),
+            typed: SearchField::new("").limited(QUERY_LIMIT).closing(),
             keyboard: Keyboard::default(),
             tools: [
                 tile(Icon::Highlighter, "lookup-action-highlight"),

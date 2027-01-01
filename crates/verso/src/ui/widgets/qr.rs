@@ -8,6 +8,9 @@ use crate::platform::RefreshMode;
 use crate::ui::theme::{INK, PAPER};
 use crate::ui::widget::DrawCx;
 
+/// The side of a QR code on a page or in a panel (420 px at 300 dpi).
+pub const QR_MM: f32 = 35.56;
+
 /// Draws `qr` centred in `rect`. The caller keeps the encoded text and its
 /// `QrCode` so a screen that redraws for another reason doesn't encode it
 /// again.

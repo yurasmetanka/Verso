@@ -16,8 +16,7 @@ use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_SOFT, LineStyle, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Tile;
-use crate::ui::widgets::side_panel::tapped_outside;
-use crate::ui::widgets::side_panel::{From, Side, SidePanel};
+use crate::ui::widgets::side_panel::{From, Side, SidePanel, tapped_outside};
 
 /// Room for the book's title and its time on a line each: 92 px at 300 dpi.
 const ROOM_MM: f32 = 7.8;

@@ -19,10 +19,8 @@ use crate::screens::books::cut_where;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_SOFT, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::side_panel::tapped_outside;
-use crate::ui::widgets::side_panel::{From, Side, SidePanel};
-use crate::ui::widgets::tile::Tile;
-use crate::ui::widgets::tile::tapped_tile;
+use crate::ui::widgets::side_panel::{From, Side, SidePanel, tapped_outside};
+use crate::ui::widgets::tile::{Tile, tapped_tile};
 
 /// The widths a question has: 500, 544 and 660 px at 300 dpi.
 pub(crate) const WIDTHS_MM: [f32; 3] = [42.3, 46.1, 55.9];
@@ -33,11 +31,11 @@ const GOOD_LINES: usize = 3;
 /// The most lines a title takes, where a name or a translation is long.
 const TITLE_LINES: usize = 2;
 /// The title's row: 56 px, of which its line takes 48.
-const TITLE_BELOW_MM: f32 = 0.68;
+pub(crate) const TITLE_BELOW_MM: f32 = 0.68;
 /// The lines a quoted note adds at the most.
 const QUOTE_LINES: usize = 2;
 /// Around the text: at its sides, over it, and under it where it fills its room.
-const TEXT_SIDE_MM: f32 = 0.68;
+pub(crate) const TEXT_SIDE_MM: f32 = 0.68;
 const TEXT_ABOVE_MM: f32 = 0.34;
 const TEXT_BELOW_MM: f32 = 0.68;
 

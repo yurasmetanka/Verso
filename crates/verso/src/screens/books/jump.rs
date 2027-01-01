@@ -7,13 +7,12 @@
 //!
 //! Letters are only there for an alphabetical listing (`letters`), and then
 //! all of them, whatever pages they start on.
-use super::panels::PanelEvent;
+use super::panels::{PanelEvent, TEXT_INSET_MM};
 use super::*;
 use crate::ui::theme::INK_SOFT;
-use crate::ui::widgets::side_panel::tapped_outside;
-use crate::ui::widgets::side_panel::{From, Side, SidePanel};
-use crate::ui::widgets::tile::Tile;
-use crate::ui::widgets::tile::tapped_tile;
+use crate::ui::widgets::side_panel::{From, Side, SidePanel, tapped_outside};
+use crate::ui::widgets::stepper::REPEAT;
+use crate::ui::widgets::tile::{Tile, tapped_tile};
 
 /// The panel's width with four letters in a row, and with six.
 const FOUR_W_MM: f32 = 42.3;
@@ -26,10 +25,6 @@ const STEP_W_MM: f32 = 12.7;
 const DIGIT_W_MM: f32 = 1.9;
 /// The lowest a letter's button gets where they are too many: 60 px.
 const LEAST_H_MM: f32 = 5.1;
-/// A heading is set in from the buttons' edge.
-const TEXT_INSET_MM: f32 = 0.5;
-/// Time between steps while `−` or `+` is held.
-const REPEAT: std::time::Duration = std::time::Duration::from_millis(350);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum JumpEvent {

@@ -16,13 +16,9 @@ use crate::ui::layout::row_columns;
 use crate::ui::theme::{INK, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::page_header::HeaderEvent;
-use crate::ui::widgets::side_panel::Side;
+use crate::ui::widgets::side_panel::{SWIPE_SETTLE, Side};
 use crate::ui::widgets::{ActionPanel, BottomBar, NavButton, PageHeader, StatusBar};
-use std::time::{Duration, Instant};
-
-/// How long after a swipe opens a panel new touches don't count: the panel can
-/// lose a finger in the middle of the swipe (see `ReaderMenu::opened_by_swipe`).
-const SWIPE_SETTLE: Duration = Duration::from_millis(250);
+use std::time::Instant;
 
 /// A button of the book's bottom bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

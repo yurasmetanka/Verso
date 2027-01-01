@@ -281,6 +281,6 @@ impl Lookup {
     /// A row of the list in the field.
     pub fn list_point(&mut self, row: usize, t: &Theme) -> Point {
         self.place(t);
-        self.list.as_ref().expect("a list").row_rect(row).center()
+        self.list.as_ref().expect("a list").grid.cells()[row].1.center()
     }
 }

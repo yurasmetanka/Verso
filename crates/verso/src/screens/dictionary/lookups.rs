@@ -543,17 +543,19 @@ impl Lookup {
     }
 }
 
-pub(super) fn target_rows(languages: &Languages, l10n: L10n) -> Vec<Row> {
+pub(super) fn target_rows(languages: &Languages, l10n: L10n) -> Vec<FieldRow> {
     let chosen = l10n.t("lookup-choice-chosen");
     let this_book = l10n.t("lookup-choice-this-book");
-    let row = |code: &'static str| {
-        Row::new(crate::screens::format::language_label(code, l10n)).value(if languages.target == Some(code) {
-            chosen.as_ref()
+    let row = |code: &'static str| FieldRow {
+        label: crate::screens::format::language_label(code, l10n).to_string(),
+        sub: String::new(),
+        value: if languages.target == Some(code) {
+            chosen.to_string()
         } else if languages.written == Some(code) {
-            this_book.as_ref()
+            this_book.to_string()
         } else {
-            ""
-        })
+            String::new()
+        },
     };
     translate::targets(languages).into_iter().map(row).collect()
 }

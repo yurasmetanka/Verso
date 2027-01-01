@@ -66,8 +66,13 @@ pub enum From {
     Edge,
 }
 
+/// The width of a panel of rows that say two lines each (580 px at 300 dpi),
+/// and what is beside the text of such a row.
+pub const ROWS_W_MM: f32 = 49.1;
+pub const ROW_PAD_MM: f32 = 2.37;
+
 /// How long after a swipe opens a panel new touches on it don't count.
-const SWIPE_SETTLE: Duration = Duration::from_millis(250);
+pub const SWIPE_SETTLE: Duration = Duration::from_millis(250);
 
 /// Whose touch it is right after a swipe opened a panel. The touch panel can
 /// lose a finger in the middle of the swipe, and a second swipe can land

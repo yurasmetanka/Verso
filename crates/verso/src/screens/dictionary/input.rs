@@ -28,7 +28,7 @@ impl Lookup {
     /// over the keys.
     pub(super) fn start_editing(&mut self) {
         let icon = if self.on_wikipedia() { Icon::Globe } else { Icon::Dictionary };
-        self.typed = SearchField::new("").with_icon(icon).with_limit(QUERY_LIMIT).closing();
+        self.typed = SearchField::new("").with_icon(icon).limited(QUERY_LIMIT).closing();
         self.typed.set(&one_line(&self.query));
         self.keyboard.visible = true;
     }
@@ -58,7 +58,7 @@ impl Lookup {
         if let Some(page) = self.pager.page.checked_add_signed(way).filter(|page| *page < self.pager.pages) {
             self.pager.set(page, self.pager.pages);
             if let Some(list) = &mut self.list {
-                list.page = page;
+                list.grid.page = page;
             }
             return true;
         }
@@ -144,7 +144,7 @@ impl Lookup {
             self.turn(way);
         }
         if let Some(list) = &mut self.list
-            && let Some(ListEvent::Tapped(index)) = list.on_gesture(g)
+            && let Some(index) = list.tapped(g)
         {
             if self.tabs.needs_target() {
                 return self.chosen(Choosing::Target(translate::targets(self.tabs.languages())), index);

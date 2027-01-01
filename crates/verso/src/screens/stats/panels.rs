@@ -24,13 +24,12 @@ use crate::stats::Day;
 use crate::stats::aggregate::{BookLine, DayBook, Filter};
 use crate::store::GoalKind;
 use crate::ui::gesture::Gesture;
-use crate::ui::press::{Held, Look, Target};
-use crate::ui::theme::{INK, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, Theme};
+use crate::ui::press::{Look, Target};
+use crate::ui::theme::{INK, INK_SOFT, LINE, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::button::shrink_to_fit;
-use crate::ui::widgets::side_panel::tapped_outside;
-use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
-use crate::ui::widgets::{Step, Tile, first_fitting};
+use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel, tapped_outside};
+use crate::ui::widgets::{Tile, first_fitting};
 
 /// Books of a day before page buttons.
 const DAY_ROWS: usize = 4;
@@ -571,23 +570,10 @@ fn draw_sessions(cx: &mut DrawCx, v: &View, book: Option<&str>, first: usize, n:
 /// − 30 min +.
 fn draw_steps(cx: &mut DrawCx, goal: &mut GoalControl, row: Rect) {
     let t = cx.theme;
+    goal.steps.value = goal.label(cx.l10n);
     goal.steps.place(row, px(t, 130));
-    let (less, value, more) = goal.steps.parts();
-    for (rect, step, on) in [(less, Step::Less, goal.steps.can_less), (more, Step::More, goal.steps.can_more)] {
-        let ink = if on { INK } else { INK_OFF };
-        cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, PAPER);
-        if on {
-            cx.targets.push(Target::new(rect, Look::Inverted, rect, t.sizes.radius_tile).held(Held::Repeats));
-        }
-        let (long, thick) = (px(t, 34), px(t, 4));
-        cx.fill(Rect::centered(rect.center(), long, thick), ink);
-        if step == Step::More {
-            cx.fill(Rect::centered(rect.center(), thick, long), ink);
-        }
-    }
-    let label = goal.label(cx.l10n);
-    let style = goal_style(cx.text, &label, value.w, t);
-    cx.label(&label, style, INK, value, HAlign::Center);
+    let style = goal_style(cx.text, &goal.steps.value, goal.steps.parts().1.w, t);
+    goal.steps.draw(cx, style);
 }
 
 /// The goal between its buttons, a little smaller where a language needs it.

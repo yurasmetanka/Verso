@@ -454,9 +454,6 @@ pub struct Books {
     opened_touched: bool,
 }
 impl Books {
-    pub fn new(t: &Theme, screen: Rect, worker: Rc<Worker>) -> Self {
-        Self::with_store(t, screen, worker, Store::new())
-    }
     /// Screens sharing one Store also share its dictionary service.
     pub fn with_store(t: &Theme, screen: Rect, worker: Rc<Worker>, store: Store) -> Self {
         Self::with_library(t, screen, worker, store, None)

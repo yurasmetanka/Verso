@@ -22,6 +22,8 @@ pub struct PagedText {
     /// Where the text is drawn: `area` for one page, else `paged`.
     body: Rect,
     pub pager: Pager,
+    /// The page buttons, along the bottom of `area`.
+    turns: Rect,
     /// The buttons' place isn't in `area`, which is all the text's.
     elsewhere: bool,
     /// Names the text in log lines, e.g. "note".
@@ -39,6 +41,7 @@ impl PagedText {
             paged: Rect::default(),
             body: Rect::default(),
             pager: Pager::new(1),
+            turns: Rect::default(),
             elsewhere: false,
             what,
         }
@@ -48,6 +51,11 @@ impl PagedText {
     pub fn with_pager_elsewhere(mut self) -> Self {
         self.elsewhere = true;
         self
+    }
+
+    /// Where its page buttons go when it has more than one page.
+    pub fn turns(&self) -> Rect {
+        self.turns
     }
 
     /// Whether there is nothing to read in it.
@@ -60,9 +68,8 @@ impl PagedText {
     /// height changed and the text's one page still fits: a sheet shrinking
     /// to its text doesn't shape it twice.
     pub fn place(&mut self, area: Rect, t: &Theme) {
-        let pager = Rect::new(area.x, area.bottom() - t.target, area.w, t.target);
-        self.pager.place(pager, t);
-        self.paged = if self.elsewhere { area } else { Rect { h: (pager.y - t.mm(3.0) - area.y).max(1), ..area } };
+        self.turns = Rect::new(area.x, area.bottom() - t.target, area.w, t.target);
+        self.paged = if self.elsewhere { area } else { Rect { h: (self.turns.y - t.mm(3.0) - area.y).max(1), ..area } };
         if area != self.area {
             let kept = area.w == self.area.w && self.pages.as_mut().is_some_and(|p| p.refit_one_page(area.h));
             if !kept {

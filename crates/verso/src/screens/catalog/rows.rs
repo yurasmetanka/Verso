@@ -70,11 +70,5 @@ fn draw_row(cx: &mut DrawCx, row: &Row, end: &str, cell: Rect) {
         cx.label(end, style, INK_SOFT, at, HAlign::Right);
         text.w = rest.w - t.mm(END_GAP_MM);
     }
-    let (name, detail) = (quiet_words(t), t.text.detail);
-    let line_h = if row.line.is_empty() { 0 } else { detail.line };
-    let first = Rect { y: text.y + (text.h - name.line - line_h) / 2, h: name.line, ..text };
-    cx.label(&row.name, name, INK, first, HAlign::Left);
-    if line_h > 0 {
-        cx.label(&row.line, detail, INK_SOFT, Rect { y: first.bottom(), h: line_h, ..text }, HAlign::Left);
-    }
+    cx.name_over_line((&row.name, quiet_words(t), INK), (&row.line, INK_SOFT), text);
 }

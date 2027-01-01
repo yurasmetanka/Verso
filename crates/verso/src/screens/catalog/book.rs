@@ -376,7 +376,7 @@ impl BookPage {
         let area = self.layout.text(cx, end, bottom);
         self.text.place(area, cx.theme);
         self.text.draw(cx);
-        self.turns.place_row(self.text.pager.rect());
+        self.turns.place_row(self.text.turns());
         (self.turns.page, self.turns.pages) = (self.text.pager.page, self.text.pager.pages);
         self.turns.draw(cx);
     }

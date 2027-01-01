@@ -213,9 +213,9 @@ fn wikipedia_lists_matches_and_reports_misses_and_errors() {
         shows(&mut lookup);
         assert_eq!((hits(), depth(&lookup)), (sent + 1, 0));
         assert!(lookup.block.h > low && lookup.foot.acts() == [Act::Edition]);
-        let list = lookup.list.as_ref().unwrap();
-        let per_page = list.paging().range(0).len();
-        assert!(per_page >= 2 && lookup.paged && lookup.body.contains_rect(&list.row_rect(per_page - 1)));
+        let cells = lookup.list.as_ref().unwrap().grid.cells();
+        let per_page = cells.len();
+        assert!(per_page >= 2 && lookup.paged && lookup.body.contains_rect(&cells[per_page - 1].1));
         // The list keeps its page while another tab shows.
         let swipe = Gesture::Swipe { dir: Direction::Left, from: screen.center(), to: screen.center() };
         cx(&t, screen, |cx| lookup.on_gesture(&swipe, cx));
@@ -226,7 +226,7 @@ fn wikipedia_lists_matches_and_reports_misses_and_errors() {
         }
         assert_eq!(lookup.pager.page, 1);
         lookup.place(&t);
-        let p = lookup.list.as_ref().unwrap().row_rect(0).center();
+        let p = lookup.list.as_ref().unwrap().grid.cells()[0].1.center();
         tap(&mut lookup, p, &t, screen);
         answered(&mut lookup, &t, screen);
         draw_hints(&mut lookup, &t, screen, &mut TextRenderer::new());

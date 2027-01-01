@@ -5,23 +5,18 @@
 use crate::ui::press::Look;
 use crate::{
     geom::Rect,
-    gfx::{HAlign, Icon, Weight},
+    gfx::{HAlign, Icon},
     ui::{
         gesture::Gesture,
-        theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme},
+        theme::{INK, INK_FILL, INK_OFF, INK_SOFT, PAPER, Theme},
         widget::{DrawCx, Press},
         widgets::{
             Tile,
-            side_panel::{From, Side, SidePanel},
+            side_panel::{From, ROW_PAD_MM, ROWS_W_MM, Side, SidePanel},
         },
     },
 };
 use std::ops::Range;
-
-/// The panel's width: 580 px at 300 dpi.
-const WIDTH_MM: f32 = 49.1;
-/// Beside a row's text.
-const PAD_MM: f32 = 2.37;
 
 pub enum Choice {
     /// A name over the rows after it.
@@ -145,7 +140,7 @@ impl Choices {
             heights.push(t.sizes.nav_h);
         }
         let height = pads + heights.iter().map(|h| h + gap).sum::<i32>() - gap;
-        let panel = SidePanel::new(side, From::Bottom, t.mm(WIDTH_MM), height, area, t).with_pad_below(pad);
+        let panel = SidePanel::new(side, From::Bottom, t.mm(ROWS_W_MM), height, area, t).with_pad_below(pad);
         let mut rects = panel.rows(&heights, t);
         if let Some(more) = &mut self.more {
             more.place(rects.pop().unwrap_or_default());
@@ -250,16 +245,9 @@ impl Choices {
         } else {
             INK
         };
-        let name = LineStyle { style: t.text.bar_title.style.weight(Weight::Regular), ..t.text.bar_title };
-        let inner = rect.inset_xy(t.mm(PAD_MM), 0);
-        if sub.is_empty() {
-            return cx.label(title, name, ink, inner, HAlign::Left);
-        }
-        let detail = t.text.detail;
-        let top = inner.y + (inner.h - name.line - detail.line) / 2;
-        cx.label(title, name, ink, Rect { y: top, h: name.line, ..inner }, HAlign::Left);
         let soft = if on { PAPER } else { INK_SOFT };
-        cx.label(sub, detail, soft, Rect { y: top + name.line, h: detail.line, ..inner }, HAlign::Left);
+        let text = rect.inset_xy(t.mm(ROW_PAD_MM), 0);
+        cx.name_over_line((title, t.text.bar_title.regular(), ink), (sub, soft), text);
     }
 }
 

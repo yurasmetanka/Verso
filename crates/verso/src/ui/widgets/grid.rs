@@ -98,6 +98,13 @@ impl Grid {
         self.page = self.paging().clamp(self.page);
     }
 
+    /// Places rows `row_h` high, as many as fit in `rect` and at least one,
+    /// from its top.
+    pub fn place_rows(&mut self, rect: Rect, row_h: i32) {
+        self.rows = (rect.h / row_h.max(1)).max(1) as usize;
+        self.place(Rect { h: self.rows as i32 * row_h, ..rect }, 0, 0);
+    }
+
     /// Places the items as `parts` (how many each has, in order) with a
     /// heading over each, in cells `cell_h` high. Fills `rect` from the top.
     pub fn place_parts(

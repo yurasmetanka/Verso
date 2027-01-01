@@ -2,6 +2,7 @@
 //! open. A clear best match opens at once; otherwise the matches are a list.
 use super::{
     content::{plain, say, spaced},
+    field_rows::FieldRow,
     tabs::{Slot, error_message, message},
 };
 use crate::{
@@ -11,10 +12,7 @@ use crate::{
         Answer, Error, Reply, Request,
         wikipedia::{Article, Block, Edition, Found, Hit},
     },
-    ui::{
-        theme::{INK2, LINE, Theme},
-        widgets::Row,
-    },
+    ui::theme::{INK2, LINE, Theme},
 };
 
 #[derive(Default)]
@@ -195,9 +193,8 @@ impl Wikipedia {
     }
 
     /// A match as a row.
-    pub fn row(hit: &Hit) -> Row {
-        let row = Row::new(&hit.title);
-        if hit.snippet.is_empty() { row } else { row.sub(&hit.snippet) }
+    pub(super) fn row(hit: &Hit) -> FieldRow {
+        FieldRow { label: hit.title.clone(), sub: hit.snippet.clone(), value: String::new() }
     }
 }
 

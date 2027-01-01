@@ -47,9 +47,7 @@ use super::rows::{Columns, ListEvent, RowItem, RowList, TopRow, items};
 use super::search::Search;
 use super::typing::{Typing, TypingEvent};
 use super::{Env, PageId, SettingsScreen, Shape};
-
-/// Above what says that nothing matches.
-const NOTHING_TOP_MM: f32 = 2.7;
+use crate::screens::searched::NOTHING_TOP_MM;
 
 /// What the rows show besides their page's own state.
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -54,7 +54,6 @@ fn move_redraws_only_when_pressed_state_changes() {
         developer::DeveloperScreen, gallery::Gallery, prompts::UsbPrompt, setup::SetupScreen, stats::StatsScreen,
         update::UpdateScreen,
     };
-    use std::rc::Rc;
 
     let dir = tempfile::tempdir().unwrap();
     let store = Store::at(dir.path().join("data"));
@@ -87,7 +86,12 @@ fn move_redraws_only_when_pressed_state_changes() {
             // Keep reading, the last tile.
             Point::new(screen.right() - t.mm(20.0), screen.bottom() - t.mm(7.0)),
         ),
-        ("Gallery", Box::new(Gallery::new(&t, screen, Rc::new(crate::document::thread::Worker::stub()))), back_p),
+        (
+            "Gallery",
+            Box::new(Gallery::new(&t, screen)),
+            // Library, the last tile of its book menu.
+            Point::new(screen.right() - t.mm(20.0), screen.bottom() - t.sizes.reading_bar_h - t.mm(7.0)),
+        ),
         ("Stats", Box::new(stats), Point::new(screen.w / 8, screen.bottom() - t.sizes.nav_bar_h / 2)),
         ("Setup", Box::new(SetupScreen::new(&t, screen, store.clone(), waker(), false)), settings_close),
         (

@@ -275,7 +275,7 @@ fn start_screens(
         return Ok(screens::settings::rebuild(&stack, theme, rect, &env));
     }
     Ok(vec![match name {
-        "gallery" => Box::new(screens::gallery::Gallery::new(theme, rect, worker)),
+        "gallery" => Box::new(screens::gallery::Gallery::new(theme, rect)),
         "home" | "library" | "books" | "reader" => {
             Box::new(screens::books::Books::with_store(theme, rect, worker, store))
         }
