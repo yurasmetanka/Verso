@@ -50,6 +50,8 @@ pub(super) struct Entry {
     value: Option<String>,
     /// It switches here, among the results.
     switches: bool,
+    /// A tap does it at once, here, and opens nothing.
+    acts: bool,
     /// The name's words, folded.
     words: Vec<String>,
     /// Its English name's words, under another language (`index`).
@@ -71,6 +73,7 @@ impl Entry {
             heading: heading.map(str::to_owned),
             value: Some(id.summary(store)).filter(|v| !v.is_empty()),
             switches: false,
+            acts: false,
             words: names,
             english: Vec::new(),
             keywords: id.keywords(l10n).iter().flat_map(|k| words(k)).collect(),
@@ -81,6 +84,8 @@ impl Entry {
     fn row(page: PageId, row: &Row, heading: Option<&str>, l10n: L10n) -> Option<Self> {
         let full = row.search_name()?;
         let switches = matches!(row.kind, Kind::Switch { .. }) && !row.here;
+        // On a deeper page it is done there, in sight (`SettingsFrame::on_row`).
+        let acts = page.shape() == Shape::Tab && row.look.end == End::Nothing;
         let label = Some(row.label.as_str()).filter(|label| !label.is_empty());
         let name = label.or(heading).unwrap_or(full);
         Some(Self {
@@ -90,6 +95,7 @@ impl Entry {
             heading: label.and(heading).map(str::to_owned),
             value: if switches { None } else { row.current(l10n) },
             switches,
+            acts,
             words: [name, full].map(words).concat(),
             english: Vec::new(),
             keywords: row.keywords.iter().flat_map(|k| words(k)).collect(),
@@ -363,7 +369,7 @@ impl Search {
                     indent: false,
                     low: false,
                     joined: false,
-                    end: End::Arrow,
+                    end: if entry.acts { End::Nothing } else { End::Arrow },
                     opens: (row.is_none() || page.shape() == Shape::Panel).then_some(page),
                 },
             }));
