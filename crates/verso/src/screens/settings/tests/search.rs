@@ -120,6 +120,7 @@ fn old_names_and_other_words_find_the_new_places() {
         ("bookmark", (Highlights, "corner")),
         ("daily goal", (Home, "daily_goal")),
         ("confirm exit", (General, "confirm_exit")),
+        ("quit", (General, "exit")),
         ("require code", (Transfer, "transfer_code")),
         ("create problem report", (Help, "report")),
         ("send my position", (SyncWhen, "send")),

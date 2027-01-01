@@ -492,6 +492,7 @@ tile-calibre = Calibre
 tile-settings = Settings
 # Puts the device to sleep.
 tile-sleep = Sleep
+# Also a row of Settings, General: closes the app.
 tile-exit = Exit
 # Saves a problem report.
 tile-report = Report
@@ -1085,6 +1086,7 @@ advanced-prelayout-off = Off
 advanced-prepare-note = The next books open faster. Uses a little battery.
 advanced-kw-prelayout = battery, charging, prepare books, cache, performance, background prelayout
 general-ask-exit = Ask before exit
+general-kw-exit = quit, close, leave
 # The hand that holds the device, or the side its panels open on.
 hand-left = Left
 hand-right = Right
