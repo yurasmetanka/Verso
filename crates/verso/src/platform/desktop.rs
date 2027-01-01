@@ -720,6 +720,7 @@ fn tint(mode: RefreshMode) -> (u32, u32, u32) {
     match mode {
         RefreshMode::Fast => (230, 50, 50),
         RefreshMode::Ui => (50, 110, 230),
+        RefreshMode::Tidy => (40, 140, 170),
         RefreshMode::Page => (40, 170, 80),
         RefreshMode::Clean => (170, 60, 200),
         RefreshMode::Full => (240, 150, 30),

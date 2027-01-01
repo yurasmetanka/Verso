@@ -237,7 +237,7 @@ against the previous frame in **16×16 tiles**:
   that differ from `prev` are set to black or white (luma < 128 is black)
   before presenting and committing (`FrameDiff::binarize_fast`). On i.MX, `DU`
   leaves a pixel heading for a gray as it was while the EPDC records the gray,
-  so a later `Ui` pass saw no change. Now the next normal frame differs wherever
+  so a later gray pass saw no change. Now the next normal frame differs wherever
   grays belong. Gray-only marks (a `LINE` slider track) vanish under `Fast`, so
   widgets draw them black while dragged.
 - **Presses (`ui/press.rs`, `app/marks.rs`):** no widget draws itself pressed.
@@ -254,15 +254,20 @@ against the previous frame in **16×16 tiles**:
 - **Solid dark fills use `INK_FILL`, never `INK`:** i.MX partial refreshes skip
   pixels whose value is unchanged, so text under a pure-black fill ghosts
   through it on open and looks eroded on close. Text, icons and outlines stay `INK`.
-- **`fast_debt`:** every `Fast` rect is remembered and given a `Ui` pass once
-  the finger lifts; the lift also forces that redraw.
+- **Shadows (`App::frame`):** a frame *cleans up* once the finger lifts from a
+  `Fast` rect (`fast_debt`; the lift forces that redraw), and where a rect in
+  `DrawCx::panels` is gone since the last one (`closed_panels`; `SidePanel`,
+  sheets and the keyboard add theirs). Those tiles count as changed, and the
+  whole frame goes out as `Tidy` instead of `Ui`: refreshes of two modes with
+  overlapping boxes would wait for each other. Quick settings flash instead.
 
 ### Waveforms and flash cadence
 
 | `RefreshMode` | Purpose | Light mono | Light color | Dark mono (eclipse) | Dark color (eclipse) | Flashes? |
 | --- | --- | --- | --- | --- | --- | --- |
 | `Fast` | Press feedback, slider drags, selection, fast page turns (light only) | `WFM_DU` | `WFM_DU` | `WFM_DUNM` (MTK) / `WFM_DU` (i.MX) | `WFM_DUNM` / `WFM_DU` | No |
-| `Ui` | Menus, chrome, `fast_debt` cleanup, wake strip | `WFM_GL16` (MTK) / `WFM_GC16` (i.MX) | `WFM_GL16` | `WFM_GLKW16` | `WFM_GLKW16` | No |
+| `Ui` | Menus, chrome, wake strip | `WFM_GL16` (MTK) / `WFM_GC16` (i.MX) | `WFM_GL16` | `WFM_GLKW16` | `WFM_GLKW16` | No |
+| `Tidy` | Frames that clean up a press mark or a closed panel | As `Page` (MTK, Kobo) / `Ui` (i.MX) | As `Page` | As `Page` | As `Page` | No |
 | `Page` | Reading page turns, a fast page turn's clean-up, the page under the edge's light pop-up as it goes | `WFM_REAGL` | `WFM_GLRC16` | `WFM_GLKW16` | `WFM_GLRCK16` | No (i.MX light `REAGL` is a full update that doesn't flash) |
 | `Clean` | Pictures only: image pages and covers (Library paging, Home/Library, sort and view, scans, moves, selection results; rows of folder icons use `Ui`) | `WFM_GC16` | `WFM_GCC16` | `WFM_GCK16` | `WFM_GCCK16` | Light; dark per `dark_pictures` |
 | `Full` | Light chapter starts, periodic flash, wake, first frame, sleep cover, dark mode switches, layout changes, drawer Refresh, drawer close (its panel only) | `WFM_GC16` | `WFM_GCC16` | `WFM_GCK16` | `WFM_GCCK16` | Yes |

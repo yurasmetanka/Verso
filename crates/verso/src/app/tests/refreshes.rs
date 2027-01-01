@@ -2,6 +2,7 @@
 //! toasts, stack changes and the dark refresh.
 
 use super::*;
+use crate::ui::widgets::side_panel::{From, SidePanel};
 
 #[test]
 fn full_updates_keep_flash_strength_and_do_not_swallow_stronger_local_updates() {
@@ -183,7 +184,11 @@ fn partial_full_refresh_drops_inner_fast_debt_and_orders_outer_cleanup_first() {
     let updates = app.frame();
     assert_eq!(
         updates,
-        vec![Update { rect: outer, mode: RefreshMode::Ui }, Update { rect: grid, mode: RefreshMode::Full }]
+        // In whole tiles.
+        vec![
+            Update { rect: Rect::new(16, 208, 64, 48), mode: RefreshMode::Tidy },
+            Update { rect: grid, mode: RefreshMode::Full }
+        ]
     );
     assert!(!app.diff.changed(&app.canvas).any());
 }
@@ -217,15 +222,79 @@ fn touch_release_cleans_fast_debt_without_a_screen_change() {
     let mut app = book_app(false);
     app.frame();
     let p = crate::geom::Point::new(300, 400);
-    let rect = Rect::new(0, 0, 20, 20);
+    let rect = Rect::new(0, 0, 32, 16);
     app.on_gesture(Gesture::Down(p));
     app.fast_debt.push(rect);
     app.on_gesture(Gesture::Move(p));
     assert!(app.frame().is_empty());
     app.on_gesture(Gesture::End(p));
-    assert_eq!(app.frame(), vec![Update { rect, mode: RefreshMode::Ui }]);
+    assert_eq!(app.frame(), vec![Update { rect, mode: RefreshMode::Tidy }]);
     assert!(app.fast_debt.is_empty());
 }
+
+/// Where a panel was is tidied up, and all else in that frame with
+/// it, so that no refresh waits for another.
+#[test]
+fn a_closed_panel_is_cleaned_up_and_the_page_beside_it_left_alone() {
+    struct Panels {
+        open: Vec<(Side, i32)>,
+        shade: u8,
+        /// Hinted `Fast`.
+        dots: Rect,
+    }
+    impl Screen for Panels {
+        fn draw(&mut self, cx: &mut DrawCx) {
+            cx.canvas.fill(PAPER);
+            cx.fill(Rect::new(0, 0, 600, 16), self.shade);
+            cx.hint(self.dots, RefreshMode::Fast);
+            for &(side, h) in &self.open {
+                let page = cx.bounds();
+                SidePanel::new(side, From::Bottom, 200, h, page, cx.theme).draw(cx);
+            }
+        }
+        fn on_gesture(&mut self, _: Gesture, _: &mut EventCx) -> Action {
+            Action::None
+        }
+    }
+    let info =
+        DeviceInfo { name: "test".into(), width: 600, height: 800, dpi: 150, color: crate::gfx::ColorMode::Gray8 };
+    let show = |app: &mut App, open: &[(Side, i32)], shade| {
+        app.stack = vec![Box::new(Panels { open: open.to_vec(), shade, dots: Rect::default() })];
+        app.needs_redraw = true;
+        app.frame()
+    };
+    let (left, right) = ((Side::Left, 400), (Side::Right, 400));
+    let mut app =
+        App::new(&info, Theme::for_dpi(150), Box::new(Panels { open: vec![], shade: PAPER, dots: Rect::default() }));
+    app.frame();
+    let covers = SidePanel::new(Side::Right, From::Bottom, 200, 400, app.canvas.bounds(), &app.theme).covers();
+
+    let opened = show(&mut app, &[left, right], PAPER);
+    assert!(opened.iter().all(|u| u.mode == RefreshMode::Ui), "{opened:?}");
+    let closed = show(&mut app, &[left], 100);
+    let [top, panel] = closed[..] else { panic!("{closed:?}") };
+    assert_eq!(top, Update { rect: Rect::new(0, 0, 600, 16), mode: RefreshMode::Tidy }, "the rest of the frame too");
+    assert!(panel.mode == RefreshMode::Tidy && panel.rect.contains_rect(&covers), "{panel:?}");
+    assert!(covers.x - panel.rect.x < 16, "not the page beside it: {panel:?}");
+    // Dots that still move don't use the clean-up up.
+    let dots = Rect::new(16, 32, 32, 16);
+    app.fast_debt.push(dots);
+    app.stack = vec![Box::new(Panels { open: vec![left], shade: 100, dots })];
+    app.needs_redraw = true;
+    assert_eq!(app.frame(), [Update { rect: dots, mode: RefreshMode::Tidy }]);
+    // Nothing is left to clean up, and what stays open isn't.
+    let next = show(&mut app, &[left], PAPER);
+    assert_eq!(next, [Update { rect: Rect::new(0, 0, 600, 16), mode: RefreshMode::Ui }]);
+    // Under a finger only once it lifts.
+    let p = Point::new(300, 200);
+    app.on_gesture(Gesture::Down(p));
+    let held = show(&mut app, &[], PAPER);
+    assert!(!held.is_empty() && held.iter().all(|u| u.mode == RefreshMode::Ui), "{held:?}");
+    app.on_gesture(Gesture::End(p));
+    let lifted = app.frame();
+    assert!(matches!(lifted[..], [Update { mode: RefreshMode::Tidy, .. }]), "{lifted:?}");
+}
+
 #[test]
 fn toasts_invalidate_on_show_dismiss_and_expiry() {
     let mut app = book_app(false);

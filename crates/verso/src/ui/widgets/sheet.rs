@@ -56,6 +56,7 @@ impl Sheet {
     pub fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
         cx.take_touches();
+        cx.panels.push(self.rect);
         // Extend past the screen's edges, so only the top corners are rounded.
         let r = self.rect;
         if r.bottom() >= self.screen.bottom() && r.w >= self.screen.w {

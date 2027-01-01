@@ -706,6 +706,7 @@ impl Keyboard {
         }
         cx.fill(self.rect, BAR);
         cx.cover_touches(self.rect);
+        cx.panels.push(self.rect);
         cx.page_ends(self.rect.y);
         let submit = self.submit_label(cx.text, cx.l10n, cx.theme);
         for key in &self.keys {

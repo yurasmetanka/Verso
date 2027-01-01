@@ -168,6 +168,7 @@ impl PageBlock<'_> {
             let radius = t.sizes.radius_panel;
             cx.canvas.fill_rounded_rect(Rect { h: block.h + radius, ..block }, radius as f32, BAR);
             cx.ground.sheet = Some(block.y);
+            cx.panels.push(block);
         }
         cx.canvas.fill_rounded_rect(field, t.sizes.radius_tile as f32, PAPER);
     }

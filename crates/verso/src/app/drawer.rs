@@ -1669,7 +1669,7 @@ pub(super) mod tests {
         d.app.on_gesture(Gesture::Down(p));
         assert_eq!(d.app.frame(), [Update { rect: area, mode: RefreshMode::Fast }]);
         d.app.on_gesture(Gesture::Cancel(p));
-        assert!(d.app.frame().contains(&Update { rect: area, mode: RefreshMode::Ui }));
+        assert!(d.app.frame().iter().any(|u| u.mode == RefreshMode::Tidy && u.rect.contains_rect(&area)));
     }
 
     /// With Settings open, a tile goes to its page there: no second Settings

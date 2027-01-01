@@ -131,7 +131,7 @@ fn mark(rect: Rect) -> Vec<Update> {
 }
 
 fn unmark(rect: Rect) -> Vec<Update> {
-    vec![Update { rect, mode: RefreshMode::Ui }]
+    vec![Update { rect, mode: RefreshMode::Tidy }]
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn a_quick_tap_is_seen_before_its_result_and_nothing_shows_in_between() {
     let result = b.app.frame();
     assert!(!b.app.only_marked() && b.app.take_answered());
     // It is black now, as its mark was: that only gets its clean-up.
-    assert!(result.iter().all(|u| u.mode == RefreshMode::Ui) && b.gray(TILE) == INK, "{result:?}");
+    assert!(result.iter().all(|u| u.mode == RefreshMode::Tidy) && b.gray(TILE) == INK, "{result:?}");
     b.app.set_mark_time(Duration::ZERO);
     b.tap(TILE);
     assert_eq!(b.app.frame(), mark(TILE));

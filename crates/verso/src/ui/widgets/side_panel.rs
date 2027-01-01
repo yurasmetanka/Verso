@@ -268,6 +268,7 @@ impl SidePanel {
     pub fn draw(&self, cx: &mut DrawCx) {
         cx.ground.panel = Some((self.side, self.covers()));
         cx.cover_touches(self.covers());
+        cx.panels.push(self.covers());
         // Of a button half under the panel only the panel takes the touch.
         #[cfg(test)]
         cx.canvas.rounded.retain(|(under, _)| self.covers().intersect(under).is_none());

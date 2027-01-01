@@ -148,7 +148,7 @@ fn usb_controls_keep_immediate_press_and_cancel_feedback() {
     app.on_gesture(Gesture::Down(p));
     assert!(app.frame().iter().any(|u| u.mode == RefreshMode::Fast));
     app.on_gesture(Gesture::Cancel(p));
-    assert!(app.frame().iter().any(|u| u.mode == RefreshMode::Ui));
+    assert!(app.frame().iter().any(|u| u.mode == RefreshMode::Tidy));
     assert!(app.usb_prompt.is_some());
     app.on_gesture(Gesture::Down(p));
     app.frame();

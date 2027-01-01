@@ -73,7 +73,7 @@ don't link paths inside it from public files.
 - **Damage and refresh.** Screens redraw the whole scene; `FrameDiff` finds what
   changed. Widgets *hint* a mode for their area and screens *force* refreshes;
   don't present from a screen. `Fast` is black and white only and leaves debt
-  that gets a `Ui` pass on lift; `Full` flashes, so use it only where
+  that gets a `Tidy` pass on lift; `Full` flashes, so use it only where
   architecture.md §4 says. Keep refreshed areas tight: a change that grows them
   costs time on e-ink.
 - **Fonts.** Every font in the configured folders must register, or every cached
