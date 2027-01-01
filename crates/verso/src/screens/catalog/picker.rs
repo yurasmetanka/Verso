@@ -19,7 +19,7 @@ use crate::ui::widgets::page_header::HeaderEvent;
 use crate::ui::widgets::{Grid, GridEvent, Tile};
 
 use super::Catalog;
-use super::frame::{Frame, FrameEvent, tapped};
+use super::frame::{Frame, FrameEvent};
 use super::rows::{self, Row};
 
 pub struct Catalogs {
@@ -87,7 +87,7 @@ impl Catalogs {
             Some(FrameEvent::Leave(action)) => return action,
             None => {}
         }
-        if tapped(self.add.on_gesture(&g)) {
+        if self.add.tapped(&g) {
             // The page in Settings says that there is no room for another.
             let full = self.store.catalogs().len() >= MAX_CATALOGS;
             let at = if full { PageId::Catalogs.into() } else { SettingsScreen::CatalogKind(None) };

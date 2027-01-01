@@ -56,7 +56,7 @@ impl Books {
         let mut tapped = None;
         for row in &mut self.home_view.ways {
             let on = row.way != Way::Folders || !Store::library_folders_overridden();
-            if on && matches!(row.press.on_gesture(g, row.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+            if on && row.press.tapped(g, row.rect) {
                 tapped = Some(row.way);
             }
         }
@@ -71,7 +71,7 @@ impl Books {
     fn home_gesture(&mut self, g: &Gesture, cx: &mut EventCx) -> Action {
         let view = &mut self.home_view;
         if let Some(rect) = view.news
-            && matches!(view.news_press.on_gesture(g, rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+            && view.news_press.tapped(g, rect)
         {
             return self.open_news(cx);
         }
@@ -151,17 +151,14 @@ impl Books {
     /// Library.
     fn library_controls(&mut self, g: &Gesture, cx: &mut EventCx) -> Option<Action> {
         if let Some(back) = &mut self.frame.back
-            && matches!(back.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+            && back.tile.tapped(g)
         {
             self.up(cx);
             self.apply_pending(cx);
             return Some(Action::None);
         }
         if self.frame.book.is_some()
-            && matches!(
-                self.frame.press.on_gesture(g, self.frame.strip),
-                Some(PressEvent::Tap | PressEvent::LongPressEnd)
-            )
+            && self.frame.press.tapped(g, self.frame.strip)
             && let Some(id) = self.frame.book.clone()
         {
             self.open(id, cx);

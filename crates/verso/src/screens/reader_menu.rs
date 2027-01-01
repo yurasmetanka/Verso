@@ -14,8 +14,9 @@ use crate::i18n::L10n;
 use crate::reader::bars::Lines;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Tile;
+use crate::ui::widgets::side_panel::tapped_outside;
 use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
 pub use book_bars::{BarSetup, BookBars};
 use std::time::Instant;
@@ -208,14 +209,11 @@ impl ReaderMenu {
     }
 
     pub fn on_gesture(&mut self, g: &Gesture, pages_ready: bool) -> Option<MenuEvent> {
-        if let Gesture::Down(p) = g {
-            self.outside = !self.panel.contains(*p) && !self.bars.contains(*p);
-        }
-        if self.outside {
-            return matches!(g, Gesture::Tap(_)).then_some(MenuEvent::Close);
+        if tapped_outside(&mut self.outside, |p| self.panel.contains(p) || self.bars.contains(p), g)? {
+            return Some(MenuEvent::Close);
         }
         for (event, tile) in &mut self.tiles {
-            if matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+            if tile.tapped(g) {
                 return Some(*event);
             }
         }

@@ -42,7 +42,7 @@ use crate::screens::{Action, EventCx, RelayoutState, Screen, nav, untested};
 use crate::store::{Settings, Store};
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::theme::Theme;
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::page_header::HeaderEvent;
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{PageHeader, StatusBar};
@@ -535,7 +535,7 @@ impl SetupScreen {
         }
         if let Some(held) = self.held
             && let Some(&(_, rect)) = self.targets.iter().find(|(target, _)| *target == held)
-            && matches!(self.press.on_gesture(&g, rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+            && self.press.tapped(&g, rect)
         {
             self.held = None;
             cx.redraw();

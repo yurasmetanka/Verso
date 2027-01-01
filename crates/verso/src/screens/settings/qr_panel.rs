@@ -8,8 +8,9 @@ use crate::gfx::{Icon, TextRenderer};
 use crate::screens::about_book::lines_h;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::draw_qr;
+use crate::ui::widgets::side_panel::tapped_outside;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::Tile;
 
@@ -155,13 +156,9 @@ impl QrPanel {
     /// the same.
     pub(super) fn on_gesture(&mut self, g: &Gesture) -> bool {
         let Some(panel) = &self.panel else { return false };
-        if let Gesture::Down(p) = g {
-            self.outside = !panel.contains(*p);
-        }
-        if self.outside {
-            matches!(g, Gesture::Tap(_))
-        } else {
-            matches!(self.answer.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        match tapped_outside(&mut self.outside, |p| panel.contains(p), g) {
+            Some(false) => self.answer.tapped(g),
+            outside => outside == Some(true),
         }
     }
 }

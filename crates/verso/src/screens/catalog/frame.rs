@@ -8,27 +8,19 @@ use std::time::Instant;
 use crate::geom::Rect;
 use crate::gfx::{HAlign, Icon};
 use crate::screens::Action;
-use crate::screens::nav::{self, Place};
+use crate::screens::nav::{self, BackButton, Place};
 use crate::store::Store;
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_SOFT, PAPER, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::page_header::PageHeader;
 use crate::ui::widgets::side_panel::Side;
-use crate::ui::widgets::tile::Tile;
 use crate::ui::widgets::{BottomBar, StatusBar};
 
-/// Back's width beside other buttons, as in Library.
-const BACK_W_MM: f32 = 16.6;
 /// Left of the magnifier on the search tile, and between it and the words.
 const SEARCH_PAD_MM: f32 = 2.37;
 const SEARCH_GAP_MM: f32 = 1.86;
-
-/// Whether a touch ended as a tap, a slow one too.
-pub(in crate::screens) fn tapped(event: Option<PressEvent>) -> bool {
-    matches!(event, Some(PressEvent::Tap | PressEvent::LongPressEnd))
-}
 
 /// What a touch on the frame asks for.
 pub(in crate::screens) enum FrameEvent {
@@ -44,9 +36,7 @@ pub(in crate::screens) struct Frame {
     status: StatusBar,
     pub(in crate::screens) head: PageHeader,
     nav: BottomBar,
-    back: Tile,
-    /// Back has the row to itself.
-    back_wide: bool,
+    back: BackButton,
 }
 
 impl Frame {
@@ -57,8 +47,7 @@ impl Frame {
             status: StatusBar::default(),
             head: PageHeader::new(title).without_jump(),
             nav: nav::bar(Place::Library, store),
-            back: Tile::new(Icon::ArrowLeft, store.l10n().t("library-back")),
-            back_wide: false,
+            back: BackButton::new(store.l10n()),
         }
     }
 
@@ -72,29 +61,8 @@ impl Frame {
         self.status.place(screen, t);
         self.head.place(screen, t);
         self.nav.place(screen, true, t);
-        if self.back_wide == beside {
-            let label = self.store.l10n().t("library-back");
-            self.back = if beside { Tile::new } else { Tile::wide }(Icon::ArrowLeft, label);
-            self.back_wide = !beside;
-        }
         let row = self.nav.strip().unwrap_or_default();
-        if !beside {
-            self.back.place(row);
-            return Rect::default();
-        }
-        let (w, gap) = (t.mm(BACK_W_MM), t.sizes.gap);
-        let (back, rest) = match self.side {
-            Side::Right => {
-                let (back, rest) = row.split_right(w);
-                (back, Rect { w: rest.w - gap, ..rest })
-            }
-            Side::Left => {
-                let (back, rest) = row.split_left(w);
-                (back, Rect { x: rest.x + gap, w: rest.w - gap, ..rest })
-            }
-        };
-        self.back.place(back);
-        rest
+        self.back.place(row, beside, self.side, t, self.store.l10n())
     }
 
     /// The page's column between the title and the bottom bar.
@@ -124,11 +92,11 @@ impl Frame {
         if let Some(i) = self.nav.on_gesture(g) {
             return Some(FrameEvent::Leave(Action::OpenPlace(Place::ALL[i])));
         }
-        tapped(self.back.on_gesture(g)).then_some(FrameEvent::Back)
+        self.back.tile.tapped(g).then_some(FrameEvent::Back)
     }
 
     pub(in crate::screens) fn pressed(&self) -> impl PartialEq + use<> {
-        (self.head.pressed(), self.nav.pressed(), self.back.is_pressed())
+        (self.head.pressed(), self.nav.pressed(), self.back.tile.is_pressed())
     }
 
     pub(in crate::screens) fn deadline(&self) -> Option<Instant> {
@@ -149,7 +117,7 @@ impl Frame {
     /// The bottom bar and Back. The page's own buttons go over it.
     pub(in crate::screens) fn draw_bar(&self, cx: &mut DrawCx) {
         self.nav.draw(cx);
-        self.back.draw(cx);
+        self.back.tile.draw(cx);
     }
 
     /// Everything on it that takes a tap, for the test of the room between
@@ -157,7 +125,7 @@ impl Frame {
     #[cfg(test)]
     pub(in crate::screens) fn buttons(&self) -> Vec<Rect> {
         let nav = (0..Place::ALL.len()).map(|i| self.nav.button_rect(i));
-        nav.chain([self.back.rect()]).collect()
+        nav.chain([self.back.tile.rect()]).collect()
     }
 
     #[cfg(test)]
@@ -167,7 +135,7 @@ impl Frame {
 
     #[cfg(test)]
     pub(in crate::screens) fn back_rect(&self) -> Rect {
-        self.back.rect()
+        self.back.tile.rect()
     }
 }
 
@@ -197,7 +165,7 @@ impl SearchTile {
     }
 
     pub(in crate::screens) fn on_gesture(&mut self, g: &Gesture) -> bool {
-        tapped(self.press.on_gesture(g, self.rect))
+        self.press.tapped(g, self.rect)
     }
 
     pub(in crate::screens) fn draw(&self, cx: &mut DrawCx) {

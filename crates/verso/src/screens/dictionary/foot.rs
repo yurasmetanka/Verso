@@ -272,7 +272,7 @@ impl Foot {
             let ways = [(turns.back, -1), (turns.on, 1)];
             for ((press, area), (open, way)) in self.presses.iter_mut().zip(self.arrows).zip(ways) {
                 let area = if open { area } else { Rect::default() };
-                if matches!(press.on_gesture(g, area), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+                if press.tapped(g, area) {
                     event = Some(FootEvent::Turn(way));
                 }
             }

@@ -19,7 +19,7 @@ use crate::screens::book_page::back_labels;
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::press::Look;
 use crate::ui::theme::{BAR, INK, INK_OFF, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::first_fitting;
 use crate::ui::widgets::{NavButton, Tile};
@@ -249,7 +249,7 @@ impl SearchBar {
         let on = |i: usize| !self.arrows[i].dimmed;
         let (back, forward) = (on(0), on(1));
         for (part, area, press) in &mut self.parts {
-            if tapped(press, g, *area) {
+            if press.tapped(g, *area) {
                 event = match part {
                     Part::Previous => back.then_some(BarEvent::Previous),
                     Part::Middle => Some(BarEvent::Unfold),
@@ -262,7 +262,7 @@ impl SearchBar {
 
     fn touch_large(&mut self, g: &Gesture) -> Option<BarEvent> {
         let mut event = matches!(g, Gesture::Swipe { dir: Direction::Down, .. }).then_some(BarEvent::Fold);
-        if tapped(&mut self.line_press, g, self.line_touch) {
+        if self.line_press.tapped(g, self.line_touch) {
             event = Some(BarEvent::Fold);
         }
         for (button, go) in self.buttons.iter_mut().zip([BarEvent::Return, BarEvent::Results, BarEvent::Stay]) {
@@ -271,7 +271,7 @@ impl SearchBar {
             }
         }
         for (arrow, go) in self.arrows.iter_mut().zip([BarEvent::Previous, BarEvent::Next]) {
-            if matches!(arrow.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) && !arrow.dimmed {
+            if arrow.tapped(g) && !arrow.dimmed {
                 event = Some(go);
             }
         }
@@ -402,10 +402,6 @@ impl SearchBar {
         samples.push(Parts::new("SearchBar counter", self.rect, []).title(self.counter, needed));
         samples
     }
-}
-
-fn tapped(press: &mut Press, g: &Gesture, area: Rect) -> bool {
-    matches!(press.on_gesture(g, area), Some(PressEvent::Tap | PressEvent::LongPressEnd))
 }
 
 /// The line that shows a bar can be pulled, `top` under the top of `bar`.

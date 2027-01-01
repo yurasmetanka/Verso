@@ -23,11 +23,12 @@ use crate::i18n::L10n;
 use crate::stats::Day;
 use crate::stats::aggregate::{BookLine, DayBook, Filter};
 use crate::store::GoalKind;
-use crate::ui::gesture::{Direction, Gesture};
+use crate::ui::gesture::Gesture;
 use crate::ui::press::{Held, Look, Target};
 use crate::ui::theme::{INK, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::button::shrink_to_fit;
+use crate::ui::widgets::side_panel::tapped_outside;
 use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
 use crate::ui::widgets::{Step, Tile, first_fitting};
 
@@ -193,27 +194,19 @@ impl Panel {
         if self.settle.ignores(g, now) {
             return None;
         }
-        if let Gesture::Down(p) = g {
-            self.outside = !self.rect.contains(*p);
+        if tapped_outside(&mut self.outside, |p| self.rect.contains(p), g)? {
+            return Some(Do::Close);
         }
-        if self.outside {
-            return matches!(g, Gesture::Tap(_)).then_some(Do::Close);
+        if let Some((way, _)) = g.sideways() {
+            self.turn(way);
         }
-        if let Gesture::Swipe { dir, .. } = g {
-            match dir {
-                Direction::Left => self.turn(1),
-                Direction::Right => self.turn(-1),
-                _ => false,
-            };
-        }
-        let tapped = |event| matches!(event, Some(PressEvent::Tap | PressEvent::LongPressEnd));
         for (what, tile) in &mut self.tiles {
-            if tapped(tile.on_gesture(g)) {
+            if tile.tapped(g) {
                 return Some(what.clone());
             }
         }
         for (i, delta) in [(0, -1), (1, 1)] {
-            if !self.arrows[i].dimmed && tapped(self.arrows[i].on_gesture(g)) {
+            if !self.arrows[i].dimmed && self.arrows[i].tapped(g) {
                 self.turn(delta);
                 return None;
             }
@@ -231,8 +224,7 @@ impl Panel {
         }
         let i = self.row_press?;
         let rect = self.rows.get(i)?.1;
-        let event = self.press.on_gesture(g, rect);
-        matches!(event, Some(PressEvent::Tap | PressEvent::LongPressEnd)).then_some(i)
+        self.press.tapped(g, rect).then_some(i)
     }
 
     /// The panel's title and the gray lines under it, where they have `w`.

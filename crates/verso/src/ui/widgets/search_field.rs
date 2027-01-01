@@ -11,7 +11,7 @@ use crate::platform::TextInput;
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_SOFT, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::TextField;
 
 /// Left of the magnifier.
@@ -141,15 +141,12 @@ impl SearchField {
     }
 
     pub fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<SearchFieldEvent> {
-        let tapped = |press: &mut Press, area: Rect| {
-            matches!(press.on_gesture(g, area), Some(PressEvent::Tap | PressEvent::LongPressEnd))
-        };
         let clear = self.clear_rect(t).unwrap_or_default();
-        if tapped(&mut self.clear, clear) {
+        if self.clear.tapped(g, clear) {
             return Some(SearchFieldEvent::Clear);
         }
         let words = Rect { w: self.rect.w - clear.w, ..self.rect };
-        tapped(&mut self.press, words).then_some(SearchFieldEvent::Type)
+        self.press.tapped(g, words).then_some(SearchFieldEvent::Type)
     }
 
     /// `typing`: the keyboard is open, and the caret shows. `count` is how much

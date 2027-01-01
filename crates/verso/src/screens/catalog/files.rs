@@ -13,8 +13,6 @@ use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::Tile;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 
-use super::frame::tapped;
-
 const WIDTH_MM: f32 = 49.1;
 /// Beside the text of a row.
 const PAD_MM: f32 = 2.37;
@@ -180,14 +178,14 @@ impl FilesPanel {
         }
         let mut chosen = None;
         for (file, rect, press) in &mut self.rows {
-            if tapped(press.on_gesture(g, *rect)) {
+            if press.tapped(g, *rect) {
                 chosen = Some(self.files[*file].acquisition);
             }
         }
         let swiped = g.sideways().map(|(by, _)| by);
         let mut turned = None;
         for (arrow, by) in self.arrows.iter_mut().flatten().zip([-1isize, 1]) {
-            if (tapped(arrow.on_gesture(g)) || swiped == Some(by)) && !arrow.dimmed {
+            if (arrow.tapped(g) || swiped == Some(by)) && !arrow.dimmed {
                 turned = self.page.checked_add_signed(by);
             }
         }

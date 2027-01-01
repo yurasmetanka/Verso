@@ -15,7 +15,7 @@ use crate::platform::KeyAction;
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::press::Look;
 use crate::ui::theme::{BAR, INK, INK_OFF, INK_SOFT, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::button::shrink_to;
 use crate::ui::widgets::tile::first_fitting;
 
@@ -162,7 +162,7 @@ impl PageHeader {
                 *press = Press::default();
                 return false;
             }
-            matches!(press.on_gesture(g, area), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+            press.tapped(g, area)
         };
         if tapped(&mut self.title_press, self.title_hit, self.menu) {
             return Some(HeaderEvent::Title);

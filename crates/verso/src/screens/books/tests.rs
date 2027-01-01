@@ -91,7 +91,7 @@ impl Books {
         Point::new(next.x - (t.target + t.sizes.nav_h) / 2, next.y)
     }
     pub(super) fn back_button(&self) -> Point {
-        self.frame.back.as_ref().expect("Back shows").rect().center()
+        self.frame.back.as_ref().expect("Back shows").tile.rect().center()
     }
     pub(super) fn name_field(&self) -> Option<&NameField> {
         match &self.overlay {

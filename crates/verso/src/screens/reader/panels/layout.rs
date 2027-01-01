@@ -17,7 +17,7 @@ use crate::screens::reader::bars::{self, BarStyle};
 use crate::screens::reader::progress_line;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{BAR, INK, INK_SOFT, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Tile;
 use crate::ui::widgets::level_column::{LevelColumn, LevelEvent};
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
@@ -349,8 +349,7 @@ impl LayoutPanel {
         if let Some(event) = self.touch.take(g, |_| ours) {
             return event;
         }
-        let tapped = |tile: &mut Tile| matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd));
-        let part = self.parts.iter_mut().find_map(|(part, tile)| tapped(tile).then_some(*part));
+        let part = self.parts.iter_mut().find_map(|(part, tile)| tile.tapped(g).then_some(*part));
         if let Some(part) = part {
             // The black one again: back to the panel.
             self.pick((self.picked != Some(part)).then_some(part), t, layout);

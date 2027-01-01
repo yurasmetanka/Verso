@@ -358,7 +358,7 @@ fn back_and_the_strip_share_the_bars_upper_row() -> anyhow::Result<()> {
         assert!(books.frame.back.is_none() && books.frame.book.is_none(), "nothing read, at the top");
         assert_eq!(books.nav.rect().h, t.sizes.nav_bar_h);
         books.navigate(nested(), cx);
-        let back = books.frame.back.as_ref().unwrap().rect();
+        let back = books.frame.back.as_ref().unwrap().tile.rect();
         assert_eq!((back.x, back.w, back.h), (26, 1236 - 2 * 26, 112), "alone it is as wide as the strip");
         assert_eq!(books.library_heading(cx.l10n), "Nested");
         assert_eq!((books.frame.head.page, books.frame.head.pages), (0, 2));
@@ -372,12 +372,12 @@ fn back_and_the_strip_share_the_bars_upper_row() -> anyhow::Result<()> {
     with_cx(&t, screen, |cx| {
         assert_eq!(books.frame.strip, Rect::new(26, 1386, 1184, 112), "the design's strip");
         books.navigate(nested(), cx);
-        let (strip, back) = (books.frame.strip, books.frame.back.as_ref().unwrap().rect());
+        let (strip, back) = (books.frame.strip, books.frame.back.as_ref().unwrap().tile.rect());
         assert_eq!((strip.right() + t.sizes.gap, back.right(), back.h), (back.x, 1210, strip.h));
         // Settings, opened over it, gives it to the other hand.
         books.store.update_settings(|s| s.set_hand(crate::store::Hand::Left)).unwrap();
         books.on_return(cx);
-        let (mirrored, left) = (books.frame.strip, books.frame.back.as_ref().unwrap().rect());
+        let (mirrored, left) = (books.frame.strip, books.frame.back.as_ref().unwrap().tile.rect());
         assert_eq!((left.x, left.right() + t.sizes.gap, mirrored.right()), (26, mirrored.x, 1210));
         assert_eq!((left.w, mirrored.w), (back.w, strip.w));
         assert_eq!(books.grid.rect(), grid);

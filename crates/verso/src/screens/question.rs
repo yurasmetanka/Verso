@@ -18,9 +18,11 @@ use crate::i18n::L10n;
 use crate::screens::books::cut_where;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_SOFT, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
+use crate::ui::widgets::side_panel::tapped_outside;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::Tile;
+use crate::ui::widgets::tile::tapped_tile;
 
 /// The widths a question has: 500, 544 and 660 px at 300 dpi.
 pub(crate) const WIDTHS_MM: [f32; 3] = [42.3, 46.1, 55.9];
@@ -366,19 +368,10 @@ impl<T> Question<T> {
 
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<Reply> {
         let panel = self.panel.as_ref().filter(|_| self.stage != Stage::Working)?;
-        if let Gesture::Down(p) = g {
-            self.outside = !panel.contains(*p);
+        if tapped_outside(&mut self.outside, |p| panel.contains(p), g)? {
+            return Some(Reply::Outside);
         }
-        if self.outside {
-            return matches!(g, Gesture::Tap(_)).then_some(Reply::Outside);
-        }
-        let mut chosen = None;
-        for (i, tile) in self.answers.iter_mut().enumerate().filter(|(_, tile)| !tile.dimmed) {
-            if matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
-                chosen = Some(Reply::Answer(i));
-            }
-        }
-        chosen
+        tapped_tile(self.answers.iter_mut().enumerate(), g).map(Reply::Answer)
     }
 
     /// Opens before it is known what the question is about.

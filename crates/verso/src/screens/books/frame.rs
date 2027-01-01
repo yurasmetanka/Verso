@@ -10,15 +10,11 @@ use super::cover_draw::draw_cover_fit;
 use super::home::{Reading, draw_divider, draw_name};
 use super::panels::draw_strip_tile;
 use super::*;
-use crate::screens::nav::{self, Place};
+use crate::screens::nav::{self, BackButton, Place};
 use crate::ui::press::{Look, Target};
 use crate::ui::theme::INK_SOFT;
 use crate::ui::widgets::page_header::PageHeader;
-use crate::ui::widgets::side_panel::Side;
-use crate::ui::widgets::tile::Tile;
 
-/// Back's width beside the strip.
-const BACK_W_MM: f32 = 16.6;
 /// The strip's cover, 2:3.
 const STRIP_COVER_MM: f32 = 7.37;
 /// Around the strip's cover, and between it and the text.
@@ -40,25 +36,17 @@ pub(super) struct Frame {
     pub book: Option<String>,
     pub press: Press,
     /// One level up. None at a view's top.
-    pub back: Option<Tile>,
-    back_wide: bool,
+    pub back: Option<BackButton>,
 }
 impl Default for Frame {
     fn default() -> Self {
-        Self {
-            head: PageHeader::new(""),
-            strip: Rect::default(),
-            book: None,
-            press: Press::default(),
-            back: None,
-            back_wide: false,
-        }
+        Self { head: PageHeader::new(""), strip: Rect::default(), book: None, press: Press::default(), back: None }
     }
 }
 impl Frame {
     /// What is pressed, for `NormalVisual`.
     pub fn visual_state(&self) -> ([bool; 4], bool, bool) {
-        (self.head.pressed(), self.press.is_down(), self.back.as_ref().is_some_and(Tile::is_pressed))
+        (self.head.pressed(), self.press.is_down(), self.back.as_ref().is_some_and(|back| back.tile.is_pressed()))
     }
 }
 
@@ -150,25 +138,9 @@ impl Books {
         self.place_nav(Place::Library, back || beside || choosing, t);
         let mut row = self.nav.strip().unwrap_or_default();
         if back {
-            let (w, gap) = (t.mm(BACK_W_MM), t.sizes.gap);
-            let place;
-            (place, row) = match self.hand() {
-                _ if !beside => (row, Rect::default()),
-                Side::Right => {
-                    let (back, rest) = row.split_right(w);
-                    (back, Rect { w: (rest.w - gap).max(0), ..rest })
-                }
-                Side::Left => {
-                    let (back, rest) = row.split_left(w);
-                    (back, Rect { x: rest.x + gap, w: (rest.w - gap).max(0), ..rest })
-                }
-            };
-            if self.frame.back.is_none() || self.frame.back_wide == beside {
-                let label = self.l10n.t("library-back");
-                let tile = if beside { Tile::new } else { Tile::wide }(Icon::ArrowLeft, label);
-                (self.frame.back, self.frame.back_wide) = (Some(tile), !beside);
-            }
-            self.frame.back.as_mut().unwrap().place(place);
+            let hand = self.hand();
+            let button = self.frame.back.get_or_insert_with(|| BackButton::new(self.l10n));
+            row = button.place(row, beside, hand, t, self.l10n);
         } else {
             self.frame.back = None;
         }
@@ -237,7 +209,7 @@ impl Books {
     /// The bottom bar's upper row, over the bar.
     pub(super) fn draw_upper_row(&mut self, cx: &mut DrawCx) {
         if let Some(back) = &self.frame.back {
-            back.draw(cx);
+            back.tile.draw(cx);
         }
         let strip = self.frame.strip;
         let Some(entry) = self.home.resume().filter(|_| self.frame.book.is_some()) else { return };

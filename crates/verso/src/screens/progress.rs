@@ -15,7 +15,7 @@ use crate::i18n::L10n;
 use crate::screens::question::{Head, Title, WIDTHS_MM, page_area};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK_FILL, TRACK_ON_BAR, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::Tile;
 
@@ -159,7 +159,7 @@ impl ProgressPanel {
     /// Whether Stop was tapped.
     pub fn on_gesture(&mut self, g: &Gesture) -> bool {
         let stop = self.stop.as_mut().filter(|stop| !self.past_stop && !stop.dimmed);
-        stop.is_some_and(|stop| matches!(stop.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)))
+        stop.is_some_and(|stop| stop.tapped(g))
     }
 
     #[cfg(test)]

@@ -7,11 +7,13 @@
 //!
 //! Letters are only there for an alphabetical listing (`letters`), and then
 //! all of them, whatever pages they start on.
-use super::panels::{PanelEvent, tapped, tapped_outside};
+use super::panels::PanelEvent;
 use super::*;
 use crate::ui::theme::INK_SOFT;
+use crate::ui::widgets::side_panel::tapped_outside;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::Tile;
+use crate::ui::widgets::tile::tapped_tile;
 
 /// The panel's width with four letters in a row, and with six.
 const FOUR_W_MM: f32 = 42.3;
@@ -152,7 +154,7 @@ impl JumpPanel {
     }
 
     pub(super) fn on_gesture(&mut self, g: &Gesture, now: std::time::Instant) -> Option<PanelEvent<JumpEvent>> {
-        if tapped_outside(&mut self.outside, &self.panel, g)? {
+        if tapped_outside(&mut self.outside, |p| self.panel.contains(p), g)? {
             return Some(PanelEvent::Close);
         }
         let turned = |page| Some(PanelEvent::Chosen(JumpEvent::Turn(page)));
@@ -179,7 +181,7 @@ impl JumpPanel {
             return turned(self.page);
         }
         let letters = self.letters.iter_mut().map(|(page, tile)| (*page, tile));
-        if let Some(page) = tapped(letters, g) {
+        if let Some(page) = tapped_tile(letters, g) {
             return Some(PanelEvent::Chosen(JumpEvent::Go(page)));
         }
         let which = usize::from(g.sideways()?.0 > 0);

@@ -21,7 +21,7 @@ use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
 use crate::ui::press::{Held, Look, Target};
 use crate::ui::theme::{BAR, INK, INK_FILL, INK_OFF, INK_SOFT, LINE, LineStyle, PAPER, TRACK, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::search_field::quiet_words;
 use crate::ui::widgets::tile::choice_lines;
 
@@ -559,8 +559,7 @@ impl RowList {
             return None;
         }
         let row = row.clone();
-        let tapped = self.press.on_gesture(g, at.rect);
-        if !matches!(tapped, Some(PressEvent::Tap | PressEvent::LongPressEnd)) || !row.enabled {
+        if !self.press.tapped(g, at.rect) || !row.enabled {
             return None;
         }
         let switched = row.switch.is_some() && (!row.split || self.on_switch);

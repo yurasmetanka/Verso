@@ -10,7 +10,7 @@ use crate::platform::RefreshMode;
 use crate::reader::bars::Lines;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{BAR, INK, INK_SOFT, PAPER, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::progress::{BarLook, ChapterBar, Mark, Pieces, draw_chapter_bar};
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::tile::first_fitting;
@@ -145,7 +145,7 @@ impl ReadingBar {
         let mut way = self.swiped(g);
         for (i, arrow) in self.arrows.iter_mut().enumerate() {
             // An arrow with nowhere to go is no button.
-            if !arrow.dimmed && matches!(arrow.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+            if !arrow.dimmed && arrow.tapped(g) {
                 way = Some(i);
             }
         }

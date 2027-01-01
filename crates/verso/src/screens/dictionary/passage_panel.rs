@@ -3,6 +3,7 @@
 //! colours over them on a colour screen. It keeps clear of the passage, below
 //! it or else above, and starts or ends between two lines of the page.
 use super::{PageLines, tabs::too_long};
+use crate::ui::widgets::tile::tapped_tile;
 use crate::{
     annotations::{Color, Mark, Style},
     geom::Rect,
@@ -12,7 +13,7 @@ use crate::{
     ui::{
         gesture::Gesture,
         theme::Theme,
-        widget::{DrawCx, PressEvent},
+        widget::DrawCx,
         widgets::{
             Tile,
             side_panel::{From, Side, SidePanel},
@@ -150,13 +151,7 @@ impl SelectionActions {
         if self.outside {
             return g.ends_touch().then_some(SelectionAction::Dismiss);
         }
-        let mut tapped = None;
-        for (action, tile) in self.tiles.iter_mut().filter(|(_, tile)| !tile.dimmed) {
-            if let Some(PressEvent::Tap | PressEvent::LongPressEnd) = tile.on_gesture(g) {
-                tapped = Some(*action);
-            }
-        }
-        tapped
+        tapped_tile(self.tiles.iter_mut().map(|(action, tile)| (*action, tile)), g)
     }
 
     pub fn draw(&self, cx: &mut DrawCx) {

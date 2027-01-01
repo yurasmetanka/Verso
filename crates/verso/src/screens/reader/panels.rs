@@ -20,9 +20,10 @@ use crate::gfx::{HAlign, Icon};
 use crate::screens::reader_menu::MenuEvent;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK_SOFT, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Tile;
 use crate::ui::widgets::side_panel::Side;
+use crate::ui::widgets::tile::tapped_tile;
 
 pub(in crate::screens) enum PanelEvent {
     Close,
@@ -114,8 +115,7 @@ impl<C: Copy> Controls<C> {
 
     /// The control tapped. A gray one takes no touches.
     fn on_gesture(&mut self, g: &Gesture) -> Option<C> {
-        let tapped = |tile: &mut Tile| matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd));
-        self.tiles.iter_mut().filter(|(_, tile)| !tile.dimmed).find_map(|(c, tile)| tapped(tile).then_some(*c))
+        tapped_tile(self.tiles.iter_mut().map(|(c, tile)| (*c, tile)), g)
     }
 
     fn pressed(&self) -> Option<usize> {

@@ -9,8 +9,10 @@
 use super::*;
 use crate::ui::theme::{INK_SOFT, LineStyle, PAPER};
 use crate::ui::widgets::page_header::page_button_fill;
+use crate::ui::widgets::side_panel::tapped_outside;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::Tile;
+use crate::ui::widgets::tile::tapped_tile;
 
 /// The browse panel's width with two columns of tiles.
 const BROWSE_W_MM: f32 = 42.3;
@@ -168,11 +170,11 @@ impl BrowsePanel {
     }
 
     pub(super) fn on_gesture(&mut self, g: &Gesture) -> Option<PanelEvent<BrowseChoice>> {
-        if tapped_outside(&mut self.outside, &self.panel, g)? {
+        if tapped_outside(&mut self.outside, |p| self.panel.contains(p), g)? {
             return Some(PanelEvent::Close);
         }
         let tiles = self.tiles.iter_mut().map(|(choice, tile)| (*choice, tile));
-        tapped(tiles, g).map(PanelEvent::Chosen)
+        tapped_tile(tiles, g).map(PanelEvent::Chosen)
     }
 
     pub(super) fn draw(&self, cx: &mut DrawCx) {
@@ -326,10 +328,10 @@ impl HeldPanel {
     }
 
     pub(super) fn on_gesture(&mut self, g: &Gesture) -> Option<PanelEvent<usize>> {
-        if tapped_outside(&mut self.outside, &self.panel, g)? {
+        if tapped_outside(&mut self.outside, |p| self.panel.contains(p), g)? {
             return Some(PanelEvent::Close);
         }
-        tapped(self.tiles.iter_mut().enumerate(), g).map(PanelEvent::Chosen)
+        tapped_tile(self.tiles.iter_mut().enumerate(), g).map(PanelEvent::Chosen)
     }
 
     pub(super) fn draw(&self, cx: &mut DrawCx) {
@@ -463,29 +465,6 @@ pub(super) fn fit_samples(
         samples.push(Parts::new("HeldPanel tile", held.panel.rect(), []).title(tile.rect(), needed));
     }
     samples
-}
-
-/// Follows a touch outside `panel`: true when it ends as a tap there, None
-/// while it goes on or ends as anything else. False for a touch inside.
-pub(super) fn tapped_outside(outside: &mut bool, panel: &SidePanel, g: &Gesture) -> Option<bool> {
-    if let Gesture::Down(p) = g {
-        *outside = !panel.contains(*p);
-    }
-    if *outside {
-        return matches!(g, Gesture::Tap(_)).then_some(true);
-    }
-    Some(false)
-}
-
-/// The tile tapped. One that is off takes no touch.
-pub(super) fn tapped<'a, T>(tiles: impl Iterator<Item = (T, &'a mut Tile)>, g: &Gesture) -> Option<T> {
-    let mut chosen = None;
-    for (what, tile) in tiles.filter(|(_, tile)| !tile.dimmed) {
-        if matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
-            chosen = Some(what);
-        }
-    }
-    chosen
 }
 
 impl Books {

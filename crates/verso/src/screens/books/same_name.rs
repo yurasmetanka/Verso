@@ -1,11 +1,11 @@
 //! What to do with an item whose name is taken in the folder it is moved to:
 //! a side panel over the page "Move to". Every way out is a tile, so a tap
 //! outside does nothing. `moving` asks, and goes on with the answer.
-use super::panels::tapped;
 use super::text::cut_name;
 use super::*;
 use crate::ui::theme::INK_SOFT;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
+use crate::ui::widgets::tile::tapped_tile;
 use crate::ui::widgets::tile::{Tile, first_fitting};
 use files::{ClashChoice, MoveItem};
 use std::path::Path;
@@ -114,7 +114,8 @@ impl SameNamePanel {
 
     pub(super) fn on_gesture(&mut self, g: &Gesture) -> Option<SameName> {
         if let Some(others) = &mut self.others
-            && tapped([((), &mut *others)].into_iter(), g).is_some()
+            && !others.dimmed
+            && others.tapped(g)
         {
             others.on = !others.on;
         }
@@ -124,7 +125,7 @@ impl SameNamePanel {
             (SameName::Answer(ClashChoice::KeepBoth, rest), &mut self.keep),
             (SameName::Stop, &mut self.stop),
         ];
-        tapped(answers.into_iter(), g)
+        tapped_tile(answers.into_iter(), g)
     }
 
     pub(super) fn draw(&self, cx: &mut DrawCx) {

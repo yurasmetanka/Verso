@@ -23,7 +23,7 @@ use crate::ui::widgets::page_header::{HeaderEvent, PageHeader};
 use crate::ui::widgets::side_panel::Side;
 
 use super::files::{File, FilesEvent, FilesPanel, files, format_list};
-use super::frame::{Frame, tapped};
+use super::frame::Frame;
 
 const BAR_H_MM: f32 = 1.02;
 /// Download is this much wider than Other files, in tenths.
@@ -237,13 +237,13 @@ impl BookPage {
 
     pub(super) fn on_gesture(&mut self, g: &Gesture, frame: &Frame, t: &Theme, l10n: L10n) -> Option<Act> {
         if let Some((act, tile)) = &mut self.act
-            && tapped(tile.on_gesture(g))
+            && tile.tapped(g)
         {
             let act = *act;
             self.close_panel(l10n);
             return Some(act);
         }
-        if self.others.as_mut().is_some_and(|tile| tapped(tile.on_gesture(g))) {
+        if self.others.as_mut().is_some_and(|tile| tile.tapped(g)) {
             self.toggle_panel(frame, t, l10n);
             return None;
         }
