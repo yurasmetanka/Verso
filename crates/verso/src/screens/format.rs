@@ -299,7 +299,7 @@ pub fn since_line(dt: LocalDateTime, now: LocalDateTime, l10n: L10n) -> String {
     capitalized(&since(dt, now, l10n))
 }
 
-fn capitalized(text: &str) -> String {
+pub fn capitalized(text: &str) -> String {
     let mut chars = text.chars();
     chars.next().map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
@@ -336,7 +336,7 @@ pub fn language_name(code: &str, l10n: L10n) -> Cow<'_, str> {
 }
 
 /// A language's name standing alone, as a row or button label: with a
-/// capital, as Russian names are lowercase inside a sentence.
+/// capital, as Ukrainian names are lowercase inside a sentence.
 /// An unknown code stays as it is.
 pub fn language_label(code: &str, l10n: L10n) -> Cow<'_, str> {
     let Some(name) = l10n.get(&format!("language-name-{code}")) else { return language_name(code, l10n) };
