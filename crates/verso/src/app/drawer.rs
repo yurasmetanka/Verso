@@ -605,7 +605,7 @@ pub(super) mod tests {
             drawer.settle();
         }
     }
-    fn tile(app: &App, kind: top_drawer::Tile) -> crate::geom::Point {
+    pub(in crate::app) fn tile(app: &App, kind: top_drawer::Tile) -> crate::geom::Point {
         app.drawer.as_ref().expect("drawer open").tile(kind).rect().center()
     }
     fn tile_state(app: &App, kind: top_drawer::Tile) -> top_drawer::TileState {
@@ -1168,12 +1168,13 @@ pub(super) mod tests {
         // the panel.
         under.set(None);
         let p = tile(&app, top_drawer::Tile::DarkMode);
-        let switch = crate::screens::settings::dark_mode_switch(&app.theme, app.canvas.bounds(), &store).center();
+        let dark = crate::screens::settings::PageId::DarkMode;
+        let bounds = app.canvas.bounds();
+        let switch = crate::screens::settings::control(&app.theme, bounds, &store, dark, "dark_mode").center();
         app.on_gesture(Gesture::Down(p));
         app.on_gesture(Gesture::LongPress(p));
         assert!(app.drawer.is_none(), "the long press closes the drawer");
         assert_eq!((app.stack.len(), under.get()), (2, Some(true)), "over the covered screen");
-        let dark = crate::screens::settings::PageId::DarkMode;
         assert_eq!(app.stack.last().unwrap().name(), dark.log_name());
         let alone = crate::screens::settings::SettingsScreen::Alone(Box::new(dark.into()));
         assert_eq!(app.relayout_state().settings, [alone]);
