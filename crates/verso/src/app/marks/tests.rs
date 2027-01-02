@@ -24,9 +24,13 @@ const OVER: Rect = Rect::new(136, 480, 80, 64);
 /// Where the screen says that it is busy.
 const BUSY: Rect = Rect::new(320, 480, 64, 64);
 
+/// Black once it is dragged, which it is without a hold.
+const GRIP: Rect = Rect::new(320, 16, 160, 64);
+
 #[derive(Default)]
 struct Buttons {
     on: bool,
+    dragged: bool,
     /// Taps on `SLOW`, and whether what it asked for is still on its way.
     asked: Rc<Cell<usize>>,
     pending: Rc<Cell<bool>>,
@@ -42,11 +46,17 @@ impl Screen for Buttons {
         for rect in [TILE, ROW, SLOW, DEAD] {
             cx.tap(rect, Look::Inverted, rect, 0);
         }
+        cx.fill(GRIP, if self.dragged { INK } else { PAPER });
+        cx.targets.push(Target::new(GRIP, Look::Inverted, GRIP, 0).held(Held::Follows));
         cx.cover_touches(OVER);
     }
 
     fn on_gesture(&mut self, g: Gesture, cx: &mut EventCx) -> Action {
         self.swiped.set(self.swiped.get() || matches!(g, Gesture::Swipe { .. }));
+        if matches!(g, Gesture::Move(p) if GRIP.contains(p)) {
+            self.dragged = true;
+            cx.redraw();
+        }
         let Gesture::Tap(p) = g else { return Action::None };
         if TILE.contains(p) {
             self.on = !self.on;
@@ -173,6 +183,26 @@ fn a_finger_that_goes_away_and_a_tap_without_a_result_take_the_mark_back() {
     assert_eq!((b.gray(DEAD), b.gray(end)), (INK, PAPER), "what lies over it stays as it is");
     assert_eq!(b.app.frame(), unmark(DEAD));
     assert!(b.gray(DEAD) == PAPER && !b.app.busy());
+}
+
+/// Black from the touch on, without going white in between.
+#[test]
+fn what_follows_the_finger_stays_marked_until_it_is_drawn_dragged() {
+    let mut b = Bench::new();
+    b.down(GRIP);
+    assert_eq!(b.app.frame(), mark(GRIP));
+    assert!(b.app.follows_finger() && b.app.button_under_finger().is_empty());
+    b.app.on_gesture(Gesture::Move(GRIP.center()));
+    assert_eq!(b.gray(GRIP), INK);
+    let dragged = b.app.answer_frame();
+    assert!(dragged.iter().all(|u| u.mode == RefreshMode::Tidy) && b.gray(GRIP) == INK, "{dragged:?}");
+
+    // Nothing came of the move.
+    let mut b = Bench::new();
+    b.down(GRIP);
+    b.app.frame();
+    b.app.on_gesture(Gesture::Move(ROW.center()));
+    assert_eq!((b.app.frame(), b.gray(GRIP)), (unmark(GRIP), PAPER));
 }
 
 #[test]

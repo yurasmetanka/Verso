@@ -26,6 +26,7 @@ use crate::screens::{Action, RelayoutState};
 use crate::store::{Hand, SleepShow, TranslateProvider};
 use crate::ui::fit::SCREENS;
 use crate::ui::gesture::{Direction, Gesture};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Step;
 
 fn store(dir: &tempfile::TempDir) -> Store {
@@ -604,8 +605,8 @@ fn changed_since(before: &serde_json::Value, store: &Store) -> Vec<String> {
 }
 
 /// Taps all over `area`, down and back up, until a tap saves a setting: what
-/// it saved. Up as well, since a quick settings tile that a tap picks goes
-/// before the next one tapped, which on the way down is where it is.
+/// it saved. Up as well, since the button for a picked quick settings tile is
+/// between those in the panel and the others.
 fn tap_until_saved(store: &Store, t: &Theme, area: Rect, mut touch: impl FnMut(Gesture, &mut EventCx)) -> Vec<String> {
     let before = serde_json::to_value(store.settings()).unwrap();
     let step = t.target as usize / 2;
@@ -720,7 +721,13 @@ fn every_setting_can_still_be_changed() {
             changed_since(&before, &store)
         } else if page.fill().is_some() {
             page.place_fill(screen, screen, &t);
+            // Some know where their buttons are only when they are drawn.
+            let mut canvas = crate::gfx::Canvas::new(screen.w as u32, screen.h as u32);
+            let (mut text, mut icons) = (TextRenderer::new(), crate::gfx::IconRenderer::default());
             tap_until_saved(&store, &t, screen, |g, cx| {
+                if matches!(g, Gesture::Down(_)) {
+                    page.draw_fill(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut vec![]));
+                }
                 page.fill_gesture(&g, cx);
             })
         } else {

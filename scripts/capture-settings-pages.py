@@ -4,7 +4,8 @@
 (Amazon's books and reader); a panel of each tab with the left hand; the search,
 with what it finds; a page and panels in dark mode, on a colour screen, on the
 10" Scribe, whose panels keep their size, and sideways. Quick settings while a
-tile is dragged and after it, with 1 to 12 tiles, for both hands and sideways.
+tile is dragged and after it, with a tile picked, with 1 to 12 tiles, for both
+hands and sideways.
 The sync server's page with each kind of server and off; typing a value on every
 page and panel that has one, a long one, one that can't be saved, for both hands
 and sideways; a saved report and where to send it; and About this Kindle with
@@ -47,8 +48,10 @@ SEVEN = ['wifi', 'dark_mode', 'tap_turns', 'refresh', 'transfer', 'exit', 'setti
 EIGHT = ['wifi', 'dark_mode', 'tap_turns', 'sleep', 'refresh', 'transfer', 'exit', 'settings']
 TILES = {1: ['settings'], 7: SEVEN, 8: EIGHT, 9: ['bluetooth', *EIGHT],
          12: ['bluetooth', 'orientation', 'calibre', 'report', *EIGHT]}
-# From Sleep to the gap between Page taps and Refresh, on pw5: the design's drag.
-SLEEP_TO_TURNS = '468,1390,1050,337'
+# From Sleep to the place of Refresh, on pw5 with seven tiles.
+SLEEP_TO_REFRESH = '468,1390,1131,290'
+# A tile to pick in the block on pw5: Sleep with seven tiles, Screenshot with twelve.
+IN_BLOCK = (468, 1390)
 
 # The design's screens, by number: what is different from DESIGN.
 SCREENS = {
@@ -132,8 +135,14 @@ if __name__ == '__main__':
         def tiles(n, **more):
             return {'drawer_tiles': TILES[n], **more}
 
-        shoot(framed, '46-drag-a-tile', 'top-drawer', tiles(7), steps=['--hold-move', SLEEP_TO_TURNS])
-        shoot(framed, '47-let-go', 'top-drawer', tiles(7), steps=['--hold-drag', SLEEP_TO_TURNS])
+        shoot(framed, '46-drag-a-tile', 'top-drawer', tiles(7), steps=['--hold-move', SLEEP_TO_REFRESH])
+        shoot(framed, '47-let-go', 'top-drawer', tiles(7), steps=['--hold-drag', SLEEP_TO_REFRESH])
+        for name, settings in (('picked', tiles(7)), ('picked-left', tiles(7, hand='left')), ('full', tiles(12))):
+            shoot(framed, f'quick-settings-{name}', 'top-drawer', settings, steps=sim.tap(IN_BLOCK))
+        shoot(framed, 'landscape-quick-settings-picked', 'top-drawer', tiles(7), orientation='landscape',
+              steps=sim.tap((1500, 300)))
+        shoot(framed, 'basic-167-landscape-quick-settings-picked', 'top-drawer', tiles(12), 'basic-167', 'landscape',
+              steps=sim.tap((737, 160)))
         for n in TILES:
             shoot(framed, f'quick-settings-{n}', 'top-drawer', tiles(n))
             shoot(framed, f'left-quick-settings-{n}', 'top-drawer', tiles(n, hand='left'))

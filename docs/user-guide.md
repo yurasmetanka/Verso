@@ -2367,7 +2367,7 @@ Other tiles you can add:
 - **Swap keys**, on Kindles with page buttons. It switches **Settings →
   Reading → Swap page buttons** on or off.
 <!-- end -->
-- **Swipe flash**, on Kindles that offer **Page turn animation**. It switches
+- **Slide flash**, on Kindles that offer **Page turn animation**. It switches
   **Settings → Screen → Clear the page → Slide instead of flash**
   (experimental) on or off. It does nothing while the page turn animation is
   off.
@@ -2404,7 +2404,7 @@ settings to open:
 | Calibre | Library → calibre |
 | Dark | Screen → Dark mode |
 | Rotate | Screen → Rotation |
-| Refresh, Swipe flash | Screen → Clear the page |
+| Refresh, Slide flash | Screen → Clear the page |
 | Deep black | Screen |
 | Sleep | Screen → Show, under *When it sleeps* |
 | Page taps | Reading → Tapping the page |
@@ -2421,19 +2421,20 @@ Choose and order the tiles in **Settings → General → Quick settings**. The p
 shows the tiles where they are in the panel. The tiles that aren't in it are at
 the bottom, under **Not in the panel**.
 
-To move a tile, hold it until it turns black, and then drag it. A black line
-shows where it will go. Lift your finger to put it there; the other tiles move
-along. To add a tile, drag it up from the bottom. To take one out, drag it down
-to the others. If you lift your finger anywhere else, nothing changes.
+Tap a tile to see what it does. The tile turns black, and a line above the
+tiles at the bottom says what it is for. The button beside it, **Put it in** or
+**Take it out**, adds the tile after the last one in the panel or takes it out.
+Tap the black tile again to let go of it.
 
-You can also move a tile without dragging. Tap it, and it turns black. Then tap
-the tile it should go before, or an empty place in the panel to put it last. To
-take it out, tap the tiles at the bottom. Tap the black tile again to leave it
-where it is.
+Drag a tile to move it. You don't have to hold it first. The tile goes to the
+place under your finger, and the other tiles move along. Drag a tile up from the
+bottom to add it where you want it, or down to the bottom to take it out. What
+you see when you lift your finger stays. If you lift it anywhere else, the tile
+goes back to where it was.
 
-The panel has room for 12 tiles. When it is full, the tiles at the bottom are
-gray until you take one out. **Settings** can move, but it can't be taken out.
-Every change is saved at once.
+The panel has room for 12 tiles. When it is full, take one out before you add
+another. **Settings** can move, but it is always in the panel. Every change is
+saved when you lift your finger.
 
 An update doesn't change your tiles: a tile it brings waits under **Not in the
 panel**. The **Exit** tile is the one exception. If you didn't have it and had
