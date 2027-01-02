@@ -2350,12 +2350,12 @@ calibre-disconnect = Se déconnecter
 calibre-slept-title = Déconnecté
 calibre-slept-note = La connexion est interrompue lorsque l’appareil { $device } se met en veille.
 calibre-searching-title = Recherche de Calibre…
-calibre-start-note = Dans Calibre, cliquez sur « Connecter/partager », puis sur « Démarrer la connexion sans fil à un appareil ».
+calibre-start-note = Dans Calibre, cliquez sur « Connecter/partager », puis sur « Activer la connexion aux périphériques sans-fil ».
 calibre-connecting-title = Connexion à { $host }…
 calibre-connected-title = Connecté à « { $library } »
 calibre-connected-note = Sur { $host }. Les livres envoyés depuis Calibre apparaissent dans votre bibliothèque.
 calibre-not-found-title = Calibre introuvable
-calibre-not-found-here = Dans Calibre, cliquez sur « Connecter/partager », puis sur « Démarrer la connexion sans fil à un appareil ». L’ordinateur doit être sur le même réseau Wi-Fi. Si Calibre reste introuvable, saisissez ci-dessous, dans le champ Adresse, celle qu’il affiche.
+calibre-not-found-here = Dans Calibre, cliquez sur « Connecter/partager », puis sur « Activer la connexion aux périphériques sans-fil ». L’ordinateur doit être sur le même réseau Wi-Fi. Si Calibre reste introuvable, saisissez ci-dessous, dans le champ Adresse, celle qu’il affiche.
 calibre-failed-address-here = Vérifiez l’adresse ci-dessous. Exemple : 192.168.1.20:9090.
 calibre-failed-connect-typed-here = Vérifiez l’adresse ci-dessous, et que la connexion sans fil à un appareil est activée dans Calibre.
 calibre-wrong-password-here = Calibre demande un mot de passe. Vérifiez le mot de passe ci-dessous.
@@ -2392,7 +2392,7 @@ calibre-deleted =
 calibre-not-received = non reçu
 # A button.
 calibre-connect = Se connecter à Calibre
-calibre-connect-first = D’abord, dans Calibre : « Connecter/partager », puis « Démarrer la connexion sans fil à un appareil ».
+calibre-connect-first = D’abord, dans Calibre : « Connecter/partager », puis « Activer la connexion aux périphériques sans-fil ».
 calibre-kw-connect = calibre, sans fil, envoyer vers un appareil
 calibre-address = Adresse de Calibre
 # calibre’s address, on calibre’s own page.
@@ -2756,7 +2756,7 @@ web-book-word = livre
 # Before the button web-choose-files: “Drop books here, or [Choose files]”.
 web-books-drop = Déposez des livres ici ou
 web-books-empty = La bibliothèque ne contient encore aucun livre.
-web-books-formats = Formats acceptés : .epub, .pdf, .fb2, .fbz, .fb2.zip, .cbz, .cbt, .md, .markdown et .txt.
+web-books-formats = Formats acceptés : .epub, .pdf, .fb2, .fbz, .fb2.zip, .mobi, .prc, .azw3, .kfx, .cbz, .cbt, .md, .markdown et .txt.
 # A heading over books that aren’t in any folder.
 web-books-group-loose = Livres hors dossier
 web-books-group-root-loose = { $root } (hors dossier)

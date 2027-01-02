@@ -2760,7 +2760,7 @@ web-book-word = libro
 # Before the button web-choose-files: “Drop books here, or [Choose files]”.
 web-books-drop = Suelta libros aquí o
 web-books-empty = Aún no hay libros en la biblioteca.
-web-books-formats = Admite .epub, .pdf, .fb2, .fbz, .fb2.zip, .cbz, .cbt, .md, .markdown y .txt.
+web-books-formats = Admite .epub, .pdf, .fb2, .fbz, .fb2.zip, .mobi, .prc, .azw3, .kfx, .cbz, .cbt, .md, .markdown y .txt.
 # A heading over books that aren’t in any folder.
 web-books-group-loose = Libros sueltos
 web-books-group-root-loose = { $root } (sueltos)

@@ -2303,12 +2303,12 @@ calibre-disconnect = Bağlantıyı kes
 calibre-slept-title = Bağlantı kesildi
 calibre-slept-note = { $device } uyuduğunda bağlantı durur.
 calibre-searching-title = Calibre aranıyor…
-calibre-start-note = Calibre’da Bağlan/paylaş’a, ardından Kablosuz cihaz bağlantısını başlat’a tıklayın.
+calibre-start-note = Calibre’da Bağlan/Paylaş’a, ardından Kablosuz cihaz bağlantısını başlat’a tıklayın.
 calibre-connecting-title = { $host } adresine bağlanılıyor…
 calibre-connected-title = “{ $library }” kitaplığına bağlanıldı
 calibre-connected-note = { $host } üzerinde. Calibre’dan kitap gönderin; kitaplığınızda görünürler.
 calibre-not-found-title = Calibre bulunamadı
-calibre-not-found-here = Calibre’da Bağlan/paylaş’a, ardından Kablosuz cihaz bağlantısını başlat’a tıklayın. Bilgisayar aynı Wi-Fi ağında olmalı. Yine bulunamazsa Calibre’ın gösterdiği adresi aşağıdaki Adres alanına yazın.
+calibre-not-found-here = Calibre’da Bağlan/Paylaş’a, ardından Kablosuz cihaz bağlantısını başlat’a tıklayın. Bilgisayar aynı Wi-Fi ağında olmalı. Yine bulunamazsa Calibre’ın gösterdiği adresi aşağıdaki Adres alanına yazın.
 calibre-failed-address-here = Aşağıdaki Adres alanını denetleyin. Şuna benzer: 192.168.1.20:9090.
 calibre-failed-connect-typed-here = Aşağıdaki Adres alanını ve Calibre’ın kablosuz cihaz bağlantısının açık olduğunu denetleyin.
 calibre-wrong-password-here = Calibre parola istiyor. Aşağıdaki Parola alanını denetleyin.
@@ -2343,7 +2343,7 @@ calibre-deleted =
 calibre-not-received = alınmadı
 # A button.
 calibre-connect = Calibre’a bağlan
-calibre-connect-first = Önce Calibre’da: Bağlan/paylaş, ardından Kablosuz cihaz bağlantısını başlat.
+calibre-connect-first = Önce Calibre’da: Bağlan/Paylaş, ardından Kablosuz cihaz bağlantısını başlat.
 calibre-kw-connect = calibre, kablosuz, cihaza gönder
 calibre-address = Calibre adresi
 # calibre’s address, on calibre’s own page.
@@ -2703,7 +2703,7 @@ web-book-word = kitap
 # Before the button web-choose-files: “Drop books here, or [Choose files]”.
 web-books-drop = Kitapları buraya bırakın ya da
 web-books-empty = Kitaplıkta henüz kitap yok.
-web-books-formats = .epub, .pdf, .fb2, .fbz, .fb2.zip, .cbz, .cbt, .md, .markdown ve .txt dosyalarını kabul eder.
+web-books-formats = .epub, .pdf, .fb2, .fbz, .fb2.zip, .mobi, .prc, .azw3, .kfx, .cbz, .cbt, .md, .markdown ve .txt dosyalarını kabul eder.
 # A heading over books that aren’t in any folder.
 web-books-group-loose = Klasörsüz kitaplar
 web-books-group-root-loose = { $root } (klasörsüz)

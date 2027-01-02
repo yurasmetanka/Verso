@@ -2426,12 +2426,12 @@ calibre-disconnect = Від’єднати
 calibre-slept-title = Від’єднано
 calibre-slept-note = З’єднання розривається, коли { $device } засинає.
 calibre-searching-title = Пошук calibre…
-calibre-start-note = У calibre натисніть «Connect/share», а потім «Start wireless device connection».
+calibre-start-note = У calibre натисніть «З’єднатись/Роздати», а потім «Створити бездротове з’єднання з пристроєм».
 calibre-connecting-title = Підключення до { $host }…
 calibre-connected-title = Підключено до «{ $library }»
 calibre-connected-note = На { $host }. Надсилайте книги з calibre, і вони з’являться в бібліотеці.
 calibre-not-found-title = Calibre не знайдено
-calibre-not-found-here = У calibre натисніть «Connect/share», а потім «Start wireless device connection». Комп’ютер має бути в тій самій мережі Wi-Fi. Якщо це не допоможе, введіть адресу, яку показує calibre, у полі «Адреса» нижче.
+calibre-not-found-here = У calibre натисніть «З’єднатись/Роздати», а потім «Створити бездротове з’єднання з пристроєм». Комп’ютер має бути в тій самій мережі Wi-Fi. Якщо це не допоможе, введіть адресу, яку показує calibre, у полі «Адреса» нижче.
 calibre-failed-address-here = Перевірте поле «Адреса» нижче. Приклад: 192.168.1.20:9090.
 calibre-failed-connect-typed-here = Перевірте поле «Адреса» нижче, а також чи ввімкнено в calibre бездротове з’єднання з пристроєм.
 calibre-wrong-password-here = Calibre запитує пароль. Перевірте поле «Пароль» нижче.
@@ -2470,7 +2470,7 @@ calibre-deleted =
 calibre-not-received = не отримано
 # A button.
 calibre-connect = Підключитися до calibre
-calibre-connect-first = Спершу в calibre: «Connect/share», потім «Start wireless device connection».
+calibre-connect-first = Спершу в calibre: «З’єднатись/Роздати», потім «Створити бездротове з’єднання з пристроєм».
 calibre-kw-connect = calibre, бездротове з’єднання, надіслати на пристрій
 calibre-address = Адреса calibre
 # calibre’s address, on calibre’s own page.

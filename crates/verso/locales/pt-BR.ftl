@@ -2351,12 +2351,12 @@ calibre-disconnect = Desconectar
 calibre-slept-title = Conexão terminada
 calibre-slept-note = A conexão é interrompida enquanto o dispositivo { $device } está em suspensão.
 calibre-searching-title = Procurando o Calibre…
-calibre-start-note = No Calibre, clique em “Conectar/compartilhar” e depois em “Iniciar conexão a dispositivo sem fio”.
+calibre-start-note = No Calibre, clique em “Conectar/compartilhar” e depois em “Iniciar conexão de dispositivo de rede sem fio”.
 calibre-connecting-title = Conectando a { $host }…
 calibre-connected-title = Conectado a “{ $library }”
 calibre-connected-note = Servidor: { $host }. Os livros enviados pelo Calibre aparecem na sua biblioteca.
 calibre-not-found-title = Não foi possível encontrar o Calibre
-calibre-not-found-here = No Calibre, clique em “Conectar/compartilhar” e depois em “Iniciar conexão a dispositivo sem fio”. O computador precisa estar na mesma rede Wi-Fi. Se ainda assim não for encontrado, digite abaixo, em Endereço, o endereço que o Calibre mostra.
+calibre-not-found-here = No Calibre, clique em “Conectar/compartilhar” e depois em “Iniciar conexão de dispositivo de rede sem fio”. O computador precisa estar na mesma rede Wi-Fi. Se ainda assim não for encontrado, digite abaixo, em Endereço, o endereço que o Calibre mostra.
 calibre-failed-address-here = Verifique o Endereço abaixo. O formato é 192.168.1.20:9090.
 calibre-failed-connect-typed-here = Verifique o Endereço abaixo e se a conexão a dispositivos sem fio está ativa no Calibre.
 calibre-wrong-password-here = O Calibre pede uma senha. Verifique a Senha abaixo.
@@ -2393,7 +2393,7 @@ calibre-deleted =
 calibre-not-received = não recebido
 # A button.
 calibre-connect = Conectar ao Calibre
-calibre-connect-first = Primeiro, no Calibre: “Conectar/compartilhar” e depois “Iniciar conexão a dispositivo sem fio”.
+calibre-connect-first = Primeiro, no Calibre: “Conectar/compartilhar” e depois “Iniciar conexão de dispositivo de rede sem fio”.
 calibre-kw-connect = calibre, sem fio, enviar para o dispositivo
 calibre-address = Endereço do Calibre
 # calibre’s address, on calibre’s own page.

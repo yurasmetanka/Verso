@@ -2347,12 +2347,12 @@ calibre-disconnect = Desligar
 calibre-slept-title = Ligação terminada
 calibre-slept-note = A ligação é interrompida enquanto o dispositivo { $device } está em suspensão.
 calibre-searching-title = À procura do Calibre…
-calibre-start-note = No Calibre, clique em «Ligar/partilhar» e depois em «Iniciar ligação a dispositivo sem fios».
+calibre-start-note = No Calibre, clique em «Ligar/Partilhar» e depois em «Iniciar ligação sem fios a dispositivo».
 calibre-connecting-title = A estabelecer ligação a { $host }…
 calibre-connected-title = Ligação estabelecida a «{ $library }»
 calibre-connected-note = Em { $host }. Envie livros do Calibre para que apareçam na sua biblioteca.
 calibre-not-found-title = Não foi possível encontrar o Calibre
-calibre-not-found-here = No Calibre, clique em «Ligar/partilhar» e depois em «Iniciar ligação a dispositivo sem fios». O computador tem de estar na mesma rede Wi-Fi. Se ainda assim não for encontrado, escreva em Endereço, abaixo, o endereço que o Calibre mostra.
+calibre-not-found-here = No Calibre, clique em «Ligar/Partilhar» e depois em «Iniciar ligação sem fios a dispositivo». O computador tem de estar na mesma rede Wi-Fi. Se ainda assim não for encontrado, escreva em Endereço, abaixo, o endereço que o Calibre mostra.
 calibre-failed-address-here = Verifique o Endereço, abaixo. Tem o formato 192.168.1.20:9090.
 calibre-failed-connect-typed-here = Verifique o Endereço, abaixo, e se a ligação a dispositivos sem fios está ativa no Calibre.
 calibre-wrong-password-here = O Calibre pede uma palavra-passe. Verifique a Palavra-passe, abaixo.
@@ -2389,7 +2389,7 @@ calibre-deleted =
 calibre-not-received = não recebido
 # A button.
 calibre-connect = Ligar ao Calibre
-calibre-connect-first = Primeiro, no Calibre: «Ligar/partilhar» e depois «Iniciar ligação a dispositivo sem fios».
+calibre-connect-first = Primeiro, no Calibre: «Ligar/Partilhar» e depois «Iniciar ligação sem fios a dispositivo».
 calibre-kw-connect = calibre, sem fios, enviar para o dispositivo
 calibre-address = Endereço do Calibre
 # calibre’s address, on calibre’s own page.
@@ -2753,7 +2753,7 @@ web-book-word = livro
 # Before the button web-choose-files: “Drop books here, or [Choose files]”.
 web-books-drop = Arraste os livros para aqui ou
 web-books-empty = Ainda não há livros na biblioteca.
-web-books-formats = Aceita ficheiros .epub, .pdf, .fb2, .fbz, .fb2.zip, .cbz, .cbt, .md, .markdown e .txt.
+web-books-formats = Aceita ficheiros .epub, .pdf, .fb2, .fbz, .fb2.zip, .mobi, .prc, .azw3, .kfx, .cbz, .cbt, .md, .markdown e .txt.
 # A heading over books that aren’t in any folder.
 web-books-group-loose = Livros fora das pastas
 web-books-group-root-loose = { $root } (fora das pastas)

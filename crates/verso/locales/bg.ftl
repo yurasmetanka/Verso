@@ -2357,12 +2357,12 @@ calibre-disconnect = Прекъсване
 calibre-slept-title = Прекъсната връзка
 calibre-slept-note = Връзката спира, докато { $device } спи.
 calibre-searching-title = Търсене на calibre…
-calibre-start-note = В calibre щракнете върху „Connect/share“, после върху „Start wireless device connection“.
+calibre-start-note = В calibre щракнете върху „Свързване/споделяне“, после върху „Старт на връзка с безжично устройство“.
 calibre-connecting-title = Свързване с { $host }…
 calibre-connected-title = Свързано с „{ $library }“
 calibre-connected-note = На { $host }. Изпратете книги от calibre и те ще се появят в библиотеката.
 calibre-not-found-title = Calibre не е намерен
-calibre-not-found-here = В calibre щракнете върху „Connect/share“, после върху „Start wireless device connection“. Компютърът трябва да е в същата Wi-Fi мрежа. Ако пак не бъде намерен, въведете адреса, който calibre показва, в „Адрес“ по-долу.
+calibre-not-found-here = В calibre щракнете върху „Свързване/споделяне“, после върху „Старт на връзка с безжично устройство“. Компютърът трябва да е в същата Wi-Fi мрежа. Ако пак не бъде намерен, въведете адреса, който calibre показва, в „Адрес“ по-долу.
 calibre-failed-address-here = Проверете „Адрес“ по-долу. Изглежда като 192.168.1.20:9090.
 calibre-failed-connect-typed-here = Проверете „Адрес“ по-долу и дали безжичната връзка с устройства в calibre е включена.
 calibre-wrong-password-here = Calibre изисква парола. Проверете „Парола“ по-долу.
@@ -2399,7 +2399,7 @@ calibre-deleted =
 calibre-not-received = не е получена
 # A button.
 calibre-connect = Свързване с calibre
-calibre-connect-first = Първо в calibre: „Connect/share“, после „Start wireless device connection“.
+calibre-connect-first = Първо в calibre: „Свързване/споделяне“, после „Старт на връзка с безжично устройство“.
 calibre-kw-connect = calibre, безжично, изпращане към устройството
 calibre-address = Адрес на calibre
 # calibre’s address, on calibre’s own page.
@@ -2763,7 +2763,7 @@ web-book-word = книга
 # Before the button web-choose-files: “Drop books here, or [Choose files]”.
 web-books-drop = Пуснете книги тук или
 web-books-empty = В библиотеката още няма книги.
-web-books-formats = Приема файлове .epub, .pdf, .fb2, .fbz, .fb2.zip, .cbz, .cbt, .md, .markdown и .txt.
+web-books-formats = Приема файлове .epub, .pdf, .fb2, .fbz, .fb2.zip, .mobi, .prc, .azw3, .kfx, .cbz, .cbt, .md, .markdown и .txt.
 # A heading over books that aren’t in any folder.
 web-books-group-loose = Книги извън папки
 web-books-group-root-loose = { $root } (извън папки)

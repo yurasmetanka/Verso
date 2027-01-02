@@ -2760,7 +2760,7 @@ web-book-word = llibre
 # Before the button web-choose-files: “Drop books here, or [Choose files]”.
 web-books-drop = Deixa anar els llibres aquí o
 web-books-empty = Encara no hi ha llibres a la biblioteca.
-web-books-formats = Admet els formats .epub, .pdf, .fb2, .fbz, .fb2.zip, .cbz, .cbt, .md, .markdown i .txt.
+web-books-formats = Admet els formats .epub, .pdf, .fb2, .fbz, .fb2.zip, .mobi, .prc, .azw3, .kfx, .cbz, .cbt, .md, .markdown i .txt.
 # A heading over books that aren’t in any folder.
 web-books-group-loose = Llibres fora de les carpetes
 web-books-group-root-loose = { $root } (fora de carpetes)
