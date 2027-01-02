@@ -65,7 +65,7 @@ impl Tile {
     /// Its name in the drawer and its editor, short enough for a tile.
     pub fn label(self, l10n: L10n) -> Cow<'static, str> {
         match self {
-            Tile::Wifi => "Wi-Fi".into(),
+            Tile::Wifi => l10n.t("settings-page-wi-fi"),
             Tile::Bluetooth => "Bluetooth".into(),
             Tile::Ssh => "SSH".into(),
             Tile::DarkMode => l10n.t("drawer-tile-dark"),
