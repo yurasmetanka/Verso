@@ -9,6 +9,9 @@
 //! On a button (`hold_on`) a finger may slide further than a tap allows, as
 //! long as it stays on it and short of a swipe: that is no `Move`, and lifting
 //! there is a `Tap`.
+//!
+//! What follows a finger at once (`drag_soon`) gets its `Move`s from a shorter
+//! way on, also after a long-press.
 //! Only one finger is tracked; extra fingers are ignored until pinch is added.
 
 use std::time::{Duration, Instant};
@@ -91,6 +94,8 @@ impl Gesture {
 pub struct GestureConfig {
     /// How far a finger may wander and still count as a tap or long-press.
     pub slop: f32,
+    /// The same on what follows the finger at once.
+    pub drag_slop: f32,
     /// Hold this long without moving for a long-press.
     pub long_press: Duration,
     /// Minimum travel for a swipe.
@@ -105,6 +110,7 @@ impl GestureConfig {
         let mm = |v: f32| v * dpi as f32 / 25.4;
         Self {
             slop: mm(3.0),
+            drag_slop: mm(2.0),
             long_press: Duration::from_millis(500),
             swipe_min: mm(8.0),
             swipe_max_time: Duration::from_millis(1000),
@@ -116,6 +122,7 @@ struct Contact {
     id: i32,
     start: Point,
     start_time: Instant,
+    slop: f32,
     /// Moved further than `slop` at some point.
     wandered: bool,
     /// Where the button is that it came down on (`hold_on`).
@@ -131,11 +138,17 @@ impl Contact {
     }
 }
 
+/// A finger that a long-press fired for: its lift becomes `End`.
+struct Held {
+    id: i32,
+    /// Where it is, until it has gone far enough to drag what it is on.
+    still: Option<Point>,
+}
+
 pub struct GestureDetector {
     cfg: GestureConfig,
     contact: Option<Contact>,
-    /// Set after a long-press fired: that finger's lift becomes `End`.
-    held: Option<i32>,
+    held: Option<Held>,
 }
 
 impl GestureDetector {
@@ -156,6 +169,13 @@ impl GestureDetector {
         }
     }
 
+    /// What the finger that just came down is on follows it at once.
+    pub fn drag_soon(&mut self) {
+        if let Some(c) = &mut self.contact {
+            c.slop = self.cfg.drag_slop;
+        }
+    }
+
     pub fn on_touch(&mut self, t: &Touch) -> Option<Gesture> {
         match t.phase {
             TouchPhase::Down => {
@@ -166,6 +186,7 @@ impl GestureDetector {
                     id: t.id,
                     start: t.pos,
                     start_time: t.time,
+                    slop: self.cfg.slop,
                     wandered: false,
                     button: Vec::new(),
                     away: false,
@@ -173,11 +194,15 @@ impl GestureDetector {
                 Some(Gesture::Down(t.pos))
             }
             TouchPhase::Move => {
-                if self.held == Some(t.id) {
+                if let Some(held) = self.held.as_mut().filter(|held| held.id == t.id) {
+                    if held.still.is_some_and(|at| at.distance(t.pos) <= self.cfg.drag_slop) {
+                        return None;
+                    }
+                    held.still = None;
                     return Some(Gesture::Move(t.pos));
                 }
                 let c = self.contact.as_mut().filter(|c| c.id == t.id)?;
-                if c.start.distance(t.pos) > self.cfg.slop {
+                if c.start.distance(t.pos) > c.slop {
                     c.wandered = true;
                 }
                 if !c.wandered || c.is_on_button(t.pos, self.cfg.swipe_min) {
@@ -187,8 +212,7 @@ impl GestureDetector {
                 Some(Gesture::Move(t.pos))
             }
             TouchPhase::Up => {
-                if self.held == Some(t.id) {
-                    self.held = None;
+                if self.held.take_if(|held| held.id == t.id).is_some() {
                     return Some(Gesture::End(t.pos));
                 }
                 let c = self.contact.take_if(|c| c.id == t.id)?;
@@ -204,7 +228,8 @@ impl GestureDetector {
             return None;
         }
         let c = self.contact.take()?;
-        self.held = Some(c.id);
+        let follows = c.slop < self.cfg.slop;
+        self.held = Some(Held { id: c.id, still: follows.then_some(c.start) });
         Some(Gesture::LongPress(c.start))
     }
 
@@ -215,7 +240,7 @@ impl GestureDetector {
 
     fn classify(&self, c: &Contact, end: Point, time: Instant) -> Gesture {
         let elapsed = time.saturating_duration_since(c.start_time);
-        if !c.wandered && c.start.distance(end) <= self.cfg.slop {
+        if !c.wandered && c.start.distance(end) <= c.slop {
             // A late release still counts as a long-press if the tick was missed.
             return if elapsed >= self.cfg.long_press { Gesture::LongPress(c.start) } else { Gesture::Tap(c.start) };
         }
@@ -243,6 +268,7 @@ mod tests {
 
     const CFG: GestureConfig = GestureConfig {
         slop: 30.0,
+        drag_slop: 20.0,
         long_press: Duration::from_millis(500),
         swipe_min: 100.0,
         swipe_max_time: Duration::from_millis(1000),
@@ -291,6 +317,27 @@ mod tests {
         // The next touch works normally again.
         s.touch(2, Down, 5, 5, 1000);
         assert_eq!(s.touch(2, Up, 5, 5, 1050), Some(Gesture::Tap(Point::new(5, 5))));
+    }
+
+    /// What follows the finger does so from a shorter way, and after a hold no
+    /// sooner than without one.
+    #[test]
+    fn what_follows_the_finger_does_so_at_once() {
+        for (held, moved) in [(false, 400), (true, 700)] {
+            let mut s = Script::new();
+            s.touch(1, Down, 100, 100, 0);
+            s.g.drag_soon();
+            if held {
+                assert_eq!(s.g.on_tick(s.at(500)), Some(Gesture::LongPress(Point::new(100, 100))));
+            }
+            assert_eq!(s.touch(1, Move, 120, 100, moved), None, "held: {held}");
+            assert_eq!(s.touch(1, Move, 121, 100, moved), Some(Gesture::Move(Point::new(121, 100))));
+            assert_eq!(s.touch(1, Move, 101, 100, moved), Some(Gesture::Move(Point::new(101, 100))), "and back");
+        }
+        let mut s = Script::new();
+        s.touch(1, Down, 100, 100, 0);
+        s.g.drag_soon();
+        assert_eq!(s.touch(1, Up, 110, 100, 100), Some(Gesture::Tap(Point::new(100, 100))));
     }
 
     #[test]

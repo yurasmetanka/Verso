@@ -787,6 +787,9 @@ fn run() -> Result<i32> {
                         }
                         if matches!(g, ui::gesture::Gesture::Down(_)) {
                             gestures.hold_on(app.button_under_finger());
+                            if app.follows_finger() {
+                                gestures.drag_soon();
+                            }
                             if app.has_new_mark() {
                                 timeline.pressed(t.time.min(input_seen));
                                 // Its own frame, before the finger lifts.

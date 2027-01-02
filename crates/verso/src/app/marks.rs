@@ -196,9 +196,15 @@ impl App {
         self.marks
             .finger
             .as_ref()
-            .filter(|m| m.target.held != Held::Drags)
+            .filter(|m| !matches!(m.target.held, Held::Drags | Held::Follows))
             .map(|m| m.target.touch_areas())
             .unwrap_or_default()
+    }
+
+    /// Whether what is under the finger follows it at once
+    /// (`GestureDetector::drag_soon`).
+    pub fn follows_finger(&self) -> bool {
+        self.marks.finger.as_ref().is_some_and(|m| m.target.held == Held::Follows)
     }
 
     /// Whether a mark waits to go to the panel, so nothing else should be
@@ -223,7 +229,11 @@ impl App {
             }
             Gesture::Move(_) | Gesture::Swipe { .. } | Gesture::Cancel(_) => {
                 self.marks.pass();
-                let stays = |m: &Mark| matches!(*g, Gesture::Move(p) if m.held_long && m.target.is_hit(p));
+                // What follows the finger keeps it until it is drawn dragged.
+                let stays = |m: &Mark| match *g {
+                    Gesture::Move(p) => m.target.held == Held::Follows || m.held_long && m.target.is_hit(p),
+                    _ => false,
+                };
                 if let Some(mark) = self.marks.finger.take_if(|m| !stays(m)) {
                     self.lift(mark);
                 }
@@ -246,9 +256,15 @@ impl App {
             Gesture::Down(_) if quiet && held == Held::Once && self.forced.is_empty() => self.needs_redraw = false,
             // A hold that did something ends like a tap, before the finger lifts.
             Gesture::LongPress(_) if held == Held::Repeats || !self.needs_redraw => {
-                mark.held_long = held != Held::Drags;
+                mark.held_long = !matches!(held, Held::Drags | Held::Follows);
             }
-            Gesture::Tap(_) | Gesture::End(_) | Gesture::LongPress(_) => {
+            Gesture::Move(_) if held == Held::Follows && !self.needs_redraw => {
+                if let Some(mark) = self.marks.finger.take() {
+                    self.lift(mark);
+                }
+            }
+            Gesture::Move(_) if held != Held::Follows => {}
+            Gesture::Tap(_) | Gesture::End(_) | Gesture::LongPress(_) | Gesture::Move(_) => {
                 self.marks.pass();
                 let mark = self.marks.finger.take();
                 let tapped =
