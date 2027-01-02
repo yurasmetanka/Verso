@@ -218,6 +218,32 @@ fn the_panel_changes_its_columns_under_the_finger() {
     assert_eq!(store.settings().drawer_tiles.len(), 8);
 }
 
+/// What a tile makes the panel or the block bigger by is a place for it too,
+/// once it is in there.
+#[test]
+fn a_tile_moves_on_in_what_grew_for_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let eight = [Wifi, DarkMode, TapTurns, Refresh, Transfer, Exit, Sleep, Settings];
+    let store = store_with(&dir, &eight);
+    let mut b = Bench::new(&store, PageId::TopDrawer);
+    let (panel, block) = (layout(&b).panel.rect(), layout(&b).block.rect());
+
+    let (from, to) = (on(&b, About), on(&b, Settings));
+    hold(&mut b, from, to);
+    let third_column = layout(&b).cells[0].center();
+    assert!(!panel.contains(third_column) && shows(&b)[0] != About);
+    b.gesture(Gesture::Move(third_column));
+    assert_eq!(shows(&b)[0], About);
+    b.gesture(Gesture::Cancel(Point::default()));
+
+    let (from, to) = (on(&b, Wifi), on_block(&b));
+    hold(&mut b, from, to);
+    let third_row = on_block(&b);
+    assert!(!block.contains(third_row));
+    b.gesture(Gesture::Move(third_row));
+    assert_eq!(shows(&b), eight[1..]);
+}
+
 /// Taken out and back, a tile is where it was, and nothing is saved. Nor does a
 /// drag that ends beside both blocks or is cut short by the app, by sleep or by
 /// another touch, or Settings on the block. The tile stays picked.

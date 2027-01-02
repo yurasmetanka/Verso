@@ -125,9 +125,11 @@ impl DrawerPage {
         if order != self.order {
             self.order = order;
             self.picked = self.picked.filter(|&tile| self.order.can_show(tile));
+            let stains = std::mem::take(&mut self.stains);
             self.let_go();
             self.lay_out(cx.theme);
             cx.redraw();
+            self.clean(stains, cx);
         }
     }
 
@@ -194,6 +196,11 @@ impl DrawerPage {
                 cx.redraw();
             }
         }
+        self.clean(stains, cx);
+    }
+
+    /// Takes away the shadows of a tile that was black at `stains`.
+    fn clean(&self, stains: Vec<Rect>, cx: &mut EventCx) {
         for rect in stains.into_iter().filter(|rect| Some(*rect) != self.black()) {
             cx.refresh(rect, RefreshMode::Tidy);
         }
