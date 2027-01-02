@@ -20,7 +20,7 @@ pub fn width(wide: bool, columns: usize, t: &Theme) -> i32 {
 impl TopDrawer {
     /// How many tiles each row has. An odd last tile takes its whole row, and
     /// the last two of three columns share theirs.
-    fn rows_of(columns: usize, tiles: usize) -> Vec<usize> {
+    pub fn rows_of(columns: usize, tiles: usize) -> Vec<usize> {
         (0..tiles).step_by(columns).map(|i| columns.min(tiles - i)).collect()
     }
 

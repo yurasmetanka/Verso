@@ -80,7 +80,7 @@ impl Tile {
             Tile::PageAnimation => l10n.t("drawer-tile-animation"),
             Tile::SwapPageButtons => l10n.t("drawer-tile-swap-keys"),
             Tile::TapTurns => l10n.t("drawer-tile-page-taps"),
-            Tile::SwipeFlashes => l10n.t("drawer-tile-swipe-flashes"),
+            Tile::SwipeFlashes => l10n.t("drawer-tile-slide-flash"),
             Tile::DeepBlacks => l10n.t("drawer-tile-deep-blacks"),
             Tile::Sync => l10n.t("drawer-tile-sync"),
             Tile::Screenshot => l10n.t("tile-screenshot"),

@@ -1,28 +1,26 @@
-//! Where everything on the page is: the panel at the top on the side of the
-//! hand, as quick settings opens there, and the block of the other tiles on the
-//! bottom bar. Upright the block is as wide as the screen; on its side it stands
-//! beside the panel. Where the screen is too low, the tiles of both get lower
-//! alike.
+//! Where the panel, the block and the text at the top are: the panel on the
+//! side of the hand, as quick settings opens there, and the block of the other
+//! tiles on the bottom bar. Upright the block is as wide as the screen; on its
+//! side it stands beside the panel. Where the screen is too low, the tiles of
+//! both get lower alike. What is said of the picked tile stands on the block
+//! (`about.rs`).
 use crate::geom::{Point, Rect};
-use crate::screens::top_drawer::{columns, width};
+use crate::screens::top_drawer::{TopDrawer, columns, width};
 use crate::ui::theme::Theme;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 
-/// The page's text: its top under the status bar's, its width and the height
-/// of a line.
-const TEXT_TOP_MM: f32 = 16.1;
-const TEXT_W_MM: f32 = 57.6;
-const TEXT_LINE_MM: f32 = 4.06;
+use super::about;
+
+/// The page's text: its top under the status bar's, and the height of a line.
+const TEXT_TOP_MM: f32 = 15.1;
+const TEXT_LINE_MM: f32 = 3.9;
 /// Tiles beside each other in the block, at least, and how wide they are when
 /// there is room for more.
 const BLOCK_COLUMNS: usize = 4;
 const BLOCK_TILE_MM: f32 = 24.3;
-/// Lines of text that stay above a block beside the panel.
-const LINES_BESIDE: i32 = 2;
-/// The line that shows where a tile will go.
-const LINE_MM: f32 = 0.85;
 
 pub(super) struct Layout {
+    pub(super) side: Side,
     pub(super) title: Rect,
     /// Down to the block.
     pub(super) text: Rect,
@@ -31,10 +29,7 @@ pub(super) struct Layout {
     pub(super) cells: Vec<Rect>,
     pub(super) block: Block,
     pub(super) block_label: Rect,
-    /// One more than there are tiles, for the first that comes to an empty block.
     pub(super) block_cells: Vec<Rect>,
-    line_w: i32,
-    gap: i32,
 }
 
 /// The block of the tiles that aren't in the panel.
@@ -59,8 +54,8 @@ fn grid(area: Rect, columns: usize, h: i32, gap: i32, n: usize) -> Vec<Rect> {
     (0..n).map(|i| row(i).column(columns, gap, i % columns)).collect()
 }
 
-fn grid_h(rows: usize, h: i32, gap: i32) -> i32 {
-    rows as i32 * h + (rows as i32 - 1).max(0) * gap
+fn gaps(rows: usize, gap: i32) -> i32 {
+    (rows as i32 - 1).max(0) * gap
 }
 
 impl Layout {
@@ -76,13 +71,16 @@ impl Layout {
         let block_tile = if wide { s.tile_w } else { t.mm(BLOCK_TILE_MM) };
         let fit = (block_w - 2 * pad + gap) / (block_tile + gap);
         let block_columns = if wide { fit.max(1) as usize } else { BLOCK_COLUMNS.max(fit as usize) };
-        let (in_rows, block_rows) = (inside.div_ceil(in_columns), outside.div_ceil(block_columns).max(1));
+        let block_rows = outside.div_ceil(block_columns).max(1);
         let head = t.text.status.line + gap;
         let (title_y, text_y) = (screen.y + s.title_y, screen.y + t.mm(TEXT_TOP_MM));
-        let text_line = t.mm(TEXT_LINE_MM);
 
-        let panel_h = |h| 2 * pad + grid_h(in_rows, h, gap);
-        let block_h = |h| 2 * pad + head + grid_h(block_rows, h, gap);
+        // Rows as in quick settings: one tile alone is lower than the others.
+        let counts = TopDrawer::rows_of(in_columns, inside);
+        let row_h = |tiles: usize, h: i32| if tiles == 1 { h * s.nav_h / s.tile_h_quick } else { h };
+        let in_rows = |h: i32| counts.iter().map(|&tiles| row_h(tiles, h)).collect::<Vec<_>>();
+        let panel_h = |h: i32| 2 * pad + in_rows(h).iter().sum::<i32>() + gaps(counts.len(), gap);
+        let block_h = |h: i32| 2 * pad + head + block_rows as i32 * h + gaps(block_rows, gap);
         // The highest tiles with which both fit, the block below `top`.
         let tile_h = |top: i32| {
             let fits = |h: &i32| match wide {
@@ -93,7 +91,7 @@ impl Layout {
         };
         // Beside the panel the text gives way before a tile is cut.
         let least = s.icon + gap + t.text.tile_label.line;
-        let mut h = tile_h(text_y + LINES_BESIDE * text_line + gap);
+        let mut h = tile_h(title_y + t.target + about::room(t));
         if h < least {
             h = tile_h(title_y + t.target);
         }
@@ -111,42 +109,24 @@ impl Layout {
             Side::Right => Rect { w: panel.rect().x - area.x, ..area },
         };
         let free = free.inset_xy(s.margin_page, 0);
-        let text_w = if wide { free.w } else { free.w.min(t.mm(TEXT_W_MM)) };
+        let rows = panel.rows(&in_rows(h), t);
         Self {
+            side,
             title: Rect::new(free.x, title_y, free.w, t.target),
-            text: Rect::new(free.x, text_y, text_w, block.rect().y - gap - text_y),
-            text_line,
-            cells: grid(panel.rect().inset(pad), in_columns, h, gap, inside),
+            text: Rect::new(free.x, text_y, free.w, block.rect().y - gap - text_y),
+            text_line: t.mm(TEXT_LINE_MM),
+            cells: rows.iter().zip(counts).flat_map(|(row, tiles)| row.columns(tiles, gap)).collect(),
             panel,
-            block_cells: grid(inner.split_top(head).1, block_columns, h, gap, outside.max(1)),
+            block_cells: grid(inner.split_top(head).1, block_columns, h, gap, outside),
             block_label: label,
             block,
-            line_w: t.mm(LINE_MM),
-            gap,
         }
     }
 
-    /// The line in the gap before `cell`, or after it.
-    fn line(&self, cell: Rect, after: bool) -> Rect {
-        let x = if after { cell.right() + self.gap / 2 } else { cell.x - self.gap / 2 };
-        Rect { x: x - self.line_w / 2, w: self.line_w, ..cell }
-    }
-
-    /// The gap in the panel nearest to `p`: the tile it is before (or their
-    /// number, after the last one), and its line. None outside the panel.
-    pub(super) fn gap_at(&self, p: Point) -> Option<(usize, Rect)> {
-        if !self.panel.contains(p) {
-            return None;
-        }
-        let off_row = |cell: &Rect| (cell.center().y - p.y).abs();
-        let row = self.cells.iter().min_by_key(|cell| off_row(cell))?.y;
-        let gaps = self.cells.iter().enumerate().filter(|(_, cell)| cell.y == row);
-        gaps.flat_map(|(i, &cell)| [(i, self.line(cell, false)), (i + 1, self.line(cell, true))])
-            .min_by_key(|(_, line)| (line.center().x - p.x).abs())
-    }
-
-    /// The line at the end of the block, which has `outside` tiles.
-    pub(super) fn block_end(&self, outside: usize) -> Rect {
-        self.line(self.block_cells[outside.saturating_sub(1)], outside > 0)
+    /// The panel's tile under `p`, or the one nearest to it.
+    pub(super) fn cell_at(&self, p: Point) -> usize {
+        let beside = |from: i32, to: i32, at: i32| (from - at).max(at - to + 1).max(0);
+        let off = |r: &Rect| (beside(r.y, r.bottom(), p.y), beside(r.x, r.right(), p.x));
+        self.cells.iter().enumerate().min_by_key(|(_, cell)| off(cell)).map_or(0, |(i, _)| i)
     }
 }

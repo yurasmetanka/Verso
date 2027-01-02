@@ -512,8 +512,8 @@ drawer-tile-animation = Animation
 drawer-tile-swap-keys = Swap keys
 # Taps on the page of a book: they turn it and open the menu.
 drawer-tile-page-taps = Page taps
-# The page slides in place of a flash after a swipe.
-drawer-tile-swipe-flashes = Swipe flash
+# The page slides in place of the flash that clears the screen.
+drawer-tile-slide-flash = Slide flash
 # Pictures have deeper blacks.
 drawer-tile-deep-blacks = Deep black
 # A button: syncs the place with other devices now.
@@ -1181,11 +1181,46 @@ drawer-tiles-count =
         [one] { $count } tile
        *[other] { $count } tiles
     }
-drawer-edit-hold = Hold a tile and drag it to its place.
-drawer-edit-how = The others move along. Drag it down to take it out. Or tap a tile, then tap the place.
+# The page where the tiles of quick settings are chosen. “It” is a tile.
+drawer-edit-tap = Tap a tile to see what it does.
+drawer-edit-drag = Drag it to move it.
+# Not on this page, but in the panel itself.
+drawer-edit-hold-there = In quick settings, hold a tile to open its settings.
+# Two buttons under the name of a tile: into quick settings, and out of it.
+drawer-edit-put-in = Put it in
+drawer-edit-take-out = Take it out
+# In the place of these buttons, for the tile that can’t be taken out.
+drawer-edit-stays = Always there
 drawer-edit-full = 12 is the most. Take one out first.
 # A heading over the tiles that aren’t in quick settings.
 drawer-edit-out = Not in the panel
+# What each tile does, under its name, here and to drawer-about-swap-keys. At most two short lines.
+drawer-about-wifi = Turns Wi-Fi on and off.
+drawer-about-bluetooth = Turns it on and off. Pair devices in the { $device }’s settings.
+drawer-about-dark = White text on black. Covers and pictures stay as they are.
+drawer-about-rotate = Turns the screen sideways or upside down.
+drawer-about-refresh = Flashes the screen once to remove shadows.
+drawer-about-transfer = Send books from a phone or computer over Wi-Fi.
+# The tile is “Page taps”: while it is off, tapping the page of a book does nothing.
+drawer-about-page-taps = Off: only swipes work on the page.
+drawer-about-exit = Goes back to the normal { $device } screens.
+drawer-about-settings = Opens all settings.
+drawer-about-sleep = Puts the { $device } to sleep, like the power button.
+# The place in the book goes to the reader’s other devices.
+drawer-about-sync = Sends the current page to other devices now.
+drawer-about-calibre = Connects to calibre on a computer.
+# When the page is turned.
+drawer-about-animation = The new page slides in.
+# When the screen is cleared.
+drawer-about-slide-flash = Slides the page instead of flashing. An experiment.
+drawer-about-deep-blacks = Makes covers and pictures less grey.
+drawer-about-screenshot = Saves a picture of the screen after 5 seconds.
+drawer-about-report = Saves a report of a problem on the { $device }. Sends nothing.
+# The model of the device.
+drawer-about-about = Shows the model, the memory and the free space.
+drawer-about-ssh = For geeks: control the { $device } from a computer.
+# The buttons beside the screen that turn the page.
+drawer-about-swap-keys = The two page buttons change places.
 help-report = Report a problem
 help-report-sends = Saves a report and shows where to send it
 help-creating-report = Creating report…

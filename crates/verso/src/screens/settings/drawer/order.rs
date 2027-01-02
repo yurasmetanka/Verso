@@ -2,7 +2,7 @@
 //! device can't use aren't shown and keep their place in the saved list.
 use crate::gfx::ColorMode;
 use crate::screens::top_drawer::{Tile, TileSupport, shown_tiles};
-use crate::store::{MAX_DRAWER_TILES, Store};
+use crate::store::{MAX_DRAWER_TILES, Store, fix_drawer_tiles};
 
 /// The tiles this device can show.
 fn support(store: &Store) -> TileSupport {
@@ -25,6 +25,20 @@ pub(super) struct Order {
 impl Order {
     pub(super) fn read(store: &Store) -> Self {
         Self { saved: store.settings().drawer_tiles, support: support(store) }
+    }
+
+    /// As it is once `tiles` are saved.
+    fn with(&self, tiles: Vec<Tile>) -> Self {
+        Self { saved: fix_drawer_tiles(tiles), support: self.support }
+    }
+
+    pub(super) fn saved(&self) -> &[Tile] {
+        &self.saved
+    }
+
+    /// Whether this device can show `tile`.
+    pub(super) fn can_show(&self, tile: Tile) -> bool {
+        self.support.has(tile)
     }
 
     /// The panel's tiles.
@@ -51,29 +65,28 @@ impl Order {
     }
 
     /// The tiles without `tile`; None for Settings, which stays.
-    pub(super) fn without(&self, tile: Tile) -> Option<Vec<Tile>> {
-        (tile != Tile::Settings && self.shown().contains(&tile)).then(|| self.rest(tile))
+    pub(super) fn without(&self, tile: Tile) -> Option<Self> {
+        (tile != Tile::Settings && self.shown().contains(&tile)).then(|| self.with(self.rest(tile)))
     }
 
-    /// The tiles with `tile` before the panel's tile `at`, or after its last;
-    /// the others move along. None when that changes nothing, or when the panel
-    /// is full.
-    pub(super) fn placed(&self, tile: Tile, at: usize) -> Option<Vec<Tile>> {
+    /// The tiles with `tile` as the panel's tile `at`, or after the last; the
+    /// others move along. None when that changes nothing, or when the panel is
+    /// full.
+    pub(super) fn placed(&self, tile: Tile, at: usize) -> Option<Self> {
         let shown = self.shown();
         match shown.iter().position(|&k| k == tile) {
-            Some(from) if at == from || at == from + 1 => return None,
+            Some(from) if at == from => return None,
             None if self.is_full() => return None,
             _ => {}
         }
         let mut tiles = self.rest(tile);
         let place = |tiles: &[Tile], tile: Tile| tiles.iter().position(|&k| k == tile);
-        let before = shown.iter().skip(at).find(|&&k| k != tile);
-        let after = shown.iter().rfind(|&&k| k != tile);
-        let index = match before {
+        let others: Vec<Tile> = shown.into_iter().filter(|&k| k != tile).collect();
+        let index = match others.get(at) {
             Some(&next) => place(&tiles, next),
-            None => after.and_then(|&last| place(&tiles, last)).map(|i| i + 1),
+            None => others.last().and_then(|&last| place(&tiles, last)).map(|i| i + 1),
         };
         tiles.insert(index.unwrap_or(tiles.len()), tile);
-        Some(tiles)
+        Some(self.with(tiles))
     }
 }
