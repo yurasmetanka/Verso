@@ -2,14 +2,9 @@
 //! `gesture`, `foot_gesture` and `word_gesture`), `on_key`, `on_text_input`,
 //! and their helpers `pulled`, `turn`, `start_editing` and `manage_event`.
 use super::*;
-use crate::ui::gesture::Direction;
 
 /// How far the short line has to be dragged before that counts, not the tap.
 const PULL_MM: f32 = 4.0;
-
-fn tapped(event: Option<PressEvent>) -> bool {
-    matches!(event, Some(PressEvent::Tap | PressEvent::LongPressEnd))
-}
 
 impl Lookup {
     pub fn on_text_input(&mut self, input: &TextInput, cx: &mut EventCx) -> bool {
@@ -135,7 +130,7 @@ impl Lookup {
         {
             return event;
         }
-        if self.has_pencil() && tapped(self.heading_press.on_gesture(g, self.heading)) {
+        if self.has_pencil() && self.heading_press.tapped(g, self.heading) {
             self.start_editing();
             return None;
         }
@@ -145,12 +140,8 @@ impl Lookup {
         if self.on_dictionary() {
             self.word_gesture(g, t);
         }
-        if let Gesture::Swipe { dir, .. } = g {
-            match dir {
-                Direction::Left => self.turn(1),
-                Direction::Right => self.turn(-1),
-                _ => false,
-            };
+        if let Some((way, _)) = g.sideways() {
+            self.turn(way);
         }
         if let Some(list) = &mut self.list
             && let Some(ListEvent::Tapped(index)) = list.on_gesture(g)
@@ -189,25 +180,25 @@ impl Lookup {
     /// What a tile asks for: `Some(None)` when it was done here.
     fn tool_gesture(&mut self, g: &Gesture) -> Option<Option<LookupEvent>> {
         let deeper = !self.history.is_empty();
-        if deeper && tapped(self.back.on_gesture(g)) {
+        if deeper && self.back.tapped(g) {
             self.go_back();
             return Some(None);
         }
         let [highlight, note, search, extend] = &mut self.tools;
-        if tapped(search.on_gesture(g)) {
+        if search.tapped(g) {
             return Some(Some(LookupEvent::Search(self.shown_query().to_owned())));
         }
         // The rest is about the book's own word.
         if deeper {
             return None;
         }
-        if tapped(highlight.on_gesture(g)) {
+        if highlight.tapped(g) {
             return Some(Some(LookupEvent::Highlight));
         }
-        if tapped(note.on_gesture(g)) {
+        if note.tapped(g) {
             return Some(Some(LookupEvent::Note));
         }
-        tapped(extend.on_gesture(g)).then_some(Some(LookupEvent::Extend))
+        extend.tapped(g).then_some(Some(LookupEvent::Extend))
     }
     fn foot_event(&mut self, event: FootEvent) -> Option<LookupEvent> {
         let act = match event {

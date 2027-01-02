@@ -300,6 +300,11 @@ impl Press {
             _ => None,
         }
     }
+
+    /// Feeds a gesture. Whether it ended as a tap, a slow one too.
+    pub fn tapped(&mut self, g: &Gesture, area: Rect) -> bool {
+        matches!(self.on_gesture(g, area), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+    }
 }
 
 #[cfg(test)]

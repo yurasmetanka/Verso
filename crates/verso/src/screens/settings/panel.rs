@@ -19,7 +19,7 @@ use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
 use crate::ui::press::{Held, Look, Target};
 use crate::ui::theme::{BAR, INK, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::button::shrink_to;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::choice_lines;
@@ -194,7 +194,7 @@ impl PanelView {
         for shown in &mut self.shown {
             match shown {
                 Shown::Tile { row, event, enabled, tile, .. } if *enabled => {
-                    if matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+                    if tile.tapped(g) {
                         events.push((*row, *event));
                     }
                 }

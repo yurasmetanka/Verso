@@ -16,7 +16,7 @@ use crate::{
     ui::{
         gesture::Gesture,
         theme::{BAR, Theme},
-        widget::{DrawCx, PressEvent},
+        widget::DrawCx,
         widgets::{Tile, side_panel::Side},
     },
 };
@@ -245,11 +245,10 @@ impl Footnote {
     }
 
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<FootnoteEvent> {
-        let tapped = |tile: &mut Tile| matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd));
-        if tapped(&mut self.close) {
+        if self.close.tapped(g) {
             return Some(FootnoteEvent::Close);
         }
-        if tapped(&mut self.go) {
+        if self.go.tapped(g) {
             return Some(FootnoteEvent::GoTo(self.target.clone()));
         }
         if let Some(FootEvent::Turn(way)) = self.foot.on_gesture(g) {

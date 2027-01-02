@@ -35,7 +35,7 @@ use crate::store::Hand;
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::layout::list_columns;
 use crate::ui::theme::{INK, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::page_header::{HeaderEvent, draw_page_button};
 use crate::ui::widgets::side_panel::Side;
 use crate::ui::widgets::{BottomBar, NavButton, PageHeader, StatusBar};
@@ -1109,7 +1109,7 @@ impl SettingsFrame {
         }
         if self.at_tab() {
             let area = self.find_rect(cx.theme);
-            if matches!(self.find.on_gesture(&g, area), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+            if self.find.tapped(&g, area) {
                 self.open_search(cx);
                 cx.redraw();
                 return Action::None;
@@ -1117,7 +1117,7 @@ impl SettingsFrame {
         }
         if self.page_icon().is_some() {
             let area = self.find_rect(cx.theme);
-            if matches!(self.page_button.on_gesture(&g, area), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+            if self.page_button.tapped(&g, area) {
                 if let View::Page(page) = &mut self.view {
                     page.on_page_button(cx);
                 }

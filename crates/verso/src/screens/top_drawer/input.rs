@@ -57,15 +57,14 @@ impl TopDrawer {
 
     fn rotation_gesture(&mut self, g: &Gesture, t: &Theme) -> Option<DrawerEvent> {
         let rotation = self.rotation.as_mut()?;
-        let taps = |event| matches!(event, Some(PressEvent::Tap | PressEvent::LongPressEnd));
-        if taps(rotation.back.on_gesture(g)) {
+        if rotation.back.tapped(g) {
             self.rotation = None;
             self.place(t);
             return None;
         }
         let mut chosen = None;
         for (mode, tile) in &mut rotation.modes {
-            if taps(tile.on_gesture(g)) {
+            if tile.tapped(g) {
                 chosen = Some(*mode);
             }
         }
@@ -76,7 +75,7 @@ impl TopDrawer {
         }
         let mut side = None;
         for (orientation, tile) in &mut rotation.sides {
-            if taps(tile.on_gesture(g)) {
+            if tile.tapped(g) {
                 side = Some(*orientation);
             }
         }

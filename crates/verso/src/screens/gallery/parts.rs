@@ -11,7 +11,7 @@ use crate::gfx::{Family, HAlign, Icon, TextStyle, Weight};
 use crate::screens::EventCx;
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{BAR, INK, INK_SOFT, PAPER, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::level_column::{LevelColumn, LevelEvent};
 use crate::ui::widgets::page_header::{HeaderEvent, PageHeader};
 use crate::ui::widgets::progress::{BarLook, Mark, draw_chapter_bar, draw_progress};
@@ -126,7 +126,7 @@ impl Parts {
         }
         let p = &mut self.pages[page];
         for i in 0..p.tiles.len() {
-            if matches!(p.tiles[i].on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+            if p.tiles[i].tapped(g) {
                 p.tiles[i].on ^= true;
             }
         }

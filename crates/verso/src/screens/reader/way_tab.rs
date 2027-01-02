@@ -7,7 +7,6 @@ use super::*;
 use crate::gfx::TextStyle;
 use crate::i18n::L10n;
 use crate::screens::books::cut_name;
-use crate::ui::widget::PressEvent;
 use crate::ui::widgets::side_panel::{From, SidePanel};
 use crate::ui::widgets::tile::Tile;
 use crate::ui::widgets::toast::{TILE_EDGE_MM, edge_h};
@@ -132,13 +131,12 @@ impl WayTab {
             return (false, None);
         }
         self.touch = !g.ends_touch();
-        let tapped = |tile: &mut Tile| matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd));
         let mut event = None;
         for row in &mut self.rows {
-            if tapped(&mut row.go) {
+            if row.go.tapped(g) {
                 event = Some(WayEvent::Go(row.way));
             }
-            if row.close.as_mut().is_some_and(tapped) {
+            if row.close.as_mut().is_some_and(|tile| tile.tapped(g)) {
                 event = Some(WayEvent::Close(row.way));
             }
         }

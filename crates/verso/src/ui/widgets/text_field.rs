@@ -9,7 +9,7 @@ use crate::platform::TextInput;
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK2};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 
 #[derive(Default)]
 pub struct TextField {
@@ -37,7 +37,7 @@ impl TextField {
         self.rect = rect;
     }
     pub fn on_gesture(&mut self, g: &Gesture) -> bool {
-        matches!(self.press.on_gesture(g, self.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        self.press.tapped(g, self.rect)
     }
     /// Returns true only when the text changed (cursor movement is still drawn).
     pub fn edit(&mut self, input: &TextInput) -> bool {

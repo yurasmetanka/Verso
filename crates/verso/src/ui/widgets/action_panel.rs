@@ -12,7 +12,7 @@ use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon, Wrapped, WrappedLine};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_SOFT, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::{Tile, first_fitting};
 
@@ -155,10 +155,9 @@ impl<E: Copy + PartialEq> ActionPanel<E> {
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<E> {
         // Touches on the bars around it come here too.
         let swiped = g.sideways().filter(|&(_, from)| self.contains(from)).map(|(by, _)| by);
-        let tapped = |tile: &mut Tile| matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd));
         if let Some(text) = &mut self.text {
             let arrows = text.arrows().zip([-1, 1]);
-            let turned = arrows.map(|(arrow, by)| tapped(arrow) || swiped == Some(by)).collect::<Vec<_>>();
+            let turned = arrows.map(|(arrow, by)| arrow.tapped(g) || swiped == Some(by)).collect::<Vec<_>>();
             match turned[..] {
                 [true, _] => text.page = text.page.saturating_sub(1),
                 [_, true] => text.page = (text.page + 1).min(text.pages() - 1),
@@ -168,7 +167,7 @@ impl<E: Copy + PartialEq> ActionPanel<E> {
         }
         let mut event = None;
         for (e, tile) in self.tiles_mut() {
-            if tapped(tile) {
+            if tile.tapped(g) {
                 event = Some(*e);
             }
         }

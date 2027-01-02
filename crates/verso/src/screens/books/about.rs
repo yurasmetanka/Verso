@@ -12,7 +12,7 @@ use super::*;
 use crate::library::covers::CoverImage;
 use crate::platform::{KeyAction, Waker};
 use crate::screens::about_book::{Fact, Facts, Layout, draw_cover, prose};
-use crate::screens::catalog::frame::{Frame, FrameEvent, tapped};
+use crate::screens::catalog::frame::{Frame, FrameEvent};
 use crate::screens::format;
 use crate::screens::nav::Place;
 use crate::screens::paged_text::PagedText;
@@ -119,7 +119,7 @@ impl About {
             Some(FrameEvent::Leave(action)) => return action,
             None => {}
         }
-        if self.reset.as_mut().is_some_and(|tile| tapped(tile.on_gesture(g))) {
+        if self.reset.as_mut().is_some_and(|tile| tile.tapped(g)) {
             self.question = Some(ask_reset(self.book.id.clone(), &self.book.metadata.title, cx.l10n));
             return Action::None;
         }

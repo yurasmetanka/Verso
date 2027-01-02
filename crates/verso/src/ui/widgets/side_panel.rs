@@ -294,6 +294,19 @@ impl SidePanel {
     }
 }
 
+/// Follows a touch that began outside (`outside` keeps that), where `inside`
+/// says what isn't: true when it ends as a tap there, None while it goes on or
+/// ends as anything else. False for a touch that began inside.
+pub fn tapped_outside(outside: &mut bool, inside: impl FnOnce(Point) -> bool, g: &Gesture) -> Option<bool> {
+    if let Gesture::Down(p) = *g {
+        *outside = !inside(p);
+    }
+    if *outside {
+        return matches!(g, Gesture::Tap(_)).then_some(true);
+    }
+    Some(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

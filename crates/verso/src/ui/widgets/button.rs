@@ -6,7 +6,7 @@ use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle};
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_FILL, INK3, LINE, PAPER, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ButtonKind {
@@ -99,7 +99,7 @@ impl Button {
             self.press = Press::default();
             return false;
         }
-        matches!(self.press.on_gesture(g, self.hit), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        self.press.tapped(g, self.hit)
     }
 
     pub fn draw(&self, cx: &mut DrawCx) {
@@ -186,7 +186,7 @@ impl IconButton {
             self.press = Press::default();
             return false;
         }
-        matches!(self.press.on_gesture(g, self.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        self.press.tapped(g, self.rect)
     }
 
     pub fn draw(&self, cx: &mut DrawCx) {

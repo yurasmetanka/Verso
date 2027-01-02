@@ -13,7 +13,7 @@ use crate::platform::TextInput;
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_SOFT, PAPER, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 
 /// The height that shows `LINES` lines: 206 px at 300 dpi.
 pub const TEXT_AREA_H_MM: f32 = 17.44;
@@ -85,7 +85,7 @@ impl TextArea {
     /// Whether the × was tapped.
     pub fn on_gesture(&mut self, g: &Gesture, t: &Theme) -> bool {
         let clear = self.clear_rect(t).unwrap_or_default();
-        matches!(self.clear.on_gesture(g, clear), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        self.clear.tapped(g, clear)
     }
     /// Returns true only when the text changed.
     pub fn edit(&mut self, input: &TextInput) -> bool {

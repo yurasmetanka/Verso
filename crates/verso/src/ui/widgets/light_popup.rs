@@ -12,7 +12,7 @@ use crate::platform::{LightRange, RefreshMode};
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{BAR, INK, INK_FILL, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, LightState, Press, PressEvent};
+use crate::ui::widget::{DrawCx, LightState, Press};
 use crate::ui::widgets::side_panel::Side;
 
 /// One of the light's two levels.
@@ -141,7 +141,7 @@ impl LightPopup {
     pub fn on_gesture(&mut self, g: &Gesture) -> bool {
         let Some(other) = self.other else { return false };
         let was_down = self.press.is_down();
-        if let Some(PressEvent::Tap | PressEvent::LongPressEnd) = self.press.on_gesture(g, other) {
+        if self.press.tapped(g, other) {
             self.part = self.part.other();
         }
         self.press.is_down() != was_down

@@ -209,6 +209,11 @@ impl Tile {
         self.press.on_gesture(g, self.reach.unwrap_or(self.rect))
     }
 
+    /// Whether a touch ended as a tap on it, a slow one too.
+    pub fn tapped(&mut self, g: &Gesture) -> bool {
+        matches!(self.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+    }
+
     /// Takes over the touch under way on `other`, the same tile in a panel
     /// laid out again.
     pub fn keep_press(&mut self, other: &Tile) {
@@ -418,6 +423,17 @@ pub fn stacked_style(text: &mut TextRenderer, label: &str, style: TextStyle, roo
 pub fn first_fitting<'a>(text: &mut TextRenderer, forms: &'a [String], style: TextStyle, width: i32) -> &'a str {
     let fits = forms.iter().find(|f| text.width(f, style) <= width as f32);
     fits.or(forms.last()).map_or("", String::as_str)
+}
+
+/// The one of `tiles` that was tapped. One that is off takes no touch.
+pub fn tapped_tile<'a, T>(tiles: impl Iterator<Item = (T, &'a mut Tile)>, g: &Gesture) -> Option<T> {
+    let mut chosen = None;
+    for (what, tile) in tiles.filter(|(_, tile)| !tile.dimmed) {
+        if tile.tapped(g) {
+            chosen = Some(what);
+        }
+    }
+    chosen
 }
 
 #[cfg(test)]

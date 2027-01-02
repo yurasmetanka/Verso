@@ -53,7 +53,7 @@ use crate::{
     ui::{
         gesture::Gesture,
         theme::{INK, INK_OFF, INK_SOFT, INK2, LINE, PAPER, Theme},
-        widget::{DrawCx, Press, PressEvent},
+        widget::{DrawCx, Press},
         widgets::{
             BottomBar, Keyboard, List, ListEvent, NavButton, Pager, Row, SearchField, SearchFieldEvent, Tile,
             side_panel::Side,

@@ -493,8 +493,7 @@ impl Page for UpdatesPage {
         }
         let mut tapped = None;
         for (i, &(button, at)) in self.placed.iter().enumerate() {
-            let hit = self.buttons[i].on_gesture(g, at);
-            if matches!(hit, Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+            if self.buttons[i].tapped(g, at) {
                 tapped = Some(button);
             }
         }

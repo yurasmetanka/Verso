@@ -9,7 +9,7 @@ use crate::{
     ui::{
         gesture::Gesture,
         theme::{INK, INK_FILL, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme},
-        widget::{DrawCx, Press, PressEvent},
+        widget::{DrawCx, Press},
         widgets::{
             Tile,
             side_panel::{From, Side, SidePanel},
@@ -187,29 +187,24 @@ impl Choices {
         if self.outside {
             return g.ends_touch().then_some(Chosen::Close);
         }
-        let tapped = |event| matches!(event, Some(PressEvent::Tap | PressEvent::LongPressEnd));
-        if self.more.as_mut().is_some_and(|more| tapped(more.on_gesture(g))) {
+        if self.more.as_mut().is_some_and(|more| more.tapped(g)) {
             return Some(Chosen::More);
         }
         if self.pages.len() > 1 {
-            let turned = self.arrows.each_mut().map(|arrow| tapped(arrow.on_gesture(g)));
+            let turned = self.arrows.each_mut().map(|arrow| arrow.tapped(g));
             if let Some(i) = turned.iter().position(|turned| *turned) {
                 self.turn([-1, 1][i]);
                 return None;
             }
         }
-        if let Gesture::Swipe { dir, .. } = g {
-            match dir {
-                crate::ui::gesture::Direction::Left => self.turn(1),
-                crate::ui::gesture::Direction::Right => self.turn(-1),
-                _ => false,
-            };
+        if let Some((way, _)) = g.sideways() {
+            self.turn(way);
         }
         let mut chosen = None;
         for (i, rect) in self.shown().zip(&self.rects) {
             let open = matches!(self.rows[i], Choice::Row { off: false, .. });
             let area = if open { *rect } else { Rect::default() };
-            if tapped(self.presses[i].on_gesture(g, area)) {
+            if self.presses[i].tapped(g, area) {
                 chosen = Some(Chosen::Row(i));
             }
         }

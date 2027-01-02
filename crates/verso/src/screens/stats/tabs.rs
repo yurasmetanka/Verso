@@ -10,7 +10,7 @@ use crate::i18n::L10n;
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_SOFT, LINE, LineStyle, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::button::shrink_to;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -79,8 +79,7 @@ impl Tabs {
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<Tab> {
         let mut tapped = None;
         for (tab, rect) in Tab::ALL.into_iter().zip(self.rect.columns(Tab::ALL.len(), 0)) {
-            let event = self.presses[tab as usize].on_gesture(g, rect);
-            if matches!(event, Some(PressEvent::Tap | PressEvent::LongPressEnd)) {
+            if self.presses[tab as usize].tapped(g, rect) {
                 tapped = Some(tab);
             }
         }

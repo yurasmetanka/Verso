@@ -1,5 +1,5 @@
-//! The bottom bar's four places, on Home, Library and Stats, and the Stats
-//! button's label: today's reading against the daily goal.
+//! The bottom bar's four places, on Home, Library and Stats, Back over them, and
+//! the Stats button's label: today's reading against the daily goal.
 //!
 //! The label is read from `stats/summary.json` alone, never from the year
 //! files. Pages read it again when they come back (from a book, another
@@ -8,6 +8,7 @@
 
 use std::path::Path;
 
+use crate::geom::Rect;
 use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::page_layout::{BarItem, PageLayout};
@@ -16,7 +17,12 @@ use crate::stats::aggregate::{Goal, Measure};
 use crate::stats::store::StatsSummary;
 use crate::stats::{Day, Totals};
 use crate::store::{Settings, Store};
-use crate::ui::widgets::{BottomBar, NavButton};
+use crate::ui::theme::Theme;
+use crate::ui::widgets::side_panel::Side;
+use crate::ui::widgets::{BottomBar, NavButton, Tile};
+
+/// Back's width beside others.
+const BACK_W_MM: f32 = 16.6;
 
 /// A button of the bottom bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,6 +63,49 @@ pub fn reload_stats(bar: &mut BottomBar, store: &Store) -> bool {
     let changed = *shown != labels;
     *shown = labels;
     changed
+}
+
+/// Back in the bottom bar's upper row: on the hand's side of what shares the
+/// row with it, or as wide as the row.
+pub struct BackButton {
+    pub tile: Tile,
+    wide: bool,
+}
+
+impl BackButton {
+    pub fn new(l10n: L10n) -> Self {
+        Self { tile: Self::tile(false, l10n), wide: false }
+    }
+
+    fn tile(wide: bool, l10n: L10n) -> Tile {
+        let tile = if wide { Tile::wide } else { Tile::new };
+        tile(Icon::ArrowLeft, l10n.t("library-back"))
+    }
+
+    /// Places it in `row`, which others share when `beside`. Where they go.
+    pub fn place(&mut self, row: Rect, beside: bool, hand: Side, t: &Theme, l10n: L10n) -> Rect {
+        if self.wide == beside {
+            self.wide = !beside;
+            self.tile = Self::tile(self.wide, l10n);
+        }
+        if !beside {
+            self.tile.place(row);
+            return Rect::default();
+        }
+        let (w, gap) = (t.mm(BACK_W_MM), t.sizes.gap);
+        let (back, rest) = match hand {
+            Side::Right => {
+                let (back, rest) = row.split_right(w);
+                (back, Rect { w: (rest.w - gap).max(0), ..rest })
+            }
+            Side::Left => {
+                let (back, rest) = row.split_left(w);
+                (back, Rect { x: rest.x + gap, w: (rest.w - gap).max(0), ..rest })
+            }
+        };
+        self.tile.place(back);
+        rest
+    }
 }
 
 /// Whether the status bar's time is in 12 hours: for a reader whose bars in a
@@ -139,10 +188,8 @@ fn forms(done: u64, goal: Goal, l10n: L10n) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geom::Rect;
     use crate::gfx::TextRenderer;
     use crate::store::{GoalKind, MAX_DAILY_GOAL_MINS, MAX_DAILY_GOAL_PAGES};
-    use crate::ui::theme::Theme;
     use crate::ui::widgets::first_fitting;
 
     fn goal(measure: Measure, target: u64) -> Goal {

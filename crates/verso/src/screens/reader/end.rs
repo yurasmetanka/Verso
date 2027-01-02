@@ -14,8 +14,9 @@ use crate::screens::question::{Head, Title, WIDTHS_MM, page_area};
 use crate::screens::stats::{Covers, draw_picture};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, INK_SOFT, LineStyle, Theme};
-use crate::ui::widget::{DrawCx, PressEvent};
+use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Tile;
+use crate::ui::widgets::side_panel::tapped_outside;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 
 /// Room for the book's title and its time on a line each: 92 px at 300 dpi.
@@ -136,18 +137,14 @@ impl EndPanel {
 
     pub fn on_gesture(&mut self, g: &Gesture) -> Option<EndEvent> {
         let panel = self.panel.as_ref()?;
-        if let Gesture::Down(p) = g {
-            self.outside = !panel.contains(*p);
+        if tapped_outside(&mut self.outside, |p| panel.contains(p), g)? {
+            return Some(EndEvent::Close);
         }
-        if self.outside {
-            return matches!(g, Gesture::Tap(_)).then_some(EndEvent::Close);
-        }
-        let tapped = |tile: &mut Tile| matches!(tile.on_gesture(g), Some(PressEvent::Tap | PressEvent::LongPressEnd));
-        let (undo, home) = (tapped(&mut self.undo), tapped(&mut self.home));
+        let (undo, home) = (self.undo.tapped(g), self.home.tapped(g));
         match () {
             _ if undo => Some(EndEvent::Undo),
             _ if home => Some(EndEvent::Home),
-            _ if self.next.as_mut().is_some_and(|next| tapped(&mut next.tile)) => Some(EndEvent::Next),
+            _ if self.next.as_mut().is_some_and(|next| next.tile.tapped(g)) => Some(EndEvent::Next),
             _ => None,
         }
     }

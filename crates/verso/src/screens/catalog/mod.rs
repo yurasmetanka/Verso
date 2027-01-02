@@ -49,7 +49,7 @@ use crate::ui::widgets::page_header::{Dates, HeaderEvent};
 use crate::ui::widgets::{Grid, GridEvent, Keyboard, SearchField, SearchFieldEvent, Tile};
 
 use book::{Act, BookPage, BookState};
-use frame::{Frame, FrameEvent, SearchTile, tapped};
+use frame::{Frame, FrameEvent, SearchTile};
 pub use picker::Catalogs;
 use rows::Row;
 pub use worker::FetchFail;
@@ -742,7 +742,7 @@ impl Catalog {
             return Action::None;
         }
         if let Some(failed) = &self.failed {
-            if tapped(self.retry.on_gesture(&g)) && self.pending.is_none() {
+            if self.retry.tapped(&g) && self.pending.is_none() {
                 let (url, step) = (failed.url.clone(), failed.step.clone());
                 self.request(url, step, t);
             }

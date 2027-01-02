@@ -11,7 +11,7 @@ use crate::gfx::{HAlign, Icon};
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{BAR, INK, INK_OFF, LineStyle, PAPER, Theme};
-use crate::ui::widget::{DrawCx, Press, PressEvent};
+use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::tile::{draw_stacked, first_fitting, stacked_style};
 
 pub struct NavButton {
@@ -52,7 +52,7 @@ impl NavButton {
             self.press = Press::default();
             return false;
         }
-        matches!(self.press.on_gesture(g, self.rect), Some(PressEvent::Tap | PressEvent::LongPressEnd))
+        self.press.tapped(g, self.rect)
     }
 
     /// The room its label has: it keeps clear of the rounded sides.
