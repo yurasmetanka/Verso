@@ -113,8 +113,8 @@ fn source_problems_are_warnings_next_to_working_lookups() {
     let english = |w: &Warning| w.text(L10n::english());
     assert!(english(&reply.warnings[0]).contains("gone") && english(&reply.warnings[0]).contains("not available"));
     // The screen words it in its own language, so a switch shows the new one.
-    let russian = reply.warnings[0].text(crate::i18n::locale("ru"));
-    assert!(russian.contains("gone") && russian != english(&reply.warnings[0]), "{russian}");
+    let ukrainian = reply.warnings[0].text(crate::i18n::locale("uk"));
+    assert!(ukrainian.contains("gone") && ukrainian != english(&reply.warnings[0]), "{ukrainian}");
     if !readable {
         assert_eq!(reply.warnings.len(), 2);
         assert!(english(&reply.warnings[1]).contains("locked"), "{:?}", reply.warnings);

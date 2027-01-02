@@ -146,9 +146,10 @@ pub(super) fn week_dates_w(text: &mut TextRenderer, style: TextStyle, l10n: L10n
     text.width(&lines.join("\n"), style).ceil() as i32
 }
 
-/// `December`.
+/// `December`, as a title: with a capital also where months have none in a
+/// sentence.
 pub(super) fn month_name(month: Period, l10n: L10n) -> String {
-    format::long_month(civil_from_days(month.first.0).1, l10n).to_string()
+    format::capitalized(&format::long_month(civil_from_days(month.first.0).1, l10n))
 }
 
 /// `March 2025`.

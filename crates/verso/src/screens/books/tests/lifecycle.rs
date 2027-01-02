@@ -252,14 +252,15 @@ fn turning_the_screen_keeps_home_library_page_open_book_and_settings() -> anyhow
     drop((books, font));
     let _ = commands.try_iter().count();
     let books = Books::with_library(&t, portrait, recording.clone(), store.clone(), Some(LibraryWorker::stub()));
-    store.update_settings(|s| s.language = "ru".into())?;
+    store.update_settings(|s| s.language = "uk".into())?;
     let mut stack = relayout_stack_from(books, &state, &t, store.clone(), recording.waker(), net, kept);
     let after = snapshot(&stack.iter().map(|s| s.as_ref()).collect::<Vec<_>>());
     assert_eq!(after, state, "the same pages and book, in the same generation");
     assert_eq!(after.settings.last(), Some(&SettingsScreen::Page(PageId::InterfaceFont)));
     assert!(!commands.try_iter().any(|c| matches!(c, Command::Open { .. } | Command::Layout { .. })));
     let reader = stack[0].take_reader().expect("the kept reader").reader;
-    assert_eq!(reader.kept_text(), (crate::i18n::locale("ru"), Some("Все".to_owned())));
+    let ukrainian = crate::i18n::locale("uk");
+    assert_eq!(reader.kept_text(), (ukrainian, Some(ukrainian.t("search-results").into_owned())));
     drop(stack);
     std::fs::remove_dir_all(root)?;
     Ok(())

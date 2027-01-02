@@ -598,15 +598,15 @@ mod tests {
     /// restarting Wi-Fi transfer.
     #[test]
     fn serves_the_page_in_the_current_language() {
-        let russian = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ukrainian = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let c = client_with_l10n({
-            let russian = russian.clone();
-            move || crate::i18n::locale(if russian.load(Ordering::SeqCst) { "ru" } else { "en" })
+            let ukrainian = ukrainian.clone();
+            move || crate::i18n::locale(if ukrainian.load(Ordering::SeqCst) { "uk" } else { "en" })
         });
         let get = || send(&c, "GET / HTTP/1.1\r\nHost: verso.local\r\n", "").2;
         assert!(get().contains("<html lang=\"en\">"));
-        russian.store(true, Ordering::SeqCst);
-        assert!(get().contains("<html lang=\"ru\">"));
+        ukrainian.store(true, Ordering::SeqCst);
+        assert!(get().contains("<html lang=\"uk\">"));
     }
 
     #[test]

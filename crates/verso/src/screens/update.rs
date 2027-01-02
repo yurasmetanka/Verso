@@ -617,7 +617,7 @@ mod tests {
         let l10n = L10n::default();
         assert_eq!(release_date("2026-12-01", l10n), "1 December 2026");
         assert_eq!(release_date("2027-01-31", l10n), "31 January 2027");
-        assert_eq!(release_date("2026-05-05", crate::i18n::locale("ru")), "5 мая 2026");
+        assert_eq!(release_date("2026-05-05", crate::i18n::locale("uk")), "5 травня 2026");
         assert_eq!(release_date("soon", l10n), "soon");
         assert_eq!(release_date("2026-13-01", l10n), "2026-13-01");
     }

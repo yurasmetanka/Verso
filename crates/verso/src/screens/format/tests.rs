@@ -1,4 +1,4 @@
-//! The English wording of each formatter, byte for byte, and Russian where
+//! The English wording of each formatter, byte for byte, and Ukrainian where
 //! its grammar differs: plurals, dates and the decimal comma.
 
 use super::*;
@@ -10,8 +10,8 @@ fn en() -> L10n {
     L10n::english()
 }
 
-fn ru() -> L10n {
-    locale("ru")
+fn uk() -> L10n {
+    locale("uk")
 }
 
 fn at(year: i32, month: u8, day: u8, hour: u8, minute: u8) -> LocalDateTime {
@@ -33,28 +33,28 @@ fn says_when_relative_to_now() {
         (en(), at(2025, 11, 3, 8, 0), now, "3 Nov 2025", "3 Nov 2025"),
         // A time ahead of the clock (it was set back) shows its date.
         (en(), at(2026, 3, 4, 8, 0), now, "4 Mar", "4 Mar"),
-        (ru(), at(2026, 3, 1, 9, 5), now, "сегодня в 09:05", "сегодня"),
-        (ru(), at(2026, 2, 26, 8, 0), now, "26 фев", "3 дня назад"),
-        (ru(), at(2025, 11, 3, 8, 0), now, "3 ноя 2025", "3 ноя 2025"),
+        (uk(), at(2026, 3, 1, 9, 5), now, "сьогодні о 09:05", "сьогодні"),
+        (uk(), at(2026, 2, 26, 8, 0), now, "26 лют", "3 дні тому"),
+        (uk(), at(2025, 11, 3, 8, 0), now, "3 лис 2025", "3 лис 2025"),
     ] {
         assert_eq!(since(dt, now, l10n), since_text, "{l10n:?} {dt:?}");
         assert_eq!(ago(dt, now, l10n), ago_text, "{l10n:?} {dt:?}");
     }
     assert_eq!(date(at(2026, 11, 23, 8, 0), en()), "23 Nov 2026");
-    assert_eq!(date(at(2026, 5, 1, 8, 0), ru()), "1 мая 2026");
+    assert_eq!(date(at(2026, 5, 1, 8, 0), uk()), "1 тра 2026");
 }
 
 #[test]
 fn counts_take_each_plural_form() {
-    let authors = |n| browse_counted(Browse::Authors, n, ru());
-    let days = |n| ru().count("clock-ago-days", n);
-    let pages = |n| ru().count("reader-bar-pages-left", n);
+    let authors = |n| browse_counted(Browse::Authors, n, uk());
+    let days = |n| uk().count("clock-ago-days", n);
+    let pages = |n| uk().count("reader-bar-pages-left", n);
     for (n, author, day, page) in [
-        (1, "1 автор", "1 день назад", "1 страница до конца"),
-        (2, "2 автора", "2 дня назад", "2 страницы до конца"),
-        (5, "5 авторов", "5 дней назад", "5 страниц до конца"),
-        (11, "11 авторов", "11 дней назад", "11 страниц до конца"),
-        (21, "21 автор", "21 день назад", "21 страница до конца"),
+        (1, "1 автор", "1 день тому", "1 сторінка до кінця"),
+        (2, "2 автори", "2 дні тому", "2 сторінки до кінця"),
+        (5, "5 авторів", "5 днів тому", "5 сторінок до кінця"),
+        (11, "11 авторів", "11 днів тому", "11 сторінок до кінця"),
+        (21, "21 автор", "21 день тому", "21 сторінка до кінця"),
     ] {
         assert_eq!((authors(n), days(n), pages(n)), (author.to_owned(), day.to_owned(), page.to_owned()), "{n}");
     }
@@ -64,13 +64,13 @@ fn counts_take_each_plural_form() {
 
 #[test]
 fn decimals_use_the_languages_separator() {
-    for (bytes, english, russian) in
+    for (bytes, english, ukrainian) in
         [(6_095_497, "6.1 MB", "6,1 МБ"), (94, "0.1 MB", "0,1 МБ"), (2_400_000_000, "2.4 GB", "2,4 ГБ")]
     {
-        assert_eq!((file_size(bytes, en()), file_size(bytes, ru())), (english.to_owned(), russian.to_owned()));
+        assert_eq!((file_size(bytes, en()), file_size(bytes, uk())), (english.to_owned(), ukrainian.to_owned()));
     }
-    assert_eq!(decimal(12.345, 2, ru()), "12,35");
-    let rough = [7_860_000, 9_960_000, 14_400_000, 2_400_000_000].map(|bytes| rough_size(bytes, ru()));
+    assert_eq!(decimal(12.345, 2, uk()), "12,35");
+    let rough = [7_860_000, 9_960_000, 14_400_000, 2_400_000_000].map(|bytes| rough_size(bytes, uk()));
     assert_eq!(rough, ["7,9 МБ", "10 МБ", "14 МБ", "2,4 ГБ"]);
 }
 
@@ -87,7 +87,7 @@ fn durations_read_naturally() {
     ] {
         assert_eq!(duration(seconds, en()), english, "{seconds}");
     }
-    assert_eq!(duration(65.0 * 60.0, ru()), "1 ч 5 мин");
+    assert_eq!(duration(65.0 * 60.0, uk()), "1 год 5 хв");
 }
 
 #[test]
@@ -309,7 +309,7 @@ fn book_details_show_the_detected_and_tagged_language() {
     ] {
         assert_eq!(language_describe(tag, detected, en()), expected, "{tag} {detected:?}");
     }
-    assert_eq!(language_describe("en", Some(&german), ru()), "немецкий (определён; в тегах: английский)");
+    assert_eq!(language_describe("en", Some(&german), uk()), "німецька (визначено; у файлі: англійська)");
 }
 
 #[test]
@@ -318,8 +318,8 @@ fn language_names_read_inside_a_sentence_and_labels_start_with_a_capital() {
     for (code, name) in crate::dictionary::languages::all_languages() {
         assert_eq!(language_name(code, en()), name, "{code}");
     }
-    assert_eq!((language_name("de", ru()), language_label("de", ru())), ("немецкий".into(), "Немецкий".into()));
-    assert_eq!(language_label("x-klingon", ru()), "x-klingon", "an unknown code stays itself");
+    assert_eq!((language_name("de", uk()), language_label("de", uk())), ("німецька".into(), "Німецька".into()));
+    assert_eq!(language_label("x-klingon", uk()), "x-klingon", "an unknown code stays itself");
 }
 
 #[test]

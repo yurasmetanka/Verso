@@ -303,21 +303,21 @@ fn both_forms_find_a_thing_once() {
     }
 }
 
-/// Under Russian, the English names and keywords still find their pages and rows,
-/// which keep their Russian names.
+/// Under Ukrainian, the English names and keywords still find their pages and rows,
+/// which keep their Ukrainian names.
 #[test]
 fn english_words_find_entries_in_another_language() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let english = entries(&store);
-    store.update_settings(|s| s.language = "ru".into()).unwrap();
+    store.update_settings(|s| s.language = "uk".into()).unwrap();
     let index = entries(&store);
     for query in ["language", "dark mode", "screensaver", "flashes in dark mode", "tap zones"] {
         assert_eq!(found(&index, query)[0], found(&english, query)[0], "{query}");
     }
-    assert!(found(&index, "верхняя шторка").contains(&(PageId::TopDrawer, None)), "its old name there");
+    assert!(found(&index, "шторка").contains(&(PageId::TopDrawer, None)), "a word for it there");
     let dark = index.iter().find(|e| (e.page, e.row) == (PageId::DarkMode, None)).unwrap();
-    assert_eq!(dark.name, PageId::DarkMode.title(crate::i18n::locale("ru")));
+    assert_eq!(dark.name, PageId::DarkMode.title(crate::i18n::locale("uk")));
     assert_ne!(dark.name, "Dark mode");
 }
 

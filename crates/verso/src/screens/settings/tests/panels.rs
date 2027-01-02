@@ -288,7 +288,7 @@ fn fonts_show_in_an_open_panel_once_they_are_ready() {
 /// keyboard.
 #[test]
 fn keyboard_languages_switch_and_the_last_stays_on() {
-    use crate::ui::widgets::KeyboardLayout::{Da, En, Ru};
+    use crate::ui::widgets::KeyboardLayout::{Da, En, Uk};
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let mut b = Bench::new(&store, PageId::KeyboardLayouts);
@@ -302,8 +302,8 @@ fn keyboard_languages_switch_and_the_last_stays_on() {
     assert_eq!(b.value("keyboard").as_deref(), Some("Dansk"));
     let mut b = Bench::new(&store, PageId::Language);
     assert!(matches!(b.choose("language", 1), Action::Language));
-    assert_eq!(store.settings().language, "ru");
-    assert!(store.settings().keyboard_layouts.contains(&Ru));
+    assert_eq!(store.settings().language, "uk");
+    assert!(store.settings().keyboard_layouts.contains(&Uk));
     assert!(matches!(b.choose("language", 1), Action::None), "the same language");
 }
 

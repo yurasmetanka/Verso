@@ -8,13 +8,14 @@ use super::sentence;
 use super::shelf::{Named, draw_cover, round_top};
 use super::words::{bar_amount, days_in_a_row, pages, short_weekday, weekday};
 use crate::geom::Rect;
-use crate::gfx::{HAlign, StyledParagraph, TextRenderer, Weight};
+use crate::gfx::{HAlign, StyledParagraph, TextRenderer, TextStyle, Weight};
 use crate::i18n::L10n;
 use crate::screens::books::cover_outline;
 use crate::stats::Day;
 use crate::stats::aggregate::{Measure, Period, pieces};
 use crate::ui::theme::{INK, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::DrawCx;
+use crate::ui::widgets::tile::first_fitting;
 
 /// A bar is as tall as the space at this much or more, so a week of short
 /// days doesn't look like a week of long ones.
@@ -184,17 +185,20 @@ pub fn draw(cx: &mut DrawCx, v: &View, covers: &mut Covers, week: Period, said: 
         if h > 0 {
             draw_bar(cx, v, covers, day, l.bar(i, h));
         }
-        let (mut style, label, ink) = if day == v.history.today() {
-            (t.text.author, l10n.t("stats-today").into_owned(), INK)
-        } else {
-            (t.text.author, short_weekday(weekday(day), l10n), INK_SOFT)
-        };
-        if ink == INK {
-            style.style = style.style.weight(Weight::SemiBold);
+        let (mut style, mut label, mut ink) = (t.text.author, short_weekday(weekday(day), l10n), INK_SOFT);
+        let rect = l.day_label(i, t);
+        if day == v.history.today() {
+            (style.style, ink) = (style.style.weight(Weight::SemiBold), INK);
+            label = today_label(cx.text, label, style.style, rect.w, l10n);
         }
-        cx.label(&label, style, ink, l.day_label(i, t), HAlign::Center);
+        cx.label(&label, style, ink, rect, HAlign::Center);
     }
     cx.fill(l.base, INK);
+}
+
+/// "Today", or its weekday where the word is wider than the day's column.
+pub(super) fn today_label(text: &mut TextRenderer, weekday: String, style: TextStyle, w: i32, l10n: L10n) -> String {
+    first_fitting(text, &[l10n.t("stats-today").into_owned(), weekday], style, w).to_owned()
 }
 
 /// A day's bar with its amount above, in a ring while its panel is open.

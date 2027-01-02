@@ -859,9 +859,9 @@ mod tests {
         assert_eq!(text(&typical, BarItem::TimeLeftChapter), "~3 min left in chapter");
         let typical_end = BarData { speed_estimated: true, ..end };
         assert_eq!(text(&typical_end, BarItem::TimeLeftBook), "< 1 min left in book");
-        let russian = crate::i18n::locale("ru");
-        assert_eq!(text(&BarData { l10n: russian, ..typical }, BarItem::TimeLeftChapter), "~3 мин до конца главы");
-        assert_eq!(text(&BarData { l10n: russian, ..typical_end }, BarItem::TimeLeftBook), "< 1 мин до конца книги");
+        let ukrainian = crate::i18n::locale("uk");
+        assert_eq!(text(&BarData { l10n: ukrainian, ..typical }, BarItem::TimeLeftChapter), "~3 хв до кінця розділу");
+        assert_eq!(text(&BarData { l10n: ukrainian, ..typical_end }, BarItem::TimeLeftBook), "< 1 хв до кінця книги");
         let unknown = BarData { speed: None, ..BarData { offset: Some(7_000), text: Some(&map), ..data(&toc, 7) } };
         assert_eq!(unknown.text(BarItem::TimeLeftChapter), None);
     }

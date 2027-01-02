@@ -264,6 +264,7 @@ fn periods_step_back_to_the_first_day_read_and_never_past_today() {
     assert_eq!(x.title(), "This week");
     x.open(Tab::Month);
     assert_eq!((x.title(), dates(&x)), ("December".into(), Some(("2026".into(), true, false))));
+    assert_eq!(words::month_name(x.s.month, crate::i18n::locale("uk")), "Грудень", "a capital in a title");
     x.open(Tab::Year);
     x.arrow(false);
     assert_eq!((x.title(), dates(&x)), ("Last year".into(), Some(("2025".into(), false, true))), "the first year read");

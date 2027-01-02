@@ -78,8 +78,10 @@ fn pages(lines: &mut Lines, s: &StatsScreen, t: &Theme, l10n: L10n) {
     let wide = page::is_wide(s.body);
     let (chart, beside) = if wide { page::beside_chart(t, s.body) } else { (s.body, s.body) };
     let day = chart.w / 7;
-    lines.add("Stats today", &l10n.t("stats-today"), bold(t.text.author), day);
     for i in 0..7 {
+        let weekday = words::short_weekday(i, l10n);
+        let today = week::today_label(lines.text, weekday, bold(t.text.author).style, day, l10n);
+        lines.add("Stats today", &today, bold(t.text.author), day);
         lines.add("Stats weekday", &words::short_weekday(i, l10n), t.text.author, day);
     }
     let (row, read) = (words::days_in_a_row(365, l10n), words::pages(99_999, l10n));

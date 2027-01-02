@@ -9,10 +9,11 @@ from your browser.
 
 Verso's interface text lives in [`crates/verso/locales/`](crates/verso/locales),
 one file per language, in the [Fluent](https://projectfluent.org/) format.
-`en.ftl` is English, `ru.ftl` is Russian, `ca.ftl` is Catalan, `pt-BR.ftl`
-is Brazilian Portuguese, `pt-PT.ftl` is European Portuguese, `bg.ftl` is
-Bulgarian, `es.ftl` is Spanish, `fr.ftl` is French and `tr.ftl` is Turkish. English is
-the source: every other file translates the messages in `en.ftl`.
+`en.ftl` is English, `uk.ftl` is Ukrainian, `de.ftl` is German, `pl.ftl` is
+Polish, `ca.ftl` is Catalan, `pt-BR.ftl` is Brazilian Portuguese, `pt-PT.ftl` is
+European Portuguese, `bg.ftl` is Bulgarian, `es.ftl` is Spanish, `fr.ftl` is
+French and `tr.ftl` is Turkish. English is the source: every other file
+translates the messages in `en.ftl`.
 
 Each line such as `action-save = Save` is one message. The part before the `=`
 is the message ID, which Verso uses to find the text. The part after it is the
@@ -31,12 +32,12 @@ type.
 ## Adding a language
 
 1. Copy `en.ftl` to `<code>.ftl` in the same folder. `<code>` is the
-   language's code, such as `de.ftl` for German or `pt-BR.ftl` for Brazilian
+   language's code, such as `it.ftl` for Italian or `pt-BR.ftl` for Brazilian
    Portuguese. Verso picks up the new file when it is built.
 2. Set `locale-name` to the language's name in that language, such as
-   `Deutsch`. This is the name shown in the language setting.
+   `Italiano`. This is the name shown in the language setting.
 3. Set `decimal-separator` to the character between the whole and the
-   fractional part of a number. It is `,` in German, so 6.1 MB shows as
+   fractional part of a number. It is `,` in Italian, so 6.1 MB shows as
    6,1 MB.
 4. Translate the text after each `=`. Keep the message IDs exactly as they
    are. The rules below say what to do with everything between `{` and `}`.
@@ -72,8 +73,8 @@ file shows in English, so a partial translation is fine to send.
   ```
   browse-count-books =
       { $count ->
-          [one] { $count } Buch
-         *[other] { $count } Bücher
+          [one] { $count } libro
+         *[other] { $count } libri
       }
   ```
 

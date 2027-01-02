@@ -368,7 +368,7 @@ fn bring_over_waits_for_the_folders_and_then_says_what_came() {
     b.draw();
     assert_eq!(b.setup.readers.says(Origin::Koreader, b.setup.l10n), said);
     // Not in another language, which is saved before setup is built again.
-    store.update_settings(|s| s.language = "ru".into()).unwrap();
+    store.update_settings(|s| s.language = "uk".into()).unwrap();
     let mut state = RelayoutState::default();
     b.setup.relayout_state(&mut state);
     let again = SetupScreen::resume(&b.t, SCREEN, store.clone(), Waker::new(|| {}), &state.setup.unwrap());
@@ -395,10 +395,10 @@ fn a_language_is_saved_and_asks_to_be_shown() {
     b.row("language");
     let Some(Over::Language(panel)) = &b.setup.over else { panic!("the languages") };
     let mut tiles = (0..).map_while(|i| panel.tile("language", i));
-    let tile = tiles.find(|tile| tile.label() == "Русский").expect("on the panel").rect();
+    let tile = tiles.find(|tile| tile.label() == "Українська").expect("on the panel").rect();
     assert!(matches!(b.tap(tile), Action::Language));
-    assert_eq!(b.store.settings().language, "ru");
-    assert!(store.settings().keyboard_layouts.contains(&KeyboardLayout::Ru), "and its keyboard");
+    assert_eq!(b.store.settings().language, "uk");
+    assert!(store.settings().keyboard_layouts.contains(&KeyboardLayout::Uk), "and its keyboard");
 }
 
 /// Setup with all that its pages can show, for the sweeps: `screen`'s pages one
