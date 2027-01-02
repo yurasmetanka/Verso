@@ -1138,10 +1138,11 @@ mod tests;
 #[cfg(test)]
 pub(super) use tests::wide_fills;
 
-/// Where the Dark mode panel shows its switch, for tests outside Settings.
+/// Where page or panel `page` shows its row or tile `id`, for tests outside
+/// Settings.
 #[cfg(test)]
-pub(crate) fn dark_mode_switch(t: &Theme, screen: Rect, store: &Store) -> Rect {
-    let mut settings = frame::SettingsFrame::at(t, screen, testing::env(store), PageId::DarkMode);
+pub(crate) fn control(t: &Theme, screen: Rect, store: &Store, page: PageId, id: &str) -> Rect {
+    let mut settings = frame::SettingsFrame::at(t, screen, testing::env(store), page);
     testing::draw(&mut settings, t, screen);
-    settings.control("dark_mode")
+    settings.control(id)
 }
