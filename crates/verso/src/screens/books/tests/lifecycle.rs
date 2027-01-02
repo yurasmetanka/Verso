@@ -1224,7 +1224,7 @@ fn librarys_finding_notice_animates_dots_after_five_seconds_and_stops_when_done(
 
     // Home's "Looking for books" stands still: only the clock wakes it.
     assert!(books.is_home() && !books.showing_finding_notice());
-    assert_eq!(books.deadline(), books.clock_due);
+    assert_eq!(books.deadline(), books.status.deadline());
     // Empty Library while scanning: the notice schedules a 5s wakeup.
     with_cx(&t, screen, |cx| books.open_library(cx));
     assert!(books.showing_finding_notice());
@@ -1249,7 +1249,7 @@ fn librarys_finding_notice_animates_dots_after_five_seconds_and_stops_when_done(
     books.scanned = Some(vec![library]);
     with_cx(&t, screen, |cx| books.sync_scanning_dots(cx.now));
     assert!(!books.showing_finding_notice());
-    assert_eq!(books.deadline(), books.clock_due, "only the clock is left");
+    assert_eq!(books.deadline(), books.status.deadline(), "only the clock is left");
 
     drop(books);
     std::fs::remove_dir_all(root)?;

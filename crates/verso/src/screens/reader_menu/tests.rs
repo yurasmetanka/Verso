@@ -8,7 +8,7 @@ const PW5: Rect = Rect::new(0, 0, 1236, 1648);
 
 /// A menu over a book of three chapters.
 fn menu(t: &Theme, screen: Rect, side: Side, kind: BookKind) -> ReaderMenu {
-    let mut menu = ReaderMenu::new(t, screen, side, BarSetup::sample(), kind, L10n::english(), Instant::now());
+    let mut menu = ReaderMenu::new(t, screen, side, BarSetup::sample(), kind, L10n::english());
     if kind != BookKind::Comic {
         menu.bars.bar.set_marks([0.0, 0.3, 0.6].map(|at| Mark { at, level: 1 }).into(), t);
     }

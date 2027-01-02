@@ -42,8 +42,6 @@ pub(in crate::screens) struct Frame {
     store: Store,
     pub(in crate::screens) side: Side,
     status: StatusBar,
-    /// When the time in the status bar is due to change.
-    clock_due: Option<Instant>,
     pub(in crate::screens) head: PageHeader,
     nav: BottomBar,
     back: Tile,
@@ -57,7 +55,6 @@ impl Frame {
             store: store.clone(),
             side: Side::of_hand(store.settings().hand()),
             status: StatusBar::default(),
-            clock_due: None,
             head: PageHeader::new(title).without_jump(),
             nav: nav::bar(Place::Library, store),
             back: Tile::new(Icon::ArrowLeft, store.l10n().t("library-back")),
@@ -117,7 +114,7 @@ impl Frame {
     pub(in crate::screens) fn reload(&mut self) {
         self.side = Side::of_hand(self.store.settings().hand());
         nav::reload_stats(&mut self.nav, &self.store);
-        self.clock_due = Some(Instant::now());
+        self.status.outdated(Instant::now());
     }
 
     pub(in crate::screens) fn on_gesture(&mut self, g: &Gesture) -> Option<FrameEvent> {
@@ -135,24 +132,18 @@ impl Frame {
     }
 
     pub(in crate::screens) fn deadline(&self) -> Option<Instant> {
-        self.clock_due
+        self.status.deadline()
     }
 
     /// Whether the time in the status bar is another now.
     pub(in crate::screens) fn on_tick(&mut self, now: Instant) -> bool {
-        let due = self.clock_due.is_some_and(|at| now >= at);
-        if due {
-            self.clock_due = None;
-        }
-        due
+        self.status.take_due(now)
     }
 
     /// The page's ground and the status bar.
     pub(in crate::screens) fn draw_top(&mut self, cx: &mut DrawCx) {
         cx.canvas.fill(PAPER);
-        self.status.time = nav::clock(&self.store);
-        self.clock_due = Some(nav::next_minute(Instant::now()));
-        self.status.draw(cx);
+        self.status.draw(cx, nav::twelve_hour_clock(&self.store));
     }
 
     /// The bottom bar and Back. The page's own buttons go over it.

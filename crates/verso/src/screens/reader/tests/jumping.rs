@@ -515,7 +515,7 @@ fn contents_opened_before_repagination_uses_positions_after_it_finishes() {
     let old_toc: Arc<[TocEntry]> =
         [TocEntry { title: "Chapter".into(), level: 1, page: 1, position: Position("chapter".into()), y: None }].into();
     r.toc = old_toc;
-    r.open_contents(&theme, Instant::now());
+    r.open_contents(&theme);
     r.layout = LayoutState::Idle { trying: false }; // The new layout has finished since opening Contents.
     let p = crate::geom::Point::new(300, theme.mm(13.9) + theme.mm(5.0));
     test_cx(&theme, |cx| {
@@ -545,7 +545,7 @@ fn contents_opened_while_book_is_opening_populates_when_contents_arrive() {
         ..Default::default()
     }));
     r.hidden_sections(vec![crate::store::HiddenSection { position: "appendix".into(), level: 1 }]);
-    r.open_contents(&theme, Instant::now());
+    r.open_contents(&theme);
     let Overlay::Contents(contents) = &r.overlay else { panic!("Contents closed") };
     assert!(contents.shows_loading());
     let toc = vec![

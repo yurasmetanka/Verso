@@ -179,7 +179,7 @@ impl Reader {
                     note.page_changed();
                 }
                 if matches!(self.overlay, Overlay::Contents(_)) {
-                    self.reopen_contents(cx.theme, cx.now);
+                    self.reopen_contents(cx.theme);
                     cx.redraw();
                 } else if let Overlay::Highlights(view) = &mut self.overlay {
                     let numbering = notes_numbering_for(&self.page_map, &self.bars, &self.settings, self.pdf.is_some());
@@ -209,7 +209,7 @@ impl Reader {
                     self.save_pending = true;
                 }
                 if matches!(self.overlay, Overlay::Contents(_)) {
-                    self.reopen_contents(cx.theme, cx.now);
+                    self.reopen_contents(cx.theme);
                 }
                 let places = self.bar_places();
                 match &mut self.overlay {
@@ -229,7 +229,7 @@ impl Reader {
                 if matches!(self.overlay, Overlay::Contents(_))
                     && self.bars.text.as_ref().is_some_and(|t| t.has_non_linear_flows)
                 {
-                    self.reopen_contents(cx.theme, cx.now);
+                    self.reopen_contents(cx.theme);
                     cx.redraw();
                 } else if let Overlay::Highlights(view) = &mut self.overlay {
                     // Entries resolved before the offsets were collected

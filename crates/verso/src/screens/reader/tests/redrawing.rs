@@ -95,7 +95,7 @@ fn full_screen_lists_skip_the_page_but_keep_save_errors_and_reset_pill_targets()
         draw(r);
         assert!(r.bars.chapter_starts.is_some(), "draw the page again");
     };
-    r.open_contents(&theme, Instant::now());
+    r.open_contents(&theme);
     check_list(&mut r);
     test_cx(&theme, |cx| r.open_search(Some("word"), cx));
     check_list(&mut r);
@@ -338,7 +338,7 @@ fn cache_replies_and_bare_touches_do_not_invalidate_but_pages_and_controls_do() 
         r.on_gesture(Gesture::Swipe { dir: Direction::Up, from, to: Point::new(x, 500) }, &mut cx);
         let Overlay::Menu(menu) = &r.overlay else { panic!("menu did not open") };
         assert_eq!(menu.side(), side, "{zones:?} from {x}");
-        r.open_contents(&theme, Instant::now());
+        r.open_contents(&theme);
         let Overlay::Contents(contents) = &r.overlay else { panic!("Contents did not open") };
         assert_eq!(contents.side(), side, "{zones:?} from {x}");
         r.overlay = Overlay::None;
@@ -609,7 +609,7 @@ fn non_visual_reader_ticks_do_not_redraw_but_stepper_repeat_does() {
     assert!(!needs_redraw, "debounced layout_at sends command without a redundant redraw");
     // A held button of the Text panel repeats and redraws, but only saves after it rests.
     for (label, setting) in [("Size", Setting::SIZE), ("Contrast", Setting::CONTRAST)] {
-        r.text(&theme, Instant::now());
+        r.text(&theme);
         let Overlay::Text(panel) = &mut r.overlay else { unreachable!() };
         let more = panel.steps(setting)[0].center();
         let _ = panel.on_gesture(&Gesture::Down(more), &theme, &mut r.settings.typography);
@@ -660,7 +660,7 @@ fn contrast_draws_the_page_again_in_the_same_layout() {
     r.target = 3;
     r.shown = Some(test_page(1, 3));
     r.cache.insert(test_page(1, 4), (3, 0));
-    r.text(&theme, Instant::now());
+    r.text(&theme);
     let more = match &r.overlay {
         Overlay::Text(panel) => panel.steps(Setting::CONTRAST)[0].center(),
         _ => unreachable!(),
@@ -953,7 +953,7 @@ fn only_plain_text_turns_are_fast() {
     assert_eq!(turn(&mut r, 20, false, true, false, slow), (Full, false), "a chapter start");
     assert_eq!(turn(&mut r, 19, false, true, false, 100), (Fast, false));
     assert_eq!(turn(&mut r, 20, false, true, false, 100), (Fast, false), "a chapter start while flipping");
-    r.text(&theme, Instant::now());
+    r.text(&theme);
     assert_eq!(turn(&mut r, 21, false, true, false, slow).0, Normal, "under a panel");
     // The page shown is about to be replaced: no clean-up for it.
     assert!(!r.turning());

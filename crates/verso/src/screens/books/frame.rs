@@ -217,11 +217,8 @@ impl Books {
             if books_only { counted(self.books.len(), CountNoun::Book, cx.l10n) } else { String::new() };
         self.frame.head.draw(cx);
     }
-    /// The status bar, and when its time changes.
     pub(super) fn draw_status_bar(&mut self, cx: &mut DrawCx) {
-        self.status.time = nav::clock(&self.store);
-        self.clock_due = Some(nav::next_minute(std::time::Instant::now()));
-        self.status.draw(cx);
+        self.status.draw(cx, nav::twelve_hour_clock(&self.store));
     }
     /// `empty_library`'s text and rows.
     pub(super) fn draw_empty(&mut self, cx: &mut DrawCx) {

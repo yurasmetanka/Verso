@@ -878,7 +878,7 @@ impl Reader {
             y: None,
         };
         self.toc = (0..200).map(entry).collect();
-        self.open_contents(t, Instant::now());
+        self.open_contents(t);
     }
     /// The lookup's button for its dictionaries, once it has its answer.
     #[cfg(test)]

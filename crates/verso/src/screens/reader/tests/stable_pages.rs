@@ -253,7 +253,7 @@ fn contents_labels_use_chapter_starts_and_menu_slider_interpolates() {
         if menu {
             test_cx(&t, |cx| r.menu(Side::Right, cx));
         } else {
-            r.open_contents(&t, Instant::now());
+            r.open_contents(&t);
         }
         let (_, redraw) = refreshes(&t, |cx| r.receive(Reply::TextMap { generation: 1, map: map.clone() }, cx));
         assert!(redraw, "labels arrived with menu={menu}");

@@ -15,7 +15,7 @@ fn incomplete_ssh_status_is_reread_for_a_while() {
     d.ssh_recheck = SshRecheck::new(now);
     let due = d.ssh_recheck.due(&d.net).expect("rechecking");
     assert!(due <= now + SSH_RECHECK);
-    assert!(d.deadline() <= due);
+    assert!(d.deadline().is_some_and(|at| at <= due));
     assert_eq!(d.on_tick(due, &worker), (true, None), "the address arrived");
     assert_eq!(d.net().ssh.hostname.as_deref(), Some("verso-2"));
     assert!(d.ssh_recheck.due(&d.net).is_none(), "complete: no more re-reads");

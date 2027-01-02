@@ -128,7 +128,7 @@ fn a_pdf_view_change_is_saved_and_lays_out_again_at_the_same_page_with_full() {
         r.receive(Reply::Page(page(1, 1, 3)), cx);
     });
     let _ = commands.try_iter().count();
-    r.page_view(&theme, Instant::now());
+    r.page_view(&theme);
     tap_view(&mut r, &theme, Control::Show(pdf::View::Page));
     let page_view = PdfView { view: pdf::View::Page, ..width };
     assert_eq!(r.pdf, Some(page_view.clone()));
@@ -263,7 +263,7 @@ fn switching_panels_reanchors_to_the_pages_first_part() {
     // Width part shown. (Only a comic has Panels; this reader's book path is
     // unset, so open it as one.)
     r.book_path = Some("comic.cbz".into());
-    r.page_view(&theme, Instant::now());
+    r.page_view(&theme);
     tap_view(&mut r, &theme, Control::Panels);
     r.layout.debounce(Instant::now() - std::time::Duration::from_secs(1));
     test_cx(&theme, |cx| {
@@ -302,7 +302,7 @@ fn right_to_left_turns_the_reading_bar_at_once() {
     let (mut r, _commands) = test_reader("comic-direction");
     r.book_path = Some("comic.cbz".into());
     r.pdf = Some(PdfView::default());
-    r.page_view(&theme, Instant::now());
+    r.page_view(&theme);
     for rtl in [true, false] {
         tap_view(&mut r, &theme, Control::RightToLeft);
         assert_eq!(r.overlay.book_bars().unwrap().bar.progress.rtl, rtl);

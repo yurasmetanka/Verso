@@ -45,8 +45,8 @@ fn holding_the_page_shows_it_bare_and_lifting_brings_the_panel_back() {
         r.shown = Some(inked_page(1, 5));
         let bare = frame(&mut r, &theme);
         match panel {
-            "Text" => r.text(&theme, Instant::now()),
-            "View" => r.page_view(&theme, Instant::now()),
+            "Text" => r.text(&theme),
+            "View" => r.page_view(&theme),
             _ => r.open_layout(true, &theme, L10n::default()),
         }
         let open = frame(&mut r, &theme);
@@ -85,7 +85,7 @@ fn holding_the_page_shows_it_bare_and_lifting_brings_the_panel_back() {
         assert!(matches!(r.overlay, Overlay::None) && r.target == 6, "{panel}");
     }
     // Held on the panel, it is a button's own hold.
-    r.text(&theme, Instant::now());
+    r.text(&theme);
     let Overlay::Text(panel) = &r.overlay else { unreachable!() };
     let on_panel = panel.steps(Setting::SIZE)[0].center();
     test_cx(&theme, |cx| {
@@ -106,7 +106,7 @@ fn a_page_picked_under_text_waits_for_the_full_layout() {
     r.layout = LayoutState::Idle { trying: false };
     r.opening_notice_at = None;
     place(&mut r, 5);
-    r.text(&theme, Instant::now());
+    r.text(&theme);
     let before = r.settings.typography.clone();
     r.settings.typography.size_pt += 2.0;
     r.text_changed(&before);
@@ -147,7 +147,7 @@ fn a_page_picked_under_text_waits_for_the_full_layout() {
     // Picked where it already stands, the page being read is kept: only the
     // layout's own place counts.
     r.layout = LayoutState::Idle { trying: false };
-    r.text(&theme, Instant::now());
+    r.text(&theme);
     let before = r.settings.typography.clone();
     r.settings.typography.size_pt += 2.0;
     r.text_changed(&before);
@@ -177,7 +177,7 @@ fn a_page_landing_under_a_panel_is_where_settings_are_tried() {
             if layout {
                 r.open_layout(true, &theme, L10n::default())
             } else {
-                r.text(&theme, Instant::now())
+                r.text(&theme)
             }
             r.receive(Reply::Page(far.clone()), cx);
         });
@@ -257,7 +257,7 @@ fn back_after_changes_keeps_the_place_and_lays_out_the_book() {
     r.opening_notice_at = None;
     place(&mut r, 5);
     r.anchor = Position("page-5".into());
-    r.text(&theme, Instant::now());
+    r.text(&theme);
     for part in [text::Part::Size, text::Part::Lines] {
         let Overlay::Text(panel) = &r.overlay else { unreachable!() };
         let tab = panel.tile(text::Control::Open(part)).rect().center();

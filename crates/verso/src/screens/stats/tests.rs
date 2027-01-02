@@ -727,7 +727,7 @@ fn midnight_shows_the_new_day() {
     assert_eq!((x.s.today, x.s.week.first), (Some(day("2026-12-06")), day("2026-11-30")));
     let minute = |x: &mut Test| {
         x.draw();
-        let due = x.s.clock_due.expect("the clock's next minute");
+        let due = x.s.status.deadline().expect("the clock's next minute");
         x.with_cx(due, |s, cx| s.on_tick(cx));
     };
     minute(&mut x);

@@ -503,7 +503,7 @@ impl Screen for Books {
         }
         let scanning_dots = self.showing_finding_notice().then(|| self.scanning_dots.deadline()).flatten();
         let debounce = self.search.as_ref().and_then(|s| s.debounce_at);
-        let clock = self.shows_status_bar().then_some(self.clock_due).flatten();
+        let clock = self.shows_status_bar().then(|| self.status.deadline()).flatten();
         let held_step = if let Some(Overlay::Jump(jump)) = &self.overlay { jump.deadline() } else { None };
         [debounce, self.prelayout_at(), self.warm_at(), scanning_dots, self.count_held_until, clock, held_step]
             .into_iter()
@@ -540,10 +540,8 @@ impl Screen for Books {
         if self.prelayout_at().is_some_and(|at| cx.now >= at) {
             self.start_prelayout(cx);
         }
-        if self.shows_status_bar() && self.clock_due.is_some_and(|at| cx.now >= at) {
-            // The draw reads the time and when it next changes. At midnight
-            // today's reading starts over.
-            self.clock_due = None;
+        if self.shows_status_bar() && self.status.take_due(cx.now) {
+            // At midnight today's reading starts over.
             self.reload_stats_label();
             cx.redraw();
         }

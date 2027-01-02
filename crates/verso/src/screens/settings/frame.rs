@@ -138,7 +138,6 @@ pub(super) struct SettingsFrame {
     env: Env,
     screen: Rect,
     status: StatusBar,
-    clock_due: Option<Instant>,
     header: PageHeader,
     /// 🔍.
     find: Press,
@@ -271,7 +270,6 @@ impl SettingsFrame {
             env,
             screen,
             status: StatusBar::default(),
-            clock_due: None,
             header: PageHeader::new("").without_jump(),
             find: Press::default(),
             nav: BottomBar::new(Vec::new(), None),
@@ -1306,8 +1304,6 @@ impl Screen for SettingsFrame {
         let t = cx.theme;
         self.lay_out(cx.text, t);
 
-        self.status.time = nav::clock(&self.env.store);
-        self.clock_due = Some(nav::next_minute(Instant::now()));
         let fills = self.fills();
         // It draws the whole screen, and the bars go over it.
         if let View::Page(page) = &mut self.view
@@ -1316,7 +1312,7 @@ impl Screen for SettingsFrame {
         {
             page.draw_fill(cx);
         }
-        self.status.draw(cx);
+        self.status.draw(cx, nav::twelve_hour_clock(&self.env.store));
         if fills != Some(Fill::All) {
             self.header.draw(cx);
         }
@@ -1443,12 +1439,11 @@ impl Screen for SettingsFrame {
         let search = self.finder().and_then(Finder::deadline);
         let pages = self.each_page().filter_map(|page| page.deadline());
         let panel = self.panel.as_ref().and_then(PanelView::deadline);
-        pages.chain(panel).chain(search).chain(self.clock_due).min()
+        pages.chain(panel).chain(search).chain(self.status.deadline()).min()
     }
 
     fn on_tick(&mut self, cx: &mut EventCx) -> Action {
-        if self.clock_due.is_some_and(|at| cx.now >= at) {
-            self.clock_due = None;
+        if self.status.take_due(cx.now) {
             cx.redraw();
         }
         if let Some(finder) = self.finder_mut()
@@ -1503,7 +1498,7 @@ impl Screen for SettingsFrame {
     }
 
     fn on_wake(&mut self, now: Instant) {
-        self.clock_due = Some(now);
+        self.status.outdated(now);
         self.pages().for_each(|page| page.on_wake(now));
     }
 

@@ -56,7 +56,7 @@ use crate::i18n::L10n;
 use crate::platform::{NetError, Orientation, Waker, bluetooth, ssh, wifi};
 use crate::screens::light_columns::{LightColumns, LightEvent};
 use crate::screens::settings::SIDES;
-use crate::screens::{LightStep, format, nav};
+use crate::screens::{LightStep, format};
 use crate::store::{AutoRotate, MAX_DRAWER_TILES};
 use crate::ui::gesture::{Direction, Gesture};
 use crate::ui::theme::{INK, INK_SOFT, Theme};
@@ -295,8 +295,6 @@ pub struct TopDrawer {
     status: StatusBar,
     /// The status bar's time is in 12 hours (`nav::twelve_hours`).
     twelve_hours: bool,
-    /// The next minute, for the clock.
-    clock_due: Instant,
     panel: SidePanel,
     light: LightColumns,
     /// The panel has room for the light: not on a low screen under the

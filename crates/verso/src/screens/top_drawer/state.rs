@@ -27,7 +27,6 @@ impl TopDrawer {
             dark,
             status,
             twelve_hours,
-            clock_due: now,
             panel: SidePanel::new(side, From::Top, 0, 0, screen, t),
             light: LightColumns::new(l10n),
             light_placed: false,
@@ -49,7 +48,6 @@ impl TopDrawer {
             press_net: None,
             ssh_recheck: SshRecheck::new(now),
         };
-        drawer.read_clock(now);
         drawer.place(t);
         drawer
     }
@@ -207,27 +205,17 @@ impl TopDrawer {
         }
     }
 
-    fn read_clock(&mut self, now: Instant) {
-        self.status.time = nav::clock_in(self.twelve_hours, self.l10n);
-        self.clock_due = nav::next_minute(now);
-    }
-
     /// The next minute (for the clock), the next step of a held `+` or `−`,
     /// or the next SSH re-read.
-    pub fn deadline(&self) -> Instant {
-        let due = [self.light.deadline(), self.ssh_recheck.due(&self.net)];
-        due.into_iter().flatten().fold(self.clock_due, Instant::min)
+    pub fn deadline(&self) -> Option<Instant> {
+        let due = [self.status.deadline(), self.light.deadline(), self.ssh_recheck.due(&self.net)];
+        due.into_iter().flatten().min()
     }
 
-    /// Updates the clock and re-reads an incomplete SSH status when due.
+    /// Whether the clock moved on; re-reads an incomplete SSH status when due.
     /// True if anything visible changed; the event is a held button's.
     pub fn on_tick(&mut self, now: Instant, worker: &DrawerWorker) -> (bool, Option<DrawerEvent>) {
-        let mut changed = false;
-        if now >= self.clock_due {
-            let before = self.status.time.clone();
-            self.read_clock(now);
-            changed |= self.status.time != before;
-        }
+        let mut changed = self.status.take_due(now);
         if self.ssh_recheck.take_due(now, &self.net) {
             // Its name goes to the settings, and the SSH tile may change.
             let ssh = worker.read_ssh();

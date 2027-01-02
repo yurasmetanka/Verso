@@ -114,13 +114,13 @@ struct Bookmark {
 
 impl ReaderMenu {
     /// The menu on `side` of `screen`.
-    pub fn new(t: &Theme, screen: Rect, side: Side, setup: BarSetup, kind: BookKind, l10n: L10n, now: Instant) -> Self {
+    pub fn new(t: &Theme, screen: Rect, side: Side, setup: BarSetup, kind: BookKind, l10n: L10n) -> Self {
         let mut menu = Self {
             screen,
             side,
             kind,
             l10n,
-            bars: BookBars::new(t, screen, side, setup, l10n, now),
+            bars: BookBars::new(t, screen, side, setup),
             panel: SidePanel::new(side, From::Bottom, 0, 0, screen, t),
             tiles: Vec::new(),
             bookmark: Bookmark { on: false, ready: true },
@@ -185,7 +185,7 @@ impl ReaderMenu {
     }
 
     /// The next minute, for the clock.
-    pub fn deadline(&self) -> Instant {
+    pub fn deadline(&self) -> Option<Instant> {
         self.bars.deadline()
     }
     /// True when the clock moved on.
@@ -299,7 +299,7 @@ pub(super) fn fit_samples(
     use crate::ui::fit::Parts;
     let mut samples = Vec::new();
     for kind in [BookKind::Text, BookKind::Pdf] {
-        let menu = ReaderMenu::new(t, screen, side, BarSetup::sample(), kind, l10n, Instant::now());
+        let menu = ReaderMenu::new(t, screen, side, BarSetup::sample(), kind, l10n);
         for (_, tile) in &menu.tiles {
             let (needed, _) = tile.label_fit(t, text);
             samples.push(Parts::new("ReaderMenu tile", menu.panel(), []).title(tile.rect(), needed));

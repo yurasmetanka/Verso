@@ -257,7 +257,7 @@ impl Contents {
         self.shell.header.take_turned()
     }
     /// When the clock in the status bar changes.
-    pub fn deadline(&self) -> Instant {
+    pub fn deadline(&self) -> Option<Instant> {
         self.shell.deadline()
     }
     pub fn on_tick(&mut self, now: Instant) -> bool {
@@ -646,7 +646,7 @@ pub fn fit_samples(
     l10n: L10n,
 ) -> Vec<crate::ui::fit::Parts> {
     use crate::screens::{book_page::places, reader_menu::BookKind};
-    let (now, map) = (Instant::now(), crate::document::PageMap::default());
+    let map = crate::document::PageMap::default();
     let toc = [TocEntry { title: "One".into(), level: 1, page: 0, position: Position::default(), y: None }];
     let numbering = PageNumbering {
         stable: crate::document::GeneratedPages::Screen,
@@ -655,7 +655,7 @@ pub fn fit_samples(
         hidden: crate::reader::hidden::Hidden::none(),
     };
     let places = places(BookKind::Text, true, side);
-    let setup = Setup { places, twelve_hours: false, hand: side, side, now };
+    let setup = Setup { places, twelve_hours: false, hand: side, side };
     let book = Book {
         toc: toc.into(),
         numbering,
@@ -712,13 +712,11 @@ mod tests {
     }
 
     fn open_on(screen: Rect, toc: &[TocEntry], current: usize, hide_notes: Option<bool>, rtl: bool) -> Contents {
-        let now = Instant::now();
         let setup = Setup {
             places: places(BookKind::Text, true, Side::Right),
             twelve_hours: false,
             hand: Side::Right,
             side: Side::Right,
-            now,
         };
         let map = PageMap::default();
         let book = Book {
@@ -880,7 +878,7 @@ mod tests {
     ) -> Vec<crate::ui::fit::Fills> {
         let side = Side::of_hand(hand);
         let places = places(BookKind::Text, true, side);
-        let setup = Setup { places, twelve_hours: false, hand: side, side, now: Instant::now() };
+        let setup = Setup { places, twelve_hours: false, hand: side, side };
         let (toc, map) = (long_table(), PageMap::default());
         let book = Book {
             toc: toc.clone().into(),

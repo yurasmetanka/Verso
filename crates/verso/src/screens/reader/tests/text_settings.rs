@@ -248,7 +248,7 @@ fn the_parts_of_text_keep_the_preview_and_the_font_list_stays_open() {
     }
     assert!(layouts(&commands).is_empty());
     close_panel(&mut r, &theme);
-    r.text(&theme, Instant::now());
+    r.text(&theme);
     assert_eq!(part(&r), Part::Lines);
     assert_eq!(Part::at(r.store.clone().text_part()), Part::Lines, "the store keeps it for the next book");
     remove_store("font-list-routing");
@@ -263,7 +263,7 @@ fn text_reader(name: &str, theme: &Theme) -> (Reader, std::sync::mpsc::Receiver<
     r.opening_notice_at = None;
     place(&mut r, 5);
     r.anchor = Position("page-5".into());
-    r.text(theme, Instant::now());
+    r.text(theme);
     (r, commands)
 }
 
@@ -471,7 +471,7 @@ fn closing_text_lays_out_in_full_at_once_and_quietly() {
         [(|p| p, None), (darker, Some(RefreshMode::Ui)), (images, Some(RefreshMode::Clean))];
     for (k, (finish, mode)) in cases.into_iter().enumerate() {
         let generation = 2 * k as u64;
-        r.text(&theme, Instant::now());
+        r.text(&theme);
         step_size(&mut r, &theme, &commands);
         refreshes(&theme, |cx| r.receive(Reply::Preview(test_page(generation + 2, 5)), cx));
         // Closing dismisses the panel now and asks for the full layout.

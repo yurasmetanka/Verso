@@ -114,7 +114,7 @@ impl SearchView {
     pub fn take_turned(&mut self) -> bool {
         self.shell.header.take_turned()
     }
-    pub fn deadline(&self) -> Instant {
+    pub fn deadline(&self) -> Option<Instant> {
         self.shell.deadline()
     }
     pub fn on_tick(&mut self, now: Instant) -> bool {

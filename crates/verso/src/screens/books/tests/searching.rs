@@ -130,7 +130,7 @@ fn search_typing_debounces_and_flushes_on_clear_submit_or_dismiss() -> anyhow::R
         books.toggle_search(cx);
         books.edit_search(&TextInput::Insert("Title".into()), cx);
         books.apply_search(cx);
-        books.clock_due = None;
+        books.status = Default::default();
         assert_eq!(books.books.len(), 22);
         assert!(books.deadline().is_none());
         assert!(!books.busy());

@@ -7,9 +7,7 @@
 //! stops counting at midnight.
 
 use std::path::Path;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::clock::LocalTime;
 use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::page_layout::{BarItem, PageLayout};
@@ -61,26 +59,15 @@ pub fn reload_stats(bar: &mut BottomBar, store: &Store) -> bool {
     changed
 }
 
-/// The time for the status bar (`clock_in`), by the store's settings.
-pub fn clock(store: &Store) -> Option<String> {
-    clock_in(twelve_hours(&store.settings().page_layout), store.l10n())
-}
-
 /// Whether the status bar's time is in 12 hours: for a reader whose bars in a
 /// book show it so, else it is in 24, as in the Top Drawer.
 pub fn twelve_hours(layout: &PageLayout) -> bool {
     layout.shows(BarItem::Clock12) && !layout.shows(BarItem::Clock24)
 }
 
-pub fn clock_in(twelve: bool, l10n: L10n) -> Option<String> {
-    let now = LocalTime::now()?;
-    Some(if twelve { now.h12(l10n) } else { now.h24() })
-}
-
-/// When the time next changes.
-pub fn next_minute(now: Instant) -> Instant {
-    let unix = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    now + Duration::from_secs(60 - unix % 60)
+/// `twelve_hours` by the store's settings.
+pub fn twelve_hour_clock(store: &Store) -> bool {
+    twelve_hours(&store.settings().page_layout)
 }
 
 fn stats_labels(store: &Store) -> Vec<String> {

@@ -1132,7 +1132,7 @@ impl App {
         let screen = self.stack.last().and_then(|s| s.deadline());
         let held = self.holds_frame();
         let idle = self.stack.last().filter(|s| held.is_none() && s.has_idle_work()).map(|_| Instant::now());
-        let drawer = self.drawer.as_ref().map(TopDrawer::deadline);
+        let drawer = self.drawer.as_ref().and_then(TopDrawer::deadline);
         let dark = self.dark_pending.map(|(_, due)| due);
         let toast = self.toast.as_ref().and_then(|t| t.until);
         // Paid by a frame, which would have to wait.
