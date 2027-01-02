@@ -1,5 +1,6 @@
 //! Search: what is found and in which order, by today's names, the names
 //! settings had before and English ones, and results that work where they are.
+use super::super::model::End;
 use super::super::search::{Entry, find, index};
 use super::*;
 use crate::platform::TextInput;
@@ -120,6 +121,7 @@ fn old_names_and_other_words_find_the_new_places() {
         ("bookmark", (Highlights, "corner")),
         ("daily goal", (Home, "daily_goal")),
         ("confirm exit", (General, "confirm_exit")),
+        ("quit", (General, "exit")),
         ("require code", (Transfer, "transfer_code")),
         ("create problem report", (Help, "report")),
         ("send my position", (SyncWhen, "send")),
@@ -140,6 +142,15 @@ fn old_names_and_other_words_find_the_new_places() {
         assert_eq!(names(&index, query), wifi, "{query}");
     }
     assert!(names(&index, "ifi").is_empty() && names(&index, "").is_empty());
+}
+
+/// Exit leaves from the results too, and has no arrow: nothing opens.
+#[test]
+fn exit_is_done_among_the_results() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut b = Bench::searching(&store(&dir), "quit");
+    assert!(b.frame.list().rows().any(|row| row.id == Some("exit") && row.end == End::Nothing));
+    assert!(matches!(b.press("exit"), Action::Exit));
 }
 
 /// A page opened from outside Settings has Back to where it was, also after the
