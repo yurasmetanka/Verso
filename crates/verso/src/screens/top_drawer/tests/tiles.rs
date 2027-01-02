@@ -89,7 +89,7 @@ fn device_only_tiles_appear_only_on_devices_with_them() {
     assert_eq!(d.tile_state(Tile::SwapPageButtons), TileState::Off);
     assert_eq!(tap_tile(&mut d, Tile::SwapPageButtons), Some(DrawerEvent::SwapPageButtons(true)));
     assert_eq!(d.tile_state(Tile::SwapPageButtons), TileState::On);
-    // Swipe flash: only where the display can. Deep black: not on a color screen.
+    // Slide flash: only where the display can. Deep black: not on a color screen.
     d.chosen = vec![Tile::SwipeFlashes, Tile::DeepBlacks, Tile::Settings];
     d.place(&t);
     assert_eq!(d.tile_kinds(), [Tile::Settings]);
