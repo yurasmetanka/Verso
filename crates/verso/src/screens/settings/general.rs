@@ -43,12 +43,18 @@ impl Page for GeneralPage {
             PageId::Advanced.link("advanced", store),
             PageId::Updates.link("updates", store).dot(store.updates().status().update().is_some()),
             PageId::Help.link("help", store),
+            Row::action("exit", l10n.t("tile-exit")).keywords(l10n.keywords("general-kw-exit")),
         ])]
     }
 
     fn on_row(&mut self, id: RowId, event: RowEvent, cx: &mut EventCx) -> Action {
-        if let ("confirm_exit", RowEvent::Switch(on)) = (id, event) {
-            save(&self.store, cx, |s| s.confirm_exit = on);
+        match (id, event) {
+            ("confirm_exit", RowEvent::Switch(on)) => {
+                save(&self.store, cx, |s| s.confirm_exit = on);
+            }
+            // As the tile in quick settings, which can be taken out.
+            ("exit", RowEvent::Tap) => return Action::Exit,
+            _ => {}
         }
         Action::None
     }

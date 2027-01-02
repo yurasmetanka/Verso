@@ -141,8 +141,11 @@ screen.
 Verso won't start while KOReader is running or while the Kindle is
 asleep.
 
-To leave Verso, tap the **Exit** tile in [quick settings](#opening-quick-settings).
-If it isn't there, add it in **Settings → General → Quick settings**.
+There are two ways to leave Verso. Both do the same:
+
+- Tap the **Exit** tile in [quick settings](#opening-quick-settings).
+- Tap **Settings → General → Exit**. It is always there, also when you take the
+  tile [out of the panel](#choosing-the-tiles).
 
 With **Ask before exit** on (**Settings → General**, off by default), Exit asks
 before leaving, and offers to turn the SSH server off if it is on. **Stay**, or a
@@ -2486,8 +2489,8 @@ bottom of the screen:
 - **Sync:** keeping your place the same in other readers, and bringing it over
   from them once.
 - **General:** your hand, the tiles of quick settings, Wi-Fi, languages, the
-  interface font, updates, help and **Advanced**. **Updates** has a dot when an
-  update is available.
+  interface font, updates, help, **Advanced** and **Exit**. **Updates** has a dot
+  when an update is available.
 
 Swipe left or right to turn the pages of a tab. After its last page, a swipe left
 opens the next tab. On its first page, a swipe right goes back to the end of the
