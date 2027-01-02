@@ -105,7 +105,7 @@ impl Page for HandPage {
 }
 
 /// The order of the languages' tiles; one that isn't here comes after them.
-const LANGUAGES: [&str; 9] = ["en", "ru", "ca", "pt-BR", "pt-PT", "bg", "es", "fr", "tr"];
+const LANGUAGES: [&str; 11] = ["en", "uk", "de", "pl", "ca", "pt-BR", "pt-PT", "bg", "es", "fr", "tr"];
 
 fn languages() -> Vec<L10n> {
     let mut all = i18n::locales().to_vec();

@@ -2530,10 +2530,11 @@ then returns to the results.
 ### Language and interface font
 
 - **Language** (**Settings → General → Language**) sets the language of Verso's
-  menus, buttons and messages: English, Russian, Catalan, Brazilian Portuguese,
-  European Portuguese, Bulgarian, Spanish, French or Turkish. The change applies
-  at once, with one full refresh. Text that isn't translated yet shows in
-  English. Choosing a language also adds its keyboard, when Verso has one.
+  menus, buttons and messages: English, Ukrainian, German, Polish, Catalan,
+  Brazilian Portuguese, European Portuguese, Bulgarian, Spanish, French or
+  Turkish. The change applies at once, with one full refresh. Text that isn't
+  translated yet shows in English. Choosing a language also adds its keyboard,
+  when Verso has one.
 - **Interface font** (**Settings → General → Interface font**) replaces Inter,
   the font of buttons, labels, rows and the keyboard, with any font you can pick
   for reading, including the Kindle's reading fonts. **More fonts** shows the

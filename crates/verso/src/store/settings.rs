@@ -287,7 +287,7 @@ pub struct Settings {
     /// The font that replaces Inter in the interface; `None` is Inter.
     /// Settings → General → Interface font.
     pub ui_font: Option<UiFont>,
-    /// Interface language code (`"en"`, `"ru"`, ...), matching a `.ftl` file in `locales/`.
+    /// Interface language code (`"en"`, `"uk"`, ...), matching a `.ftl` file in `locales/`.
     /// Settings → General → Language.
     #[serde(default = "default_language")]
     pub language: String,
@@ -1870,18 +1870,23 @@ mod tests {
         // Canonical and legacy region/case aliases normalize via Settings::normalize().
         for (raw, expected) in [
             ("en", "en"),
-            ("ru", "ru"),
-            ("RU", "ru"),
-            ("ru-RU", "ru"),
-            ("ru_RU", "ru"),
+            ("uk", "uk"),
+            ("UK", "uk"),
+            ("uk-UA", "uk"),
+            ("uk_UA", "uk"),
+            // The interface had Russian once.
+            ("ru", "en"),
             ("en-US", "en"),
             ("xx", "en"),
             ("", "en"),
         ] {
-            std::fs::write(&path, format!(r#"{{"language":{raw:?}}}"#))?;
+            let json = format!(r#"{{"language":{raw:?},"keyboard_layouts":["en","ru"],"page_flash":5}}"#);
+            std::fs::write(&path, json)?;
             let mut loaded = read_settings(&path)?;
             loaded.normalize();
             assert_eq!(loaded.language, expected, "{raw:?}");
+            assert_eq!(loaded.keyboard_layouts, [KeyboardLayout::En, KeyboardLayout::Ru], "{raw:?}");
+            assert_eq!(loaded.page_flash, 5, "{raw:?}");
         }
 
         // Invalid JSON field types fall back to "en" while keeping valid neighbors.
@@ -1893,11 +1898,11 @@ mod tests {
         }
 
         // Round-trip.
-        let saved = Settings { language: "ru".into(), ..Settings::default() };
+        let saved = Settings { language: "uk".into(), ..Settings::default() };
         let json = serde_json::to_string(&saved)?;
-        assert!(json.contains(r#""language":"ru""#), "{json}");
+        assert!(json.contains(r#""language":"uk""#), "{json}");
         std::fs::write(&path, json)?;
-        assert_eq!(read_settings(&path).unwrap().language, "ru");
+        assert_eq!(read_settings(&path).unwrap().language, "uk");
         Ok(())
     }
 }

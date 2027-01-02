@@ -337,12 +337,12 @@ mod tests {
         assert!(!all.is_empty());
         assert_eq!(all[0].code(), "en");
         assert_eq!(all[0].name(), "English");
-        let ru = locale("ru");
-        assert_eq!(ru.code(), "ru");
-        assert_eq!(ru.name(), "Русский");
+        let uk = locale("uk");
+        assert_eq!(uk.code(), "uk");
+        assert_eq!(uk.name(), "Українська");
         assert_eq!(locale("xx").code(), "en");
-        assert_eq!(locale("ru-RU").code(), "ru");
-        assert_eq!(normalize_code("ru"), "ru");
+        assert_eq!(locale("uk-UA").code(), "uk");
+        assert_eq!(normalize_code("uk"), "uk");
         assert_eq!(normalize_code("unknown"), "en");
         for &l in all {
             assert_eq!(l.name(), l.t("locale-name"), "{}: build.rs name differs from the message", l.code());
@@ -373,11 +373,11 @@ mod tests {
     #[test]
     fn parallel_locales_never_interfere() {
         let en = locale("en");
-        let ru = locale("ru");
+        let uk = locale("uk");
         std::thread::scope(|s| {
             for i in 0..8 {
-                let l = if i % 2 == 0 { en } else { ru };
-                let want = if i % 2 == 0 { "English" } else { "Русский" };
+                let l = if i % 2 == 0 { en } else { uk };
+                let want = if i % 2 == 0 { "English" } else { "Українська" };
                 s.spawn(move || {
                     for _ in 0..200 {
                         assert_eq!(l.t("locale-name"), want);
@@ -460,7 +460,7 @@ mod tests {
 
     /// The page picks a plural form with `Intl.PluralRules`, which gives
     /// `other` for fractions in every language, so each plural message must
-    /// have one even where the default variant is another (Russian's `many`).
+    /// have one even where the default variant is another (Ukrainian's `many`).
     #[test]
     fn web_plurals_always_have_other() {
         for &l10n in locales() {
@@ -472,8 +472,8 @@ mod tests {
                 assert!(forms.contains_key("other"), "{} {key} has no other: {forms:?}", l10n.code());
             }
         }
-        let ru: serde_json::Value = serde_json::from_str(&locale("ru").web_json("Kindle")).unwrap();
-        assert_eq!(ru["web-hl-count"]["other"], ru["web-hl-count"]["many"]);
+        let uk: serde_json::Value = serde_json::from_str(&locale("uk").web_json("Kindle")).unwrap();
+        assert_eq!(uk["web-hl-count"]["other"], uk["web-hl-count"]["many"]);
     }
 
     /// The translations' missing messages, and the variables a translation
