@@ -2,20 +2,16 @@
 //! panel "Other files" opens, where a tap downloads one.
 
 use crate::geom::{Point, Rect};
-use crate::gfx::{HAlign, Icon, TextStyle, Weight};
+use crate::gfx::Icon;
 use crate::i18n::L10n;
 use crate::library::format::BookFormat;
 use crate::opds::feed::{Access, Acquisition, Entry};
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
-use crate::ui::theme::{INK, INK_FILL, INK_SOFT, LineStyle, PAPER, Theme};
+use crate::ui::theme::{INK, INK_FILL, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::Tile;
-use crate::ui::widgets::side_panel::{From, Side, SidePanel};
-
-const WIDTH_MM: f32 = 49.1;
-/// Beside the text of a row.
-const PAD_MM: f32 = 2.37;
+use crate::ui::widgets::side_panel::{From, ROW_PAD_MM, ROWS_W_MM, Side, SidePanel};
 
 /// A file Verso can download.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,7 +142,7 @@ impl FilesPanel {
         let shown: Vec<usize> = (first..self.files.len().min(first + per)).collect();
         // Its height stays from page to page.
         let heights = vec![row_h; if pages > 1 { per + 1 } else { per }];
-        let panel = SidePanel::new(self.side, from, t.mm(WIDTH_MM), SidePanel::height(from, &heights, t), page, t);
+        let panel = SidePanel::new(self.side, from, t.mm(ROWS_W_MM), SidePanel::height(from, &heights, t), page, t);
         let places = panel.rows(&heights, t);
         self.rows = shown.into_iter().zip(&places).map(|(file, &rect)| (file, rect, Press::default())).collect();
         self.arrows = (pages > 1).then(|| {
@@ -224,14 +220,8 @@ impl FilesPanel {
         let (fill, ink, soft) = if dark { (INK_FILL, PAPER, PAPER) } else { (PAPER, INK, INK_SOFT) };
         cx.canvas.fill_rounded_rect(rect, t.sizes.radius_tile as f32, fill);
         cx.tap(rect, Look::Inverted, rect, t.sizes.radius_tile);
-        let (name, line) = (name_style(t), t.text.detail);
-        let line_h = if file.line.is_empty() { 0 } else { line.line };
-        let text = rect.inset_xy(t.mm(PAD_MM), 0);
-        let first = Rect { y: text.y + (text.h - name.line - line_h) / 2, h: name.line, ..text };
-        cx.label(&file.name, name, ink, first, HAlign::Left);
-        if line_h > 0 {
-            cx.label(&file.line, line, soft, Rect { y: first.bottom(), h: line_h, ..text }, HAlign::Left);
-        }
+        let text = rect.inset_xy(t.mm(ROW_PAD_MM), 0);
+        cx.name_over_line((&file.name, t.text.bar_title.regular(), ink), (&file.line, soft), text);
     }
 
     #[cfg(test)]
@@ -253,12 +243,6 @@ impl FilesPanel {
     /// The room a row's text has.
     #[cfg(test)]
     pub(super) fn text_room(&self, t: &Theme) -> i32 {
-        self.rows.first().map_or(0, |(_, rect, _)| rect.w - 2 * t.mm(PAD_MM))
+        self.rows.first().map_or(0, |(_, rect, _)| rect.w - 2 * t.mm(ROW_PAD_MM))
     }
-}
-
-/// `bar_title`'s size in the regular weight.
-fn name_style(t: &Theme) -> LineStyle {
-    let title = t.text.bar_title;
-    LineStyle { style: TextStyle { weight: Weight::Regular, ..title.style }, ..title }
 }

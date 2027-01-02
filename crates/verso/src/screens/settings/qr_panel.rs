@@ -6,22 +6,18 @@
 use crate::geom::Rect;
 use crate::gfx::{Icon, TextRenderer};
 use crate::screens::about_book::lines_h;
+use crate::screens::question::{TEXT_SIDE_MM, TITLE_BELOW_MM};
 use crate::ui::gesture::Gesture;
 use crate::ui::theme::{INK, LineStyle, PAPER, Theme};
 use crate::ui::widget::DrawCx;
-use crate::ui::widgets::draw_qr;
-use crate::ui::widgets::side_panel::tapped_outside;
-use crate::ui::widgets::side_panel::{From, Side, SidePanel};
+use crate::ui::widgets::qr::{QR_MM, draw_qr};
+use crate::ui::widgets::side_panel::{From, Side, SidePanel, tapped_outside};
 use crate::ui::widgets::tile::Tile;
 
 /// The panel's width, and that of the words beside the QR code.
 const WIDTHS_MM: [f32; 2] = [55.9, 46.1];
-/// The QR code, and the white around it, four of its modules.
-const QR_MM: f32 = 35.56;
+/// The white around the QR code, four of its modules.
 const QUIET_MM: f32 = 4.4;
-/// At the sides of the words, as in a question, and under the title.
-const TEXT_SIDE_MM: f32 = 0.68;
-const TITLE_BELOW_MM: f32 = 0.68;
 /// The most lines of a text here.
 const MOST_LINES: i32 = 8;
 

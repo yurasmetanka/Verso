@@ -6,7 +6,7 @@
 //! place (`SearchField::named`), or shows another icon there (`with_icon`).
 
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon, TextStyle, Weight};
+use crate::gfx::{HAlign, Icon};
 use crate::platform::TextInput;
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
@@ -14,13 +14,13 @@ use crate::ui::theme::{INK, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press};
 use crate::ui::widgets::TextField;
 
-/// Left of the magnifier.
-const PAD_MM: f32 = 2.37;
+/// Left of the magnifier, and of a text area's words.
+pub(super) const PAD_MM: f32 = 2.37;
 /// Between the magnifier, the words, the count and the ×.
 const GAP_MM: f32 = 1.86;
 /// The room the × takes touches in.
-const CLEAR_W_MM: f32 = 7.62;
-const CARET_W_MM: f32 = 0.34;
+pub(super) const CLEAR_W_MM: f32 = 7.62;
+pub(super) const CARET_W_MM: f32 = 0.34;
 const CARET_H_MM: f32 = 3.9;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,8 +33,7 @@ pub enum SearchFieldEvent {
 
 /// `row_title`'s size in the regular weight: words that aren't typed yet.
 pub fn quiet_words(t: &Theme) -> LineStyle {
-    let words = t.text.row_title;
-    LineStyle { style: TextStyle { weight: Weight::Regular, ..words.style }, ..words }
+    t.text.row_title.regular()
 }
 
 pub struct SearchField {
@@ -91,12 +90,6 @@ impl SearchField {
     /// Shows `icon` in the magnifier's place.
     pub fn with_icon(mut self, icon: Icon) -> Self {
         self.icon = icon;
-        self
-    }
-
-    /// Takes at most `limit` characters.
-    pub fn with_limit(mut self, limit: usize) -> Self {
-        self.text.limit = Some(limit);
         self
     }
 

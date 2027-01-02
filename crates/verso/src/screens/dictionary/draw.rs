@@ -372,7 +372,7 @@ impl Lookup {
                 cx.hint(r, RefreshMode::Fast);
             }
         }
-        if let Some(list) = self.list.as_ref().filter(|l| l.fits()) {
+        if let Some(list) = &self.list {
             list.draw(cx);
         }
         if let Some(error) = &self.layout_error {

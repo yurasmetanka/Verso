@@ -17,13 +17,12 @@ use crate::geom::{Point, Rect};
 use crate::gfx::{HAlign, Icon, TextRenderer, TextStyle, Weight, WrappedLine};
 use crate::screens::{Action, EventCx};
 use crate::ui::gesture::Gesture;
-use crate::ui::press::{Held, Look, Target};
-use crate::ui::theme::{BAR, INK, INK_OFF, INK_SOFT, LineStyle, PAPER, Theme};
+use crate::ui::theme::{BAR, INK, INK_SOFT, LineStyle, PAPER, Theme};
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::button::shrink_to;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
 use crate::ui::widgets::tile::choice_lines;
-use crate::ui::widgets::{SideLabel, Step, Stepper, Tile};
+use crate::ui::widgets::{Step, Stepper, Tile};
 
 use super::model::{Face, Kind, Page, Row, RowEvent, RowId, Section};
 
@@ -42,10 +41,8 @@ const PAGE_LINE_MM: f32 = 0.25;
 const PAGE_RADIUS_MM: f32 = 0.85;
 const PAGE_ARROW_MM: f32 = 2.9;
 const PAGE_GAP_MM: f32 = 1.5;
-/// The tiles of − and +, and the bars they are drawn with.
+/// The tiles of − and +.
 const STEP_W_MM: f32 = 12.7;
-const SIGN_LONG_MM: f32 = 2.9;
-const SIGN_THICK_MM: f32 = 0.34;
 /// Beside the words that aren't on a tile, and above an explanation.
 const WORDS_PAD_MM: f32 = 0.7;
 const NOTE_TOP_MM: f32 = 0.34;
@@ -642,8 +639,7 @@ fn show(part: Part, rect: Rect, text: &mut TextRenderer, t: &Theme, out: &mut Ve
             }
         }
         Part::Stepper { row, value, less, more, enabled } => {
-            let side = || SideLabel { text: String::new(), style: t.text.bar_title.style };
-            let mut steps = Stepper::new(side(), side(), value);
+            let mut steps = Stepper::new(value);
             (steps.can_less, steps.can_more, steps.enabled) = (less, more, enabled);
             steps.place(rect, t.mm(STEP_W_MM));
             out.push(Shown::Stepper { row, steps });
@@ -705,29 +701,12 @@ fn keep_touch(new: &mut Shown, old: &mut Shown) {
     }
 }
 
-/// − value +.
+/// − value +, the value a little smaller where a language needs it.
 fn draw_stepper(cx: &mut DrawCx, steps: &Stepper) {
     let t = cx.theme;
-    let radius = t.sizes.radius_tile as f32;
-    let (less, value, more) = steps.parts();
-    for (rect, step, on) in [(less, Step::Less, steps.can_less), (more, Step::More, steps.can_more)] {
-        let on = on && steps.enabled;
-        let ink = if on { INK } else { INK_OFF };
-        cx.canvas.fill_rounded_rect(rect, radius, PAPER);
-        if on {
-            cx.targets.push(Target::new(rect, Look::Inverted, rect, t.sizes.radius_tile).held(Held::Repeats));
-        }
-        let (long, thick) = (t.mm(SIGN_LONG_MM), t.mm(SIGN_THICK_MM).max(1));
-        cx.fill(Rect::centered(rect.center(), long, thick), ink);
-        if step == Step::More {
-            cx.fill(Rect::centered(rect.center(), thick, long), ink);
-        }
-    }
-    let value = value.inset_xy(t.sizes.gap, 0);
-    let ink = if steps.enabled { INK } else { INK_OFF };
-    let line = t.text.bar_title;
-    let style = shrink_to(cx.text, &steps.value, line.style, value.w - 2 * t.mm(0.3), 0.7);
-    cx.label(&steps.value, LineStyle { style, ..line }, ink, value, HAlign::Center);
+    let (line, room) = (t.text.bar_title, steps.parts().1.w - 2 * (t.sizes.gap + t.mm(0.3)));
+    let style = shrink_to(cx.text, &steps.value, line.style, room, 0.7);
+    steps.draw(cx, LineStyle { style, ..line });
 }
 
 /// A small page with the area that turns back shaded, and the label under it.

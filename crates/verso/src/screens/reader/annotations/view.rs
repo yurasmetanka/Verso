@@ -39,14 +39,14 @@ impl View {
         let screen = open.screen;
         let mut shell = Shell::new(t, screen, l10n.t("notes-title"), Place::Notes, setup, l10n);
         shell.header.menu = true;
-        let mut top = TopBar::new(l10n.t("notes-title"), true);
+        let mut top = TopBar::new(l10n.t("notes-title"));
         top.place(screen, t);
         // The import has no bottom bar: its button stands above the foot of
         // the screen, as it always did.
         let gap = t.mm(3.0);
         let width = (screen.w - 2 * t.margin - gap) / 2;
         let y = screen.bottom() - t.mm(11.0) - t.target - gap;
-        let mut primary = Button::new(l10n.t("notes-import-preview"), ButtonKind::Primary);
+        let mut primary = Button::new(l10n.t("notes-import-preview"));
         primary.place(Rect::new(t.margin, y, width, t.target), t);
         let body_y = t.top_bar + t.mm(2.0) + t.target + gap;
         let body = Rect::new(t.margin, body_y, screen.w - 2 * t.margin, y - body_y - t.mm(2.0));

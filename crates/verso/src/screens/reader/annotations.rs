@@ -47,7 +47,7 @@ use crate::{
         gesture::Gesture,
         theme::{PAPER, Theme},
         widget::{DrawCx, Press, PressEvent},
-        widgets::{BottomBar, Button, ButtonKind, Keyboard, TextArea, TextField, Tile, Toast, TopBar},
+        widgets::{BottomBar, Button, Keyboard, TextArea, TextField, Tile, Toast, TopBar},
     },
 };
 use std::borrow::Cow;

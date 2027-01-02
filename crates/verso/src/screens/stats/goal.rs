@@ -5,12 +5,11 @@
 use std::time::Instant;
 
 use super::words::{duration, grouped};
-use crate::gfx::{Family, TextStyle, Weight};
 use crate::i18n::L10n;
 use crate::stats::aggregate::{Goal, Measure};
 use crate::store::{GoalKind, MAX_DAILY_GOAL_MINS, MAX_DAILY_GOAL_PAGES, Settings, Store};
 use crate::ui::gesture::Gesture;
-use crate::ui::widgets::{SideLabel, Step, Stepper};
+use crate::ui::widgets::{Step, Stepper};
 
 /// Minutes between the time goals − and + pick.
 const GOAL_STEP: u32 = 15;
@@ -37,14 +36,11 @@ impl GoalControl {
     pub const KINDS: [GoalKind; 2] = [GoalKind::Time, GoalKind::Pages];
 
     pub fn new(settings: &Settings) -> Self {
-        // Each screen draws its own signs.
-        let sign =
-            |text: &str| SideLabel { text: text.into(), style: TextStyle::new(14.0, Weight::SemiBold, Family::Sans) };
         let mut s = Self {
             kind: settings.daily_goal_kind,
             mins: settings.daily_reading_goal_mins,
             pages: settings.daily_reading_goal_pages,
-            steps: Stepper::new(sign("−"), sign("+"), ""),
+            steps: Stepper::new(""),
             unsaved: false,
         };
         s.sync();

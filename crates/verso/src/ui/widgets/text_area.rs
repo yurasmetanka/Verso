@@ -8,23 +8,19 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::text_field;
 use crate::geom::Rect;
-use crate::gfx::{HAlign, Icon, TextStyle, Weight};
+use crate::gfx::{HAlign, Icon, TextStyle};
 use crate::platform::TextInput;
 use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_SOFT, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press};
+use crate::ui::widgets::search_field::{CARET_W_MM, CLEAR_W_MM, PAD_MM};
 
 /// The height that shows `LINES` lines: 206 px at 300 dpi.
 pub const TEXT_AREA_H_MM: f32 = 17.44;
 const LINES: usize = 4;
 /// From one line to the next, and the caret's height.
 const LINE_MM: f32 = 3.9;
-/// Left of the text.
-const PAD_MM: f32 = 2.37;
-/// The × has a square at the top of the right side; the text stays left of it.
-const CLEAR_MM: f32 = 7.62;
-const CARET_W_MM: f32 = 0.34;
 
 #[derive(Default)]
 pub struct TextArea {
@@ -75,7 +71,8 @@ impl TextArea {
     }
     /// The ×, which there is only with something to empty.
     pub fn clear_rect(&self, t: &Theme) -> Option<Rect> {
-        let side = t.mm(CLEAR_MM);
+        // A square at the top of the right side; the text stays left of it.
+        let side = t.mm(CLEAR_W_MM);
         (!self.value.is_empty()).then(|| Rect::new(self.rect.right() - side, self.rect.y, side, side))
     }
     /// Whether the × is held down: all of it that shows a press.
@@ -105,12 +102,12 @@ impl TextArea {
         text_field::edit(&mut self.value, &mut self.cursor, input)
     }
     fn style(t: &Theme) -> TextStyle {
-        TextStyle { weight: Weight::Regular, ..t.text.bar_title.style }
+        t.text.bar_title.regular().style
     }
     /// The lines' area.
     fn text_rect(&self, t: &Theme) -> Rect {
         let h = LINES as i32 * t.mm(LINE_MM);
-        let w = self.rect.w - t.mm(PAD_MM) - t.mm(CLEAR_MM);
+        let w = self.rect.w - t.mm(PAD_MM) - t.mm(CLEAR_W_MM);
         Rect::new(self.rect.x + t.mm(PAD_MM), self.rect.y + (self.rect.h - h) / 2, w, h)
     }
     pub fn draw(&mut self, cx: &mut DrawCx) {

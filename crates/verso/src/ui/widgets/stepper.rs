@@ -1,19 +1,20 @@
-//! [smaller] value [larger], in a pill outline. Holding a side repeats.
+//! − value +, each sign on its own white tile. Holding one repeats.
 //! A disabled stepper is gray and ignores touches, a held press included.
 
 use std::time::{Duration, Instant};
 
 use crate::geom::{Point, Rect};
-use crate::gfx::{HAlign, TextStyle};
+use crate::gfx::HAlign;
 use crate::ui::gesture::Gesture;
 use crate::ui::press::{Held, Look, Target};
-use crate::ui::theme::{INK, INK3, LINE, PAPER};
+use crate::ui::theme::{INK, INK_OFF, LineStyle, PAPER};
 use crate::ui::widget::DrawCx;
 
 /// Time between repeats while a side is held.
-pub(super) const REPEAT: Duration = Duration::from_millis(350);
-/// Inset of the pressed side pill inside its half.
-const PILL_INSET_MM: f32 = 0.7;
+pub const REPEAT: Duration = Duration::from_millis(350);
+/// The lines of − and +.
+const SIGN_LONG_MM: f32 = 2.9;
+const SIGN_THICK_MM: f32 = 0.34;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -21,15 +22,7 @@ pub enum Step {
     More,
 }
 
-/// What each side shows: some text in a style (e.g. a small and a big "A").
-pub struct SideLabel {
-    pub text: String,
-    pub style: TextStyle,
-}
-
 pub struct Stepper {
-    pub less: SideLabel,
-    pub more: SideLabel,
     /// The current value, as shown in the middle.
     pub value: String,
     pub can_less: bool,
@@ -43,10 +36,8 @@ pub struct Stepper {
 }
 
 impl Stepper {
-    pub fn new(less: SideLabel, more: SideLabel, value: impl Into<String>) -> Self {
+    pub fn new(value: impl Into<String>) -> Self {
         Self {
-            less,
-            more,
             value: value.into(),
             can_less: true,
             can_more: true,
@@ -73,26 +64,21 @@ impl Stepper {
         self.pressed.filter(|_| self.enabled)
     }
 
-    /// The smaller side, the value and the larger side: for a screen that
-    /// draws them itself.
-    pub fn parts(&self) -> (Rect, Rect, Rect) {
-        self.sides()
-    }
-
     /// Takes over the touch under way on `other`, the same stepper in a panel
     /// laid out again.
     pub fn keep_press(&mut self, other: &Stepper) {
         (self.pressed, self.repeat_at) = (other.pressed, other.repeat_at);
     }
 
-    fn sides(&self) -> (Rect, Rect, Rect) {
+    /// −, the value and +.
+    pub fn parts(&self) -> (Rect, Rect, Rect) {
         let (less, rest) = self.rect.split_left(self.side_w);
         let (more, middle) = rest.split_right(self.side_w);
         (less, middle, more)
     }
 
     fn side_at(&self, p: Point) -> Option<Step> {
-        let (less, _, more) = self.sides();
+        let (less, _, more) = self.parts();
         if !self.enabled {
             None
         } else if less.contains(p) && self.can_less {
@@ -162,50 +148,35 @@ impl Stepper {
         Some(step)
     }
 
-    pub fn draw(&self, cx: &mut DrawCx) {
+    /// Draws it, its value in `style`.
+    pub fn draw(&self, cx: &mut DrawCx, style: LineStyle) {
         let t = cx.theme;
-        let radius = self.rect.h as f32 / 2.0;
-        cx.canvas.fill_rounded_rect(self.rect, radius, PAPER);
-        let (less, middle, more) = self.sides();
-        let inset = t.mm(PILL_INSET_MM);
-        for (side, label, enabled) in [(less, &self.less, self.can_less), (more, &self.more, self.can_more)] {
-            let fg = if enabled && self.enabled {
-                cx.targets.push(press(side, inset));
-                INK
-            } else {
-                INK3
-            };
-            cx.line(&label.text, label.style.gray(fg), side, HAlign::Center);
+        let radius = t.sizes.radius_tile;
+        let (less, value, more) = self.parts();
+        for (side, step, can) in [(less, Step::Less, self.can_less), (more, Step::More, self.can_more)] {
+            let on = can && self.enabled;
+            let ink = if on { INK } else { INK_OFF };
+            cx.canvas.fill_rounded_rect(side, radius as f32, PAPER);
+            if on {
+                cx.targets.push(Target::new(side, Look::Inverted, side, radius).held(Held::Repeats));
+            }
+            let (long, thick) = (t.mm(SIGN_LONG_MM), t.mm(SIGN_THICK_MM).max(1));
+            cx.fill(Rect::centered(side.center(), long, thick), ink);
+            if step == Step::More {
+                cx.fill(Rect::centered(side.center(), thick, long), ink);
+            }
         }
-        let div_inset = self.rect.h / 4;
-        let divider =
-            |x: i32| Rect::new(x - t.hairline / 2, self.rect.y + div_inset, t.hairline, self.rect.h - 2 * div_inset);
-        cx.fill(divider(less.right()), LINE);
-        cx.fill(divider(more.x), LINE);
-        let (value, outline) = if self.enabled { (t.button, INK) } else { (t.button.gray(INK3), LINE) };
-        cx.line(&self.value, value, middle, HAlign::Center);
-        cx.canvas.stroke_rounded_rect(self.rect, radius, t.border as f32, outline);
+        let ink = if self.enabled { INK } else { INK_OFF };
+        cx.label(&self.value, style, ink, value, HAlign::Center);
     }
-}
-
-/// How a side shows a press, `inset` from its edges, for as long as it steps.
-pub fn press(side: Rect, inset: i32) -> Target {
-    let pill = side.inset(inset);
-    Target::new(side, Look::Inverted, pill, pill.h / 2).held(Held::Repeats)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::{Family, Weight};
 
     fn stepper() -> Stepper {
-        let style = TextStyle::new(30.0, Weight::Regular, Family::Serif);
-        let mut s = Stepper::new(
-            SideLabel { text: "A".into(), style },
-            SideLabel { text: "A".into(), style: style.size(45.0) },
-            "10 pt",
-        );
+        let mut s = Stepper::new("10 pt");
         s.place(Rect::new(0, 0, 600, 100), 150);
         s
     }
@@ -266,19 +237,21 @@ mod tests {
     }
 
     #[test]
-    fn each_side_is_pressed_as_an_inset_pill_and_goes_on_while_held() {
+    fn only_what_can_be_tapped_shows_a_press_and_it_goes_on_while_held() {
         let t = crate::ui::theme::Theme::for_dpi(300);
         let (mut canvas, mut text, mut icons) =
             (crate::gfx::Canvas::new(600, 200), crate::gfx::TextRenderer::new(), crate::gfx::IconRenderer::default());
         let mut s = stepper();
-        s.place(Rect::new(20, 20, 500, t.button_h), t.mm(12.0));
         s.can_more = false;
         let (less, ..) = s.parts();
         let mut hints = Vec::new();
         let mut cx = DrawCx::english(&mut canvas, &mut text, &mut icons, &t, &mut hints);
-        s.draw(&mut cx);
+        s.draw(&mut cx, t.text.bar_title);
         let [target] = &cx.targets[..] else { panic!("only what can be tapped: {:?}", cx.targets) };
         assert_eq!((&target.hits[..], target.held), (&[less][..], Held::Repeats));
-        assert_eq!(target.parts[0].0, less.inset(t.mm(PILL_INSET_MM)));
+        s.enabled = false;
+        cx.targets.clear();
+        s.draw(&mut cx, t.text.bar_title);
+        assert!(cx.targets.is_empty());
     }
 }

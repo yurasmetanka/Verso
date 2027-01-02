@@ -1,14 +1,10 @@
-//! A value on a track: tap to jump, or drag. Snaps to steps.
+//! A value on a track: tap to jump, or drag. Snaps to steps. Its screen draws it.
 //! A touch that sets off mostly vertically is a swipe across the slider, not a
 //! drag: the value goes back to what it was and the slider lets the touch go.
-//! Refreshed with `Fast` while the finger is down, which sends only black and
-//! white: the gray track and ticks are drawn as thin black lines meanwhile.
 
 use crate::geom::{Point, Rect};
-use crate::platform::RefreshMode;
 use crate::ui::gesture::Gesture;
-use crate::ui::theme::{INK, INK3, LINE, PAPER, Theme};
-use crate::ui::widget::DrawCx;
+use crate::ui::theme::Theme;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SliderEvent {
@@ -35,9 +31,7 @@ pub struct Slider {
     /// Values snap to multiples of this from `min` (0 = no snapping).
     pub step: f32,
     pub value: f32,
-    /// Draw a tick at every step.
-    pub ticks: bool,
-    /// Fill from the right edge and map values right-to-left.
+    /// Values run from the right edge to the left.
     pub rtl: bool,
     rect: Rect,
     hit: Rect,
@@ -47,23 +41,7 @@ pub struct Slider {
 
 impl Slider {
     pub fn new(min: f32, max: f32, step: f32, value: f32) -> Self {
-        Self {
-            min,
-            max,
-            step,
-            value,
-            ticks: false,
-            rtl: false,
-            rect: Rect::default(),
-            hit: Rect::default(),
-            knob_r: 0,
-            drag: None,
-        }
-    }
-
-    pub fn with_ticks(mut self) -> Self {
-        self.ticks = true;
-        self
+        Self { min, max, step, value, rtl: false, rect: Rect::default(), hit: Rect::default(), knob_r: 0, drag: None }
     }
 
     pub fn with_rtl(mut self, rtl: bool) -> Self {
@@ -181,45 +159,6 @@ impl Slider {
             v
         })
     }
-
-    pub fn draw(&self, cx: &mut DrawCx) {
-        let t = cx.theme;
-        let (x0, x1) = self.track();
-        let cy = self.rect.center().y;
-        let dragging = self.drag.is_some();
-        if dragging {
-            let h = t.hairline.max(1);
-            cx.fill(Rect::new(x0, cy - h / 2, x1 - x0, h), INK);
-        } else {
-            let track_h = t.hairline + 2;
-            cx.canvas.fill_rounded_rect(Rect::new(x0, cy - track_h / 2, x1 - x0, track_h), 2.0, LINE);
-        }
-        let visual_frac = if self.rtl { 1.0 - self.frac() } else { self.frac() };
-        let kx = x0 + ((x1 - x0) as f32 * visual_frac).round() as i32;
-        let filled_h = t.mm(1.0);
-        let (fill_x, fill_w) = if self.rtl { (kx, x1 - kx) } else { (x0, kx - x0) };
-        if fill_w > 0 {
-            cx.canvas.fill_rounded_rect(
-                Rect::new(fill_x, cy - filled_h / 2, fill_w, filled_h),
-                filled_h as f32 / 2.0,
-                INK,
-            );
-        }
-        if self.ticks && self.step > 0.0 {
-            let n = ((self.max - self.min) / self.step).round() as i32;
-            for i in 1..n {
-                let tx = if self.rtl { x1 - (x1 - x0) * i / n } else { x0 + (x1 - x0) * i / n };
-                let (w, gray) = if dragging { (t.hairline.max(1), INK) } else { (3, INK3) };
-                cx.fill(Rect::new(tx - w / 2, cy + t.mm(1.6), w, t.mm(1.0)), gray);
-            }
-        }
-        let r = self.knob_r as f32;
-        cx.canvas.fill_circle(kx as f32, cy as f32, r, PAPER);
-        cx.canvas.stroke_circle(kx as f32, cy as f32, r, t.border as f32, INK);
-        if dragging {
-            cx.hint(self.hit, RefreshMode::Fast);
-        }
-    }
 }
 
 #[cfg(test)]
@@ -301,24 +240,6 @@ mod tests {
     }
 
     #[test]
-    fn dragging_draws_the_gray_track_black_for_fast_refreshes() {
-        let theme = Theme::for_dpi(300);
-        let (mut canvas, mut text, mut icons) =
-            (crate::gfx::Canvas::new(1200, 300), crate::gfx::TextRenderer::new(), crate::gfx::IconRenderer::default());
-        let mut s = slider();
-        // A point on the unfilled track, right of the knob at 8 of 24.
-        let at = |c: &crate::gfx::Canvas| c.gray_data()[130 * 1200 + 900];
-        let mut draw = |s: &Slider| {
-            let mut hints = Vec::new();
-            s.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &theme, &mut hints));
-            at(&canvas)
-        };
-        assert_eq!(draw(&s), LINE);
-        s.on_gesture(&Gesture::Down(Point::new(400, 130)));
-        assert_eq!(draw(&s), INK);
-    }
-
-    #[test]
     fn touches_elsewhere_are_ignored() {
         let mut s = slider();
         assert_eq!(s.on_gesture(&Gesture::Down(Point::new(600, 400))), None);
@@ -327,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn rtl_maps_values_and_draws_fill_from_right() {
+    fn rtl_maps_values_from_the_right() {
         let theme = Theme::for_dpi(300);
         let mut s = Slider::new(0.0, 24.0, 1.0, 6.0).with_rtl(true);
         // Track runs from x = 126 to 1074 (948 px).
@@ -336,12 +257,5 @@ mod tests {
         assert_eq!(s.on_gesture(&Gesture::Down(Point::new(1074, 130))), Some(SliderEvent::Moved(0.0)));
         assert_eq!(s.on_gesture(&Gesture::Move(Point::new(126, 130))), Some(SliderEvent::Moved(24.0)));
         assert_eq!(s.on_gesture(&Gesture::Tap(Point::new(837, 130))), Some(SliderEvent::Released(6.0)));
-        let (mut canvas, mut text, mut icons) =
-            (crate::gfx::Canvas::new(1200, 300), crate::gfx::TextRenderer::new(), crate::gfx::IconRenderer::default());
-        s.draw(&mut DrawCx::english(&mut canvas, &mut text, &mut icons, &theme, &mut vec![]));
-        let at = |x: usize| canvas.gray_data()[130 * 1200 + x];
-        // Value 6/24 fills the right quarter (x = 837..1074), leaving the left unfilled.
-        assert_eq!(at(950), INK);
-        assert_eq!(at(400), LINE);
     }
 }

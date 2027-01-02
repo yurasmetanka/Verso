@@ -3,20 +3,18 @@
 //! outside does nothing. `moving` asks, and goes on with the answer.
 use super::text::cut_name;
 use super::*;
+use crate::screens::question::TEXT_SIDE_MM;
 use crate::ui::theme::INK_SOFT;
 use crate::ui::widgets::side_panel::{From, Side, SidePanel};
-use crate::ui::widgets::tile::tapped_tile;
-use crate::ui::widgets::tile::{Tile, first_fitting};
+use crate::ui::widgets::tile::{Tile, first_fitting, tapped_tile};
 use files::{ClashChoice, MoveItem};
 use std::path::Path;
 
 /// 660 px at 300 dpi.
 const PANEL_W_MM: f32 = 55.88;
-/// The room for the name and the line under it, and what is over and beside
-/// them in it.
+/// The room for the name and the line under it, and what is over them in it.
 const TEXT_H_MM: f32 = 9.14;
 const TEXT_ABOVE_MM: f32 = 0.34;
-const TEXT_SIDE_MM: f32 = 0.68;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SameName {

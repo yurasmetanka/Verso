@@ -63,26 +63,18 @@ pub struct Theme {
     pub heading: TextStyle,
     /// 13 pt Literata SemiBold: screen titles.
     pub title: TextStyle,
-    /// 6.5 pt SemiBold, UPPERCASE, +8% letter spacing: section labels.
-    pub section: TextStyle,
 
     /// Left and right edge of every screen except the reader page (5 mm).
     pub margin: i32,
     /// Minimum touch target (9 mm).
     pub target: i32,
     pub top_bar: i32,
-    pub row: i32,
-    /// A list row with a second line.
-    pub row2: i32,
-    pub button_h: i32,
     pub icon: i32,
-    pub icon_small: i32,
     /// Dividers (0.25 mm).
     pub hairline: i32,
     /// Buttons, sheets, the top bar edge (0.35 mm).
     pub border: i32,
     pub radius: f32,
-    pub radius_sheet: f32,
 }
 
 /// A text style and the height of a line in it, for stacking lines.
@@ -196,6 +188,11 @@ pub struct Sizes {
 }
 
 impl LineStyle {
+    /// The same size in the regular weight.
+    pub fn regular(self) -> Self {
+        Self { style: self.style.weight(Weight::Regular), ..self }
+    }
+
     /// How far the middle of the capitals lies below the middle of the line.
     /// The redesign's lines are set by their fonts' ascent and descent:
     /// Inter's capitals are centred in them, Literata's sit lower.
@@ -280,19 +277,13 @@ impl Theme {
             button: sans(8.5).weight(Weight::SemiBold),
             heading: sans(10.0).weight(Weight::SemiBold),
             title: TextStyle::new(pt(13.0), Weight::SemiBold, Family::Serif),
-            section: sans(6.5).weight(Weight::SemiBold).gray(INK2).tracking(0.08),
             margin: mm(5.0),
             target: mm(9.0),
             top_bar: mm(13.0),
-            row: mm(12.0),
-            row2: mm(15.0),
-            button_h: mm(10.0),
             icon: mm(5.0),
-            icon_small: mm(3.5),
             hairline: mm(0.25).max(1),
             border: mm(0.35).max(1),
             radius: (1.5 * dpi / 25.4).round(),
-            radius_sheet: (3.0 * dpi / 25.4).round(),
         }
     }
 
@@ -327,8 +318,6 @@ mod tests {
         assert_eq!(t.margin, 59);
         assert_eq!(t.target, 106);
         assert_eq!(t.top_bar, 154);
-        assert_eq!(t.row, 142);
-        assert_eq!(t.button_h, 118);
         assert_eq!(t.icon, 59);
         assert_eq!(t.hairline, 3);
         assert_eq!(t.border, 4);

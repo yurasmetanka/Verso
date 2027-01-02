@@ -1,4 +1,5 @@
-//! Buttons with a label (and optional icon), and icon-only buttons.
+//! A screen's main button, black with a label, and icon-only buttons. Only pages
+//! that aren't redesigned use them: the others have tiles (`tile`).
 //! Pressed means inverted (`ui/press.rs`); it acts when the finger lifts.
 
 use crate::geom::Rect;
@@ -7,14 +8,6 @@ use crate::ui::gesture::Gesture;
 use crate::ui::press::Look;
 use crate::ui::theme::{INK, INK_FILL, INK3, LINE, PAPER, Theme};
 use crate::ui::widget::{DrawCx, Press};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ButtonKind {
-    /// Black fill, white text. The main action.
-    Primary,
-    /// Black outline.
-    Secondary,
-}
 
 /// The style and side padding for a button label in a button `width` wide.
 /// A label that doesn't fit first gives up some padding, then shrinks to
@@ -52,8 +45,6 @@ pub fn shrink_to(text: &mut TextRenderer, label: &str, mut style: TextStyle, wid
 
 pub struct Button {
     pub label: String,
-    pub icon: Option<Icon>,
-    pub kind: ButtonKind,
     pub enabled: bool,
     rect: Rect,
     hit: Rect,
@@ -61,26 +52,14 @@ pub struct Button {
 }
 
 impl Button {
-    pub fn new(label: impl Into<String>, kind: ButtonKind) -> Self {
+    pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
-            icon: None,
-            kind,
             enabled: true,
             rect: Rect::default(),
             hit: Rect::default(),
             press: Press::default(),
         }
-    }
-
-    pub fn with_icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
-        self
-    }
-
-    pub fn disabled(mut self) -> Self {
-        self.enabled = false;
-        self
     }
 
     pub fn place(&mut self, rect: Rect, theme: &Theme) {
@@ -104,68 +83,30 @@ impl Button {
 
     pub fn draw(&self, cx: &mut DrawCx) {
         let t = cx.theme;
-        let (r, radius, border) = (self.rect, t.radius, t.border as f32);
-        let fg = match self.kind {
-            _ if !self.enabled => {
-                cx.canvas.stroke_rounded_rect(r, radius, border, LINE);
-                INK3
-            }
-            ButtonKind::Primary => {
-                cx.canvas.fill_rounded_rect(r, radius, INK_FILL);
-                PAPER
-            }
-            ButtonKind::Secondary => {
-                cx.canvas.stroke_rounded_rect(r, radius, border, INK);
-                INK
-            }
+        let (r, radius) = (self.rect, t.radius);
+        let fg = if self.enabled {
+            cx.canvas.fill_rounded_rect(r, radius, INK_FILL);
+            cx.tap(self.hit, Look::Outlined(t.border), r, radius as i32);
+            PAPER
+        } else {
+            cx.canvas.stroke_rounded_rect(r, radius, t.border as f32, LINE);
+            INK3
         };
-        if self.enabled {
-            let look = if self.kind == ButtonKind::Primary { Look::Outlined(t.border) } else { Look::Inverted };
-            cx.tap(self.hit, look, r, radius as i32);
-        }
-        let style = t.button.gray(fg);
-        let Some(icon) = self.icon else {
-            let (style, pad) = fit_label(cx.text, &self.label, style, r.w, t);
-            cx.line(&self.label, style, r.inset_xy(pad, 0), HAlign::Center);
-            return;
-        };
-        // Icon and label, centred together.
-        let gap = t.mm(2.0);
-        let max_text = (r.w - t.icon_small - gap - 2 * t.mm(2.0)).max(0);
-        let text_w = (cx.text.width(&self.label, style).ceil() as i32).min(max_text);
-        let x = r.center().x - (t.icon_small + gap + text_w) / 2;
-        let icon_rect = Rect::new(x, r.y, t.icon_small, r.h);
-        cx.icon(icon, icon_rect, t.icon_small, fg);
-        cx.line(&self.label, style, Rect::new(icon_rect.right() + gap, r.y, text_w + 2, r.h), HAlign::Left);
+        let (style, pad) = fit_label(cx.text, &self.label, t.button.gray(fg), r.w, t);
+        cx.line(&self.label, style, r.inset_xy(pad, 0), HAlign::Center);
     }
 }
 
 /// A 5 mm icon in a 9 mm touch target.
 pub struct IconButton {
     pub icon: Icon,
-    pub enabled: bool,
-    /// Drawn gray like a disabled button but still tappable, for a control
-    /// that explains why it can't act yet.
-    pub dimmed: bool,
-    /// Icon size in pixels (defaults to the theme's icon size).
-    pub size: Option<i32>,
-    /// Circular press highlight (radius = height / 2) instead of `theme.radius`.
-    pub round: bool,
     rect: Rect,
     press: Press,
 }
 
 impl IconButton {
     pub fn new(icon: Icon) -> Self {
-        Self {
-            icon,
-            enabled: true,
-            dimmed: false,
-            size: None,
-            round: false,
-            rect: Rect::default(),
-            press: Press::default(),
-        }
+        Self { icon, rect: Rect::default(), press: Press::default() }
     }
 
     pub fn is_pressed(&self) -> bool {
@@ -177,26 +118,13 @@ impl IconButton {
         self.rect = Rect::centered(center, theme.target, theme.target);
     }
 
-    pub fn rect(&self) -> Rect {
-        self.rect
-    }
-
     pub fn on_gesture(&mut self, g: &Gesture) -> bool {
-        if !self.enabled {
-            self.press = Press::default();
-            return false;
-        }
         self.press.tapped(g, self.rect)
     }
 
     pub fn draw(&self, cx: &mut DrawCx) {
-        let size = self.size.unwrap_or(cx.theme.icon);
-        if self.enabled {
-            let radius = if self.round { self.rect.h / 2 } else { cx.theme.radius as i32 };
-            cx.tap(self.rect, Look::Inverted, self.rect, radius);
-        }
-        let fg = if self.enabled && !self.dimmed { INK } else { INK3 };
-        cx.icon(self.icon, self.rect, size, fg);
+        cx.tap(self.rect, Look::Inverted, self.rect, cx.theme.radius as i32);
+        cx.icon(self.icon, self.rect, cx.theme.icon, INK);
     }
 }
 
@@ -208,7 +136,7 @@ mod tests {
     #[test]
     fn button_clicks_on_lift_not_on_touch() {
         let theme = Theme::for_dpi(300);
-        let mut b = Button::new("Continue", ButtonKind::Primary);
+        let mut b = Button::new("Continue");
         b.place(Rect::new(0, 0, 400, 118), &theme);
         let p = Point::new(200, 50);
         assert!(!b.on_gesture(&Gesture::Down(p)));
@@ -220,7 +148,7 @@ mod tests {
     #[test]
     fn swiping_off_a_button_doesnt_click() {
         let theme = Theme::for_dpi(300);
-        let mut b = Button::new("Continue", ButtonKind::Primary);
+        let mut b = Button::new("Continue");
         b.place(Rect::new(0, 0, 400, 118), &theme);
         b.on_gesture(&Gesture::Down(Point::new(200, 50)));
         b.on_gesture(&Gesture::Move(Point::new(600, 50)));
@@ -228,19 +156,9 @@ mod tests {
     }
 
     #[test]
-    fn disabled_buttons_ignore_touches() {
-        let theme = Theme::for_dpi(300);
-        let mut b = Button::new("Disabled", ButtonKind::Secondary).disabled();
-        b.place(Rect::new(0, 0, 400, 118), &theme);
-        b.on_gesture(&Gesture::Down(Point::new(200, 50)));
-        assert!(!b.is_pressed());
-        assert!(!b.on_gesture(&Gesture::Tap(Point::new(200, 50))));
-    }
-
-    #[test]
     fn disabling_mid_press_drops_the_press() {
         let theme = Theme::for_dpi(300);
-        let mut b = Button::new("Go", ButtonKind::Primary);
+        let mut b = Button::new("Go");
         b.place(Rect::new(0, 0, 400, 118), &theme);
         let p = Point::new(200, 50);
         b.on_gesture(&Gesture::Down(p));
@@ -256,7 +174,7 @@ mod tests {
     #[test]
     fn small_buttons_get_a_full_size_touch_target() {
         let theme = Theme::for_dpi(300);
-        let mut b = Button::new("Ok", ButtonKind::Secondary);
+        let mut b = Button::new("Ok");
         b.place(Rect::new(100, 100, 60, 40), &theme);
         // 40 px tall, but a finger 30 px below the top edge still hits it.
         b.on_gesture(&Gesture::Down(Point::new(130, 70)));

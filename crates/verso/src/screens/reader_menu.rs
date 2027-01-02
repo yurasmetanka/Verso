@@ -16,8 +16,7 @@ use crate::ui::gesture::Gesture;
 use crate::ui::theme::Theme;
 use crate::ui::widget::DrawCx;
 use crate::ui::widgets::Tile;
-use crate::ui::widgets::side_panel::tapped_outside;
-use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel};
+use crate::ui::widgets::side_panel::{From, Settle, Side, SidePanel, tapped_outside};
 pub use book_bars::{BarSetup, BookBars};
 use std::time::Instant;
 

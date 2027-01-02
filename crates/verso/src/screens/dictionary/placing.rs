@@ -26,6 +26,9 @@ pub(super) enum Size {
 /// The title's row, and from it to the text.
 const HEADING_MM: f32 = 6.1;
 const UNDER_HEADING_MM: f32 = 0.5;
+/// A match in the field: where there is room for two, and where there isn't.
+pub(super) const TALL_ROW_MM: f32 = 15.0;
+const LOW_ROW_MM: f32 = 12.0;
 /// The short line at the top of the block, and where it is touched.
 const PULL_W_MM: f32 = 11.18;
 const PULL_H_MM: f32 = 0.85;
@@ -322,24 +325,25 @@ impl Lookup {
         }
         let languages = self.tabs.languages();
         let list = self.list.get_or_insert_with(|| {
-            List::new(match matches {
+            FieldRows::new(match matches {
                 Some(matches) => matches.iter().map(Wikipedia::row).collect(),
                 None => target_rows(languages, self.l10n),
             })
         });
+        let tall = t.mm(TALL_ROW_MM);
         // Languages are dense, so they take fewer pages.
         let row = match matches {
-            Some(_) if self.body_paged.h >= 2 * t.row2 => t.row2,
-            Some(_) => t.row,
+            Some(_) if self.body_paged.h >= 2 * tall => tall,
+            Some(_) => t.mm(LOW_ROW_MM),
             None => t.target,
         };
-        list.place(self.body_full, row, 0);
-        self.paged = list.paging().pages() > 1;
+        list.place(self.body_full, row);
+        self.paged = list.grid.pages() > 1;
         if self.paged {
-            list.place(self.body_paged, row, 0);
+            list.place(self.body_paged, row);
         }
-        self.pager.set(self.restore_page.take().unwrap_or(self.pager.page), list.paging().pages());
+        self.pager.set(self.restore_page.take().unwrap_or(self.pager.page), list.grid.pages());
         self.pager.incomplete = false;
-        list.page = self.pager.page;
+        list.grid.page = self.pager.page;
     }
 }

@@ -190,6 +190,18 @@ impl<'a> DrawCx<'a> {
         self.line(text, style.style.gray(gray), rect.moved(0, style.drop()), align);
     }
 
+    /// A name and a smaller line under it, both halfway up `room`, or the name
+    /// alone where `line` is empty. Each with its gray.
+    pub fn name_over_line(&mut self, (name, style, gray): (&str, LineStyle, u8), (line, soft): (&str, u8), room: Rect) {
+        let detail = self.theme.text.detail;
+        let line_h = if line.is_empty() { 0 } else { detail.line };
+        let first = Rect { y: room.y + (room.h - style.line - line_h) / 2, h: style.line, ..room };
+        self.label(name, style, gray, first, HAlign::Left);
+        if line_h > 0 {
+            self.label(line, detail, soft, Rect { y: first.bottom(), h: line_h, ..room }, HAlign::Left);
+        }
+    }
+
     /// Wrapped text in one of the redesign's text styles, as many lines as
     /// `rect` has room for, the last cut short with "…".
     pub fn lines(&mut self, text: &str, style: LineStyle, gray: u8, rect: Rect) {
@@ -221,12 +233,6 @@ impl<'a> DrawCx<'a> {
     /// A horizontal line of the given thickness, centred on `y`.
     pub fn hline(&mut self, y: i32, x0: i32, x1: i32, thickness: i32, gray: u8) {
         self.canvas.fill_rect(Rect::new(x0, y - thickness / 2, x1 - x0, thickness), gray);
-    }
-
-    /// A small uppercase section label ("BUTTONS"), left-aligned.
-    pub fn section_label(&mut self, text: &str, rect: Rect) {
-        let style = self.theme.section;
-        self.text.line(self.canvas, &self.l10n.upper(text), style, rect, HAlign::Left);
     }
 
     /// A battery outline filled to its level, or with a bolt while charging.

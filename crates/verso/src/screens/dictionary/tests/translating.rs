@@ -26,7 +26,7 @@ fn translate_waits_for_a_language_and_translates_between_the_chosen_ones() {
     submit(&mut lookup, "un renard", &t, screen);
     draw_hints(&mut lookup, &t, screen, &mut text);
     let rows = &lookup.list.as_ref().unwrap().rows;
-    let first: Vec<_> = rows[..3].iter().map(|r| (r.label.as_str(), r.value.as_deref().unwrap_or(""))).collect();
+    let first: Vec<_> = rows[..3].iter().map(|r| (r.label.as_str(), r.value.as_str())).collect();
     assert_eq!(first, [("English", ""), ("French", "This book"), ("Afrikaans", "")]);
     // One Norwegian: no Nynorsk, and Bokmål isn't another.
     let norwegian: Vec<_> = rows.iter().map(|r| r.label.as_str()).filter(|l| l.starts_with("Norwegian")).collect();
@@ -35,7 +35,7 @@ fn translate_waits_for_a_language_and_translates_between_the_chosen_ones() {
     assert_eq!(translate::sources(&bokmal, Some("no"))[..3], [None, Some("no"), Some("af")]);
     assert_eq!(hits(), 0);
     lookup.place(&t);
-    let p = lookup.list.as_ref().unwrap().row_rect(0).center();
+    let p = lookup.list.as_ref().unwrap().grid.cells()[0].1.center();
     assert!(matches!(tap(&mut lookup, p, &t, screen), Some(LookupEvent::Target("en"))));
     answered(&mut lookup, &t, screen);
     draw_hints(&mut lookup, &t, screen, &mut text);

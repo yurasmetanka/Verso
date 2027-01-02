@@ -18,7 +18,7 @@ const ROW_MM: f32 = 9.5;
 const HEADING_TOP_MM: f32 = 0.5;
 const HEADING_GAP_MM: f32 = 1.0;
 /// Above "Nothing found".
-const NOTHING_TOP_MM: f32 = 2.7;
+pub const NOTHING_TOP_MM: f32 = 2.7;
 /// The most lines under "Nothing found".
 const NOTHING_LINES: i32 = 3;
 /// From the top of the page to a button under one line of that text.
