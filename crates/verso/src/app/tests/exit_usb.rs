@@ -72,6 +72,36 @@ fn refused_exit_from_pending_work_does_not_loop_without_input() {
     assert_eq!(app.exit_code(), 0, "no stale launcher code");
 }
 
+/// General's Exit row does what the quick settings tile does: it leaves at
+/// once, or asks the same question first.
+#[test]
+fn the_exit_row_in_settings_asks_as_the_tile_does() {
+    use crate::screens::settings::{PageId, control};
+    use crate::screens::top_drawer::{Tile, tests::FakeNet};
+    let asked = |by_row: bool, confirm_exit: bool, ssh: bool| {
+        let mut d = drawer_app(true, true);
+        d.app.services.as_mut().unwrap().net = std::sync::Arc::new(FakeNet::new(false, ssh));
+        d.store.update_settings(|s| (s.confirm_exit, s.drawer_tiles) = (confirm_exit, vec![Tile::Exit])).unwrap();
+        let at = if by_row {
+            d.app.open_settings(Some(PageId::General.into()));
+            d.app.frame();
+            control(&d.app.theme, d.app.canvas.bounds(), &d.store, PageId::General, "exit").center()
+        } else {
+            tap(&mut d.app, Point::new(300, 600));
+            super::drawer::tests::tile(&d.app, Tile::Exit)
+        };
+        tap(&mut d.app, at);
+        (d.app.wants_exit(), d.app.exit_prompt.as_ref().map(|prompt| prompt.ssh))
+    };
+    for (confirm, ssh, expected) in
+        [(false, true, (true, None)), (true, true, (false, Some(true))), (true, false, (false, Some(false)))]
+    {
+        for by_row in [false, true] {
+            assert_eq!(asked(by_row, confirm, ssh), expected, "row: {by_row}, asks: {confirm}, SSH: {ssh}");
+        }
+    }
+}
+
 #[test]
 fn ssh_exit_dialog_captures_input_and_dismissal_cancels_exit() {
     let mut app = book_app(false);
